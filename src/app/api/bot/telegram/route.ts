@@ -1,0 +1,165 @@
+import { NextResponse } from "next/server";
+import { Timestamp } from "firebase-admin/firestore";
+import { adminDb } from "@/lib/firebase/admin";
+
+/**
+ * Telegram bot webhook. Telegram POSTs every update (messages, button taps)
+ * here. We care about:
+ *   - `/start`            → welcome + a "get code" button
+ *   - `/login`            → mint a 6-digit code and send it
+ *   - the "Renew" button  → mint a fresh code in place
+ *
+ * The code is written to `loginCodes/{code}`; the website's
+ * /api/auth/telegram/code endpoint reads + burns it to log the user in.
+ *
+ * Setup (run once): point Telegram at this route, with a shared secret so
+ * randoms can't POST fake updates:
+ *   https://api.telegram.org/bot<TOKEN>/setWebhook?url=<APP_URL>/api/bot/telegram&secret_token=<TELEGRAM_WEBHOOK_SEC>
+ */
+
+const CODE_TTL_MS = 2 * 60_000; // a code is good for 2 minutes
+const BOT_API = (method: string) =>
+  `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`;
+
+const RENEW_KEYBOARD = {
+  inline_keyboard: [[{ text: "🔄 Yangilash / Renew", callback_data: "login_renew" }]],
+};
+
+type TgUser = { id: number; first_name: string; last_name?: string; username?: string };
+
+async function callTelegram(method: string, body: Record<string, unknown>) {
+  await fetch(BOT_API(method), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/**
+ * Returns the user's current valid code, or mints a new one.
+ * "Reused" mirrors 42Bot's "your old code still works, use it or wait" message.
+ * We track the active code in `loginUsers/{id}` so the reuse check is a single
+ * direct read (no Firestore composite index needed).
+ */
+async function getOrCreateCode(from: TgUser): Promise<{ code: string; reused: boolean }> {
+  const userRef = adminDb.collection("loginUsers").doc(String(from.id));
+  const userSnap = await userRef.get();
+  const active = userSnap.data();
+
+  if (active?.code && typeof active.expiresAt === "number" && Date.now() < active.expiresAt) {
+    const codeSnap = await adminDb.collection("loginCodes").doc(active.code).get();
+    if (codeSnap.exists && codeSnap.data()?.consumed === false) {
+      return { code: active.code, reused: true };
+    }
+  }
+
+  // Mint a fresh, collision-free 6-digit code.
+  let code = "";
+  for (let i = 0; i < 5; i++) {
+    code = String(Math.floor(100000 + Math.random() * 900000));
+    const snap = await adminDb.collection("loginCodes").doc(code).get();
+    const d = snap.data();
+    if (!snap.exists || d?.consumed || (typeof d?.expiresAt === "number" && Date.now() > d.expiresAt)) break;
+  }
+
+  const expiresAt = Date.now() + CODE_TTL_MS;
+  // `expiresAt` (ms number) drives the auth logic; `ttlAt` (Timestamp) is what
+  // a Firestore TTL policy keys on to auto-delete spent codes. Keep both.
+  const ttlAt = Timestamp.fromMillis(expiresAt);
+  await adminDb.collection("loginCodes").doc(code).set({
+    telegramId: String(from.id),
+    firstName: from.first_name,
+    lastName: from.last_name ?? null,
+    username: from.username ?? null,
+    photoUrl: null,
+    expiresAt,
+    ttlAt,
+    consumed: false,
+  });
+  await userRef.set({ code, expiresAt, ttlAt });
+
+  return { code, reused: false };
+}
+
+const WELCOME =
+  "👋 *Imora*ga xush kelibsiz!\n\n" +
+  "Saytga kirish uchun pastdagi tugmani bosing yoki /login yuboring — sizga 6 xonali kod beraman.\n\n" +
+  "Welcome to *Imora*! Tap the button below or send /login to get a 6-digit code to sign in on the website.";
+
+const GET_CODE_KEYBOARD = {
+  inline_keyboard: [[{ text: "🔑 Kod olish / Get code", callback_data: "login_renew" }]],
+};
+
+function codeMessage({ code, reused }: { code: string; reused: boolean }): string {
+  if (reused) {
+    return (
+      "♻️ Eski kodingiz hali ham amal qiladi — uni ishlating yoki 1 daqiqat kuting.\n\n" +
+      "Your previous code is still valid — use it or wait a minute."
+    );
+  }
+  return (
+    "🔑 Kirish kodingiz / Your login code:\n\n" +
+    `\`${code}\`\n\n` +
+    "⏱ 2 daqiqa amal qiladi. Imora saytida kiriting.\n" +
+    "Valid for 2 minutes. Enter it on the Imora website."
+  );
+}
+
+export async function POST(request: Request) {
+  // Reject anything that isn't Telegram talking to us.
+  const secret = request.headers.get("x-telegram-bot-api-secret-token");
+  if (secret !== process.env.TELEGRAM_WEBHOOK_SEC) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  try {
+    const update = await request.json();
+
+    // ── A button tap (the Renew button) ──
+    if (update.callback_query?.data === "login_renew") {
+      const q = update.callback_query;
+      const result = await getOrCreateCode(q.from);
+      await callTelegram("editMessageText", {
+        chat_id: q.message.chat.id,
+        message_id: q.message.message_id,
+        text: codeMessage(result),
+        parse_mode: "Markdown",
+        reply_markup: result.reused ? undefined : RENEW_KEYBOARD,
+      });
+      await callTelegram("answerCallbackQuery", { callback_query_id: q.id });
+      return NextResponse.json({ ok: true });
+    }
+
+    const msg = update.message;
+
+    // ── /start — welcome ──
+    if (msg?.text && /^\/start\b/.test(msg.text.trim())) {
+      await callTelegram("sendMessage", {
+        chat_id: msg.chat.id,
+        text: WELCOME,
+        parse_mode: "Markdown",
+        reply_markup: GET_CODE_KEYBOARD,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    // ── A /login message ──
+    if (msg?.text && /^\/login\b/.test(msg.text.trim())) {
+      const result = await getOrCreateCode(msg.from);
+      await callTelegram("sendMessage", {
+        chat_id: msg.chat.id,
+        text: codeMessage(result),
+        parse_mode: "Markdown",
+        reply_markup: result.reused ? undefined : RENEW_KEYBOARD,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    // Anything else: acknowledge so Telegram stops retrying.
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Telegram webhook error:", error);
+    // Still return 200 — a 500 makes Telegram retry the same update forever.
+    return NextResponse.json({ ok: true });
+  }
+}

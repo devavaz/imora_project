@@ -1,0 +1,105 @@
+rules_version = '2';
+
+// ── Imora SAT Prep — Firestore security rules ──
+//
+// Public reference data (questions, passages, decks, tests, stats):
+//   - Read: anyone
+//   - Write: server only (Admin SDK bypasses rules — seed scripts use Admin SDK)
+//
+// User-private data (profiles, sessions, progress):
+//   - Read/write: signed-in user, only their own docs
+//   - Server APIs use Admin SDK to bypass rules where needed
+//
+// Default-deny on anything not listed.
+//
+// Deploy:  firebase deploy --only firestore:rules
+// Or paste this into Firebase Console → Firestore → Rules → Publish.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─────────────────────────────────────────────────────────────────────
+    // Public reference data — anyone can read, no client writes
+    // ─────────────────────────────────────────────────────────────────────
+    match /practice_questions/{doc} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /practice_passages/{doc} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /practice_tests/{doc} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /practice_stats/{doc} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /flash_decks/{doc} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /flash_cards/{doc} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // User-private data — owner-only access
+    // Most API routes use Admin SDK and bypass these, so client reads/writes
+    // are restricted to the authenticated owner only.
+    // ─────────────────────────────────────────────────────────────────────
+    match /profiles/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false; // writes flow through API routes (Admin SDK)
+
+      match /{subcollection=**} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow write: if false;
+      }
+    }
+
+    match /users/{uid}/{subcollection=**} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // Server-managed collections — no direct client access.
+    // Reads are proxied through API routes that filter by request.auth.uid.
+    // ─────────────────────────────────────────────────────────────────────
+    match /question_progress/{doc} {
+      allow read, write: if false;
+    }
+
+    match /practice_sessions/{doc} {
+      allow read, write: if false;
+    }
+
+    // Telegram 6-digit login codes. Minted by the bot (imora-admin, Admin SDK),
+    // read + burned by /api/auth/telegram/code (Admin SDK). No client touches
+    // these — a code in the clear would otherwise be a login bypass.
+    match /loginCodes/{code} {
+      allow read, write: if false;
+    }
+
+    // Tracks each user's currently-active login code (bot-only bookkeeping).
+    match /loginUsers/{telegramId} {
+      allow read, write: if false;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // Default deny — anything not explicitly allowed above is blocked.
+    // ─────────────────────────────────────────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
