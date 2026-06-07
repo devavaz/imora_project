@@ -10,10 +10,10 @@ import {
 import type { Icon } from "@phosphor-icons/react";
 
 const categories: { icon: Icon; label: string; count: string; href: string }[] = [
-  { icon: MathOperations, label: "Math", count: "320+ questions", href: "/practice/questions?topic=Math" },
-  { icon: BookOpen, label: "Reading", count: "280+ questions", href: "/practice/questions?topic=English+Reading" },
-  { icon: PencilLine, label: "Writing", count: "250+ questions", href: "/practice/questions?topic=Writing" },
-  { icon: Target, label: "Full-Length Tests", count: "Timed mocks", href: "/practice/tests" },
+  { icon: MathOperations, label: "Math", count: "320+ questions", href: "/tests" },
+  { icon: BookOpen, label: "Reading", count: "280+ questions", href: "/tests" },
+  { icon: PencilLine, label: "Writing", count: "250+ questions", href: "/tests" },
+  { icon: Target, label: "Full-Length Tests", count: "Timed mocks", href: "/tests" },
 ];
 
 export default function Categories() {

@@ -37,31 +37,31 @@ const TYPE_LABELS: Record<TaskType, string> = {
 // ── Mock data ─────────────────────────────────────────────────────────────────
 const buildInitialData = (): Record<string, StudyTask[]> => ({
   "2026-03-29": [
-    { id: "t1",  title: "Inferences",                       type: "reading", questionsCount: 12, timeEstimate: "20m", href: "/practice/questions" },
-    { id: "t2",  title: "Vocab",                            type: "vocab",   wordsCount: 20,     timeEstimate: "15m", href: "/practice/vocab" },
+    { id: "t1",  title: "Inferences",                       type: "reading", questionsCount: 12, timeEstimate: "20m", href: "/tests" },
+    { id: "t2",  title: "Vocab",                            type: "vocab",   wordsCount: 20,     timeEstimate: "15m", href: "/drills" },
   ],
   "2026-03-30": [
-    { id: "t3",  title: "Linear equations in one variable", type: "math",    questionsCount: 12, timeEstimate: "20m", href: "/practice/questions" },
+    { id: "t3",  title: "Linear equations in one variable", type: "math",    questionsCount: 12, timeEstimate: "20m", href: "/tests" },
   ],
   "2026-03-31": [
-    { id: "t4",  title: "Inferences",                       type: "reading", questionsCount: 8,  timeEstimate: "20m", href: "/practice/questions" },
-    { id: "t5",  title: "Linear equations in one variable", type: "math",    questionsCount: 8,  timeEstimate: "20m", href: "/practice/questions" },
-    { id: "t6",  title: "Vocab",                            type: "vocab",   wordsCount: 20,     timeEstimate: "15m", href: "/practice/vocab" },
+    { id: "t4",  title: "Inferences",                       type: "reading", questionsCount: 8,  timeEstimate: "20m", href: "/tests" },
+    { id: "t5",  title: "Linear equations in one variable", type: "math",    questionsCount: 8,  timeEstimate: "20m", href: "/tests" },
+    { id: "t6",  title: "Vocab",                            type: "vocab",   wordsCount: 20,     timeEstimate: "15m", href: "/drills" },
   ],
   "2026-04-01": [
-    { id: "t7",  title: "Linear functions",                 type: "math",    questionsCount: 12, timeEstimate: "20m", href: "/practice/questions" },
-    { id: "t8",  title: "Central Ideas and Details",        type: "reading", questionsCount: 12, timeEstimate: "20m", href: "/practice/questions" },
-    { id: "t9",  title: "Vocab",                            type: "vocab",   wordsCount: 20,     timeEstimate: "15m", href: "/practice/vocab" },
+    { id: "t7",  title: "Linear functions",                 type: "math",    questionsCount: 12, timeEstimate: "20m", href: "/tests" },
+    { id: "t8",  title: "Central Ideas and Details",        type: "reading", questionsCount: 12, timeEstimate: "20m", href: "/tests" },
+    { id: "t9",  title: "Vocab",                            type: "vocab",   wordsCount: 20,     timeEstimate: "15m", href: "/drills" },
   ],
   "2026-04-02": [
-    { id: "t10", title: "Central Ideas and Details",        type: "reading", questionsCount: 8,  timeEstimate: "20m", href: "/practice/questions" },
-    { id: "t11", title: "Linear functions",                 type: "math",    questionsCount: 8,  timeEstimate: "20m", href: "/practice/questions" },
-    { id: "t12", title: "Vocab",                            type: "vocab",   wordsCount: 20,     timeEstimate: "15m", href: "/practice/vocab" },
+    { id: "t10", title: "Central Ideas and Details",        type: "reading", questionsCount: 8,  timeEstimate: "20m", href: "/tests" },
+    { id: "t11", title: "Linear functions",                 type: "math",    questionsCount: 8,  timeEstimate: "20m", href: "/tests" },
+    { id: "t12", title: "Vocab",                            type: "vocab",   wordsCount: 20,     timeEstimate: "15m", href: "/drills" },
   ],
   "2026-04-03": [
-    { id: "t13", title: "Linear equations in two variables",type: "math",    questionsCount: 12, timeEstimate: "20m", href: "/practice/questions" },
-    { id: "t14", title: "Command of Evidence",              type: "reading", questionsCount: 12, timeEstimate: "20m", href: "/practice/questions" },
-    { id: "t15", title: "Vocab",                            type: "vocab",   wordsCount: 20,     timeEstimate: "15m", href: "/practice/vocab" },
+    { id: "t13", title: "Linear equations in two variables",type: "math",    questionsCount: 12, timeEstimate: "20m", href: "/tests" },
+    { id: "t14", title: "Command of Evidence",              type: "reading", questionsCount: 12, timeEstimate: "20m", href: "/tests" },
+    { id: "t15", title: "Vocab",                            type: "vocab",   wordsCount: 20,     timeEstimate: "15m", href: "/drills" },
   ],
   "2026-04-04": [],
 });
@@ -95,7 +95,7 @@ function TaskModal({
       title: title.trim(),
       type,
       timeEstimate: time,
-      href: type === "vocab" ? "/practice/vocab" : "/practice/questions",
+      href: type === "vocab" ? "/drills" : "/tests",
       ...(type === "vocab" ? { wordsCount: count } : { questionsCount: count }),
     };
     onSave(payload);
@@ -466,7 +466,7 @@ export default function CalendarPlanner() {
                                       {task.timeEstimate}
                                     </div>
                                     <Link
-                                      href={task.href ?? "/practice/questions"}
+                                      href={task.href ?? "/tests"}
                                       onClick={e => e.stopPropagation()}
                                       className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold bg-white/80 transition-all hover:scale-105 active:scale-95 ${s.btn}`}
                                     >

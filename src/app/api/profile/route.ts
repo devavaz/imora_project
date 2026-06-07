@@ -87,11 +87,12 @@ export async function PATCH(request: Request) {
 
     // Explicit allowlist of fields the client is permitted to update
     const allowedKeys = [
-      "displayName", 
-      "satTestDate", 
-      "notes", 
-      "todos", 
-      "weeklyXpGoal", 
+      "displayName",
+      "satTestDate",
+      "targetBand",
+      "notes",
+      "todos",
+      "weeklyXpGoal",
       "dailyMinGoal"
     ];
     

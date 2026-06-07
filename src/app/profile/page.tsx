@@ -71,13 +71,13 @@ const leagues = {
 };
 
 const studyPlanDays: { day: string; topic: string; mode: string; href: string; icon: Icon; color: string; bg: string }[] = [
-  { day: "Mon", topic: "Algebra",    mode: "Question Bank",  href: "/practice/questions", icon: Lightning,  color: "text-violet-500", bg: "bg-violet-500/10" },
-  { day: "Tue", topic: "Writing",    mode: "Question Bank",  href: "/practice/questions", icon: PencilLine, color: "text-coral",      bg: "bg-coral/10" },
-  { day: "Wed", topic: "Geometry",   mode: "Question Bank",  href: "/practice/questions", icon: Cube,       color: "text-amber-500",  bg: "bg-amber-500/10" },
-  { day: "Thu", topic: "Full Test",  mode: "Practice Test",  href: "/practice/tests",     icon: Exam,       color: "text-blue",       bg: "bg-blue/10" },
-  { day: "Fri", topic: "Writing",    mode: "Question Bank",  href: "/practice/questions", icon: PencilLine, color: "text-coral",      bg: "bg-coral/10" },
-  { day: "Sat", topic: "Reading",    mode: "Question Bank",  href: "/practice/questions", icon: Target,     color: "text-violet-500", bg: "bg-violet-500/10" },
-  { day: "Sun", topic: "Review",     mode: "Question Bank",  href: "/practice/questions", icon: Fire,       color: "text-primary",    bg: "bg-primary/10" },
+  { day: "Mon", topic: "Algebra",    mode: "Question Bank",  href: "/tests", icon: Lightning,  color: "text-violet-500", bg: "bg-violet-500/10" },
+  { day: "Tue", topic: "Writing",    mode: "Question Bank",  href: "/tests", icon: PencilLine, color: "text-coral",      bg: "bg-coral/10" },
+  { day: "Wed", topic: "Geometry",   mode: "Question Bank",  href: "/tests", icon: Cube,       color: "text-amber-500",  bg: "bg-amber-500/10" },
+  { day: "Thu", topic: "Full Test",  mode: "Practice Test",  href: "/tests",     icon: Exam,       color: "text-blue",       bg: "bg-blue/10" },
+  { day: "Fri", topic: "Writing",    mode: "Question Bank",  href: "/tests", icon: PencilLine, color: "text-coral",      bg: "bg-coral/10" },
+  { day: "Sat", topic: "Reading",    mode: "Question Bank",  href: "/tests", icon: Target,     color: "text-violet-500", bg: "bg-violet-500/10" },
+  { day: "Sun", topic: "Review",     mode: "Question Bank",  href: "/tests", icon: Fire,       color: "text-primary",    bg: "bg-primary/10" },
 ];
 
 /* ─── Helpers ─── */
@@ -473,14 +473,15 @@ export default function ProfilePage() {
   const [newTodo, setNewTodo] = useState("");
   const [satTestDate, setSatTestDate] = useState("");
   const [editingTestDate, setEditingTestDate] = useState(false);
+  const [targetBand, setTargetBand] = useState<number | "">("");
   const [notes, setNotes] = useState("");
   const [editingNotes, setEditingNotes] = useState(false);
 
   const bookmarkedQuestions = [
-    { id: 1, subject: "Algebra", question: "Quadratic formula word problem", difficulty: "Medium", href: "/practice/questions" },
-    { id: 2, subject: "Reading", question: "Main idea inference — passage 3", difficulty: "Hard", href: "/practice/questions" },
-    { id: 3, subject: "Writing", question: "Comma splice vs. semicolon", difficulty: "Easy", href: "/practice/questions" },
-    { id: 4, subject: "Geometry", question: "Circle theorem — inscribed angles", difficulty: "Hard", href: "/practice/questions" },
+    { id: 1, subject: "Algebra", question: "Quadratic formula word problem", difficulty: "Medium", href: "/tests" },
+    { id: 2, subject: "Reading", question: "Main idea inference — passage 3", difficulty: "Hard", href: "/tests" },
+    { id: 3, subject: "Writing", question: "Comma splice vs. semicolon", difficulty: "Easy", href: "/tests" },
+    { id: 4, subject: "Geometry", question: "Circle theorem — inscribed angles", difficulty: "Hard", href: "/tests" },
   ];
 
   const daysUntilSAT = satTestDate
@@ -513,6 +514,7 @@ export default function ProfilePage() {
     if (!profile) return;
     if (profile.todos) setTodos(profile.todos);
     if (profile.satTestDate) setSatTestDate(profile.satTestDate);
+    if (typeof profile.targetBand === "number") setTargetBand(profile.targetBand);
     if (profile.notes) setNotes(profile.notes);
     if (profile.weeklyXpGoal) { setWeeklyXpGoal(profile.weeklyXpGoal); setTempXpGoal(profile.weeklyXpGoal); }
     if (profile.dailyMinGoal) { setDailyMinGoal(profile.dailyMinGoal); setTempMinGoal(profile.dailyMinGoal); }
@@ -1287,7 +1289,46 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              {/* ── SAT Test Date ── */}
+              {/* ── Target Band ── */}
+              <div className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.03] max-md:rounded-xl">
+                <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
+                  <div className="flex items-center gap-2.5 max-md:gap-2">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 max-md:h-5 max-md:w-5">
+                      <Target size={12} weight="duotone" className="text-primary" />
+                    </div>
+                    <span className="text-sm font-bold text-foreground max-md:text-xs">Target Band</span>
+                  </div>
+                </div>
+                <div className="p-6 max-md:p-3.5">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-5xl font-black text-foreground max-md:text-4xl">
+                        {targetBand === "" ? "—" : Number(targetBand).toFixed(1)}
+                      </p>
+                      <p className="mt-1 text-sm font-bold text-muted">overall band goal</p>
+                    </div>
+                    <select
+                      value={targetBand === "" ? "" : String(targetBand)}
+                      onChange={(e) => {
+                        const v = e.target.value === "" ? "" : Number(e.target.value);
+                        setTargetBand(v);
+                        if (v !== "") mutation.mutate({ targetBand: v });
+                      }}
+                      className="rounded-xl border border-border bg-white/70 px-4 py-2.5 text-sm font-semibold text-foreground outline-none focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
+                    >
+                      <option value="">Set goal…</option>
+                      {[5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9].map((b) => (
+                        <option key={b} value={b}>Band {b.toFixed(1)}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <p className="mt-4 text-[11px] leading-relaxed text-muted">
+                    Shown on your dashboard to track the gap to your goal across all four skills.
+                  </p>
+                </div>
+              </div>
+
+              {/* ── IELTS Test Date ── */}
               <div className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.03] max-md:rounded-xl">
                 <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
                   <div className="flex items-center gap-2.5 max-md:gap-2">
@@ -1564,7 +1605,7 @@ export default function ProfilePage() {
                 <p className="mx-auto mt-2 max-w-[280px] text-muted">
                   Questions you bookmark during practice will appear here for review.
                 </p>
-                <Link href="/practice" className="mt-8 rounded-2xl bg-primary px-8 py-4 font-black text-white shadow-[0_8px_20px_rgba(46,204,113,0.3)] transition-all hover:translate-y-[-2px] hover:shadow-[0_12px_24px_rgba(46,204,113,0.4)] active:translate-y-0">
+                <Link href="/tests" className="mt-8 rounded-2xl bg-primary px-8 py-4 font-black text-white shadow-[0_8px_20px_rgba(46,204,113,0.3)] transition-all hover:translate-y-[-2px] hover:shadow-[0_12px_24px_rgba(46,204,113,0.4)] active:translate-y-0">
                   Start Practice
                 </Link>
               </div>
@@ -1602,7 +1643,7 @@ export default function ProfilePage() {
                           <Trash size={18} weight="duotone" />
                         </button>
                         <Link 
-                          href={`/practice/questions?id=${b.id}`}
+                          href="/tests"
                           className="flex h-10 px-5 items-center justify-center rounded-xl bg-primary font-bold text-white shadow-sm transition-all hover:shadow-md active:scale-95"
                         >
                           Review

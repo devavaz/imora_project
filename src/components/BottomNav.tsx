@@ -12,7 +12,7 @@ import {
 const navItems = [
   { href: "/home", label: "Home", icon: House },
   { href: "/courses", label: "Courses", icon: BookOpen },
-  { href: "/practice/questions", label: "Practice", icon: PencilLine },
+  { href: "/tests", label: "Practice", icon: PencilLine },
   { href: "/profile", label: "Profile", icon: UserCircle },
 ];
 
@@ -25,7 +25,7 @@ export default function BottomNav() {
         {navItems.map((item) => {
           const isActive =
             pathname === item.href ||
-            (item.href === "/practice/questions" && pathname.startsWith("/practice"));
+            (item.href === "/tests" && (pathname.startsWith("/tests") || pathname.startsWith("/drills")));
           const Icon = item.icon;
 
           return (

@@ -23,8 +23,15 @@ const categories: { id: Category; label: string; icon: typeof Bug }[] = [
   { id: "other", label: "Other", icon: DotsThree },
 ];
 
-// Routes where the floating button would obstruct the UI (e.g. fullscreen practice).
-const HIDDEN_ROUTES = ["/practice/questions/practice", "/tg"];
+// Routes where the floating button would obstruct the UI (e.g. fullscreen exams).
+const HIDDEN_ROUTES = [
+  "/tests/listening",
+  "/tests/reading",
+  "/tests/writing",
+  "/tests/speaking",
+  "/drills/",
+  "/tg",
+];
 
 export default function FeedbackButton() {
   const pathname = usePathname() ?? "";

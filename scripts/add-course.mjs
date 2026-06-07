@@ -1,0 +1,75 @@
+// Add ONE new course (15 lessons) to a skill via the Gemini CLI, web-grounded in
+// the latest official IELTS info, then append it to curriculum.json.
+//
+// Usage:
+//   node scripts/add-course.mjs <skill> ["optional course theme/title hint"]
+//   # then fill the lesson MDX (resumable):
+//   node scripts/gen-lessons.mjs
+//
+// <skill> is one of: listening | reading | writing | speaking
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+
+const root = process.cwd();
+const file = path.join(root, "src/data/courses/curriculum.json");
+const curriculum = JSON.parse(fs.readFileSync(file, "utf8"));
+
+const skillKey = (process.argv[2] || "").toLowerCase();
+const hint = process.argv[3] || "";
+const skill = curriculum.skills.find((s) => s.key === skillKey);
+if (!skill) {
+  console.error(`Unknown skill "${skillKey}". Use one of: ${curriculum.skills.map((s) => s.key).join(", ")}`);
+  process.exit(1);
+}
+
+const existingCourses = skill.courses.map((c) => `${c.title} (${c.slug})`).join("; ") || "(none yet)";
+const existingLessons = skill.courses.flatMap((c) => c.lessons.map((l) => l.title)).join("; ");
+
+const prompt = `You are an IELTS curriculum designer. BEFORE answering, browse the web for the latest, most trustworthy IELTS information — prefer official sources (ielts.org, British Council, IDP IELTS, Cambridge). Ensure everything reflects the CURRENT test format and is accurate.
+
+Design ONE NEW course for the "${skill.title}" section of an IELTS Academic prep app.${hint ? `\nDesired theme/angle: ${hint}` : ""}
+
+It must NOT duplicate these existing courses: ${existingCourses}
+It must NOT repeat these existing lesson topics: ${existingLessons || "(none yet)"}
+
+Output RAW JSON ONLY (no markdown, no fences) for a single course object:
+{
+  "slug": "kebab-unique-course-slug",
+  "title": "course title",
+  "blurb": "one-sentence course description",
+  "lessons": [
+    { "slug": "kebab-unique-within-course", "title": "short punchy lesson title", "summary": "one sentence on what it covers", "minutes": 10 }
+  ]
+}
+
+Requirements:
+- EXACTLY 15 lessons, ordered foundational -> advanced, each distinct and genuinely useful for this skill.
+- slug must be unique vs the existing course slugs.
+- minutes between 7 and 15.
+- Valid JSON, no trailing commas. RAW JSON ONLY.`;
+
+console.log(`Generating a new ${skill.title} course via Gemini (browsing for latest info)…`);
+const out = execFileSync("gemini", ["-y", "--skip-trust", "-p", prompt], {
+  encoding: "utf8",
+  maxBuffer: 10 * 1024 * 1024,
+  stdio: ["ignore", "pipe", "ignore"],
+});
+
+let raw = out.trim().replace(/^```(json)?/i, "").replace(/```$/i, "").trim();
+raw = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
+const course = JSON.parse(raw);
+
+if (!course.slug || !course.title || !Array.isArray(course.lessons) || course.lessons.length < 15) {
+  console.error("Generated course failed validation:", JSON.stringify(course).slice(0, 200));
+  process.exit(1);
+}
+if (skill.courses.some((c) => c.slug === course.slug)) {
+  console.error(`Course slug "${course.slug}" already exists for ${skill.key}. Re-run for a different one.`);
+  process.exit(1);
+}
+
+skill.courses.push(course);
+fs.writeFileSync(file, JSON.stringify(curriculum, null, 2) + "\n");
+console.log(`Added "${course.title}" (${course.lessons.length} lessons) to ${skill.key}.`);
+console.log("Next: run  node scripts/gen-lessons.mjs  to write the lesson MDX (resumable).");

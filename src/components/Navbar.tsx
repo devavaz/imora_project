@@ -52,16 +52,16 @@ const navSections: NavSection[] = [
   {
     header: "Practice",
     items: [
-      { href: "/practice/questions", label: "Question Bank",     icon: BookOpenText, tint: "text-primary", match: (p) => p.startsWith("/practice/questions") },
-      { href: "/practice/tests",     label: "Full-Length Tests", icon: Target,       tint: "text-blue",    match: (p) => p.startsWith("/practice/tests") },
+      { href: "/tests",  label: "Tests",  icon: Target,       tint: "text-blue",    match: (p) => p.startsWith("/tests") },
+      { href: "/drills", label: "Drills", icon: BookOpenText, tint: "text-primary", match: (p) => p.startsWith("/drills") },
     ],
   },
   {
     header: "Progress",
     items: [
-      { href: "/progress/saved",           label: "Saved",           icon: Bookmark,    tint: "text-amber-500" },
-      { href: "/progress/mistakes",        label: "Mistakes Log",    icon: Warning,     tint: "text-coral" },
-      { href: "/progress/score-predictor", label: "Score Predictor", icon: ChartLineUp, tint: "text-blue" },
+      { href: "/progress/saved",           label: "Saved",          icon: Bookmark,    tint: "text-amber-500" },
+      { href: "/progress/mistakes",        label: "Mistakes Log",   icon: Warning,     tint: "text-coral" },
+      { href: "/progress/score-predictor", label: "Band Predictor", icon: ChartLineUp, tint: "text-blue" },
     ],
   },
 ];

@@ -10,6 +10,15 @@
   --theme-muted: #5c5c7a;
   --theme-border: #e8e8ef;
   --theme-surface: #f7f7fb;
+
+  /* Raw brand vars consumed directly by inline styles / SVG gradients in the
+   * ported IELTS exam shells (they reference bare --brand-*, not --color-brand-*).
+   * Tuned to imora's green identity. */
+  --brand-primary: #2ecc71;
+  --brand-wine: #27ae60;
+  --brand-coral: #ff6b6b;
+  --brand-surface: #e9f9f0;
+  --brand-glow: rgba(46, 204, 113, 0.35);
 }
 
 @theme inline {
@@ -37,6 +46,44 @@
   --color-gold: #b08a3e;
   --color-forest: #3f6b4e;
   --color-claret: #9e3b34;
+
+  /* ── Ported IELTS practice (Aura) token aliases to the imora palette ──
+   * The exam shells, tests hub and drills use brand, module and accent-slate
+   * utility classes. We alias them onto imora's green + Examination-Hall
+   * colours so the ported components read as part of imora rather than
+   * re-skinning each class. */
+  --color-brand-primary: var(--color-primary);
+  --color-brand-wine: var(--color-primary-hover);
+  --color-brand-coral: var(--color-coral);
+  --color-brand-surface: #e9f9f0;
+  --color-brand-surface-hover: #d9f3e4;
+  --color-brand-glow: rgba(46, 204, 113, 0.35);
+  --color-accent-slate: var(--color-navy);
+  --color-accent-slate-surface: var(--color-paper-2);
+
+  /* Per-skill identity — uses imora's own accent hues (the same values the
+   * sidebar nav tints with) plus a light tint surface for each, so the tests
+   * hub / drills recolor per skill while staying on imora's palette. */
+  --color-module-reading: #4a90d9;            /* blue */
+  --color-module-reading-surface: #eaf3fb;
+  --color-module-listening: #8b5cf6;          /* violet */
+  --color-module-listening-surface: #f2edfe;
+  --color-module-writing: #ff6b6b;            /* coral */
+  --color-module-writing-surface: #ffeceb;
+  --color-module-speaking: #10b981;           /* emerald */
+  --color-module-speaking-surface: #e7f8f1;
+  --color-module-drill: #f59e0b;              /* amber */
+  --color-module-drill-surface: #fef3e2;
+
+  /* Extra type/shadow scale used by the ported components */
+  --text-xsmall: 0.625rem;
+  --shadow-3xs: 0 1px 2px 0 rgb(0 0 0 / 0.03);
+  /* imora's dashboard UI is Geist sans throughout — map the ported components'
+   * heading + mono utilities onto it so the tests hub / drills cards read as
+   * imora (Fraunces/Newsreader stay reserved for editorial + exam passages). */
+  --font-heading: var(--font-sans);
+  --font-mono: var(--font-sans);
+  --font-serif: var(--font-reading);
 
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
@@ -112,6 +159,12 @@
 body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Italic display serif used by the ported speaking shell. */
+.font-serif-display {
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
 }
 
 @keyframes fadeIn {

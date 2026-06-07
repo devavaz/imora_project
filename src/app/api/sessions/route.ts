@@ -32,7 +32,7 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { mode, topic, total_questions, correct_count, time_spent_seconds } = body;
+    const { mode, topic, total_questions, correct_count, time_spent_seconds, module, band_estimate } = body;
 
     if (
       typeof correct_count !== "number" ||
@@ -47,6 +47,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid session data" }, { status: 400 });
     }
 
+    // Optional IELTS fields (sent by the exam shells). band_estimate is the
+    // estimated band (0–9); module is the skill ("listening"/"reading"/…).
+    const hasBand =
+      typeof band_estimate === "number" && band_estimate >= 0 && band_estimate <= 9;
+
     const xp_earned = correct_count * XP_PER_CORRECT;
 
     await adminDb.collection("practice_sessions").add({
@@ -57,6 +62,8 @@ export async function POST(request: Request) {
       correct_count,
       xp_earned,
       time_spent_seconds: time_spent_seconds || 0,
+      ...(typeof module === "string" && module ? { module } : {}),
+      ...(hasBand ? { band_estimate } : {}),
       completed_at: new Date().toISOString()
     });
 

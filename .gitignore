@@ -41,3 +41,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Large Cambridge listening audio — host on CDN/Storage or Git LFS, not in git
+/public/cambridge/**/*.mp3

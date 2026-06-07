@@ -1,0 +1,445 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  RefreshCcw,
+  Sparkles,
+  Target,
+} from "lucide-react";
+
+import Navbar from "@/components/Navbar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import type { QuestionType } from "@/data/cambridge/types";
+import {
+  QuestionRenderer,
+  scoreGroup,
+  type AnswerValue,
+} from "@/app/tests/(exam)/reading/reading-questions";
+
+import { recordPracticeSession } from "@/lib/activity/record";
+
+import type { Drill, DrillDifficulty } from "@/data/drills/types";
+
+interface DrillRunnerProps {
+  drills: Drill[];
+  type: QuestionType;
+  label: string;
+}
+
+const DIFFICULTY_TONE: Record<DrillDifficulty, string> = {
+  easy: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
+  medium: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
+  hard: "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/25",
+};
+
+/**
+ * Single-pane, no-timer drill UX. Intentionally different from the exam
+ * shell — this is practice, not assessment.
+ *
+ * TODO(tier-3): when AI-generated drills land and the `drills` table is
+ * populated, write per-question rows into `drill_attempts` on submit.
+ * Today, tier-1 slices don't have a `drills.id` to reference and the
+ * `drill_attempts.drill_id` foreign key is NOT NULL, so attempt logging
+ * is intentionally skipped here. A schema migration making `drill_id`
+ * nullable (plus an indexed `source` text column) would unblock attempt
+ * tracking for tier-1 slices without waiting on tier 3.
+ */
+export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
+  const router = useRouter();
+  const [currentIndex, setCurrentIndex] = useState(0);
+  // One global answer map keyed by absolute question number. Because every
+  // drill comes from a different passage with non-overlapping question ranges
+  // (or at least disjoint enough that re-using a number across drills is
+  // unlikely), we can store all of them in one Record.
+  const [answers, setAnswers] = useState<Record<number, AnswerValue>>({});
+  const [submitted, setSubmitted] = useState<Set<number>>(new Set());
+  // Guards the one-time session log on completion (see effect below).
+  const hasRecordedRef = useRef(false);
+
+  const current = drills[currentIndex];
+
+  const isSubmitted = submitted.has(currentIndex);
+  const isLast = currentIndex === drills.length - 1;
+  const done = submitted.size === drills.length;
+
+  const handleAnswer = useCallback((qNum: number, value: AnswerValue) => {
+    setAnswers((prev) => ({ ...prev, [qNum]: value }));
+  }, []);
+
+  // QuestionRenderer needs these but they're a no-op in the drill UX (no
+  // marking-for-review, no question-strip nav, no per-question focus state).
+  const noopMark = useCallback(() => {}, []);
+  const noopActive = useCallback(() => {}, []);
+  const noopRegister = useCallback(() => {}, []);
+  const questionRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const registerQuestionRef = useCallback(
+    (qNum: number, el: HTMLDivElement | null) => {
+      questionRefs.current[qNum] = el;
+    },
+    [],
+  );
+
+  const submitCurrent = useCallback(() => {
+    setSubmitted((prev) => {
+      const next = new Set(prev);
+      next.add(currentIndex);
+      return next;
+    });
+    const correct = scoreGroup(current.group, answers, current.answers);
+    const total = current.group.range[1] - current.group.range[0] + 1;
+    toast.success(`Drill ${currentIndex + 1}: ${correct}/${total} correct`);
+  }, [currentIndex, current, answers]);
+
+  const goNext = useCallback(() => {
+    if (currentIndex < drills.length - 1) {
+      setCurrentIndex((i) => i + 1);
+    }
+  }, [currentIndex, drills.length]);
+
+  const reset = useCallback(() => {
+    setAnswers({});
+    setSubmitted(new Set());
+    setCurrentIndex(0);
+    hasRecordedRef.current = false;
+    router.refresh();
+  }, [router]);
+
+  // Per-drill scores — recomputed on every render but cheap (≤5 drills × tiny
+  // arrays). Used by both the live "next drill" banner and the final summary.
+  const perDrillScores = useMemo(() => {
+    return drills.map((d, idx) => {
+      const total = d.group.range[1] - d.group.range[0] + 1;
+      if (!submitted.has(idx)) return { correct: 0, total, scored: false };
+      const correct = scoreGroup(d.group, answers, d.answers);
+      return { correct, total, scored: true };
+    });
+  }, [drills, answers, submitted]);
+
+  const totals = useMemo(() => {
+    let correct = 0;
+    let total = 0;
+    for (const s of perDrillScores) {
+      if (s.scored) {
+        correct += s.correct;
+        total += s.total;
+      }
+    }
+    return { correct, total };
+  }, [perDrillScores]);
+
+  // Persist the finished set once, when the last drill is submitted. We log at
+  // session granularity (one row for the 5-drill set) into `practice_sessions`
+  // rather than per-question `drill_attempts` — see the file-header TODO. A ref
+  // guards against re-firing on subsequent renders (and after "Try again",
+  // `reset()` clears it so the next set logs too).
+  useEffect(() => {
+    if (!done || hasRecordedRef.current) return;
+    hasRecordedRef.current = true;
+    void recordPracticeSession({
+      module: "drill",
+      activityType: type,
+      source: drills[0]?.source ?? null,
+      label: `${label} drill`,
+      correct: totals.correct,
+      total: totals.total,
+      details: {
+        perDrill: perDrillScores.map((s) => ({
+          correct: s.correct,
+          total: s.total,
+        })),
+      },
+    });
+  }, [done, type, label, drills, totals, perDrillScores]);
+
+  if (done) {
+    return (
+      <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
+        <Navbar />
+        <div className="flex-1 p-6 md:p-8 overflow-y-auto max-w-3xl mx-auto w-full space-y-6">
+          <Link
+            href="/drills"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors"
+          >
+            <ArrowLeft className="h-3 w-3" />
+            Back to drills
+          </Link>
+
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-brand-primary mb-1">
+              <Sparkles className="h-4 w-4" />
+              <span className="text-xsmall uppercase tracking-widest font-semibold text-brand-primary/90">
+                Session complete
+              </span>
+            </div>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              {label}
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              5-drill set finished. Review your accuracy below.
+            </p>
+          </div>
+
+          {/* Summary card */}
+          <Card>
+            <CardContent className="py-5 space-y-5">
+              <div className="flex items-center gap-5">
+                <div className="flex flex-col items-center justify-center w-24 h-24 rounded-xl bg-brand-surface border border-brand-primary/15">
+                  <span className="text-xsmall font-mono uppercase text-brand-primary/70">
+                    Correct
+                  </span>
+                  <span className="text-2xl font-bold text-brand-primary font-mono">
+                    {totals.correct}/{totals.total}
+                  </span>
+                </div>
+                <div className="flex flex-col items-center justify-center w-24 h-24 rounded-xl bg-slate-900 text-white">
+                  <span className="text-xsmall font-mono uppercase opacity-80">
+                    Accuracy
+                  </span>
+                  <span className="text-2xl font-bold font-mono">
+                    {totals.total === 0
+                      ? "0%"
+                      : `${Math.round((totals.correct / totals.total) * 100)}%`}
+                  </span>
+                </div>
+                <div className="flex-1 space-y-1 text-xs text-muted-foreground">
+                  <p>
+                    <strong className="text-foreground font-semibold">
+                      {drills.length}
+                    </strong>{" "}
+                    drill set{drills.length === 1 ? "" : "s"} completed.
+                  </p>
+                  <p>One question type, focused practice — that&apos;s how the
+                  6.5→7.5 gap closes.</p>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <h4 className="text-xsmall uppercase font-bold tracking-widest text-muted-foreground">
+                  Per-drill breakdown
+                </h4>
+                <div className="flex flex-wrap gap-2 text-[11px]">
+                  {perDrillScores.map((s, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 font-mono"
+                    >
+                      <span className="text-muted-foreground">
+                        Drill {idx + 1}
+                      </span>
+                      <span className="text-foreground font-semibold">
+                        {s.correct}/{s.total}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <Button onClick={reset}>
+              <RefreshCcw className="h-3.5 w-3.5" />
+              Try again
+            </Button>
+            <Link href="/drills">
+              <Button variant="outline" className="w-full sm:w-auto">
+                Back to drills
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Active drill (either pre-submit or in review mode).
+  const drillTotal = current.group.range[1] - current.group.range[0] + 1;
+  const currentScore = perDrillScores[currentIndex];
+
+  return (
+    <div className="h-screen bg-background text-foreground flex overflow-hidden">
+      <Navbar />
+
+      <main className="flex-1 flex flex-col min-w-0">
+        {/* ─── Compact top bar ─── */}
+        <header className="border-b border-border/45 px-5 md:px-7 py-3 flex items-center justify-between gap-3 flex-wrap shrink-0 bg-card/40">
+          <Link
+            href="/drills"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors"
+          >
+            <ArrowLeft className="h-3 w-3" />
+            Exit
+          </Link>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Badge variant="brandSurface" className="text-xsmall">
+              <Target className="h-3 w-3" />
+              {label}
+            </Badge>
+            {current.difficulty && (
+              <span
+                className={cn(
+                  "text-xsmall font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md border",
+                  DIFFICULTY_TONE[current.difficulty],
+                )}
+              >
+                {current.difficulty}
+              </span>
+            )}
+            <span className="text-[11px] font-mono text-muted-foreground">
+              {currentIndex + 1} / {drills.length}
+            </span>
+          </div>
+        </header>
+
+        {/* ─── Progress dots ─── */}
+        <div className="border-b border-border/40 px-5 md:px-7 py-2.5 shrink-0 flex items-center gap-1.5">
+          {drills.map((_, idx) => {
+            const isCurrent = idx === currentIndex;
+            const isDone = submitted.has(idx);
+            return (
+              <span
+                key={idx}
+                className={cn(
+                  "h-1.5 rounded-full transition-all",
+                  isCurrent ? "w-8 bg-brand-primary" : "w-4",
+                  !isCurrent && isDone && "bg-emerald-500/70",
+                  !isCurrent && !isDone && "bg-border",
+                )}
+                aria-label={`Drill ${idx + 1}${isDone ? " (submitted)" : ""}`}
+              />
+            );
+          })}
+        </div>
+
+        {/* ─── Split panes ─── */}
+        <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
+          {/* Passage (left, 60% on desktop, scrollable) */}
+          <article className="md:basis-3/5 md:max-w-[760px] overflow-y-auto px-5 md:px-8 py-6 md:py-8 md:border-r border-b md:border-b-0 border-border/45">
+            <header className="space-y-1.5 mb-6">
+              <h2 className="font-serif text-2xl md:text-[26px] font-bold tracking-tight text-foreground leading-tight">
+                {current.passage.title}
+              </h2>
+              {current.passage.subtitle && (
+                <p className="text-sm italic text-muted-foreground leading-relaxed">
+                  {current.passage.subtitle}
+                </p>
+              )}
+            </header>
+
+            <div className="space-y-4">
+              {current.passage.paragraphs.map((para, idx) => {
+                const paraId = `drill-${currentIndex}-p-${idx}`;
+                return (
+                  <div key={paraId} className="flex gap-3">
+                    {para.label && (
+                      <span className="shrink-0 w-6 h-6 flex items-center justify-center font-serif font-bold text-foreground text-sm">
+                        {para.label}
+                      </span>
+                    )}
+                    <p className="flex-1 leading-[1.85] text-justify text-foreground/95 text-[15px]">
+                      {para.text}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* CC-BY attribution at the bottom of the passage */}
+            <p className="mt-10 pt-4 border-t border-border/30 text-xsmall uppercase font-mono tracking-widest text-muted-foreground/55 break-all">
+              {current.source}
+            </p>
+          </article>
+
+          {/* Questions (right, 40%, scrollable, sticky CTA) */}
+          <section className="md:basis-2/5 flex-1 flex flex-col min-h-0 bg-secondary/15">
+            <div className="flex-1 overflow-y-auto px-5 md:px-6 py-6">
+              {isSubmitted && currentScore.scored && (
+                <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-3 flex items-center gap-3">
+                  <div className="h-9 w-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="h-4.5 w-4.5" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-sm font-semibold text-foreground">
+                      {currentScore.correct} of {currentScore.total} correct
+                    </h3>
+                    <p className="text-[11px] text-muted-foreground">
+                      Review the marked answers below.
+                    </p>
+                  </div>
+                  <span className="text-base font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                    {Math.round((currentScore.correct / currentScore.total) * 100)}%
+                  </span>
+                </div>
+              )}
+
+              <QuestionRenderer
+                key={`${currentIndex}-${type}`}
+                group={current.group}
+                answers={answers}
+                onAnswer={handleAnswer}
+                markedQuestions={{}}
+                onToggleMark={noopMark}
+                activeQuestion={current.group.range[0]}
+                setActiveQuestion={noopActive}
+                registerQuestionRef={
+                  isSubmitted ? noopRegister : registerQuestionRef
+                }
+                submitted={isSubmitted}
+                correctAnswers={current.answers}
+              />
+            </div>
+
+            {/* Sticky CTA pinned to the bottom of the question column */}
+            <div className="border-t border-border/45 px-5 md:px-6 py-3 bg-card/80 backdrop-blur shrink-0 flex items-center justify-between gap-3">
+              {!isSubmitted ? (
+                <>
+                  <p className="text-[11px] text-muted-foreground">
+                    {drillTotal} question{drillTotal === 1 ? "" : "s"}
+                  </p>
+                  <Button onClick={submitCurrent}>
+                    Submit
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <p className="text-[11px] text-muted-foreground">
+                    Drill {currentIndex + 1} reviewed
+                  </p>
+                  {isLast ? (
+                    <Button
+                      onClick={() => {
+                        // Force the `done` branch — submitted size already == drills.length
+                        // when this is the last drill, but the user's just been
+                        // reviewing. Triggering setSubmitted with the same set
+                        // would re-render to the summary screen.
+                        setSubmitted(new Set(submitted));
+                      }}
+                      className="font-semibold"
+                    >
+                      See results
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  ) : (
+                    <Button onClick={goNext}>
+                      Next drill
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}

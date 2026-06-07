@@ -1,0 +1,525 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import Navbar from "@/components/Navbar";
+import {
+  Search,
+  Clock,
+  ArrowRight,
+  X,
+  ChevronDown,
+  BookOpen,
+  Headphones,
+  PenLine,
+  Mic,
+  CheckCircle2,
+  type LucideIcon,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+
+export type Skill = "Reading" | "Listening" | "Writing" | "Speaking";
+export type Category = "Real-Exam" | "Cambridge" | "Gold" | "Mock" | "Speaking";
+export type Part = "Full Test" | "Part 1" | "Part 2" | "Part 3" | "Part 4";
+export type Difficulty = "Easy" | "Medium" | "Hard";
+
+export interface TestItem {
+  id: string;
+  /** Book + test name, without skill suffix. Skill is shown via sub-tab. */
+  title: string;
+  type: Skill;
+  category: Category;
+  part: Part;
+  difficulty: Difficulty;
+  bandRange: string;
+  completed: boolean;
+  score?: number;
+  isPremium: boolean;
+  duration: number;
+  aiTag: string;
+  description: string;
+  href: string;
+}
+
+interface TestsClientProps {
+  tests: TestItem[];
+}
+
+const CATEGORY_TABS: Array<{ id: Category; label: string }> = [
+  { id: "Cambridge", label: "Cambridge" },
+  { id: "Real-Exam", label: "Real Exam" },
+  { id: "Gold", label: "Gold" },
+  { id: "Mock", label: "AI Mocks" },
+  { id: "Speaking", label: "Speaking Rooms" },
+];
+
+const SKILL_TABS: Array<{ id: Skill; icon: LucideIcon }> = [
+  { id: "Reading", icon: BookOpen },
+  { id: "Listening", icon: Headphones },
+  { id: "Writing", icon: PenLine },
+  { id: "Speaking", icon: Mic },
+];
+
+// Skill-aware chip labels and underlying Part values.
+// "Full Test" is always the first chip and the default. The "subdivision"
+// chips differ by skill: Reading/Speaking use Part 1-3, Listening uses
+// Section 1-4, Writing uses Task 1-2. The underlying value stored in
+// TestItem.part is uniformly "Part N" so filtering stays simple.
+const PART_CHIPS_BY_SKILL: Record<
+  Skill,
+  Array<{ label: string; value: Part }>
+> = {
+  Reading: [
+    { label: "Full Test", value: "Full Test" },
+    { label: "Part 1", value: "Part 1" },
+    { label: "Part 2", value: "Part 2" },
+    { label: "Part 3", value: "Part 3" },
+  ],
+  Listening: [
+    { label: "Full Test", value: "Full Test" },
+    { label: "Section 1", value: "Part 1" },
+    { label: "Section 2", value: "Part 2" },
+    { label: "Section 3", value: "Part 3" },
+    { label: "Section 4", value: "Part 4" },
+  ],
+  Writing: [
+    { label: "Full Test", value: "Full Test" },
+    { label: "Task 1", value: "Part 1" },
+    { label: "Task 2", value: "Part 2" },
+  ],
+  Speaking: [
+    { label: "Full Test", value: "Full Test" },
+    { label: "Part 1", value: "Part 1" },
+    { label: "Part 2", value: "Part 2" },
+    { label: "Part 3", value: "Part 3" },
+  ],
+};
+
+const SECTION_HEADING: Record<Skill, string> = {
+  Reading: "Reading Question Sets",
+  Listening: "Listening Tests",
+  Writing: "Writing Tasks",
+  Speaking: "Speaking Rooms",
+};
+
+// Per-skill color coding — the active skill tab and its part chips carry the
+// module hue, so switching skills visibly recolors the view. Tokens in globals.css.
+const SKILL_THEME: Record<
+  Skill,
+  { text: string; underline: string; chipActive: string }
+> = {
+  Reading: {
+    text: "text-module-reading",
+    underline: "bg-module-reading",
+    chipActive: "border-module-reading/35 bg-module-reading-surface text-module-reading",
+  },
+  Listening: {
+    text: "text-module-listening",
+    underline: "bg-module-listening",
+    chipActive: "border-module-listening/35 bg-module-listening-surface text-module-listening",
+  },
+  Writing: {
+    text: "text-module-writing",
+    underline: "bg-module-writing",
+    chipActive: "border-module-writing/35 bg-module-writing-surface text-module-writing",
+  },
+  Speaking: {
+    text: "text-module-speaking",
+    underline: "bg-module-speaking",
+    chipActive: "border-module-speaking/35 bg-module-speaking-surface text-module-speaking",
+  },
+};
+
+
+export function TestsClient({ tests }: TestsClientProps) {
+  const [activeCategory, setActiveCategory] = useState<Category>("Cambridge");
+  const [activeSkill, setActiveSkill] = useState<Skill>("Reading");
+  const [activePart, setActivePart] = useState<Part>("Full Test");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedDifficulty, setSelectedDifficulty] = useState<"All" | Difficulty>("All");
+
+  // Which categories have any data → others get a "SOON" badge.
+  const categoriesWithContent = useMemo(() => {
+    const s = new Set<Category>();
+    for (const t of tests) s.add(t.category);
+    return s;
+  }, [tests]);
+
+  const filteredTests = useMemo(() => {
+    return tests.filter((t) => {
+      if (t.category !== activeCategory) return false;
+      if (t.type !== activeSkill) return false;
+      if (t.part !== activePart) return false;
+      if (selectedDifficulty !== "All" && t.difficulty !== selectedDifficulty) return false;
+      if (searchQuery.trim() !== "") {
+        const q = searchQuery.toLowerCase();
+        const hit =
+          t.title.toLowerCase().includes(q) ||
+          t.description.toLowerCase().includes(q);
+        if (!hit) return false;
+      }
+      return true;
+    });
+  }, [tests, activeCategory, activeSkill, activePart, searchQuery, selectedDifficulty]);
+
+  const filtersActive =
+    !!searchQuery ||
+    selectedDifficulty !== "All" ||
+    activePart !== "Full Test";
+
+  const fullTests = useMemo(
+    () => filteredTests.filter((t) => t.part === "Full Test"),
+    [filteredTests],
+  );
+  const partTests = useMemo(
+    () => filteredTests.filter((t) => t.part !== "Full Test"),
+    [filteredTests],
+  );
+
+  const handleResetFilters = () => {
+    setSearchQuery("");
+    setSelectedDifficulty("All");
+    setActivePart("Full Test");
+    toast.info("Filters cleared.");
+  };
+
+  return (
+    <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
+      <Navbar />
+
+      <div className="flex-1 p-6 md:p-8 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full">
+        {/* Page Header */}
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Practice Exams</h1>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {tests.length === 0
+              ? "No tests imported yet."
+              : `${tests.length / 4} test${tests.length / 4 === 1 ? "" : "s"} imported · ${tests.length} sections`}
+          </p>
+        </div>
+
+        {/* Category Tabs */}
+        <div className="flex flex-wrap gap-1 bg-secondary/40 p-0.5 rounded-lg border border-border/45 w-fit">
+          {CATEGORY_TABS.map((tab) => {
+            const isActive = activeCategory === tab.id;
+            const isEmpty = !categoriesWithContent.has(tab.id);
+            return (
+              <button
+                key={tab.id}
+                onClick={() => {
+                  setActiveCategory(tab.id);
+                  setActivePart("Full Test");
+                }}
+                className={cn(
+                  "text-xs font-semibold tracking-tight transition-all px-3 py-1.5 rounded-md cursor-pointer outline-none flex items-center gap-1.5",
+                  isActive
+                    ? "bg-card text-brand-primary shadow-2xs ring-1 ring-black/[0.03] dark:ring-white/[0.03]"
+                    : "text-muted-foreground/60 hover:text-foreground hover:bg-secondary/20",
+                )}
+              >
+                <span>{tab.label}</span>
+                {isEmpty && (
+                  <span className="text-xsmall font-bold tracking-wider uppercase text-muted-foreground/45 bg-secondary/40 px-1 py-0.5 rounded-sm leading-none">
+                    soon
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Skill Sub-tabs */}
+        <div className="flex items-center gap-6 border-b border-border/40">
+          {SKILL_TABS.map(({ id, icon: Icon }) => {
+            const isActive = activeSkill === id;
+            return (
+              <button
+                key={id}
+                onClick={() => {
+                  setActiveSkill(id);
+                  setActivePart("Full Test");
+                }}
+                className={cn(
+                  "relative flex items-center gap-1.5 pb-3 text-xs font-semibold transition-colors cursor-pointer",
+                  isActive
+                    ? SKILL_THEME[id].text
+                    : "text-muted-foreground/60 hover:text-foreground",
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                {id}
+                {isActive && (
+                  <span
+                    className={cn(
+                      "absolute bottom-[-1px] left-0 right-0 h-[2px] rounded-t-sm",
+                      SKILL_THEME[id].underline,
+                    )}
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Search + Difficulty + Part chips */}
+        <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="relative flex-1 max-w-md bg-card ring-1 ring-foreground/10 rounded-lg px-2.5 py-1.5 shadow-3xs flex items-center gap-2">
+              <Search className="h-3.5 w-3.5 text-muted-foreground/40 shrink-0" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search tests by title or content..."
+                className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground/40 focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="text-muted-foreground/60 hover:text-foreground cursor-pointer shrink-0"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3 text-xs text-muted-foreground/55">
+              <div className="flex items-center gap-1.5">
+                <span>Level</span>
+                <div className="relative flex items-center">
+                  <select
+                    value={selectedDifficulty}
+                    onChange={(e) => setSelectedDifficulty(e.target.value as "All" | Difficulty)}
+                    className="appearance-none bg-card text-foreground hover:text-brand-primary hover:border-brand-primary/25 transition-colors py-1 pl-2.5 pr-7 outline-none cursor-pointer border border-border/80 rounded-lg text-[11px] font-semibold shadow-3xs focus:ring-1 focus:ring-brand-primary/30"
+                  >
+                    <option value="All">All Levels</option>
+                    <option value="Easy">Easy</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Hard">Hard</option>
+                  </select>
+                  <ChevronDown className="absolute right-2.5 h-3 w-3 text-muted-foreground/55 pointer-events-none" />
+                </div>
+              </div>
+
+              {filtersActive && (
+                <button
+                  onClick={handleResetFilters}
+                  className="text-brand-primary hover:underline font-semibold text-[11px] cursor-pointer transition-colors"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Part chips — labels differ by skill */}
+          <div className="flex flex-wrap gap-1.5">
+            {PART_CHIPS_BY_SKILL[activeSkill].map(({ label, value }) => {
+              const isActive = activePart === value;
+              return (
+                <button
+                  key={value}
+                  onClick={() => setActivePart(value)}
+                  className={cn(
+                    "text-[11px] font-semibold transition-all px-3 py-1 rounded-full border cursor-pointer",
+                    isActive
+                      ? SKILL_THEME[activeSkill].chipActive
+                      : "border-border/70 bg-card text-muted-foreground/70 hover:text-foreground hover:border-foreground/20",
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Section heading */}
+        <div className="flex items-center justify-between pt-2">
+          <h2 className="text-base font-semibold tracking-tight text-foreground">
+            {SECTION_HEADING[activeSkill]}
+          </h2>
+          {filteredTests.length > 0 && (
+            <span className="text-xsmall text-muted-foreground/55 font-medium">
+              {filteredTests.length} item{filteredTests.length === 1 ? "" : "s"}
+            </span>
+          )}
+        </div>
+
+        {/* Card grid — Full Test cards prominent, Part cards compact */}
+        {filteredTests.length > 0 ? (
+          <div className="space-y-6">
+            {/* Full Test cards — large, descriptive */}
+            {fullTests.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {fullTests.map((test) => (
+                    <Link key={test.id} href={test.href} className="block group">
+                      <Card className="cursor-pointer hover:ring-brand-primary/20 hover:border-brand-primary/15 transition-all duration-200 flex flex-col justify-between min-h-[150px] bg-card relative overflow-hidden h-full">
+                        <CardHeader className="pb-2">
+                          <div className="flex items-center justify-between text-xsmall text-muted-foreground/65">
+                            <div className="flex items-center gap-1.5">
+                              <Badge variant="outline" className="text-xsmall px-1.5 py-0 border-border/70 bg-background/50 font-medium">
+                                {test.part}
+                              </Badge>
+                              <Badge variant="outline" className="text-xsmall px-1.5 py-0 border-border/70 bg-background/50 font-medium">
+                                {test.difficulty}
+                              </Badge>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              {test.isPremium && (
+                                <Badge variant="brandSurface" className="text-xsmall px-1.5 py-0 font-semibold lowercase">
+                                  premium
+                                </Badge>
+                              )}
+                              <div className="flex items-center gap-1">
+                                <Clock className="h-3 w-3 opacity-60" strokeWidth={1.5} />
+                                <span>{test.duration}m</span>
+                              </div>
+                            </div>
+                          </div>
+                          <CardTitle className="text-sm font-semibold tracking-tight text-foreground group-hover:text-brand-primary transition-colors mt-2.5 leading-snug">
+                            {test.title}
+                          </CardTitle>
+                        </CardHeader>
+
+                        <CardContent className="pb-3 flex-1">
+                          <p className="text-sm text-muted-foreground/75 leading-relaxed line-clamp-2">
+                            {test.description}
+                          </p>
+                        </CardContent>
+
+                        <CardFooter className="py-2.5 px-4 flex items-center justify-between text-[11px] bg-secondary/25 border-t border-border/30">
+                          {test.completed ? (
+                            <span className="flex items-center gap-1 text-xsmall font-semibold text-emerald-600 dark:text-emerald-500">
+                              <CheckCircle2 className="h-3 w-3" strokeWidth={2} />
+                              Band {test.score}
+                            </span>
+                          ) : (
+                            <span className="text-xsmall text-muted-foreground/55 font-medium">
+                              {test.bandRange}
+                            </span>
+                          )}
+                          <span className="text-[11px] font-semibold text-muted-foreground group-hover:text-brand-primary flex items-center gap-1 transition-colors">
+                            <span>{test.completed ? "Retake" : "Start"}</span>
+                            <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                          </span>
+                        </CardFooter>
+                      </Card>
+                    </Link>
+                  ))}
+              </div>
+            )}
+
+            {/* Part / Section / Task cards — compact */}
+            {partTests.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                  {partTests.map((test) => (
+                    <Link key={test.id} href={test.href} className="block group">
+                      <Card className="cursor-pointer hover:border-brand-primary/25 hover:ring-1 hover:ring-brand-primary/10 transition-all duration-150 flex flex-col bg-card relative overflow-hidden h-full">
+                        <div className="px-3 py-2.5 space-y-1.5">
+                          <div className="flex items-center justify-between text-xsmall text-muted-foreground/65">
+                            <span className="font-semibold text-brand-primary/85 font-mono uppercase tracking-wider">
+                              {test.part}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <Clock className="h-2.5 w-2.5 opacity-50" strokeWidth={1.5} />
+                              <span className="font-mono">{test.duration}m</span>
+                            </div>
+                          </div>
+                          <h4 className="text-sm font-semibold tracking-tight text-foreground group-hover:text-brand-primary transition-colors leading-snug line-clamp-2">
+                            {test.title}
+                          </h4>
+                          <p className="text-xs text-muted-foreground/65 leading-snug line-clamp-1">
+                            {test.description}
+                          </p>
+                        </div>
+                        <div className="mt-auto px-3 py-1.5 flex items-center justify-between text-xsmall border-t border-border/30 bg-secondary/20">
+                          {test.completed ? (
+                            <span className="flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-500">
+                              <CheckCircle2 className="h-2.5 w-2.5" strokeWidth={2} />
+                              Band {test.score}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground/50 font-medium">
+                              {test.difficulty}
+                            </span>
+                          )}
+                          <span className="font-semibold text-muted-foreground group-hover:text-brand-primary flex items-center gap-0.5 transition-colors">
+                            <span>{test.completed ? "Retake" : "Start"}</span>
+                            <ArrowRight className="h-2.5 w-2.5 transition-transform group-hover:translate-x-0.5" />
+                          </span>
+                        </div>
+                      </Card>
+                    </Link>
+                  ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <EmptyState
+            totalTests={tests.length}
+            activeCategory={activeCategory}
+            activeSkill={activeSkill}
+            filtersActive={filtersActive}
+            onReset={handleResetFilters}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EmptyState({
+  totalTests,
+  activeCategory,
+  activeSkill,
+  filtersActive,
+  onReset,
+}: {
+  totalTests: number;
+  activeCategory: Category;
+  activeSkill: Skill;
+  filtersActive: boolean;
+  onReset: () => void;
+}) {
+  let heading = "No matches found";
+  let body = "Try clearing your search or filter values to view all exams.";
+
+  if (totalTests === 0) {
+    heading = "No tests yet";
+    body =
+      "Import a Cambridge book via the Gemini CLI workflow, then run `npm run cambridge:seed` to populate this hub.";
+  } else if (activeCategory !== "Cambridge") {
+    heading = `${activeCategory} content coming soon`;
+    body = `Switch to the Cambridge tab to see imported tests.`;
+  } else if (!filtersActive) {
+    heading = `No ${activeSkill} tests yet`;
+    body = `Tests exist for this category but not for the ${activeSkill} skill yet.`;
+  }
+
+  return (
+    <div className="py-16 text-center space-y-4">
+      <div className="space-y-1.5 max-w-sm mx-auto">
+        <h3 className="text-base font-semibold text-foreground">{heading}</h3>
+        <p className="text-xs text-muted-foreground leading-relaxed">{body}</p>
+      </div>
+      {filtersActive && (
+        <button
+          onClick={onReset}
+          className="text-xs font-semibold text-brand-primary hover:underline cursor-pointer"
+        >
+          Reset search & filters
+        </button>
+      )}
+    </div>
+  );
+}

@@ -10,7 +10,6 @@ import {
   ArrowRight,
   CaretUp,
   CaretDown,
-  Play,
   Star,
   Target,
   Clock,
@@ -21,9 +20,12 @@ import {
   CheckCircle,
   Sparkle,
   Flame,
-  Cube,
   Shield,
   Gift,
+  Compass,
+  Headphones,
+  Microphone,
+  CalendarBlank,
 } from "@phosphor-icons/react";
 
 import { useState, useEffect, useMemo } from "react";
@@ -40,10 +42,42 @@ type HomeProfile = {
   completedLessons?: number;
   claimedRewards?: string[];
   streakFreezes?: number;
+  satTestDate?: string;
+  targetBand?: number;
+  weeklyXpGoal?: number;
+  dailyMinGoal?: number;
 };
+
+type SkillKey = "listening" | "reading" | "writing" | "speaking";
+
+type RecentSession = {
+  module: string | null;
+  label: string;
+  band: number | null;
+  correct: number | null;
+  total: number | null;
+  completed_at: string | null;
+};
+
+// Per-skill presentation — colours match the per-skill hues on the Tests hub.
+const SKILLS: {
+  key: SkillKey;
+  label: string;
+  icon: React.ElementType;
+  tint: string;
+  bar: string;
+  href: string;
+  verb: string;
+}[] = [
+  { key: "listening", label: "Listening", icon: Headphones, tint: "text-violet-500", bar: "bg-violet-500", href: "/tests", verb: "Take a Listening test" },
+  { key: "reading", label: "Reading", icon: BookOpen, tint: "text-blue-500", bar: "bg-blue-500", href: "/drills", verb: "Run Reading drills" },
+  { key: "writing", label: "Writing", icon: PencilLine, tint: "text-coral", bar: "bg-coral", href: "/tests", verb: "Practise a Writing task" },
+  { key: "speaking", label: "Speaking", icon: Microphone, tint: "text-emerald-500", bar: "bg-emerald-500", href: "/tests", verb: "Enter a Speaking room" },
+];
 
 type HomeChallenge = {
   id: string;
+  type?: "solve" | "lesson";
   xp: number;
   goal: number;
   progress: number;
@@ -55,6 +89,18 @@ type HomeChallenge = {
   color: string;
   bg: string;
 };
+
+// Route a challenge tile to the practice that fulfils it.
+function challengeHref(c: HomeChallenge): string {
+  return c.type === "lesson" ? "/tests" : "/drills";
+}
+
+// Placeholder challenges shown until the real daily-challenge feed has data.
+const MOCK_CHALLENGES: HomeChallenge[] = [
+  { id: "mock_drills", type: "solve", goal: 5, progress: 2, done: false, title: "Complete 5 drills", desc: "Sharpen one question type", icon: "BookOpen", color: "text-primary", bg: "bg-primary/8", xp: 30 },
+  { id: "mock_reading", type: "lesson", goal: 1, progress: 0, done: false, title: "Finish a Reading test", desc: "Full 60-minute set", icon: "BookOpen", color: "text-blue-500", bg: "bg-blue-500/8", xp: 50 },
+  { id: "mock_writing", type: "lesson", goal: 1, progress: 1, done: true, title: "Write a Task 2 essay", desc: "Practise structure & timing", icon: "PencilLine", color: "text-coral", bg: "bg-coral/8", xp: 40 },
+];
 
 type HomeLeaderboardUser = {
   rank: number;
@@ -83,18 +129,12 @@ type HomeQueryData = {
   leaderboard: HomeLeaderboardUser[];
   challenges: HomeChallenge[];
   dailyActivity?: { problemsSolved?: number; lessonsCompleted?: number };
+  skillBands?: Record<SkillKey, number | null>;
+  recentSessions?: RecentSession[];
+  weeklyXp?: number;
+  dailyMinutes?: number;
+  dailyStudy?: { date: string; label: string; minutes: number }[];
 };
-
-function timeAgo(isoString: string): string {
-  const diff = Date.now() - new Date(isoString).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins} min${mins > 1 ? "s" : ""} ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} hour${hours > 1 ? "s" : ""} ago`;
-  const days = Math.floor(hours / 24);
-  return `${days} day${days > 1 ? "s" : ""} ago`;
-}
 
 export default function HomePage() {
   const queryClient = useQueryClient();
@@ -114,9 +154,41 @@ export default function HomePage() {
   });
 
   const profile = homeData?.profile ?? null;
-  const activeCourse = homeData?.activeCourse ?? null;
+  const skillBands = useMemo(
+    () => homeData?.skillBands ?? { listening: null, reading: null, writing: null, speaking: null },
+    [homeData?.skillBands]
+  );
+  const recentSessions = useMemo(() => homeData?.recentSessions ?? [], [homeData?.recentSessions]);
+
+  // Target band + countdown to test day (set on the profile page).
+  const targetBand = typeof profile?.targetBand === "number" ? profile.targetBand : null;
+  const testDate = profile?.satTestDate || null;
+  const daysUntilTest = testDate
+    ? Math.max(0, Math.ceil((new Date(testDate).getTime() - Date.now()) / 86_400_000))
+    : null;
+
+  // Today's Route — recommend an unattempted skill first, else the weakest band.
+  const recommended = useMemo(() => {
+    const withBand = SKILLS.map((s) => ({ ...s, band: skillBands[s.key] ?? null }));
+    const untried = withBand.find((s) => s.band === null);
+    if (untried) return untried;
+    return withBand.reduce((min, s) => ((s.band as number) < (min.band as number) ? s : min));
+  }, [skillBands]);
+  const attemptedCount = SKILLS.filter((s) => skillBands[s.key] !== null).length;
+
+  // ── Goals grid data ──
+  const weeklyXp = homeData?.weeklyXp ?? 0;
+  const dailyMinutes = homeData?.dailyMinutes ?? 0;
+  const dailyStudy = useMemo(() => homeData?.dailyStudy ?? [], [homeData?.dailyStudy]);
+  const weeklyXpGoal = profile?.weeklyXpGoal || 500;
+  const dailyMinGoal = profile?.dailyMinGoal || 30;
+  const weeklyXpPct = Math.min(100, Math.round((weeklyXp / weeklyXpGoal) * 100));
+  // Progress toward test day across a 180-day prep window.
+  const testProgressPct =
+    daysUntilTest != null ? Math.max(4, Math.min(100, 100 - (daysUntilTest / 180) * 100)) : 0;
   const leaderboard = useMemo(() => homeData?.leaderboard ?? [], [homeData?.leaderboard]);
   const challenges = useMemo(() => homeData?.challenges ?? [], [homeData?.challenges]);
+  const displayChallenges = challenges.length > 0 ? challenges : MOCK_CHALLENGES;
   const problemsSolvedToday: number = homeData?.dailyActivity?.problemsSolved || 0;
   const isHydrating = sessionSyncing || (!!user && isFetching && !homeData);
   const loadingProfile = isLoading || isHydrating;
@@ -224,12 +296,12 @@ export default function HomePage() {
 
       <main className="mx-auto relative max-w-[1200px] px-8 pt-6 pb-24 max-md:px-4 max-md:pt-4 max-md:pb-28">
         {/* Greeting + Stats */}
-        <div className="mb-8 flex items-center justify-between gap-4 max-md:mb-4 max-md:flex-col max-md:items-start max-md:gap-2">
+        <div className="mb-5 flex items-center justify-between gap-4 max-md:mb-4 max-md:flex-col max-md:items-start max-md:gap-2">
           {loadingProfile ? (
             <>
               <div className="animate-pulse">
                 <div className="h-7 w-52 rounded-lg bg-surface max-md:h-6 max-md:w-40" />
-                <div className="mt-2 h-4 w-36 rounded-lg bg-surface max-md:hidden" />
+                <div className="mt-2 h-4 w-44 rounded-lg bg-surface max-md:hidden" />
               </div>
               <div className="flex gap-2 max-md:w-full">
                 {[1, 2, 3, 4].map((i) => (
@@ -243,7 +315,11 @@ export default function HomePage() {
                 <h1 className="text-2xl font-black tracking-tight text-foreground max-md:text-lg">
                   Hello, {profile?.displayName?.split(" ")[0] || "Student"} <span className="inline-block animate-[wave_1.5s_ease-in-out_infinite]">👋</span>
                 </h1>
-                <p className="mt-1 text-sm text-muted max-md:hidden">What are we learning today?</p>
+                <p className="mt-1 text-sm text-muted max-md:hidden">
+                  {daysUntilTest != null
+                    ? <>{daysUntilTest} day{daysUntilTest !== 1 ? "s" : ""} to test day — make today count.</>
+                    : "Let's build your IELTS band, one session at a time."}
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:flex-nowrap max-md:justify-between max-md:gap-0 max-md:rounded-xl max-md:border max-md:border-border/60 max-md:bg-white/60 max-md:backdrop-blur-sm max-md:px-1 max-md:py-1">
@@ -270,99 +346,146 @@ export default function HomePage() {
           )}
         </div>
 
+        {/* Goals grid — IELTS test date + personal goals */}
+        <div className="mb-6 grid grid-cols-4 gap-4 max-md:mb-4 max-md:grid-cols-2 max-md:gap-3">
+          {loadingProfile ? (
+            [1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-[136px] animate-pulse rounded-2xl bg-surface max-md:h-[116px] max-md:rounded-xl" />
+            ))
+          ) : (
+            <>
+              {/* Days to test */}
+              <GoalCard icon={CalendarBlank} iconBg="bg-coral/10" iconClass="text-coral" glow="from-coral/15" label="Test day">
+                {daysUntilTest != null ? (
+                  <>
+                    <p className="flex items-baseline gap-1.5 text-4xl font-black leading-none text-foreground max-md:text-[28px]">
+                      <AnimatedNumber value={daysUntilTest} className="" suffix="" />
+                      <span className="text-sm font-bold text-muted">days</span>
+                    </p>
+                    <div className="mt-3.5">
+                      <ProgressBar pct={testProgressPct} barClass="bg-gradient-to-r from-coral to-amber-400" />
+                      {testDate && (
+                        <p className="mt-1.5 text-[10px] font-medium text-muted">
+                          {new Date(testDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                        </p>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-4xl font-black leading-none text-border max-md:text-[28px]">—</p>
+                    <div className="mt-3.5"><SetLink>Set test date</SetLink></div>
+                  </>
+                )}
+              </GoalCard>
+
+              {/* Target band */}
+              <GoalCard icon={Target} iconBg="bg-primary/10" iconClass="text-primary" glow="from-primary/15" label="Target band">
+                {targetBand != null ? (
+                  <>
+                    <p className="text-4xl font-black leading-none text-foreground max-md:text-[28px]">{targetBand.toFixed(1)}</p>
+                    <p className="mt-3.5 text-[11px] font-medium leading-relaxed text-muted">Overall goal across all four skills</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-4xl font-black leading-none text-border max-md:text-[28px]">—</p>
+                    <div className="mt-3.5"><SetLink>Set target band</SetLink></div>
+                  </>
+                )}
+              </GoalCard>
+
+              {/* Weekly XP */}
+              <GoalCard icon={Lightning} iconBg="bg-amber-500/10" iconClass="text-amber-500" glow="from-amber-400/20" label="XP this week">
+                <p className="text-4xl font-black leading-none text-foreground max-md:text-[28px]">
+                  <AnimatedNumber value={weeklyXp} className="" suffix="" />
+                </p>
+                <div className="mt-3.5">
+                  <ProgressBar pct={weeklyXpPct} barClass="bg-gradient-to-r from-amber-400 to-amber-500" />
+                  <p className="mt-1.5 text-[10px] font-medium text-muted">{weeklyXp.toLocaleString()} / {weeklyXpGoal.toLocaleString()} XP goal</p>
+                </div>
+              </GoalCard>
+
+              {/* Daily study — last 7 days */}
+              <GoalCard icon={Clock} iconBg="bg-blue-500/10" iconClass="text-blue-500" glow="from-blue-400/20" label="Studied · 7 days">
+                <StudyGraph data={dailyStudy} goal={dailyMinGoal} />
+                <p className="mt-2 text-[10px] font-medium text-muted">
+                  <span className="font-bold text-foreground">{dailyMinutes} min</span> today · goal {dailyMinGoal} min
+                </p>
+              </GoalCard>
+            </>
+          )}
+        </div>
+
         {/* Main Grid */}
         <div className="grid grid-cols-12 gap-5 max-md:grid-cols-1 max-md:gap-3">
 
           {/* ── LEFT COLUMN (8 cols) ── */}
           <div className="col-span-8 flex flex-col gap-5 max-md:col-span-1 max-md:gap-3">
 
-            {/* Continue Learning */}
+            {/* Today's Route */}
             <Card>
               <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
                 <div className="flex items-center gap-2.5 max-md:gap-2">
                   <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 max-md:h-5 max-md:w-5">
-                    <Play size={12} weight="fill" className="text-primary" />
+                    <Compass size={13} weight="duotone" className="text-primary" />
                   </div>
-                  <span className="text-sm font-bold text-foreground max-md:text-xs">Continue Learning</span>
+                  <span className="text-sm font-bold text-foreground max-md:text-xs">Today&apos;s Route</span>
                 </div>
-                <Link href="/courses" className="flex items-center gap-1 text-xs font-semibold text-primary transition-colors hover:text-primary-hover max-md:text-[11px]">
-                  All courses
-                  <ArrowRight size={12} weight="bold" />
-                </Link>
+                <span className="rounded-full bg-primary/10 px-3 py-0.5 text-[10px] font-bold text-primary">
+                  Recommended
+                </span>
               </div>
 
               <div className="p-6 max-md:p-3.5">
                 {loadingCourse ? (
-                  <div className="animate-pulse">
-                    <div className="mb-4 h-3 w-56 rounded-lg bg-surface max-md:mb-2 max-md:h-2.5 max-md:w-40" />
-                    <div className="flex items-center gap-5 rounded-xl bg-surface/40 p-5 max-md:gap-3 max-md:p-3">
-                      <div className="h-16 w-16 shrink-0 rounded-2xl bg-surface max-md:h-11 max-md:w-11 max-md:rounded-xl" />
-                      <div className="flex-1 space-y-3 max-md:space-y-2">
-                        <div className="h-3 w-24 rounded-lg bg-surface" />
-                        <div className="h-5 w-44 rounded-lg bg-surface max-md:h-4 max-md:w-32" />
-                        <div className="h-2.5 w-full max-w-[260px] rounded-full bg-surface" />
-                      </div>
+                  <div className="flex animate-pulse items-center gap-5 rounded-xl bg-surface/40 p-5 max-md:gap-3 max-md:p-3">
+                    <div className="h-16 w-16 shrink-0 rounded-2xl bg-surface max-md:h-11 max-md:w-11 max-md:rounded-xl" />
+                    <div className="flex-1 space-y-3 max-md:space-y-2">
+                      <div className="h-3 w-24 rounded-lg bg-surface" />
+                      <div className="h-5 w-44 rounded-lg bg-surface max-md:h-4 max-md:w-32" />
+                      <div className="h-2.5 w-full max-w-[260px] rounded-full bg-surface" />
                     </div>
                   </div>
                 ) : (
                   <>
                     <div className="mb-4 flex items-center gap-1.5 text-xs text-muted max-md:mb-2 max-md:text-[10px]">
-                      <Clock size={12} weight="duotone" className="text-amber-500" />
+                      <Sparkle size={12} weight="duotone" className="text-amber-500" />
                       <span>
-                        {activeCourse?.lastAccessedAt
-                          ? <>You left off <span className="font-bold text-foreground">{timeAgo(activeCourse.lastAccessedAt)}</span> — keep the momentum!</>
-                          : "Pick up where you left off!"}
+                        {recentSessions.length > 0
+                          ? <>Last session: <span className="font-bold text-foreground">{recentSessions[0].label}</span> — keep the momentum!</>
+                          : "Let's find your starting band — pick a skill and dive in."}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-5 rounded-xl bg-surface/40 p-5 max-md:gap-3 max-md:rounded-lg max-md:p-3">
-                      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-primary/10 ring-1 ring-primary/10 max-md:h-11 max-md:w-11 max-md:rounded-xl">
-                        <MathOperations size={32} weight="duotone" className="text-primary max-md:!size-[22px]" />
+                      <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white ring-1 ring-black/[0.04] max-md:h-11 max-md:w-11 max-md:rounded-xl ${recommended.tint}`}>
+                        <recommended.icon size={30} weight="duotone" className="max-md:!size-[22px]" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-xs font-semibold text-primary max-md:text-[10px]">
-                          {activeCourse?.courseTitle || "No Active Course"}
+                        <p className={`text-xs font-semibold max-md:text-[10px] ${recommended.tint}`}>
+                          {recommended.band === null
+                            ? "Not assessed yet"
+                            : `Your weakest skill · Band ${recommended.band.toFixed(1)}`}
                         </p>
                         <h3 className="mt-0.5 text-lg font-bold text-foreground max-md:text-sm max-md:truncate">
-                          {activeCourse?.lessonTitle || "Start your first lesson"}
+                          {recommended.verb}
                         </h3>
-                        <div className="mt-3 flex items-center gap-4 max-md:mt-2 max-md:gap-2">
-                          <div className="flex items-center gap-3 flex-1 max-w-[260px] max-md:max-w-full max-md:gap-2">
-                            <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-border max-md:h-2">
-                              <div
-                                className="h-full rounded-full bg-gradient-to-r from-primary to-emerald-400 transition-all duration-1000"
-                                style={{ width: `${activeCourse?.progressPercent || 0}%` }}
-                              />
-                            </div>
-                            <span className="text-[11px] font-bold text-muted max-md:text-[10px]">
-                              {activeCourse?.progressPercent || 0}%
-                            </span>
-                          </div>
-                          <span className="flex items-center gap-1 text-xs text-muted max-md:hidden">
-                            <Clock size={12} weight="duotone" />
-                            {activeCourse?.remainingLessons != null
-                              ? `${activeCourse.remainingLessons} lesson${activeCourse.remainingLessons !== 1 ? "s" : ""} left`
-                              : "Start now"}
-                          </span>
-                        </div>
+                        <p className="mt-1 text-xs text-muted max-md:text-[10px]">
+                          {recommended.band === null
+                            ? `Take a ${recommended.label} session to get your first band estimate.`
+                            : targetBand
+                              ? `Lift ${recommended.label} toward your Band ${targetBand.toFixed(1)} goal.`
+                              : `Focus on ${recommended.label} to raise your overall band.`}
+                        </p>
                       </div>
                       <Link
-                        href={activeCourse ? `/courses/${activeCourse.courseSlug}/${activeCourse.lastLessonSlug}` : "/courses"}
+                        href={recommended.href}
                         className="flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.97] max-md:rounded-lg max-md:px-4 max-md:py-2.5 max-md:text-xs"
                       >
-                        {activeCourse ? "Continue" : "Browse Courses"}
+                        Start
                         <ArrowRight size={16} weight="bold" className="max-md:size-[13px]" />
                       </Link>
                     </div>
-
-                    {activeCourse?.nextLesson && (
-                      <div className="mt-4 flex items-center gap-2.5 rounded-lg bg-surface/50 px-4 py-2.5 max-md:mt-2.5 max-md:px-3 max-md:py-2 max-md:gap-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted max-md:text-[9px]">Next up</span>
-                        <div className="h-3 w-px bg-border" />
-                        <Cube size={14} weight="duotone" className="text-blue max-md:size-[12px]" />
-                        <span className="text-xs font-semibold text-foreground max-md:text-[11px] max-md:truncate">{activeCourse.nextLesson.title}</span>
-                      </div>
-                    )}
                   </>
                 )}
               </div>
@@ -377,9 +500,9 @@ export default function HomePage() {
                   </div>
                   <span className="text-sm font-bold text-foreground max-md:text-xs">Daily Challenge</span>
                 </div>
-                {!loadingChallenges && challenges.length > 0 && (
+                {!loadingChallenges && displayChallenges.length > 0 && (
                   <span className="rounded-full bg-coral/10 px-3 py-0.5 text-[10px] font-bold text-coral">
-                    +{challenges.reduce((sum, c) => sum + c.xp, 0)} XP
+                    +{displayChallenges.reduce((sum, c) => sum + c.xp, 0)} XP
                   </span>
                 )}
               </div>
@@ -395,18 +518,17 @@ export default function HomePage() {
                         <div className="mt-3 h-2 w-full rounded-full bg-surface" />
                       </div>
                     ))
-                  ) : challenges.length === 0 ? (
-                    <div className="col-span-3 py-6 text-center text-sm text-muted max-md:flex-1">No challenges today</div>
                   ) : (
-                    challenges.map((task) => {
+                    displayChallenges.map((task) => {
                       const pct = task.done ? 100 : Math.round((task.progress / task.goal) * 100);
                       return (
-                        <div
+                        <Link
                           key={task.id}
-                          className={`relative flex flex-col items-start gap-3 rounded-xl p-4 transition-all max-md:min-w-[200px] max-md:flex-shrink-0 max-md:gap-2 max-md:rounded-lg max-md:p-3 ${
+                          href={challengeHref(task)}
+                          className={`group relative flex flex-col items-start gap-3 rounded-xl p-4 transition-all hover:-translate-y-0.5 max-md:min-w-[200px] max-md:flex-shrink-0 max-md:gap-2 max-md:rounded-lg max-md:p-3 ${
                             task.done
-                              ? "bg-primary/[0.05] ring-1 ring-primary/15"
-                              : "bg-surface/40"
+                              ? "bg-primary/[0.05] ring-1 ring-primary/15 hover:ring-primary/25"
+                              : "bg-surface/40 ring-1 ring-transparent hover:bg-surface/70 hover:ring-primary/20"
                           }`}
                         >
                           {task.done && (
@@ -440,11 +562,82 @@ export default function HomePage() {
                               </span>
                             </div>
                           </div>
-                        </div>
+                        </Link>
                       );
                     })
                   )}
                 </div>
+              </div>
+            </Card>
+
+            {/* Band Readiness */}
+            <Card>
+              <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
+                <div className="flex items-center gap-2.5 max-md:gap-2">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-md bg-blue-500/10 max-md:h-5 max-md:w-5">
+                    <ChartLineUp size={13} weight="duotone" className="text-blue-500" />
+                  </div>
+                  <span className="text-sm font-bold text-foreground max-md:text-xs">Band Readiness</span>
+                </div>
+                {targetBand ? (
+                  <span className="rounded-full bg-primary/10 px-3 py-0.5 text-[10px] font-bold text-primary">
+                    Goal {targetBand.toFixed(1)}
+                  </span>
+                ) : (
+                  <Link href="/profile" className="text-[11px] font-semibold text-primary transition-colors hover:text-primary-hover">
+                    Set goal
+                  </Link>
+                )}
+              </div>
+
+              <div className="p-6 max-md:p-3.5">
+                {loadingCourse ? (
+                  <div className="animate-pulse space-y-4">
+                    {[1, 2, 3, 4].map((i) => (
+                      <div key={i} className="h-9 w-full rounded-lg bg-surface" />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-4 max-md:gap-3">
+                    {SKILLS.map((s) => {
+                      const band = skillBands[s.key];
+                      const pct = band != null ? (band / 9) * 100 : 0;
+                      const targetPct = targetBand ? (targetBand / 9) * 100 : null;
+                      const Icon = s.icon;
+                      return (
+                        <div key={s.key} className="flex items-center gap-3 max-md:gap-2.5">
+                          <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface ${s.tint} max-md:h-8 max-md:w-8`}>
+                            <Icon size={18} weight="duotone" className="max-md:size-[15px]" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="mb-1 flex items-center justify-between">
+                              <span className="text-xs font-bold text-foreground max-md:text-[11px]">{s.label}</span>
+                              <span className={`text-xs font-black tabular-nums ${band != null ? "text-foreground" : "text-muted"}`}>
+                                {band != null ? `Band ${band.toFixed(1)}` : "—"}
+                              </span>
+                            </div>
+                            <div className="relative h-2 w-full overflow-hidden rounded-full bg-border">
+                              <div className={`h-full rounded-full ${s.bar} transition-all duration-700`} style={{ width: `${pct}%` }} />
+                              {targetPct != null && (
+                                <span className="absolute top-1/2 z-10 h-3 w-0.5 -translate-y-1/2 rounded bg-foreground/50" style={{ left: `${targetPct}%` }} />
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {!loadingCourse && (
+                  <p className="mt-4 text-center text-[11px] leading-relaxed text-muted max-md:mt-3">
+                    {attemptedCount === 0
+                      ? "Complete a Listening or Reading test to see your bands here."
+                      : targetBand
+                        ? <>The marker is your <span className="font-semibold text-foreground">Band {targetBand.toFixed(1)}</span> goal · Writing &amp; Speaking bands arrive with AI grading.</>
+                        : "Set a target band to track your gap · Writing & Speaking bands arrive with AI grading."}
+                  </p>
+                )}
               </div>
             </Card>
           </div>
@@ -694,6 +887,82 @@ function StatPill({
       <Icon size={14} weight="fill" className={`${iconClass} max-md:size-[16px]`} />
       <span className={textClass}>{children}</span>
     </div>
+  );
+}
+
+function GoalCard({
+  icon: Icon,
+  iconBg,
+  iconClass,
+  glow,
+  label,
+  children,
+}: {
+  icon: React.ElementType;
+  iconBg: string;
+  iconClass: string;
+  glow: string;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="group relative overflow-hidden rounded-2xl bg-white p-5 ring-1 ring-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_10px_30px_-14px_rgba(0,0,0,0.15)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_1px_3px_rgba(0,0,0,0.04),0_20px_44px_-16px_rgba(0,0,0,0.22)] max-md:rounded-xl max-md:p-3.5">
+      <div className={`pointer-events-none absolute -right-6 -top-8 h-24 w-24 rounded-full bg-gradient-to-b ${glow} to-transparent blur-2xl`} />
+      <div className="relative">
+        <div className="mb-3 flex items-center gap-2 max-md:mb-2.5">
+          <div className={`flex h-7 w-7 items-center justify-center rounded-lg ${iconBg} max-md:h-6 max-md:w-6`}>
+            <Icon size={15} weight="duotone" className={`${iconClass} max-md:size-[13px]`} />
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-muted max-md:text-[9px]">{label}</span>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function ProgressBar({ pct, barClass }: { pct: number; barClass: string }) {
+  return (
+    <div className="h-2 w-full overflow-hidden rounded-full bg-border/80">
+      <div className={`h-full rounded-full ${barClass} transition-all duration-700`} style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+function StudyGraph({ data, goal }: { data: { date: string; label: string; minutes: number }[]; goal: number }) {
+  const max = Math.max(goal, ...data.map((d) => d.minutes), 1);
+  return (
+    <div className="flex h-[52px] items-end justify-between gap-1.5 max-md:h-[46px]">
+      {data.map((d, i) => {
+        const isToday = i === data.length - 1;
+        const h = d.minutes > 0 ? Math.max(12, (d.minutes / max) * 100) : 6;
+        return (
+          <div key={d.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+            <div
+              className={`w-full rounded-[3px] transition-all duration-500 ${
+                isToday ? "bg-blue-500" : d.minutes > 0 ? "bg-blue-300" : "bg-border"
+              }`}
+              style={{ height: `${h}%` }}
+              title={`${d.label}: ${d.minutes} min`}
+            />
+            <span className={`text-[8px] font-bold leading-none ${isToday ? "text-blue-600" : "text-muted/70"}`}>
+              {d.label[0]}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function SetLink({ children }: { children: React.ReactNode }) {
+  return (
+    <Link
+      href="/profile"
+      className="inline-flex items-center gap-1 text-sm font-bold text-primary transition-colors hover:text-primary-hover"
+    >
+      {children} <ArrowRight size={13} weight="bold" />
+    </Link>
   );
 }
 

@@ -21,6 +21,11 @@ const nextConfig: NextConfig = {
 
   // Browser source maps in prod ship megabytes of map files. We don't need them.
   productionBrowserSourceMaps: false,
+
+  // Courses opens on the "All" view by default.
+  async redirects() {
+    return [{ source: "/courses", destination: "/courses/all", permanent: false }];
+  },
 };
 
 export default nextConfig;

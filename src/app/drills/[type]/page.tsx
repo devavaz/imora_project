@@ -1,0 +1,116 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ArrowLeft, Target } from "lucide-react";
+
+import Navbar from "@/components/Navbar";
+import {
+  DRILL_TYPES,
+  getDailyDrillsByType,
+  getDrillsByType,
+} from "@/data/drills/queries";
+import { isDrillDifficulty } from "@/data/drills/types";
+
+import { DrillRunner } from "./drill-runner";
+
+interface DrillTypePageProps {
+  params: Promise<{ type: string }>;
+  searchParams: Promise<{ source?: string; level?: string }>;
+}
+
+export default async function DrillTypePage({
+  params,
+  searchParams,
+}: DrillTypePageProps) {
+  // Next 16: params and searchParams are Promises.
+  const [{ type: slug }, { source, level }] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+
+  const matched = DRILL_TYPES.find((t) => t.slug === slug);
+  if (!matched) {
+    redirect("/drills");
+  }
+
+  const isDaily = source === "daily";
+  const activeLevel = isDrillDifficulty(level) ? level : undefined;
+
+  const drills = isDaily
+    ? await getDailyDrillsByType(matched.type, {
+        limit: 5,
+        difficulty: activeLevel,
+      })
+    : await getDrillsByType(matched.type, 5);
+
+  if (drills.length === 0) {
+    return (
+      <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
+        <Navbar />
+        <div className="flex-1 p-6 md:p-8 overflow-y-auto max-w-3xl mx-auto w-full space-y-6">
+          <Link
+            href="/drills"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors"
+          >
+            <ArrowLeft className="h-3 w-3" />
+            Back to drills
+          </Link>
+
+          <div className="py-16 text-center space-y-3 max-w-md mx-auto">
+            <div className="mx-auto h-10 w-10 rounded-xl bg-brand-surface border border-brand-primary/15 text-brand-primary flex items-center justify-center">
+              <Target className="h-5 w-5" />
+            </div>
+            <h2 className="text-base font-semibold text-foreground">
+              No drills available yet for this question type
+            </h2>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {isDaily ? (
+                activeLevel ? (
+                  <>
+                    No <strong className="text-foreground">{activeLevel}</strong>{" "}
+                    Daily drills exist yet for{" "}
+                    <strong className="text-foreground">{matched.label}</strong>.
+                    Try a different level, or remove the filter.
+                  </>
+                ) : (
+                  <>
+                    No Daily drills have been authored for{" "}
+                    <strong className="text-foreground">{matched.label}</strong>{" "}
+                    yet. Try a different type, or generate more via the Gemini
+                    workflow.
+                  </>
+                )
+              ) : (
+                <>
+                  We haven&apos;t imported any Cambridge passages with{" "}
+                  <strong className="text-foreground">{matched.label}</strong>{" "}
+                  questions yet. Try a different type, or seed more Cambridge
+                  tests.
+                </>
+              )}
+            </p>
+            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+              {isDaily && activeLevel && (
+                <Link
+                  href={`/drills/${matched.slug}?source=daily`}
+                  className="text-xs font-semibold text-brand-primary hover:underline"
+                >
+                  Show all levels
+                </Link>
+              )}
+              <Link
+                href="/drills"
+                className="text-xs font-semibold text-brand-primary hover:underline"
+              >
+                Browse other drill types
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <DrillRunner drills={drills} type={matched.type} label={matched.label} />
+  );
+}
