@@ -50,9 +50,18 @@ Focus: ${l.summary}
 
 Write 800-1000 words teaching this lesson to a candidate aiming for Band 7-8. Use markdown headings (## and ###), short paragraphs, bullet and numbered lists, **bold** key terms, and > blockquote tips. Include: a brief intro, the core concept/strategy explained clearly, at least one concrete worked example (a realistic sample question and how to approach it), a numbered step-by-step method, common mistakes to avoid, and a short recap.
 
+Make it visual and engaging with these components (and ONLY these), where they genuinely help — aim for 2-4 across the lesson, each on its own lines with a blank line before and after:
+- <Callout type="tip|note|warning|example">short helpful text</Callout>
+- <Flow steps="First|Second|Third" />  (a process/strategy as a flow diagram)
+- <Steps><Step>first action</Step><Step>second action</Step></Steps>  (a numbered method)
+- <Compare><Do>good approach</Do><Dont>what to avoid</Dont></Compare>
+- <BandScale band="7" />  (illustrate a band level)
+- <KeyTerm>term</KeyTerm>  (inline-highlight a key term)
+
 Rules:
 - Output ONLY the markdown body. Do NOT include the lesson title as an H1 heading.
-- Do NOT use code fences, HTML tags, or curly braces. Avoid the characters < and > (write "less than" / "greater than").
+- Use ONLY the components listed above and always close every tag. No other HTML tags, no code fences, no curly braces. Outside those components avoid the characters < and > (write "less than" / "greater than").
+- Keep using normal markdown too: ## and ### headings, paragraphs, **bold**, bullet/numbered lists, and tables.
 - No frontmatter, no commentary before or after.`;
       try {
         const out = clean(gen(prompt));

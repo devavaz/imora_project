@@ -1,21 +1,42 @@
 import fs from "node:fs";
 import path from "node:path";
+import { isValidElement, type ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import { getLesson, type SkillKey } from "@/data/courses/ielts-curriculum";
 import LessonShell from "./LessonShell";
+import { Callout, Flow, Steps, Step, Compare, Do, Dont, BandScale, KeyTerm, type CalloutType } from "@/components/lesson/blocks";
 
 // Read the MDX from disk per request so freshly generated lessons appear without a rebuild.
 export const dynamic = "force-dynamic";
 
-// Make stray characters in generated content MDX-safe (no JSX expressions / tags).
+// Only these JSX components are allowed through; any other "<Tag" (or stray "<")
+// is escaped so generated content can never break MDX compilation.
+const ALLOWED = new Set(["Callout", "Flow", "Steps", "Step", "Compare", "Do", "Dont", "BandScale", "KeyTerm"]);
+
 function sanitizeMdx(s: string): string {
-  return s
-    .replace(/^```(mdx|markdown|md)?\s*/i, "")
-    .replace(/```\s*$/i, "")
-    .replace(/\{/g, "\\{")
-    .replace(/\}/g, "\\}")
-    .replace(/<(?![a-zA-Z/])/g, "&lt;");
+  let t = s.replace(/^```(mdx|markdown|md)?\s*/i, "").replace(/```\s*$/i, "");
+  t = t.replace(/\{/g, "\\{").replace(/\}/g, "\\}");
+  t = t.replace(/<(\/?)([A-Za-z][\w-]*)/g, (m, slash, name) => (ALLOWED.has(name) ? m : `&lt;${slash}${name}`));
+  t = t.replace(/<(?![A-Za-z/])/g, "&lt;");
+  return t;
+}
+
+// Flatten React children to text (for detecting blockquote callout type).
+function nodeText(node: ReactNode): string {
+  if (node == null || node === false) return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(nodeText).join("");
+  if (isValidElement(node)) return nodeText((node.props as { children?: ReactNode }).children);
+  return "";
+}
+
+function calloutTypeFor(text: string): CalloutType {
+  const t = text.trim().toLowerCase();
+  if (/^(note|remember|key)\b/.test(t)) return "note";
+  if (/^(warning|caution|avoid|common mistake|mistake|don'?t|pitfall)\b/.test(t)) return "warning";
+  if (/^(example|e\.?g\.?|for example)\b/.test(t)) return "example";
+  return "tip";
 }
 
 const mdxComponents = {
@@ -28,8 +49,18 @@ const mdxComponents = {
   li: (p: React.LiHTMLAttributes<HTMLLIElement>) => <li className="text-[15px] leading-relaxed text-foreground/80 marker:text-amber-400" {...p} />,
   strong: (p: React.HTMLAttributes<HTMLElement>) => <strong className="font-bold text-foreground" {...p} />,
   blockquote: (p: React.HTMLAttributes<HTMLQuoteElement>) => (
-    <blockquote className="my-4 rounded-r-xl border-l-4 border-primary bg-primary/5 px-4 py-3 text-[14px] italic text-foreground/85" {...p} />
+    <Callout type={calloutTypeFor(nodeText(p.children))}>{p.children}</Callout>
   ),
+  // Lesson visual components (usable in MDX).
+  Callout,
+  Flow,
+  Steps,
+  Step,
+  Compare,
+  Do,
+  Dont,
+  BandScale,
+  KeyTerm,
   table: (p: React.HTMLAttributes<HTMLTableElement>) => (
     <div className="my-4 overflow-x-auto rounded-xl border border-border">
       <table className="w-full text-left text-[13px]" {...p} />
