@@ -48,10 +48,23 @@ ALWAYS attribute via the `source` field of the JSON output.
 | **USGS** | usgs.gov | Public domain | Geology, ecosystems |
 | **OpenStax** | openstax.org | CC-BY | University textbooks (biology, psych, sociology) |
 | **PLOS / eLife** | plos.org, elifesciences.org | CC-BY | Open-access research with plain summaries |
+| **Our World in Data** | ourworldindata.org | CC-BY | Accessible data-driven trends (great for table/flow) |
+| **Wikivoyage** | wikivoyage.org | CC-BY-SA | Places, travel, culture — vivid, engaging easy topics |
+| **Encyclopedia of Life** | eol.org | CC-BY | Animals & biodiversity — high-delight easy topics |
+| **National Park Service** | nps.gov | Public domain (US gov) | Wildlife, landscapes, nature stories |
+| **NOAA** | noaa.gov | Public domain (US gov) | Oceans, weather, marine life |
+| **ESA** | esa.int | CC-BY-SA IGO | Space, satellites, planetary science |
+| **Library of Congress** | loc.gov | Public domain | History, exploration, culture |
+| **CSIRO** | csiro.au, blog.csiro.au | CC-BY | Everyday science, inventions, Australian ecology |
+| **Frontiers** | frontiersin.org | CC-BY | Open-access research with plain-language summaries |
 
 **Do NOT use** all-rights-reserved sources (BBC, NYT, Atlantic, Nature paywall,
 National Geographic) even if you can read them. Inspiration leakage from
 copyrighted sources puts the platform at legal risk.
+
+Rotate sources across a batch — don't pull every drill from one site. Reach for
+the newer additions (Wikivoyage, Encyclopedia of Life, NPS, Our World in Data)
+especially for **easy** drills, since they yield the most vivid, engaging topics.
 
 ---
 
@@ -149,6 +162,29 @@ Rules:
   hard; for 3 drills: one of each. Never ship a batch that's all one level.
 - Difficulty is about cognitive load, NOT length. Hard drills are still
   200-260 words — the words are just denser.
+
+#### EASY drills must feel like a win (REQUIRED for every `easy` drill)
+
+An easy drill's job is to give the learner a confidence hit — they should
+finish thinking *"yes, I've got this!"*. Dry, abstract easy topics fail that
+job. So for `easy`:
+
+- **Pick a high-delight topic** with built-in "wow": remarkable animals
+  (octopus camouflage, how penguins stay warm, the world's fastest bird),
+  space wonders (what a day on Venus is like, why the Moon has phases),
+  record-breaking feats, clever inventions, the science of everyday things
+  (why coffee smells so good, how noise-cancelling works, why we yawn),
+  amazing places (Wikivoyage), and surprising-but-true history. Avoid bland
+  abstractions ("an overview of organisational theory") for easy.
+- **Hook the first sentence.** Open with a vivid, concrete image or a
+  surprising fact, not a definition.
+- **One clear throughline**, short concrete sentences, common vocabulary,
+  and a warm, momentum-building tone — while staying IELTS-authentic
+  (informative register, no chattiness, no second-person "you").
+- **Make the answers satisfying to find.** Questions should test genuine
+  comprehension but each answer should be clearly locatable in the passage,
+  so getting them right feels earned, not lucky. The learner should leave
+  feeling smart and successful.
 - Calibration notes for specific question types (apply during Step 4):
   - **Matching tasks** (`matching_headings`, `matching_features`,
     `matching_information`, `matching_sentence_endings`): hard = the
