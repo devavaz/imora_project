@@ -10,6 +10,8 @@
     "seed:practice": "tsx scripts/seed-practice.ts",
     "seed:practice:dry": "tsx scripts/seed-practice.ts --dry-run",
     "seed:content": "tsx scripts/seed-content.ts",
+    "seed:firestore": "node scripts/seed-firestore.mjs",
+    "seed:firestore:dry": "node scripts/seed-firestore.mjs --dry-run",
     "rebuild:stats": "tsx scripts/rebuild-stats.ts"
   },
   "dependencies": {
