@@ -13,7 +13,6 @@ import {
   Target,
 } from "lucide-react";
 
-import Navbar from "@/components/Navbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -56,11 +55,9 @@ const DIFFICULTY_TONE: Record<DrillDifficulty, string> = {
 export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
   const router = useRouter();
   const [currentIndex, setCurrentIndex] = useState(0);
-  // One global answer map keyed by absolute question number. Because every
-  // drill comes from a different passage with non-overlapping question ranges
-  // (or at least disjoint enough that re-using a number across drills is
-  // unlikely), we can store all of them in one Record.
-  const [answers, setAnswers] = useState<Record<number, AnswerValue>>({});
+  // Answers scoped per drill index → question number, so switching drills never
+  // leaks the previous drill's selections (daily drills reuse question numbers).
+  const [answers, setAnswers] = useState<Record<number, Record<number, AnswerValue>>>({});
   const [submitted, setSubmitted] = useState<Set<number>>(new Set());
   // Guards the one-time session log on completion (see effect below).
   const hasRecordedRef = useRef(false);
@@ -72,8 +69,8 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
   const done = submitted.size === drills.length;
 
   const handleAnswer = useCallback((qNum: number, value: AnswerValue) => {
-    setAnswers((prev) => ({ ...prev, [qNum]: value }));
-  }, []);
+    setAnswers((prev) => ({ ...prev, [currentIndex]: { ...(prev[currentIndex] ?? {}), [qNum]: value } }));
+  }, [currentIndex]);
 
   // QuestionRenderer needs these but they're a no-op in the drill UX (no
   // marking-for-review, no question-strip nav, no per-question focus state).
@@ -94,7 +91,7 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
       next.add(currentIndex);
       return next;
     });
-    const correct = scoreGroup(current.group, answers, current.answers);
+    const correct = scoreGroup(current.group, answers[currentIndex] ?? {}, current.answers);
     const total = current.group.range[1] - current.group.range[0] + 1;
     toast.success(`Drill ${currentIndex + 1}: ${correct}/${total} correct`);
   }, [currentIndex, current, answers]);
@@ -119,7 +116,7 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
     return drills.map((d, idx) => {
       const total = d.group.range[1] - d.group.range[0] + 1;
       if (!submitted.has(idx)) return { correct: 0, total, scored: false };
-      const correct = scoreGroup(d.group, answers, d.answers);
+      const correct = scoreGroup(d.group, answers[idx] ?? {}, d.answers);
       return { correct, total, scored: true };
     });
   }, [drills, answers, submitted]);
@@ -162,9 +159,8 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
 
   if (done) {
     return (
-      <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
-        <Navbar />
-        <div className="flex-1 p-6 md:p-8 overflow-y-auto max-w-3xl mx-auto w-full space-y-6">
+      <div className="min-h-screen w-screen bg-background text-foreground min-[901px]:-ml-[184px]">
+        <div className="mx-auto w-full max-w-3xl space-y-6 overflow-y-auto p-6 md:p-8">
           <Link
             href="/drills"
             className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors"
@@ -266,9 +262,7 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
   const currentScore = perDrillScores[currentIndex];
 
   return (
-    <div className="h-screen bg-background text-foreground flex overflow-hidden">
-      <Navbar />
-
+    <div className="h-screen w-screen bg-background text-foreground flex overflow-hidden min-[901px]:-ml-[184px]">
       <main className="flex-1 flex flex-col min-w-0">
         {/* ─── Compact top bar ─── */}
         <header className="border-b border-border/45 px-5 md:px-7 py-3 flex items-center justify-between gap-3 flex-wrap shrink-0 bg-card/40">
@@ -384,7 +378,7 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
               <QuestionRenderer
                 key={`${currentIndex}-${type}`}
                 group={current.group}
-                answers={answers}
+                answers={answers[currentIndex] ?? {}}
                 onAnswer={handleAnswer}
                 markedQuestions={{}}
                 onToggleMark={noopMark}
