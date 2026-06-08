@@ -868,7 +868,9 @@ export function QuestionRenderer({
       // Multi-select grouped under the range; same option-list is repeated per item per the schema,
       // but we render a single picker with the answer applied to ALL items in the range.
       const first: QuestionItem | undefined = group.items[0];
-      const opts = first?.options ?? [];
+      // Options live on items[0].options (Cambridge shape) OR on group.choices
+      // (the Daily-drill shape — shared pool, empty item prompts).
+      const opts = (first?.options?.length ? first.options : group.choices) ?? [];
       const expectedCount = group.range[1] - group.range[0] + 1;
       // Use the FIRST question number to hold the canonical array; mirror across the range.
       const canonical = group.range[0];
@@ -912,9 +914,9 @@ export function QuestionRenderer({
             </span>
             <div className="flex-1 min-w-0">
               <div className="flex items-baseline justify-between gap-2 mb-1">
-                <p className="text-sm text-slate-900 leading-snug">
-                  {first?.prompt}
-                </p>
+                {first?.prompt ? (
+                  <p className="text-sm text-slate-900 leading-snug">{first.prompt}</p>
+                ) : <span />}
                 <span className="text-[10px] font-mono text-slate-500 shrink-0">
                   {selected.length}/{expectedCount}
                 </span>
