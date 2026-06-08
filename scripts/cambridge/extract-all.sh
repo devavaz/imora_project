@@ -34,7 +34,12 @@ BOOKS=(
 extract_one() {
   local bookId="$1" year="$2" pdf="$3" lis="$4" t="$5"
   local out="src/data/cambridge/books/$bookId/test-$t.json"
-  if [ -f "$out" ]; then echo "[skip] $bookId test-$t (exists)"; return; fi
+  # Skip only if a COMPLETE test already exists (3 reading passages + >=35
+  # reading answers). Partial/failed files are re-run.
+  if [ -f "$out" ] && node -e "const j=require('./$out');process.exit(j.reading&&j.reading.length===3&&Object.keys(j.answerKey?.reading||{}).length>=35?0:1)" 2>/dev/null; then
+    echo "[skip] $bookId test-$t (complete)"; return
+  fi
+  rm -f "$out"
   mkdir -p "src/data/cambridge/books/$bookId"
 
   local lisClause=""
