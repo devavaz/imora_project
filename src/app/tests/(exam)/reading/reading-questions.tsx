@@ -558,14 +558,14 @@ function ChoicesPool({ choices, title }: { choices: { label: string; text: strin
   );
 }
 
-function MapLabelingBlock({ url }: { url?: string }) {
+function MapLabelingBlock({ url, label = "Map / Plan", emptyText = "[Map image not available — refer to the audio]" }: { url?: string; label?: string; emptyText?: string }) {
   const [errored, setErrored] = useState(false);
   const [zoomed, setZoomed] = useState(false);
 
   if (!url || errored) {
     return (
       <div className="rounded-xl border border-dashed border-border bg-secondary/20 px-4 py-6 text-center text-[11px] text-muted-foreground">
-        [Map image not available — refer to the audio]
+        {emptyText}
       </div>
     );
   }
@@ -575,7 +575,7 @@ function MapLabelingBlock({ url }: { url?: string }) {
       <figure className="rounded-xl border border-border bg-card overflow-hidden">
         <figcaption className="flex items-center justify-between px-3 py-2 bg-secondary/30 border-b border-border">
           <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground font-mono">
-            Map / Plan
+            {label}
           </span>
           <button
             type="button"
@@ -1003,7 +1003,36 @@ export function QuestionRenderer({
     }
 
     case "sentence_completion":
-    case "diagram_labeling":
+    case "diagram_labeling": {
+      return (
+        <div className="space-y-4">
+          {Heading}
+          {group.imageUrl && (
+            <MapLabelingBlock url={group.imageUrl} label="Diagram" emptyText="[Diagram image not available]" />
+          )}
+          <div className="space-y-2.5">
+            {group.items.map((item) => {
+              const val = getAnswerString(answers, item.number);
+              return (
+                <QuestionShell {...shellProps(item.number)} key={item.number}>
+                  <p className="text-sm text-foreground leading-relaxed mb-2">
+                    {item.prompt}
+                  </p>
+                  <TextInput
+                    qNum={item.number}
+                    value={val}
+                    onAnswer={onAnswer}
+                    placeholder={group.wordLimit ?? "Type your answer"}
+                    disabled={submitted}
+                  />
+                </QuestionShell>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
     case "short_answer": {
       return (
         <div className="space-y-4">
