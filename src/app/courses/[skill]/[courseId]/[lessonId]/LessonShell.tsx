@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useXpPill } from "@/context/XpPillContext";
@@ -10,8 +9,6 @@ import {
   CaretLeft,
   CaretRight,
   Lightning,
-  Moon,
-  Sun,
   Play,
   CheckCircle,
   Check,
@@ -58,21 +55,6 @@ export default function LessonShell({
   const { progress, markDone } = useCourseProgress();
   const { data: profile } = useProfile();
   const streak = profile?.streak || 0;
-
-  const [isDark, setIsDark] = useState(false);
-  useEffect(() => {
-    setIsDark(document.documentElement.classList.contains("dark"));
-  }, []);
-  const toggleDark = () => {
-    const v = !isDark;
-    document.documentElement.classList.toggle("dark", v);
-    try {
-      localStorage.setItem("theme", v ? "dark" : "light");
-    } catch {
-      /* ignore */
-    }
-    setIsDark(v);
-  };
 
   const meta = SKILL_META[skill];
   const done = progress[lessonKey(skill, courseId, lessonId)] === true;
@@ -130,18 +112,9 @@ export default function LessonShell({
           </Link>
         </div>
 
-        <div className="flex flex-none items-center gap-2">
-          <div className="flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1">
-            <span className="text-sm font-black text-amber-600">{streak}</span>
-            <Lightning size={16} weight="fill" className="text-amber-500" />
-          </div>
-          <button
-            onClick={toggleDark}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface"
-            title={isDark ? "Switch to light mode" : "Switch to dark mode"}
-          >
-            {isDark ? <Sun size={20} weight="duotone" /> : <Moon size={20} weight="duotone" />}
-          </button>
+        <div className="flex flex-none items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1">
+          <span className="text-sm font-black text-amber-600">{streak}</span>
+          <Lightning size={16} weight="fill" className="text-amber-500" />
         </div>
       </header>
 
