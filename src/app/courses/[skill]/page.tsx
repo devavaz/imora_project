@@ -14,7 +14,8 @@ import {
   CheckCircle,
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
-import { getSection, getSections, SKILL_META, SKILL_ORDER, type SkillKey } from "@/data/courses/ielts-curriculum";
+import { findSection, SKILL_META, SKILL_ORDER, type SkillKey } from "@/data/courses/ielts-curriculum";
+import { useCurriculum } from "@/data/courses/use-curriculum";
 import { useCourseProgress, lessonKey } from "@/data/courses/progress";
 
 const ICONS: Record<string, PhIcon> = { Headphones, BookOpen, PencilLine, Microphone };
@@ -27,18 +28,20 @@ export default function SkillCoursesPage() {
   const params = useParams();
   const skillKey = pick(params.skill);
   const allMode = skillKey === "all";
-  const section = allMode ? null : getSection(skillKey);
+
+  const { data: sections = [], isLoading } = useCurriculum();
+  const section = allMode ? null : findSection(sections, skillKey);
 
   const { progress } = useCourseProgress();
 
   // Flattened course list: all sections in order, or just the active section.
   const items = allMode
-    ? getSections().flatMap((s) => s.courses.map((c) => ({ skill: s, course: c, index: -1 })))
+    ? sections.flatMap((s) => s.courses.map((c) => ({ skill: s, course: c, index: -1 })))
     : section
       ? section.courses.map((c, i) => ({ skill: section, course: c, index: i }))
       : [];
 
-  const notFound = !allMode && !section;
+  const notFound = !isLoading && !allMode && !section;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -91,6 +94,10 @@ export default function SkillCoursesPage() {
           <div className="py-16 text-center">
             <p className="text-sm font-semibold text-foreground">Section not found</p>
             <Link href="/courses" className="mt-2 inline-block text-xs font-semibold text-brand-primary hover:underline">Back to Courses</Link>
+          </div>
+        ) : isLoading ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-44 animate-pulse rounded-xl bg-surface" />)}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

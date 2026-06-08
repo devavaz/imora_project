@@ -1,9 +1,8 @@
-import fs from "node:fs";
-import path from "node:path";
 import { isValidElement, type ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
-import { getLesson, type SkillKey } from "@/data/courses/ielts-curriculum";
+import { type SkillKey } from "@/data/courses/ielts-curriculum";
+import { getLesson, getLessonBody } from "@/data/courses/ielts-curriculum.server";
 import LessonShell from "./LessonShell";
 import { Callout, Flow, Steps, Step, Compare, Do, Dont, BandScale, KeyTerm, type CalloutType } from "@/components/lesson/blocks";
 
@@ -78,18 +77,15 @@ interface Params {
 
 export default async function LessonPage({ params }: Params) {
   const { skill, courseId, lessonId } = await params;
-  const found = getLesson(skill, courseId, lessonId);
+  const found = await getLesson(skill, courseId, lessonId);
   if (!found) notFound();
 
   const { skill: section, course, lesson, index, prev, next } = found;
 
-  const file = path.join(process.cwd(), "src/data/courses/lessons", skill, courseId, `${lessonId}.mdx`);
-  let mdx: string;
-  try {
-    mdx = sanitizeMdx(fs.readFileSync(file, "utf8"));
-  } catch {
-    mdx = sanitizeMdx(`${lesson.summary}\n\n> The full explanation for this lesson is being prepared — check back shortly.`);
-  }
+  const body = await getLessonBody(skill, courseId, lessonId);
+  const mdx = sanitizeMdx(
+    body ?? `${lesson.summary}\n\n> The full explanation for this lesson is being prepared — check back shortly.`,
+  );
 
   return (
     <LessonShell

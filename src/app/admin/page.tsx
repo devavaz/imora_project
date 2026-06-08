@@ -3,7 +3,7 @@ import Navbar from "@/components/Navbar";
 import { adminDb } from "@/lib/firebase/admin";
 import { getUser } from "@/lib/auth-server";
 import { isOwner, OWNER_EMAIL } from "@/lib/admin";
-import { getSections } from "@/data/courses/ielts-curriculum";
+import { getSections } from "@/data/courses/ielts-curriculum.server";
 import {
   ShieldCheck,
   UsersThree,
@@ -58,7 +58,7 @@ export default async function AdminPage() {
       created_at: typeof x.created_at === "string" ? x.created_at : undefined,
     };
   });
-  const sections = getSections();
+  const sections = await getSections();
   const courseCount = sections.reduce((a, s) => a + s.courses.length, 0);
   const lessonCount = sections.reduce((a, s) => a + s.courses.reduce((b, c) => b + c.lessons.length, 0), 0);
 

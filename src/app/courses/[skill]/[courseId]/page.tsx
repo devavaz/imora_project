@@ -10,7 +10,8 @@ import {
   ArrowRight,
   ArrowLeft,
 } from "@phosphor-icons/react";
-import { getCourse, SKILL_META, type SkillKey } from "@/data/courses/ielts-curriculum";
+import { findCourse, SKILL_META, type SkillKey } from "@/data/courses/ielts-curriculum";
+import { useCurriculum } from "@/data/courses/use-curriculum";
 import { useCourseProgress, lessonKey } from "@/data/courses/progress";
 
 function pick(v: string | string[] | undefined): string {
@@ -21,9 +22,26 @@ export default function CourseLessonsPage() {
   const params = useParams();
   const skillKey = pick(params.skill) as SkillKey;
   const courseId = pick(params.courseId);
-  const found = getCourse(skillKey, courseId);
+
+  const { data: sections = [], isLoading } = useCurriculum();
+  const found = findCourse(sections, skillKey, courseId);
 
   const { progress } = useCourseProgress();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <Navbar />
+        <main className="mx-auto w-full max-w-5xl space-y-6 p-6 md:p-8">
+          <div className="h-6 w-40 animate-pulse rounded bg-surface" />
+          <div className="h-16 w-full animate-pulse rounded bg-surface" />
+          <div className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border/50">
+            {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-16 animate-pulse bg-surface/50" />)}
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   if (!found) {
     return (
