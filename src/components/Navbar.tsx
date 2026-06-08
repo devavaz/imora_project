@@ -61,7 +61,7 @@ const navSections: NavSection[] = [
     items: [
       { href: "/progress/saved",           label: "Saved",          icon: Bookmark,    tint: "text-amber-500" },
       { href: "/progress/mistakes",        label: "Mistakes Log",   icon: Warning,     tint: "text-coral" },
-      { href: "/progress/score-predictor", label: "Band Predictor", icon: ChartLineUp, tint: "text-blue" },
+      { href: "/progress/score-predictor", label: "Scores", icon: ChartLineUp, tint: "text-blue" },
     ],
   },
 ];
