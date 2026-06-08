@@ -238,7 +238,7 @@ export function DrillsClient({
                 const href =
                   activeCategory === "Daily"
                     ? selectedLevel === "All"
-                      ? `/drills/${slug}?source=daily`
+                      ? `/drills/${slug}?source=daily&level=all`
                       : `/drills/${slug}?source=daily&level=${selectedLevel}`
                     : `/drills/${slug}`;
 

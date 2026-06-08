@@ -33,14 +33,16 @@ export default async function DrillTypePage({
   }
 
   const isDaily = source === "daily";
+  // Default is all levels (a graded easy → medium → hard run). Only narrow to a
+  // single level when one is explicitly requested.
   const activeLevel = isDrillDifficulty(level) ? level : undefined;
 
   const drills = isDaily
     ? await getDailyDrillsByType(matched.type, {
-        limit: 5,
+        limit: 6,
         difficulty: activeLevel,
       })
-    : await getDrillsByType(matched.type, 5);
+    : await getDrillsByType(matched.type, 6);
 
   if (drills.length === 0) {
     return (
@@ -91,7 +93,7 @@ export default async function DrillTypePage({
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
               {isDaily && activeLevel && (
                 <Link
-                  href={`/drills/${matched.slug}?source=daily`}
+                  href={`/drills/${matched.slug}?source=daily&level=all`}
                   className="text-xs font-semibold text-brand-primary hover:underline"
                 >
                   Show all levels
