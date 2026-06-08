@@ -32,7 +32,7 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { mode, topic, total_questions, correct_count, time_spent_seconds, module, band_estimate } = body;
+    const { mode, topic, total_questions, correct_count, time_spent_seconds, module, band_estimate, source, activity_type } = body;
 
     if (
       typeof correct_count !== "number" ||
@@ -64,6 +64,8 @@ export async function POST(request: Request) {
       time_spent_seconds: time_spent_seconds || 0,
       ...(typeof module === "string" && module ? { module } : {}),
       ...(hasBand ? { band_estimate } : {}),
+      ...(typeof source === "string" && source ? { source } : {}),
+      ...(typeof activity_type === "string" && activity_type ? { activity_type } : {}),
       completed_at: new Date().toISOString()
     });
 

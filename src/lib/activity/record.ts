@@ -56,6 +56,12 @@ export async function recordPracticeSession(
     if (typeof input.bandEstimate === "number") {
       body.band_estimate = input.bandEstimate;
     }
+    if (typeof input.source === "string" && input.source) {
+      body.source = input.source;
+    }
+    if (typeof input.activityType === "string" && input.activityType) {
+      body.activity_type = input.activityType;
+    }
 
     const res = await fetch("/api/sessions", {
       method: "POST",

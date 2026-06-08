@@ -17,6 +17,7 @@ import {
   Bookmark,
   Warning,
   ChartLineUp,
+  ClockCounterClockwise,
   CaretDown,
   Check,
   ShieldCheck,
@@ -64,6 +65,7 @@ const navSections: NavSection[] = [
       { href: "/progress/saved",           label: "Saved",          icon: Bookmark,    tint: "text-amber-500" },
       { href: "/progress/mistakes",        label: "Mistakes Log",   icon: Warning,     tint: "text-coral" },
       { href: "/progress/score-predictor", label: "Scores", icon: ChartLineUp, tint: "text-blue" },
+      { href: "/progress/attempts",        label: "Attempts",       icon: ClockCounterClockwise, tint: "text-violet-500" },
     ],
   },
 ];
