@@ -48,6 +48,30 @@ interface AttemptsResponse {
   counts: Record<string, number>;
 }
 
+const H = 3600000;
+const MOCK: Record<ModuleKey, Attempt[]> = {
+  reading: [
+    { id: "rd114876", module: "reading", label: "Day 1: Reef Fish Study", correct: 9, total: 13, pct: 69, band: null, source: "cambridge-18/test-1", activityType: "passage-1", timeSpent: 1180, completedAt: new Date(Date.now() - 4 * H).toISOString() },
+    { id: "rd109233", module: "reading", label: "The History of Tea", correct: 11, total: 13, pct: 85, band: null, source: "cambridge-18/test-2", activityType: "passage-2", timeSpent: 1240, completedAt: new Date(Date.now() - 27 * H).toISOString() },
+    { id: "rd098771", module: "reading", label: "Reading test", correct: 30, total: 40, pct: 75, band: 7.0, source: "cambridge-19/test-1", activityType: "full", timeSpent: 3540, completedAt: new Date(Date.now() - 50 * H).toISOString() },
+    { id: "rd087120", module: "reading", label: "Urban Farming", correct: 6, total: 13, pct: 46, band: null, source: "cambridge-19/test-2", activityType: "passage-3", timeSpent: 990, completedAt: new Date(Date.now() - 73 * H).toISOString() },
+  ],
+  listening: [
+    { id: "ls221045", module: "listening", label: "Section 1: Rental Inquiry", correct: 8, total: 10, pct: 80, band: null, source: "cambridge-18/test-1", activityType: "section-1", timeSpent: 540, completedAt: new Date(Date.now() - 6 * H).toISOString() },
+    { id: "ls214888", module: "listening", label: "Listening test", correct: 32, total: 40, pct: 80, band: 7.5, source: "cambridge-18/test-3", activityType: "full", timeSpent: 1980, completedAt: new Date(Date.now() - 30 * H).toISOString() },
+    { id: "ls203117", module: "listening", label: "Section 3: Research Tutorial", correct: 5, total: 10, pct: 50, band: null, source: "cambridge-19/test-1", activityType: "section-3", timeSpent: 610, completedAt: new Date(Date.now() - 54 * H).toISOString() },
+  ],
+  writing: [
+    { id: "wr330912", module: "writing", label: "Writing · Task 1", correct: 0, total: 0, pct: null, band: 6.5, source: "cambridge-18/test-1", activityType: "academic-task-1", timeSpent: 1200, completedAt: new Date(Date.now() - 9 * H).toISOString() },
+    { id: "wr325604", module: "writing", label: "Writing · Task 2", correct: 0, total: 0, pct: null, band: 7.0, source: "cambridge-18/test-2", activityType: "academic-task-2", timeSpent: 2400, completedAt: new Date(Date.now() - 52 * H).toISOString() },
+  ],
+  speaking: [
+    { id: "sp440233", module: "speaking", label: "Speaking · Part 2", correct: 0, total: 0, pct: null, band: 7.0, source: null, activityType: "part-2", timeSpent: 180, completedAt: new Date(Date.now() - 12 * H).toISOString() },
+    { id: "sp431900", module: "speaking", label: "Speaking · Part 2", correct: 0, total: 0, pct: null, band: 6.5, source: null, activityType: "part-2", timeSpent: 165, completedAt: new Date(Date.now() - 78 * H).toISOString() },
+  ],
+};
+const MOCK_COUNTS = { reading: MOCK.reading.length, listening: MOCK.listening.length, writing: MOCK.writing.length, speaking: MOCK.speaking.length };
+
 function pctTone(pct: number | null): string {
   if (pct == null) return "bg-secondary text-muted-foreground";
   if (pct >= 75) return "bg-emerald-500/10 text-emerald-600";
@@ -92,7 +116,7 @@ export default function AttemptsPage() {
   const [tab, setTab] = useState<ModuleKey>("reading");
   const [page, setPage] = useState(1);
 
-  const { data, isLoading } = useQuery({
+  const { data } = useQuery({
     queryKey: ["progressAttempts", user?.uid ?? null, tab, page],
     queryFn: async () => {
       const res = await fetch(`/api/progress/attempts?module=${tab}&page=${page}`);
@@ -106,9 +130,15 @@ export default function AttemptsPage() {
 
   const active = TABS.find((t) => t.key === tab)!;
   const ActiveIcon = active.icon;
-  const attempts = data?.attempts ?? [];
-  const totalPages = data?.totalPages ?? 1;
-  const total = data?.total ?? 0;
+
+  // Fall back to sample data when the user has no recorded attempts yet, so the
+  // page always previews with realistic content.
+  const useMock = !data || data.total === 0;
+  const counts = useMock ? MOCK_COUNTS : data.counts;
+  const attempts = useMock ? MOCK[tab] : data.attempts;
+  const totalPages = useMock ? 1 : data.totalPages;
+  const total = useMock ? MOCK[tab].length : data.total;
+  const currentPage = useMock ? 1 : data.page;
 
   function switchTab(key: ModuleKey) {
     setTab(key);
@@ -134,7 +164,7 @@ export default function AttemptsPage() {
           {TABS.map((t) => {
             const Icon = t.icon;
             const on = t.key === tab;
-            const count = data?.counts?.[t.key];
+            const count = counts?.[t.key];
             return (
               <button
                 key={t.key}
@@ -172,19 +202,19 @@ export default function AttemptsPage() {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[11px] text-muted-foreground">
-              Page <span className="font-semibold text-foreground">{data?.page ?? page}</span> of{" "}
+              Page <span className="font-semibold text-foreground">{currentPage}</span> of{" "}
               <span className="font-semibold text-foreground">{totalPages}</span>
             </span>
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={(data?.page ?? page) <= 1}
+              disabled={currentPage <= 1}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-secondary disabled:opacity-40 disabled:hover:bg-card"
             >
               <CaretLeft size={15} weight="bold" />
             </button>
             <button
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={(data?.page ?? page) >= totalPages}
+              disabled={currentPage >= totalPages}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-secondary disabled:opacity-40 disabled:hover:bg-card"
             >
               <CaretRight size={15} weight="bold" />
@@ -193,13 +223,7 @@ export default function AttemptsPage() {
         </div>
 
         {/* Attempts list */}
-        {isLoading && !data ? (
-          <div className="space-y-3">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-24 animate-pulse rounded-xl bg-surface" />
-            ))}
-          </div>
-        ) : attempts.length === 0 ? (
+        {attempts.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
             <ActiveIcon size={28} weight="duotone" className={`mx-auto ${active.tint}`} />
             <p className="mt-3 text-sm font-semibold text-foreground">No {active.label.toLowerCase()} attempts yet</p>
