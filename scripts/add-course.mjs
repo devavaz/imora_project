@@ -10,6 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { pushCurriculum } from "./lib/fb.mjs";
 
 const root = process.cwd();
 const file = path.join(root, "src/data/courses/curriculum.json");
@@ -72,4 +73,8 @@ if (skill.courses.some((c) => c.slug === course.slug)) {
 skill.courses.push(course);
 fs.writeFileSync(file, JSON.stringify(curriculum, null, 2) + "\n");
 console.log(`Added "${course.title}" (${course.lessons.length} lessons) to ${skill.key}.`);
-console.log("Next: run  node scripts/gen-lessons.mjs  to write the lesson MDX (resumable).");
+
+// Keep Firestore (the runtime source of truth) in sync with the local file.
+await pushCurriculum(curriculum);
+console.log("Synced curriculum → Firestore (curriculum/ielts).");
+console.log("Next: run  node scripts/gen-lessons.mjs  to write the lesson MDX (resumable, auto-syncs to Firestore).");
