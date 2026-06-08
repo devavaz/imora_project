@@ -19,12 +19,14 @@ import {
   ChartLineUp,
   CaretDown,
   Check,
+  ShieldCheck,
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
 import AuthModal from "./AuthModal";
 import BottomNav from "./BottomNav";
 import Banner from "./Banner";
 import { useAuth } from "@/context/AuthContext";
+import { isOwner } from "@/lib/admin";
 
 type NavItem = {
   href: string;
@@ -77,6 +79,9 @@ export default function Navbar() {
   const pathname = usePathname() ?? "";
   const router = useRouter();
   const { user, signOut } = useAuth();
+  const navSectionsForUser: NavSection[] = isOwner(user?.email)
+    ? [...navSections, { header: "Admin", items: [{ href: "/admin", label: "Admin", icon: ShieldCheck, tint: "text-foreground", match: (p) => p.startsWith("/admin") }] }]
+    : navSections;
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"signin" | "signup">("signin");
   const [product, setProduct] = useState<ProductKey>(() => {
@@ -87,9 +92,7 @@ export default function Navbar() {
     } catch {}
     return "sat";
   });
-  const [productOpenDesktop, setProductOpenDesktop] = useState(false);
   const [productOpenMobile, setProductOpenMobile] = useState(false);
-  const desktopSwitcherRef = useRef<HTMLDivElement | null>(null);
   const mobileSwitcherRef = useRef<HTMLDivElement | null>(null);
 
   const openSignIn = () => {
@@ -104,9 +107,6 @@ export default function Navbar() {
   useEffect(() => {
     const onDocMouseDown = (e: MouseEvent) => {
       const target = e.target as Node;
-      if (desktopSwitcherRef.current && !desktopSwitcherRef.current.contains(target)) {
-        setProductOpenDesktop(false);
-      }
       if (mobileSwitcherRef.current && !mobileSwitcherRef.current.contains(target)) {
         setProductOpenMobile(false);
       }
@@ -121,7 +121,6 @@ export default function Navbar() {
     try {
       localStorage.setItem("imora.product", key);
     } catch {}
-    setProductOpenDesktop(false);
     setProductOpenMobile(false);
     if (key === "ielts") {
       router.push("/ielts");
@@ -136,7 +135,7 @@ export default function Navbar() {
     <>
       {/* ── Desktop sidebar ── */}
       <aside
-        className="fixed inset-y-0 left-0 z-[60] hidden w-[184px] flex-col border-r border-border/70 bg-white/95 backdrop-blur-xl min-[901px]:flex"
+        className="fixed inset-y-0 left-0 z-[60] hidden w-[208px] flex-col border-r border-border/70 bg-white/95 backdrop-blur-xl min-[901px]:flex"
         aria-label="Primary navigation"
       >
         {/* Logo */}
@@ -158,71 +157,11 @@ export default function Navbar() {
           </span>
         </Link>
 
-        {/* Product switcher */}
-        <div ref={desktopSwitcherRef} className="relative px-2 pb-2">
-          <button
-            type="button"
-            aria-haspopup="listbox"
-            aria-expanded={productOpenDesktop}
-            onClick={() => setProductOpenDesktop((v) => !v)}
-            className={`flex w-full items-center justify-between gap-1.5 rounded-lg border border-border/70 bg-white px-2.5 py-1.5 text-sm font-bold text-foreground transition-colors hover:border-foreground/30 hover:bg-surface ${
-              productOpenDesktop ? "border-foreground/30 bg-surface" : ""
-            }`}
-          >
-            <span className="flex items-center gap-1.5">
-              <span className="flex h-5 w-5 items-center justify-center rounded-md bg-primary/10">
-                <Sparkle size={11} weight="fill" className="text-primary" />
-              </span>
-              <span className="tracking-tight">{activeProductLabel}</span>
-            </span>
-            <CaretDown
-              size={12}
-              weight="bold"
-              className={`text-muted transition-transform ${productOpenDesktop ? "rotate-180 text-foreground" : ""}`}
-            />
-          </button>
 
-          {productOpenDesktop && (
-            <div
-              role="listbox"
-              className="absolute left-2 right-2 top-full z-[70] mt-1 origin-top animate-[slideUp_0.16s_ease-out] rounded-xl border border-border/70 bg-white p-1 shadow-[0_12px_40px_rgba(0,0,0,0.10),0_2px_8px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.02]"
-            >
-              {products.map((p) => {
-                const isActive = p.key === product;
-                return (
-                  <button
-                    key={p.key}
-                    type="button"
-                    role="option"
-                    aria-selected={isActive}
-                    disabled={!p.available}
-                    onClick={() => selectProduct(p.key, p.available)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-sm font-bold transition-colors ${
-                      isActive
-                        ? "bg-primary/10 text-primary"
-                        : p.available
-                          ? "text-foreground/85 hover:bg-surface hover:text-foreground"
-                          : "cursor-not-allowed text-muted"
-                    }`}
-                  >
-                    <span>{p.label}</span>
-                    {isActive ? (
-                      <Check size={14} weight="bold" className="text-primary" />
-                    ) : !p.available ? (
-                      <span className="rounded-full bg-amber-100/60 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-amber-700">
-                        Soon
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
 
         {/* Nav items */}
         <nav className="flex-1 overflow-y-auto px-2 pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-          {navSections.map((section, sIdx) => (
+          {navSectionsForUser.map((section, sIdx) => (
             <div key={section.header ?? `top-${sIdx}`}>
               {section.header && (
                 <p className="px-2 pt-3 pb-1 text-[10px] font-black uppercase tracking-[0.14em] text-muted">
