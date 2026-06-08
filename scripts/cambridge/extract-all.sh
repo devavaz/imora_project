@@ -29,6 +29,7 @@ BOOKS=(
 "cambridge-14|2019|$EXTRACT/Cambridge IELTS 14/Cambridge IELTS 14 AC [@cambridgematerials].pdf|$EXTRACT/Cambridge IELTS 14/Cambridge IELTS 14 AC [@cambridgematerials] — Listening.pdf"
 "cambridge-15|2020|$EXTRACT/Cambridge IELTS 15/Cambridge IELTS 15 ACADEMIC [@cambridgematerials].pdf|"
 "cambridge-16|2021|$EXTRACT/Cambridge IELTS 16/Cambridge IELTS_16_academic[@cambridgematerials].pdf|"
+"cambridge-17|2022|$EXTRACT/cam17/Cambridge IELTS 17 Audios [@cambridge_library]/Cambridge IELTS 17 [cambridgematerials].pdf|"
 )
 
 extract_one() {
