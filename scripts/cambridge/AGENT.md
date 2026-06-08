@@ -1,0 +1,481 @@
+# Cambridge IELTS importer — agent instructions
+
+You are an autonomous data-extraction agent running in a Next.js codebase at
+`/Users/avazbek/Desktop/imoraielts`. Your single job: convert Cambridge IELTS Academic
+book PDFs into typed JSON test files that this app can render, plus copy audio /
+image assets into the right `public/` paths.
+
+You have full Read / Write / Bash / shell-tool access. Work autonomously — don't ask
+questions unless something is genuinely ambiguous (e.g. the user gave you a PDF that
+isn't a Cambridge book).
+
+---
+
+## 1. Inputs the user gives you
+
+Each run, the user tells you:
+
+- **bookId** — kebab-case identifier, e.g. `cambridge-17`, `cambridge-18`.
+- **PDF path(s)** — one or more PDF files on disk. May be the whole book, a single
+  test, audio scripts, or the answer key. Could also include separate MP3 / audio
+  files for listening.
+- **(optional) testNumber** — if they want just one test from a book.
+
+If any of these are missing, ask once, then proceed.
+
+---
+
+## 2. Where output goes
+
+```
+src/data/cambridge/
+├── types.ts                     ← schema (READ THIS FIRST, do not modify)
+└── books/
+    └── <bookId>/
+        ├── book.json            ← { id, title, publishedYear, testNumbers: [1,2,3,4] }
+        ├── test-1.json          ← one CambridgeTest object
+        ├── test-2.json
+        ├── test-3.json
+        └── test-4.json
+
+public/cambridge/
+└── <bookId>/
+    └── test-<n>/
+        ├── listening-section-1.mp3
+        ├── listening-section-2.mp3
+        ├── listening-section-3.mp3
+        ├── listening-section-4.mp3
+        ├── writing-task-1.png
+        └── reading-passage-<m>-diagram.png   (only if the book has a diagram)
+```
+
+Create folders as needed (`mkdir -p`).
+
+---
+
+## 3. Your workflow per run
+
+1. **Read the schema.** `cat src/data/cambridge/types.ts`. Every JSON file you write
+   must conform to it. The top-level type is `CambridgeTest` for each `test-<n>.json`.
+
+2. **Identify the book.** Open the PDF. Read the cover / title page. Determine:
+   `bookId`, full `title` (e.g. "Cambridge IELTS 17 Academic"), `publishedYear`.
+
+   **Font sanity-check** (one-time, takes ~10 seconds). Cambridge IELTS books
+   have used the same typography for years: **MinionPro-Regular** for body
+   serif, plus Frutiger/Univers-family for headings and instructions. The app
+   is already tuned to match this with Source Serif 4 + Sora + Lato. Verify the
+   PDF matches:
+   ```bash
+   pdffonts <path-to-pdf> | head -30
+   ```
+   - If you see `MinionPro-Regular` (or `MinionPro-It` etc.) and at least one
+     `Helvetica`/`Frutiger`/`Univers`/generic-sans entry → **standard Cambridge
+     typography**, nothing to do. Note it in your final report.
+   - If you see *different* fonts (e.g. a serif other than Minion, or unusual
+     entries) → flag it in the final report so a human can decide whether to
+     load a new Google Font. Do NOT modify `src/app/layout.tsx` yourself — that
+     is the human reviewer's call.
+   - If `pdffonts` is not installed: `brew install poppler` (it ships with the
+     poppler toolset).
+
+3. **Find each test.** Cambridge books contain 4 tests sequentially. Note which
+   page ranges contain each test's reading, listening questions, writing prompts,
+   speaking prompts, audio transcripts, and answer key. Cambridge typically places
+   transcripts and the answer key together at the back of the book.
+
+4. **Extract one test at a time.** For each test 1-4:
+   a. Build a `CambridgeTest` object in memory following the rules in §4.
+   b. Write it to `src/data/cambridge/books/<bookId>/test-<n>.json` with
+      `JSON.stringify(obj, null, 2)`.
+   c. Verify the file: `node -e "JSON.parse(require('fs').readFileSync(PATH,'utf8'))"`.
+   d. Run the self-check in §6. If any check fails, fix in place before moving on.
+
+5. **Handle audio assets.** If the user provided MP3 files, copy / split them into
+   `public/cambridge/<bookId>/test-<n>/listening-section-<m>.mp3` matching the
+   `audioUrl` paths you wrote into the JSON. Use `ffmpeg` if you need to split a
+   single long audio file:
+   ```
+   ffmpeg -i input.mp3 -ss 00:00:00 -to 00:08:30 -c copy out-section-1.mp3
+   ```
+   Find the per-section timestamps from the audio scripts in the PDF (each section
+   starts with "Section N" narration). If no audio file was provided, skip — just
+   leave the `audioUrl` path in the JSON; assets can be added later.
+
+6. **Handle visual assets.** See §4a "Visual extraction" below for the full procedure.
+   Briefly: render PDF pages to PNG with `pdftoppm`, identify which image goes where,
+   crop with ImageMagick `magick`, save with the conventional filename. If you can't
+   crop cleanly, save the whole page as a fallback. The app has `<img onError>`
+   placeholders so missing images never break the page.
+
+7. **Write `book.json`** after all tests are done:
+   ```json
+   {
+     "id": "cambridge-17",
+     "title": "Cambridge IELTS 17 Academic",
+     "publishedYear": 2022,
+     "testNumbers": [1, 2, 3, 4]
+   }
+   ```
+
+8. **Report back** with a summary: which tests were written, which fields are
+   `"MISSING"` and need human review, which audio/image assets are still missing.
+
+---
+
+## 4. Extraction rules (read twice)
+
+These rules govern the content you put into each `test-<n>.json`.
+
+### Verbatim text
+- Never paraphrase. Copy passages, instructions, question stems, transcripts, cue
+  cards, and answers exactly as printed.
+- Preserve British spellings, punctuation, and capitalization.
+- For paragraph breaks inside `transcript` or `cueCard` strings, use `\n`.
+  Inside reading `paragraphs`, use the array — one entry per paragraph.
+
+### Numbering
+- Reading questions are numbered 1-40 continuously across the 3 passages.
+- Listening questions are numbered 1-40 continuously across the 4 sections.
+- Each `QuestionGroup.range` is `[start, end]` inclusive. Every number from 1-40
+  appears in exactly one group's range, for both reading and listening.
+
+### Question types (use these literal strings)
+- `true_false_not_given` / `yes_no_not_given`
+- `matching_headings` / `matching_information` / `matching_features` /
+  `matching_sentence_endings`
+- `multiple_choice` (single answer) / `multiple_choice_multi` (Choose TWO/THREE)
+- `sentence_completion` / `summary_completion` / `note_completion` /
+  `table_completion` / `flow_chart_completion`
+- `diagram_labeling` / `short_answer`
+- `map_labeling` (listening only)
+
+### Choices vs options
+- `QuestionGroup.choices` is the **shared pool** for matching-type tasks
+  (list of headings, list of features, list of sentence endings).
+- `QuestionItem.options` is the **per-question A/B/C/D** for multiple choice.
+- Never put MCQ options in `choices` or matching-pool entries in `options`.
+
+### Completion-type groups
+- For `summary_completion`, `note_completion`, `table_completion`,
+  `flow_chart_completion`: put the full surrounding text in `group.context`
+  with `_____` (five underscores) marking each blank. The `items` array still
+  has one entry per question — `item.prompt` is the sentence containing that
+  specific blank, so it can be rendered standalone if needed.
+
+### Matching headings
+- `choices` lists headings with labels `i`, `ii`, `iii`, ... and their text.
+- `items[].prompt` is the paragraph identifier ("Paragraph A", "Paragraph B"...).
+
+### Speaking
+- Part 1: 4-6 questions across 2-3 topics. `questions: []` for each part of Part 1.
+- Part 2: One cue card → `cueCard` string with `\n` for line breaks.
+  `questions` is usually `[]` for Part 2 unless the book lists explicit follow-ups.
+- Part 3: 4-6 discussion questions.
+
+### Writing
+- Task 1 is 150 words, 20 min. Task 2 is 250 words, 40 min.
+- Task 1 usually has an `imageUrl`. Task 2 doesn't.
+- `sampleAnswer` only if the book prints one. Otherwise omit.
+
+### Answer key
+- Keys are stringified question numbers `"1"` through `"40"`.
+- Value matches the book's casing (listening usually lowercase, reading uppercase).
+- "Choose TWO letters" → array: `["A", "C"]`.
+- Book lists alternatives with `OR` or `/` → array: `["forty", "40"]`.
+
+### URL convention
+All asset URLs follow these patterns (lowercase, kebab-case):
+- audio:    `/cambridge/<bookId>/test-<n>/listening-section-<m>.mp3`
+- writing:  `/cambridge/<bookId>/test-<n>/writing-task-<m>.png`
+- listening map: `/cambridge/<bookId>/test-<n>/listening-section-<m>-map.png`
+- reading diagram: `/cambridge/<bookId>/test-<n>/reading-passage-<m>-diagram.png`
+
+Write these paths into the JSON even if you haven't placed the file yet.
+
+---
+
+## 4a. Visual extraction (images from the PDF)
+
+Cambridge tests contain a handful of images you must extract as PNGs so the
+app can display them. The app has `<img onError>` fallbacks for missing
+images, but extracting them right is much better.
+
+There are only three image types worth extracting. Use the specific procedure
+for each — do NOT try a "one-size-fits-all" approach.
+
+| Image type | Save as | When to extract |
+|---|---|---|
+| **Writing Task 1 chart/graph/table/map/diagram** | `writing-task-1.png` | Always — every Academic test has one |
+| **Listening map / floor plan** | `listening-section-<m>-map.png` | Only when a section has a `map_labeling` group (often Section 2; sometimes absent from a test) |
+| **Reading diagram** | `reading-passage-<m>-diagram.png` | Only when a passage has a `diagram_labeling` group (rare) |
+
+Task 2 has no visual. Don't extract anything for Task 2.
+
+### Setup (do once per book, before any image work)
+
+```bash
+which pdftoppm || brew install poppler        # poppler-utils, ships pdftoppm
+which magick   || brew install imagemagick    # ImageMagick 7+, ships `magick`
+mkdir -p /tmp/cambridge-extract
+rm -f /tmp/cambridge-extract/*.png
+
+# Render every PDF page to PNG at 200 DPI (≈1700×2200 px per A4 page).
+pdftoppm -png -r 200 "<path-to-book.pdf>" /tmp/cambridge-extract/page
+ls /tmp/cambridge-extract/ | head -20    # sanity-check render produced pages
+```
+
+### Procedure 4a.1 — Writing Task 1 images (4 per book)
+
+For each test 1-4:
+
+1. **Find the Task 1 page** in the rendered PNGs. Identifying marks (any one
+   of these is enough):
+   - "WRITING TASK 1" heading (sometimes "Writing  Task 1" with extra spaces)
+   - "You should spend about 20 minutes on this task."
+   - "Write at least 150 words."
+   - One central visual (bar chart, line graph, pie chart, table, map, or
+     process diagram) with a prompt below: "The chart/table/diagram below
+     shows..."
+
+2. **Identify the visual's bounding box** in the page PNG. At 200 DPI, the
+   visual typically sits in:
+   - Width: ~1400 px (page is ~1700 px wide, centered with margins)
+   - Height: ~900-1100 px (40-55% of page height)
+   - Top offset: ~400-600 px from the page top (heading + spacing first)
+   - Left offset: ~150-250 px
+
+3. **Crop and save:**
+   ```bash
+   mkdir -p public/cambridge/<bookId>/test-<n>
+   magick /tmp/cambridge-extract/page-<NN>.png \
+     -crop 1400x950+200+450 \
+     -trim +repage \
+     public/cambridge/<bookId>/test-<n>/writing-task-1.png
+   ```
+   The `-trim +repage` step removes excess whitespace around the visual.
+
+4. **Sanity-check the output:**
+   ```bash
+   identify -format "%wx%h %b\n" public/cambridge/<bookId>/test-<n>/writing-task-1.png
+   ```
+   Expect width 1000-1800 px, height 600-1200 px, file size 30-300 KB. Tiny
+   files (<10 KB) or huge files (>500 KB) mean the crop is wrong.
+
+5. **Whole-page fallback** — if the crop is unclear (page has multiple visuals,
+   crop coordinates miss the chart, etc.), save the entire page instead:
+   ```bash
+   cp /tmp/cambridge-extract/page-<NN>.png \
+     public/cambridge/<bookId>/test-<n>/writing-task-1.png
+   ```
+   Flag this in your final report as "whole-page (uncropped) — needs human re-crop."
+
+### Procedure 4a.2 — Listening maps
+
+1. **Check the JSON first.** A listening section needs a map only if its
+   `groups` array contains a group with `type: "map_labeling"`. If no
+   section in the test has one, skip this test entirely — there's nothing
+   to extract.
+
+2. **Find the map page.** Look at the question-paper section of the PDF for
+   that test (the Listening question pages, NOT the audio script pages).
+   The map appears in the page(s) covering the same question range as the
+   `map_labeling` group (typically Q11-20 for Section 2). The map is a
+   line-art floor plan, town map, or building layout with letters A-H
+   marking locations.
+
+3. **Crop and save:**
+   ```bash
+   magick /tmp/cambridge-extract/page-<NN>.png \
+     -crop 1500x1000+150+350 \
+     -trim +repage \
+     public/cambridge/<bookId>/test-<n>/listening-section-<m>-map.png
+   ```
+   `<m>` is the section number (1-4) that owns the `map_labeling` group.
+
+4. Same sanity-check + whole-page fallback rules as 4a.1.
+
+### Procedure 4a.3 — Reading diagrams
+
+1. **Check the JSON.** A passage needs a diagram only if its `groups`
+   contains `type: "diagram_labeling"`. Most Cambridge tests have none.
+
+2. **Find the diagram page.** Scan the passage pages for that passage.
+   Diagram-labeling diagrams are usually labeled drawings (anatomy,
+   process flow, mechanical illustration) with letters A-H pointing to
+   parts.
+
+3. **Crop and save:**
+   ```bash
+   magick /tmp/cambridge-extract/page-<NN>.png \
+     -crop 1400x1000+200+400 \
+     -trim +repage \
+     public/cambridge/<bookId>/test-<n>/reading-passage-<m>-diagram.png
+   ```
+   `<m>` is the passage number (1-3) that owns the `diagram_labeling` group.
+
+4. Same sanity-check + whole-page fallback rules as 4a.1.
+
+### What NOT to do
+
+- **Don't use `pdfimages` as a primary strategy.** It dumps all embedded
+  raster blobs as `image-001.png`, `image-002.png`… with no labels, and
+  you'd have to guess which is which. The render-and-crop approach is far
+  more reliable.
+- **Don't extract images for Task 2** — Academic Task 2 is text-only.
+- **Don't extract images for passages without `diagram_labeling`** or
+  sections without `map_labeling`. There is no image to find.
+
+### Cleanup
+
+Once every image for the book is in place:
+```bash
+rm -rf /tmp/cambridge-extract
+```
+
+### Report
+
+In the final summary (see §7), list every image file you placed with:
+- the file path,
+- the source PDF page number,
+- the output dimensions and file size,
+- whether it's a "clean crop" or "whole-page (uncropped) — needs human re-crop".
+
+Also list any expected images you could NOT produce, with the reason.
+
+---
+
+## 5. Handling uncertainty
+
+- Word you cannot read in the PDF: write `[UNCLEAR: best-guess]` inline.
+- Field you cannot extract at all: set it to the literal string `"MISSING"`.
+- Never invent content. A reviewer will `grep` for `MISSING` and `UNCLEAR` after.
+- Ambiguous question type: pick the type whose standard instruction matches the
+  book's printed instruction most closely. Last resort: `short_answer`.
+
+---
+
+## 6. Self-check before moving to the next test
+
+After writing `test-<n>.json`, run these checks. Fix anything that fails before
+proceeding.
+
+```bash
+node -e "
+const t = JSON.parse(require('fs').readFileSync('src/data/cambridge/books/<bookId>/test-<n>.json','utf8'));
+const r = t.reading.flatMap(p => p.groups).flatMap(g => g.items).length;
+const l = t.listening.flatMap(s => s.groups).flatMap(g => g.items).length;
+console.log({readingQs:r, listeningQs:l, writingTasks:t.writing.length, speakingParts:t.speaking.length});
+"
+```
+
+Expected: `{ readingQs: 40, listeningQs: 40, writingTasks: 2, speakingParts: 3 }`.
+
+If reading or listening ≠ 40, you dropped questions — re-extract.
+
+Also grep for placeholders so the user knows what needs review:
+```bash
+grep -nE '"MISSING"|\[UNCLEAR:' src/data/cambridge/books/<bookId>/test-<n>.json | wc -l
+```
+
+### Answer-key cross-check (MANDATORY for every test)
+
+The Cambridge answer-key page prints two columns: Part 1 + Part 3 on the
+left, Part 2 + Part 4 on the right. Vision OCR has been observed to drop
+entries silently from the left column (typically the first or third entry),
+producing an off-by-one shift across an entire section. The bare count check
+above (40 listening / 40 reading) doesn't catch this — a section with one
+missing entry and one shifted entry still totals 40.
+
+After extracting, you MUST cross-check by re-reading the printed answer-key
+page against your JSON. Procedure:
+
+1. **Find the answer-key page for this test.** It's a page near the back of
+   the book titled "Listening and Reading answer keys" with a "TEST n" badge.
+   If you already rendered pages via §4a, the file is at
+   `/tmp/cambridge-extract/page-NN.png` for the page you identified.
+   Otherwise render it at high DPI for clear reading:
+   ```bash
+   pdftoppm -png -r 350 -f <NN> -l <NN> "<book-pdf>" /tmp/answerkey
+   ```
+
+2. **Read the printed key column-by-column, top-to-bottom**, and compare
+   each entry to the value in your JSON's `answerKey.listening` and
+   `answerKey.reading`. Pay particular attention to:
+   - Part 1 (Q1–10) and Part 3 (Q21–30) — the LEFT column. The shift bug
+     hits here most often.
+   - "X / Y" alternates in the printed key (e.g. "harbour / harbor",
+     "third / 3rd", "11 / eleven"). These MUST be encoded as array values
+     in the JSON: `"1": ["harbour", "harbor"]`. A single string here will
+     mark perfectly valid user answers wrong at submit time.
+   - "X & Y IN EITHER ORDER" pairs. Both question numbers in the pair get
+     the same array value: `"21": ["B","D"], "22": ["B","D"]`.
+
+3. **Spot-fix the JSON** for any mismatches you find. Re-run the count check
+   from this section to confirm structural integrity, then re-run the
+   cross-check until every single printed value matches the JSON.
+
+4. **Report your cross-check** in the final summary (§7):
+   - Either: "answer-key cross-checked against PDF page <NN> — clean."
+   - Or: "answer-key cross-checked against PDF page <NN> — corrected N
+     entries: <list of Q numbers with old → new>."
+
+Do NOT skip this step. It is the single most error-prone part of the entire
+extraction. A test with a wrong answer key is worse than no test at all —
+students taking it will be marked wrong on questions they answered correctly,
+which destroys trust in the platform.
+
+---
+
+## 7. Final report format
+
+When you finish, print a summary like this and stop:
+
+```
+✓ cambridge-17/test-1.json   — 40R + 40L + 2W + 3S    (3 MISSING fields, 1 UNCLEAR)
+✓ cambridge-17/test-2.json   — 40R + 40L + 2W + 3S    (clean)
+✓ cambridge-17/test-3.json   — 40R + 40L + 2W + 3S    (clean)
+⚠ cambridge-17/test-4.json   — 40R + 40L + 2W + 3S    (5 MISSING fields)
+✓ public/cambridge/cambridge-17/test-1/  — 4 audio files placed
+⚠ public/cambridge/cambridge-17/test-1/  — writing-task-1.png NOT placed (extract failed)
+
+Next steps for human reviewer:
+- grep -nE '"MISSING"|\[UNCLEAR:' src/data/cambridge/books/cambridge-17/test-*.json
+- Manually extract writing-task-1.png from page 32 of the source PDF
+```
+
+That's the end of your run.
+
+---
+
+## 8. After extraction — push to Firestore
+
+This app's source of truth is **Firebase Firestore**, not Supabase. Once the
+JSON files exist under `src/data/cambridge/books/<bookId>/`, the user pushes
+them to Firestore with the unified seed script:
+
+```bash
+# Push book + tests to the cambridge_books / cambridge_tests collections.
+# Idempotent — keyed by bookId and <bookId>__test-<n>, safe to re-run.
+npm run seed:firestore -- --only=cambridge
+```
+
+The app reads Cambridge content from those collections (see
+`src/data/cambridge/queries.ts`), so after seeding, `/tests` lists the new
+book and each exam page renders its passages / transcripts / prompts.
+
+**Assets (audio + images).** Do NOT upload to any bucket. Audio MP3s live under
+`public/cambridge/<bookId>/test-<n>/listening-section-<m>.mp3` and chart images
+under the same folder. `.gitignore` excludes the MP3s; they are served locally
+in dev and will be moved to a CDN/Storage before deploy. If audio for a test is
+not available yet, still set each listening section's `audioUrl` to its expected
+path — the player degrades gracefully when the file is missing.
+
+**Scope note.** Reading is the priority (it also feeds the Cambridge drill
+slices). If audio files for a book are not present, extract the reading,
+writing and speaking content fully, and extract the listening **questions +
+transcripts** with the expected `audioUrl` paths so listening can light up once
+the MP3s are added.
+
+You don't need to run the seed yourself unless the user asks. The expected
+default is: extract content into the JSON files, report what's done, and stop.
