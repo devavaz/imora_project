@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Dialog } from "@base-ui/react/dialog";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   Activity,
   Check,

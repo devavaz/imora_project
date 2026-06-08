@@ -6,7 +6,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { XpPillProvider } from "@/context/XpPillContext";
 import QueryProvider from "@/components/QueryProvider";
 import FeedbackButton from "@/components/FeedbackButton";
-import { Toaster } from "sonner";
+import { ToastHub } from "@/lib/toast";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
@@ -107,21 +107,7 @@ export default function RootLayout({
             <XpPillProvider>{children}</XpPillProvider>
             <FeedbackButton />
           </AuthProvider>
-          <Toaster
-            position="top-right"
-            toastOptions={{
-              classNames: {
-                toast: "rounded-2xl border border-border bg-white shadow-[0_8px_30px_rgba(0,0,0,0.08)] backdrop-blur-md p-4 gap-3",
-                title: "text-sm font-bold text-foreground",
-                description: "text-[11px] font-bold uppercase tracking-wider text-muted mt-0.5",
-                success: "border-emerald-200/60 bg-emerald-50/95 text-emerald-700",
-                error: "border-red-200/60 bg-red-50/95 text-red-700",
-                warning: "border-amber-200/60 bg-amber-50/95 text-amber-700",
-                info: "border-blue-200/60 bg-blue-50/95 text-blue-700",
-                icon: "text-lg",
-              },
-            }}
-          />
+          <ToastHub />
         </QueryProvider>
       </body>
 

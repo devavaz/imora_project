@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { User } from "firebase/auth";
 import { auth } from "@/lib/firebase/client";
 import { onIdTokenChanged, signOut as firebaseSignOut } from "firebase/auth";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 interface AuthContextValue {
   user: User | null;

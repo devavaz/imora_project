@@ -11,7 +11,7 @@ import React, {
 import Link from "next/link";
 import Image from "next/image";
 import { Dialog } from "@base-ui/react/dialog";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   AlertTriangle,
   ChevronLeft,
