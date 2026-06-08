@@ -40,6 +40,23 @@ const DIFFICULTY_TONE: Record<DrillDifficulty, string> = {
   hard: "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/25",
 };
 
+// Turn a raw drill source into a clean attribution. Daily drills carry
+// "ai-gen:<provider>:<url>:<date>" — show just "Adapted from <Provider>".
+function formatSource(src: string | null | undefined): string {
+  if (!src) return "";
+  if (src.startsWith("ai-gen:")) {
+    const provider = src.slice("ai-gen:".length).split(":")[0].replace(/[-_]+/g, " ").trim();
+    if (!provider) return "Adapted from an open-licensed source";
+    return `Adapted from ${provider.replace(/\b\w/g, (c) => c.toUpperCase())}`;
+  }
+  return src;
+}
+
+function isAnswered(v: AnswerValue | undefined): boolean {
+  if (v == null) return false;
+  return Array.isArray(v) ? v.length > 0 : String(v).trim() !== "";
+}
+
 /**
  * Single-pane, no-timer drill UX. Intentionally different from the exam
  * shell — this is practice, not assessment.
@@ -159,7 +176,7 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
 
   if (done) {
     return (
-      <div className="min-h-screen w-screen bg-background text-foreground min-[901px]:-ml-[184px]">
+      <div className="min-h-screen w-screen bg-background text-foreground min-[901px]:-ml-[208px]">
         <div className="mx-auto w-full max-w-3xl space-y-6 overflow-y-auto p-6 md:p-8">
           <Link
             href="/drills"
@@ -261,8 +278,16 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
   const drillTotal = current.group.range[1] - current.group.range[0] + 1;
   const currentScore = perDrillScores[currentIndex];
 
+  // Submit is only enabled once every question in the current drill is answered.
+  const curAnswers = answers[currentIndex] ?? {};
+  let answeredCount = 0;
+  for (let q = current.group.range[0]; q <= current.group.range[1]; q++) {
+    if (isAnswered(curAnswers[q])) answeredCount += 1;
+  }
+  const allAnswered = answeredCount >= drillTotal;
+
   return (
-    <div className="h-screen w-screen bg-background text-foreground flex overflow-hidden min-[901px]:-ml-[184px]">
+    <div className="h-screen w-screen bg-background text-foreground flex overflow-hidden min-[901px]:-ml-[208px]">
       <main className="flex-1 flex flex-col min-w-0">
         {/* ─── Compact top bar ─── */}
         <header className="border-b border-border/45 px-5 md:px-7 py-3 flex items-center justify-between gap-3 flex-wrap shrink-0 bg-card/40">
@@ -348,8 +373,8 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
             </div>
 
             {/* CC-BY attribution at the bottom of the passage */}
-            <p className="mt-10 pt-4 border-t border-border/30 text-xsmall uppercase font-mono tracking-widest text-muted-foreground/55 break-all">
-              {current.source}
+            <p className="mt-10 pt-4 border-t border-border/30 text-[11px] italic text-muted-foreground/55">
+              {formatSource(current.source)}
             </p>
           </article>
 
@@ -397,9 +422,9 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
               {!isSubmitted ? (
                 <>
                   <p className="text-[11px] text-muted-foreground">
-                    {drillTotal} question{drillTotal === 1 ? "" : "s"}
+                    {answeredCount}/{drillTotal} answered
                   </p>
-                  <Button onClick={submitCurrent}>
+                  <Button onClick={submitCurrent} disabled={!allAnswered} title={allAnswered ? undefined : "Answer every question to submit"}>
                     Submit
                   </Button>
                 </>
