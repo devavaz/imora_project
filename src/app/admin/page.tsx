@@ -3,6 +3,7 @@ import Navbar from "@/components/Navbar";
 import { adminDb } from "@/lib/firebase/admin";
 import { getUser } from "@/lib/auth-server";
 import { isOwner, OWNER_EMAIL } from "@/lib/admin";
+import CambridgeImagesManager from "./CambridgeImagesManager";
 import { getSections } from "@/data/courses/ielts-curriculum.server";
 import {
   ShieldCheck,
@@ -125,6 +126,9 @@ export default async function AdminPage() {
             </div>
           )}
         </div>
+
+        {/* Cambridge test images */}
+        <CambridgeImagesManager />
       </main>
     </div>
   );

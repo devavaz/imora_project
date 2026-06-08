@@ -86,7 +86,8 @@ function sectionNumberFor(qNum: number, test: CambridgeTest): 1 | 2 | 3 | 4 {
 }
 
 function mapImageUrlFor(test: CambridgeTest, section: ListeningSection): string {
-  // Derive from the audio path convention. e.g. listening-section-2.mp3 → listening-section-2-map.png
+  // Prefer an explicit (admin-overridable) image, else derive from the audio path.
+  if (section.imageUrl) return section.imageUrl;
   // Falls back to a constructed path if audioUrl is missing.
   const fromAudio = section.audioUrl?.replace(/\.mp3$/i, "-map.png");
   if (fromAudio) return fromAudio;

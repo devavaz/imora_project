@@ -1,0 +1,77 @@
+import { NextResponse } from "next/server";
+import { getUser } from "@/lib/auth-server";
+import { isOwner } from "@/lib/admin";
+import { getCambridgeCatalog } from "@/data/cambridge/queries";
+import { enumerateSlots, type AssetSlot } from "@/data/cambridge/asset-slots";
+import {
+  getAssetOverrideDocs,
+  uploadAssetOverride,
+  deleteAssetOverride,
+} from "@/lib/cambridge-assets";
+
+export const dynamic = "force-dynamic";
+
+async function requireOwner() {
+  const user = await getUser();
+  return isOwner(user?.email) ? user : null;
+}
+
+// GET — every image slot across all books, with its current (override or default) URL.
+export async function GET() {
+  if (!(await requireOwner())) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  try {
+    const [{ tests }, overrides] = await Promise.all([getCambridgeCatalog(), getAssetOverrideDocs()]);
+    const slots: (AssetSlot & { overridden: boolean; currentUrl: string; updatedAt: string | null })[] = [];
+    for (const row of tests) {
+      for (const slot of enumerateSlots(row.data)) {
+        const ov = overrides[slot.id];
+        slots.push({
+          ...slot,
+          overridden: !!ov,
+          currentUrl: ov?.url ?? slot.defaultUrl,
+          updatedAt: ov?.updatedAt ?? null,
+        });
+      }
+    }
+    // Group-friendly order: by book, test, kind.
+    slots.sort((a, b) => a.bookId.localeCompare(b.bookId) || a.testNumber - b.testNumber || a.kind.localeCompare(b.kind) || a.index - b.index);
+    return NextResponse.json({ slots });
+  } catch (error) {
+    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  }
+}
+
+// POST (multipart) — upload a replacement image for a slot. fields: slot, file.
+export async function POST(req: Request) {
+  if (!(await requireOwner())) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  try {
+    const form = await req.formData();
+    const slot = String(form.get("slot") ?? "");
+    const file = form.get("file");
+    if (!/^[\w-]+__test-\d+__(writing|map|diagram)-\d+$/.test(slot)) {
+      return NextResponse.json({ error: "Invalid slot id" }, { status: 400 });
+    }
+    if (!(file instanceof File)) return NextResponse.json({ error: "No file" }, { status: 400 });
+    if (!file.type.startsWith("image/")) return NextResponse.json({ error: "File must be an image" }, { status: 400 });
+    if (file.size > 8 * 1024 * 1024) return NextResponse.json({ error: "Image too large (max 8MB)" }, { status: 400 });
+
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const override = await uploadAssetOverride(slot, buffer, file.type);
+    return NextResponse.json({ ok: true, ...override });
+  } catch (error) {
+    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  }
+}
+
+// DELETE ?slot=… — revert a slot to its default image.
+export async function DELETE(req: Request) {
+  if (!(await requireOwner())) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  try {
+    const slot = new URL(req.url).searchParams.get("slot") ?? "";
+    if (!slot) return NextResponse.json({ error: "Missing slot" }, { status: 400 });
+    await deleteAssetOverride(slot);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  }
+}
