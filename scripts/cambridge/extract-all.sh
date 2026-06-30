@@ -6,7 +6,7 @@
 # Usage: bash scripts/cambridge/extract-all.sh [concurrency]
 set -u
 
-ROOT="/Users/avazbek/Desktop/imoraielts"
+ROOT="/Users/avazbek/Desktop/get9"
 EXTRACT="$HOME/Desktop/cambridge-extract"
 CONC="${1:-6}"
 cd "$ROOT" || exit 1

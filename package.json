@@ -1,5 +1,5 @@
 {
-  "name": "imoraielts",
+  "name": "get9",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -7,16 +7,36 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "set-admin": "node scripts/set-admin.mjs",
     "seed:practice": "tsx scripts/seed-practice.ts",
     "seed:practice:dry": "tsx scripts/seed-practice.ts --dry-run",
     "seed:content": "tsx scripts/seed-content.ts",
     "seed:firestore": "node scripts/seed-firestore.mjs",
     "seed:firestore:dry": "node scripts/seed-firestore.mjs --dry-run",
-    "drills:seed": "node scripts/seed-firestore.mjs --only=drills",
-    "rebuild:stats": "tsx scripts/rebuild-stats.ts"
+    "courses:add": "node scripts/add-course.mjs",
+    "courses:gen": "node scripts/gen-lessons.mjs",
+    "courses:verify": "node scripts/verify-lessons.mjs",
+    "courses:verify:dry": "node scripts/verify-lessons.mjs --dry",
+    "drills:counts": "node scripts/drills/gen-daily-counts.mjs",
+    "drills:validate": "node scripts/drills/validate.mjs",
+    "drills:seed": "node scripts/drills/validate.mjs && node scripts/drills/gen-daily-counts.mjs && node scripts/seed-firestore.mjs --only=drills",
+    "rebuild:stats": "tsx scripts/rebuild-stats.ts",
+    "backfill:session-tab": "node scripts/backfill-session-tab.mjs",
+    "backfill:session-tab:dry": "node scripts/backfill-session-tab.mjs --dry-run",
+    "r2:upload": "node scripts/upload-cambridge-to-r2.mjs",
+    "r2:upload:dry": "node scripts/upload-cambridge-to-r2.mjs --dry-run",
+    "voa:import": "node scripts/voa/import.mjs",
+    "voa:gen": "node scripts/voa/gen-drill.mjs",
+    "tts:validate": "node scripts/tts/validate.mjs",
+    "tts:synth": "node scripts/tts/synth.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.91.1",
+    "@aws-sdk/client-s3": "^3.1064.0",
+    "@aws-sdk/s3-request-presigner": "^3.1064.0",
     "@base-ui/react": "^1.5.0",
     "@hello-pangea/dnd": "^18.0.1",
     "@phosphor-icons/react": "^2.1.10",
@@ -53,6 +73,7 @@
     "eslint-config-next": "16.1.6",
     "tailwindcss": "^4",
     "tsx": "^4.21.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.9"
   }
 }

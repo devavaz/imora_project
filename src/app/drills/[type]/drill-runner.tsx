@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  Headphones,
   RefreshCcw,
   Sparkles,
   Target,
@@ -23,10 +24,13 @@ import {
   scoreGroup,
   type AnswerValue,
 } from "@/app/tests/(exam)/reading/reading-questions";
+import { resolveCambridgeAsset } from "@/data/cambridge/assets";
+import { ListeningExam } from "./listening-exam-view";
 
 import { recordPracticeSession } from "@/lib/activity/record";
 
 import type { Drill, DrillDifficulty } from "@/data/drills/types";
+import { DRILL_SKILL_STORAGE_KEY } from "@/data/drills/constants";
 
 interface DrillRunnerProps {
   drills: Drill[];
@@ -76,6 +80,9 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
   // leaks the previous drill's selections (daily drills reuse question numbers).
   const [answers, setAnswers] = useState<Record<number, Record<number, AnswerValue>>>({});
   const [submitted, setSubmitted] = useState<Set<number>>(new Set());
+  // Which listening drills have their transcript revealed (per index).
+  const [openTranscripts, setOpenTranscripts] = useState<Set<number>>(new Set());
+  const [showCompletionModal, setShowCompletionModal] = useState(false);
   // Guards the one-time session log on completion (see effect below).
   const hasRecordedRef = useRef(false);
 
@@ -84,6 +91,23 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
   const isSubmitted = submitted.has(currentIndex);
   const isLast = currentIndex === drills.length - 1;
   const done = submitted.size === drills.length;
+
+  useEffect(() => {
+    // Open the results modal once every drill is submitted.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (done) setShowCompletionModal(true);
+  }, [done]);
+
+  useEffect(() => {
+    // Remember the skill being practised so returning to /drills reopens this
+    // tab (handles deep-linked drills, not just ones reached via the tab).
+    const sk = drills[0]?.skill;
+    if (sk === "reading" || sk === "listening") {
+      try {
+        localStorage.setItem(DRILL_SKILL_STORAGE_KEY, sk);
+      } catch {}
+    }
+  }, [drills]);
 
   const handleAnswer = useCallback((qNum: number, value: AnswerValue) => {
     setAnswers((prev) => ({ ...prev, [currentIndex]: { ...(prev[currentIndex] ?? {}), [qNum]: value } }));
@@ -94,9 +118,9 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
   const noopMark = useCallback(() => {}, []);
   const noopActive = useCallback(() => {}, []);
   const noopRegister = useCallback(() => {}, []);
-  const questionRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const questionRefs = useRef<Record<number, HTMLElement | null>>({});
   const registerQuestionRef = useCallback(
-    (qNum: number, el: HTMLDivElement | null) => {
+    (qNum: number, el: HTMLElement | null) => {
       questionRefs.current[qNum] = el;
     },
     [],
@@ -161,6 +185,7 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
     void recordPracticeSession({
       module: "drill",
       activityType: type,
+      skill: drills[0]?.skill ?? null,
       source: drills[0]?.source ?? null,
       label: `${label} drill`,
       correct: totals.correct,
@@ -174,105 +199,51 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
     });
   }, [done, type, label, drills, totals, perDrillScores]);
 
-  if (done) {
-    return (
-      <div className="min-h-screen w-screen bg-background text-foreground min-[901px]:-ml-[208px]">
-        <div className="mx-auto w-full max-w-3xl space-y-6 overflow-y-auto p-6 md:p-8">
-          <Link
-            href="/drills"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors"
-          >
-            <ArrowLeft className="h-3 w-3" />
-            Back to drills
-          </Link>
+  // Latest scored progress, mirrored into a ref so the unmount handler below can
+  // read it without re-subscribing (cleanup closures otherwise capture stale
+  // state). Only scored drills count toward a partial attempt.
+  const liveRef = useRef({ submittedCount: 0, correct: 0, total: 0, perDrill: [] as { correct: number; total: number }[] });
+  liveRef.current = {
+    submittedCount: submitted.size,
+    correct: totals.correct,
+    total: totals.total,
+    perDrill: perDrillScores.filter((s) => s.scored).map((s) => ({ correct: s.correct, total: s.total })),
+  };
 
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-brand-primary mb-1">
-              <Sparkles className="h-4 w-4" />
-              <span className="text-xsmall uppercase tracking-widest font-semibold text-brand-primary/90">
-                Session complete
-              </span>
-            </div>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              {label}
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              5-drill set finished. Review your accuracy below.
-            </p>
-          </div>
+  // Save a partial attempt when the user leaves a set they started but never
+  // finished — as long as at least one drill was submitted (so it carries a
+  // real score). Fires on in-app navigation (unmount) and on tab close /
+  // refresh (`pagehide`). `keepalive` lets the POST outlive the unload. The
+  // `hasRecordedRef` guard means a completed set (logged above) is never
+  // double-counted, and the two triggers never both fire.
+  useEffect(() => {
+    const flushPartial = () => {
+      if (hasRecordedRef.current) return;
+      const live = liveRef.current;
+      if (live.submittedCount < 1) return;
+      hasRecordedRef.current = true;
+      void recordPracticeSession({
+        module: "drill",
+        activityType: type,
+        skill: drills[0]?.skill ?? null,
+        source: drills[0]?.source ?? null,
+        label: `${label} drill`,
+        correct: live.correct,
+        total: live.total,
+        incomplete: true,
+        keepalive: true,
+        details: { perDrill: live.perDrill },
+      });
+    };
+    window.addEventListener("pagehide", flushPartial);
+    return () => {
+      window.removeEventListener("pagehide", flushPartial);
+      flushPartial();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-          {/* Summary card */}
-          <Card>
-            <CardContent className="py-5 space-y-5">
-              <div className="flex items-center gap-5">
-                <div className="flex flex-col items-center justify-center w-24 h-24 rounded-xl bg-brand-surface border border-brand-primary/15">
-                  <span className="text-xsmall font-mono uppercase text-brand-primary/70">
-                    Correct
-                  </span>
-                  <span className="text-2xl font-bold text-brand-primary font-mono">
-                    {totals.correct}/{totals.total}
-                  </span>
-                </div>
-                <div className="flex flex-col items-center justify-center w-24 h-24 rounded-xl bg-slate-900 text-white">
-                  <span className="text-xsmall font-mono uppercase opacity-80">
-                    Accuracy
-                  </span>
-                  <span className="text-2xl font-bold font-mono">
-                    {totals.total === 0
-                      ? "0%"
-                      : `${Math.round((totals.correct / totals.total) * 100)}%`}
-                  </span>
-                </div>
-                <div className="flex-1 space-y-1 text-xs text-muted-foreground">
-                  <p>
-                    <strong className="text-foreground font-semibold">
-                      {drills.length}
-                    </strong>{" "}
-                    drill set{drills.length === 1 ? "" : "s"} completed.
-                  </p>
-                  <p>One question type, focused practice — that&apos;s how the
-                  6.5→7.5 gap closes.</p>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <h4 className="text-xsmall uppercase font-bold tracking-widest text-muted-foreground">
-                  Per-drill breakdown
-                </h4>
-                <div className="flex flex-wrap gap-2 text-[11px]">
-                  {perDrillScores.map((s, idx) => (
-                    <span
-                      key={idx}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 font-mono"
-                    >
-                      <span className="text-muted-foreground">
-                        Drill {idx + 1}
-                      </span>
-                      <span className="text-foreground font-semibold">
-                        {s.correct}/{s.total}
-                      </span>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <Button onClick={reset}>
-              <RefreshCcw className="h-3.5 w-3.5" />
-              Try again
-            </Button>
-            <Link href="/drills">
-              <Button variant="outline" className="w-full sm:w-auto">
-                Back to drills
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // Completion screen is now handled as an overlay modal
 
   // Active drill (either pre-submit or in review mode).
   const drillTotal = current.group.range[1] - current.group.range[0] + 1;
@@ -286,18 +257,52 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
   }
   const allAnswered = answeredCount >= drillTotal;
 
+  if (!current) {
+    return null;
+  }
+
   return (
-    <div className="h-screen w-screen bg-background text-foreground flex overflow-hidden min-[901px]:-ml-[208px]">
-      <main className="flex-1 flex flex-col min-w-0">
-        {/* ─── Compact top bar ─── */}
-        <header className="border-b border-border/45 px-5 md:px-7 py-3 flex items-center justify-between gap-3 flex-wrap shrink-0 bg-card/40">
-          <Link
-            href="/drills"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors"
-          >
-            <ArrowLeft className="h-3 w-3" />
-            Exit
-          </Link>
+    <>
+      {current.skill === "listening" && current.listening ? (
+        <ListeningExam
+          label={label}
+          drill={current}
+          index={currentIndex}
+          total={drills.length}
+          isLast={isLast}
+          answers={curAnswers}
+          onAnswer={handleAnswer}
+          submitted={isSubmitted}
+          allAnswered={allAnswered}
+          answeredCount={answeredCount}
+          drillTotal={drillTotal}
+          score={currentScore}
+          onSubmit={submitCurrent}
+          onNext={goNext}
+          onSeeResults={() => setShowCompletionModal(true)}
+          transcriptOpen={openTranscripts.has(currentIndex)}
+          onToggleTranscript={() =>
+            setOpenTranscripts((prev) => {
+              const next = new Set(prev);
+              if (next.has(currentIndex)) next.delete(currentIndex);
+              else next.add(currentIndex);
+              return next;
+            })
+          }
+          questionType={type}
+        />
+      ) : (
+      <div className="h-screen w-screen bg-background text-foreground flex overflow-hidden min-[901px]:-ml-[180px]">
+        <main className="flex-1 flex flex-col min-w-0">
+          {/* ─── Compact top bar ─── */}
+          <header className="border-b border-border/45 px-5 md:px-7 py-3 flex items-center justify-between gap-3 flex-wrap shrink-0 bg-card/40">
+            <Link
+              href="/drills"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              Exit
+            </Link>
           <div className="flex items-center gap-2 flex-wrap">
             <Badge variant="brandSurface" className="text-xsmall">
               <Target className="h-3 w-3" />
@@ -341,42 +346,105 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
 
         {/* ─── Split panes ─── */}
         <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
-          {/* Passage (left, 60% on desktop, scrollable) */}
-          <article className="md:basis-3/5 md:max-w-[760px] overflow-y-auto px-5 md:px-8 py-6 md:py-8 md:border-r border-b md:border-b-0 border-border/45">
-            <header className="space-y-1.5 mb-6">
-              <h2 className="font-serif text-2xl md:text-[26px] font-bold tracking-tight text-foreground leading-tight">
-                {current.passage.title}
-              </h2>
-              {current.passage.subtitle && (
-                <p className="text-sm italic text-muted-foreground leading-relaxed">
-                  {current.passage.subtitle}
+          {/* Context (left, 60% on desktop, scrollable) — audio for listening, passage for reading */}
+          {current.skill === "listening" && current.listening ? (
+            <article className="md:basis-3/5 md:max-w-[760px] overflow-y-auto px-5 md:px-8 py-6 md:py-8 md:border-r border-b md:border-b-0 border-border/45">
+              <header className="space-y-2 mb-5">
+                <Badge variant="brandSurface" className="text-xsmall">
+                  <Headphones className="h-3 w-3" />
+                  Listening practice
+                </Badge>
+                {current.listening.context && (
+                  <h2 className="font-serif text-xl md:text-2xl font-bold tracking-tight text-foreground leading-snug">
+                    {current.listening.context}
+                  </h2>
+                )}
+              </header>
+
+              <audio
+                key={current.listening.audioUrl}
+                controls
+                preload="none"
+                className="w-full"
+                src={resolveCambridgeAsset(current.listening.audioUrl)}
+              >
+                Your browser does not support the audio element.
+              </audio>
+              <p className="mt-3 text-xs text-muted-foreground leading-relaxed">
+                Play the recording and answer on the right. You can replay it as many times as you
+                like — on exam day you only hear it once.
+              </p>
+              {current.source.startsWith("voa/") && (
+                <p className="mt-2 text-[11px] text-muted-foreground/60">
+                  Audio: Voice of America Learning English (public domain).
                 </p>
               )}
-            </header>
 
-            <div className="space-y-4">
-              {current.passage.paragraphs.map((para, idx) => {
-                const paraId = `drill-${currentIndex}-p-${idx}`;
-                return (
-                  <div key={paraId} className="flex gap-3">
-                    {para.label && (
-                      <span className="shrink-0 w-6 h-6 flex items-center justify-center font-serif font-bold text-foreground text-sm">
-                        {para.label}
-                      </span>
-                    )}
-                    <p className="flex-1 leading-[1.85] text-justify text-foreground/95 text-[15px]">
-                      {para.text}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
+              {/* Transcript — revealed after submit, for review */}
+              {isSubmitted && current.listening.transcript && (
+                <div className="mt-6 border-t border-border/30 pt-4">
+                  <button
+                    onClick={() =>
+                      setOpenTranscripts((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(currentIndex)) next.delete(currentIndex);
+                        else next.add(currentIndex);
+                        return next;
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-primary hover:underline"
+                  >
+                    {openTranscripts.has(currentIndex) ? "Hide transcript" : "Show transcript"}
+                  </button>
+                  {openTranscripts.has(currentIndex) && (
+                    <div className="mt-3 whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/90">
+                      {current.listening.transcript}
+                    </div>
+                  )}
+                </div>
+              )}
 
-            {/* CC-BY attribution at the bottom of the passage */}
-            <p className="mt-10 pt-4 border-t border-border/30 text-[11px] italic text-muted-foreground/55">
-              {formatSource(current.source)}
-            </p>
-          </article>
+              <p className="mt-8 pt-4 border-t border-border/30 text-[11px] italic text-muted-foreground/55">
+                {formatSource(current.source)}
+              </p>
+            </article>
+          ) : current.passage ? (
+            <article className="md:basis-3/5 md:max-w-[760px] overflow-y-auto px-5 md:px-8 py-6 md:py-8 md:border-r border-b md:border-b-0 border-border/45">
+              <header className="space-y-1.5 mb-6">
+                <h2 className="font-serif text-2xl md:text-[26px] font-bold tracking-tight text-foreground leading-tight">
+                  {current.passage.title}
+                </h2>
+                {current.passage.subtitle && (
+                  <p className="text-sm italic text-muted-foreground leading-relaxed">
+                    {current.passage.subtitle}
+                  </p>
+                )}
+              </header>
+
+              <div className="space-y-4">
+                {current.passage.paragraphs.map((para, idx) => {
+                  const paraId = `drill-${currentIndex}-p-${idx}`;
+                  return (
+                    <div key={paraId} className="flex gap-3">
+                      {para.label && (
+                        <span className="shrink-0 w-6 h-6 flex items-center justify-center font-serif font-bold text-foreground text-sm">
+                          {para.label}
+                        </span>
+                      )}
+                      <p className="flex-1 leading-[1.85] text-justify text-foreground/95 text-[15px]">
+                        {para.text}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* CC-BY attribution at the bottom of the passage */}
+              <p className="mt-10 pt-4 border-t border-border/30 text-[11px] italic text-muted-foreground/55">
+                {formatSource(current.source)}
+              </p>
+            </article>
+          ) : null}
 
           {/* Questions (right, 40%, scrollable, sticky CTA) */}
           <section className="md:basis-2/5 flex-1 flex flex-col min-h-0 bg-secondary/15">
@@ -414,6 +482,11 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
                 }
                 submitted={isSubmitted}
                 correctAnswers={current.answers}
+                mapImageUrl={
+                  current.skill === "listening" && current.listening?.mapImageUrl
+                    ? resolveCambridgeAsset(current.listening.mapImageUrl)
+                    : undefined
+                }
               />
             </div>
 
@@ -436,11 +509,7 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
                   {isLast ? (
                     <Button
                       onClick={() => {
-                        // Force the `done` branch — submitted size already == drills.length
-                        // when this is the last drill, but the user's just been
-                        // reviewing. Triggering setSubmitted with the same set
-                        // would re-render to the summary screen.
-                        setSubmitted(new Set(submitted));
+                        setShowCompletionModal(true);
                       }}
                       className="font-semibold"
                     >
@@ -459,6 +528,119 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
           </section>
         </div>
       </main>
-    </div>
+      </div>
+      )}
+
+      {showCompletionModal && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/45 backdrop-blur-[3px] animate-in fade-in duration-150"
+            onClick={() => setShowCompletionModal(false)}
+          />
+          <div className="relative z-10 w-full max-w-lg rounded-2xl border border-border dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-[0_20px_60px_rgba(0,0,0,0.14)] p-6 space-y-6 animate-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-brand-primary mb-1">
+                <Sparkles className="h-4 w-4" />
+                <span className="text-xsmall uppercase tracking-widest font-semibold text-brand-primary/90">
+                  Session complete
+                </span>
+              </div>
+              <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+                {label}
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                {drills.length}-drill set finished. Review your accuracy below.
+              </p>
+            </div>
+
+            {/* Summary card */}
+            <Card>
+              <CardContent className="py-5 space-y-5">
+                <div className="flex items-center gap-5">
+                  <div className="flex flex-col items-center justify-center w-24 h-24 rounded-xl bg-brand-surface border border-brand-primary/15">
+                    <span className="text-xsmall font-mono uppercase text-brand-primary/70">
+                      Correct
+                    </span>
+                    <span className="text-2xl font-bold text-brand-primary font-mono">
+                      {totals.correct}/{totals.total}
+                    </span>
+                  </div>
+                  <div className="flex flex-col items-center justify-center w-24 h-24 rounded-xl bg-slate-900 text-white">
+                    <span className="text-xsmall font-mono uppercase opacity-80">
+                      Accuracy
+                    </span>
+                    <span className="text-2xl font-bold font-mono">
+                      {totals.total === 0
+                        ? "0%"
+                        : `${Math.round((totals.correct / totals.total) * 100)}%`}
+                    </span>
+                  </div>
+                  <div className="flex-1 space-y-1 text-xs text-muted-foreground">
+                    <p>
+                      <strong className="text-foreground font-semibold">
+                        {drills.length}
+                      </strong>{" "}
+                      drill{drills.length === 1 ? "" : "s"} completed.
+                    </p>
+                    <p>
+                      One question type, focused practice — that&apos;s how the
+                      6.5→7.5 gap closes.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <h4 className="text-xsmall uppercase font-bold tracking-widest text-muted-foreground">
+                    Per-drill breakdown
+                  </h4>
+                  <div className="flex flex-wrap gap-2 text-[11px]">
+                    {perDrillScores.map((s, idx) => (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 font-mono"
+                      >
+                        <span className="text-muted-foreground">
+                          Drill {idx + 1}
+                        </span>
+                        <span className="text-foreground font-semibold">
+                          {s.correct}/{s.total}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Buttons */}
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-border">
+              <Button
+                variant="outline"
+                onClick={() => setShowCompletionModal(false)}
+                className="text-xs font-semibold px-4 py-2"
+              >
+                Review answers
+              </Button>
+              <Link href="/drills">
+                <Button variant="outline" className="text-xs font-semibold px-4 py-2">
+                  Back to drills
+                </Button>
+              </Link>
+              <Button
+                onClick={() => {
+                  setShowCompletionModal(false);
+                  reset();
+                }}
+                className="text-xs font-semibold px-4 py-2"
+              >
+                <RefreshCcw className="h-3.5 w-3.5 mr-1" />
+                Try again
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

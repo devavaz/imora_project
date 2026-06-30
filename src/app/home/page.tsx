@@ -5,17 +5,12 @@ import Link from "next/link";
 import { toast } from "@/lib/toast";
 import {
   Lightning,
-  Trophy,
   ChartLineUp,
   ArrowRight,
-  CaretUp,
-  CaretDown,
   Star,
   Target,
   Clock,
-  Medal,
   BookOpen,
-  MathOperations,
   PencilLine,
   CheckCircle,
   Sparkle,
@@ -26,13 +21,27 @@ import {
   Headphones,
   Microphone,
   CalendarBlank,
+  Polygon,
+  Trophy,
 } from "@phosphor-icons/react";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, Fragment } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { PlanTask, TaskMap, TaskType } from "@/lib/planner/plan";
 import AnimatedNumber from "@/components/AnimatedNumber";
+import AchievementsModal from "@/components/AchievementsModal";
+import LevelUpWatcher from "@/components/LevelUpWatcher";
+import OnboardingModal, { type OnboardingValues } from "@/components/OnboardingModal";
+import { levelFromXp } from "@/lib/levels";
 import { useXpPill } from "@/context/XpPillContext";
 import { useAuth } from "@/context/AuthContext";
+import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
+import { DECKS } from "@/app/vocabulary/data";
+
+// Vocabulary library summary (real deck word counts; SRS progress not tracked yet).
+const VOCAB_DECK_COUNT = DECKS.length;
+const VOCAB_TOTAL_WORDS = DECKS.reduce((sum, d) => sum + d.total, 0);
+const VOCAB_MAX_DECK = Math.max(...DECKS.map((d) => d.total), 1);
 
 type HomeProfile = {
   displayName?: string;
@@ -44,8 +53,11 @@ type HomeProfile = {
   streakFreezes?: number;
   satTestDate?: string;
   targetBand?: number;
+  currentBand?: number;
+  focusSkills?: string[];
   weeklyXpGoal?: number;
   dailyMinGoal?: number;
+  onboarded?: boolean;
 };
 
 type SkillKey = "listening" | "reading" | "writing" | "speaking";
@@ -75,32 +87,110 @@ const SKILLS: {
   { key: "speaking", label: "Speaking", icon: Microphone, tint: "text-emerald-500", bar: "bg-emerald-500", href: "/tests", verb: "Enter a Speaking room" },
 ];
 
-type HomeChallenge = {
-  id: string;
-  type?: "solve" | "lesson";
-  xp: number;
-  goal: number;
-  progress: number;
-  done: boolean;
-  newlyCompleted?: boolean;
-  title: string;
-  desc: string;
-  icon: "MathOperations" | "BookOpen" | "PencilLine";
-  color: string;
-  bg: string;
+// Presentation for a planner task type (Today's Route pulls one from the plan).
+const TASK_PRESENTATION: Record<TaskType, { label: string; icon: React.ElementType; tint: string }> = {
+  listening: { label: "Listening", icon: Headphones, tint: "text-violet-500" },
+  reading: { label: "Reading", icon: BookOpen, tint: "text-blue-500" },
+  writing: { label: "Writing", icon: PencilLine, tint: "text-coral" },
+  speaking: { label: "Speaking", icon: Microphone, tint: "text-emerald-500" },
+  vocab: { label: "Vocabulary", icon: BookOpen, tint: "text-amber-500" },
 };
 
-// Route a challenge tile to the practice that fulfils it.
-function challengeHref(c: HomeChallenge): string {
-  return c.type === "lesson" ? "/tests" : "/drills";
+// Permanent border tint per skill/task type (matches the icon color).
+const SKILL_BORDER = {
+  reading: "border-blue-500/15 hover:border-blue-500/30",
+  listening: "border-violet-500/15 hover:border-violet-500/30",
+  writing: "border-coral/15 hover:border-coral/30",
+  speaking: "border-emerald-500/15 hover:border-emerald-500/30",
+  vocab: "border-amber-500/15 hover:border-amber-500/30",
+} as const;
+
+const CHALLENGE_BORDER: Record<HomeChallenge["category"], string> = SKILL_BORDER;
+
+type HomeChallenge = {
+  id: string;
+  category: "reading" | "listening" | "writing" | "speaking";
+  title: string;
+  desc: string;
+  href: string;
+  icon: "BookOpen" | "Headphones" | "PencilLine" | "Microphone";
+  color: string;
+  bg: string;
+  xp: number;
+};
+
+// ── Practice accuracy ───────────────────────────────────────────────────────
+// Two lenses, both wired to real practice_sessions via /api/home:
+//   · objective question types (drill accuracy %, Listening & Reading)
+//   · band criteria (averaged Writing & Speaking descriptor bands)
+// When a lens has no real data yet, a clearly-labelled sample is shown instead.
+type PerfUnit = "percent" | "band";
+type PerfItem = {
+  label: string;
+  /** accuracy % (0–100) when unit="percent"; band (0–9) when unit="band". */
+  value: number;
+  unit: PerfUnit;
+  /** Sample size — questions answered, or graded sessions for criteria. */
+  attempts: number;
+  /** Where to drill this question type, when one exists. */
+  href?: string;
+};
+
+// QuestionType slug → { label, drill slug }. Reading labels win over listening
+// where a type exists in both (they describe the same skill).
+const QT_META: Record<string, { label: string; slug: string }> = (() => {
+  const m: Record<string, { label: string; slug: string }> = {};
+  for (const t of [...LISTENING_DRILL_TYPES, ...DRILL_TYPES]) {
+    m[t.type] = { label: t.label, slug: t.slug };
+  }
+  return m;
+})();
+function prettifyType(raw: string): string {
+  return raw.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-// Placeholder challenges shown until the real daily-challenge feed has data.
-const MOCK_CHALLENGES: HomeChallenge[] = [
-  { id: "mock_drills", type: "solve", goal: 5, progress: 2, done: false, title: "Complete 5 drills", desc: "Sharpen one question type", icon: "BookOpen", color: "text-primary", bg: "bg-primary/8", xp: 30 },
-  { id: "mock_reading", type: "lesson", goal: 1, progress: 0, done: false, title: "Finish a Reading test", desc: "Full 60-minute set", icon: "BookOpen", color: "text-blue-500", bg: "bg-blue-500/8", xp: 50 },
-  { id: "mock_writing", type: "lesson", goal: 1, progress: 1, done: true, title: "Write a Task 2 essay", desc: "Practise structure & timing", icon: "PencilLine", color: "text-coral", bg: "bg-coral/8", xp: 40 },
+// Sample fallbacks — shown only until the user has real data for that lens.
+const LR_SAMPLE: PerfItem[] = [
+  { label: "True / False / Not Given", value: 84, unit: "percent", attempts: 48 },
+  { label: "Matching Headings", value: 62, unit: "percent", attempts: 35 },
+  { label: "Multiple Choice", value: 73, unit: "percent", attempts: 54 },
+  { label: "Sentence Completion", value: 90, unit: "percent", attempts: 61 },
+  { label: "Diagram Labeling", value: 56, unit: "percent", attempts: 19 },
+  { label: "Table Completion", value: 77, unit: "percent", attempts: 28 },
 ];
+const WS_SAMPLE: PerfItem[] = [
+  { label: "Task Achievement", value: 6.0, unit: "band", attempts: 3 },
+  { label: "Coherence & Cohesion", value: 6.5, unit: "band", attempts: 3 },
+  { label: "Lexical Resource", value: 5.5, unit: "band", attempts: 3 },
+  { label: "Grammatical Range & Accuracy", value: 6.0, unit: "band", attempts: 3 },
+];
+
+// Below this many samples a row is real but too thin to trust — flagged, not hidden.
+const LOW_SAMPLE = 5;
+
+// Normalise any item to a 0–100 bar fill + a strength tier for colour.
+function perfFill(it: PerfItem): number {
+  return it.unit === "band" ? Math.round((it.value / 9) * 100) : it.value;
+}
+function perfStrength(it: PerfItem): "strong" | "mid" | "weak" {
+  if (it.unit === "band") {
+    if (it.value >= 7) return "strong";
+    if (it.value >= 5.5) return "mid";
+    return "weak";
+  }
+  if (it.value >= 80) return "strong";
+  if (it.value >= 60) return "mid";
+  return "weak";
+}
+function perfColor(it: PerfItem): { bar: string; text: string } {
+  const s = perfStrength(it);
+  if (s === "strong") return { bar: "bg-primary", text: "text-primary" };
+  if (s === "mid") return { bar: "bg-amber-500", text: "text-amber-600" };
+  return { bar: "bg-coral", text: "text-coral" };
+}
+function perfLabelValue(it: PerfItem): string {
+  return it.unit === "band" ? it.value.toFixed(1) : `${it.value}%`;
+}
 
 type HomeLeaderboardUser = {
   rank: number;
@@ -131,6 +221,10 @@ type HomeQueryData = {
   dailyActivity?: { problemsSolved?: number; lessonsCompleted?: number };
   skillBands?: Record<SkillKey, number | null>;
   recentSessions?: RecentSession[];
+  practiceAccuracy?: {
+    questionTypes: { type: string; accuracy: number; attempts: number; sessions: number }[];
+    criteria: { name: string; band: number; samples: number }[];
+  };
   weeklyXp?: number;
   dailyMinutes?: number;
   dailyStudy?: { date: string; label: string; minutes: number }[];
@@ -139,7 +233,7 @@ type HomeQueryData = {
 export default function HomePage() {
   const queryClient = useQueryClient();
   const { showXp } = useXpPill();
-  const { user, sessionSyncing } = useAuth();
+  const { user, sessionSyncing, loading: authLoading } = useAuth();
 
   const { data: homeData, isLoading, isFetching } = useQuery({
     queryKey: ["home", user?.uid ?? null],
@@ -153,21 +247,142 @@ export default function HomePage() {
     refetchOnWindowFocus: false,
   });
 
+  // The saved study plan — Today's Route surfaces today's first task from it.
+  // Shares the ["planner"] cache key + payload shape with CalendarPlanner so the
+  // two don't each fetch /api/planner — one fetch serves both.
+  const { data: plannerData } = useQuery<{ tasks?: TaskMap }>({
+    queryKey: ["planner"],
+    queryFn: async () => {
+      const res = await fetch("/api/planner");
+      if (!res.ok) return { tasks: {} as TaskMap };
+      return res.json();
+    },
+    enabled: !!user && !sessionSyncing,
+    staleTime: 2 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+  const plannerTasks = useMemo<TaskMap>(() => plannerData?.tasks ?? {}, [plannerData]);
+
   const profile = homeData?.profile ?? null;
-  const skillBands = useMemo(
-    () => homeData?.skillBands ?? { listening: null, reading: null, writing: null, speaking: null },
-    [homeData?.skillBands]
-  );
+  const skillBands = useMemo<Record<SkillKey, number | null>>(() => {
+    return (
+      homeData?.skillBands ?? {
+        listening: null,
+        reading: null,
+        writing: null,
+        speaking: null,
+      }
+    );
+  }, [homeData?.skillBands]);
   const recentSessions = useMemo(() => homeData?.recentSessions ?? [], [homeData?.recentSessions]);
 
-  // Target band + countdown to test day (set on the profile page).
-  const targetBand = typeof profile?.targetBand === "number" ? profile.targetBand : null;
-  const testDate = profile?.satTestDate || null;
-  const daysUntilTest = testDate
-    ? Math.max(0, Math.ceil((new Date(testDate).getTime() - Date.now()) / 86_400_000))
-    : null;
+  // ── Practice accuracy — real data with a sample fallback per lens ──
+  const perf = useMemo(() => {
+    const pa = homeData?.practiceAccuracy;
+    const realLR: PerfItem[] = (pa?.questionTypes ?? []).map((q) => {
+      const meta = QT_META[q.type];
+      return {
+        label: meta?.label ?? prettifyType(q.type),
+        value: q.accuracy,
+        unit: "percent" as const,
+        attempts: q.attempts,
+        href: meta ? `/drills/${meta.slug}` : undefined,
+      };
+    });
+    const realWS: PerfItem[] = (pa?.criteria ?? []).map((c) => ({
+      label: c.name,
+      value: c.band,
+      unit: "band" as const,
+      attempts: c.samples,
+    }));
+    const lrItems = realLR.length > 0 ? realLR : LR_SAMPLE;
+    const wsItems = realWS.length > 0 ? realWS : WS_SAMPLE;
+    // Weakest real reading/listening type with a drill route → "sharpen next" CTA.
+    const focus = realLR.length > 0
+      ? [...realLR].sort((a, b) => a.value - b.value).find((i) => i.href)
+      : undefined;
+    return {
+      lrItems,
+      wsItems,
+      lrIsSample: realLR.length === 0,
+      wsIsSample: realWS.length === 0,
+      anyReal: realLR.length > 0 || realWS.length > 0,
+      focus,
+    };
+  }, [homeData?.practiceAccuracy]);
 
-  // Today's Route — recommend an unattempted skill first, else the weakest band.
+  // ── First-run onboarding ──
+  // Shown once to a new user to personalise their plan (target band, current
+  // level, exam date, focus skills, study commitment). `onboardDismissed` hides
+  // it instantly on finish/skip while the profile refetch lands.
+  const [onboardDismissed, setOnboardDismissed] = useState(false);
+  const needsOnboarding =
+    !!user &&
+    !sessionSyncing &&
+    !!profile &&
+    profile.onboarded !== true &&
+    !onboardDismissed;
+
+  const persistOnboarding = async (patch: Record<string, unknown>) => {
+    setOnboardDismissed(true);
+    // Patch the cached profile locally instead of invalidating ["home"], which
+    // would refetch the heaviest endpoint just to reflect a few profile fields.
+    queryClient.setQueryData<HomeQueryData>(["home", user?.uid ?? null], (old) =>
+      old ? { ...old, profile: { ...old.profile, ...patch } } : old,
+    );
+    try {
+      await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(patch),
+      });
+    } catch {
+      /* fire-and-forget: a failed write must not trap the user behind the modal */
+    }
+  };
+
+  const handleOnboardComplete = async (v: OnboardingValues) => {
+    await persistOnboarding({
+      targetBand: v.targetBand,
+      currentBand: v.currentBand,
+      ...(v.satTestDate ? { satTestDate: v.satTestDate } : {}),
+      focusSkills: v.focusSkills,
+      weeklyXpGoal: v.weeklyXpGoal,
+      dailyMinGoal: v.dailyMinGoal,
+      onboarded: true,
+    });
+  };
+
+  const handleOnboardSkip = async () => {
+    await persistOnboarding({ onboarded: true });
+  };
+
+  const targetBand = typeof profile?.targetBand === "number" ? profile.targetBand : 8.0;
+  const testDate = profile?.satTestDate || null;
+  const daysUntilTest = useMemo<number | null>(() => {
+    if (testDate) {
+      return Math.max(0, Math.ceil((new Date(testDate).getTime() - Date.now()) / 86_400_000));
+    }
+    return null; // No test date set yet — render the "Set test date" empty state.
+  }, [testDate]);
+
+  const formattedTestDate = useMemo<string | null>(() => {
+    if (testDate) {
+      return new Date(testDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    }
+    return null;
+  }, [testDate]);
+
+  // Today's Route — the first task from the study plan for today, if any.
+  const todayTask = useMemo<PlanTask | null>(() => {
+    const tasks = plannerTasks ?? {};
+    const now = new Date();
+    const todayISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    return tasks[todayISO]?.[0] ?? null;
+  }, [plannerTasks]);
+
+  // Fallback when there's no plan for today — nudge the weakest / unassessed skill.
   const recommended = useMemo(() => {
     const withBand = SKILLS.map((s) => ({ ...s, band: skillBands[s.key] ?? null }));
     const untried = withBand.find((s) => s.band === null);
@@ -178,43 +393,47 @@ export default function HomePage() {
 
   // ── Goals grid data ──
   const weeklyXp = homeData?.weeklyXp ?? 0;
+
+  // Always render a 7-day axis; fill each day from real study data (0 if none).
+  const dailyStudy = useMemo(() => {
+    const byDate = new Map((homeData?.dailyStudy ?? []).map((d) => [d.date, d.minutes]));
+    const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const base = new Date();
+    return Array.from({ length: 7 }, (_, idx) => {
+      const d = new Date();
+      d.setDate(base.getDate() - (6 - idx));
+      const date = d.toISOString().slice(0, 10);
+      return { date, label: DOW[d.getDay()], minutes: byDate.get(date) ?? 0 };
+    });
+  }, [homeData?.dailyStudy]);
+
   const dailyMinutes = homeData?.dailyMinutes ?? 0;
-  const dailyStudy = useMemo(() => homeData?.dailyStudy ?? [], [homeData?.dailyStudy]);
+
   const weeklyXpGoal = profile?.weeklyXpGoal || 500;
   const dailyMinGoal = profile?.dailyMinGoal || 30;
   const weeklyXpPct = Math.min(100, Math.round((weeklyXp / weeklyXpGoal) * 100));
+
   // Progress toward test day across a 180-day prep window.
-  const testProgressPct =
-    daysUntilTest != null ? Math.max(4, Math.min(100, 100 - (daysUntilTest / 180) * 100)) : 0;
-  const leaderboard = useMemo(() => homeData?.leaderboard ?? [], [homeData?.leaderboard]);
-  const challenges = useMemo(() => homeData?.challenges ?? [], [homeData?.challenges]);
-  const displayChallenges = challenges.length > 0 ? challenges : MOCK_CHALLENGES;
+  const testProgressPct = useMemo(() => {
+    if (daysUntilTest == null) return 0;
+    return Math.max(4, Math.min(100, 100 - (daysUntilTest / 180) * 100));
+  }, [daysUntilTest]);
+  const displayChallenges = useMemo(() => homeData?.challenges ?? [], [homeData?.challenges]);
   const problemsSolvedToday: number = homeData?.dailyActivity?.problemsSolved || 0;
-  const isHydrating = sessionSyncing || (!!user && isFetching && !homeData);
+  // `authLoading` keeps the skeleton on from the very first paint (before auth
+  // resolves) so there's no flash of empty content before data loads.
+  const isHydrating = authLoading || sessionSyncing || (!!user && isFetching);
   const loadingProfile = isLoading || isHydrating;
   const loadingCourse = isLoading || isHydrating;
-  const loadingLeaderboard = isLoading || isHydrating;
   const loadingChallenges = isLoading || isHydrating;
   const streakRequirement = 3;
 
   const [claiming, setClaiming] = useState(false);
+  const [achievementsOpen, setAchievementsOpen] = useState(false);
 
-  useEffect(() => {
-    if (!challenges.length) return;
-    const newOnes = challenges.filter((c) => c.newlyCompleted);
-    if (!newOnes.length) return;
+  // Level derived from XP on the client — placeholder until backend owns it.
+  const levelInfo = levelFromXp(profile?.xp || 0);
 
-    const totalXp = newOnes.reduce((sum, c) => sum + c.xp, 0);
-    showXp(totalXp, newOnes.length === 1 ? "Challenge done!" : `${newOnes.length} challenges done!`);
-
-    queryClient.setQueryData<HomeQueryData>(["home", user?.uid ?? null], (old) => {
-      if (!old) return old;
-      return {
-        ...old,
-        challenges: old.challenges.map((c) => ({ ...c, newlyCompleted: false })),
-      };
-    });
-  }, [challenges, queryClient, showXp]);
 
   const handleClaimReward = async () => {
     if (claiming || hasClaimedToday) return;
@@ -282,14 +501,6 @@ export default function HomePage() {
     return { ...r, claimed: isClaimed, today: isToday };
   });
 
-  // Leaderboard: show top 3 + current user if not already in top 3
-  const compactLeaderboard = useMemo(() => {
-    const top3 = leaderboard.slice(0, 3);
-    const you = leaderboard.find((u) => u.isYou);
-    if (you && you.rank > 3) return [...top3, you];
-    return top3;
-  }, [leaderboard]);
-
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
@@ -299,22 +510,27 @@ export default function HomePage() {
         <div className="mb-5 flex items-center justify-between gap-4 max-md:mb-4 max-md:flex-col max-md:items-start max-md:gap-2">
           {loadingProfile ? (
             <>
-              <div className="animate-pulse">
-                <div className="h-7 w-52 rounded-lg bg-surface max-md:h-6 max-md:w-40" />
-                <div className="mt-2 h-4 w-44 rounded-lg bg-surface max-md:hidden" />
+              <div>
+                <div className="h-7 w-52 rounded-lg skeleton max-md:h-6 max-md:w-40" />
+                <div className="mt-2 h-4 w-44 rounded-lg skeleton max-md:hidden" />
               </div>
               <div className="flex gap-2 max-md:w-full">
-                {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="h-8 w-20 animate-pulse rounded-full bg-surface max-md:h-7 max-md:flex-1" />
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <div key={i} className="h-8 w-20 rounded-full skeleton max-md:h-7 max-md:flex-1" />
                 ))}
               </div>
             </>
           ) : (
             <>
               <div>
-                <h1 className="text-2xl font-black tracking-tight text-foreground max-md:text-lg">
-                  Hello, {profile?.displayName?.split(" ")[0] || "Student"} <span className="inline-block animate-[wave_1.5s_ease-in-out_infinite]">👋</span>
-                </h1>
+                <div className="flex items-center gap-2.5">
+                  <h1 className="text-2xl font-black tracking-tight text-foreground max-md:text-lg">
+                    Hello, {profile?.displayName?.split(" ")[0] || "Student"}
+                  </h1>
+                  <span className="inline-flex items-center rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white select-none shadow-[0_2px_8px_rgba(245,158,11,0.25)]">
+                    PRO
+                  </span>
+                </div>
                 <p className="mt-1 text-sm text-muted max-md:hidden">
                   {daysUntilTest != null
                     ? <>{daysUntilTest} day{daysUntilTest !== 1 ? "s" : ""} to test day — make today count.</>
@@ -326,6 +542,15 @@ export default function HomePage() {
                 <StatPill icon={Star} iconClass="text-amber-500" bgClass="border-amber-200/60 bg-amber-50/80" textClass="text-amber-700">
                   <AnimatedNumber value={profile?.xp || 0} className="text-xs font-black text-amber-700 max-md:text-[11px]" suffix="" />
                 </StatPill>
+                <div className="hidden max-md:block max-md:h-5 max-md:w-px max-md:bg-border/60" />
+                <button
+                  onClick={() => setAchievementsOpen(true)}
+                  aria-label="View levels and achievements"
+                  className="flex cursor-pointer items-center gap-1.5 rounded-full border border-violet-200/60 bg-violet-50/80 px-3 py-1.5 transition-all hover:ring-2 hover:ring-violet-200/70 active:scale-[0.96] max-md:flex-1 max-md:justify-center max-md:gap-1 max-md:border-0 max-md:bg-transparent max-md:px-2 max-md:py-1.5"
+                >
+                  <Trophy size={14} weight="fill" className="text-violet-500 max-md:size-[16px]" />
+                  <span className="text-xs font-black text-violet-700 max-md:text-[11px]">Lv {levelInfo.level}</span>
+                </button>
                 <div className="hidden max-md:block max-md:h-5 max-md:w-px max-md:bg-border/60" />
                 <StatPill icon={CheckCircle} iconClass="text-primary" bgClass="border-emerald-200/60 bg-emerald-50/80" textClass="text-emerald-700">
                   <span className="text-xs font-black text-emerald-700 max-md:text-[11px]">{profile?.completedLessons || 0}</span>
@@ -350,7 +575,7 @@ export default function HomePage() {
         <div className="mb-6 grid grid-cols-4 gap-4 max-md:mb-4 max-md:grid-cols-2 max-md:gap-3">
           {loadingProfile ? (
             [1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-[136px] animate-pulse rounded-2xl bg-surface max-md:h-[116px] max-md:rounded-xl" />
+              <div key={i} className="h-[136px] rounded-2xl skeleton max-md:h-[116px] max-md:rounded-xl" />
             ))
           ) : (
             <>
@@ -364,11 +589,9 @@ export default function HomePage() {
                     </p>
                     <div className="mt-3.5">
                       <ProgressBar pct={testProgressPct} barClass="bg-gradient-to-r from-coral to-amber-400" />
-                      {testDate && (
-                        <p className="mt-1.5 text-[10px] font-medium text-muted">
-                          {new Date(testDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                        </p>
-                      )}
+                      <p className="mt-1.5 text-[10px] font-medium text-muted">
+                        {formattedTestDate}
+                      </p>
                     </div>
                   </>
                 ) : (
@@ -438,12 +661,12 @@ export default function HomePage() {
 
               <div className="p-6 max-md:p-3.5">
                 {loadingCourse ? (
-                  <div className="flex animate-pulse items-center gap-5 rounded-xl bg-surface/40 p-5 max-md:gap-3 max-md:p-3">
-                    <div className="h-16 w-16 shrink-0 rounded-2xl bg-surface max-md:h-11 max-md:w-11 max-md:rounded-xl" />
+                  <div className="flex items-center gap-5 rounded-xl bg-surface/40 p-5 max-md:gap-3 max-md:p-3">
+                    <div className="h-16 w-16 shrink-0 rounded-2xl skeleton max-md:h-11 max-md:w-11 max-md:rounded-xl" />
                     <div className="flex-1 space-y-3 max-md:space-y-2">
-                      <div className="h-3 w-24 rounded-lg bg-surface" />
-                      <div className="h-5 w-44 rounded-lg bg-surface max-md:h-4 max-md:w-32" />
-                      <div className="h-2.5 w-full max-w-[260px] rounded-full bg-surface" />
+                      <div className="h-3 w-24 rounded-lg skeleton" />
+                      <div className="h-5 w-44 rounded-lg skeleton max-md:h-4 max-md:w-32" />
+                      <div className="h-2.5 w-full max-w-[260px] rounded-full skeleton" />
                     </div>
                   </div>
                 ) : (
@@ -451,41 +674,80 @@ export default function HomePage() {
                     <div className="mb-4 flex items-center gap-1.5 text-xs text-muted max-md:mb-2 max-md:text-[10px]">
                       <Sparkle size={12} weight="duotone" className="text-amber-500" />
                       <span>
-                        {recentSessions.length > 0
-                          ? <>Last session: <span className="font-bold text-foreground">{recentSessions[0].label}</span> — keep the momentum!</>
-                          : "Let's find your starting band — pick a skill and dive in."}
+                        {todayTask
+                          ? <>From your study plan for <span className="font-bold text-foreground">today</span> — let&apos;s knock it out.</>
+                          : recentSessions.length > 0
+                            ? <>Last session: <span className="font-bold text-foreground">{recentSessions[0].label}</span> — keep the momentum!</>
+                            : "Let's find your starting band — pick a skill and dive in."}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-5 rounded-xl bg-surface/40 p-5 max-md:gap-3 max-md:rounded-lg max-md:p-3">
-                      <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white ring-1 ring-black/[0.04] max-md:h-11 max-md:w-11 max-md:rounded-xl ${recommended.tint}`}>
-                        <recommended.icon size={30} weight="duotone" className="max-md:!size-[22px]" />
+                    {todayTask ? (
+                      (() => {
+                        const pres = TASK_PRESENTATION[todayTask.type];
+                        const Icon = pres.icon;
+                        return (
+                          <div className={`flex items-center gap-5 rounded-xl border bg-surface/40 p-5 transition-colors max-md:gap-3 max-md:rounded-lg max-md:p-3 ${SKILL_BORDER[todayTask.type]}`}>
+                            <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white ring-1 ring-black/[0.04] max-md:h-11 max-md:w-11 max-md:rounded-xl ${pres.tint}`}>
+                              <Icon size={30} weight="duotone" className="max-md:!size-[22px]" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className={`flex items-center gap-2 text-xs font-semibold max-md:text-[10px] ${pres.tint}`}>
+                                <span>{pres.label}</span>
+                                <span className="inline-flex items-center gap-1 text-muted">
+                                  <Clock size={11} weight="duotone" />{todayTask.timeEstimate}
+                                </span>
+                              </p>
+                              <h3 className="mt-0.5 text-lg font-bold text-foreground max-md:text-sm max-md:truncate">
+                                {todayTask.title}
+                              </h3>
+                              {todayTask.count != null && (
+                                <p className="mt-1 text-xs text-muted max-md:text-[10px]">
+                                  {todayTask.count} {todayTask.unit ?? "questions"}
+                                </p>
+                              )}
+                            </div>
+                            <Link
+                              href={todayTask.href}
+                              className="flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.97] max-md:rounded-lg max-md:px-4 max-md:py-2.5 max-md:text-xs"
+                            >
+                              Start
+                              <ArrowRight size={16} weight="bold" className="max-md:size-[13px]" />
+                            </Link>
+                          </div>
+                        );
+                      })()
+                    ) : (
+                      <div className={`flex items-center gap-5 rounded-xl border bg-surface/40 p-5 transition-colors max-md:gap-3 max-md:rounded-lg max-md:p-3 ${SKILL_BORDER[recommended.key]}`}>
+                        <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white ring-1 ring-black/[0.04] max-md:h-11 max-md:w-11 max-md:rounded-xl ${recommended.tint}`}>
+                          <recommended.icon size={30} weight="duotone" className="max-md:!size-[22px]" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className={`text-xs font-semibold max-md:text-[10px] ${recommended.tint}`}>
+                            {recommended.band === null
+                              ? "Not assessed yet"
+                              : `Your weakest skill · Band ${recommended.band.toFixed(1)}`}
+                          </p>
+                          <h3 className="mt-0.5 text-lg font-bold text-foreground max-md:text-sm max-md:truncate">
+                            {recommended.verb}
+                          </h3>
+                          <p className="mt-1 text-xs text-muted max-md:text-[10px]">
+                            {recommended.band === null
+                              ? `Take a ${recommended.label} session to get your first band estimate.`
+                              : targetBand
+                                ? `Lift ${recommended.label} toward your Band ${targetBand.toFixed(1)} goal.`
+                                : `Focus on ${recommended.label} to raise your overall band.`}
+                          </p>
+                        </div>
+                        <Link
+                          href={recommended.href}
+                          className="flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.97] max-md:rounded-lg max-md:px-4 max-md:py-2.5 max-md:text-xs"
+                        >
+                          Start
+                          <ArrowRight size={16} weight="bold" className="max-md:size-[13px]" />
+                        </Link>
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className={`text-xs font-semibold max-md:text-[10px] ${recommended.tint}`}>
-                          {recommended.band === null
-                            ? "Not assessed yet"
-                            : `Your weakest skill · Band ${recommended.band.toFixed(1)}`}
-                        </p>
-                        <h3 className="mt-0.5 text-lg font-bold text-foreground max-md:text-sm max-md:truncate">
-                          {recommended.verb}
-                        </h3>
-                        <p className="mt-1 text-xs text-muted max-md:text-[10px]">
-                          {recommended.band === null
-                            ? `Take a ${recommended.label} session to get your first band estimate.`
-                            : targetBand
-                              ? `Lift ${recommended.label} toward your Band ${targetBand.toFixed(1)} goal.`
-                              : `Focus on ${recommended.label} to raise your overall band.`}
-                        </p>
-                      </div>
-                      <Link
-                        href={recommended.href}
-                        className="flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.97] max-md:rounded-lg max-md:px-4 max-md:py-2.5 max-md:text-xs"
-                      >
-                        Start
-                        <ArrowRight size={16} weight="bold" className="max-md:size-[13px]" />
-                      </Link>
-                    </div>
+                    )}
                   </>
                 )}
               </div>
@@ -511,132 +773,131 @@ export default function HomePage() {
                 <div className="grid grid-cols-3 gap-3 max-md:flex max-md:gap-2.5 max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[-ms-overflow-style:none] max-md:[&::-webkit-scrollbar]:hidden max-md:-mx-3.5 max-md:px-3.5 max-md:pb-1">
                   {loadingChallenges ? (
                     [1, 2, 3].map((i) => (
-                      <div key={i} className="animate-pulse rounded-xl bg-surface/40 p-4 max-md:min-w-[200px] max-md:flex-shrink-0 max-md:p-3">
-                        <div className="h-10 w-10 rounded-xl bg-surface max-md:h-8 max-md:w-8" />
-                        <div className="mt-3 h-4 w-28 rounded-lg bg-surface max-md:mt-2" />
-                        <div className="mt-2 h-3 w-20 rounded-lg bg-surface" />
-                        <div className="mt-3 h-2 w-full rounded-full bg-surface" />
+                      <div key={i} className="rounded-xl bg-surface/40 p-4 max-md:min-w-[200px] max-md:flex-shrink-0 max-md:p-3">
+                        <div className="h-10 w-10 rounded-xl skeleton max-md:h-8 max-md:w-8" />
+                        <div className="mt-3 h-4 w-28 rounded-lg skeleton max-md:mt-2" />
+                        <div className="mt-2 h-3 w-20 rounded-lg skeleton" />
+                        <div className="mt-3 h-2 w-full rounded-full skeleton" />
                       </div>
                     ))
+                  ) : displayChallenges.length === 0 ? (
+                    <div className="col-span-3 flex flex-col items-center gap-2 py-8 text-center">
+                      <CheckCircle size={28} weight="fill" className="text-primary" />
+                      <p className="text-sm font-bold text-foreground">All done for today</p>
+                      <p className="text-xs text-muted">
+                        You&apos;ve cleared today&apos;s challenge — fresh tasks arrive tomorrow.
+                      </p>
+                    </div>
                   ) : (
-                    displayChallenges.map((task) => {
-                      const pct = task.done ? 100 : Math.round((task.progress / task.goal) * 100);
-                      return (
-                        <Link
-                          key={task.id}
-                          href={challengeHref(task)}
-                          className={`group relative flex flex-col items-start gap-3 rounded-xl p-4 transition-all hover:-translate-y-0.5 max-md:min-w-[200px] max-md:flex-shrink-0 max-md:gap-2 max-md:rounded-lg max-md:p-3 ${
-                            task.done
-                              ? "bg-primary/[0.05] ring-1 ring-primary/15 hover:ring-primary/25"
-                              : "bg-surface/40 ring-1 ring-transparent hover:bg-surface/70 hover:ring-primary/20"
-                          }`}
-                        >
-                          {task.done && (
-                            <div className="absolute top-3 right-3 max-md:top-2 max-md:right-2">
-                              <CheckCircle size={20} weight="fill" className="text-primary max-md:size-[16px]" />
-                            </div>
-                          )}
-                          <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${task.bg} max-md:h-8 max-md:w-8 max-md:rounded-lg`}>
-                            {task.icon === "MathOperations" && <MathOperations size={20} weight="duotone" className={task.color} />}
-                            {task.icon === "BookOpen" && <BookOpen size={20} weight="duotone" className={task.color} />}
-                            {task.icon === "PencilLine" && <PencilLine size={20} weight="duotone" className={task.color} />}
-                          </div>
-                          <div className="w-full">
-                            <p className={`text-sm font-bold max-md:text-xs ${task.done ? "text-primary" : "text-foreground"}`}>{task.title}</p>
-                            <p className="mt-0.5 text-xs text-muted max-md:text-[10px]">{task.desc}</p>
-                          </div>
-                          <div className="w-full space-y-1.5 max-md:space-y-1">
-                            <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-border">
-                              <div
-                                className={`h-full rounded-full transition-all duration-700 ${task.done ? "bg-primary" : "bg-amber-400"}`}
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-[10px] text-muted">
-                                {task.done ? "Complete" : `${task.progress}/${task.goal}`}
-                              </span>
-                              <span className="flex items-center gap-0.5 text-[11px] font-bold text-amber-500">
-                                <Star size={11} weight="fill" />
-                                +{task.xp} XP
-                              </span>
-                            </div>
-                          </div>
-                        </Link>
-                      );
-                    })
+                    displayChallenges.map((task) => (
+                      <Link
+                        key={task.id}
+                        href={task.href}
+                        className={`group relative flex flex-col items-start gap-3 rounded-xl border bg-surface/40 p-4 transition-all hover:-translate-y-0.5 hover:bg-surface/70 max-md:min-w-[200px] max-md:flex-shrink-0 max-md:gap-2 max-md:rounded-lg max-md:p-3 ${CHALLENGE_BORDER[task.category]}`}
+                      >
+                        <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${task.bg} max-md:h-8 max-md:w-8 max-md:rounded-lg`}>
+                          {task.icon === "BookOpen" && <BookOpen size={20} weight="duotone" className={task.color} />}
+                          {task.icon === "Headphones" && <Headphones size={20} weight="duotone" className={task.color} />}
+                          {task.icon === "PencilLine" && <PencilLine size={20} weight="duotone" className={task.color} />}
+                          {task.icon === "Microphone" && <Microphone size={20} weight="duotone" className={task.color} />}
+                        </div>
+                        <div className="w-full flex-1">
+                          <p className="text-sm font-bold text-foreground max-md:text-xs">{task.title}</p>
+                          <p className="mt-0.5 text-xs text-muted max-md:text-[10px]">{task.desc}</p>
+                        </div>
+                        <div className="flex w-full items-center justify-between">
+                          <span className="flex items-center gap-1 text-[11px] font-bold text-foreground transition-colors group-hover:text-primary">
+                            Start
+                            <ArrowRight size={12} weight="bold" className="transition-transform group-hover:translate-x-0.5" />
+                          </span>
+                          <span className="flex items-center gap-0.5 text-[11px] font-bold text-amber-500">
+                            <Star size={11} weight="fill" />
+                            +{task.xp} XP
+                          </span>
+                        </div>
+                      </Link>
+                    ))
                   )}
                 </div>
               </div>
             </Card>
 
-            {/* Band Readiness */}
+            {/* Practice accuracy — what to sharpen next */}
             <Card>
-              <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
-                <div className="flex items-center gap-2.5 max-md:gap-2">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-md bg-blue-500/10 max-md:h-5 max-md:w-5">
-                    <ChartLineUp size={13} weight="duotone" className="text-blue-500" />
-                  </div>
-                  <span className="text-sm font-bold text-foreground max-md:text-xs">Band Readiness</span>
+              <div className="flex items-start justify-between gap-4 border-b border-border/30 px-6 py-5 max-md:px-3.5 max-md:py-4">
+                <div>
+                  <p className="text-[11px] font-black uppercase tracking-[0.16em] text-muted">Practice accuracy</p>
+                  <h2 className="mt-1 text-lg font-black tracking-tight text-foreground max-md:text-base">
+                    What to sharpen next
+                  </h2>
                 </div>
-                {targetBand ? (
-                  <span className="rounded-full bg-primary/10 px-3 py-0.5 text-[10px] font-bold text-primary">
-                    Goal {targetBand.toFixed(1)}
+                {perf.anyReal ? (
+                  <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[10px] font-bold text-primary">
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                    From your last 50 sessions
                   </span>
                 ) : (
-                  <Link href="/profile" className="text-[11px] font-semibold text-primary transition-colors hover:text-primary-hover">
-                    Set goal
-                  </Link>
+                  <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-amber-500/10 px-3 py-1 text-[10px] font-bold text-amber-600">
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                    Sample — practice to populate
+                  </span>
                 )}
               </div>
 
               <div className="p-6 max-md:p-3.5">
                 {loadingCourse ? (
-                  <div className="animate-pulse space-y-4">
-                    {[1, 2, 3, 4].map((i) => (
-                      <div key={i} className="h-9 w-full rounded-lg bg-surface" />
+                  <div className="grid gap-x-10 gap-y-8 md:grid-cols-2 max-md:gap-y-6">
+                    {[0, 1].map((p) => (
+                      <div key={p}>
+                        <div className="mb-5 h-4 w-44 rounded skeleton" />
+                        <div className="grid grid-cols-[6rem_1fr] items-center gap-x-3 gap-y-4">
+                          {[1, 2, 3, 4, 5, 6].map((i) => (
+                            <Fragment key={i}>
+                              <div className="h-3 w-full rounded skeleton" />
+                              <div className="h-2.5 w-full rounded-full skeleton" />
+                            </Fragment>
+                          ))}
+                        </div>
+                      </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="flex flex-col gap-4 max-md:gap-3">
-                    {SKILLS.map((s) => {
-                      const band = skillBands[s.key];
-                      const pct = band != null ? (band / 9) * 100 : 0;
-                      const targetPct = targetBand ? (targetBand / 9) * 100 : null;
-                      const Icon = s.icon;
-                      return (
-                        <div key={s.key} className="flex items-center gap-3 max-md:gap-2.5">
-                          <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface ${s.tint} max-md:h-8 max-md:w-8`}>
-                            <Icon size={18} weight="duotone" className="max-md:size-[15px]" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="mb-1 flex items-center justify-between">
-                              <span className="text-xs font-bold text-foreground max-md:text-[11px]">{s.label}</span>
-                              <span className={`text-xs font-black tabular-nums ${band != null ? "text-foreground" : "text-muted"}`}>
-                                {band != null ? `Band ${band.toFixed(1)}` : "—"}
-                              </span>
-                            </div>
-                            <div className="relative h-2 w-full overflow-hidden rounded-full bg-border">
-                              <div className={`h-full rounded-full ${s.bar} transition-all duration-700`} style={{ width: `${pct}%` }} />
-                              {targetPct != null && (
-                                <span className="absolute top-1/2 z-10 h-3 w-0.5 -translate-y-1/2 rounded bg-foreground/50" style={{ left: `${targetPct}%` }} />
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                  <>
+                    <div className="grid gap-x-10 gap-y-9 md:grid-cols-2 max-md:gap-y-7">
+                      <PerfPanel
+                        title="Listening & Reading"
+                        caption="by question type"
+                        items={perf.lrItems}
+                        isSample={perf.lrIsSample}
+                      />
+                      <PerfPanel
+                        title="Writing & Speaking"
+                        caption="by band criterion"
+                        items={perf.wsItems}
+                        isSample={perf.wsIsSample}
+                      />
+                    </div>
 
-                {!loadingCourse && (
-                  <p className="mt-4 text-center text-[11px] leading-relaxed text-muted max-md:mt-3">
-                    {attemptedCount === 0
-                      ? "Complete a Listening or Reading test to see your bands here."
-                      : targetBand
-                        ? <>The marker is your <span className="font-semibold text-foreground">Band {targetBand.toFixed(1)}</span> goal · Writing &amp; Speaking bands arrive with AI grading.</>
-                        : "Set a target band to track your gap · Writing & Speaking bands arrive with AI grading."}
-                  </p>
+                    {perf.focus && (
+                      <Link
+                        href={perf.focus.href!}
+                        className="group mt-7 flex items-center justify-between gap-3 rounded-xl border border-coral/20 bg-coral/[0.04] px-4 py-3 transition-colors hover:border-coral/40 hover:bg-coral/[0.07] max-md:mt-5 max-md:px-3"
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Target size={18} weight="duotone" className="shrink-0 text-coral" />
+                          <span className="min-w-0">
+                            <span className="block text-[13px] font-bold text-foreground max-md:text-xs">
+                              Sharpen next: {perf.focus.label}
+                            </span>
+                            <span className="block text-[11px] text-muted">
+                              Your weakest type at {perfLabelValue(perf.focus)} · drill it now
+                            </span>
+                          </span>
+                        </span>
+                        <ArrowRight size={16} weight="bold" className="shrink-0 text-coral transition-transform group-hover:translate-x-0.5" />
+                      </Link>
+                    )}
+                  </>
                 )}
               </div>
             </Card>
@@ -648,17 +909,17 @@ export default function HomePage() {
             {/* Streak & Daily Rewards (merged) */}
             <Card>
               {loadingProfile ? (
-                <div className="animate-pulse p-6 max-md:p-3.5">
+                <div className="p-6 max-md:p-3.5">
                   <div className="flex items-center justify-between">
-                    <div className="h-10 w-16 rounded-lg bg-surface max-md:h-8" />
-                    <div className="h-6 w-20 rounded-full bg-surface" />
+                    <div className="h-10 w-16 rounded-lg skeleton max-md:h-8" />
+                    <div className="h-6 w-20 rounded-full skeleton" />
                   </div>
-                  <div className="mt-3 h-4 w-48 rounded-lg bg-surface max-md:mt-2" />
+                  <div className="mt-3 h-4 w-48 rounded-lg skeleton max-md:mt-2" />
                   <div className="mt-5 grid grid-cols-7 gap-2 max-md:mt-3">
                     {[1, 2, 3, 4, 5, 6, 7].map((i) => (
                       <div key={i} className="flex flex-col items-center gap-1.5">
-                        <div className="h-9 w-9 rounded-full bg-surface max-md:h-8 max-md:w-8" />
-                        <div className="h-2.5 w-5 rounded bg-surface" />
+                        <div className="h-9 w-9 rounded-full skeleton max-md:h-8 max-md:w-8" />
+                        <div className="h-2.5 w-5 rounded skeleton" />
                       </div>
                     ))}
                   </div>
@@ -754,115 +1015,103 @@ export default function HomePage() {
               )}
             </Card>
 
-            {/* Leaderboard (compact) */}
+            {/* Skill shape — progress radar */}
             <Card>
               <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
                 <div className="flex items-center gap-2.5 max-md:gap-2">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-md bg-amber-500/10 max-md:h-5 max-md:w-5">
-                    <Trophy size={12} weight="duotone" className="text-amber-500" />
+                  <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 max-md:h-5 max-md:w-5">
+                    <Polygon size={13} weight="duotone" className="text-primary" />
                   </div>
-                  <span className="text-sm font-bold text-foreground max-md:text-xs">Leaderboard</span>
+                  <span className="text-sm font-bold text-foreground max-md:text-xs">Skill shape</span>
                 </div>
+                <span className="rounded-full bg-primary/10 px-3 py-0.5 text-[10px] font-bold text-primary">
+                  Goal {targetBand.toFixed(1)}
+                </span>
               </div>
 
-              <div className="px-3 py-2 max-md:px-1.5 max-md:py-1">
-                {loadingLeaderboard ? (
-                  <div className="space-y-1 py-1">
-                    {[1, 2, 3].map((i) => (
-                      <div key={i} className="flex animate-pulse items-center gap-3 rounded-xl px-3 py-2.5">
-                        <div className="h-7 w-7 rounded-full bg-surface" />
-                        <div className="h-8 w-8 rounded-full bg-surface" />
-                        <div className="flex-1">
-                          <div className="h-3.5 w-24 rounded-lg bg-surface" />
-                        </div>
-                        <div className="h-3 w-14 rounded-lg bg-surface" />
-                      </div>
-                    ))}
-                  </div>
-                ) : compactLeaderboard.length === 0 ? (
-                  <div className="py-8 text-center text-sm font-medium text-muted">
-                    No leaderboard data yet
-                  </div>
+              <div className="px-5 pb-4 pt-2 max-md:px-3.5">
+                {loadingCourse ? (
+                  <div className="mx-auto my-4 aspect-square w-[78%] max-w-[220px] rounded-full skeleton" />
                 ) : (
-                  compactLeaderboard.map((user) => (
-                    <div
-                      key={user.rank}
-                      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors max-md:gap-2 max-md:rounded-lg max-md:px-2 max-md:py-2 ${
-                        user.isYou
-                          ? "bg-primary/[0.04]"
-                          : ""
-                      }`}
-                    >
-                      {user.rank === 1 ? (
-                        <div className="flex h-7 w-7 items-center justify-center">
-                          <Trophy size={20} weight="fill" className="text-amber-400" />
-                        </div>
-                      ) : user.rank === 2 ? (
-                        <div className="flex h-7 w-7 items-center justify-center">
-                          <Medal size={20} weight="fill" className="text-gray-400" />
-                        </div>
-                      ) : user.rank === 3 ? (
-                        <div className="flex h-7 w-7 items-center justify-center">
-                          <Medal size={20} weight="fill" className="text-amber-600" />
-                        </div>
-                      ) : (
-                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-surface text-xs font-black text-muted">
-                          {user.rank}
-                        </span>
-                      )}
-
-                      <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${user.color} text-xs font-black text-white`}>
-                        {user.initial}
-                      </div>
-
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <p className={`truncate text-sm font-bold ${user.isYou ? "text-primary" : "text-foreground"}`}>
-                            {user.name}
-                          </p>
-                          {user.isYou && <span className="text-[10px] font-medium text-muted">(you)</span>}
-                          {Number.isFinite(user.change) && user.change !== 0 && (
-                            <span className={`flex items-center text-[10px] font-bold ${(user.change ?? 0) > 0 ? "text-primary" : "text-coral"}`}>
-                              {(user.change ?? 0) > 0 ? <CaretUp size={10} weight="fill" /> : <CaretDown size={10} weight="fill" />}
-                              {Math.abs(user.change ?? 0)}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1 text-xs font-bold text-amber-500">
-                        <Star size={12} weight="fill" />
-                        {(user.isYou ? (profile?.xp || 0) : (user.xp || 0)).toLocaleString()}
-                      </div>
-                    </div>
-                  ))
+                  <SkillRadar bands={skillBands} target={targetBand} attempted={attemptedCount} />
                 )}
               </div>
-
-              <div className="border-t border-border/30 px-6 py-3 text-center max-md:px-3.5 max-md:py-2">
-                <Link href="/profile" className="text-xs font-bold text-primary transition-colors hover:text-primary-hover max-md:text-[11px]">
-                  View your profile
-                </Link>
-              </div>
             </Card>
 
-            {/* Premium CTA */}
-            <Card className="p-6 max-md:p-3.5">
-              <div className="flex items-center gap-2">
-                <Sparkle size={20} weight="fill" className="text-amber-500 max-md:size-[16px]" />
-                <span className="text-sm font-black text-amber-700 max-md:text-xs">Premium</span>
-              </div>
-              <p className="mt-2 text-sm leading-relaxed text-muted max-md:mt-1 max-md:text-xs max-md:leading-snug">
-                Unlock all lessons and learn faster
-              </p>
-              <button className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 py-2.5 text-sm font-bold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.97] max-md:mt-2.5 max-md:rounded-lg max-md:py-2 max-md:text-xs">
-                Go Premium
-                <ArrowRight size={14} weight="bold" />
-              </button>
-            </Card>
+            {/* Vocabulary progress */}
+            {loadingProfile ? (
+              <Card className="p-6 max-md:p-3.5">
+                <div className="flex items-center gap-2">
+                  <div className="h-5 w-5 rounded-md skeleton max-md:h-4 max-md:w-4" />
+                  <div className="h-4 w-24 rounded skeleton" />
+                </div>
+                <div className="mt-4 h-[52px] w-full rounded skeleton max-md:mt-2.5 max-md:h-[46px]" />
+                <div className="mt-3 h-3.5 w-40 rounded skeleton" />
+              </Card>
+            ) : (
+              <Link href="/vocabulary" className="block">
+                <Card className="p-6 max-md:p-3.5 transition-colors hover:border-emerald-500/30">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <BookOpen size={20} weight="duotone" className="text-emerald-500 max-md:size-[16px]" />
+                      <span className="text-sm font-black text-foreground max-md:text-xs">Vocabulary</span>
+                    </div>
+                    <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-600">
+                      {VOCAB_DECK_COUNT} decks
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex items-baseline gap-1">
+                    <span className="text-2xl font-black text-foreground max-md:text-xl">{VOCAB_TOTAL_WORDS}</span>
+                    <span className="text-xs font-semibold text-muted">words ready to learn</span>
+                  </div>
+
+                  {/* Library composition — one bar per deck, sized by word count */}
+                  <div className="mt-3 flex h-[44px] items-end gap-1.5 max-md:h-[38px]">
+                    {DECKS.map((d) => (
+                      <div
+                        key={d.id}
+                        className="flex-1 rounded-[3px] bg-emerald-500/25 transition-all duration-500 hover:bg-emerald-500/45"
+                        style={{ height: `${Math.max(16, (d.total / VOCAB_MAX_DECK) * 100)}%` }}
+                        title={`${d.title} · ${d.total} words`}
+                      />
+                    ))}
+                  </div>
+
+                  <div className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-emerald-600">
+                    Browse decks <ArrowRight size={12} weight="bold" />
+                  </div>
+                </Card>
+              </Link>
+            )}
           </div>
         </div>
       </main>
+
+      <AchievementsModal
+        open={achievementsOpen}
+        onOpenChange={setAchievementsOpen}
+        xp={profile?.xp || 0}
+        streak={profile?.streak || 0}
+        lessons={profile?.completedLessons || 0}
+      />
+      <LevelUpWatcher xp={profile?.xp} uid={user?.uid ?? null} />
+
+      {needsOnboarding && (
+        <OnboardingModal
+          firstName={profile?.displayName?.split(" ")[0]}
+          initial={{
+            targetBand: profile?.targetBand,
+            currentBand: profile?.currentBand,
+            satTestDate: profile?.satTestDate,
+            focusSkills: profile?.focusSkills as OnboardingValues["focusSkills"] | undefined,
+            weeklyXpGoal: profile?.weeklyXpGoal,
+            dailyMinGoal: profile?.dailyMinGoal,
+          }}
+          onComplete={handleOnboardComplete}
+          onSkip={handleOnboardSkip}
+        />
+      )}
     </div>
   );
 }
@@ -963,6 +1212,226 @@ function SetLink({ children }: { children: React.ReactNode }) {
     >
       {children} <ArrowRight size={13} weight="bold" />
     </Link>
+  );
+}
+
+// ── Skill shape radar — four-axis band radar with a dashed target ring ──
+function SkillRadar({
+  bands,
+  target,
+  attempted,
+}: {
+  bands: Record<SkillKey, number | null>;
+  target: number;
+  attempted: number;
+}) {
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setDrawn(true), 90);
+    return () => clearTimeout(t);
+  }, []);
+
+  const AXES: { key: SkillKey; label: string; angle: number; color: string }[] = [
+    { key: "listening", label: "Listening", angle: -90, color: "#8b5cf6" },
+    { key: "reading", label: "Reading", angle: 0, color: "#4a90d9" },
+    { key: "writing", label: "Writing", angle: 90, color: "#ff6b6b" },
+    { key: "speaking", label: "Speaking", angle: 180, color: "#10b981" },
+  ];
+  const CX = 150;
+  const CY = 116;
+  const R = 78;
+  const pt = (angle: number, r: number): [number, number] => {
+    const a = (angle * Math.PI) / 180;
+    return [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
+  };
+  const poly = (r: (ax: (typeof AXES)[number]) => number) =>
+    AXES.map((ax) => pt(ax.angle, r(ax)).join(",")).join(" ");
+
+  const dataPts = AXES.map((ax) => {
+    const b = bands[ax.key];
+    return pt(ax.angle, b != null ? (b / 9) * R : 0);
+  });
+
+  return (
+    <div className="relative">
+      <svg viewBox="0 0 300 232" className="w-full">
+        <defs>
+          <linearGradient id="radarFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#38d97f" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="#2ecc71" stopOpacity="0.10" />
+          </linearGradient>
+        </defs>
+
+        {/* grid rings */}
+        {[0.25, 0.5, 0.75, 1].map((f) => (
+          <polygon
+            key={f}
+            points={poly(() => R * f)}
+            fill="none"
+            className="stroke-border"
+            strokeWidth="1"
+            strokeDasharray={f === 1 ? undefined : "2 4"}
+            opacity={f === 1 ? 0.9 : 0.45}
+          />
+        ))}
+
+        {/* axes */}
+        {AXES.map((ax) => {
+          const [x, y] = pt(ax.angle, R);
+          return <line key={ax.key} x1={CX} y1={CY} x2={x} y2={y} className="stroke-border" strokeWidth="1" opacity="0.55" />;
+        })}
+
+        {/* target goal ring */}
+        <polygon
+          points={poly(() => (target / 9) * R)}
+          fill="none"
+          className="stroke-foreground"
+          strokeOpacity="0.35"
+          strokeWidth="1.5"
+          strokeDasharray="4 4"
+          strokeLinejoin="round"
+        />
+
+        {/* data polygon (grows in) */}
+        <g
+          style={{
+            transformBox: "fill-box",
+            transformOrigin: "center",
+            transform: drawn ? "scale(1)" : "scale(0.02)",
+            opacity: drawn ? 1 : 0,
+            transition: "transform 0.9s cubic-bezier(0.16,1,0.3,1), opacity 0.5s ease",
+          }}
+        >
+          <polygon points={dataPts.map((p) => p.join(",")).join(" ")} fill="url(#radarFill)" className="stroke-primary" strokeWidth="2.5" strokeLinejoin="round" />
+          {AXES.map((ax, i) => {
+            const [x, y] = dataPts[i];
+            return <circle key={ax.key} cx={x} cy={y} r="3.5" fill="#fff" stroke={ax.color} strokeWidth="2.5" />;
+          })}
+        </g>
+
+        {/* labels */}
+        {AXES.map((ax) => {
+          const [lx, ly] = pt(ax.angle, R + 15);
+          const anchor = ax.angle === 0 ? "start" : ax.angle === 180 ? "end" : "middle";
+          const dy = ax.angle === -90 ? -3 : ax.angle === 90 ? 11 : -3;
+          const b = bands[ax.key];
+          return (
+            <text key={ax.key} x={lx} y={ly + dy} textAnchor={anchor} className="fill-foreground" fontSize="11" fontWeight="700">
+              {ax.label}
+              <tspan x={lx} dy="13" className="fill-muted" fontSize="11" fontWeight="800">
+                {b != null ? b.toFixed(1) : "—"}
+              </tspan>
+            </text>
+          );
+        })}
+      </svg>
+
+      {attempted === 0 && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <p className="max-w-[170px] rounded-xl bg-white/85 px-3 py-2 text-center text-[11px] font-semibold leading-snug text-muted backdrop-blur-sm">
+            Take a Listening or Reading test to map your skill shape.
+          </p>
+        </div>
+      )}
+
+
+    </div>
+  );
+}
+
+// ── Horizontal-bar accuracy panel (weakest first) ──
+function PerfPanel({
+  title,
+  caption,
+  items,
+  isSample = false,
+}: {
+  title: string;
+  caption: string;
+  items: PerfItem[];
+  isSample?: boolean;
+}) {
+  // Weakest first, by normalised fill so band and percent panels both order right.
+  const sorted = [...items].sort((a, b) => perfFill(a) - perfFill(b));
+  const isBand = items[0]?.unit === "band";
+  const axis = isBand ? ["0", "3", "4.5", "6", "9"] : ["0%", "25%", "50%", "75%", "100%"];
+
+  return (
+    <div>
+      <div className="mb-5 flex items-baseline justify-between gap-2">
+        <h3 className="text-sm font-black tracking-tight text-foreground">
+          {title} <span className="text-[11px] font-semibold text-muted">· {caption}</span>
+        </h3>
+        {isSample ? (
+          <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-600">
+            sample
+          </span>
+        ) : (
+          <span className="shrink-0 text-[11px] font-semibold text-muted">weakest first</span>
+        )}
+      </div>
+
+      {sorted.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-border/70 px-4 py-6 text-center text-[12px] text-muted">
+          No data yet — complete a few drills to see this.
+        </p>
+      ) : (
+        <div className={`relative ${isSample ? "opacity-60" : ""}`}>
+          {/* gridlines aligned to the bar column (col 1 = 6rem + gap 0.75rem) */}
+          <div className="pointer-events-none absolute inset-0 left-[6.75rem] flex justify-between">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <span key={i} className="border-l border-dashed border-border/70" />
+            ))}
+          </div>
+
+          {/* rows */}
+          <div className="relative grid grid-cols-[6rem_1fr] items-center gap-x-3 gap-y-4">
+            {sorted.map((it) => {
+              const c = perfColor(it);
+              const fill = perfFill(it);
+              const lowData = !isSample && it.attempts < LOW_SAMPLE;
+              return (
+                <Fragment key={it.label}>
+                  <span
+                    className="text-right text-[11px] font-bold leading-tight text-foreground"
+                    title={`${perfLabelValue(it)} · ${it.attempts} ${isBand ? "graded" : "questions"}`}
+                  >
+                    {it.label}
+                    {lowData && (
+                      <span className="ml-1 align-middle text-[9px] font-semibold text-muted/70" title="Low sample — keep practising for a reliable read">
+                        ·{it.attempts}
+                      </span>
+                    )}
+                  </span>
+                  <div className="group/bar relative h-2.5 rounded-full bg-border/35">
+                    <div
+                      className={`h-full rounded-full ${c.bar} transition-all duration-700 ${lowData ? "opacity-55" : ""}`}
+                      style={{ width: `${fill}%` }}
+                    />
+                    <span
+                      className={`absolute -top-4 text-[10px] font-black tabular-nums opacity-0 transition-opacity group-hover/bar:opacity-100 ${c.text}`}
+                      style={{ left: `calc(${fill}% - 12px)` }}
+                    >
+                      {perfLabelValue(it)}
+                    </span>
+                  </div>
+                </Fragment>
+              );
+            })}
+          </div>
+
+          {/* axis */}
+          <div className="mt-2.5 grid grid-cols-[6rem_1fr] gap-x-3">
+            <span />
+            <div className="flex justify-between text-[10px] font-semibold text-muted">
+              {axis.map((x, i) => (
+                <span key={`${x}-${i}`}>{x}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

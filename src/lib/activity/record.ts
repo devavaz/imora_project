@@ -9,6 +9,24 @@ export interface RecordSessionInput {
   module: PracticeModule;
   /** Drill question type, writing task id, etc. */
   activityType?: string | null;
+  /**
+   * Real skill a drill belongs to ("reading"/"listening"). Drills are stored
+   * with `module: "drill"` (so home accuracy can aggregate them by question
+   * type), but the Attempts history folds them under their skill tab — this
+   * field is what classifies them there.
+   */
+  skill?: string | null;
+  /**
+   * True when the user left a drill set before submitting every drill. The
+   * attempt is still saved (with whatever was submitted) but flagged so the UI
+   * can mark it "Incomplete".
+   */
+  incomplete?: boolean;
+  /**
+   * Send with `fetch({ keepalive: true })` so the request survives the page
+   * unloading — used when recording a partial drill on navigation away.
+   */
+  keepalive?: boolean;
   /** Provenance — e.g. "cambridge-18/test-1". */
   source?: string | null;
   /** Human-readable label for the history feed. */
@@ -19,6 +37,12 @@ export interface RecordSessionInput {
   /** Real IELTS band when known (full reading/listening tests). */
   bandEstimate?: number | null;
   durationSeconds?: number | null;
+  /**
+   * Per-criterion band breakdown for graded Writing/Speaking sessions. Persisted
+   * so the home "Practice accuracy" card can average each band descriptor over
+   * time. Pre-averaged across tasks before being passed in (one entry per name).
+   */
+  criteria?: { name: string; band: number }[] | null;
   /** Activity-specific payload (answers, essay text, topic, …). */
   details?: Record<string, unknown>;
 }
@@ -30,7 +54,7 @@ export interface RecordSessionResult {
 }
 
 /**
- * Persist one completed practice activity via imora's Firebase-backed
+ * Persist one completed practice activity via get9's Firebase-backed
  * `POST /api/sessions` (the `__session` cookie authenticates the request).
  *
  * Fire-and-forget by contract: practice UIs call it *after* showing the user
@@ -62,11 +86,25 @@ export async function recordPracticeSession(
     if (typeof input.activityType === "string" && input.activityType) {
       body.activity_type = input.activityType;
     }
+    if (typeof input.skill === "string" && input.skill) {
+      body.skill = input.skill;
+    }
+    if (input.incomplete) {
+      body.incomplete = true;
+    }
+    if (Array.isArray(input.criteria) && input.criteria.length > 0) {
+      // Keep only well-formed {name, band} pairs — the endpoint re-validates.
+      const clean = input.criteria
+        .filter((c) => c && typeof c.name === "string" && Number.isFinite(c.band))
+        .map((c) => ({ name: c.name.slice(0, 60), band: c.band }));
+      if (clean.length > 0) body.criteria = clean;
+    }
 
     const res = await fetch("/api/sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
+      keepalive: input.keepalive === true,
       body: JSON.stringify(body),
     });
 

@@ -13,7 +13,7 @@
 
   /* Raw brand vars consumed directly by inline styles / SVG gradients in the
    * ported IELTS exam shells (they reference bare --brand-*, not --color-brand-*).
-   * Tuned to imora's green identity. */
+   * Tuned to get9's green identity. */
   --brand-primary: #2ecc71;
   --brand-wine: #27ae60;
   --brand-coral: #ff6b6b;
@@ -47,10 +47,10 @@
   --color-forest: #3f6b4e;
   --color-claret: #9e3b34;
 
-  /* ── Ported IELTS practice (Aura) token aliases to the imora palette ──
+  /* ── Ported IELTS practice (Aura) token aliases to the get9 palette ──
    * The exam shells, tests hub and drills use brand, module and accent-slate
-   * utility classes. We alias them onto imora's green + Examination-Hall
-   * colours so the ported components read as part of imora rather than
+   * utility classes. We alias them onto get9's green + Examination-Hall
+   * colours so the ported components read as part of get9 rather than
    * re-skinning each class. */
   --color-brand-primary: var(--color-primary);
   --color-brand-wine: var(--color-primary-hover);
@@ -61,9 +61,9 @@
   --color-accent-slate: var(--color-navy);
   --color-accent-slate-surface: var(--color-paper-2);
 
-  /* Per-skill identity — uses imora's own accent hues (the same values the
+  /* Per-skill identity — uses get9's own accent hues (the same values the
    * sidebar nav tints with) plus a light tint surface for each, so the tests
-   * hub / drills recolor per skill while staying on imora's palette. */
+   * hub / drills recolor per skill while staying on get9's palette. */
   --color-module-reading: #4a90d9;            /* blue */
   --color-module-reading-surface: #eaf3fb;
   --color-module-listening: #8b5cf6;          /* violet */
@@ -78,9 +78,9 @@
   /* Extra type/shadow scale used by the ported components */
   --text-xsmall: 0.625rem;
   --shadow-3xs: 0 1px 2px 0 rgb(0 0 0 / 0.03);
-  /* imora's dashboard UI is Geist sans throughout — map the ported components'
+  /* get9's dashboard UI is Geist sans throughout — map the ported components'
    * heading + mono utilities onto it so the tests hub / drills cards read as
-   * imora (Fraunces/Newsreader stay reserved for editorial + exam passages). */
+   * get9 (Fraunces/Newsreader stay reserved for editorial + exam passages). */
   --font-heading: var(--font-sans);
   --font-mono: var(--font-sans);
   --font-serif: var(--font-reading);
@@ -213,6 +213,13 @@ body {
 @keyframes fadeUp {
   0% { opacity: 1; transform: translate(-50%, 0); }
   100% { opacity: 0; transform: translate(-50%, -20px); }
+}
+
+/* Onboarding step swap — subtle fade + rise. Distinct from the mis-named
+   fade-OUT `fadeUp` above so a future edit can't reintroduce the left-shift. */
+@keyframes onb-step-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .animate-float {
@@ -445,6 +452,34 @@ body {
 .animate-reveal-up-3 { animation: reveal-up 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both; }
 .animate-reveal-up-4 { animation: reveal-up 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.4s both; }
 
+/* ── Achievements modal ── */
+@keyframes ach-rise {
+  from { opacity: 0; transform: translateY(18px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.ach-rise { animation: ach-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* Pointy-top hexagon medal (aspect ratio ~1:1.155) */
+.ach-hex { clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%); }
+
+/* The "next tier to earn" medal breathes to draw the eye */
+@keyframes ach-next-pulse {
+  0%, 100% { transform: translateY(0);     filter: drop-shadow(0 0 0 rgba(46, 204, 113, 0)); }
+  50%      { transform: translateY(-2.5px); filter: drop-shadow(0 4px 11px rgba(46, 204, 113, 0.45)); }
+}
+.ach-next { animation: ach-next-pulse 2.1s ease-in-out infinite; }
+
+/* Light sweep across an earned medal on hover */
+.ach-medal-shine {
+  position: absolute;
+  inset: 0 auto 0 -120%;
+  width: 55%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.85), transparent);
+  transform: skewX(-18deg);
+  pointer-events: none;
+}
+.ach-medal:hover .ach-medal-shine { animation: badge-shine 0.85s ease-out; }
+
 /* Premium card hover border gradient */
 .premium-card {
   position: relative;
@@ -640,3 +675,409 @@ body {
   100% { opacity: 1; transform: scale(1); filter: blur(0); }
 }
 .stamp-in { animation: stamp-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both; }
+
+/* ════════════════════════ Get9 Landing — "Calibrated" ════════════════════════
+   A premium editorial system scoped to .imora-landing. Cool paper canvas,
+   ink typography, one green accent. Geist 900 mastheads carry a single
+   Fraunces-italic accent word; ruled hairline grids and instrument-grade
+   tabular numerals do the rest. */
+
+.imora-landing {
+  --paper: #f6f8f6;
+  --paper-2: #eef3ef;
+  --ink: #0c1711;
+  --ink-soft: #46544c;
+  --ink-faint: #8b968f;
+  --green: #2ecc71;
+  --green-deep: #0a7a3a;
+  --green-tint: #e7f7ee;
+  --line: rgba(12, 23, 17, 0.1);
+  --line-strong: rgba(12, 23, 17, 0.2);
+  --stage: #0e1a13;
+  --stage-deep: #0a120d;
+
+  background-color: var(--paper);
+  color: var(--ink);
+  font-feature-settings: "ss01", "cv01", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Visible focus for every interactive element on the landing */
+.imora-landing :is(a, button):focus-visible {
+  outline: 2px solid var(--green-deep);
+  outline-offset: 3px;
+}
+
+/* Page containers */
+.container-wide {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 78rem;
+  padding-inline: 1.5rem;
+}
+.container-tight {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 60rem;
+  padding-inline: 1.5rem;
+}
+@media (min-width: 1024px) {
+  .container-wide, .container-tight { padding-inline: 2.5rem; }
+}
+
+/* ── Typography ── */
+/* Display + accents use the dashboard face (Geist sans, black weight, tight
+   tracking) so the landing reads as one product with the app. */
+.display {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.display-italic { font-weight: 800; }
+/* Accent words — same Geist face, set apart purely by the green colour. */
+.accent-italic {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+.eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--green-deep);
+}
+.nums { font-variant-numeric: tabular-nums; }
+
+.imora-landing .t-ink { color: var(--ink); }
+.imora-landing .t-soft { color: var(--ink-soft); }
+.imora-landing .t-faint { color: var(--ink-faint); }
+.imora-landing .t-green { color: var(--green-deep); }
+.imora-landing .bg-paper { background-color: var(--paper); }
+.imora-landing .bg-paper-2 { background-color: var(--paper-2); }
+.imora-landing .bg-tint { background-color: var(--green-tint); }
+.imora-landing .border-line { border-color: var(--line); }
+.imora-landing .border-line-strong { border-color: var(--line-strong); }
+
+/* ── Surfaces ── */
+.surface {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 1px 2px rgba(12, 23, 17, 0.04), 0 18px 50px -32px rgba(12, 23, 17, 0.22);
+}
+.surface-glass {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 1px 2px rgba(12, 23, 17, 0.04), 0 18px 50px -28px rgba(12, 23, 17, 0.24);
+}
+.lift {
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s, border-color 0.4s;
+}
+.lift:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 1px 2px rgba(12, 23, 17, 0.04), 0 30px 70px -34px rgba(10, 122, 58, 0.34);
+  border-color: rgba(46, 204, 113, 0.45);
+}
+
+/* ── Buttons ── */
+.cta-primary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #38d97f 0%, #21b865 100%);
+  color: #fff;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 26px -10px rgba(13, 140, 78, 0.6), 0 2px 6px -2px rgba(13, 140, 78, 0.4);
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s;
+}
+.cta-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 16px 34px -10px rgba(13, 140, 78, 0.66), 0 4px 10px -2px rgba(13, 140, 78, 0.45);
+}
+.cta-primary:active { transform: translateY(0); }
+.cta-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  backdrop-filter: blur(8px);
+  transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+.cta-ghost:hover { background: #fff; border-color: rgba(12, 23, 17, 0.28); transform: translateY(-1px); }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(8px);
+}
+
+/* ── Atmosphere: aurora + grain + dot grid ── */
+.aurora {
+  position: absolute;
+  pointer-events: none;
+  filter: blur(64px);
+  opacity: 0.8;
+  background:
+    radial-gradient(42% 52% at 28% 30%, rgba(46, 204, 113, 0.30), transparent 70%),
+    radial-gradient(38% 48% at 74% 22%, rgba(58, 217, 127, 0.18), transparent 70%),
+    radial-gradient(44% 44% at 60% 64%, rgba(120, 222, 172, 0.20), transparent 72%);
+  animation: auroraDrift 20s ease-in-out infinite alternate;
+}
+@keyframes auroraDrift {
+  from { transform: translate3d(-2%, 0, 0) scale(1); }
+  to { transform: translate3d(3%, 2%, 0) scale(1.1); }
+}
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.4;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(12, 23, 17, 0.05) 1px, transparent 0),
+    radial-gradient(circle at 6px 8px, rgba(12, 23, 17, 0.035) 1px, transparent 0);
+  background-size: 9px 9px, 15px 15px;
+}
+.dot-grid {
+  background-image: radial-gradient(rgba(12, 23, 17, 0.06) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* ── Marquee (transformations) ── */
+.marquee-mask {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+.marquee-strip { display: flex; width: max-content; animation: marqueeSlide 36s linear infinite; }
+.marquee-strip:hover { animation-play-state: paused; }
+@keyframes marqueeSlide { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+/* ── Hairline divider ── */
+.hairline {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line-strong) 18%, var(--line-strong) 82%, transparent);
+}
+
+/* ── Entrance: orchestrated load reveal ── */
+.rise { opacity: 0; animation: riseIn 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.rise-1 { animation-delay: 0.06s; }
+.rise-2 { animation-delay: 0.14s; }
+.rise-3 { animation-delay: 0.24s; }
+.rise-4 { animation-delay: 0.36s; }
+.rise-5 { animation-delay: 0.5s; }
+.rise-6 { animation-delay: 0.64s; }
+@keyframes riseIn {
+  0% { opacity: 0; transform: translateY(22px); filter: blur(6px); }
+  100% { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+/* ── Scroll reveal (JS toggles .revealed) ── */
+.reveal {
+  opacity: 0;
+  transform: translateY(26px);
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.reveal.revealed, .revealed .reveal { opacity: 1; transform: translateY(0); }
+.reveal-delay-1 { transition-delay: 0.1s; }
+.reveal-delay-2 { transition-delay: 0.2s; }
+.reveal-delay-3 { transition-delay: 0.32s; }
+
+/* ── Editorial serif accent — one Fraunces-italic word per heading ── */
+.accent-serif {
+  font-family: var(--font-display), Georgia, serif;
+  font-style: italic;
+  font-weight: 560;
+  letter-spacing: -0.015em;
+}
+
+/* ── Reading serif — essay/quote passages set like exam paper ── */
+.reading-serif {
+  font-family: var(--font-reading), Georgia, serif;
+}
+
+/* ── The dark act — ink stage for the examiner's report ── */
+.imora-landing .bg-stage {
+  background: linear-gradient(180deg, var(--stage) 0%, var(--stage-deep) 100%);
+}
+.imora-landing .t-paper { color: var(--paper); }
+.imora-landing .t-paper-soft { color: rgba(246, 248, 246, 0.64); }
+.imora-landing .t-paper-faint { color: rgba(246, 248, 246, 0.42); }
+.imora-landing .t-green-lit { color: var(--green); }
+.imora-landing .border-paper-line { border-color: rgba(246, 248, 246, 0.14); }
+/* Light-on-dark variants for the dark footer */
+.imora-landing .hairline-paper {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(246, 248, 246, 0.16) 18%, rgba(246, 248, 246, 0.16) 82%, transparent);
+}
+.imora-landing .watermark-paper { -webkit-text-stroke-color: rgba(246, 248, 246, 0.16); }
+
+/* ── Floating accents ── */
+.float-slow { animation: imFloat 7s ease-in-out infinite; }
+.float-fast { animation: imFloat 5s ease-in-out infinite; }
+@keyframes imFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+
+/* ── Breathing glow for the band meter ── */
+.breathe { animation: breathe 5s ease-in-out infinite; }
+@keyframes breathe {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); transform: scale(1); }
+  50% { box-shadow: 0 0 60px 6px rgba(46, 204, 113, 0.18); transform: scale(1.012); }
+}
+
+/* ── Shimmer sweep on progress fills ── */
+.shimmer { position: relative; overflow: hidden; }
+.shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  animation: imShimmer 2.4s ease-in-out infinite;
+}
+@keyframes imShimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+
+/* ── Simple fade-up for swapped-in demo fragments ── */
+.fade-in { animation: imFadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes imFadeIn {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Skill vignettes — miniature live UI fragments ── */
+.eq-bar {
+  transform-origin: bottom;
+  animation: eqPulse 1.6s ease-in-out infinite;
+}
+@keyframes eqPulse { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+
+.caret-blink { animation: caretBlink 1.1s step-end infinite; }
+@keyframes caretBlink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
+
+.fix-bar { animation: fixSweep 4.5s ease-in-out infinite; }
+@keyframes fixSweep {
+  0%, 38% { background-color: rgba(214, 69, 63, 0.32); }
+  52%, 90% { background-color: rgba(46, 204, 113, 0.6); }
+  100% { background-color: rgba(214, 69, 63, 0.32); }
+}
+
+.mark-grow {
+  transform-origin: left;
+  animation: markGrow 4.5s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+@keyframes markGrow {
+  0%, 22% { transform: scaleX(0); }
+  46%, 90% { transform: scaleX(1); }
+  100% { transform: scaleX(1); }
+}
+
+.ring-out { animation: ringOut 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+@keyframes ringOut {
+  0% { transform: scale(0.6); opacity: 0.7; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+
+/* ── Ghost numerals — outlined instrument digits ── */
+.num-ghost {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(10, 122, 58, 0.45);
+}
+
+/* ── Stamp that waits for scroll-reveal (pair with .reveal/.revealed) ── */
+.stamp-late { opacity: 0; }
+.revealed .stamp-late {
+  animation: stamp-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.4s both;
+}
+
+/* ── Footer watermark wordmark ── */
+.imora-landing .watermark {
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(12, 23, 17, 0.12);
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .imora-landing *, .imora-landing *::before, .imora-landing *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .imora-landing .reveal { opacity: 1; transform: none; }
+  .imora-landing .rise { opacity: 1; }
+}
+
+/* ════════════════════ Skeleton shimmer ════════════════════
+   A premium loading placeholder — a soft grey base with a light highlight
+   sweeping across. Replaces flat opacity pulses across the dashboard. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: #e9ebf0;
+  border-radius: inherit;
+}
+.dark .skeleton { background-color: #232a36; }
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+  animation: skeletonSweep 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+.dark .skeleton::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+}
+@keyframes skeletonSweep {
+  100% { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { animation: none; }
+}
+
+/* ════════════════════ Ask Get9 AI Chat Interface Layout overrides ════════════════════ */
+@media (min-width: 901px) {
+  .chat-page-main {
+    height: 100vh !important;
+    padding-bottom: 0 !important;
+  }
+  .chat-frame-card {
+    border-bottom-width: 0 !important;
+    border-bottom-left-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+  }
+}
+
+@media (max-width: 900px) {
+  .chat-page-main {
+    height: calc(100vh - 56px) !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    padding-top: 16px !important;
+    padding-bottom: 0 !important;
+  }
+  .chat-frame-card {
+    margin-top: 0 !important;
+    border-radius: 0 !important;
+    border-width: 0 !important;
+    box-shadow: none !important;
+  }
+  .chat-input-area {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 76px) !important;
+  }
+}

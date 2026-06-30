@@ -6,16 +6,52 @@ import { getLesson, getLessonBody } from "@/data/courses/ielts-curriculum.server
 import LessonShell from "./LessonShell";
 import { Callout, Flow, Steps, Step, Compare, Do, Dont, BandScale, KeyTerm, type CalloutType } from "@/components/lesson/blocks";
 
-// Read the MDX from disk per request so freshly generated lessons appear without a rebuild.
-export const dynamic = "force-dynamic";
+// Lesson content (MDX in Firestore) is static between content-generation runs.
+// ISR-cache the rendered page for an hour instead of re-reading Firestore and
+// re-compiling MDX on every request; freshly generated lessons still appear
+// within the revalidation window without a rebuild. This route has dynamic
+// params and no generateStaticParams, so pages are built on-demand then cached.
+export const revalidate = 3600;
 
 // Only these JSX components are allowed through; any other "<Tag" (or stray "<")
 // is escaped so generated content can never break MDX compilation.
 const ALLOWED = new Set(["Callout", "Flow", "Steps", "Step", "Compare", "Do", "Dont", "BandScale", "KeyTerm"]);
+// Container components that need a matching close tag. (Flow/BandScale are
+// self-closing and aren't balanced here.)
+const CONTAINER_RE = /<(\/?)(Callout|Steps|Step|Compare|Do|Dont|KeyTerm)\b([^>]*)>/g;
+
+// Generated prose sometimes mentions a component inline — e.g. "the <Do> example"
+// — leaving a lone opener with no closer, which crashes the MDX parser. Walk a
+// per-tag stack and escape ONLY the genuinely unmatched openers/closers, so
+// well-formed pairs (a real <Compare><Do>…</Do></Compare>) still render.
+function escapeOrphanContainers(t: string): string {
+  const stacks: Record<string, number[]> = {};
+  const orphans: number[] = [];
+  let m: RegExpExecArray | null;
+  CONTAINER_RE.lastIndex = 0;
+  while ((m = CONTAINER_RE.exec(t)) !== null) {
+    const [, slash, name, rest] = m;
+    if (/\/\s*$/.test(rest)) continue; // self-closing <Tag … /> — already balanced
+    const stack = (stacks[name] ??= []);
+    if (slash === "/") {
+      if (stack.length) stack.pop();
+      else orphans.push(m.index); // closer with no opener
+    } else {
+      stack.push(m.index);
+    }
+  }
+  for (const name in stacks) orphans.push(...stacks[name]); // openers with no closer
+  // Escape right-to-left so earlier offsets stay valid.
+  for (const off of orphans.sort((a, b) => b - a)) {
+    t = `${t.slice(0, off)}&lt;${t.slice(off + 1)}`;
+  }
+  return t;
+}
 
 function sanitizeMdx(s: string): string {
   let t = s.replace(/^```(mdx|markdown|md)?\s*/i, "").replace(/```\s*$/i, "");
   t = t.replace(/\{/g, "\\{").replace(/\}/g, "\\}");
+  t = escapeOrphanContainers(t);
   t = t.replace(/<(\/?)([A-Za-z][\w-]*)/g, (m, slash, name) => (ALLOWED.has(name) ? m : `&lt;${slash}${name}`));
   t = t.replace(/<(?![A-Za-z/])/g, "&lt;");
   return t;
@@ -71,6 +107,39 @@ const mdxComponents = {
   a: (p: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a className="font-medium text-primary hover:underline" {...p} />,
 };
 
+// Temporary 3-question test quiz, shown until real per-lesson questions are
+// authored in the curriculum (`lesson.quiz`). Remove once content is seeded.
+const TEST_QUIZ = [
+  {
+    q: "What is the most reliable way to retain what a lesson teaches?",
+    choices: [
+      "Read it once and move on",
+      "Actively recall the idea and apply it on a real question",
+      "Memorise every sentence word-for-word",
+      "Skip ahead to the test",
+    ],
+    answer: 1,
+    explanation: "Active recall and applied practice beat passive re-reading for long-term retention.",
+  },
+  {
+    q: "Each IELTS skill is reported on a band scale of:",
+    choices: ["0 to 9", "1 to 10", "0 to 100", "A to F"],
+    answer: 0,
+    explanation: "Every skill — and the overall score — uses the 0–9 band scale.",
+  },
+  {
+    q: "After learning a new technique, the best next step is to:",
+    choices: [
+      "Wait until exam day to try it",
+      "Practise it immediately while it's fresh",
+      "Tell a friend about it",
+      "Move straight to the next lesson",
+    ],
+    answer: 1,
+    explanation: "Practising a technique right away, on a real task, turns it into a habit.",
+  },
+];
+
 interface Params {
   params: Promise<{ skill: string; courseId: string; lessonId: string }>;
 }
@@ -101,6 +170,7 @@ export default async function LessonPage({ params }: Params) {
       lessons={course.lessons.map((l) => ({ slug: l.slug, title: l.title }))}
       prev={prev ? { slug: prev.slug, title: prev.title } : null}
       next={next ? { slug: next.slug, title: next.title } : null}
+      quiz={lesson.quiz ?? TEST_QUIZ}
     >
       <MDXRemote source={mdx} components={mdxComponents} />
     </LessonShell>

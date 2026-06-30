@@ -33,10 +33,10 @@ export default function CourseLessonsPage() {
       <div className="min-h-screen bg-background text-foreground">
         <Navbar />
         <main className="mx-auto w-full max-w-5xl space-y-6 p-6 md:p-8">
-          <div className="h-6 w-40 animate-pulse rounded bg-surface" />
-          <div className="h-16 w-full animate-pulse rounded bg-surface" />
+          <div className="h-6 w-40 rounded skeleton" />
+          <div className="h-16 w-full rounded skeleton" />
           <div className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border/50">
-            {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-16 animate-pulse bg-surface/50" />)}
+            {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-16 rounded skeleton" />)}
           </div>
         </main>
       </div>

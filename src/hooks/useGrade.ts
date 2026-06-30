@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { GradeResult, GradeInput } from "@/lib/grade";
 
 export type GradeStatus = "idle" | "loading" | "done" | "error";
@@ -9,8 +9,19 @@ export function useGrade() {
   const [status, setStatus] = useState<GradeStatus>("idle");
   const [grade, setGrade] = useState<GradeResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Re-grading the same input must not cost another API call.
+  const lastRef = useRef<{ key: string; grade: GradeResult } | null>(null);
+  const inFlight = useRef(false);
 
   const run = useCallback(async (body: GradeInput): Promise<GradeResult | null> => {
+    if (inFlight.current) return null;
+    const key = JSON.stringify(body);
+    if (lastRef.current?.key === key) {
+      setGrade(lastRef.current.grade);
+      setStatus("done");
+      return lastRef.current.grade;
+    }
+    inFlight.current = true;
     setStatus("loading");
     setError(null);
     try {
@@ -22,6 +33,7 @@ export function useGrade() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Grading failed");
+      lastRef.current = { key, grade: json.grade as GradeResult };
       setGrade(json.grade as GradeResult);
       setStatus("done");
       return json.grade as GradeResult;
@@ -29,6 +41,8 @@ export function useGrade() {
       setError((e as Error).message);
       setStatus("error");
       return null;
+    } finally {
+      inFlight.current = false;
     }
   }, []);
 

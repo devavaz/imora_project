@@ -19,13 +19,13 @@ async function getUser() {
   }
 }
 
-function moduleOf(d: Record<string, unknown>): string {
-  const m = (d.module ?? d.mode) as string | undefined;
-  return typeof m === "string" ? m : "";
-}
-
-// GET /api/progress/attempts?module=reading&page=1
-// Paginated history of a user's practice sessions for one skill, newest first.
+// GET /api/progress/attempts?module=reading&cursor=<completed_at>&dir=next|prev
+//
+// One indexed page (≤PAGE_SIZE reads) of a user's sessions for one skill tab,
+// newest first, via cursor pagination on the denormalised `tab` field. Tab
+// badge counts come from `count()` aggregation queries (≈1 read each) — neither
+// path scans the collection. `cursor` is the `completed_at` of the current
+// page's boundary row: the last row for `dir=next`, the first for `dir=prev`.
 export async function GET(req: Request) {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -35,50 +35,69 @@ export async function GET(req: Request) {
   const mod: Module = (MODULES as readonly string[]).includes(moduleParam)
     ? (moduleParam as Module)
     : "reading";
-  const page = Math.max(1, Number(url.searchParams.get("page")) || 1);
+  const cursor = url.searchParams.get("cursor");
+  const dir = url.searchParams.get("dir") === "prev" ? "prev" : "next";
 
   try {
-    const snap = await adminDb
-      .collection("practice_sessions")
+    const col = adminDb.collection("practice_sessions");
+    const base = col
       .where("user_id", "==", user.uid)
-      .orderBy("completed_at", "desc")
-      .limit(300)
-      .get();
+      .where("tab", "==", mod)
+      .orderBy("completed_at", "desc");
 
-    const all = snap.docs
-      .filter((doc) => moduleOf(doc.data()) === mod)
-      .map((doc) => {
-        const x = doc.data() as Record<string, unknown>;
-        const total = typeof x.total_questions === "number" ? x.total_questions : 0;
-        const correct = typeof x.correct_count === "number" ? x.correct_count : 0;
-        return {
-          id: doc.id,
-          module: mod,
-          label: typeof x.topic === "string" && x.topic ? x.topic : `${mod} practice`,
-          correct,
-          total,
-          pct: total > 0 ? Math.round((correct / total) * 100) : null,
-          band: typeof x.band_estimate === "number" ? x.band_estimate : null,
-          source: typeof x.source === "string" ? x.source : null,
-          activityType: typeof x.activity_type === "string" ? x.activity_type : null,
-          timeSpent: typeof x.time_spent_seconds === "number" ? x.time_spent_seconds : 0,
-          completedAt: typeof x.completed_at === "string" ? x.completed_at : null,
-        };
-      });
+    const pageQuery =
+      cursor && dir === "prev"
+        ? base.endBefore(cursor).limitToLast(PAGE_SIZE)
+        : cursor
+          ? base.startAfter(cursor).limit(PAGE_SIZE)
+          : base.limit(PAGE_SIZE);
 
-    const total = all.length;
-    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-    const safePage = Math.min(page, totalPages);
-    const attempts = all.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+    // Page rows + one count() per tab, all in parallel.
+    const [snap, ...countSnaps] = await Promise.all([
+      pageQuery.get(),
+      ...MODULES.map((t) =>
+        col.where("user_id", "==", user.uid).where("tab", "==", t).count().get(),
+      ),
+    ]);
 
-    // Per-skill counts for the tab badges.
     const counts: Record<string, number> = { reading: 0, listening: 0, writing: 0, speaking: 0 };
-    snap.docs.forEach((doc) => {
-      const m = moduleOf(doc.data());
-      if (m in counts) counts[m] += 1;
+    MODULES.forEach((t, i) => {
+      counts[t] = countSnaps[i].data().count;
     });
 
-    return NextResponse.json({ attempts, page: safePage, totalPages, total, counts });
+    const attempts = snap.docs.map((doc) => {
+      const x = doc.data() as Record<string, unknown>;
+      const total = typeof x.total_questions === "number" ? x.total_questions : 0;
+      const correct = typeof x.correct_count === "number" ? x.correct_count : 0;
+      return {
+        id: doc.id,
+        module: mod,
+        label: typeof x.topic === "string" && x.topic ? x.topic : `${mod} practice`,
+        correct,
+        total,
+        pct: total > 0 ? Math.round((correct / total) * 100) : null,
+        band: typeof x.band_estimate === "number" ? x.band_estimate : null,
+        source: typeof x.source === "string" ? x.source : null,
+        activityType: typeof x.activity_type === "string" ? x.activity_type : null,
+        isDrill: (x.module ?? x.mode) === "drill",
+        incomplete: x.incomplete === true,
+        timeSpent: typeof x.time_spent_seconds === "number" ? x.time_spent_seconds : 0,
+        completedAt: typeof x.completed_at === "string" ? x.completed_at : null,
+      };
+    });
+
+    const total = counts[mod];
+    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+    return NextResponse.json({
+      attempts,
+      counts,
+      total,
+      totalPages,
+      pageSize: PAGE_SIZE,
+      firstCursor: attempts[0]?.completedAt ?? null,
+      lastCursor: attempts[attempts.length - 1]?.completedAt ?? null,
+    });
   } catch (error) {
     return NextResponse.json({ error: (error as Error).message }, { status: 500 });
   }

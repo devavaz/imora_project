@@ -1,6 +1,8 @@
 // IELTS Writing/Speaking grading via the Gemini API.
 // Server-only — reads GEMINI_API_KEY. Returns a band + per-criterion feedback.
 
+import { clampBand } from "@/lib/ielts-bands";
+
 export interface CriterionScore {
   name: string;
   band: number;
@@ -24,12 +26,19 @@ export interface GradeInput {
   text: string;
 }
 
-const WRITING_CRITERIA = [
-  "Task Achievement",
-  "Coherence & Cohesion",
-  "Lexical Resource",
-  "Grammatical Range & Accuracy",
-];
+// Writing Task 1 is marked on "Task Achievement"; Task 2 on "Task Response".
+// The other three criteria are identical across both tasks.
+function writingCriteria(taskType?: string): string[] {
+  const firstCriterion = /task\s*2/i.test(taskType ?? "")
+    ? "Task Response"
+    : "Task Achievement";
+  return [
+    firstCriterion,
+    "Coherence & Cohesion",
+    "Lexical Resource",
+    "Grammatical Range & Accuracy",
+  ];
+}
 const SPEAKING_CRITERIA = [
   "Fluency & Coherence",
   "Lexical Resource",
@@ -37,17 +46,17 @@ const SPEAKING_CRITERIA = [
   "Pronunciation",
 ];
 
-function clampBand(n: number): number {
-  if (!Number.isFinite(n)) return 0;
-  return Math.max(0, Math.min(9, Math.round(n * 2) / 2));
-}
-
 export async function gradeWithGemini(input: GradeInput): Promise<GradeResult> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error("GEMINI_API_KEY not configured");
 
-  const model = process.env.GEMINI_MODEL || "gemini-2.0-flash";
-  const criteria = input.module === "writing" ? WRITING_CRITERIA : SPEAKING_CRITERIA;
+  // Grading is structured scoring, not open-ended generation — it works well on
+  // the cheapest flash tier. GEMINI_GRADE_MODEL lets grading run on a cheaper
+  // model than chat without touching other call sites.
+  const model =
+    process.env.GEMINI_GRADE_MODEL || process.env.GEMINI_MODEL || "gemini-2.0-flash";
+  const criteria =
+    input.module === "writing" ? writingCriteria(input.taskType) : SPEAKING_CRITERIA;
 
   const role =
     input.module === "writing"
@@ -80,7 +89,16 @@ Return ONLY valid JSON in exactly this shape (no markdown):
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [{ parts: [{ text: promptText }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.2,
+          // The report JSON is ~300 tokens; cap output so a malformed run can't
+          // bill thousands of tokens.
+          maxOutputTokens: 800,
+          // 2.5-class models bill "thinking" tokens by default — a band report
+          // doesn't need them. (Older models reject the field, so gate it.)
+          ...(model.includes("2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+        },
       }),
     },
   );

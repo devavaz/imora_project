@@ -1,10 +1,21 @@
 import { NextResponse } from "next/server";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { cookies } from "next/headers";
-import { FieldValue } from "firebase-admin/firestore";
 import { getCourse, getLesson, getAdjacentLessons } from "@/lib/courses";
 import { getCachedLeaderboard } from "@/lib/leaderboard-cache";
-import { getDailyChallenges, CHALLENGE_COLLECTION, CHALLENGE_FIELD } from "@/lib/challenges";
+import { buildDailyChallenges, sessionFulfils, type SessionLike } from "@/lib/challenges";
+import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
+import {
+  getDailyDrillTypeCounts,
+  getListeningDrillTypeCounts,
+} from "@/data/drills/queries";
+import {
+  AGGREGATES_COLLECTION,
+  RECENT_DOC,
+  RECENT_SESSIONS_LIMIT,
+  toFingerprint,
+  type SessionFingerprint,
+} from "@/lib/aggregates";
 
 export const dynamic = "force-dynamic";
 
@@ -31,22 +42,48 @@ export async function GET() {
 
     const profileRef = adminDb.collection("profiles").doc(uid);
     const activityRef = profileRef.collection("dailyActivity").doc(today);
-    const challengeRef = profileRef.collection(CHALLENGE_COLLECTION).doc(today);
+    const recentRef = profileRef.collection(AGGREGATES_COLLECTION).doc(RECENT_DOC);
 
-    // ── 3 parallel reads + leaderboard (cached) ───────────────────────────────
-    const [profileDoc, activityDoc, challengeDoc, courseSnapshot, leaderboard, sessionsSnap] =
-      await Promise.all([
-        profileRef.get(),
-        activityRef.get(),
-        challengeRef.get(),
-        adminDb.collection("users").doc(uid).collection("courses")
-          .orderBy("lastAccessedAt", "desc").limit(1).get(),
-        getCachedLeaderboard(uid),
-        adminDb.collection("practice_sessions")
-          .where("user_id", "==", uid)
-          .orderBy("completed_at", "desc")
-          .limit(50).get(),
-      ]);
+    // ── Parallel reads + leaderboard (cached) + drill pools (content) ──────────
+    // The recent-sessions cache (one doc) replaces a 50-row practice_sessions
+    // query on every load. Existing users with no cache yet are backfilled below.
+    const [
+      profileDoc,
+      activityDoc,
+      courseSnapshot,
+      leaderboard,
+      recentDoc,
+      dailyDrillCounts,
+      listeningDrillCounts,
+    ] = await Promise.all([
+      profileRef.get(),
+      activityRef.get(),
+      adminDb.collection("users").doc(uid).collection("courses")
+        .orderBy("lastAccessedAt", "desc").limit(1).get(),
+      getCachedLeaderboard(uid),
+      recentRef.get(),
+      getDailyDrillTypeCounts(),
+      getListeningDrillTypeCounts(),
+    ]);
+
+    // Materialised recent sessions (newest-first). On a cache miss — an existing
+    // user from before this cache, or one who hasn't practised since — fall back
+    // to the 50-row query once and backfill the cache for next time.
+    let sessionDatas: SessionFingerprint[] = recentDoc.exists
+      ? ((recentDoc.data()?.sessions as SessionFingerprint[]) ?? [])
+      : [];
+    if (!recentDoc.exists) {
+      const snap = await adminDb.collection("practice_sessions")
+        .where("user_id", "==", uid)
+        .orderBy("completed_at", "desc")
+        .limit(RECENT_SESSIONS_LIMIT)
+        .get();
+      sessionDatas = snap.docs.map((d) => toFingerprint(d.data()));
+      // Best-effort backfill — never block the response on it.
+      recentRef
+        .set({ sessions: sessionDatas, updatedAt: new Date().toISOString() })
+        .catch((e) => console.error("recent-sessions backfill failed:", e));
+    }
 
     // ── Profile ───────────────────────────────────────────────────────────────
     let profileData = profileDoc.exists ? profileDoc.data()! : null;
@@ -76,51 +113,21 @@ export async function GET() {
     const problemsSolved: number = activityData.problemsSolved || 0;
     const lessonsCompleted: number = activityData.lessonsCompleted || 0;
 
-    // ── Challenges ────────────────────────────────────────────────────────────
-    const completedIds: string[] = challengeDoc.exists
-      ? challengeDoc.data()?.[CHALLENGE_FIELD] || []
-      : [];
-
-    const todaysChallenges = getDailyChallenges(today);
-    const newlyCompletedIds: string[] = [];
-
-    // Only run transaction if user has done any activity today
-    if (problemsSolved > 0 || lessonsCompleted > 0) {
-      const toCheck = todaysChallenges.filter(c => !completedIds.includes(c.id));
-      const canGrant = toCheck.filter(c => {
-        const p = c.type === "solve" ? problemsSolved : lessonsCompleted;
-        return p >= c.goal;
-      });
-
-      if (canGrant.length > 0) {
-        await adminDb.runTransaction(async (tx) => {
-          const fresh = await tx.get(challengeRef);
-          const stored: string[] = fresh.exists ? fresh.data()?.[CHALLENGE_FIELD] || [] : [];
-          const stillNew = canGrant.filter(c => !stored.includes(c.id));
-          if (!stillNew.length) return;
-
-          const totalXp = stillNew.reduce((sum, c) => sum + c.xp, 0);
-          const newIds = stillNew.map(c => c.id);
-
-          tx.set(challengeRef, { [CHALLENGE_FIELD]: FieldValue.arrayUnion(...newIds) }, { merge: true });
-          tx.update(profileRef, { xp: FieldValue.increment(totalXp) });
-          newlyCompletedIds.push(...newIds);
-        });
-
-        newlyCompletedIds.forEach(id => {
-          if (!completedIds.includes(id)) completedIds.push(id);
-        });
-      }
-    }
-
-    const challenges = todaysChallenges.map(c => ({
-      ...c,
-      progress: c.type === "solve"
-        ? Math.min(problemsSolved, c.goal)
-        : Math.min(lessonsCompleted, c.goal),
-      done: completedIds.includes(c.id),
-      newlyCompleted: newlyCompletedIds.includes(c.id),
-    }));
+    // ── Daily Challenge (concrete actions, finished ones hidden) ──────────────
+    // Today's set is one Daily reading drill, one listening drill, and one
+    // Writing/Speaking test — drawn from whatever content actually exists, then
+    // filtered to drop anything the learner has already finished *today*. The
+    // finished check matches against today's practice_sessions further down, so
+    // build the set here and resolve `challenges` after the session scan.
+    const readingTypes = DRILL_TYPES.map((t) => t.type).filter(
+      (t) => (dailyDrillCounts[t] ?? 0) > 0,
+    );
+    const listeningTypes = LISTENING_DRILL_TYPES.map((t) => t.type).filter(
+      (t) => (listeningDrillCounts[t] ?? 0) > 0,
+    );
+    const todaysChallenges = buildDailyChallenges(today, { readingTypes, listeningTypes });
+    // Sessions completed today — used to hide finished challenge items.
+    const todaysSessions: SessionLike[] = [];
 
     // ── Active course ─────────────────────────────────────────────────────────
     let activeCourse = null;
@@ -173,8 +180,13 @@ export async function GET() {
     let dailySeconds = 0;
     const secondsByDay: Record<string, number> = {};
 
-    for (const doc of sessionsSnap.docs) {
-      const s = doc.data();
+    // Practice-accuracy accumulators for the "What to sharpen next" card.
+    // Objective question types come from drill sessions (activity_type = the
+    // QuestionType); band criteria come from graded Writing/Speaking sessions.
+    const qTypeAcc: Record<string, { correct: number; total: number; sessions: number }> = {};
+    const critAcc: Record<string, { bandSum: number; count: number }> = {};
+
+    for (const s of sessionDatas) {
       const mod: string | null = s.module ?? s.mode ?? null;
       if (
         mod &&
@@ -184,13 +196,45 @@ export async function GET() {
       ) {
         skillBands[mod] = s.band_estimate;
       }
+
+      // Drill sessions carry one question type each → real per-type accuracy.
+      if (
+        mod === "drill" &&
+        typeof s.activity_type === "string" &&
+        s.activity_type &&
+        typeof s.correct_count === "number" &&
+        typeof s.total_questions === "number" &&
+        s.total_questions > 0
+      ) {
+        const k = s.activity_type as string;
+        const cur = qTypeAcc[k] ?? { correct: 0, total: 0, sessions: 0 };
+        cur.correct += s.correct_count;
+        cur.total += s.total_questions;
+        cur.sessions += 1;
+        qTypeAcc[k] = cur;
+      }
+
+      // Graded Writing/Speaking sessions carry per-criterion bands → real averages.
+      if (Array.isArray(s.criteria)) {
+        for (const c of s.criteria as Array<{ name?: unknown; band?: unknown }>) {
+          if (typeof c?.name === "string" && typeof c?.band === "number") {
+            const cur = critAcc[c.name] ?? { bandSum: 0, count: 0 };
+            cur.bandSum += c.band;
+            cur.count += 1;
+            critAcc[c.name] = cur;
+          }
+        }
+      }
       const ts = typeof s.completed_at === "string" ? new Date(s.completed_at).getTime() : 0;
       const secs = typeof s.time_spent_seconds === "number" ? s.time_spent_seconds : 0;
       if (ts >= weekAgoMs) weeklyXp += typeof s.xp_earned === "number" ? s.xp_earned : 0;
       if (typeof s.completed_at === "string") {
         const day = s.completed_at.slice(0, 10);
         secondsByDay[day] = (secondsByDay[day] ?? 0) + secs;
-        if (day === today) dailySeconds += secs;
+        if (day === today) {
+          dailySeconds += secs;
+          todaysSessions.push(s as SessionLike);
+        }
       }
       if (recentSessions.length < 6) {
         recentSessions.push({
@@ -204,6 +248,25 @@ export async function GET() {
       }
     }
     const dailyMinutes = Math.round(dailySeconds / 60);
+
+    // Hide challenge items already finished today — a matching session exists.
+    const challenges = todaysChallenges.filter(
+      (item) => !todaysSessions.some((s) => sessionFulfils(item, s)),
+    );
+
+    // ── Practice accuracy payload (real, sample-sized) ─────────────────────────
+    const questionTypes = Object.entries(qTypeAcc).map(([type, v]) => ({
+      type,
+      accuracy: Math.round((v.correct / v.total) * 100),
+      attempts: v.total,
+      sessions: v.sessions,
+    }));
+    const criteria = Object.entries(critAcc).map(([name, v]) => ({
+      name,
+      band: Math.round((v.bandSum / v.count) * 10) / 10,
+      samples: v.count,
+    }));
+    const practiceAccuracy = { questionTypes, criteria };
 
     // Last 7 days of study minutes (oldest → today) for the home study graph.
     const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -227,6 +290,7 @@ export async function GET() {
       challenges,
       skillBands,
       recentSessions,
+      practiceAccuracy,
       weeklyXp,
       dailyMinutes,
       dailyStudy,

@@ -10,7 +10,7 @@ const faqs = [
       "Both! Our adaptive engine adjusts question difficulty based on your performance. Whether you're starting from scratch or aiming for Band 8+, the practice meets you at your level.",
   },
   {
-    question: "How does Imora know my level?",
+    question: "How does Get9 know my level?",
     answer:
       "When you start, you'll take a short diagnostic quiz. From there, our algorithm continuously tracks your accuracy and speed to calibrate difficulty in real time.",
   },
@@ -22,7 +22,7 @@ const faqs = [
   {
     question: "How is this different from Khan Academy or prep books?",
     answer:
-      "Unlike static resources, Imora adapts to you. It identifies your weak areas, serves targeted practice, and tracks progress with predicted band updates — all in one place.",
+      "Unlike static resources, Get9 adapts to you. It identifies your weak areas, serves targeted practice, and tracks progress with predicted band updates — all in one place.",
   },
   {
     question: "Can parents or tutors track progress?",
@@ -30,14 +30,14 @@ const faqs = [
       "Absolutely. Parents and tutors can view detailed dashboards showing band trends, time spent, and skill-level breakdowns to guide study sessions effectively.",
   },
   {
-    question: "Is Imora free?",
+    question: "Is Get9 free?",
     answer:
       "We offer a free tier with limited daily practice. For unlimited access, full-length practice tests, and detailed analytics, check out our premium plans.",
   },
   {
     question: "How can I contact the team?",
     answer:
-      "You can reach us anytime at support@imoraielts.uz or through the help center inside the app. We typically respond within 24 hours.",
+      "You can reach us anytime at support@get9.uz or through the help center inside the app. We typically respond within 24 hours.",
   },
 ];
 
@@ -69,7 +69,7 @@ export default function FAQ() {
             Frequently Asked Questions
           </h2>
           <p className="mx-auto mt-3 max-w-[480px] text-base leading-relaxed text-muted">
-            Everything you need to know about Imora.
+            Everything you need to know about Get9.
           </p>
         </div>
 

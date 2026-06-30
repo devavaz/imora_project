@@ -22,8 +22,8 @@ export default function LoginPage() {
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#2AABEE]/10">
             <PaperPlaneTilt size={26} weight="fill" className="text-[#2AABEE]" />
           </div>
-          <h1 className="mt-4 text-2xl font-bold text-foreground">Imora&apos;ga kirish</h1>
-          <p className="mt-1 text-sm text-muted">Log in to Imora with Telegram</p>
+          <h1 className="mt-4 text-2xl font-bold text-foreground">Get9&apos;ga kirish</h1>
+          <p className="mt-1 text-sm text-muted">Log in to Get9 with Telegram</p>
         </div>
 
         <TelegramCodeEntry onSuccess={() => router.replace("/home")} />

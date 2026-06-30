@@ -2,8 +2,9 @@ import { redirect } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { adminDb } from "@/lib/firebase/admin";
 import { getUser } from "@/lib/auth-server";
-import { isOwner, OWNER_EMAIL } from "@/lib/admin";
+import { isAdminUser, OWNER_EMAIL } from "@/lib/admin";
 import CambridgeImagesManager from "./CambridgeImagesManager";
+import ListeningPromptCard from "./ListeningPromptCard";
 import { getSections } from "@/data/courses/ielts-curriculum.server";
 import {
   ShieldCheck,
@@ -39,7 +40,7 @@ function timeAgo(iso?: string): string {
 
 export default async function AdminPage() {
   const user = await getUser();
-  if (!isOwner(user?.email)) redirect("/home");
+  if (!isAdminUser(user)) redirect("/home");
 
   const [profilesC, sessionsC, feedbackC, feedbackSnap] = await Promise.all([
     adminDb.collection("profiles").count().get(),
@@ -126,6 +127,9 @@ export default async function AdminPage() {
             </div>
           )}
         </div>
+
+        {/* Listening drill generator — copy-paste prompts for the CLI */}
+        <ListeningPromptCard />
 
         {/* Cambridge test images */}
         <CambridgeImagesManager />

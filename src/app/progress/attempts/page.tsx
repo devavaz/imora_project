@@ -15,8 +15,11 @@ import {
   ChartBar,
   CheckCircle,
   Clock,
+  Target,
+  ArrowClockwise,
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
+import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 
 type ModuleKey = "reading" | "listening" | "writing" | "speaking";
 
@@ -37,40 +40,20 @@ interface Attempt {
   band: number | null;
   source: string | null;
   activityType: string | null;
+  isDrill: boolean;
+  incomplete: boolean;
   timeSpent: number;
   completedAt: string | null;
 }
 interface AttemptsResponse {
   attempts: Attempt[];
-  page: number;
-  totalPages: number;
-  total: number;
   counts: Record<string, number>;
+  total: number;
+  totalPages: number;
+  pageSize: number;
+  firstCursor: string | null;
+  lastCursor: string | null;
 }
-
-const H = 3600000;
-const MOCK: Record<ModuleKey, Attempt[]> = {
-  reading: [
-    { id: "rd114876", module: "reading", label: "Day 1: Reef Fish Study", correct: 9, total: 13, pct: 69, band: null, source: "cambridge-18/test-1", activityType: "passage-1", timeSpent: 1180, completedAt: new Date(Date.now() - 4 * H).toISOString() },
-    { id: "rd109233", module: "reading", label: "The History of Tea", correct: 11, total: 13, pct: 85, band: null, source: "cambridge-18/test-2", activityType: "passage-2", timeSpent: 1240, completedAt: new Date(Date.now() - 27 * H).toISOString() },
-    { id: "rd098771", module: "reading", label: "Reading test", correct: 30, total: 40, pct: 75, band: 7.0, source: "cambridge-19/test-1", activityType: "full", timeSpent: 3540, completedAt: new Date(Date.now() - 50 * H).toISOString() },
-    { id: "rd087120", module: "reading", label: "Urban Farming", correct: 6, total: 13, pct: 46, band: null, source: "cambridge-19/test-2", activityType: "passage-3", timeSpent: 990, completedAt: new Date(Date.now() - 73 * H).toISOString() },
-  ],
-  listening: [
-    { id: "ls221045", module: "listening", label: "Section 1: Rental Inquiry", correct: 8, total: 10, pct: 80, band: null, source: "cambridge-18/test-1", activityType: "section-1", timeSpent: 540, completedAt: new Date(Date.now() - 6 * H).toISOString() },
-    { id: "ls214888", module: "listening", label: "Listening test", correct: 32, total: 40, pct: 80, band: 7.5, source: "cambridge-18/test-3", activityType: "full", timeSpent: 1980, completedAt: new Date(Date.now() - 30 * H).toISOString() },
-    { id: "ls203117", module: "listening", label: "Section 3: Research Tutorial", correct: 5, total: 10, pct: 50, band: null, source: "cambridge-19/test-1", activityType: "section-3", timeSpent: 610, completedAt: new Date(Date.now() - 54 * H).toISOString() },
-  ],
-  writing: [
-    { id: "wr330912", module: "writing", label: "Writing · Task 1", correct: 0, total: 0, pct: null, band: 6.5, source: "cambridge-18/test-1", activityType: "academic-task-1", timeSpent: 1200, completedAt: new Date(Date.now() - 9 * H).toISOString() },
-    { id: "wr325604", module: "writing", label: "Writing · Task 2", correct: 0, total: 0, pct: null, band: 7.0, source: "cambridge-18/test-2", activityType: "academic-task-2", timeSpent: 2400, completedAt: new Date(Date.now() - 52 * H).toISOString() },
-  ],
-  speaking: [
-    { id: "sp440233", module: "speaking", label: "Speaking · Part 2", correct: 0, total: 0, pct: null, band: 7.0, source: null, activityType: "part-2", timeSpent: 180, completedAt: new Date(Date.now() - 12 * H).toISOString() },
-    { id: "sp431900", module: "speaking", label: "Speaking · Part 2", correct: 0, total: 0, pct: null, band: 6.5, source: null, activityType: "part-2", timeSpent: 165, completedAt: new Date(Date.now() - 78 * H).toISOString() },
-  ],
-};
-const MOCK_COUNTS = { reading: MOCK.reading.length, listening: MOCK.listening.length, writing: MOCK.writing.length, speaking: MOCK.speaking.length };
 
 function pctTone(pct: number | null): string {
   if (pct == null) return "bg-secondary text-muted-foreground";
@@ -88,6 +71,12 @@ function partLabel(activityType: string | null): string | null {
 }
 
 function reviewHref(a: Attempt): string {
+  if (a.isDrill) {
+    const defs = a.module === "listening" ? LISTENING_DRILL_TYPES : DRILL_TYPES;
+    const slug = defs.find((d) => d.type === a.activityType)?.slug ?? a.activityType;
+    if (!slug) return "/drills";
+    return a.module === "listening" ? `/drills/${slug}?skill=listening` : `/drills/${slug}`;
+  }
   if (a.module === "speaking") return "/tests/speaking";
   const m = a.source?.match(/^([\w-]+)\/test-(\d+)$/);
   if (!m) return "/tests";
@@ -111,15 +100,29 @@ function fmtTime(seconds: number): string {
   return `${m} min`;
 }
 
+const MODULE_BTN: Record<ModuleKey, string> = {
+  reading: "bg-blue-500/10 text-blue-600 border border-blue-500/20 hover:bg-blue-500/15 dark:text-blue-400 dark:border-blue-500/30",
+  listening: "bg-violet-500/10 text-violet-600 border border-violet-500/20 hover:bg-violet-500/15 dark:text-violet-400 dark:border-violet-500/30",
+  writing: "bg-coral/10 text-coral border border-coral/20 hover:bg-coral/15 dark:border-coral/30",
+  speaking: "bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 hover:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/30",
+};
+
+// Cursor pagination state: the boundary `completed_at` to seek from, the
+// direction, and a local page index purely for the "Page X of Y" display.
+type Nav = { cursor: string | null; dir: "next" | "prev"; pageIndex: number };
+const FIRST_PAGE: Nav = { cursor: null, dir: "next", pageIndex: 0 };
+
 export default function AttemptsPage() {
   const { user, sessionSyncing } = useAuth();
   const [tab, setTab] = useState<ModuleKey>("reading");
-  const [page, setPage] = useState(1);
+  const [nav, setNav] = useState<Nav>(FIRST_PAGE);
 
-  const { data } = useQuery({
-    queryKey: ["progressAttempts", user?.uid ?? null, tab, page],
+  const { data, isFetching } = useQuery({
+    queryKey: ["progressAttempts", user?.uid ?? null, tab, nav.cursor, nav.dir],
     queryFn: async () => {
-      const res = await fetch(`/api/progress/attempts?module=${tab}&page=${page}`);
+      const params = new URLSearchParams({ module: tab, dir: nav.dir });
+      if (nav.cursor) params.set("cursor", nav.cursor);
+      const res = await fetch(`/api/progress/attempts?${params.toString()}`);
       if (!res.ok) return null;
       return (await res.json()) as AttemptsResponse;
     },
@@ -131,18 +134,30 @@ export default function AttemptsPage() {
   const active = TABS.find((t) => t.key === tab)!;
   const ActiveIcon = active.icon;
 
-  // Fall back to sample data when the user has no recorded attempts yet, so the
-  // page always previews with realistic content.
-  const useMock = !data || data.total === 0;
-  const counts = useMock ? MOCK_COUNTS : data.counts;
-  const attempts = useMock ? MOCK[tab] : data.attempts;
-  const totalPages = useMock ? 1 : data.totalPages;
-  const total = useMock ? MOCK[tab].length : data.total;
-  const currentPage = useMock ? 1 : data.page;
+  const counts = data?.counts ?? {};
+  const attempts = data?.attempts ?? [];
+  const totalPages = data?.totalPages ?? 1;
+  const total = data?.total ?? 0;
+  const currentPage = nav.pageIndex + 1;
 
   function switchTab(key: ModuleKey) {
     setTab(key);
-    setPage(1);
+    setNav(FIRST_PAGE);
+  }
+
+  function goNext() {
+    if (!data?.lastCursor || isFetching || currentPage >= totalPages) return;
+    setNav({ cursor: data.lastCursor, dir: "next", pageIndex: nav.pageIndex + 1 });
+  }
+
+  function goPrev() {
+    if (nav.pageIndex === 0 || isFetching) return;
+    // Going back to the very first page is a clean unanchored query.
+    if (nav.pageIndex === 1 || !data?.firstCursor) {
+      setNav(FIRST_PAGE);
+      return;
+    }
+    setNav({ cursor: data.firstCursor, dir: "prev", pageIndex: nav.pageIndex - 1 });
   }
 
   return (
@@ -206,15 +221,15 @@ export default function AttemptsPage() {
               <span className="font-semibold text-foreground">{totalPages}</span>
             </span>
             <button
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={currentPage <= 1}
+              onClick={goPrev}
+              disabled={currentPage <= 1 || isFetching}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-secondary disabled:opacity-40 disabled:hover:bg-card"
             >
               <CaretLeft size={15} weight="bold" />
             </button>
             <button
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={currentPage >= totalPages}
+              onClick={goNext}
+              disabled={currentPage >= totalPages || isFetching}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-secondary disabled:opacity-40 disabled:hover:bg-card"
             >
               <CaretRight size={15} weight="bold" />
@@ -245,6 +260,17 @@ export default function AttemptsPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-sm font-bold text-foreground">{a.label}</h3>
+                        {a.isDrill ? (
+                          <span className="flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-600">
+                            <Target size={11} weight="fill" />
+                            Drill
+                          </span>
+                        ) : null}
+                        {a.incomplete ? (
+                          <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                            Incomplete
+                          </span>
+                        ) : null}
                         {part ? (
                           <span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
                             {part}
@@ -280,10 +306,10 @@ export default function AttemptsPage() {
                     </div>
                     <Link
                       href={reviewHref(a)}
-                      className="flex shrink-0 items-center gap-1.5 rounded-lg bg-foreground px-3.5 py-2 text-xs font-semibold text-background transition-opacity hover:opacity-90"
+                      className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-all active:scale-[0.98] ${MODULE_BTN[a.module]}`}
                     >
-                      <ChartBar size={15} weight="bold" />
-                      Review attempt
+                      {a.isDrill ? <ArrowClockwise size={15} weight="bold" /> : <ChartBar size={15} weight="bold" />}
+                      {a.isDrill ? "Practise again" : "Review attempt"}
                     </Link>
                   </div>
                 </div>

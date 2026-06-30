@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// ── Imora SAT Prep — Firestore security rules ──
+// ── Get9 SAT Prep — Firestore security rules ──
 //
 // Public reference data (questions, passages, decks, tests, stats):
 //   - Read: anyone
@@ -83,7 +83,7 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Telegram 6-digit login codes. Minted by the bot (imora-admin, Admin SDK),
+    // Telegram 6-digit login codes. Minted by the bot (get9-admin, Admin SDK),
     // read + burned by /api/auth/telegram/code (Admin SDK). No client touches
     // these — a code in the clear would otherwise be a login bypass.
     match /loginCodes/{code} {

@@ -1,9 +1,14 @@
-// Tiny in-process TTL cache for DB-backed content reads.
+// In-process TTL cache for DB-backed content reads.
 //
-// Content (Cambridge tests, drills, curriculum, lessons) lives in Firestore and
-// changes only when the seed script runs, so caching each read for a few minutes
-// avoids a Firestore round-trip on every request while still picking up new
-// content shortly after a re-seed. Cache is per server process (best-effort).
+// Content (Cambridge tests, drills, curriculum, lessons, leaderboard) lives in
+// Firestore and changes only when the seed/admin tooling runs, so caching each
+// read for a few minutes avoids a Firestore round-trip on every request while
+// still picking up new content shortly after a re-seed.
+//
+// NOTE: this cache is per server process (resets on cold start, not shared
+// across serverless instances). A cross-instance upgrade should use Next 16's
+// `"use cache"` + cacheLife/cacheTag model rather than the now-superseded
+// unstable_cache/revalidateTag APIs — done deliberately, not retrofitted here.
 const store = new Map<string, { at: number; value: unknown }>();
 
 const DEFAULT_TTL_MS = 5 * 60 * 1000;

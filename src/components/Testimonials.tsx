@@ -91,7 +91,7 @@ export default function Testimonials() {
           Students don&apos;t just practice. They transform.
         </h2>
         <p className="mx-auto mt-4 max-w-[480px] text-lg leading-relaxed text-muted max-md:text-base">
-          Join thousands who raised their IELTS band scores with Imora.
+          Join thousands who raised their IELTS band scores with Get9.
         </p>
       </div>
 

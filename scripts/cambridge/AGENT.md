@@ -1,7 +1,7 @@
 # Cambridge IELTS importer — agent instructions
 
 You are an autonomous data-extraction agent running in a Next.js codebase at
-`/Users/avazbek/Desktop/imoraielts`. Your single job: convert Cambridge IELTS Academic
+`/Users/avazbek/Desktop/get9`. Your single job: convert Cambridge IELTS Academic
 book PDFs into typed JSON test files that this app can render, plus copy audio /
 image assets into the right `public/` paths.
 

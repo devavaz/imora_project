@@ -90,18 +90,34 @@ export async function PATCH(request: Request) {
       "displayName",
       "satTestDate",
       "targetBand",
+      "currentBand",
+      "focusSkills",
       "notes",
       "todos",
       "weeklyXpGoal",
-      "dailyMinGoal"
+      "dailyMinGoal",
+      "emailNewsletter",
+      "onboarded"
     ];
-    
-    const updates: Record<string, any> = {};
+
+    const updates: Record<string, unknown> = {};
 
     for (const key of allowedKeys) {
       if (body[key] !== undefined) {
         updates[key] = body[key];
       }
+    }
+
+    // Normalise the onboarding extras so a malformed client can't write junk.
+    if (updates.focusSkills !== undefined) {
+      const VALID_SKILLS = ["reading", "listening", "writing", "speaking"];
+      updates.focusSkills = Array.isArray(updates.focusSkills)
+        ? [...new Set(updates.focusSkills)].filter((s) => VALID_SKILLS.includes(s as string)).slice(0, 4)
+        : [];
+    }
+    if (updates.currentBand !== undefined) {
+      const n = Number(updates.currentBand);
+      if (!Number.isFinite(n) || n < 0 || n > 9) delete updates.currentBand;
     }
 
     if (Object.keys(updates).length > 0) {

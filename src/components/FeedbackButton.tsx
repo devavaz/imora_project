@@ -11,8 +11,10 @@ import {
   Heart,
   DotsThree,
   PaperPlaneTilt,
+  TelegramLogo,
 } from "@phosphor-icons/react";
 import { FLAGS } from "@/lib/flags";
+import { TELEGRAM_BOT_URL, TELEGRAM_BOT_USERNAME } from "@/lib/telegram";
 
 type Category = "bug" | "idea" | "praise" | "other";
 
@@ -30,7 +32,6 @@ const HIDDEN_ROUTES = [
   "/tests/writing",
   "/tests/speaking",
   "/drills/",
-  "/tg",
 ];
 
 export default function FeedbackButton() {
@@ -97,7 +98,7 @@ export default function FeedbackButton() {
 
       {/* Dialog */}
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+        <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center">
           <div
             className="absolute inset-0 bg-foreground/40 backdrop-blur-[2px]"
             onClick={() => setOpen(false)}
@@ -183,6 +184,20 @@ export default function FeedbackButton() {
                     </>
                   )}
                 </button>
+
+                {/* Telegram channel — same bot used for login */}
+                <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
+                  <span className="text-[11px] text-muted">Prefer Telegram?</span>
+                  <a
+                    href={TELEGRAM_BOT_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[#2AABEE]/10 px-3 py-1.5 text-[12px] font-bold text-[#1c9ce0] transition-colors hover:bg-[#2AABEE]/20"
+                  >
+                    <TelegramLogo size={14} weight="fill" />
+                    @{TELEGRAM_BOT_USERNAME}
+                  </a>
+                </div>
               </div>
             </div>
           </div>

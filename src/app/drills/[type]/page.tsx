@@ -5,8 +5,10 @@ import { ArrowLeft, Target } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import {
   DRILL_TYPES,
+  LISTENING_DRILL_TYPES,
   getDailyDrillsByType,
   getDrillsByType,
+  getListeningDrillsByType,
 } from "@/data/drills/queries";
 import { isDrillDifficulty } from "@/data/drills/types";
 
@@ -14,7 +16,7 @@ import { DrillRunner } from "./drill-runner";
 
 interface DrillTypePageProps {
   params: Promise<{ type: string }>;
-  searchParams: Promise<{ source?: string; level?: string }>;
+  searchParams: Promise<{ source?: string; level?: string; skill?: string }>;
 }
 
 export default async function DrillTypePage({
@@ -22,22 +24,26 @@ export default async function DrillTypePage({
   searchParams,
 }: DrillTypePageProps) {
   // Next 16: params and searchParams are Promises.
-  const [{ type: slug }, { source, level }] = await Promise.all([
+  const [{ type: slug }, { source, level, skill }] = await Promise.all([
     params,
     searchParams,
   ]);
 
-  const matched = DRILL_TYPES.find((t) => t.slug === slug);
+  const isListening = skill === "listening";
+  const registry = isListening ? LISTENING_DRILL_TYPES : DRILL_TYPES;
+  const matched = registry.find((t) => t.slug === slug);
   if (!matched) {
     redirect("/drills");
   }
 
-  const isDaily = source === "daily";
+  const isDaily = !isListening && source === "daily";
   // Default is all levels (a graded easy → medium → hard run). Only narrow to a
   // single level when one is explicitly requested.
   const activeLevel = isDrillDifficulty(level) ? level : undefined;
 
-  const drills = isDaily
+  const drills = isListening
+    ? await getListeningDrillsByType(matched.type, 6)
+    : isDaily
     ? await getDailyDrillsByType(matched.type, {
         limit: 6,
         difficulty: activeLevel,

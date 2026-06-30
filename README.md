@@ -1,6 +1,6 @@
-# Imora IELTS
+# Get9 IELTS
 
-Imora IELTS is an interactive IELTS-prep web app that builds confidence and band scores through adaptive practice across all four skills — Listening, Reading, Writing, and Speaking (Academic IELTS).
+Get9 IELTS is an interactive IELTS-prep web app that builds confidence and band scores through adaptive practice across all four skills — Listening, Reading, Writing, and Speaking (Academic IELTS).
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 

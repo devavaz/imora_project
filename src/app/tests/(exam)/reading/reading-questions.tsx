@@ -59,7 +59,7 @@ interface QuestionRendererProps {
   onToggleMark: (qNum: number) => void;
   activeQuestion: number;
   setActiveQuestion: (qNum: number) => void;
-  registerQuestionRef: (qNum: number, el: HTMLDivElement | null) => void;
+  registerQuestionRef: (qNum: number, el: HTMLElement | null) => void;
   submitted: boolean;
   correctAnswers: Record<number, AnswerValue>;
   /** Optional: URL to the map image used by `map_labeling` groups (listening). */
@@ -258,18 +258,22 @@ function QuestionShell({
   userAnswer,
   children,
   wrong,
+  hideNumber,
 }: {
   qNum: number;
   active: boolean;
   marked: boolean;
   onToggleMark: (qNum: number) => void;
   setActiveQuestion: (qNum: number) => void;
-  registerQuestionRef: (qNum: number, el: HTMLDivElement | null) => void;
+  registerQuestionRef: (qNum: number, el: HTMLElement | null) => void;
   submitted: boolean;
   correctAnswers: Record<number, AnswerValue>;
   userAnswer: AnswerValue | undefined;
   children: React.ReactNode;
   wrong?: boolean;
+  /** Suppress the left number badge for gap-fill types where the question
+   *  number is already shown inside the answer box (renders a bullet instead). */
+  hideNumber?: boolean;
 }) {
   const tintCls = wrong
     ? "bg-rose-50/50"
@@ -287,10 +291,18 @@ function QuestionShell({
       }}
       className={`flex gap-3 px-2 py-2 -mx-2 rounded-md transition-colors ${tintCls}`}
     >
-      {/* Boxed red number badge (one of the only two reds on screen) */}
-      <span className="shrink-0 inline-flex items-center justify-center w-6 h-6 mt-0.5 border border-rose-500 text-slate-900 font-mono text-xs leading-none">
-        {qNum}
-      </span>
+      {hideNumber ? (
+        // The box already shows the number; render a list bullet instead.
+        <span
+          className="shrink-0 mt-[0.6rem] w-1.5 h-1.5 rounded-full bg-slate-400"
+          aria-hidden
+        />
+      ) : (
+        /* Boxed red number badge (one of the only two reds on screen) */
+        <span className="shrink-0 inline-flex items-center justify-center w-6 h-6 mt-0.5 border border-rose-500 text-slate-900 font-mono text-xs leading-none">
+          {qNum}
+        </span>
+      )}
       <div className="flex-1 min-w-0">
         {/* Statement / question body and options */}
         <div className="flex items-start gap-2">
@@ -314,22 +326,44 @@ function TextInput({
   onAnswer,
   placeholder,
   disabled,
+  review,
 }: {
   qNum: number;
   value: string;
   onAnswer: (qNum: number, value: AnswerValue) => void;
   placeholder?: string;
   disabled?: boolean;
+  // When provided (after submit) the box is colour-coded and, if the response
+  // was wrong, the correct answer is revealed inline next to it.
+  review?: { correct: AnswerValue | undefined };
 }) {
+  const ok = review ? isAnswerCorrect(value, review.correct) : false;
+  const stateCls = review
+    ? ok
+      ? "border-emerald-500 bg-emerald-50 text-emerald-900"
+      : "border-rose-500 bg-rose-50 text-rose-900"
+    : "border-slate-300 bg-white text-slate-900 focus:border-slate-600 focus:ring-2 focus:ring-slate-200";
   return (
-    <input
-      type="text"
-      value={value}
-      onChange={(e) => onAnswer(qNum, e.target.value)}
-      placeholder={placeholder ?? "Type your answer"}
-      disabled={disabled}
-      className="border-b border-border focus:border-slate-700 bg-transparent outline-none px-1 py-0.5 text-sm font-medium text-foreground min-w-[80px] inline-block"
-    />
+    <span className="inline-flex items-baseline gap-1 align-middle">
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onAnswer(qNum, e.target.value)}
+        // The box shows the question number until the candidate types, mirroring
+        // the real computer-delivered exam (no "type your answer" hint). The word
+        // limit stays available on hover / to assistive tech via title + aria.
+        placeholder={String(qNum)}
+        title={placeholder}
+        aria-label={`Question ${qNum}${placeholder ? ` — ${placeholder}` : ""}`}
+        disabled={disabled}
+        className={`inline-block min-w-[100px] max-w-full rounded-md border px-3 py-1 text-center align-middle text-sm font-semibold outline-none transition-colors placeholder:font-bold placeholder:text-slate-500 disabled:opacity-100 ${stateCls}`}
+      />
+      {review && !ok && (
+        <span className="text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
+          {Array.isArray(review.correct) ? review.correct.join(" / ") : (review.correct ?? "—")}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -340,6 +374,11 @@ function renderContextWithBlanks(
   onAnswer: (qNum: number, value: AnswerValue) => void,
   submitted: boolean,
   counterRef?: { value: number },
+  opts?: {
+    correctAnswers?: Record<number, AnswerValue>;
+    registerQuestionRef?: (qNum: number, el: HTMLElement | null) => void;
+    setActiveQuestion?: (qNum: number) => void;
+  },
 ) {
   // Replace each "N_____" placeholder with an inline input. The context uses
   // patterns like "1_____" or just "_____" (in order). Every node returned is
@@ -350,7 +389,13 @@ function renderContextWithBlanks(
   // multiple invocations (e.g. one per table cell). Without it, anonymous
   // `_____` placeholders in adjacent cells would all bind to range[0]. Current
   // extracted data always uses explicit "N_____" so this is defensive.
-  const placeholderRe = /(\d+)?_{3,}/g;
+  // A leading question number may be glued ("1_____") or spaced ("1 _____")
+  // before the blank. Capture it (and swallow the gap) so it isn't left in the
+  // text as a duplicate of the number badge we render next to the input.
+  // The question number may sit before the gap ("1_____") or after it in
+  // parentheses ("_____ (1)"); capture either and swallow it so it isn't left
+  // in the text as a duplicate of the number now shown inside the input box.
+  const placeholderRe = /(?:(\d+)\s*)?_{3,}(?:\s*\((\d+)\))?/g;
   const nodes: React.ReactNode[] = [];
   let lastIndex = 0;
   const ownCounter = counterRef ?? { value: range[0] };
@@ -367,15 +412,32 @@ function renderContextWithBlanks(
     if (match.index > lastIndex) {
       push(context.slice(lastIndex, match.index));
     }
-    const explicit = match[1] ? Number(match[1]) : null;
+    const explicit = match[1]
+      ? Number(match[1])
+      : match[2]
+        ? Number(match[2])
+        : null;
     const qNum = explicit ?? ownCounter.value;
     if (qNum >= range[0] && qNum <= range[1]) {
       const v = answers[qNum];
       const strVal = typeof v === "string" ? v : "";
       push(
-        <span className="inline-flex items-center gap-1 mx-0.5">
-          <span className="font-mono text-[10px] text-slate-700 font-bold">{qNum}</span>
-          <TextInput qNum={qNum} value={strVal} onAnswer={onAnswer} disabled={submitted} />
+        <span
+          ref={
+            opts?.registerQuestionRef
+              ? (el) => opts.registerQuestionRef!(qNum, el)
+              : undefined
+          }
+          onClick={() => opts?.setActiveQuestion?.(qNum)}
+          className="inline-block align-middle mx-0.5"
+        >
+          <TextInput
+            qNum={qNum}
+            value={strVal}
+            onAnswer={onAnswer}
+            disabled={submitted}
+            review={submitted ? { correct: opts?.correctAnswers?.[qNum] } : undefined}
+          />
         </span>,
       );
       if (explicit === null) ownCounter.value += 1;
@@ -390,19 +452,57 @@ function renderContextWithBlanks(
   return nodes;
 }
 
+/**
+ * Render a completion item's prompt with its gap as an inline boxed input. When
+ * the prompt contains a "_____" marker the box replaces it in place (mid- or
+ * end-of-sentence, like the real exam); otherwise the box is appended after the
+ * prompt text. Either way the box shows the question number until answered.
+ */
+function renderItemPrompt(
+  prompt: string,
+  qNum: number,
+  answers: Record<number, AnswerValue>,
+  onAnswer: (qNum: number, value: AnswerValue) => void,
+  submitted: boolean,
+) {
+  if (/_{3,}/.test(prompt)) {
+    return renderContextWithBlanks(prompt, [qNum, qNum], answers, onAnswer, submitted);
+  }
+  const v = answers[qNum];
+  const strVal = typeof v === "string" ? v : "";
+  return (
+    <>
+      {prompt}{" "}
+      <span className="inline-block align-middle">
+        <TextInput qNum={qNum} value={strVal} onAnswer={onAnswer} disabled={submitted} />
+      </span>
+    </>
+  );
+}
+
 function ContextBlock({
   group,
   answers,
   onAnswer,
   submitted,
+  correctAnswers,
+  registerQuestionRef,
+  setActiveQuestion,
 }: {
   group: QuestionGroup;
   answers: Record<number, AnswerValue>;
   onAnswer: (qNum: number, value: AnswerValue) => void;
   submitted: boolean;
+  correctAnswers: Record<number, AnswerValue>;
+  registerQuestionRef: (qNum: number, el: HTMLElement | null) => void;
+  setActiveQuestion: (qNum: number) => void;
 }) {
   if (!group.context) return null;
   const ctx = group.context;
+  // Threaded into every inline blank so the gaps support post-submit review,
+  // focus tracking, and footer-navigator scroll — the notes ARE the answer
+  // surface for these types (no duplicate items list below).
+  const blankOpts = { correctAnswers, registerQuestionRef, setActiveQuestion };
   const looksLikeTable = ctx.includes("|") && ctx.includes("\n");
 
   // ─── Flow chart: bracketed-node syntax, one `[...]` per line ─────────
@@ -435,6 +535,7 @@ function ContextBlock({
                     onAnswer,
                     submitted,
                     sharedCounter,
+                    blankOpts,
                   )}
                 </span>
               </div>
@@ -488,6 +589,7 @@ function ContextBlock({
         onAnswer,
         submitted,
         sharedCounter,
+        blankOpts,
       );
     return (
       <div className="rounded-xl border border-border bg-secondary/20 p-4 space-y-3">
@@ -530,10 +632,30 @@ function ContextBlock({
     );
   }
 
-  // Plain prose with inline blanks
+  // Plain prose with inline blanks — rendered line by line so rows containing
+  // an input box get real vertical breathing room (a single pre-line blob crams
+  // box-bearing lines together). A shared counter keeps positional blanks
+  // numbered in document order across lines; blank lines become section gaps.
+  const proseCounter = { value: group.range[0] };
   return (
-    <div className="rounded-xl border border-border bg-secondary/20 p-4 text-sm leading-[1.9] text-foreground whitespace-pre-line">
-      {renderContextWithBlanks(ctx, group.range, answers, onAnswer, submitted)}
+    <div className="rounded-xl border border-border bg-secondary/20 p-4 text-sm text-foreground">
+      {ctx.split("\n").map((line, i) =>
+        line.trim().length === 0 ? (
+          <div key={i} className="h-2.5" aria-hidden />
+        ) : (
+          <div key={i} className="leading-relaxed py-1.5">
+            {renderContextWithBlanks(
+              line,
+              group.range,
+              answers,
+              onAnswer,
+              submitted,
+              proseCounter,
+              blankOpts,
+            )}
+          </div>
+        ),
+      )}
     </div>
   );
 }
@@ -653,6 +775,12 @@ export function QuestionRenderer({
     wrong: submitted && !isAnswerCorrect(answers[qNum], correctAnswers[qNum]),
   });
 
+  const cleanStr = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const hasWordLimitInInstructions =
+    group.wordLimit &&
+    group.instructions &&
+    cleanStr(group.instructions).includes(cleanStr(group.wordLimit));
+
   const Heading = (
     <div className="space-y-2">
       <h4 className="text-base font-semibold text-slate-900">
@@ -661,7 +789,7 @@ export function QuestionRenderer({
       <p className="text-sm leading-relaxed text-slate-700 whitespace-pre-line">
         {renderInstructions(group.instructions)}
       </p>
-      {group.wordLimit && (
+      {group.wordLimit && !hasWordLimitInInstructions && (
         <p className="text-sm font-semibold uppercase tracking-wide text-slate-900">
           {group.wordLimit}
         </p>
@@ -676,41 +804,101 @@ export function QuestionRenderer({
         group.type === "true_false_not_given"
           ? (["TRUE", "FALSE", "NOT GIVEN"] as const)
           : (["YES", "NO", "NOT GIVEN"] as const);
+      // Short column headers: T/F/NG or Y/N/NG
+      const shortLabels =
+        group.type === "true_false_not_given"
+          ? (["T", "F", "NG"] as const)
+          : (["Y", "N", "NG"] as const);
       return (
         <div className="space-y-4">
           {Heading}
-          <div className="space-y-3">
-            {group.items.map((item) => {
-              const val = getAnswerString(answers, item.number);
-              return (
-                <QuestionShell {...shellProps(item.number)} key={item.number}>
-                  <p className="text-sm text-slate-900 leading-snug mb-2">
-                    {item.prompt}
-                  </p>
-                  <div className="space-y-1">
-                    {options.map((opt) => {
-                      const selected = val === opt;
-                      return (
-                        <label
-                          key={opt}
-                          className="flex items-center gap-2 text-sm text-slate-800 cursor-pointer select-none py-0.5"
-                        >
-                          <input
-                            type="radio"
-                            name={`q-${item.number}`}
-                            checked={selected}
-                            onChange={() => onAnswer(item.number, opt)}
-                            disabled={submitted}
-                            className="w-3.5 h-3.5 accent-slate-700"
+          {/* IELTS paper-style table: items × T/F/NG radio columns */}
+          <div className="rounded-xl border border-border overflow-hidden">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b-2 border-slate-900">
+                  <th className="text-left px-4 py-3 font-semibold text-slate-900">
+                    Items
+                  </th>
+                  {options.map((opt, i) => (
+                    <th
+                      key={opt}
+                      className="px-2 py-3 text-center font-semibold text-slate-900 border-l border-slate-300 w-14"
+                      title={opt}
+                    >
+                      <span className="hidden sm:inline">{opt}</span>
+                      <span className="sm:hidden">{shortLabels[i]}</span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {group.items.map((item) => {
+                  const val = getAnswerString(answers, item.number);
+                  const isWrong = submitted && !isAnswerCorrect(answers[item.number], correctAnswers[item.number]);
+                  const isCorrect = submitted && isAnswerCorrect(answers[item.number], correctAnswers[item.number]);
+                  const rowBg = isWrong
+                    ? "bg-rose-50/60"
+                    : isCorrect
+                      ? "bg-emerald-50/40"
+                      : activeQuestion === item.number
+                        ? "bg-slate-50"
+                        : "bg-white";
+                  return (
+                    <tr
+                      key={item.number}
+                      ref={(el) => registerQuestionRef(item.number, el)}
+                      onClick={() => setActiveQuestion(item.number)}
+                      className={`border-t border-slate-200 transition-colors ${rowBg}`}
+                    >
+                      <td className="px-4 py-3 align-middle">
+                        <div className="flex items-start gap-2.5">
+                          <span className="shrink-0 inline-flex items-center justify-center w-6 h-6 mt-0.5 border border-rose-500 text-slate-900 font-mono text-xs leading-none">
+                            {item.number}
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm text-slate-900 leading-snug">
+                              {item.prompt}
+                            </p>
+                            <ReviewBadge
+                              qNum={item.number}
+                              submitted={submitted}
+                              correctAnswers={correctAnswers}
+                              userAnswer={answers[item.number]}
+                            />
+                          </div>
+                          <FlagButton
+                            qNum={item.number}
+                            marked={!!markedQuestions[item.number]}
+                            onToggleMark={onToggleMark}
                           />
-                          <span className={selected ? "font-semibold text-slate-900" : ""}>{opt}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </QuestionShell>
-              );
-            })}
+                        </div>
+                      </td>
+                      {options.map((opt) => {
+                        const selected = val === opt;
+                        return (
+                          <td
+                            key={opt}
+                            className="px-2 py-3 text-center align-middle border-l border-slate-200"
+                          >
+                            <label className="inline-flex items-center justify-center cursor-pointer">
+                              <input
+                                type="radio"
+                                name={`q-${item.number}`}
+                                checked={selected}
+                                onChange={() => onAnswer(item.number, opt)}
+                                disabled={submitted}
+                                className="w-4 h-4 accent-slate-700"
+                              />
+                            </label>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
       );
@@ -752,35 +940,210 @@ export function QuestionRenderer({
     }
 
     case "matching_information": {
+      // Derive paragraph labels from instructions (e.g. "A–D" → ["A","B","C","D"])
+      const paraMatch = group.instructions?.match(/([A-Z])\s*[–—-]\s*([A-Z])/);
+      const paraLabels: string[] = [];
+      if (paraMatch) {
+        const start = paraMatch[1].charCodeAt(0);
+        const end = paraMatch[2].charCodeAt(0);
+        for (let c = start; c <= end; c++) paraLabels.push(String.fromCharCode(c));
+      } else {
+        // Fallback: use A–D (most common 3-4 paragraph setup)
+        for (let c = 65; c <= 68; c++) paraLabels.push(String.fromCharCode(c));
+      }
       return (
         <div className="space-y-4">
           {Heading}
-          <div className="space-y-2.5">
-            {group.items.map((item) => {
-              const val = getAnswerString(answers, item.number);
-              return (
-                <QuestionShell {...shellProps(item.number)} key={item.number}>
-                  <p className="text-sm text-foreground leading-relaxed mb-2">
-                    {item.prompt}
-                  </p>
-                  <input
-                    type="text"
-                    value={val}
-                    disabled={submitted}
-                    onChange={(e) => onAnswer(item.number, e.target.value.toUpperCase().slice(0, 3))}
-                    maxLength={3}
-                    placeholder="A–H"
-                    className="w-16 text-center font-mono font-bold uppercase bg-card border border-border rounded-md px-2 py-1.5 focus:border-slate-700 outline-none"
-                  />
-                </QuestionShell>
-              );
-            })}
+          {/* IELTS paper-style table: items × paragraph label radio columns */}
+          <div className="rounded-xl border border-border overflow-hidden">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b-2 border-slate-900">
+                  <th className="text-left px-4 py-3 font-semibold text-slate-900">
+                    Items
+                  </th>
+                  {paraLabels.map((label) => (
+                    <th
+                      key={label}
+                      className="px-3 py-3 text-center font-semibold text-slate-900 border-l border-slate-300 w-12"
+                    >
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {group.items.map((item) => {
+                  const val = getAnswerString(answers, item.number);
+                  const isWrong = submitted && !isAnswerCorrect(answers[item.number], correctAnswers[item.number]);
+                  const isCorrect = submitted && isAnswerCorrect(answers[item.number], correctAnswers[item.number]);
+                  const rowBg = isWrong
+                    ? "bg-rose-50/60"
+                    : isCorrect
+                      ? "bg-emerald-50/40"
+                      : activeQuestion === item.number
+                        ? "bg-slate-50"
+                        : "bg-white";
+                  return (
+                    <tr
+                      key={item.number}
+                      ref={(el) => registerQuestionRef(item.number, el)}
+                      onClick={() => setActiveQuestion(item.number)}
+                      className={`border-t border-slate-200 transition-colors ${rowBg}`}
+                    >
+                      <td className="px-4 py-3 align-middle">
+                        <div className="flex items-start gap-2.5">
+                          <span className="shrink-0 inline-flex items-center justify-center w-6 h-6 mt-0.5 border border-rose-500 text-slate-900 font-mono text-xs leading-none">
+                            {item.number}
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm text-slate-900 leading-snug">
+                              {item.prompt}
+                            </p>
+                            <ReviewBadge
+                              qNum={item.number}
+                              submitted={submitted}
+                              correctAnswers={correctAnswers}
+                              userAnswer={answers[item.number]}
+                            />
+                          </div>
+                          <FlagButton
+                            qNum={item.number}
+                            marked={!!markedQuestions[item.number]}
+                            onToggleMark={onToggleMark}
+                          />
+                        </div>
+                      </td>
+                      {paraLabels.map((label) => {
+                        const selected = val === label;
+                        return (
+                          <td
+                            key={label}
+                            className="px-3 py-3 text-center align-middle border-l border-slate-200"
+                          >
+                            <label className="inline-flex items-center justify-center cursor-pointer">
+                              <input
+                                type="radio"
+                                name={`q-${item.number}`}
+                                checked={selected}
+                                onChange={() => onAnswer(item.number, label)}
+                                disabled={submitted}
+                                className="w-4 h-4 accent-slate-700"
+                              />
+                            </label>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
       );
     }
 
-    case "matching_features":
+
+    case "matching_features": {
+      const choices = group.choices ?? [];
+      return (
+        <div className="space-y-4">
+          {Heading}
+          <ChoicesPool
+            choices={choices}
+            title="List of Options"
+          />
+          {/* IELTS paper-style table: items × option radio buttons */}
+          <div className="rounded-xl border border-border overflow-hidden">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b-2 border-slate-900">
+                  <th className="text-left px-4 py-3 font-semibold text-slate-900">
+                    Items
+                  </th>
+                  {choices.map((c) => (
+                    <th
+                      key={c.label}
+                      className="px-3 py-3 text-center font-semibold text-slate-900 border-l border-slate-300 w-12"
+                    >
+                      {c.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {group.items.map((item) => {
+                  const val = getAnswerString(answers, item.number);
+                  const isWrong = submitted && !isAnswerCorrect(answers[item.number], correctAnswers[item.number]);
+                  const isCorrect = submitted && isAnswerCorrect(answers[item.number], correctAnswers[item.number]);
+                  const rowBg = isWrong
+                    ? "bg-rose-50/60"
+                    : isCorrect
+                      ? "bg-emerald-50/40"
+                      : activeQuestion === item.number
+                        ? "bg-slate-50"
+                        : "bg-white";
+                  return (
+                    <tr
+                      key={item.number}
+                      ref={(el) => registerQuestionRef(item.number, el)}
+                      onClick={() => setActiveQuestion(item.number)}
+                      className={`border-t border-slate-200 transition-colors ${rowBg}`}
+                    >
+                      <td className="px-4 py-3 align-middle">
+                        <div className="flex items-start gap-2.5">
+                          <span className="shrink-0 inline-flex items-center justify-center w-6 h-6 mt-0.5 border border-rose-500 text-slate-900 font-mono text-xs leading-none">
+                            {item.number}
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm text-slate-900 leading-snug">
+                              {item.prompt}
+                            </p>
+                            <ReviewBadge
+                              qNum={item.number}
+                              submitted={submitted}
+                              correctAnswers={correctAnswers}
+                              userAnswer={answers[item.number]}
+                            />
+                          </div>
+                          <FlagButton
+                            qNum={item.number}
+                            marked={!!markedQuestions[item.number]}
+                            onToggleMark={onToggleMark}
+                          />
+                        </div>
+                      </td>
+                      {choices.map((c) => {
+                        const selected = val === c.label;
+                        return (
+                          <td
+                            key={c.label}
+                            className="px-3 py-3 text-center align-middle border-l border-slate-200"
+                          >
+                            <label className="inline-flex items-center justify-center cursor-pointer">
+                              <input
+                                type="radio"
+                                name={`q-${item.number}`}
+                                checked={selected}
+                                onChange={() => onAnswer(item.number, c.label)}
+                                disabled={submitted}
+                                className="w-4 h-4 accent-slate-700"
+                              />
+                            </label>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    }
+
     case "matching_sentence_endings": {
       const choices = group.choices ?? [];
       return (
@@ -788,7 +1151,7 @@ export function QuestionRenderer({
           {Heading}
           <ChoicesPool
             choices={choices}
-            title={group.type === "matching_features" ? "List of Options" : "List of Endings"}
+            title="List of Endings"
           />
           <div className="space-y-2.5">
             {group.items.map((item) => {
@@ -826,7 +1189,10 @@ export function QuestionRenderer({
           <div className="space-y-4">
             {group.items.map((item) => {
               const val = getAnswerString(answers, item.number);
-              const opts = item.options ?? [];
+              // Options usually live on the item (Cambridge shape); fall back to
+              // the shared group.choices pool (Daily-drill shape) so the question
+              // never renders empty. Mirrors the multiple_choice_multi case.
+              const opts = (item.options?.length ? item.options : group.choices) ?? [];
               return (
                 <QuestionShell {...shellProps(item.number)} key={item.number}>
                   <p className="text-sm text-slate-900 leading-snug mb-2">
@@ -975,31 +1341,33 @@ export function QuestionRenderer({
     case "table_completion":
     case "flow_chart_completion": {
       const hasContext = !!group.context;
+      // With a context the notes ARE the answer surface (real-exam style): render
+      // it alone, with review/refs on its inline boxes. Only when there's no
+      // context do we fall back to a numbered items list.
       return (
         <div className="space-y-4">
           {Heading}
-          {hasContext && (
-            <ContextBlock group={group} answers={answers} onAnswer={onAnswer} submitted={submitted} />
-          )}
-          <div className="space-y-2.5">
-            {group.items.map((item) => {
-              const val = getAnswerString(answers, item.number);
-              return (
-                <QuestionShell {...shellProps(item.number)} key={item.number}>
-                  <p className="text-sm text-foreground/90 leading-relaxed mb-2">
-                    {item.prompt}
+          {hasContext ? (
+            <ContextBlock
+              group={group}
+              answers={answers}
+              onAnswer={onAnswer}
+              submitted={submitted}
+              correctAnswers={correctAnswers}
+              registerQuestionRef={registerQuestionRef}
+              setActiveQuestion={setActiveQuestion}
+            />
+          ) : (
+            <div className="space-y-2.5">
+              {group.items.map((item) => (
+                <QuestionShell {...shellProps(item.number)} key={item.number} hideNumber>
+                  <p className="text-sm text-foreground/90 leading-relaxed">
+                    {renderItemPrompt(item.prompt, item.number, answers, onAnswer, submitted)}
                   </p>
-                  <TextInput
-                    qNum={item.number}
-                    value={val}
-                    onAnswer={onAnswer}
-                    placeholder={group.wordLimit ?? "Type your answer"}
-                    disabled={submitted}
-                  />
                 </QuestionShell>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       );
     }
@@ -1013,23 +1381,13 @@ export function QuestionRenderer({
             <MapLabelingBlock url={group.imageUrl} label="Diagram" emptyText="[Diagram image not available]" />
           )}
           <div className="space-y-2.5">
-            {group.items.map((item) => {
-              const val = getAnswerString(answers, item.number);
-              return (
-                <QuestionShell {...shellProps(item.number)} key={item.number}>
-                  <p className="text-sm text-foreground leading-relaxed mb-2">
-                    {item.prompt}
-                  </p>
-                  <TextInput
-                    qNum={item.number}
-                    value={val}
-                    onAnswer={onAnswer}
-                    placeholder={group.wordLimit ?? "Type your answer"}
-                    disabled={submitted}
-                  />
-                </QuestionShell>
-              );
-            })}
+            {group.items.map((item) => (
+              <QuestionShell {...shellProps(item.number)} key={item.number} hideNumber>
+                <p className="text-sm text-foreground leading-relaxed">
+                  {renderItemPrompt(item.prompt, item.number, answers, onAnswer, submitted)}
+                </p>
+              </QuestionShell>
+            ))}
           </div>
         </div>
       );
@@ -1040,23 +1398,13 @@ export function QuestionRenderer({
         <div className="space-y-4">
           {Heading}
           <div className="space-y-2.5">
-            {group.items.map((item) => {
-              const val = getAnswerString(answers, item.number);
-              return (
-                <QuestionShell {...shellProps(item.number)} key={item.number}>
-                  <p className="text-sm text-foreground leading-relaxed mb-2">
-                    {item.prompt}
-                  </p>
-                  <TextInput
-                    qNum={item.number}
-                    value={val}
-                    onAnswer={onAnswer}
-                    placeholder={group.wordLimit ?? "Type your answer"}
-                    disabled={submitted}
-                  />
-                </QuestionShell>
-              );
-            })}
+            {group.items.map((item) => (
+              <QuestionShell {...shellProps(item.number)} key={item.number} hideNumber>
+                <p className="text-sm text-foreground leading-relaxed">
+                  {renderItemPrompt(item.prompt, item.number, answers, onAnswer, submitted)}
+                </p>
+              </QuestionShell>
+            ))}
           </div>
         </div>
       );

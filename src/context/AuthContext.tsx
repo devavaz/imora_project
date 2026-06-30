@@ -43,21 +43,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           });
           
           if (res.ok) {
-            // Trigger background streak and login validation
-            fetch("/api/profile/daily", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ action: "login" }),
-            })
-              .then((r) => r.ok ? r.json() : null)
-              .then((data) => {
-                if (data?.usedFreeze) {
-                  toast.info("Streak freeze used! Your streak is safe.", { duration: 4000 });
-                } else if (data?.streakBrokenReason) {
-                  toast.warning(`Streak reset: ${data.streakBrokenReason}. Solve 3 problems daily to keep it!`, { duration: 5000 });
-                }
+            // Streak/login validation should run at most once per user per day.
+            // onIdTokenChanged also fires on ~hourly token refresh and tab
+            // refocus, so guard with a localStorage stamp to avoid re-hitting
+            // Firestore (a read + occasional write) on every refresh.
+            const today = new Date().toISOString().slice(0, 10);
+            const stampKey = `get9.dailyLogin.${currentUser.uid}`;
+            let alreadyRan = false;
+            try {
+              alreadyRan = localStorage.getItem(stampKey) === today;
+            } catch {}
+            if (!alreadyRan) {
+              try {
+                localStorage.setItem(stampKey, today);
+              } catch {}
+              // Trigger background streak and login validation
+              fetch("/api/profile/daily", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "login" }),
               })
-              .catch(console.error);
+                .then((r) => r.ok ? r.json() : null)
+                .then((data) => {
+                  if (data?.usedFreeze) {
+                    toast.info("Streak freeze used! Your streak is safe.", { duration: 4000 });
+                  } else if (data?.streakBrokenReason) {
+                    toast.warning(`Streak reset: ${data.streakBrokenReason}. Solve 3 problems daily to keep it!`, { duration: 5000 });
+                  }
+                })
+                .catch(console.error);
+            }
           }
         } else {
           // Clear server session

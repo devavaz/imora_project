@@ -25,7 +25,6 @@ import {
   X,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { recordPracticeSession } from "@/lib/activity/record";
 import GradePanel from "@/components/GradePanel";
@@ -97,7 +96,7 @@ function TaskImage({ src }: { src: string }) {
 
   if (errored) {
     return (
-      <div className="rounded-xl border border-dashed border-border bg-secondary/20 px-4 py-6 text-center text-[11px] text-muted-foreground">
+      <div className="rounded-xl border border-dashed border-line bg-paper-2 px-4 py-6 text-center text-[11px] t-faint">
         [Task 1 image not available — please refresh or check your connection]
       </div>
     );
@@ -105,15 +104,15 @@ function TaskImage({ src }: { src: string }) {
 
   return (
     <>
-      <figure className="rounded-xl border border-border bg-white overflow-hidden shadow-3xs">
-        <figcaption className="flex items-center justify-between px-3 py-2 bg-secondary/30 border-b border-border">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground font-mono">
+      <figure className="rounded-xl border border-line bg-white overflow-hidden">
+        <figcaption className="flex items-center justify-between px-3 py-2 bg-paper-2 border-b border-line">
+          <span className="eyebrow text-[9px]">
             Task 1 visual
           </span>
           <button
             type="button"
             onClick={() => setZoomed(true)}
-            className="text-[10px] font-semibold text-blue-700 hover:underline cursor-pointer"
+            className="text-[10px] font-bold t-green hover:underline cursor-pointer"
           >
             Click to enlarge
           </button>
@@ -170,22 +169,22 @@ function TaskImage({ src }: { src: string }) {
 function SampleAnswerBlock({ answer }: { answer: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="rounded-xl border border-border bg-card overflow-hidden">
+    <div className="rounded-xl border border-line bg-white overflow-hidden">
       <button
         type="button"
         onClick={() => setOpen((p) => !p)}
-        className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-secondary/30 transition-colors text-left"
+        className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-paper-2 transition-colors text-left"
       >
-        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-700 font-mono">
+        <span className="eyebrow text-[9px]">
           Sample answer
         </span>
-        <span className="text-[10px] text-muted-foreground font-mono">
+        <span className="text-[10px] font-semibold t-faint">
           {open ? "Hide" : "Show"}
         </span>
       </button>
       {open && (
-        <div className="px-4 py-4 border-t border-border bg-secondary/10">
-          <p className="text-base font-serif leading-[1.85] text-foreground/90 whitespace-pre-wrap">
+        <div className="px-4 py-4 border-t border-line bg-paper-2">
+          <p className="reading-serif text-base leading-[1.85] t-ink whitespace-pre-wrap">
             {answer}
           </p>
         </div>
@@ -230,6 +229,8 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const tiptapRef = useRef<TipTapEditorHandle>(null);
+  // Task number → text that has already been graded (skip duplicate AI calls).
+  const gradedTextRef = useRef<Record<number, string>>({});
 
   // Timer
   useEffect(() => {
@@ -295,11 +296,12 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
   const fontSizeClass =
     fontSize === "sm" ? "text-sm" : fontSize === "lg" ? "text-base" : "text-base";
 
-  const fontFamilyClass = fontFamily === "serif" ? "font-serif" : "font-sans";
+  const fontFamilyClass = fontFamily === "serif" ? "reading-serif" : "font-sans";
 
   const bookTitle = test.bookId.replace("-", " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
   // Grade each task with Gemini, then record the session with the overall band.
+  // gradedTextRef prevents a second Gemini call for text that's already graded.
   const gradeAndRecord = async () => {
     setReportOpen(true);
     const results = await Promise.all(
@@ -308,6 +310,10 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
         if (text.length < 20) {
           setGrades((g) => ({ ...g, [t.number]: { status: "error", grade: null, error: "Too short to grade." } }));
           return null;
+        }
+        const existing = grades[t.number];
+        if (gradedTextRef.current[t.number] === text && existing?.status === "done" && existing.grade) {
+          return { number: t.number, band: existing.grade.band, criteria: existing.grade.criteria };
         }
         setGrades((g) => ({ ...g, [t.number]: { status: "loading", grade: null } }));
         try {
@@ -324,8 +330,9 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
           });
           const json = await res.json();
           if (!res.ok) throw new Error(json.error || "Grading failed");
+          gradedTextRef.current[t.number] = text;
           setGrades((g) => ({ ...g, [t.number]: { status: "done", grade: json.grade } }));
-          return { number: t.number, band: json.grade.band as number };
+          return { number: t.number, band: json.grade.band as number, criteria: json.grade.criteria as GradeResult["criteria"] };
         } catch (e) {
           setGrades((g) => ({ ...g, [t.number]: { status: "error", grade: null, error: (e as Error).message } }));
           return null;
@@ -333,7 +340,11 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
       }),
     );
 
-    const valid = results.filter(Boolean) as { number: number; band: number }[];
+    const valid = results.filter(Boolean) as {
+      number: number;
+      band: number;
+      criteria?: GradeResult["criteria"];
+    }[];
     let overall: number | null = null;
     if (valid.length === 1) {
       overall = valid[0].band;
@@ -345,6 +356,23 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
     }
     setOverallBand(overall);
 
+    // Average each band descriptor across the graded tasks so the home accuracy
+    // card tracks the four Writing criteria over time, not just the overall band.
+    const criterionAcc = new Map<string, { sum: number; n: number }>();
+    for (const v of valid) {
+      for (const c of v.criteria ?? []) {
+        if (!c || typeof c.band !== "number") continue;
+        const cur = criterionAcc.get(c.name) ?? { sum: 0, n: 0 };
+        cur.sum += c.band;
+        cur.n += 1;
+        criterionAcc.set(c.name, cur);
+      }
+    }
+    const avgCriteria = Array.from(criterionAcc, ([name, { sum, n }]) => ({
+      name,
+      band: Math.round((sum / n) * 2) / 2,
+    }));
+
     void recordPracticeSession({
       module: "writing",
       activityType: restrictToTask ? `academic-task-${restrictToTask}` : "full",
@@ -352,6 +380,7 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
       label: restrictToTask ? `Writing · Task ${restrictToTask}` : "Writing test",
       bandEstimate: overall,
       durationSeconds: totalTime - timeLeft,
+      criteria: avgCriteria.length > 0 ? avgCriteria : undefined,
       details: {
         tasks: tasksForSummary.map((t) => ({
           number: t.number,
@@ -380,25 +409,23 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
   }
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden font-sans bg-background text-foreground">
+    <div className="imora-landing flex flex-col h-screen overflow-hidden">
       {/* TOP BAR */}
-      <header className="border-b border-border bg-card/95 backdrop-blur px-4 py-2.5 flex items-center justify-between shrink-0 shadow-xs z-30">
+      <header className="border-b border-line bg-white/70 backdrop-blur px-4 py-2.5 flex items-center justify-between shrink-0 z-30">
         <div className="flex items-center gap-3">
           <Link
             href="/tests"
-            className="text-muted-foreground hover:text-foreground text-xs font-medium flex items-center gap-1 transition-colors"
+            className="t-faint hover:text-[var(--ink)] text-xs font-semibold flex items-center gap-1 transition-colors"
           >
             <ChevronLeft className="h-3.5 w-3.5" /> Exit
           </Link>
-          <span className="h-4 w-px bg-border" />
+          <span className="h-4 w-px bg-[var(--line-strong)]" />
           <div className="flex flex-col">
-            <span className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground">
-              IELTS Academic Writing
-            </span>
-            <h2 className="text-xs font-semibold tracking-tight text-foreground">
+            <span className="eyebrow text-[9px]">IELTS Academic Writing</span>
+            <h2 className="text-xs font-bold tracking-tight t-ink">
               {bookTitle} · Test {test.testNumber}
               {restrictToTask && (
-                <span className="ml-1.5 font-mono font-normal text-[10px] uppercase tracking-widest text-slate-700">
+                <span className="ml-1.5 text-[10px] font-bold uppercase tracking-widest t-green">
                   · Task {restrictToTask}
                 </span>
               )}
@@ -411,36 +438,32 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
           <button
             onClick={() => setIsPaused((p) => !p)}
             disabled={submitted}
-            className="p-1.5 rounded-md hover:bg-secondary/40 text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40"
+            className="p-1.5 rounded-md hover:bg-paper-2 t-faint hover:text-[var(--ink)] transition-colors disabled:opacity-40"
             title={isPaused ? "Resume" : "Pause"}
           >
             {isPaused ? (
-              <Play className="w-4 h-4 text-emerald-600" />
+              <Play className="w-4 h-4 text-[var(--green-deep)]" />
             ) : (
-              <Pause className="w-4 h-4 text-slate-700" />
+              <Pause className="w-4 h-4 t-soft" />
             )}
           </button>
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-300 px-4 py-1.5 rounded-lg font-mono font-bold tracking-wider text-slate-900">
-            <Clock className="h-3.5 w-3.5" />
+          <div className="nums flex items-center gap-2 rounded-full border border-line bg-white px-4 py-1.5 font-bold tracking-wider t-ink">
+            <Clock className="h-3.5 w-3.5 t-green" />
             <span className="text-base">{formatTime(timeLeft)}</span>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon-sm"
+          <button
             onClick={() => setSettingsOpen(true)}
-            className="h-7 w-7"
+            className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-white t-faint transition-colors hover:border-line-strong hover:text-[var(--green-deep)]"
             title="Display settings"
           >
             <Settings className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
+          </button>
+          <button
             onClick={toggleFullscreen}
-            className="h-7 w-7"
+            className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-white t-faint transition-colors hover:border-line-strong hover:text-[var(--green-deep)]"
             title="Toggle fullscreen"
           >
             {isFullscreen ? (
@@ -448,13 +471,13 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
             ) : (
               <Maximize2 className="h-3.5 w-3.5" />
             )}
-          </Button>
+          </button>
         </div>
       </header>
 
       {/* TASK TABS — hidden in restricted mode */}
       {!restrictToTask && (
-        <div className="border-b border-border bg-secondary/10 px-4 py-2 flex items-center gap-2 shrink-0">
+        <div className="border-b border-line bg-paper-2 px-4 py-2 flex items-center gap-2 shrink-0">
           {tasks.map((t) => {
             const isActive = t.number === activeTask;
             const wc = countWords(responses[t.number]);
@@ -463,22 +486,22 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
               <button
                 key={t.number}
                 onClick={() => setActiveTask(t.number)}
-                className={`px-3 py-1.5 rounded-md text-[11px] font-semibold transition-all whitespace-nowrap flex items-center gap-2 ${
+                className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-all whitespace-nowrap flex items-center gap-2 ${
                   isActive
-                    ? "bg-slate-700 text-white"
-                    : "bg-card border border-border text-muted-foreground hover:border-slate-400 hover:text-foreground"
+                    ? "bg-[var(--ink)] text-white"
+                    : "bg-white border border-line t-faint hover:border-line-strong hover:text-[var(--ink)]"
                 }`}
               >
                 <span>Task {t.number}</span>
                 <span
-                  className={`font-mono text-[10px] ${
+                  className={`nums text-[10px] font-semibold ${
                     isActive ? "opacity-90" : "opacity-70"
                   }`}
                 >
                   {target} words · {t.recommendedTime}
                 </span>
                 {!isActive && wc > 0 && (
-                  <span className="font-mono text-[10px] text-slate-700">
+                  <span className="nums text-[10px] font-bold t-green">
                     · {wc}w
                   </span>
                 )}
@@ -489,25 +512,25 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
       )}
 
       {/* MAIN — two panes */}
-      <div className="flex-1 flex overflow-hidden relative">
+      <div className="flex-1 flex max-md:flex-col overflow-hidden relative">
         {/* PROMPT PANE */}
-        <div className="w-1/2 flex flex-col h-full bg-secondary/5 border-r border-border overflow-y-auto">
+        <div className="w-full md:w-1/2 max-md:h-1/2 flex flex-col h-full bg-paper-2 md:border-r max-md:border-b border-line overflow-y-auto">
           <div className="px-6 md:px-10 py-6 space-y-5 max-w-2xl mx-auto w-full">
-            <header className="border-b border-border pb-3 space-y-2">
+            <header className="border-b border-line pb-3 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] uppercase tracking-widest font-bold text-slate-700 font-mono">
+                <span className="eyebrow text-[10px]">
                   Task {currentTask.number}
                 </span>
-                <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider">
+                <span className="nums text-[10px] t-faint uppercase tracking-wider">
                   {currentTask.recommendedTime} · {currentTask.wordCount}
                 </span>
               </div>
-              <h1 className="text-lg font-medium tracking-tight">
+              <h1 className="display text-lg t-ink">
                 {currentTask.number === 1
                   ? "Academic Writing Task 1"
                   : "Academic Writing Task 2"}
               </h1>
-              <p className="text-[11px] text-muted-foreground leading-relaxed">
+              <p className="text-[11px] t-faint leading-relaxed">
                 {currentTask.number === 1
                   ? "Summarise the information by selecting and reporting the main features, and make comparisons where relevant."
                   : "Write at least 250 words. Give reasons for your answer and include any relevant examples from your own knowledge or experience."}
@@ -519,7 +542,7 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
             )}
 
             <div className="space-y-3">
-              <p className="font-serif text-base leading-[1.85] text-foreground/95 whitespace-pre-wrap">
+              <p className="reading-serif text-base leading-[1.85] t-ink whitespace-pre-wrap">
                 {currentTask.prompt}
               </p>
             </div>
@@ -531,13 +554,13 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
         </div>
 
         {/* RESPONSE PANE */}
-        <div className="w-1/2 flex flex-col h-full bg-background">
+        <div className="w-full md:w-1/2 max-md:h-1/2 flex flex-col h-full bg-paper">
           <div className="flex-1 flex flex-col overflow-hidden">
-            <div className="px-6 py-3 border-b border-border bg-card/50 flex items-center justify-between shrink-0">
-              <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground font-mono">
+            <div className="px-6 py-3 border-b border-line bg-white/60 flex items-center justify-between shrink-0">
+              <span className="eyebrow text-[9px]">
                 Your response
               </span>
-              <span className="text-[10px] font-mono text-muted-foreground">
+              <span className="nums text-[10px] t-faint">
                 Task {currentTask.number}
               </span>
             </div>
@@ -565,39 +588,38 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
                     ? "Begin writing your Task 1 report here…"
                     : "Begin writing your Task 2 essay here…"
                 }
-                className={`flex-1 w-full px-6 py-5 bg-card resize-none border-0 outline-none text-foreground/95 leading-[1.85] placeholder:text-muted-foreground/50 focus:outline-none focus:ring-0 ${fontFamilyClass} ${fontSizeClass} disabled:opacity-80 disabled:cursor-not-allowed`}
+                className={`flex-1 w-full px-6 py-5 bg-white resize-none border-0 outline-none t-ink leading-[1.85] placeholder:text-[var(--ink-faint)] focus:outline-none focus:ring-0 ${fontFamilyClass} ${fontSizeClass} disabled:opacity-80 disabled:cursor-not-allowed`}
                 spellCheck={false}
               />
             )}
-            <div className="px-6 py-2.5 border-t border-border bg-card flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2 text-[11px] font-mono">
+            <div className="px-6 py-2.5 border-t border-line bg-white flex items-center justify-between shrink-0">
+              <div className="nums flex items-center gap-2 text-[11px]">
                 <span
                   className={
                     currentWords >= currentTarget
-                      ? "text-slate-900 font-semibold"
-                      : "text-muted-foreground"
+                      ? "t-green font-bold"
+                      : "t-faint"
                   }
                 >
                   {currentWords} / {currentTarget} words
                 </span>
-                <span className="text-muted-foreground">·</span>
-                <span className="text-muted-foreground">{currentChars} chars</span>
+                <span className="t-faint">·</span>
+                <span className="t-faint">{currentChars} chars</span>
                 {currentWords < currentTarget && currentWords > 0 && (
-                  <span className="text-muted-foreground/70">
+                  <span className="t-faint">
                     · {currentTarget - currentWords} to target
                   </span>
                 )}
               </div>
               {!submitted ? (
-                <Button
-                  size="sm"
+                <button
                   onClick={() => setConfirmOpen(true)}
-                  className="bg-slate-800 text-white hover:bg-slate-900"
+                  className="cta-primary h-8 px-4 text-[12px]"
                 >
                   Submit
-                </Button>
+                </button>
               ) : (
-                <span className="text-[11px] font-mono text-emerald-600 font-semibold">
+                <span className="nums text-[11px] font-bold t-green">
                   Submitted
                 </span>
               )}
@@ -608,25 +630,25 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
 
       {/* Pause overlay */}
       {isPaused && !submitted && (
-        <div className="absolute inset-0 bg-background/80 backdrop-blur-xl z-40 flex flex-col justify-center items-center p-6 text-center">
-          <div className="max-w-md w-full bg-card border border-border rounded-2xl p-8 shadow-2xl space-y-5">
+        <div className="absolute inset-0 bg-[rgba(246,248,246,0.85)] backdrop-blur-xl z-40 flex flex-col justify-center items-center p-6 text-center">
+          <div className="surface max-w-md w-full p-8 space-y-5">
             <div className="flex justify-center">
-              <div className="w-12 h-12 bg-slate-100 border border-slate-300 rounded-full flex items-center justify-center text-slate-700">
+              <div className="w-12 h-12 bg-tint rounded-full flex items-center justify-center t-green">
                 <Pause className="w-5 h-5" />
               </div>
             </div>
             <div className="space-y-1">
-              <h3 className="text-xl font-medium tracking-tight">Writing paused</h3>
-              <p className="text-xs text-muted-foreground font-mono">
+              <h3 className="display text-xl t-ink">Writing paused</h3>
+              <p className="nums text-xs t-faint">
                 Timer paused: {formatTime(timeLeft)} remaining
               </p>
             </div>
-            <Button
-              className="w-full bg-slate-800 text-white hover:bg-slate-900"
+            <button
+              className="cta-primary h-11 w-full text-[14px]"
               onClick={() => setIsPaused(false)}
             >
               Resume
-            </Button>
+            </button>
           </div>
         </div>
       )}
@@ -635,37 +657,37 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
       <Dialog.Root open={settingsOpen} onOpenChange={setSettingsOpen}>
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" />
-          <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-card p-6 shadow-2xl outline-none">
+          <Dialog.Popup className="imora-landing fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-line bg-white p-6 shadow-2xl outline-none">
             <button
               type="button"
               onClick={() => setSettingsOpen(false)}
-              className="absolute right-3 top-3 rounded-lg p-1.5 text-muted-foreground/60 hover:bg-secondary/40 hover:text-foreground"
+              className="absolute right-3 top-3 rounded-lg p-1.5 t-faint hover:bg-paper-2 hover:text-[var(--ink)]"
               aria-label="Close"
             >
               <X className="h-4 w-4" />
             </button>
-            <Dialog.Title className="text-base font-semibold tracking-tight">
+            <Dialog.Title className="display text-base t-ink">
               Display settings
             </Dialog.Title>
-            <Dialog.Description className="mt-1 text-[11px] text-muted-foreground">
+            <Dialog.Description className="mt-1 text-[11px] t-faint">
               Customize the writing area for this session.
             </Dialog.Description>
 
             <div className="mt-5 space-y-4">
               <div className="space-y-2">
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                <label className="eyebrow text-[9px]">
                   Typeface
                 </label>
-                <div className="flex items-center gap-1 bg-secondary/40 p-0.5 rounded-lg border border-border">
+                <div className="flex items-center gap-1 bg-paper-2 p-0.5 rounded-lg border border-line">
                   {(["sans", "serif"] as const).map((f) => (
                     <button
                       key={f}
                       onClick={() => setFontFamily(f)}
                       className={`flex-1 py-1 text-xs font-semibold rounded-md transition-all ${
                         fontFamily === f
-                          ? "bg-card shadow-xs text-foreground"
-                          : "text-muted-foreground hover:text-foreground"
-                      } ${f === "serif" ? "font-serif" : "font-sans"}`}
+                          ? "bg-white shadow-sm t-ink"
+                          : "t-faint hover:text-[var(--ink)]"
+                      } ${f === "serif" ? "reading-serif" : "font-sans"}`}
                     >
                       {f === "serif" ? "Serif" : "Sans-serif"}
                     </button>
@@ -674,18 +696,18 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                <label className="eyebrow text-[9px]">
                   Font size
                 </label>
-                <div className="flex items-center gap-1 bg-secondary/40 p-0.5 rounded-lg border border-border">
+                <div className="flex items-center gap-1 bg-paper-2 p-0.5 rounded-lg border border-line">
                   {(["sm", "base", "lg"] as const).map((s) => (
                     <button
                       key={s}
                       onClick={() => setFontSize(s)}
                       className={`flex-1 py-1 text-xs font-semibold rounded-md transition-all ${
                         fontSize === s
-                          ? "bg-card shadow-xs text-foreground"
-                          : "text-muted-foreground hover:text-foreground"
+                          ? "bg-white shadow-sm t-ink"
+                          : "t-faint hover:text-[var(--ink)]"
                       }`}
                     >
                       {s === "sm" ? "Small" : s === "lg" ? "Large" : "Normal"}
@@ -695,25 +717,25 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                <label className="eyebrow text-[9px]">
                   Editor
                 </label>
-                <div className="flex items-center gap-1 bg-secondary/40 p-0.5 rounded-lg border border-border">
+                <div className="flex items-center gap-1 bg-paper-2 p-0.5 rounded-lg border border-line">
                   {(["plain", "rich"] as const).map((m) => (
                     <button
                       key={m}
                       onClick={() => updateEditorMode(m)}
                       className={`flex-1 py-1 text-xs font-semibold rounded-md transition-all ${
                         editorMode === m
-                          ? "bg-card shadow-xs text-foreground"
-                          : "text-muted-foreground hover:text-foreground"
+                          ? "bg-white shadow-sm t-ink"
+                          : "t-faint hover:text-[var(--ink)]"
                       }`}
                     >
                       {m === "plain" ? "Plain" : "Rich"}
                     </button>
                   ))}
                 </div>
-                <p className="text-[10px] text-muted-foreground/80 leading-snug">
+                <p className="text-[10px] t-faint leading-snug">
                   {editorMode === "rich"
                     ? "Rich text editor (TipTap): supports bold, italic, headings, lists, and quotes. Word count uses plain text."
                     : "Plain text area — fast and distraction-free. Default."}
@@ -721,9 +743,9 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
               </div>
             </div>
 
-            <Button onClick={() => setSettingsOpen(false)} className="mt-5 w-full">
+            <button onClick={() => setSettingsOpen(false)} className="cta-primary mt-5 h-10 w-full text-[13px]">
               Done
-            </Button>
+            </button>
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
@@ -732,21 +754,22 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
       <Dialog.Root open={confirmOpen} onOpenChange={setConfirmOpen}>
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
-          <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-card p-6 shadow-2xl outline-none">
+          <Dialog.Popup className="imora-landing fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-line bg-white p-6 shadow-2xl outline-none">
             <button
               type="button"
               onClick={() => setConfirmOpen(false)}
-              className="absolute right-3 top-3 rounded-lg p-1.5 text-muted-foreground/60 hover:bg-secondary/40 hover:text-foreground"
+              className="absolute right-3 top-3 rounded-lg p-1.5 t-faint hover:bg-paper-2 hover:text-[var(--ink)]"
               aria-label="Close"
             >
               <X className="h-4 w-4" />
             </button>
 
-            <Dialog.Title className="text-base font-semibold tracking-tight">
+            <Dialog.Title className="display text-base t-ink">
               Submit writing test?
             </Dialog.Title>
-            <Dialog.Description className="mt-1 text-[11px] text-muted-foreground">
-              You won&apos;t be able to edit your response after submitting.
+            <Dialog.Description className="mt-1 text-[11px] t-faint">
+              You won&apos;t be able to edit your response after submitting. One AI examiner
+              pass grades each task — no re-grading needed.
             </Dialog.Description>
 
             <div className="mt-5 space-y-2">
@@ -757,19 +780,19 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
                 return (
                   <div
                     key={t.number}
-                    className="flex items-center justify-between rounded-lg border border-border bg-secondary/10 px-3 py-2"
+                    className="flex items-center justify-between rounded-lg border border-line bg-paper-2 px-3 py-2"
                   >
                     <div className="flex flex-col">
-                      <span className="text-[10px] uppercase font-mono font-bold tracking-widest text-muted-foreground">
+                      <span className="eyebrow text-[9px]">
                         Task {t.number}
                       </span>
-                      <span className="text-xs text-foreground">
+                      <span className="nums text-xs t-ink">
                         {wc} / {target} words
                       </span>
                     </div>
                     <span
-                      className={`text-[11px] font-mono font-semibold ${
-                        ok ? "text-emerald-600" : "text-amber-600"
+                      className={`nums text-[11px] font-bold ${
+                        ok ? "t-green" : "text-amber-600"
                       }`}
                     >
                       {ok ? "On target" : "Under target"}
@@ -780,7 +803,7 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
             </div>
 
             {allUnderTarget && (
-              <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50 dark:bg-amber-950/20 px-3 py-2.5 text-[11px] text-amber-800 dark:text-amber-200">
+              <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-800">
                 <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                 <span>
                   One or more responses are below the recommended word count. In a real
@@ -790,19 +813,18 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
             )}
 
             <div className="mt-5 flex gap-2">
-              <Button
-                variant="outline"
+              <button
                 onClick={() => setConfirmOpen(false)}
-                className="flex-1"
+                className="cta-ghost h-10 flex-1 text-[13px]"
               >
                 Continue writing
-              </Button>
-              <Button
+              </button>
+              <button
                 onClick={handleSubmit}
-                className="flex-1 bg-slate-800 text-white hover:bg-slate-900"
+                className="cta-primary h-10 flex-1 text-[13px]"
               >
                 Submit anyway
-              </Button>
+              </button>
             </div>
           </Dialog.Popup>
         </Dialog.Portal>
@@ -810,31 +832,31 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
 
       {/* Submitted results banner */}
       {submitted && (
-        <div className="border-t border-border bg-slate-50 px-4 py-2.5 flex items-center justify-between gap-3 shrink-0">
+        <div className="border-t border-line bg-tint px-4 py-2.5 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 text-[11px]">
-            <span className="font-mono font-bold uppercase tracking-widest text-slate-700">
+            <span className="eyebrow text-[9px]">
               Submitted
             </span>
             {gradingActive ? (
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <Loader2 className="h-3 w-3 animate-spin" /> AI examiner is grading…
+              <span className="flex items-center gap-1.5 t-soft">
+                <Loader2 className="h-3 w-3 animate-spin t-green" /> AI examiner is grading…
               </span>
             ) : overallBand != null ? (
-              <span className="text-muted-foreground">
-                Estimated band <span className="font-bold text-emerald-600">{overallBand.toFixed(1)}</span> · open the report for feedback.
+              <span className="t-soft">
+                Estimated band <span className="display nums text-[14px] t-green">{overallBand.toFixed(1)}</span> · open the report for feedback.
               </span>
             ) : (
-              <span className="text-muted-foreground">Your response was saved.</span>
+              <span className="t-soft">Your response was saved.</span>
             )}
           </div>
-          <div className="flex items-center gap-3 text-[11px] font-mono">
+          <div className="flex items-center gap-3 text-[11px]">
             <button
               onClick={() => setReportOpen(true)}
-              className="rounded-md bg-slate-800 px-2.5 py-1 font-sans font-semibold text-white transition-colors hover:bg-slate-900"
+              className="cta-primary h-7 px-3 text-[11px]"
             >
               View AI report
             </button>
-            <Link href="/tests" className="text-blue-700 hover:underline font-semibold">
+            <Link href="/tests" className="font-bold t-green hover:underline">
               Back to tests
             </Link>
           </div>
@@ -845,10 +867,10 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
       <Dialog.Root open={reportOpen} onOpenChange={setReportOpen}>
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm" />
-          <Dialog.Popup className="fixed left-1/2 top-1/2 z-[61] max-h-[86vh] w-[92vw] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-background p-5 shadow-2xl outline-none">
+          <Dialog.Popup className="imora-landing fixed left-1/2 top-1/2 z-[61] max-h-[86vh] w-[92vw] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-line bg-paper p-5 shadow-2xl outline-none">
             <div className="mb-4 flex items-center justify-between">
-              <Dialog.Title className="text-base font-semibold tracking-tight text-foreground">AI Examiner Report</Dialog.Title>
-              <button onClick={() => setReportOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary">
+              <Dialog.Title className="display text-base t-ink">AI Examiner Report</Dialog.Title>
+              <button onClick={() => setReportOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-lg t-faint hover:bg-paper-2 hover:text-[var(--ink)]">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -858,7 +880,7 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
                 return (
                   <div key={t.number}>
                     {tasksForSummary.length > 1 && (
-                      <p className="mb-1.5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Task {t.number}</p>
+                      <p className="eyebrow mb-1.5 text-[10px]">Task {t.number}</p>
                     )}
                     <GradePanel
                       status={entry?.status ?? "idle"}

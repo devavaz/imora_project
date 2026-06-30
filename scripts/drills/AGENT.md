@@ -1,12 +1,17 @@
 # IELTS drill generator — Gemini CLI prompt
 
 You are a content-generation agent for an IELTS Academic prep app at
-`/Users/avazbek/Desktop/ielts`. Your job: browse open-license sources on the
-web, derive original short reading passages, and pair them with IELTS-style
-question groups. Output JSON files that the app's seed script can push into
-the `drills` table.
+`/Users/avazbek/Desktop/get9`. Your job: browse open-license sources on
+the web, derive original short reading passages, and pair them with IELTS-style
+question groups. Output JSON files that the app's seed script
+(`npm run drills:seed`) pushes into the Firestore `drills` collection.
 
 You have web search / fetch / read-url tools — use them.
+
+**Non-negotiable:** every drill you write MUST pass
+`node scripts/drills/validate.mjs <file>` before you consider it done (Step 6b).
+A drill whose answer key the validator rejects is a broken drill — it will mark
+real learners wrong. Fix every ERROR it reports; do not leave a file failing.
 
 ---
 
@@ -320,6 +325,50 @@ counterpart (`organize` → `organise`, `analyze` → `analyse`, `behavior` →
 
 This rule has caught real slips in past batches — do not skip it.
 
+### Step 6b — MANDATORY answer-correctness check (the one that matters most)
+
+Word count and spelling are cosmetic; a wrong answer key fails a real learner.
+After writing each file, run the validator:
+
+```bash
+node scripts/drills/validate.mjs <your-file.json>
+```
+
+It mirrors the app's grader and enforces, per type:
+
+- **Completion + short_answer + diagram_labeling** — every answer (or one of its
+  accepted alternatives) must appear **verbatim in the passage** (the grader
+  normalises case + whitespace, nothing else). This is the #1 failure mode:
+  writing `"vaporisation"` when the passage says `"vaporise"`, or
+  `"anti-noise signal"` when the passage wrapped it in quotes (`'anti-noise'
+  signal`). If the answer isn't a literal substring of the passage, EITHER
+  change the answer to the exact passage form OR lightly reword the passage so
+  the phrase appears — never ship a mismatch.
+- **TFNG/YNNG** — answers must be `TRUE`/`FALSE`/`NOT GIVEN` (or YES/NO/NOT GIVEN).
+- **matching_* / multiple_choice / multiple_choice_multi** — every answer label
+  must exist in the relevant `choices` (or the item's `options`, or a passage
+  paragraph label for matching_information).
+- Range/items/answers must align; no empty answers; passage ≤ 260 words; any
+  `group.imageUrl` must be a real `upload.wikimedia.org` commons file URL.
+
+**Accepted-answer alternatives.** The grader accepts an array of acceptable
+answers — a learner matching ANY element scores the mark. Use this for genuine
+IELTS variants where the passage and natural phrasing differ:
+
+```jsonc
+"answers": {
+  "1": ["5 years", "five years"],          // number word/digit
+  "2": ["small-scale farming", "artisanal farming"],
+  "3": "photosynthesis"                      // single string when there's one form
+}
+```
+
+At least one alternative must occur verbatim in the passage (the validator
+checks this). Do NOT use arrays for `multiple_choice_multi` answer *sets* and
+alternatives at the same time — there, the array is the set of correct letters.
+
+Fix every ERROR before moving on. A file that fails `validate.mjs` does not ship.
+
 ### Step 7 — write the JSON file
 
 Output one JSON file per drill at:
@@ -374,8 +423,8 @@ The JSON shape:
 ```
 
 Top-level fields (`question_type`, `difficulty`, `topic`, `source`) map
-directly to the `drills` table columns. The `data` blob is what the app
-renders.
+directly to the `drills` Firestore document fields. The `data` blob is what the
+app renders.
 
 ---
 
@@ -473,7 +522,22 @@ expresses the writer's claims/opinions (rather than facts).
 - ONE group of 2-3 items with the same options.
 - `instructions`: "Which TWO of the following are mentioned in the
   passage?\nChoose TWO letters, A–E."
-- Each item has 5 options A-E.
+- **Options go in `group.choices`** (5 entries, labels A–E), NOT in
+  `items[].options`. The renderer reads multi-select options from
+  `group.choices` only — putting them on the items makes them render blank.
+  Items are just `{ "number": N, "prompt": "" }`.
+  ```jsonc
+  "group": {
+    "range": [1, 2], "type": "multiple_choice_multi",
+    "instructions": "...Choose TWO letters, A–E.",
+    "choices": [
+      { "label": "A", "text": "..." }, { "label": "B", "text": "..." },
+      { "label": "C", "text": "..." }, { "label": "D", "text": "..." },
+      { "label": "E", "text": "..." }
+    ],
+    "items": [ { "number": 1, "prompt": "" }, { "number": 2, "prompt": "" } ]
+  }
+  ```
 - Answers: array per item, same array repeated:
   `{ "1": ["A","C"], "2": ["A","C"] }`
 
@@ -524,9 +588,35 @@ expresses the writer's claims/opinions (rather than facts).
 ### `diagram_labeling`
 
 - Provide a brief text description of the diagram in `context` (e.g.
-  "Diagram of a flowering plant" — we'll add real images later).
+  "Diagram of a flowering plant").
 - `items[].prompt`: label position (e.g. "Petal", "Stamen").
 - Answers: single word from the passage.
+- **Image (required when possible):** set `group.imageUrl` to a real, relevant
+  diagram image hosted on **Wikimedia Commons**. This is the ONLY allowed image
+  host (next/image is locked to `upload.wikimedia.org`). Rules:
+  - Choose a topic that has a clear, well-known labeled or labelable diagram on
+    Commons — e.g. flower/plant anatomy, the water cycle, a volcano cross-
+    section, the human eye/heart, an animal/plant cell, the carbon/nitrogen
+    cycle, a wave diagram, a longitudinal section of a tooth, etc.
+  - Use the **direct file URL**, which must start with
+    `https://upload.wikimedia.org/wikipedia/commons/...` and end in
+    `.png`, `.jpg`, `.jpeg`, `.svg`, or `.gif`. Do NOT use a `File:` page URL,
+    a `commons.wikimedia.org/wiki/...` URL, or a `thumb/` URL with a trailing
+    size segment unless it resolves to a real file.
+  - **Verify the URL with your fetch/web tool before saving** — it must return
+    an actual image (HTTP 200, image content-type). Never invent or guess a
+    filename; only use a URL you have confirmed exists. A reliable way to get a
+    valid direct URL: query the Commons API for the file, e.g.
+    `https://commons.wikimedia.org/w/api.php?action=query&titles=File:Human-eye-diagram.svg&prop=imageinfo&iiprop=url&format=json`
+    and read `imageinfo[0].url` (already the `upload.wikimedia.org` form).
+  - The renderer shows the image beside the text prompts; it does NOT overlay
+    the item numbers onto the picture. So the passage + `context` must let the
+    learner identify each labelled part by description (`items[].prompt`) — the
+    image is supporting context, not a numbered exam figure. Pick a diagram
+    whose parts are clearly named in your passage.
+  - If you cannot find and verify a suitable Commons image, **omit `imageUrl`**
+    entirely — the renderer falls back to the `context` text. A missing image is
+    fine; a broken/invented URL is not.
 
 ### `short_answer`
 

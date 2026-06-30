@@ -9,14 +9,12 @@ import {
   UserCircle,
   SignOut,
   BookOpenText,
+  Cards,
   Target,
   Sparkle,
   ChatCircle,
   Calendar,
   GraduationCap,
-  Bookmark,
-  Warning,
-  ChartLineUp,
   ClockCounterClockwise,
   CaretDown,
   Check,
@@ -47,9 +45,9 @@ const navSections: NavSection[] = [
   {
     items: [
       { href: "/home", label: "Home", icon: House, tint: "text-primary" },
-      { href: "/ai", label: "Ask Imora AI", icon: ChatCircle, tint: "text-blue" },
+      { href: "/ai", label: "AI", icon: ChatCircle, tint: "text-blue" },
       { href: "/courses", label: "Courses", icon: GraduationCap, tint: "text-emerald-500", match: (p) => p.startsWith("/courses") },
-      { href: "/study-planner", label: "Study Planner", icon: Calendar, tint: "text-violet-500", badge: "new" },
+      { href: "/planner", label: "Planner", icon: Calendar, tint: "text-violet-500", badge: "new" },
     ],
   },
   {
@@ -57,14 +55,12 @@ const navSections: NavSection[] = [
     items: [
       { href: "/tests",  label: "Tests",  icon: Target,       tint: "text-blue",    match: (p) => p.startsWith("/tests") },
       { href: "/drills", label: "Drills", icon: BookOpenText, tint: "text-primary", match: (p) => p.startsWith("/drills") },
+      { href: "/vocabulary", label: "Vocabulary", icon: Cards, tint: "text-amber-500", badge: "new", match: (p) => p.startsWith("/vocabulary") },
     ],
   },
   {
     header: "Progress",
     items: [
-      { href: "/progress/saved",           label: "Saved",          icon: Bookmark,    tint: "text-amber-500" },
-      { href: "/progress/mistakes",        label: "Mistakes Log",   icon: Warning,     tint: "text-coral" },
-      { href: "/progress/score-predictor", label: "Scores", icon: ChartLineUp, tint: "text-blue" },
       { href: "/progress/attempts",        label: "Attempts",       icon: ClockCounterClockwise, tint: "text-violet-500" },
     ],
   },
@@ -89,7 +85,7 @@ export default function Navbar() {
   const [product, setProduct] = useState<ProductKey>(() => {
     if (typeof window === "undefined") return "sat";
     try {
-      const stored = window.localStorage.getItem("imora.product");
+      const stored = window.localStorage.getItem("get9.product");
       if (stored === "sat" || stored === "ielts") return stored;
     } catch {}
     return "sat";
@@ -121,7 +117,7 @@ export default function Navbar() {
     if (!available) return;
     setProduct(key);
     try {
-      localStorage.setItem("imora.product", key);
+      localStorage.setItem("get9.product", key);
     } catch {}
     setProductOpenMobile(false);
     if (key === "ielts") {
@@ -137,17 +133,17 @@ export default function Navbar() {
     <>
       {/* ── Desktop sidebar ── */}
       <aside
-        className="fixed inset-y-0 left-0 z-[60] hidden w-[208px] flex-col border-r border-border/70 bg-white/95 backdrop-blur-xl min-[901px]:flex"
+        className="fixed inset-y-0 left-0 z-[60] hidden w-[180px] flex-col border-r border-border/70 bg-white/95 backdrop-blur-xl min-[901px]:flex"
         aria-label="Primary navigation"
       >
         {/* Logo */}
         <Link
           href={user ? "/home" : "/"}
-          className="flex h-[72px] shrink-0 items-center px-2 transition-opacity hover:opacity-90"
+          className="flex h-[72px] shrink-0 items-center pl-0 transition-opacity hover:opacity-90"
         >
           <Image
             src="/imora.png"
-            alt="Imora"
+            alt="Get9"
             width={72}
             height={72}
             className="h-14 w-14 -mr-3 object-contain"
@@ -155,7 +151,7 @@ export default function Navbar() {
             priority
           />
           <span className="text-[26px] font-black tracking-tight text-foreground">
-            Imora
+            Get9
           </span>
         </Link>
 
@@ -189,17 +185,19 @@ export default function Navbar() {
                           weight={isActive ? "fill" : "duotone"}
                           className={isActive ? "text-primary" : item.tint}
                         />
-                        <span className="flex-1 truncate">{item.label}</span>
-                        {item.badge === "new" && (
-                          <span className="shrink-0 rounded-full bg-blue/10 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-blue">
-                            New
-                          </span>
-                        )}
-                        {item.badge === "soon" && (
-                          <span className="shrink-0 rounded-full bg-amber-100/60 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-amber-700">
-                            Soon
-                          </span>
-                        )}
+                        <div className="flex flex-1 items-center gap-1.5 min-w-0">
+                          <span className="truncate">{item.label}</span>
+                          {item.badge === "new" && (
+                            <span className="shrink-0 rounded-full bg-blue/10 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-blue">
+                              New
+                            </span>
+                          )}
+                          {item.badge === "soon" && (
+                            <span className="shrink-0 rounded-full bg-amber-100/60 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-amber-700">
+                              Soon
+                            </span>
+                          )}
+                        </div>
                       </Link>
                     </li>
                   );
@@ -242,6 +240,9 @@ export default function Navbar() {
                 )}
                 <span className="min-w-0 flex-1 truncate text-sm font-bold">
                   {user.displayName?.split(" ")[0] || "Profile"}
+                </span>
+                <span className="shrink-0 inline-flex items-center rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-white select-none shadow-[0_2px_8px_rgba(245,158,11,0.2)]">
+                  PRO
                 </span>
               </Link>
               <button
@@ -294,7 +295,7 @@ export default function Navbar() {
                   priority
                 />
                 <span className="relative z-10 text-[24px] font-black tracking-tight text-foreground">
-                  Imora
+                  Get9
                 </span>
               </Link>
 

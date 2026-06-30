@@ -4,9 +4,8 @@ import { useRef, useState } from "react";
 import { signInWithCustomToken } from "firebase/auth";
 import { auth } from "@/lib/firebase/client";
 import { PaperPlaneTilt, ArrowSquareOut, CircleNotch } from "@phosphor-icons/react";
+import { TELEGRAM_BOT_URL, TELEGRAM_BOT_USERNAME } from "@/lib/telegram";
 
-// TODO: create a dedicated IELTS Telegram bot and set its username here.
-const BOT_URL = "https://t.me/imoraieltsbot";
 const LEN = 6;
 
 /**
@@ -82,13 +81,13 @@ export default function TelegramCodeEntry({ onSuccess }: { onSuccess: () => void
     <div className="flex flex-col items-center">
       {/* Step 1 — open the bot */}
       <a
-        href={BOT_URL}
+        href={TELEGRAM_BOT_URL}
         target="_blank"
         rel="noreferrer"
         className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[#2AABEE] py-3 text-sm font-bold text-white transition-all hover:bg-[#1c9ce0] hover:shadow-[0_8px_24px_rgba(42,171,238,0.35)] active:scale-[0.98]"
       >
         <PaperPlaneTilt size={18} weight="fill" />
-        Open @imoraieltsbot
+        Open @{TELEGRAM_BOT_USERNAME}
         <ArrowSquareOut size={15} weight="bold" className="opacity-70 transition-transform group-hover:translate-x-0.5" />
       </a>
       <p className="mt-2.5 text-center text-xs leading-relaxed text-muted">

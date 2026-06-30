@@ -30,18 +30,15 @@ export default function LandingNavbar() {
           >
             <Image
               src="/imora.png"
-              alt="Imora"
+              alt="Get9"
               width={56}
               height={56}
-              className="h-12 w-12 -mr-1.5 object-contain max-md:h-10 max-md:w-10"
+              className="h-14 w-14 -mr-3 object-contain max-md:h-11 max-md:w-11 max-md:-mr-2.5"
               quality={100}
               priority
             />
-            <span className="text-[24px] font-black tracking-tight text-foreground max-md:text-[20px]">
-              Imora
-            </span>
-            <span className="ml-1.5 inline-flex items-center rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-sm max-md:text-[9px] max-md:px-1">
-              Beta
+            <span className="text-[26px] font-black tracking-tight text-foreground max-md:text-[22px]">
+              Get9
             </span>
           </Link>
 

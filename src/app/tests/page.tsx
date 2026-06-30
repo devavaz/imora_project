@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import {
   getCambridgeCatalog,
   type BookSummary,
@@ -5,7 +6,13 @@ import {
 } from "@/data/cambridge/queries";
 import { TestsClient, type TestItem } from "./tests-client";
 
-function truncate(text: string, max: number) {
+// The Cambridge catalog is static content (no per-user data). ISR-cache the
+// rendered hub for an hour so the heavy `cambridge_tests` read runs ~once/hour
+// per region instead of on every visit; the CDN serves cached HTML in between.
+export const revalidate = 3600;
+
+function truncate(text: string | null | undefined, max: number) {
+  if (!text) return "";
   if (text.length <= max) return text;
   return text.slice(0, max).trimEnd() + "…";
 }
@@ -23,7 +30,7 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
     `${book.id}-${test.test_number}-${skill}-${suffix}`;
 
   // ─── Reading ─────────────────────────────────────────────────────────
-  const readingTitles = data.reading.map((p) => `"${p.title}"`).join(", ");
+  const readingTitles = (data.reading ?? []).map((p) => `"${p.title}"`).join(", ");
   items.push({
     id: idFor("reading", "full"),
     title: baseTitle,
@@ -41,9 +48,13 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
       : "3 academic passages, 40 questions.",
     href: hrefFull("reading"),
   });
-  data.reading.forEach((passage, idx) => {
+  (data.reading ?? []).forEach((passage, idx) => {
     const n = idx + 1;
-    const [from, to] = passage.questionRange;
+    const qr = passage.questionRange ?? (() => {
+      const ids = passage.groups.flatMap((g: any) => g.items.map((i: any) => i.id ?? i.number)).filter((x: any) => typeof x === 'number').sort((a: number, b: number) => a - b);
+      return ids.length ? [ids[0], ids[ids.length - 1]] : [1, 13];
+    })();
+    const [from, to] = qr;
     items.push({
       id: idFor("reading", `part-${n}`),
       title: `${baseTitle} · Passage ${n}`,
@@ -80,9 +91,13 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
       : "4 sections, 40 questions.",
     href: hrefFull("listening"),
   });
-  data.listening.forEach((section, idx) => {
+  (data.listening ?? []).forEach((section, idx) => {
     const n = idx + 1;
-    const [from, to] = section.questionRange;
+    const lqr = section.questionRange ?? (() => {
+      const ids = section.groups.flatMap((g: any) => g.items.map((i: any) => i.id ?? i.number)).filter((x: any) => typeof x === 'number').sort((a: number, b: number) => a - b);
+      return ids.length ? [ids[0], ids[ids.length - 1]] : [(n - 1) * 10 + 1, n * 10];
+    })();
+    const [from, to] = lqr;
     items.push({
       id: idFor("listening", `part-${n}`),
       title: `${baseTitle} · Section ${n}`,
@@ -116,7 +131,8 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
     description: "Task 1 (150 words) + Task 2 (250 words). 60 minutes.",
     href: hrefFull("writing"),
   });
-  data.writing.forEach((task, idx) => {
+  (Array.isArray(data.writing) ? data.writing : Object.values(data.writing ?? {})).forEach((rawTask, idx) => {
+    const task = rawTask as { prompt?: string; instruction?: string };
     const n = idx + 1;
     items.push({
       id: idFor("writing", `part-${n}`),
@@ -130,7 +146,7 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
       isPremium: false,
       duration: n === 1 ? 20 : 40,
       aiTag: `Task ${n} only`,
-      description: truncate(task.prompt, 110),
+      description: truncate(task.prompt ?? task.instruction ?? `Task ${n}`, 110),
       href: hrefPart("writing", n),
     });
   });
@@ -151,11 +167,11 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
     description: "Parts 1, 2, 3 — interviewer-led discussion. ~15 minutes.",
     href: hrefFull("speaking"),
   });
-  data.speaking.forEach((part, idx) => {
+  (data.speaking ?? []).forEach((part, idx) => {
     const n = idx + 1;
     const summary =
       part.cueCard?.split("\n")[0] ??
-      part.questions[0] ??
+      part.questions?.[0] ??
       part.topic;
     items.push({
       id: idFor("speaking", `part-${n}`),
@@ -169,7 +185,7 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
       isPremium: false,
       duration: n === 1 ? 5 : n === 2 ? 4 : 6,
       aiTag: `Part ${n} — ${part.topic}`,
-      description: truncate(summary, 110),
+      description: truncate(summary ?? `Part ${n}`, 110),
       href: hrefPart("speaking", n),
     });
   });
@@ -182,11 +198,21 @@ export default async function TestsPage() {
 
   const booksById = new Map<string, BookSummary>(books.map((b) => [b.id, b]));
   const items: TestItem[] = [];
-  for (const row of tests) {
+  const bookNum = (id: string) => parseInt(id.replace("cambridge-", ""), 10) || 0;
+  const sorted = [...tests].sort((a, b) =>
+    bookNum(b.book_id) !== bookNum(a.book_id)
+      ? bookNum(b.book_id) - bookNum(a.book_id)
+      : b.test_number - a.test_number,
+  );
+  for (const row of sorted) {
     const book = booksById.get(row.book_id);
     if (!book) continue;
     items.push(...buildTestItems(book, row));
   }
 
-  return <TestsClient tests={items} />;
+  return (
+    <Suspense>
+      <TestsClient tests={items} />
+    </Suspense>
+  );
 }

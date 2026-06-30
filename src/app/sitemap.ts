@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const siteUrl = "https://imora.uz";
+const siteUrl = "https://get9.uz";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const staticPages = [

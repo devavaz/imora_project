@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { pushCurriculum } from "./lib/fb.mjs";
+import { IELTS_FACTS } from "./courses/ielts-facts.mjs";
 
 const root = process.cwd();
 const file = path.join(root, "src/data/courses/curriculum.json");
@@ -27,9 +28,12 @@ if (!skill) {
 const existingCourses = skill.courses.map((c) => `${c.title} (${c.slug})`).join("; ") || "(none yet)";
 const existingLessons = skill.courses.flatMap((c) => c.lessons.map((l) => l.title)).join("; ");
 
-const prompt = `You are an IELTS curriculum designer. BEFORE answering, browse the web for the latest, most trustworthy IELTS information — prefer official sources (ielts.org, British Council, IDP IELTS, Cambridge). Ensure everything reflects the CURRENT test format and is accurate.
+const prompt = `You are an IELTS curriculum designer. Use the authoritative facts below as ground truth; for anything beyond them, prefer official sources (ielts.org, British Council, IDP IELTS, Cambridge) and browse the web to verify. Everything must reflect the real, current test — invent no fake question types, criteria, or format details.
+
+${IELTS_FACTS}
 
 Design ONE NEW course for the "${skill.title}" section of an IELTS Academic prep app.${hint ? `\nDesired theme/angle: ${hint}` : ""}
+Every lesson must teach a real, distinct, genuinely useful sub-skill for "${skill.title}" — grounded in the format and criteria above, not invented.
 
 It must NOT duplicate these existing courses: ${existingCourses}
 It must NOT repeat these existing lesson topics: ${existingLessons || "(none yet)"}

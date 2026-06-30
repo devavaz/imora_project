@@ -34,7 +34,7 @@ export default function Footer() {
               <span aria-hidden className="text-muted-foreground/50">•</span>
             </span>
           ))}
-          <span>Imora &copy; {year}</span>
+          <span>Get9 &copy; {year}</span>
         </nav>
 
         <div className="flex items-center gap-4 text-muted-foreground">

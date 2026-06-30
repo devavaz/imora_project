@@ -1,5 +1,5 @@
 function Bar({ className }: { className?: string }) {
-  return <div className={`rounded bg-secondary/50 animate-pulse ${className ?? ""}`} />;
+  return <div className={`skeleton rounded ${className ?? ""}`} />;
 }
 
 export default function ExamLoading() {

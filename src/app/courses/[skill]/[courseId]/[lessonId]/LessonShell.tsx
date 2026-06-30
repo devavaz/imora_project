@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useXpPill } from "@/context/XpPillContext";
 import { useProfile } from "@/hooks/useProfile";
@@ -9,12 +10,13 @@ import {
   CaretLeft,
   CaretRight,
   Lightning,
-  Play,
   CheckCircle,
   Check,
 } from "@phosphor-icons/react";
 import { SKILL_META, XP_PER_LESSON, type SkillKey } from "@/data/courses/ielts-curriculum";
 import { useCourseProgress, lessonKey } from "@/data/courses/progress";
+import type { LessonQuizQuestion } from "@/data/courses/types";
+import LessonQuiz from "./LessonQuiz";
 
 interface NavLesson {
   slug: string;
@@ -34,6 +36,7 @@ export default function LessonShell({
   lessons,
   prev,
   next,
+  quiz,
   children,
 }: {
   skill: SkillKey;
@@ -48,6 +51,7 @@ export default function LessonShell({
   lessons: NavLesson[];
   prev: NavLesson | null;
   next: NavLesson | null;
+  quiz?: LessonQuizQuestion[];
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -61,14 +65,21 @@ export default function LessonShell({
   const isLast = !next;
   const coursePath = `/courses/${skill}/${courseId}`;
 
+  const quizQuestions = quiz ?? [];
+  const hasQuiz = quizQuestions.length > 0;
+  // Already-completed lessons aren't re-gated.
+  const [quizAnswered, setQuizAnswered] = useState(false);
+  const quizLocked = hasQuiz && !quizAnswered && !done;
+
   const complete = () => {
+    if (quizLocked) return;
     if (!done) showXp(XP_PER_LESSON, "Lesson complete");
     markDone(skill, courseId, lessonId);
     router.push(next ? `${coursePath}/${next.slug}` : coursePath);
   };
 
   return (
-    <div className="min-h-screen w-screen bg-background min-[901px]:-ml-[184px]">
+    <div className="min-h-screen w-screen bg-background min-[901px]:-ml-[180px]">
       {/* ── Sticky shell header ── */}
       <header className="sticky top-0 z-50 flex h-14 items-center gap-2 border-b border-border/50 bg-background px-4">
         <Link href={coursePath} className="flex h-9 w-9 flex-none items-center justify-center rounded-lg text-foreground transition-colors hover:bg-surface">
@@ -119,32 +130,26 @@ export default function LessonShell({
       </header>
 
       <main className="mx-auto max-w-[720px] px-6 pb-24 pt-8 max-md:px-4 max-md:pt-6">
-        {/* Hero */}
-        <div className="relative overflow-hidden rounded-2xl bg-gray-900">
-          <div className="relative aspect-video w-full">
-            <div className="absolute inset-0 bg-gradient-to-br from-gray-800 to-gray-950" />
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-white/10 shadow-2xl backdrop-blur-sm">
-                <Play size={28} weight="fill" className="ml-1 text-white/40" />
-              </div>
-              <p className="text-sm font-semibold text-white/60">Video explanation coming soon</p>
-            </div>
-            <div className="absolute right-3 bottom-3 rounded-md bg-black/70 px-2 py-0.5 text-xs font-semibold text-white backdrop-blur-sm">
-              {minutes} min
-            </div>
-          </div>
-        </div>
-
         {/* Article */}
-        <article className="mt-10">
+        <article>
           <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className={`text-[11px] font-black uppercase tracking-wider ${meta.tint}`}>{skillTitle}</span>
-            <span className="text-[11px] font-medium text-muted">· {courseTitle} · Lesson {index + 1} of {total}</span>
+            <span className="text-[11px] font-medium text-muted">· {courseTitle} · Lesson {index + 1} of {total} · {minutes} min read</span>
           </div>
           <h1 className="mb-6 text-2xl font-black text-foreground">{lessonTitle}</h1>
 
           <div className="lesson-prose">{children}</div>
         </article>
+
+        {/* Knowledge-check quiz — must be answered before finishing */}
+        {hasQuiz && (
+          <LessonQuiz
+            questions={quizQuestions}
+            barClass={meta.bar}
+            tintClass={meta.tint}
+            onAllAnswered={setQuizAnswered}
+          />
+        )}
 
         {/* Footer */}
         <div className="mt-12 flex items-center justify-between border-t border-border/50 pt-6">
@@ -162,8 +167,14 @@ export default function LessonShell({
 
           <button
             onClick={complete}
-            className={`flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-bold shadow-sm transition-all hover:brightness-105 active:scale-[0.98] ${
-              done ? "bg-primary/10 text-primary ring-1 ring-primary/20" : "bg-primary text-white"
+            disabled={quizLocked}
+            title={quizLocked ? "Answer the knowledge check to finish" : undefined}
+            className={`flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-bold shadow-sm transition-all active:scale-[0.98] ${
+              quizLocked
+                ? "cursor-not-allowed bg-border/60 text-muted shadow-none"
+                : done
+                  ? "bg-primary/10 text-primary ring-1 ring-primary/20 hover:brightness-105"
+                  : "bg-primary text-white hover:brightness-105"
             }`}
           >
             {done ? <CheckCircle size={18} weight="fill" /> : <Check size={18} weight="bold" />}

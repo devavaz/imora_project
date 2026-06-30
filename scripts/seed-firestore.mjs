@@ -98,9 +98,16 @@ async function seedCambridge() {
     bookIds = readdirSync(BOOKS_DIR, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
   } catch { console.log("  cambridge: no books dir, skipped"); return; }
 
+  // Optional: restrict to specific books, e.g. --books=cambridge-3,cambridge-14
+  const booksArg = process.argv.find((a) => a.startsWith("--books="));
+  const bookFilter = booksArg
+    ? new Set(booksArg.slice("--books=".length).split(",").map((s) => s.trim()))
+    : null;
+
   const w = makeWriter();
   let books = 0, tests = 0;
   for (const bookId of bookIds) {
+    if (bookFilter && !bookFilter.has(bookId)) continue;
     let book;
     try { book = JSON.parse(readFileSync(join(BOOKS_DIR, bookId, "book.json"), "utf8")); } catch { continue; }
     await w.set(db.collection("cambridge_books").doc(bookId), {

@@ -4,6 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { pushCurriculum, pushLesson } from "./lib/fb.mjs";
+import { IELTS_FACTS, ACCURACY_RULES } from "./courses/ielts-facts.mjs";
+import { LESSON_SHAPES, EXAMPLE_DOMAINS, VARIETY_RULES } from "./courses/lesson-style.mjs";
 
 const root = process.cwd();
 const curriculum = JSON.parse(fs.readFileSync(path.join(root, "src/data/courses/curriculum.json"), "utf8"));
@@ -27,17 +29,10 @@ function clean(s) {
     .trim();
 }
 
-// Rotating lesson "shapes" so consecutive lessons don't feel formulaic.
-const STYLES = [
-  "Open with a realistic exam scenario or a question a learner just got wrong, then teach the technique through it.",
-  "Start by busting a common myth or misconception about this skill, then show what actually works.",
-  "Build the whole lesson around ONE worked example, walking through it from start to finish and drawing out the principles as you go.",
-  "Use a question-and-answer / FAQ style that answers the real questions learners have about this topic.",
-  "Contrast a weak attempt with a strong attempt side by side, then generalise the takeaways.",
-  "Start from what examiners reward (the band descriptors) and work backwards to concrete tactics.",
-  "Frame it as a short, punchy field guide / checklist the learner can apply immediately, explaining each item.",
-  "Tell it as a mini before-and-after improvement story of a candidate raising their band on this skill.",
-];
+// Rotating lesson "shapes" + example domains so consecutive lessons don't feel
+// formulaic. Shape and domain advance on DIFFERENT cycles (14 vs 12) so their
+// pairing keeps changing across a course.
+const STYLES = LESSON_SHAPES;
 
 const total = curriculum.skills.reduce((a, s) => a + s.courses.reduce((b, c) => b + c.lessons.length, 0), 0);
 let done = 0, made = 0, skipped = 0, failed = 0, gi = 0;
@@ -48,29 +43,37 @@ for (const s of curriculum.skills) {
     fs.mkdirSync(dir, { recursive: true });
     for (const [i, l] of c.lessons.entries()) {
       done++;
-      const style = STYLES[gi++ % STYLES.length];
+      const idx = gi++;
+      const style = STYLES[idx % STYLES.length];
+      const domain = EXAMPLE_DOMAINS[idx % EXAMPLE_DOMAINS.length];
       const file = path.join(dir, `${l.slug}.mdx`);
       if (fs.existsSync(file) && fs.statSync(file).size > 300) {
         skipped++;
         console.log(`[${done}/${total}] skip ${s.key}/${c.slug}/${l.slug}`);
         continue;
       }
-      const prompt = `You are an expert IELTS coach. BEFORE writing, browse the web to ground this lesson in the latest, most trustworthy and up-to-date IELTS guidance — prefer official sources (ielts.org, British Council, IDP IELTS, Cambridge). Reflect the current test format and avoid outdated or unverified claims.
+      const prompt = `You are an expert IELTS teacher writing one lesson for an IELTS Academic prep app. Your goal: a detailed, genuinely useful, FACTUALLY CORRECT lesson a Band 7-8 candidate can act on — no filler, no fabrication.
 
-Then write the full lesson content for an IELTS Academic prep app, in GitHub-Flavored Markdown.
+${IELTS_FACTS}
 
+GROUNDING: The facts above are settled — use them and do not restate the test format incorrectly. For anything specific NOT covered above (e.g. fine details, current-year guidance), rely on official sources (ielts.org, British Council, IDP IELTS, Cambridge) and browse the web to verify if unsure. If you cannot verify a specific claim, leave it out.
+
+${ACCURACY_RULES}
+
+LESSON TO WRITE
 Skill: ${s.title}
 Course: ${c.title}
 Lesson ${i + 1} of ${c.lessons.length}: ${l.title}
 Focus: ${l.summary}
+Write 800-1000 words, teaching this ONE focus clearly and deeply.
 
-Write 800-1000 words teaching this lesson to a candidate aiming for Band 7-8.
+${VARIETY_RULES}
+This lesson's structural approach: ${style}
+Where you need an example topic, draw it from: ${domain} (adapt naturally; don't force it).
 
-STRUCTURE THIS LESSON UNIQUELY — do NOT follow a fixed template and do NOT reuse generic section headings. Approach for THIS lesson: ${style} Vary your opening and the order and names of sections so it never feels formulaic. It must still teach the core idea clearly, include at least one concrete worked example, and give actionable tactics — but weave those into the chosen approach naturally instead of a rigid intro/concept/steps/mistakes/recap checklist.
-
-Use markdown headings (## and ###) with SPECIFIC, descriptive titles (never generic ones like "Introduction", "Overview", "Conclusion" or "Recap"), short paragraphs, lists where they help, and **bold** key terms.
-
-Make it visual and engaging with these components (and ONLY these), where they genuinely help — aim for 2-4 across the lesson, each on its own lines with a blank line before and after:
+FORMAT
+Use markdown headings (## and ###) with SPECIFIC, descriptive titles, short paragraphs, lists where they help, tables where useful, and **bold** for key terms.
+Make it visual with these components (and ONLY these), where they genuinely help — aim for 2-4 across the lesson, each on its own lines with a blank line before and after:
 - <Callout type="tip|note|warning|example">short helpful text</Callout>
 - <Flow steps="First|Second|Third" />  (a process/strategy as a flow diagram)
 - <Steps><Step>first action</Step><Step>second action</Step></Steps>  (a numbered method)
@@ -78,11 +81,10 @@ Make it visual and engaging with these components (and ONLY these), where they g
 - <BandScale band="7" />  (illustrate a band level)
 - <KeyTerm>term</KeyTerm>  (inline-highlight a key term)
 
-Rules:
+OUTPUT RULES
 - Output ONLY the markdown body. Do NOT include the lesson title as an H1 heading.
 - Use ONLY the components listed above and always close every tag. No other HTML tags, no code fences, no curly braces. Outside those components avoid the characters < and > (write "less than" / "greater than").
-- Keep using normal markdown too: ## and ### headings, paragraphs, **bold**, bullet/numbered lists, and tables.
-- No frontmatter, no commentary before or after.`;
+- No frontmatter, no commentary, no "Sources" list — just the lesson body.`;
       try {
         const out = clean(gen(prompt));
         if (out.length < 200) throw new Error("output too short");

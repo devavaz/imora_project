@@ -44,3 +44,8 @@ next-env.d.ts
 
 # Large Cambridge listening audio — host on CDN/Storage or Git LFS, not in git
 /public/cambridge/**/*.mp3
+
+# BBC 6 Minute English — personal/local use only, never ship
+/public/bbc-6min/
+/src/data/bbc/
+/src/app/bbc/

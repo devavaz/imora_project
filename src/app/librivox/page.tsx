@@ -1,0 +1,19 @@
+import { DrillRunner } from "@/app/drills/[type]/drill-runner";
+import type { Drill } from "@/data/drills/types";
+import episodes from "@/data/librivox/episodes.json";
+
+/**
+ * LibriVox listening-drill test harness — British-accent, public-domain
+ * audiobook excerpts (credit: reader, LibriVox). Audio streams from public R2.
+ * Note: LibriVox is classic literature, so it's an accent/listening source, not
+ * an IELTS-topical one.
+ */
+export const metadata = { title: "LibriVox Listening Drills (British)" };
+
+export default function LibriVoxPage() {
+  const drills = (episodes as unknown as Array<{ drill: Drill | null }>)
+    .map((e) => e.drill)
+    .filter((d): d is Drill => Boolean(d));
+
+  return <DrillRunner drills={drills} type="note_completion" label="LibriVox (British)" />;
+}

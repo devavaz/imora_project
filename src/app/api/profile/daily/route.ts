@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { cookies } from "next/headers";
 import { FieldValue } from "firebase-admin/firestore";
-import { getDailyChallenges, CHALLENGE_COLLECTION, CHALLENGE_FIELD } from "@/lib/challenges";
 
 async function getUser() {
   const cookieStore = await cookies();
@@ -25,38 +24,17 @@ export async function GET() {
     const today = new Date().toISOString().split("T")[0];
     const profileRef = adminDb.collection("profiles").doc(user.uid);
     const activityRef = profileRef.collection("dailyActivity").doc(today);
-    const challengeRef = profileRef.collection(CHALLENGE_COLLECTION).doc(today);
 
-    // Parallel reads — activity for progress, challenge doc for completion state
-    const [activityDoc, challengeDoc] = await Promise.all([activityRef.get(), challengeRef.get()]);
-
+    const activityDoc = await activityRef.get();
     const activityData = activityDoc.exists ? activityDoc.data()! : {};
     const problemsSolved: number = activityData.problemsSolved || 0;
     const lessonsCompleted: number = activityData.lessonsCompleted || 0;
-    // Read completions from the canonical location (same as home/challenges routes)
-    const completedChallengeIds: string[] = challengeDoc.exists
-      ? challengeDoc.data()?.[CHALLENGE_FIELD] || []
-      : [];
 
-    const todaysChallenges = getDailyChallenges(today);
-
-    const challenges = todaysChallenges.map((c) => {
-      const progress = c.type === "solve"
-        ? Math.min(problemsSolved, c.goal)
-        : Math.min(lessonsCompleted, c.goal);
-      return {
-        ...c,
-        progress,
-        done: completedChallengeIds.includes(c.id),
-        newlyCompleted: false,
-      };
-    });
-
+    // Daily Challenge state now lives on /api/home — it's derived from
+    // practice_sessions, not stored completion flags.
     return NextResponse.json({
       problemsSolved,
       lessonsCompleted,
-      completedChallengeIds,
-      challenges,
       date: today,
     });
   } catch (error) {

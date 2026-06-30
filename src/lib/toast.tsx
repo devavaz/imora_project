@@ -31,6 +31,7 @@ function emit(t: Omit<ToastItem, "id">) {
   const item: ToastItem = { ...t, id: ++counter };
   listeners.forEach((l) => l(item));
   if (t.type === "xp" && typeof window !== "undefined") {
+    import("@/lib/sound").then((s) => s.playReward()).catch(() => {});
     import("canvas-confetti")
       .then(({ default: confetti }) =>
         confetti({

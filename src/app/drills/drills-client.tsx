@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlignLeft,
@@ -11,6 +11,7 @@ import {
   CircleHelp,
   FileText,
   GitBranch,
+  Headphones,
   Image as ImageIcon,
   Link2,
   ListChecks,
@@ -27,7 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { QuestionType } from "@/data/cambridge/types";
-import { DRILL_TYPES } from "@/data/drills/constants";
+import { DRILL_TYPES, LISTENING_DRILL_TYPES, DRILL_SKILL_STORAGE_KEY } from "@/data/drills/constants";
 import type { DailyLevelMatrix, DrillDifficulty } from "@/data/drills/types";
 
 type LevelFilter = "All" | DrillDifficulty;
@@ -58,21 +59,49 @@ const ICON_BY_TYPE: Record<QuestionType, LucideIcon> = {
   map_labeling: ImageIcon,
 };
 
+type Skill = "reading" | "listening";
+
 interface DrillsClientProps {
   cambridgeCounts: Record<QuestionType, number>;
+  listeningCounts: Record<QuestionType, number>;
   dailyLevelMatrix: DailyLevelMatrix;
 }
 
-function sumCounts(counts: Record<QuestionType, number>): number {
-  return DRILL_TYPES.reduce((acc, t) => acc + (counts[t.type] ?? 0), 0);
+type DrillTypeDef = { type: QuestionType; label: string; slug: string };
+
+function sumCounts(
+  counts: Record<QuestionType, number>,
+  types: ReadonlyArray<DrillTypeDef> = DRILL_TYPES,
+): number {
+  return types.reduce((acc, t) => acc + (counts[t.type] ?? 0), 0);
 }
 
 export function DrillsClient({
   cambridgeCounts,
+  listeningCounts,
   dailyLevelMatrix,
 }: DrillsClientProps) {
   const [activeCategory, setActiveCategory] = useState<Category>("Daily");
   const [selectedLevel, setSelectedLevel] = useState<LevelFilter>("All");
+  // Reading vs Listening is the primary axis. Listening is Cambridge-only for now.
+  // Initial render matches SSR ("reading"); the last-used tab is restored from
+  // localStorage after mount so returning from a drill reopens the right skill.
+  const [skill, setSkillState] = useState<Skill>("reading");
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(DRILL_SKILL_STORAGE_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (stored === "reading" || stored === "listening") setSkillState(stored);
+    } catch {}
+  }, []);
+  const setSkill = (next: Skill) => {
+    setSkillState(next);
+    try {
+      localStorage.setItem(DRILL_SKILL_STORAGE_KEY, next);
+    } catch {}
+  };
+  const isListening = skill === "listening";
+  const activeTypes = isListening ? LISTENING_DRILL_TYPES : DRILL_TYPES;
 
   // Per-type Daily totals derived from the level matrix.
   const dailyCounts = {} as Record<QuestionType, number>;
@@ -95,17 +124,25 @@ export function DrillsClient({
 
   const cambridgeTotal = sumCounts(cambridgeCounts);
   const dailyTotal = sumCounts(dailyCounts);
+  const listeningTotal = sumCounts(listeningCounts, LISTENING_DRILL_TYPES);
 
-  const counts =
-    activeCategory === "Daily" ? dailyFilteredCounts : cambridgeCounts;
-  const totalAvailable = sumCounts(counts);
+  const counts = isListening
+    ? listeningCounts
+    : activeCategory === "Daily"
+    ? dailyFilteredCounts
+    : cambridgeCounts;
+  const totalAvailable = sumCounts(counts, activeTypes);
 
   const isCategoryEmpty = (c: Category) =>
     (c === "Daily" ? dailyTotal : cambridgeTotal) === 0;
-  const isActiveCategoryEmpty = isCategoryEmpty(activeCategory);
+  const isActiveCategoryEmpty = isListening
+    ? listeningTotal === 0
+    : isCategoryEmpty(activeCategory);
 
-  const showLevelFilter = activeCategory === "Daily" && !isActiveCategoryEmpty;
-  const filtersActive = activeCategory === "Daily" && selectedLevel !== "All";
+  const showLevelFilter =
+    !isListening && activeCategory === "Daily" && !isActiveCategoryEmpty;
+  const filtersActive =
+    !isListening && activeCategory === "Daily" && selectedLevel !== "All";
 
   return (
     <div className="flex-1 p-6 md:p-8 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full">
@@ -126,32 +163,60 @@ export function DrillsClient({
         </p>
       </div>
 
-      {/* ─── CATEGORY TABS ─── */}
+      {/* ─── SKILL TOGGLE (primary axis) ─── */}
       <div className="flex flex-wrap gap-1 bg-secondary/40 p-0.5 rounded-lg border border-border/45 w-fit">
-        {CATEGORY_TABS.map((tab) => {
-          const isActive = activeCategory === tab.id;
-          const isEmpty = isCategoryEmpty(tab.id);
+        {([
+          { id: "reading" as Skill, label: "Reading", icon: BookOpen },
+          { id: "listening" as Skill, label: "Listening", icon: Headphones },
+        ]).map((s) => {
+          const active = skill === s.id;
+          const SkillIcon = s.icon;
           return (
             <button
-              key={tab.id}
-              onClick={() => setActiveCategory(tab.id)}
+              key={s.id}
+              onClick={() => setSkill(s.id)}
               className={cn(
-                "text-xs font-semibold tracking-tight transition-all px-3 py-1.5 rounded-md cursor-pointer outline-none flex items-center gap-1.5",
-                isActive
+                "text-xs font-semibold tracking-tight transition-all px-3.5 py-1.5 rounded-md cursor-pointer outline-none flex items-center gap-1.5",
+                active
                   ? "bg-card text-brand-primary shadow-2xs ring-1 ring-black/[0.03] dark:ring-white/[0.03]"
                   : "text-muted-foreground/60 hover:text-foreground hover:bg-secondary/20",
               )}
             >
-              <span>{tab.label}</span>
-              {isEmpty && (
-                <span className="text-xsmall font-bold tracking-wider uppercase text-muted-foreground/45 bg-secondary/40 px-1 py-0.5 rounded-sm leading-none">
-                  soon
-                </span>
-              )}
+              <SkillIcon className="h-3.5 w-3.5" />
+              <span>{s.label}</span>
             </button>
           );
         })}
       </div>
+
+      {/* ─── CATEGORY TABS (Reading only — Listening is Cambridge-sourced) ─── */}
+      {!isListening && (
+        <div className="flex flex-wrap gap-1 bg-secondary/40 p-0.5 rounded-lg border border-border/45 w-fit">
+          {CATEGORY_TABS.map((tab) => {
+            const isActive = activeCategory === tab.id;
+            const isEmpty = isCategoryEmpty(tab.id);
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveCategory(tab.id)}
+                className={cn(
+                  "text-xs font-semibold tracking-tight transition-all px-3 py-1.5 rounded-md cursor-pointer outline-none flex items-center gap-1.5",
+                  isActive
+                    ? "bg-card text-brand-primary shadow-2xs ring-1 ring-black/[0.03] dark:ring-white/[0.03]"
+                    : "text-muted-foreground/60 hover:text-foreground hover:bg-secondary/20",
+                )}
+              >
+                <span>{tab.label}</span>
+                {isEmpty && (
+                  <span className="text-xsmall font-bold tracking-wider uppercase text-muted-foreground/45 bg-secondary/40 px-1 py-0.5 rounded-sm leading-none">
+                    soon
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* ─── BODY: Cambridge grid OR empty state for other categories ─── */}
       {isActiveCategoryEmpty ? (
@@ -165,12 +230,16 @@ export function DrillsClient({
             </div>
             <div className="space-y-0.5 flex-1">
               <h2 className="text-sm font-semibold text-foreground">
-                {activeCategory === "Daily"
+                {isListening
+                  ? "Listen, then answer — one question type at a time"
+                  : activeCategory === "Daily"
                   ? "Fresh drills built from open-licensed science writing"
                   : "Each drill = 5 sets from real Cambridge tests"}
               </h2>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                {activeCategory === "Daily"
+                {isListening
+                  ? "Original exam-style audio with British voices, focused on one question type. Replay as much as you like, then reveal the transcript to review."
+                  : activeCategory === "Daily"
                   ? "Short reading passages adapted from CC-BY sources like The Conversation and Wikipedia, written to exam difficulty. New material added regularly."
                   : "No timer. Scored immediately. Built from the same passages you'll see on exam day, sliced down to the one technique you're practising."}
               </p>
@@ -225,18 +294,19 @@ export function DrillsClient({
                 Choose a question type
               </h3>
               <span className="text-xsmall text-muted-foreground/55 font-mono">
-                {DRILL_TYPES.length} types
+                {activeTypes.length} types
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {DRILL_TYPES.map(({ type, label, slug }) => {
+              {activeTypes.map(({ type, label, slug }) => {
                 const Icon = ICON_BY_TYPE[type];
                 const count = counts[type] ?? 0;
                 const disabled = count === 0;
 
-                const href =
-                  activeCategory === "Daily"
+                const href = isListening
+                  ? `/drills/${slug}?skill=listening`
+                  : activeCategory === "Daily"
                     ? selectedLevel === "All"
                       ? `/drills/${slug}?source=daily&level=all`
                       : `/drills/${slug}?source=daily&level=${selectedLevel}`

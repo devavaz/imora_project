@@ -1,0 +1,423 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  Check,
+  List,
+  RotateCcw,
+  Sparkles,
+  Volume2,
+  X,
+} from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+import { getDeck, getDeckWords, type Word } from "../../data";
+
+/* ─────────────────────────────────────────────────────────────────────────
+ * Flashcard spaced-repetition session (Leitner). Interface mock — SRS state
+ * lives in memory for this session only. Persist box/dueAt to Firestore later.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+type Rating = "again" | "hard" | "good" | "easy";
+
+type SessionCard = { w: Word; box: number; lapses: number };
+
+/** Leitner box → human interval, shown on the rating buttons. */
+const BOX_INTERVAL: Record<number, string> = {
+  1: "1 day",
+  2: "3 days",
+  3: "1 week",
+  4: "2 weeks",
+  5: "1 month",
+  6: "3 months",
+};
+function intervalFor(box: number) {
+  return BOX_INTERVAL[Math.max(1, Math.min(6, box))];
+}
+
+const RATINGS: Array<{
+  id: Rating;
+  label: string;
+  key: string;
+  sub: (box: number) => string;
+  cls: string;
+}> = [
+  { id: "again", label: "Again", key: "1", sub: () => "<1 min", cls: "border-coral/30 text-coral hover:bg-coral/10" },
+  { id: "hard", label: "Hard", key: "2", sub: (b) => intervalFor(Math.max(1, b)), cls: "border-amber-400/40 text-amber-600 hover:bg-amber-400/10" },
+  { id: "good", label: "Good", key: "3", sub: (b) => intervalFor(b + 1), cls: "border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/10" },
+  { id: "easy", label: "Easy", key: "4", sub: (b) => intervalFor(b + 2), cls: "border-blue/40 text-blue hover:bg-blue/10" },
+];
+
+export function ReviewClient({ deckId }: { deckId: string }) {
+  const deck = getDeck(deckId)!;
+  const initial = useMemo<SessionCard[]>(
+    () => getDeckWords(deckId).map((w) => ({ w, box: w.box, lapses: 0 })),
+    [deckId],
+  );
+  const total = initial.length;
+
+  const [queue, setQueue] = useState<SessionCard[]>(initial);
+  const [flipped, setFlipped] = useState(false);
+  const [graduated, setGraduated] = useState(0);
+  const [reviews, setReviews] = useState(0);
+  const [lapses, setLapses] = useState(0);
+
+  const current = queue[0];
+  const done = queue.length === 0;
+
+  const restart = useCallback(() => {
+    setQueue(initial);
+    setFlipped(false);
+    setGraduated(0);
+    setReviews(0);
+    setLapses(0);
+  }, [initial]);
+
+  const flip = useCallback(() => setFlipped(true), []);
+  const toggleFlip = useCallback(() => setFlipped((f) => !f), []);
+
+  const rate = useCallback(
+    (rating: Rating) => {
+      setFlipped(false);
+      setReviews((r) => r + 1);
+      setQueue((q) => {
+        if (q.length === 0) return q;
+        const [card, ...rest] = q;
+        const graduate = rating === "good" || rating === "easy";
+        if (graduate) {
+          setGraduated((g) => g + 1);
+          return rest;
+        }
+        if (rating === "again") setLapses((l) => l + 1);
+        const newBox = rating === "again" ? 1 : Math.max(1, card.box);
+        const updated: SessionCard = {
+          ...card,
+          box: newBox,
+          lapses: card.lapses + (rating === "again" ? 1 : 0),
+        };
+        const offset = Math.min(rating === "again" ? 2 : 4, rest.length);
+        return [...rest.slice(0, offset), updated, ...rest.slice(offset)];
+      });
+    },
+    [],
+  );
+
+  // Keyboard: Space/Enter to flip, 1–4 to rate.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (done) return;
+      if (!flipped && (e.code === "Space" || e.key === "Enter")) {
+        e.preventDefault();
+        flip();
+        return;
+      }
+      if (flipped) {
+        const r = RATINGS.find((x) => x.key === e.key);
+        if (r) {
+          e.preventDefault();
+          rate(r.id);
+        }
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [flipped, done, flip, rate]);
+
+  // Celebrate on completion.
+  useEffect(() => {
+    if (!done) return;
+    if (typeof window === "undefined") return;
+    import("canvas-confetti")
+      .then(({ default: confetti }) =>
+        confetti({
+          particleCount: 110,
+          spread: 70,
+          origin: { x: 0.5, y: 0.7 },
+          colors: ["#2ECC71", "#FBBF24", "#F97316", "#3B82F6", "#A855F7"],
+          startVelocity: 32,
+          zIndex: 9999,
+        }),
+      )
+      .catch(() => {});
+  }, [done]);
+
+  const progress = Math.round((graduated / total) * 100);
+
+  return (
+    // Full-screen shell: this route has no sidebar, so cancel the body's
+    // min-[901px]:pl-[180px] (reserved for the nav) — otherwise the whole shell,
+    // and the top-left X, sits 180px in from the viewport edge on desktop.
+    <div className="min-h-screen w-full bg-background text-foreground flex flex-col min-[901px]:-ml-[180px] min-[901px]:w-screen">
+      {/* ─── TOP BAR ─── */}
+      <div className="flex items-center gap-3 px-4 sm:px-6 h-14 border-b border-border/50">
+        <Link
+          href="/vocabulary"
+          className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+          aria-label="Close review"
+        >
+          <X className="h-4.5 w-4.5" />
+        </Link>
+
+        <div className="flex-1 max-w-md mx-auto">
+          <div className="h-1.5 rounded-full bg-secondary/60 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-brand-primary transition-all duration-500"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-mono text-muted-foreground/70 tabular-nums">
+            {graduated}/{total}
+          </span>
+          <Link
+            href={`/vocabulary/${deckId}`}
+            className="hidden sm:inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+            aria-label="Browse all words"
+          >
+            <List className="h-4 w-4" />
+          </Link>
+        </div>
+      </div>
+
+      {/* ─── CARD ─── */}
+      <div className="flex-1 flex flex-col items-center justify-center px-4 py-6">
+        {current && (
+        <div className="w-full max-w-lg">
+          <div className="flex items-center justify-center gap-2 mb-4">
+            <span
+              className="text-[11px] font-semibold uppercase tracking-wider"
+              style={{ color: deck.tint.accent }}
+            >
+              {deck.title}
+            </span>
+          </div>
+
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={toggleFlip}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.code === "Space") {
+                e.preventDefault();
+                toggleFlip();
+              }
+            }}
+            className="group/card w-full cursor-pointer outline-none [perspective:1600px]"
+            aria-label={flipped ? "Show word" : "Reveal answer"}
+          >
+            <div
+              className="relative w-full min-h-[340px] transition-transform duration-500 ease-out [transform-style:preserve-3d]"
+              style={{ transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)" }}
+            >
+              {/* Front */}
+              <div className="absolute inset-0 rounded-2xl bg-card ring-1 ring-foreground/10 shadow-sm p-6 sm:p-8 flex flex-col [backface-visibility:hidden] [-webkit-backface-visibility:hidden] transition-shadow group-hover/card:shadow-md">
+                <FrontFace word={current.w} />
+              </div>
+              {/* Back */}
+              <div className="absolute inset-0 rounded-2xl bg-card ring-1 ring-foreground/10 shadow-sm p-6 sm:p-8 flex flex-col overflow-y-auto [backface-visibility:hidden] [-webkit-backface-visibility:hidden] [transform:rotateY(180deg)]">
+                <BackFace word={current.w} accent={deck.tint.accent} />
+              </div>
+            </div>
+          </div>
+
+          {/* ─── ACTIONS ─── */}
+          <div className="mt-5">
+            {!flipped ? (
+              <button
+                type="button"
+                onClick={flip}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-primary px-5 py-3.5 text-sm font-semibold text-white shadow-sm shadow-brand-glow transition-all hover:bg-brand-wine hover:shadow-md active:scale-[0.99] cursor-pointer"
+              >
+                Show answer
+                <span className="text-[11px] font-normal text-white/60">Space</span>
+              </button>
+            ) : (
+              <div className="grid grid-cols-4 gap-2">
+                {RATINGS.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => rate(r.id)}
+                    className={cn(
+                      "flex flex-col items-center justify-center gap-0.5 rounded-xl border bg-card py-2.5 transition-all active:scale-[0.97] cursor-pointer",
+                      r.cls,
+                    )}
+                  >
+                    <span className="text-sm font-semibold">{r.label}</span>
+                    <span className="text-[10px] font-mono opacity-70">{r.sub(current.box)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <p className="text-center text-[11px] text-muted-foreground/55 mt-4">
+            {flipped
+              ? "How well did you recall it? Be honest — it tunes your next review."
+              : "Recall the meaning, then reveal."}
+          </p>
+        </div>
+        )}
+      </div>
+
+      {done && (
+        <CompletionModal
+          deckTitle={deck.title}
+          reviews={reviews}
+          lapses={lapses}
+          total={total}
+          onRestart={restart}
+        />
+      )}
+    </div>
+  );
+}
+
+function FrontFace({ word }: { word: Word }) {
+  return (
+    <div className="flex-1 flex flex-col items-center justify-center text-center gap-3">
+      <div className="flex items-center gap-2.5">
+        <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
+          {word.word}
+        </h2>
+        <span
+          role="button"
+          tabIndex={-1}
+          onClick={(e) => e.stopPropagation()}
+          className="inline-flex items-center justify-center h-8 w-8 rounded-full text-muted-foreground hover:text-brand-primary hover:bg-brand-surface transition-colors"
+          aria-label="Play pronunciation"
+        >
+          <Volume2 className="h-4.5 w-4.5" />
+        </span>
+      </div>
+      <div className="flex items-center gap-2 text-sm text-muted-foreground/70">
+        <span className="font-mono">{word.ipa}</span>
+        <span className="italic">{word.pos}</span>
+      </div>
+    </div>
+  );
+}
+
+function BackFace({ word, accent }: { word: Word; accent: string }) {
+  return (
+    <div className="flex-1 flex flex-col gap-4">
+      <div className="flex items-center gap-2 flex-wrap">
+        <h3 className="text-lg font-semibold tracking-tight text-foreground">{word.word}</h3>
+        <span
+          role="button"
+          tabIndex={-1}
+          onClick={(e) => e.stopPropagation()}
+          className="inline-flex items-center justify-center h-7 w-7 rounded-full text-muted-foreground hover:text-brand-primary hover:bg-brand-surface transition-colors"
+          aria-label="Play pronunciation"
+        >
+          <Volume2 className="h-4 w-4" />
+        </span>
+        <span className="text-[11px] text-muted-foreground/60 font-mono">{word.ipa}</span>
+        <span className="text-[11px] italic text-muted-foreground/55">{word.pos}</span>
+        <Badge variant="outline" className="border-border/70 ml-auto">{word.band}</Badge>
+      </div>
+
+      <p className="text-base text-foreground/90 leading-snug">{word.definition}</p>
+
+      <p
+        className="text-sm text-muted-foreground leading-relaxed border-l-2 pl-3"
+        style={{ borderColor: accent }}
+      >
+        {word.example}
+      </p>
+
+      <div className="flex items-center gap-1.5 flex-wrap mt-auto pt-2">
+        {word.collocations.map((c) => (
+          <span
+            key={c}
+            className="text-[11px] font-medium text-foreground/70 bg-secondary/50 rounded-full px-2.5 py-1"
+          >
+            {c}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CompletionModal({
+  deckTitle,
+  reviews,
+  lapses,
+  total,
+  onRestart,
+}: {
+  deckTitle: string;
+  reviews: number;
+  lapses: number;
+  total: number;
+  onRestart: () => void;
+}) {
+  const recalled = Math.max(0, reviews - lapses);
+  const accuracy = reviews ? Math.round((recalled / reviews) * 100) : 100;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center px-4"
+    >
+      {/* backdrop */}
+      <div className="absolute inset-0 bg-foreground/40 backdrop-blur-sm animate-in fade-in duration-200" />
+
+      {/* dialog */}
+      <div className="relative max-w-sm w-full text-center rounded-2xl bg-card ring-1 ring-foreground/10 shadow-xl p-6 sm:p-7 animate-in fade-in-50 zoom-in-95 duration-300">
+        <div className="mx-auto h-16 w-16 rounded-2xl bg-brand-surface text-brand-primary flex items-center justify-center mb-5">
+          <Check className="h-8 w-8" strokeWidth={2.5} />
+        </div>
+
+        <div className="flex items-center justify-center gap-1.5 text-brand-primary mb-1">
+          <Sparkles className="h-3.5 w-3.5" />
+          <span className="text-xsmall uppercase tracking-widest font-semibold">Session complete</span>
+        </div>
+        <h1 className="text-2xl font-semibold tracking-tight">{deckTitle} cleared</h1>
+        <p className="text-xs text-muted-foreground mt-1">
+          All {total} cards reviewed. Each one is rescheduled — you&apos;ll see them again right before you&apos;d forget.
+        </p>
+
+        <div className="grid grid-cols-3 gap-2.5 mt-6">
+          <Stat value={String(reviews)} label="Reviews" />
+          <Stat value={`${accuracy}%`} label="Recall" />
+          <Stat value={`+${total * 4}`} label="XP earned" />
+        </div>
+
+        <div className="flex flex-col gap-2.5 mt-7">
+          <Link
+            href="/vocabulary"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-primary px-5 py-3 text-sm font-semibold text-white shadow-sm shadow-brand-glow transition-all hover:bg-brand-wine hover:shadow-md cursor-pointer"
+          >
+            Back to vocabulary
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+          <button
+            type="button"
+            onClick={onRestart}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:border-brand-primary/30 hover:text-brand-primary cursor-pointer"
+          >
+            <RotateCcw className="h-4 w-4" />
+            Review again
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="rounded-xl bg-card ring-1 ring-foreground/10 shadow-sm py-3">
+      <div className="text-lg font-bold font-mono text-foreground leading-none">{value}</div>
+      <div className="text-[11px] text-muted-foreground/70 mt-1">{label}</div>
+    </div>
+  );
+}

@@ -2,8 +2,6 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { toast } from "@/lib/toast";
 import {
   ChevronLeft,
@@ -26,7 +24,7 @@ import GradePanel from "@/components/GradePanel";
 const CUE_CARD_TOPIC = "Describe a book that had a major influence on you.";
 const CUE_CARD_PROMPT = `${CUE_CARD_TOPIC}\nYou should say: what book it is and who wrote it; when you read it; what it is about; and explain why it had a major influence on you.`;
 
-// Speech Spectrogram SVG Waveform Animator
+// Speech Spectrogram SVG Waveform Animator — landing greens.
 const SpeechSpectrogram = ({ isActive }: { isActive: boolean }) => {
   const [phase, setPhase] = useState(0);
 
@@ -45,13 +43,13 @@ const SpeechSpectrogram = ({ isActive }: { isActive: boolean }) => {
 
   const width = 320;
   const height = 48;
-  
+
   const getPath = (amplitude: number, freq: number, phaseShift: number) => {
-    let points = [];
+    const points = [];
     for (let x = 0; x <= width; x += 4) {
       // Create a smooth bell curve envelope
       const envelope = Math.sin((x / width) * Math.PI);
-      const y = (height / 2) + Math.sin((x * freq) + phase + phaseShift) * amplitude * envelope;
+      const y = height / 2 + Math.sin(x * freq + phase + phaseShift) * amplitude * envelope;
       points.push(`${x},${y}`);
     }
     return `M 0,${height / 2} L ${points.join(" L ")} L ${width},${height / 2}`;
@@ -62,27 +60,27 @@ const SpeechSpectrogram = ({ isActive }: { isActive: boolean }) => {
   const path3 = getPath(6, 0.11, Math.PI);
 
   return (
-    <div className="w-full max-w-xs h-16 flex items-center justify-center bg-brand-surface/20 dark:bg-black/25 rounded-xl px-4 border border-brand-primary/10 overflow-hidden relative">
+    <div className="relative flex h-16 w-full max-w-xs items-center justify-center overflow-hidden rounded-xl border border-line bg-white px-4">
       <svg width="100%" height="100%" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="overflow-visible">
         <defs>
           <linearGradient id="waveGrad1" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="var(--brand-coral)" stopOpacity="0.8" />
-            <stop offset="50%" stopColor="var(--brand-primary)" stopOpacity="0.9" />
-            <stop offset="100%" stopColor="var(--brand-wine)" stopOpacity="0.8" />
+            <stop offset="0%" stopColor="#38d97f" stopOpacity="0.85" />
+            <stop offset="50%" stopColor="#2ecc71" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#0a7a3a" stopOpacity="0.85" />
           </linearGradient>
           <linearGradient id="waveGrad2" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="oklch(0.60 0.15 150)" stopOpacity="0.4" />
-            <stop offset="50%" stopColor="var(--brand-coral)" stopOpacity="0.6" />
-            <stop offset="100%" stopColor="oklch(0.55 0.18 25)" stopOpacity="0.5" />
+            <stop offset="0%" stopColor="#78deac" stopOpacity="0.4" />
+            <stop offset="50%" stopColor="#2ecc71" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#38d97f" stopOpacity="0.45" />
           </linearGradient>
         </defs>
-        
+
         {/* Layer 2 */}
         <path d={path2} fill="none" stroke="url(#waveGrad2)" strokeWidth="2" className="transition-all duration-75" />
-        
+
         {/* Layer 3 */}
-        <path d={path3} fill="none" stroke="oklch(0.72 0.20 25)" strokeWidth="1" strokeDasharray="3,3" opacity="0.4" className="transition-all duration-75" />
-        
+        <path d={path3} fill="none" stroke="#2ecc71" strokeWidth="1" strokeDasharray="3,3" opacity="0.35" className="transition-all duration-75" />
+
         {/* Layer 1 (Main) */}
         <path d={path1} fill="none" stroke="url(#waveGrad1)" strokeWidth="3" className="transition-all duration-75" />
       </svg>
@@ -117,7 +115,7 @@ export default function SpeakingExamPage() {
   };
 
   const insertKeywords = () => {
-    setScratchpadText((prev) => 
+    setScratchpadText((prev) =>
       prev + (prev ? "\n" : "") + "Boosters: profoundly resonated, literary masterpiece, paradigm shift, thought-provoking"
     );
     toast.success("Vocabulary boosters inserted!");
@@ -144,6 +142,7 @@ export default function SpeakingExamPage() {
     return () => {
       if (prepTimerRef.current) clearInterval(prepTimerRef.current);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPrepping, prepTimeLeft]);
 
   // Recording Timer Effect
@@ -215,6 +214,7 @@ export default function SpeakingExamPage() {
   };
 
   // Grade the spoken response (transcript) with Gemini, then record the session.
+  // One call per distinct transcript — useGrade dedupes unchanged re-clicks.
   const gradeSpeaking = async () => {
     const text = transcript.trim();
     if (text.length < 20) {
@@ -234,6 +234,7 @@ export default function SpeakingExamPage() {
         label: "Speaking · Part 2",
         bandEstimate: g.band,
         durationSeconds: recordingSeconds,
+        criteria: g.criteria?.map((c) => ({ name: c.name, band: c.band })),
         details: { topic: CUE_CARD_TOPIC, transcript: text },
       });
     }
@@ -250,27 +251,32 @@ export default function SpeakingExamPage() {
     return `${mins}:${secs.toString().padStart(2, "0")}`;
   };
 
-  // Mock speaking waveform bounce
-  const speakingWave = [10, 40, 20, 60, 80, 40, 95, 30, 70, 50, 80, 20, 45, 90, 30, 10, 50, 70, 40, 60];
-
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col h-screen overflow-hidden">
-      {/* Speaking Header */}
-      <div className="bg-card border-b border-border px-4 py-3 flex items-center justify-between shadow-xs shrink-0">
+    <div className="imora-landing flex h-screen min-h-screen flex-col overflow-hidden">
+      {/* Header */}
+      <div className="flex shrink-0 items-center justify-between border-b border-line bg-white/70 px-4 py-3 backdrop-blur">
         <div className="flex items-center gap-3">
-          <Link href="/tests" className="text-muted-foreground hover:text-foreground text-xs font-semibold flex items-center gap-1">
+          <Link
+            href="/tests"
+            className="flex items-center gap-1 text-xs font-semibold t-faint transition-colors hover:text-[var(--ink)]"
+          >
             <ChevronLeft className="h-4 w-4" /> Back to Tests
           </Link>
-          <span className="h-4 w-[1px] bg-border" />
-          <h2 className="text-sm font-semibold text-foreground">IELTS Speaking Simulation Room</h2>
+          <span className="h-4 w-px bg-[var(--line-strong)]" />
+          <div className="flex flex-col">
+            <span className="eyebrow text-[9px]">IELTS Speaking</span>
+            <h2 className="text-[13px] font-bold t-ink">Simulation room · Part 2</h2>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="bg-card text-muted-foreground">Practice Mode</Badge>
+          <span className="chip px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider t-green">
+            Practice mode
+          </span>
           <button
             onClick={toggleFullscreen}
             title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-            className="p-1.5 text-muted-foreground hover:text-brand-primary hover:bg-brand-surface rounded-lg transition-colors cursor-pointer border border-transparent hover:border-brand-primary/10"
+            className="rounded-lg border border-transparent p-1.5 t-faint transition-colors hover:border-line hover:bg-white hover:text-[var(--green-deep)]"
           >
             {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </button>
@@ -278,41 +284,48 @@ export default function SpeakingExamPage() {
       </div>
 
       {/* Main Layout Grid */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Left Side: Mock Examiner & Prep Cue Card & Notepad */}
-        <div className="w-1/2 p-6 md:p-8 bg-secondary/10 dark:bg-secondary/5 border-r border-border overflow-y-auto space-y-5 flex flex-col justify-between">
+      <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
+        {/* Left Side: Examiner, Cue Card, Scratchpad, Prep timer */}
+        <div className="flex w-full flex-col justify-between space-y-5 overflow-y-auto border-b border-line bg-paper-2 p-5 md:w-1/2 md:border-b-0 md:border-r md:p-8">
           <div className="space-y-5">
-            
-            {/* Mock Interviewer Dialogue Shell */}
-            <div className="bg-card border border-border rounded-xl p-5 flex gap-4 shadow-3xs">
-              <div className="h-12 w-12 rounded-full bg-brand-wine text-white flex items-center justify-center text-sm shrink-0 font-serif-display shadow-sm">
+            {/* Examiner card */}
+            <div className="surface flex gap-4 p-5">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--green)] text-sm font-bold text-white">
                 SP
               </div>
-              <div className="space-y-1">
-                <div className="flex justify-between items-center text-[10px] text-muted-foreground font-semibold">
-                  <span>Examiner: Sarah Parker</span>
-                  <span className="text-emerald-600 font-medium">Listening Live</span>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-3 text-[10px] font-semibold t-faint">
+                  <span>Examiner · Sarah Parker</span>
+                  <span className="flex items-center gap-1.5 t-green">
+                    <span className="relative flex h-1.5 w-1.5">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--green)] opacity-60" />
+                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--green)]" />
+                    </span>
+                    Listening live
+                  </span>
                 </div>
-                <p className="text-xs text-foreground/80 leading-relaxed italic">
-                  &quot;Hello. Welcome to Part 2 of the IELTS Speaking exam. I will give you a card with a topic, and you will have one minute to prepare your response. Afterwards, you will speak for one to two minutes on the topic. Let&apos;s begin.&quot;
+                <p className="reading-serif text-[13px] italic leading-relaxed t-soft">
+                  &quot;Hello. Welcome to Part 2 of the IELTS Speaking exam. I will give you a card
+                  with a topic, and you will have one minute to prepare your response. Afterwards,
+                  you will speak for one to two minutes on the topic. Let&apos;s begin.&quot;
                 </p>
               </div>
             </div>
 
-            {/* Preparation Cue Card */}
-            <div className="bg-card border border-border rounded-2xl p-5 space-y-4 shadow-xs relative overflow-hidden">
-              <div className="absolute top-0 right-0 bg-brand-surface border-l border-b border-border/60 text-brand-primary px-3 py-1 rounded-bl-xl text-[10px] font-semibold uppercase tracking-wider">
-                Part 2 Cue Card
-              </div>
-              
-              <div className="space-y-1">
-                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Prompt Topic</span>
-                <h3 className="text-sm font-semibold text-foreground">Describe a book that had a major influence on you.</h3>
+            {/* Cue card */}
+            <div className="surface relative space-y-4 overflow-hidden p-5">
+              <div className="absolute right-0 top-0 rounded-bl-xl border-b border-l border-line bg-tint px-3 py-1 text-[10px] font-bold uppercase tracking-wider t-green">
+                Part 2 cue card
               </div>
 
-              <div className="space-y-2 border-t border-border pt-3">
-                <span className="text-[10px] text-muted-foreground font-medium">You should say:</span>
-                <ul className="text-xs text-foreground/80 space-y-1.5 list-disc pl-4">
+              <div className="space-y-1 pt-1">
+                <span className="eyebrow text-[9px]">Prompt topic</span>
+                <h3 className="display text-[1.05rem] leading-snug t-ink">{CUE_CARD_TOPIC}</h3>
+              </div>
+
+              <div className="space-y-2 border-t border-line pt-3">
+                <span className="text-[10px] font-semibold t-faint">You should say:</span>
+                <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed t-soft">
                   <li>What book it is and who wrote it</li>
                   <li>When you read it for the first time</li>
                   <li>What it is about</li>
@@ -321,30 +334,28 @@ export default function SpeakingExamPage() {
               </div>
             </div>
 
-            {/* Interactive Scratchpad Notepad Widget */}
-            <div className="bg-card border border-border rounded-2xl p-4 shadow-3xs space-y-2.5">
-              <div className="flex justify-between items-center border-b border-border pb-2">
-                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                  <PenTool className="h-3.5 w-3.5 text-brand-primary animate-pulse" /> Scratchpad / Prep Notes
+            {/* Scratchpad */}
+            <div className="surface space-y-2.5 p-4">
+              <div className="flex items-center justify-between border-b border-line pb-2">
+                <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider t-faint">
+                  <PenTool className="h-3.5 w-3.5 t-green" /> Scratchpad · Prep notes
                 </span>
-                <Badge variant="outline" className="text-[10px] bg-background border-border text-muted-foreground font-mono">
-                  Drafting Mode
-                </Badge>
+                <span className="nums text-[10px] font-semibold t-faint">Drafting mode</span>
               </div>
 
-              {/* Template Injector Chips */}
+              {/* Template injector chips */}
               <div className="flex gap-1.5 pt-0.5">
                 <button
                   onClick={insertTemplate}
-                  className="text-[10px] font-medium bg-secondary hover:bg-secondary/80 text-foreground px-2 py-0.5 rounded border border-border transition-colors cursor-pointer"
+                  className="rounded-full border border-line bg-paper px-2.5 py-0.5 text-[10px] font-semibold t-soft transition-colors hover:border-line-strong hover:text-[var(--ink)]"
                 >
-                  + Outline Template
+                  + Outline template
                 </button>
                 <button
                   onClick={insertKeywords}
-                  className="text-[10px] font-medium bg-brand-surface hover:bg-brand-surface-hover text-brand-primary px-2 py-0.5 rounded border border-brand-primary/10 transition-colors cursor-pointer"
+                  className="rounded-full border border-line bg-tint px-2.5 py-0.5 text-[10px] font-semibold t-green transition-colors hover:brightness-95"
                 >
-                  ⚡ Lexical Boosters
+                  ⚡ Lexical boosters
                 </button>
               </div>
 
@@ -352,77 +363,89 @@ export default function SpeakingExamPage() {
                 value={scratchpadText}
                 onChange={(e) => setScratchpadText(e.target.value)}
                 placeholder="Jot down keywords and outline your ideas here during preparation time..."
-                className="w-full h-24 bg-transparent text-xs leading-relaxed text-foreground placeholder:text-muted-foreground/45 border-0 focus:ring-0 focus:outline-none resize-none font-sans p-0"
+                className="h-24 w-full resize-none border-0 bg-transparent p-0 text-xs leading-relaxed t-ink placeholder:text-[var(--ink-faint)] focus:outline-none focus:ring-0"
               />
-              
-              <div className="flex justify-between items-center text-[10px] text-muted-foreground pt-1.5 border-t border-border/40 font-mono">
-                <span>Notepad is local & confidential</span>
-                <span>{scratchpadText.split(/\s+/).filter(Boolean).length} words</span>
+
+              <div className="flex items-center justify-between border-t border-line pt-1.5 text-[10px] t-faint">
+                <span>Notepad is local &amp; confidential</span>
+                <span className="nums">{scratchpadText.split(/\s+/).filter(Boolean).length} words</span>
               </div>
             </div>
           </div>
 
-          {/* Prep Timer triggers */}
-          <div className="bg-card rounded-xl p-4 border border-border flex items-center justify-between shadow-3xs">
+          {/* Prep timer */}
+          <div className="surface flex items-center justify-between p-4">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 bg-brand-surface rounded-lg flex items-center justify-center border border-brand-primary/10">
-                <Clock className="h-5 w-5 text-brand-primary animate-pulse" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-tint">
+                <Clock className="h-5 w-5 t-green" />
               </div>
               <div>
-                <div className="text-xs font-semibold text-foreground">Preparation Time</div>
-                <div className="text-[10px] text-muted-foreground">Take notes before speaking</div>
+                <div className="text-xs font-bold t-ink">Preparation time</div>
+                <div className="text-[10px] t-faint">Take notes before speaking</div>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
-              <span className="text-xl font-mono font-bold text-brand-primary">{prepTimeLeft}s</span>
-              <Button
-                size="sm"
+              <span className="display nums text-xl t-green">{prepTimeLeft}s</span>
+              <button
                 onClick={handleStartPrep}
                 disabled={isPrepping || prepTimeLeft === 0}
-                className="bg-brand-primary text-white hover:bg-brand-wine h-8 cursor-pointer"
+                className="cta-primary h-8 px-4 text-[12px] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {isPrepping ? "Preparing..." : "Start Prep"}
-              </Button>
+                {isPrepping ? "Preparing…" : "Start prep"}
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Right Side: Recording UI & AI Speech Diagnostics */}
-        <div className="w-1/2 bg-background p-6 md:p-8 flex flex-col justify-between overflow-y-auto">
-          
-          {/* Top: Mic capture section */}
-          <div className="bg-brand-surface/20 dark:bg-brand-surface/5 rounded-2xl p-6 border border-brand-primary/10 flex flex-col items-center justify-center gap-5 text-center shadow-3xs relative overflow-hidden">
-            <div className="absolute top-0 right-0 h-16 w-16 bg-[radial-gradient(circle_at_top_right,var(--brand-glow),transparent_60%)] pointer-events-none" />
-            
+        {/* Right Side: Recording UI & AI grading */}
+        <div className="flex w-full flex-col justify-between overflow-y-auto bg-paper p-5 md:w-1/2 md:p-8">
+          {/* Mic capture stage */}
+          <div className="surface relative flex flex-col items-center justify-center gap-5 overflow-hidden p-6 text-center">
+            <div className="aurora left-1/2 top-[-6rem] h-[14rem] w-[24rem] -translate-x-1/2 opacity-50" />
+
             {isRecording ? (
-              <div className="h-16 w-16 rounded-full bg-brand-primary text-white flex items-center justify-center shadow-lg border-4 border-brand-primary/20 animate-pulse cursor-pointer" onClick={handleStopRecording}>
-                <Square className="h-6 w-6 text-white" />
-              </div>
+              <button
+                onClick={handleStopRecording}
+                aria-label="Stop recording"
+                className="relative flex h-16 w-16 cursor-pointer items-center justify-center rounded-full bg-[var(--green)] text-white shadow-[0_10px_26px_-10px_rgba(13,140,78,0.6)]"
+              >
+                <span className="absolute inset-0 animate-ping rounded-full bg-[var(--green)] opacity-30" />
+                <Square className="relative h-6 w-6" />
+              </button>
             ) : (
-              <div className="h-16 w-16 rounded-full bg-brand-surface text-brand-primary border border-brand-primary/20 flex items-center justify-center shadow-xs cursor-pointer hover:bg-brand-primary/10 hover:text-brand-primary transition-all" onClick={handleStartRecording}>
+              <button
+                onClick={handleStartRecording}
+                aria-label="Start recording"
+                className="flex h-16 w-16 cursor-pointer items-center justify-center rounded-full border border-line bg-white t-green shadow-sm transition-all hover:border-[var(--green)] hover:bg-tint"
+              >
                 <Mic className="h-6 w-6" />
-              </div>
+              </button>
             )}
 
-            <div className="space-y-1">
-              <h3 className="text-sm font-semibold text-foreground">
-                {isRecording ? "Capturing Speech Response..." : hasRecorded ? "Speech captured" : "Ready to record"}
+            <div className="relative space-y-1">
+              <h3 className="display text-[1rem] t-ink">
+                {isRecording ? "Capturing your response…" : hasRecorded ? "Speech captured" : "Ready to record"}
               </h3>
-              <p className="text-[10px] text-muted-foreground">
-                {isRecording ? "Speak clearly. Try to maintain fluent pacing." : "Click the microphone button to start recording your answer."}
+              <p className="text-[11px] t-faint">
+                {isRecording
+                  ? "Speak clearly. Try to maintain fluent pacing."
+                  : "Click the microphone button to start recording your answer."}
               </p>
             </div>
 
             {/* Live recording timer or playback control */}
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-mono font-bold text-foreground">
-                {isRecording ? formatSeconds(recordingSeconds) : hasRecorded ? "Recorded: 1m 24s" : "0:00"}
+            <div className="relative flex items-center gap-2.5">
+              <span className="display nums text-[15px] t-ink">
+                {isRecording ? formatSeconds(recordingSeconds) : hasRecorded ? formatSeconds(recordingSeconds) : "0:00"}
               </span>
               {hasRecorded && (
-                <Button variant="outline" size="xs" onClick={handlePlayback} className="h-6 border-brand-primary/20 text-brand-primary cursor-pointer">
-                  {isPlayingBack ? "Pause Playback" : "Listen Back"}
-                </Button>
+                <button
+                  onClick={handlePlayback}
+                  className="cta-ghost h-7 px-3 text-[11px]"
+                >
+                  {isPlayingBack ? "Pause playback" : "Listen back"}
+                </button>
               )}
             </div>
 
@@ -430,15 +453,15 @@ export default function SpeakingExamPage() {
             <SpeechSpectrogram isActive={isRecording} />
           </div>
 
-          {/* Bottom: transcript + AI grading (visible after recording) */}
+          {/* Transcript + AI grading (visible after recording) */}
           {hasRecorded ? (
-            <div className="space-y-4 pt-6 border-t border-border/80">
+            <div className="space-y-4 border-t border-line pt-6">
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    <PenTool className="h-3.5 w-3.5 text-brand-primary" /> Your response transcript
+                  <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider t-faint">
+                    <PenTool className="h-3.5 w-3.5 t-green" /> Your response transcript
                   </span>
-                  <span className="font-mono text-[10px] text-muted-foreground">
+                  <span className="nums text-[10px] t-faint">
                     {transcript.split(/\s+/).filter(Boolean).length} words
                   </span>
                 </div>
@@ -446,33 +469,38 @@ export default function SpeakingExamPage() {
                   value={transcript}
                   onChange={(e) => setTranscript(e.target.value)}
                   placeholder="Your speech is transcribed here automatically (Chrome/Edge). If nothing appears, type or paste what you said, then grade it."
-                  className="h-28 w-full resize-none rounded-xl border border-border bg-card p-3 text-xs leading-relaxed text-foreground focus:outline-none focus:ring-1 focus:ring-brand-primary/30"
+                  className="h-28 w-full resize-none rounded-xl border border-line bg-white p-3 text-xs leading-relaxed t-ink placeholder:text-[var(--ink-faint)] focus:outline-none focus:ring-1 focus:ring-[var(--green)]/40"
                 />
               </div>
 
               {gradeStatus === "idle" ? (
-                <Button onClick={gradeSpeaking} className="w-full bg-brand-primary text-white hover:bg-brand-wine">
+                <button onClick={gradeSpeaking} className="cta-primary h-10 w-full text-[13px]">
                   <Sparkles className="h-4 w-4" /> Get AI band &amp; feedback
-                </Button>
+                </button>
               ) : (
                 <GradePanel status={gradeStatus} grade={grade} error={gradeError} title="AI Speaking Report" />
               )}
               {gradeStatus === "error" && (
-                <Button onClick={gradeSpeaking} variant="outline" className="w-full">
+                <button onClick={gradeSpeaking} className="cta-ghost h-10 w-full text-[13px]">
                   Try again
-                </Button>
+                </button>
               )}
             </div>
           ) : (
-            <div className="text-center py-6 text-xs text-muted-foreground">
-              Record (or type) your answer, then get an AI examiner band with feedback on fluency, lexical resource, grammar, and pronunciation.
+            <div className="py-6 text-center text-xs t-faint">
+              Record (or type) your answer, then get an AI examiner band with feedback on fluency,
+              lexical resource, grammar, and pronunciation.
             </div>
           )}
 
-          {/* History logging log */}
-          <div className="border-t border-border pt-4 mt-4 flex items-center justify-between text-xs text-muted-foreground font-mono">
-            <span className="flex items-center gap-1"><History className="h-3.5 w-3.5" /> Recent Speaking Mock:</span>
-            <span className="font-semibold text-foreground">Task Completed (Band 7.0)</span>
+          {/* History row */}
+          <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs t-faint">
+            <span className="flex items-center gap-1.5">
+              <History className="h-3.5 w-3.5" /> Recent speaking mock
+            </span>
+            <span className="nums font-bold t-ink">
+              Band <span className="t-green">7.0</span>
+            </span>
           </div>
         </div>
       </div>

@@ -15,7 +15,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(500)
 
     print("shows 'Continue with Telegram':", page.get_by_text("Continue with Telegram").is_visible())
-    print("shows bot button:", page.get_by_role("link", name="Open @imorauzbot").is_visible())
+    print("shows bot button:", page.get_by_role("link", name="Open @get9uzbot").is_visible())
     page.screenshot(path="/tmp/modal-telegram.png", full_page=False)
 
     # Fill the 6 segmented digit boxes; the 6th triggers auto-submit.

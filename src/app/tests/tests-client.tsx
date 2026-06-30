@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import {
   Search,
@@ -140,12 +141,38 @@ const SKILL_THEME: Record<
 };
 
 
+const VALID_SKILLS: Skill[] = ["Reading", "Listening", "Writing", "Speaking"];
+const VALID_CATEGORIES: Category[] = ["Real-Exam", "Cambridge", "Gold", "Mock", "Speaking"];
+
 export function TestsClient({ tests }: TestsClientProps) {
-  const [activeCategory, setActiveCategory] = useState<Category>("Cambridge");
-  const [activeSkill, setActiveSkill] = useState<Skill>("Reading");
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const [activeCategory, setActiveCategoryState] = useState<Category>(() => {
+    const v = searchParams.get("category") as Category | null;
+    return v && VALID_CATEGORIES.includes(v) ? v : "Cambridge";
+  });
+  const [activeSkill, setActiveSkillState] = useState<Skill>(() => {
+    const v = searchParams.get("skill") as Skill | null;
+    return v && VALID_SKILLS.includes(v) ? v : "Reading";
+  });
   const [activePart, setActivePart] = useState<Part>("Full Test");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDifficulty, setSelectedDifficulty] = useState<"All" | Difficulty>("All");
+
+  const setActiveSkill = (skill: Skill) => {
+    setActiveSkillState(skill);
+    const p = new URLSearchParams(searchParams.toString());
+    p.set("skill", skill);
+    router.replace(`/tests?${p.toString()}`, { scroll: false });
+  };
+
+  const setActiveCategory = (cat: Category) => {
+    setActiveCategoryState(cat);
+    const p = new URLSearchParams(searchParams.toString());
+    p.set("category", cat);
+    router.replace(`/tests?${p.toString()}`, { scroll: false });
+  };
 
   // Which categories have any data → others get a "SOON" badge.
   const categoriesWithContent = useMemo(() => {

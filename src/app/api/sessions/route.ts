@@ -3,6 +3,13 @@ import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { cookies } from "next/headers";
 import { FieldValue } from "firebase-admin/firestore";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import {
+  AGGREGATES_COLLECTION,
+  RECENT_DOC,
+  prependCapped,
+  toFingerprint,
+  type SessionFingerprint,
+} from "@/lib/aggregates";
 
 const XP_PER_CORRECT = 10;
 
@@ -32,7 +39,7 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { mode, topic, total_questions, correct_count, time_spent_seconds, module, band_estimate, source, activity_type } = body;
+    const { mode, topic, total_questions, correct_count, time_spent_seconds, module, band_estimate, source, activity_type, criteria, skill, incomplete } = body;
 
     if (
       typeof correct_count !== "number" ||
@@ -52,10 +59,35 @@ export async function POST(request: Request) {
     const hasBand =
       typeof band_estimate === "number" && band_estimate >= 0 && band_estimate <= 9;
 
-    const xp_earned = correct_count * XP_PER_CORRECT;
+    // Per-criterion bands from graded Writing/Speaking — validated and capped
+    // so the home accuracy card can average each descriptor over time.
+    const cleanCriteria = Array.isArray(criteria)
+      ? criteria
+          .filter(
+            (c: unknown): c is { name: string; band: number } =>
+              !!c &&
+              typeof (c as { name?: unknown }).name === "string" &&
+              typeof (c as { band?: unknown }).band === "number" &&
+              (c as { band: number }).band >= 0 &&
+              (c as { band: number }).band <= 9,
+          )
+          .slice(0, 6)
+          .map((c) => ({ name: c.name.slice(0, 60), band: c.band }))
+      : [];
 
-    await adminDb.collection("practice_sessions").add({
-      user_id: user.uid,
+    const xp_earned = correct_count * XP_PER_CORRECT;
+    const completedAt = new Date().toISOString();
+
+    // Denormalised skill tab the Attempts history filters on. Drills are stored
+    // as module "drill" but fold under their real skill; everything else uses
+    // its module. Persisting it lets Attempts paginate with an indexed query
+    // (≤PAGE_SIZE reads) instead of scanning the collection in memory.
+    const rawModule = typeof module === "string" && module ? module : (typeof mode === "string" ? mode : "");
+    const tab = rawModule === "drill"
+      ? (typeof skill === "string" ? skill : "")
+      : rawModule;
+
+    const sessionRecord = {
       mode,
       topic,
       total_questions,
@@ -66,50 +98,56 @@ export async function POST(request: Request) {
       ...(hasBand ? { band_estimate } : {}),
       ...(typeof source === "string" && source ? { source } : {}),
       ...(typeof activity_type === "string" && activity_type ? { activity_type } : {}),
-      completed_at: new Date().toISOString()
-    });
+      // Drill-only: the skill tab it folds under in Attempts, and whether the
+      // user left before finishing the full set.
+      ...(typeof skill === "string" && skill ? { skill } : {}),
+      ...(incomplete === true ? { incomplete: true } : {}),
+      ...(tab ? { tab } : {}),
+      ...(cleanCriteria.length > 0 ? { criteria: cleanCriteria } : {}),
+      completed_at: completedAt,
+    };
 
     const userRef = adminDb.collection("profiles").doc(user.uid);
-    const today = new Date().toISOString().split("T")[0];
+    const today = completedAt.split("T")[0];
 
-    // Only update XP and last_active_date — streak is managed exclusively by /api/profile/daily
-    // to avoid conflicting logic (streak freezes, 3-problem requirement, etc.)
-    await userRef.set(
+    // The session insert and the profile XP/last-active bump are independent —
+    // commit them as one atomic batch (one round-trip instead of two).
+    // Streak is managed exclusively by /api/profile/daily to avoid conflicting
+    // logic (streak freezes, 3-problem requirement, etc.)
+    const batch = adminDb.batch();
+    batch.set(adminDb.collection("practice_sessions").doc(), {
+      user_id: user.uid,
+      ...sessionRecord,
+    });
+    batch.set(
+      userRef,
       {
         xp: FieldValue.increment(xp_earned),
         last_active_date: today,
       },
       { merge: true }
     );
+    await batch.commit();
+
+    // Keep the home dashboard's "recent sessions" cache fresh so it never has to
+    // run a 50-row query. Transaction guards against concurrent session writes.
+    // Best-effort: a failure here must not fail the session save.
+    try {
+      const recentRef = userRef.collection(AGGREGATES_COLLECTION).doc(RECENT_DOC);
+      const fp = toFingerprint(sessionRecord);
+      await adminDb.runTransaction(async (tx) => {
+        const snap = await tx.get(recentRef);
+        const existing = (snap.exists ? snap.data()?.sessions : []) as SessionFingerprint[];
+        tx.set(recentRef, {
+          sessions: prependCapped(existing ?? [], fp),
+          updatedAt: completedAt,
+        });
+      });
+    } catch (cacheErr) {
+      console.error("recent-sessions cache update failed:", cacheErr);
+    }
 
     return NextResponse.json({ ok: true, xp_earned });
-  } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
-  }
-}
-
-// GET /api/sessions — fetch user's session history
-export async function GET(req: Request) {
-  const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const limited = checkRateLimit(callerKey(req, user.uid), {
-    scope: "sessions.get",
-    limit: 60,
-    windowMs: 60_000,
-  });
-  if (limited) return limited;
-
-  try {
-    const snapshot = await adminDb
-      .collection("practice_sessions")
-      .where("user_id", "==", user.uid)
-      .orderBy("completed_at", "desc")
-      .limit(50)
-      .get();
-
-    const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    return NextResponse.json(data);
   } catch (error) {
     return NextResponse.json({ error: (error as Error).message }, { status: 500 });
   }

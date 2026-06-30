@@ -6,6 +6,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { XpPillProvider } from "@/context/XpPillContext";
 import QueryProvider from "@/components/QueryProvider";
 import FeedbackButton from "@/components/FeedbackButton";
+import ClickSound from "@/components/ClickSound";
 import { ToastHub } from "@/lib/toast";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
@@ -14,6 +15,7 @@ const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 const fraunces = Fraunces({
   subsets: ["latin"],
   variable: "--font-display",
+  style: ["normal", "italic"],
   display: "swap",
 });
 const newsreader = Newsreader({
@@ -22,13 +24,13 @@ const newsreader = Newsreader({
   style: ["normal", "italic"],
 });
 
-const siteUrl = "https://imoraielts.uz";
+const siteUrl = "https://get9.uz";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Imora IELTS — Master IELTS by Doing",
-    template: "%s | Imora IELTS",
+    default: "Get9 — Master IELTS by Doing",
+    template: "%s | Get9",
   },
   description:
     "Interactive IELTS practice that builds confidence and band scores. Adaptive prep for Listening, Reading, Writing, and Speaking — trusted by thousands of students.",
@@ -41,14 +43,14 @@ export const metadata: Metadata = {
     "IELTS Speaking",
     "band score",
     "test prep",
-    "Imora IELTS",
+    "Get9",
     "adaptive learning",
     "IELTS study guide",
     "IELTS band improvement",
   ],
-  authors: [{ name: "Imora Education" }],
-  creator: "Imora",
-  publisher: "Imora Education",
+  authors: [{ name: "Get9 Education" }],
+  creator: "Get9",
+  publisher: "Get9 Education",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "32x32" },
@@ -61,8 +63,8 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: siteUrl,
-    siteName: "Imora IELTS",
-    title: "Imora IELTS — Master IELTS by Doing",
+    siteName: "Get9",
+    title: "Get9 — Master IELTS by Doing",
     description:
       "Interactive IELTS practice that builds confidence and band scores. Adaptive prep for Listening, Reading, Writing, and Speaking.",
     images: [
@@ -70,13 +72,13 @@ export const metadata: Metadata = {
         url: "/imora.png",
         width: 512,
         height: 512,
-        alt: "Imora IELTS — IELTS Prep Platform",
+        alt: "Get9 — IELTS Prep Platform",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Imora IELTS — Master IELTS by Doing",
+    title: "Get9 — Master IELTS by Doing",
     description:
       "Interactive IELTS practice that builds confidence and band scores. Adaptive prep for Listening, Reading, Writing, and Speaking.",
     images: ["/imora.png"],
@@ -101,13 +103,14 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={cn("font-sans", geist.variable, fraunces.variable, newsreader.variable)}>
-      <body className="font-sans antialiased min-[901px]:pl-[184px]">
+      <body className="font-sans antialiased min-[901px]:pl-[180px]">
         <QueryProvider>
           <AuthProvider>
             <XpPillProvider>{children}</XpPillProvider>
             <FeedbackButton />
           </AuthProvider>
           <ToastHub />
+          <ClickSound />
         </QueryProvider>
       </body>
 

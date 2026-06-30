@@ -2,8 +2,21 @@ import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase/admin";
 import { getUser } from "@/lib/auth-server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import { sendTelegramMessage } from "@/lib/telegram-server";
 
 export const dynamic = "force-dynamic";
+
+// Emoji per category for the Telegram notification.
+const CATEGORY_EMOJI: Record<string, string> = {
+  bug: "🐛",
+  idea: "💡",
+  praise: "❤️",
+  other: "💬",
+  wrong_answer: "❌",
+  bad_explanation: "📖",
+  typo: "✏️",
+  ui_bug: "🖼️",
+};
 
 const ALLOWED_CATEGORIES = [
   // General feedback (used by the floating FeedbackButton)
@@ -78,8 +91,8 @@ export async function POST(req: Request) {
         ? Number(rawQid)
         : null;
 
-  // Schema is the one the imora-admin dashboard reads (snake_case fields,
-  // status workflow, ISO created_at). See imora-admin/src/app/api/admin/feedback/route.ts.
+  // Schema is the one the get9-admin dashboard reads (snake_case fields,
+  // status workflow, ISO created_at). See get9-admin/src/app/api/admin/feedback/route.ts.
   try {
     await adminDb.collection("feedback").add({
       user_id: user?.uid ?? null,
@@ -97,6 +110,23 @@ export async function POST(req: Request) {
       status: "open" as const,
       created_at: new Date().toISOString(),
     });
+
+    // Notify the owner in Telegram (private DM via @get9uzbot). Fail-safe:
+    // a Telegram hiccup must never fail an already-saved submission.
+    const chatId = process.env.TELEGRAM_FEEDBACK_CHAT_ID;
+    if (chatId) {
+      const who = user?.name || user?.email || "Anonymous";
+      const lines = [
+        `${CATEGORY_EMOJI[category] ?? "💬"} New feedback · ${category}`,
+        `From: ${who}`,
+        route ? `Page: ${route}` : null,
+        questionId != null ? `Question: ${questionId}` : null,
+        "—",
+        message,
+      ].filter(Boolean);
+      await sendTelegramMessage(chatId, lines.join("\n"));
+    }
+
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (err) {
     console.error("[/api/feedback] write failed:", err);

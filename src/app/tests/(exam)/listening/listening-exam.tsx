@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { Dialog } from "@base-ui/react/dialog";
 import { toast } from "@/lib/toast";
+import { listeningRawToBand as rawToBand } from "@/lib/ielts-bands";
 import {
   Activity,
   AlertTriangle,
@@ -43,32 +44,6 @@ import {
 interface ListeningExamProps {
   test: CambridgeTest;
   restrictToSection?: 1 | 2 | 3 | 4;
-}
-
-const LISTENING_BAND_TABLE: { min: number; max: number; band: number }[] = [
-  { min: 39, max: 40, band: 9.0 },
-  { min: 37, max: 38, band: 8.5 },
-  { min: 35, max: 36, band: 8.0 },
-  { min: 32, max: 34, band: 7.5 },
-  { min: 30, max: 31, band: 7.0 },
-  { min: 26, max: 29, band: 6.5 },
-  { min: 23, max: 25, band: 6.0 },
-  { min: 18, max: 22, band: 5.5 },
-  { min: 16, max: 17, band: 5.0 },
-  { min: 13, max: 15, band: 4.5 },
-  { min: 11, max: 12, band: 4.0 },
-  { min: 8, max: 10, band: 3.5 },
-  { min: 6, max: 7, band: 3.0 },
-  { min: 4, max: 5, band: 2.5 },
-  { min: 3, max: 3, band: 2.0 },
-  { min: 0, max: 2, band: 1.0 },
-];
-
-function rawToBand(raw: number): number {
-  for (const row of LISTENING_BAND_TABLE) {
-    if (raw >= row.min && raw <= row.max) return row.band;
-  }
-  return 0;
 }
 
 function formatTime(seconds: number): string {
@@ -146,7 +121,7 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const questionsScrollRef = useRef<HTMLDivElement>(null);
-  const questionRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const questionRefs = useRef<Record<number, HTMLElement | null>>({});
 
   // Timer
   useEffect(() => {
@@ -215,7 +190,7 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
     setMarkedQuestions((prev) => ({ ...prev, [qNum]: !prev[qNum] }));
   }, []);
 
-  const registerQuestionRef = useCallback((qNum: number, el: HTMLDivElement | null) => {
+  const registerQuestionRef = useCallback((qNum: number, el: HTMLElement | null) => {
     questionRefs.current[qNum] = el;
   }, []);
 
@@ -352,7 +327,7 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
 
   return (
     <div className={`flex flex-col h-screen overflow-hidden font-sans ${getThemeClasses()}`}>
-      {/* TOP BAR — slate-only chrome */}
+      {/* TOP BAR — slate-only chrome (matches reading) */}
       <header className="border-b border-slate-200 bg-white/95 backdrop-blur px-4 py-2 flex items-center justify-between shrink-0 z-30">
         <div className="flex items-center gap-3">
           <Link
@@ -422,7 +397,7 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
         </div>
       </header>
 
-      {/* SECTION BANNER — soft cream/gray panel */}
+      {/* SECTION BANNER — soft cream/gray panel (matches reading) */}
       <div className="shrink-0 px-3 pt-3 bg-white">
         <div className="rounded-md bg-[#f4efe6] border border-[#e7dfce] px-5 py-3">
           <div className="flex items-baseline gap-3 flex-wrap">
@@ -476,7 +451,7 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
           className={`w-full flex flex-col h-full relative overflow-y-auto`}
         >
           <div
-            className={`px-6 md:px-10 py-6 space-y-6 pb-24 max-w-3xl mx-auto w-full ${fontSizeClass} ${
+            className={`px-6 md:px-10 py-6 space-y-6 pb-24 max-w-5xl mx-auto w-full ${fontSizeClass} ${
               fontFamily === "serif" ? "font-serif" : "font-sans"
             }`}
           >

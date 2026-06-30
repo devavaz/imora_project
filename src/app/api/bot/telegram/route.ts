@@ -82,9 +82,9 @@ async function getOrCreateCode(from: TgUser): Promise<{ code: string; reused: bo
 }
 
 const WELCOME =
-  "👋 *Imora*ga xush kelibsiz!\n\n" +
+  "👋 *Get9*ga xush kelibsiz!\n\n" +
   "Saytga kirish uchun pastdagi tugmani bosing yoki /login yuboring — sizga 6 xonali kod beraman.\n\n" +
-  "Welcome to *Imora*! Tap the button below or send /login to get a 6-digit code to sign in on the website.";
+  "Welcome to *Get9*! Tap the button below or send /login to get a 6-digit code to sign in on the website.";
 
 const GET_CODE_KEYBOARD = {
   inline_keyboard: [[{ text: "🔑 Kod olish / Get code", callback_data: "login_renew" }]],
@@ -100,8 +100,8 @@ function codeMessage({ code, reused }: { code: string; reused: boolean }): strin
   return (
     "🔑 Kirish kodingiz / Your login code:\n\n" +
     `\`${code}\`\n\n` +
-    "⏱ 2 daqiqa amal qiladi. Imora saytida kiriting.\n" +
-    "Valid for 2 minutes. Enter it on the Imora website."
+    "⏱ 2 daqiqa amal qiladi. Get9 saytida kiriting.\n" +
+    "Valid for 2 minutes. Enter it on the Get9 website."
   );
 }
 

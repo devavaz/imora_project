@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth-server";
-import { isOwner } from "@/lib/admin";
+import { isAdminUser } from "@/lib/admin";
 import { getCambridgeCatalog } from "@/data/cambridge/queries";
 import { enumerateSlots, type AssetSlot } from "@/data/cambridge/asset-slots";
 import {
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 async function requireOwner() {
   const user = await getUser();
-  return isOwner(user?.email) ? user : null;
+  return isAdminUser(user) ? user : null;
 }
 
 // GET — every image slot across all books, with its current (override or default) URL.

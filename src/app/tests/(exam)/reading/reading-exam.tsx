@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { Dialog } from "@base-ui/react/dialog";
 import { toast } from "@/lib/toast";
+import { readingRawToBand as rawToBand } from "@/lib/ielts-bands";
 import {
   Activity,
   Check,
@@ -48,32 +49,6 @@ interface Highlight {
   color: "yellow" | "crimson" | "teal";
   paragraphId: string;
   note?: string;
-}
-
-const READING_BAND_TABLE: { min: number; max: number; band: number }[] = [
-  { min: 39, max: 40, band: 9.0 },
-  { min: 37, max: 38, band: 8.5 },
-  { min: 35, max: 36, band: 8.0 },
-  { min: 33, max: 34, band: 7.5 },
-  { min: 30, max: 32, band: 7.0 },
-  { min: 27, max: 29, band: 6.5 },
-  { min: 23, max: 26, band: 6.0 },
-  { min: 19, max: 22, band: 5.5 },
-  { min: 15, max: 18, band: 5.0 },
-  { min: 13, max: 14, band: 4.5 },
-  { min: 10, max: 12, band: 4.0 },
-  { min: 8, max: 9, band: 3.5 },
-  { min: 6, max: 7, band: 3.0 },
-  { min: 4, max: 5, band: 2.5 },
-  { min: 3, max: 3, band: 2.0 },
-  { min: 0, max: 2, band: 1.0 },
-];
-
-function rawToBand(raw: number): number {
-  for (const row of READING_BAND_TABLE) {
-    if (raw >= row.min && raw <= row.max) return row.band;
-  }
-  return 0;
 }
 
 function formatTime(seconds: number): string {
@@ -145,7 +120,7 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
 
   const passageRef = useRef<HTMLDivElement>(null);
   const questionsRef = useRef<HTMLDivElement>(null);
-  const questionRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const questionRefs = useRef<Record<number, HTMLElement | null>>({});
   const passageRefs = useRef<Record<number, HTMLElement | null>>({});
 
   // Timer
@@ -174,7 +149,7 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
     setMarkedQuestions((prev) => ({ ...prev, [qNum]: !prev[qNum] }));
   }, []);
 
-  const registerQuestionRef = useCallback((qNum: number, el: HTMLDivElement | null) => {
+  const registerQuestionRef = useCallback((qNum: number, el: HTMLElement | null) => {
     questionRefs.current[qNum] = el;
   }, []);
 
@@ -199,7 +174,15 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
   }, [test.reading]);
 
   // Highlights — selection menu
-  const handleMouseUp = (paragraphId: string) => {
+  const handleMouseUp = (e: React.MouseEvent, paragraphId: string) => {
+    if (e.detail >= 2) {
+      window.getSelection()?.removeAllRanges();
+      setSelectionCoordinates(null);
+      setSelectedText("");
+      setSelectedParagraphId("");
+      return;
+    }
+
     const selection = window.getSelection();
     if (selection && selection.toString().trim().length > 0) {
       const text = selection.toString();
@@ -572,7 +555,7 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
                       <div
                         key={paraId}
                         id={paraId}
-                        onMouseUp={() => handleMouseUp(paraId)}
+                        onMouseUp={(e) => handleMouseUp(e, paraId)}
                         className="flex gap-3"
                       >
                         {para.label && (

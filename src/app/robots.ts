@@ -9,6 +9,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/api/", "/profile", "/home"],
       },
     ],
-    sitemap: "https://imora.uz/sitemap.xml",
+    sitemap: "https://get9.uz/sitemap.xml",
   };
 }

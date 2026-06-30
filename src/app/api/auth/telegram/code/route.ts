@@ -5,7 +5,7 @@ import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 /**
  * Exchanges a 6-digit login code for a Firebase custom token.
  *
- * The code is minted by the Telegram bot (imora-admin project) when the user
+ * The code is minted by the Telegram bot (get9-admin project) when the user
  * sends /login. The bot writes a `loginCodes/{code}` document; here we verify
  * it, burn it (single-use, via transaction), and mint the same custom token the
  * Mini App path produces so the client can `signInWithCustomToken`.
