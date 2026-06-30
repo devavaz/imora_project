@@ -5,14 +5,13 @@
  * Collections written:
  *   cambridge_books   doc: <bookId>                     { id, title, publishedYear, testNumbers }
  *   cambridge_tests   doc: <bookId>__test-<n>           { book_id, test_number, data }
- *   drills            doc: <filename-slug>              { question_type, difficulty, topic, source, data, created_at }
  *   curriculum        doc: ielts                        { skills }
  *   lessons           doc: <skill>__<course>__<lesson>  { skill, courseId, lessonId, body }
  *
  * Run:
  *   node scripts/seed-firestore.mjs
  *   node scripts/seed-firestore.mjs --dry-run
- *   node scripts/seed-firestore.mjs --only=drills,lessons
+ *   node scripts/seed-firestore.mjs --only=lessons
  */
 
 import { readFileSync, readdirSync } from "node:fs";
@@ -127,32 +126,7 @@ async function seedCambridge() {
   console.log(`  cambridge_books: ${books}  ·  cambridge_tests: ${tests}`);
 }
 
-// ── 2. Daily drills ─────────────────────────────────────────────────────────
-async function seedDrills() {
-  const DIR = join(ROOT, "src/data/drills/library");
-  const files = walk(DIR, (n) => n.endsWith(".json"));
-  const w = makeWriter();
-  let count = 0;
-  for (const file of files) {
-    let parsed;
-    try { parsed = JSON.parse(readFileSync(file, "utf8")); } catch { continue; }
-    const id = basename(file, ".json");
-    await w.set(db.collection("drills").doc(id), {
-      id,
-      question_type: parsed.question_type ?? null,
-      difficulty: parsed.difficulty ?? null,
-      topic: parsed.topic ?? null,
-      source: parsed.source ?? null,
-      data: parsed.data ?? null,
-      created_at: parsed.created_at ?? new Date().toISOString(),
-    });
-    count++;
-  }
-  await w.flush();
-  console.log(`  drills: ${count}`);
-}
-
-// ── 3. Curriculum (single doc) ──────────────────────────────────────────────
+// ── 2. Curriculum (single doc) ──────────────────────────────────────────────
 async function seedCurriculum() {
   let raw;
   try { raw = JSON.parse(readFileSync(join(ROOT, "src/data/courses/curriculum.json"), "utf8")); } catch { console.log("  curriculum: not found, skipped"); return; }
@@ -164,7 +138,7 @@ async function seedCurriculum() {
   console.log(`  curriculum: 1 doc (${skills} skills, ${courses} courses)`);
 }
 
-// ── 4. Lesson MDX bodies ────────────────────────────────────────────────────
+// ── 3. Lesson MDX bodies ────────────────────────────────────────────────────
 async function seedLessons() {
   const DIR = join(ROOT, "src/data/courses/lessons");
   const files = walk(DIR, (n) => n.endsWith(".mdx"));
@@ -190,7 +164,7 @@ async function seedLessons() {
 // ── run ─────────────────────────────────────────────────────────────────────
 try {
   if (want("cambridge")) await seedCambridge();
-  if (want("drills")) await seedDrills();
+  if (want("drills")) console.log("  drills: skipped (Firestore is the source of truth; no local drill library)");
   if (want("curriculum")) await seedCurriculum();
   if (want("lessons")) await seedLessons();
   console.log(`\n${dryRun ? "DRY-RUN complete — nothing written." : "✓ Seed complete."}`);
