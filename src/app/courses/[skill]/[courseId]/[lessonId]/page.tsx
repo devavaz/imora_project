@@ -1,10 +1,34 @@
+import type { Metadata } from "next";
 import { isValidElement, type ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
-import { type SkillKey } from "@/data/courses/ielts-curriculum";
+import { type SkillKey, SKILL_META } from "@/data/courses/ielts-curriculum";
 import { getLesson, getLessonBody } from "@/data/courses/ielts-curriculum.server";
 import LessonShell from "./LessonShell";
 import { Callout, Flow, Steps, Step, Compare, Do, Dont, BandScale, KeyTerm, type CalloutType } from "@/components/lesson/blocks";
+
+interface LessonPageProps {
+  params: Promise<{ skill: string; courseId: string; lessonId: string }>;
+}
+
+export async function generateMetadata({ params }: LessonPageProps): Promise<Metadata> {
+  const { skill, courseId, lessonId } = await params;
+  const found = await getLesson(skill, courseId, lessonId);
+  if (!found) return { title: "Lesson | Get9" };
+
+  const { lesson } = found;
+  const skillLabel = SKILL_META[skill as SkillKey]?.label ?? skill;
+  const title = `${lesson.title} — IELTS ${skillLabel} Lesson`;
+  const description = `${lesson.title}: a structured IELTS ${skillLabel} lesson covering key strategies and examples. Part of the Get9 ${skillLabel} course.`;
+  const url = `https://get9.uz/courses/${skill}/${courseId}/${lessonId}`;
+
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { title: `${title} | Get9`, description, url },
+  };
+}
 
 // Lesson content (MDX in Firestore) is static between content-generation runs.
 // ISR-cache the rendered page for an hour instead of re-reading Firestore and
@@ -156,23 +180,39 @@ export default async function LessonPage({ params }: Params) {
     body ?? `${lesson.summary}\n\n> The full explanation for this lesson is being prepared — check back shortly.`,
   );
 
+  const SITE = "https://get9.uz";
+  const breadcrumbSchema = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: SITE },
+      { "@type": "ListItem", position: 2, name: "Courses", item: `${SITE}/courses` },
+      { "@type": "ListItem", position: 3, name: section.title, item: `${SITE}/courses/${skill}` },
+      { "@type": "ListItem", position: 4, name: course.title, item: `${SITE}/courses/${skill}/${courseId}` },
+      { "@type": "ListItem", position: 5, name: lesson.title, item: `${SITE}/courses/${skill}/${courseId}/${lessonId}` },
+    ],
+  };
+
   return (
-    <LessonShell
-      skill={skill as SkillKey}
-      courseId={courseId}
-      lessonId={lessonId}
-      skillTitle={section.title}
-      courseTitle={course.title}
-      lessonTitle={lesson.title}
-      minutes={lesson.minutes}
-      index={index}
-      total={course.lessons.length}
-      lessons={course.lessons.map((l) => ({ slug: l.slug, title: l.title }))}
-      prev={prev ? { slug: prev.slug, title: prev.title } : null}
-      next={next ? { slug: next.slug, title: next.title } : null}
-      quiz={lesson.quiz ?? TEST_QUIZ}
-    >
-      <MDXRemote source={mdx} components={mdxComponents} />
-    </LessonShell>
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
+      <LessonShell
+        skill={skill as SkillKey}
+        courseId={courseId}
+        lessonId={lessonId}
+        skillTitle={section.title}
+        courseTitle={course.title}
+        lessonTitle={lesson.title}
+        minutes={lesson.minutes}
+        index={index}
+        total={course.lessons.length}
+        lessons={course.lessons.map((l) => ({ slug: l.slug, title: l.title }))}
+        prev={prev ? { slug: prev.slug, title: prev.title } : null}
+        next={next ? { slug: next.slug, title: next.title } : null}
+        quiz={lesson.quiz ?? TEST_QUIZ}
+      >
+        <MDXRemote source={mdx} components={mdxComponents} />
+      </LessonShell>
+    </>
   );
 }

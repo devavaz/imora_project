@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { cookies } from "next/headers";
 import { getCourse, getLesson, getAdjacentLessons } from "@/lib/courses";
-import { getCachedLeaderboard } from "@/lib/leaderboard-cache";
 import { buildDailyChallenges, sessionFulfils, type SessionLike } from "@/lib/challenges";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 import {
@@ -44,14 +43,13 @@ export async function GET() {
     const activityRef = profileRef.collection("dailyActivity").doc(today);
     const recentRef = profileRef.collection(AGGREGATES_COLLECTION).doc(RECENT_DOC);
 
-    // ── Parallel reads + leaderboard (cached) + drill pools (content) ──────────
+    // ── Parallel reads + drill pools (content) ──────────────────────────────────
     // The recent-sessions cache (one doc) replaces a 50-row practice_sessions
     // query on every load. Existing users with no cache yet are backfilled below.
     const [
       profileDoc,
       activityDoc,
       courseSnapshot,
-      leaderboard,
       recentDoc,
       dailyDrillCounts,
       listeningDrillCounts,
@@ -60,7 +58,6 @@ export async function GET() {
       activityRef.get(),
       adminDb.collection("users").doc(uid).collection("courses")
         .orderBy("lastAccessedAt", "desc").limit(1).get(),
-      getCachedLeaderboard(uid),
       recentRef.get(),
       getDailyDrillTypeCounts(),
       getListeningDrillTypeCounts(),
@@ -285,7 +282,6 @@ export async function GET() {
     return NextResponse.json({
       profile: profileData,
       activeCourse,
-      leaderboard,
       dailyActivity: { problemsSolved, lessonsCompleted },
       challenges,
       skillBands,

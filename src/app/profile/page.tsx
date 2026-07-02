@@ -18,6 +18,7 @@ import {
   BookOpen,
   CaretRight,
   SignOut,
+  Lightning,
 } from "@phosphor-icons/react";
 
 interface Profile {
@@ -53,11 +54,11 @@ export default function ProfilePage() {
   });
 
   const profile: Profile | null = data?.profile ?? null;
+  const isPro = !!(data?.profile?.isPro);
   const loading = authLoading || sessionSyncing || isLoading || (!!user && isFetching);
 
   // ── Local preferences (persisted to localStorage) ──
   const [lang, setLang] = useState<"EN" | "RU">("EN");
-  const [theme, setTheme] = useState<"Light" | "Dark" | "System">("System");
   const [push, setPush] = useState(true);
   const [sound, setSound] = useState(true);
   const [tone, setTone] = useState(CLICK_TONES[0].id);
@@ -65,23 +66,15 @@ export default function ProfilePage() {
   useEffect(() => {
     // One-shot sync of persisted prefs from localStorage on mount.
     const l = (localStorage.getItem("get9-lang") || localStorage.getItem("imora-lang")) as "EN" | "RU" | null;
-    const t = (localStorage.getItem("get9-theme") || localStorage.getItem("imora-theme")) as "Light" | "Dark" | "System" | null;
     const p = localStorage.getItem("get9-push") || localStorage.getItem("imora-push");
     /* eslint-disable react-hooks/set-state-in-effect */
     if (l) setLang(l);
-    if (t) setTheme(t);
     if (p != null) setPush(p === "1");
     setSound(isSoundEnabled());
     setTone(getClickTone());
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
-  const applyTheme = (t: "Light" | "Dark" | "System") => {
-    setTheme(t);
-    localStorage.setItem("get9-theme", t);
-    const dark = t === "Dark" || (t === "System" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    document.documentElement.classList.toggle("dark", dark);
-  };
 
   // ── Save mutation ──
   const mutation = useMutation({
@@ -194,23 +187,53 @@ export default function ProfilePage() {
             <div className="flex flex-col gap-6 max-md:gap-4">
               {/* Subscription */}
               <SectionCard icon={Crown} title="Subscription">
-                <div className="space-y-3 pt-1">
-                  <KeyVal
-                    k="Status"
-                    v={
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-foreground">Active</span>
-                        <span className="inline-flex items-center rounded-full bg-surface px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-muted select-none ring-1 ring-border/70">
-                          FREE
-                        </span>
+                {isPro ? (
+                  <div className="space-y-3 pt-1">
+                    <KeyVal
+                      k="Status"
+                      v={
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-foreground">Active</span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#2ecc71]/15 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-[#27ae60] select-none">
+                            <Crown size={9} weight="fill" /> PRO
+                          </span>
+                        </div>
+                      }
+                    />
+                    <KeyVal k="Plan" v={<span className="font-semibold text-foreground">Get9 Pro</span>} />
+                    <p className="rounded-xl border border-border/80 bg-surface/50 px-4 py-3 text-center text-xs font-medium text-muted">
+                      You have full access to all features.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3 pt-1">
+                    <KeyVal
+                      k="Status"
+                      v={
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-foreground">Active</span>
+                          <span className="inline-flex items-center rounded-full bg-surface px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-muted select-none ring-1 ring-border/70">
+                            FREE
+                          </span>
+                        </div>
+                      }
+                    />
+                    <KeyVal k="Plan" v={<span className="font-semibold text-foreground">Free</span>} />
+                    {/* Be Pro CTA */}
+                    <button
+                      onClick={() => router.push("/pricing")}
+                      className="mt-2 flex w-full items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-[#2ecc71] to-[#27ae60] px-4 py-3.5 text-left text-black transition-all hover:opacity-90 hover:scale-[1.01] active:scale-[0.99]"
+                    >
+                      <div>
+                        <p className="text-sm font-black leading-tight">Be Pro</p>
+                        <p className="text-[11px] font-medium opacity-70">Unlock everything · $9/mo</p>
                       </div>
-                    }
-                  />
-                  <KeyVal k="Plan" v={<span className="font-semibold text-foreground">Free (Beta)</span>} />
-                </div>
-                <p className="mt-4 rounded-xl border border-border/80 bg-surface/50 px-4 py-3 text-center text-xs font-medium text-muted">
-                  Get9 Premium is coming soon.
-                </p>
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/15">
+                        <Lightning size={15} weight="fill" />
+                      </div>
+                    </button>
+                  </div>
+                )}
               </SectionCard>
 
               {/* Preferences */}
@@ -227,14 +250,7 @@ export default function ProfilePage() {
                       }}
                     />
                   </div>
-                  <div>
-                    <p className="mb-1.5 text-xs font-semibold text-muted">Theme</p>
-                    <Segmented
-                      options={["Light", "Dark", "System"]}
-                      value={theme}
-                      onChange={(v) => applyTheme(v as "Light" | "Dark" | "System")}
-                    />
-                  </div>
+
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-sm font-medium text-foreground">Push notifications</span>
                     <Toggle

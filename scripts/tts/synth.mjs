@@ -161,9 +161,15 @@ async function ttsTurn(text, ref, style) {
     if (r.ok) {
       const j = await r.json();
       const part = (j.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData?.data);
-      if (!part) throw new Error(`no audio in response: ${JSON.stringify(j).slice(0, 200)}`);
-      const rate = (part.inlineData.mimeType || "audio/L16;rate=24000").match(/rate=(\d+)/)?.[1] || "24000";
-      return { buf: Buffer.from(part.inlineData.data, "base64"), kind: "pcm", rate };
+      if (part) {
+        const rate = (part.inlineData.mimeType || "audio/L16;rate=24000").match(/rate=(\d+)/)?.[1] || "24000";
+        return { buf: Buffer.from(part.inlineData.data, "base64"), kind: "pcm", rate };
+      }
+      // 200 but no audio (finishReason OTHER) — transient for very short utterances; retry.
+      last = `no audio (finishReason ${j.candidates?.[0]?.finishReason || "?"})`;
+      console.log(`    …${last}, retrying (attempt ${attempt}/6)`);
+      await new Promise((res) => setTimeout(res, 1200 * attempt));
+      continue;
     }
     last = `${r.status}: ${(await r.text()).slice(0, 200)}`;
     if (![429, 500, 503].includes(r.status)) break;

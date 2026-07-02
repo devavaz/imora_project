@@ -95,6 +95,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Payment orders — created and updated exclusively via the Admin SDK.
+    // Click webhook hits /api/payments/click (server-side); no client access.
+    match /payment_orders/{doc} {
+      allow read, write: if false;
+    }
+
     // ─────────────────────────────────────────────────────────────────────
     // Default deny — anything not explicitly allowed above is blocked.
     // ─────────────────────────────────────────────────────────────────────

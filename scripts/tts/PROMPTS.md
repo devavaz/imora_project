@@ -1,49 +1,71 @@
-# Listening prompts — copy-paste cheat sheet
+# Listening drills — generate cheat sheet
 
-Open Gemini/Claude CLI in the repo root, copy one line, paste, hit enter. Every
-line points the model at `scripts/tts/AGENT.md` so it loads the full protocol
-(realism rules, schema, 10-question Section 1 shape, trap checklist).
-
-The model writes one script to `src/data/tts/scripts/<id>.json`. Then render it:
+## The one command (easiest — do this)
 
 ```bash
-npm run tts:synth -- --script=<id>
+npm run tts:gen -- --topic="gym membership enquiry"            # Section 1 (default)
+npm run tts:gen -- --topic="museum visitor talk" --section=2
+npm run tts:gen -- --topic="dissertation tutorial" --section=3
+npm run tts:gen -- --topic="how glaciers form" --section=4
 ```
 
-That one command renders the multi-voice audio, uploads to R2, and wires the
-drill into `src/data/tts/episodes.json` — nothing else to do.
+That single command:
+1. **authors** a full IELTS script for that section with the `gemini` CLI,
+   following `scripts/tts/AGENT.md` (right speakers, register, question type, traps),
+2. **validates** it and, if anything fails, asks the model to fix it (auto-retry),
+3. **renders** the multi-voice audio, uploads to R2, and wires the drill into
+   `src/data/tts/episodes.json`.
 
----
+Nothing else to do — open the app (Listening → that question type) and it's there.
 
-## Generate a Section 1 drill
+### Handy flags
 
-```
-read scripts/tts/AGENT.md, then generate one realistic Section 1 listening drill about gym membership enquiry
-```
-
-```
-read scripts/tts/AGENT.md, then generate one realistic Section 1 listening drill about booking a holiday cottage
-```
-
-```
-read scripts/tts/AGENT.md, then generate one realistic Section 1 listening drill about hiring a car, lean into the traps (difficulty medium)
-```
-
-```
-read scripts/tts/AGENT.md, then generate one realistic Section 1 listening drill about reporting lost property at a station
-```
-
-```
-read scripts/tts/AGENT.md, then generate one realistic Section 1 listening drill about joining a sports centre
+```bash
+--section=1|2|3|4      # which IELTS section (default 1)
+--type=note_completion # force a question type (else section-appropriate default)
+--difficulty=easy|medium|hard
+--id=s1-my-slug        # custom id (default s<section>-<slug-of-topic>)
+--dry                  # author + validate only, no audio (preview the script)
+--force                # overwrite an existing script with the same id
+--provider=elevenlabs  # render with ElevenLabs instead of Gemini TTS
+--author=api           # author via REST API instead of the CLI (needs a valid GEMINI_API_KEY)
 ```
 
-Swap the topic for anything everyday and transactional (enquiry, booking,
-registration, complaint, ordering a service). Keep it Section 1: clear delivery,
-everyday vocabulary, 10 form-completion questions, the trickiness coming from
-spelled-out names, self-corrections, and rejected distractors — not hard words.
+Example — preview before spending TTS quota:
+
+```bash
+npm run tts:gen -- --topic="car hire" --section=1 --dry
+# inspect src/data/tts/scripts/s1-car-hire.json, then:
+npm run tts:synth -- --script=s1-car-hire
+```
+
+## What makes a good topic
+
+Keep it true to the section (see the table in `AGENT.md`):
+- **S1** everyday transactional: enquiry, booking, registration, complaint, lost
+  property, joining a club, hiring equipment.
+- **S2** a monologue about a place/event/facility: a tour talk, a radio feature,
+  an announcement.
+- **S3** an academic discussion: students + tutor on an assignment, project or reading.
+- **S4** an academic lecture on a single topic.
+
+## Manual path (if you'd rather drive the model yourself)
+
+Open the Gemini or Claude CLI in the repo root and paste:
+
+```
+read scripts/tts/AGENT.md, then generate one realistic IELTS Section 2 listening drill about a museum visitor talk
+```
+
+It writes one script to `src/data/tts/scripts/<id>.json`. Then:
+
+```bash
+node scripts/tts/validate.mjs <id>     # gate: answers spoken verbatim & in order, word limits, traps
+npm run tts:synth -- --script=<id>     # renders audio, uploads to R2, writes episodes.json
+```
 
 ## After generating
 
-1. `npm run tts:synth -- --script=<id>` — listen to the MP3 it prints/uploads.
-2. Open the drill in the app (Listening → form/note completion) and check every
-   answer is clearly hearable and revealed in order.
+1. Listen to the MP3 the synth step prints/uploads.
+2. Open the drill in the app and check every answer is clearly hearable and
+   revealed in order.

@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import Image from "next/image";
-import { ArrowDown, Bookmark, X } from "lucide-react";
+import { AlertCircle, ArrowDown, Bookmark, CheckCircle2, X } from "lucide-react";
 import type { QuestionGroup, QuestionItem } from "@/data/cambridge/types";
 
 /**
@@ -64,6 +64,8 @@ interface QuestionRendererProps {
   correctAnswers: Record<number, AnswerValue>;
   /** Optional: URL to the map image used by `map_labeling` groups (listening). */
   mapImageUrl?: string;
+  /** Called when the user opens (qNum) or closes (null) an answer explanation. */
+  onExplainRequest?: (qNum: number | null) => void;
 }
 
 function getAnswerString(answers: Record<number, AnswerValue>, qNum: number): string {
@@ -198,39 +200,70 @@ function FlagButton({
   );
 }
 
-function ReviewBadge({
+/** Tiny inline icon placed next to the flag button. */
+function ReviewIcon({
   qNum,
   submitted,
   correctAnswers,
   userAnswer,
+  explainOpen,
+  onToggleExplain,
 }: {
   qNum: number;
   submitted: boolean;
   correctAnswers: Record<number, AnswerValue>;
   userAnswer: AnswerValue | undefined;
+  explainOpen?: boolean;
+  onToggleExplain?: (qNum: number) => void;
 }) {
   if (!submitted) return null;
-  const correct = correctAnswers[qNum];
-  const ok = isAnswerCorrect(userAnswer, correct);
+  const ok = isAnswerCorrect(userAnswer, correctAnswers[qNum]);
+
+  if (ok) {
+    return <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" />;
+  }
+
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
-      <span
-        className={
-          ok
-            ? "inline-flex items-center text-slate-700 font-medium"
-            : "inline-flex items-center text-rose-600 font-medium"
-        }
-      >
-        {ok ? "Correct" : "Incorrect"}
-      </span>
-      {!ok && (
-        <span className="text-slate-500">
-          Answer:{" "}
-          <span className="font-semibold text-slate-900">
-            {Array.isArray(correct) ? correct.join(" / ") : (correct ?? "—")}
-          </span>
-        </span>
-      )}
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggleExplain?.(qNum);
+      }}
+      className={`inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 mt-0.5 transition-colors ${
+        explainOpen
+          ? "bg-rose-200 text-rose-600"
+          : "bg-rose-100 text-rose-500 hover:bg-rose-200"
+      }`}
+      title="See correct answer"
+    >
+      <AlertCircle className="h-3 w-3" />
+    </button>
+  );
+}
+
+/** Explanation panel that drops below the question row when the icon is tapped. */
+function ExplainPanel({
+  qNum,
+  submitted,
+  correctAnswers,
+  userAnswer,
+  open,
+}: {
+  qNum: number;
+  submitted: boolean;
+  correctAnswers: Record<number, AnswerValue>;
+  userAnswer: AnswerValue | undefined;
+  open: boolean;
+}) {
+  if (!submitted || !open) return null;
+  const correct = correctAnswers[qNum];
+  if (isAnswerCorrect(userAnswer, correct)) return null;
+  const correctStr = Array.isArray(correct) ? correct.join(" / ") : (correct ?? "—");
+  return (
+    <div className="mt-1.5 rounded-md border border-rose-200 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-800/40 px-2.5 py-2 text-[11px] leading-relaxed">
+      <span className="text-rose-700 dark:text-rose-400 font-medium">Answer: </span>
+      <span className="font-semibold text-slate-900 dark:text-slate-100">{correctStr}</span>
     </div>
   );
 }
@@ -259,6 +292,8 @@ function QuestionShell({
   children,
   wrong,
   hideNumber,
+  explainOpen,
+  onToggleExplain,
 }: {
   qNum: number;
   active: boolean;
@@ -274,6 +309,8 @@ function QuestionShell({
   /** Suppress the left number badge for gap-fill types where the question
    *  number is already shown inside the answer box (renders a bullet instead). */
   hideNumber?: boolean;
+  explainOpen?: boolean;
+  onToggleExplain?: (qNum: number) => void;
 }) {
   const tintCls = wrong
     ? "bg-rose-50/50"
@@ -307,13 +344,22 @@ function QuestionShell({
         {/* Statement / question body and options */}
         <div className="flex items-start gap-2">
           <div className="flex-1 min-w-0">{children}</div>
+          <ReviewIcon
+            qNum={qNum}
+            submitted={submitted}
+            correctAnswers={correctAnswers}
+            userAnswer={userAnswer}
+            explainOpen={explainOpen}
+            onToggleExplain={onToggleExplain}
+          />
           <FlagButton qNum={qNum} marked={marked} onToggleMark={onToggleMark} />
         </div>
-        <ReviewBadge
+        <ExplainPanel
           qNum={qNum}
           submitted={submitted}
           correctAnswers={correctAnswers}
           userAnswer={userAnswer}
+          open={!!explainOpen}
         />
       </div>
     </div>
@@ -395,7 +441,7 @@ function renderContextWithBlanks(
   // The question number may sit before the gap ("1_____") or after it in
   // parentheses ("_____ (1)"); capture either and swallow it so it isn't left
   // in the text as a duplicate of the number now shown inside the input box.
-  const placeholderRe = /(?:(\d+)\s*)?_{3,}(?:\s*\((\d+)\))?/g;
+  const placeholderRe = /(?:(\d+)\.?\s*)?(?:_{3,}|\.{3,})(?:\s*\((\d+)\))?/g;
   const nodes: React.ReactNode[] = [];
   let lastIndex = 0;
   const ownCounter = counterRef ?? { value: range[0] };
@@ -615,7 +661,7 @@ function ContextBlock({
                   <tr key={ri} className="bg-background">
                     {row.map((cell, ci) => (
                       <td key={ci} className="border border-border p-2 align-top text-foreground/90 leading-relaxed">
-                        {ci === 0 ? (
+                        {ci === 0 && !/(?:_{3,}|\.{3,})/.test(cell) ? (
                           <span className="font-semibold">{cell.replace(/\*\*/g, "")}</span>
                         ) : (
                           renderCell(cell)
@@ -761,7 +807,18 @@ export function QuestionRenderer({
   submitted,
   correctAnswers,
   mapImageUrl,
+  onExplainRequest,
 }: QuestionRendererProps) {
+  const [openExplain, setOpenExplain] = useState<number | null>(null);
+
+  const handleToggleExplain = useCallback((qNum: number) => {
+    setOpenExplain((prev) => {
+      const next = prev === qNum ? null : qNum;
+      onExplainRequest?.(next);
+      return next;
+    });
+  }, [onExplainRequest]);
+
   const shellProps = (qNum: number) => ({
     qNum,
     active: activeQuestion === qNum,
@@ -773,6 +830,8 @@ export function QuestionRenderer({
     correctAnswers,
     userAnswer: answers[qNum],
     wrong: submitted && !isAnswerCorrect(answers[qNum], correctAnswers[qNum]),
+    explainOpen: openExplain === qNum,
+    onToggleExplain: handleToggleExplain,
   });
 
   const cleanStr = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -860,13 +919,22 @@ export function QuestionRenderer({
                             <p className="text-sm text-slate-900 leading-snug">
                               {item.prompt}
                             </p>
-                            <ReviewBadge
+                            <ExplainPanel
                               qNum={item.number}
                               submitted={submitted}
                               correctAnswers={correctAnswers}
                               userAnswer={answers[item.number]}
+                              open={openExplain === item.number}
                             />
                           </div>
+                          <ReviewIcon
+                            qNum={item.number}
+                            submitted={submitted}
+                            correctAnswers={correctAnswers}
+                            userAnswer={answers[item.number]}
+                            explainOpen={openExplain === item.number}
+                            onToggleExplain={handleToggleExplain}
+                          />
                           <FlagButton
                             qNum={item.number}
                             marked={!!markedQuestions[item.number]}
@@ -1000,13 +1068,22 @@ export function QuestionRenderer({
                             <p className="text-sm text-slate-900 leading-snug">
                               {item.prompt}
                             </p>
-                            <ReviewBadge
+                            <ExplainPanel
                               qNum={item.number}
                               submitted={submitted}
                               correctAnswers={correctAnswers}
                               userAnswer={answers[item.number]}
+                              open={openExplain === item.number}
                             />
                           </div>
+                          <ReviewIcon
+                            qNum={item.number}
+                            submitted={submitted}
+                            correctAnswers={correctAnswers}
+                            userAnswer={answers[item.number]}
+                            explainOpen={openExplain === item.number}
+                            onToggleExplain={handleToggleExplain}
+                          />
                           <FlagButton
                             qNum={item.number}
                             marked={!!markedQuestions[item.number]}
@@ -1100,13 +1177,22 @@ export function QuestionRenderer({
                             <p className="text-sm text-slate-900 leading-snug">
                               {item.prompt}
                             </p>
-                            <ReviewBadge
+                            <ExplainPanel
                               qNum={item.number}
                               submitted={submitted}
                               correctAnswers={correctAnswers}
                               userAnswer={answers[item.number]}
+                              open={openExplain === item.number}
                             />
                           </div>
+                          <ReviewIcon
+                            qNum={item.number}
+                            submitted={submitted}
+                            correctAnswers={correctAnswers}
+                            userAnswer={answers[item.number]}
+                            explainOpen={openExplain === item.number}
+                            onToggleExplain={handleToggleExplain}
+                          />
                           <FlagButton
                             qNum={item.number}
                             marked={!!markedQuestions[item.number]}
@@ -1199,28 +1285,39 @@ export function QuestionRenderer({
                     {item.prompt}
                   </p>
                   <div className="space-y-1">
-                    {opts.map((opt) => {
-                      const selected = val === opt.label;
-                      return (
-                        <label
-                          key={opt.label}
-                          className="flex items-start gap-2 text-sm text-slate-800 cursor-pointer select-none py-0.5"
-                        >
-                          <input
-                            type="radio"
-                            name={`q-${item.number}`}
-                            checked={selected}
-                            onChange={() => onAnswer(item.number, opt.label)}
-                            disabled={submitted}
-                            className="mt-1 w-3.5 h-3.5 accent-slate-700"
-                          />
-                          <span className="font-semibold text-slate-700 shrink-0">{opt.label}</span>
-                          <span className={`leading-snug ${selected ? "text-slate-900" : ""}`}>
-                            {opt.text}
-                          </span>
-                        </label>
-                      );
-                    })}
+                    {opts.length > 0 ? (
+                      opts.map((opt) => {
+                        const selected = val === opt.label;
+                        return (
+                          <label
+                            key={opt.label}
+                            className="flex items-start gap-2 text-sm text-slate-800 cursor-pointer select-none py-0.5"
+                          >
+                            <input
+                              type="radio"
+                              name={`q-${item.number}`}
+                              checked={selected}
+                              onChange={() => onAnswer(item.number, opt.label)}
+                              disabled={submitted}
+                              className="mt-1 w-3.5 h-3.5 accent-slate-700"
+                            />
+                            <span className="font-semibold text-slate-700 shrink-0">{opt.label}</span>
+                            <span className={`leading-snug ${selected ? "text-slate-900" : ""}`}>
+                              {opt.text}
+                            </span>
+                          </label>
+                        );
+                      })
+                    ) : (
+                      <div className="mt-2">
+                        <TextInput
+                          qNum={item.number}
+                          value={val}
+                          onAnswer={onAnswer}
+                          disabled={submitted}
+                        />
+                      </div>
+                    )}
                   </div>
                 </QuestionShell>
               );
@@ -1336,31 +1433,39 @@ export function QuestionRenderer({
       );
     }
 
+    case "form_completion":
     case "summary_completion":
     case "note_completion":
     case "table_completion":
     case "flow_chart_completion": {
       const hasContext = !!group.context;
-      // With a context the notes ARE the answer surface (real-exam style): render
-      // it alone, with review/refs on its inline boxes. Only when there's no
-      // context do we fall back to a numbered items list.
+      const contextHasBlanks = hasContext && /(?:_{3,}|\.{3,})/.test(group.context!);
+
       return (
         <div className="space-y-4">
           {Heading}
-          {hasContext ? (
-            <ContextBlock
-              group={group}
-              answers={answers}
-              onAnswer={onAnswer}
-              submitted={submitted}
-              correctAnswers={correctAnswers}
-              registerQuestionRef={registerQuestionRef}
-              setActiveQuestion={setActiveQuestion}
-            />
-          ) : (
+          {hasContext && (
+            contextHasBlanks ? (
+              <ContextBlock
+                group={group}
+                answers={answers}
+                onAnswer={onAnswer}
+                submitted={submitted}
+                correctAnswers={correctAnswers}
+                registerQuestionRef={registerQuestionRef}
+                setActiveQuestion={setActiveQuestion}
+              />
+            ) : (
+              <h5 className="font-semibold text-slate-800">{group.context}</h5>
+            )
+          )}
+          {group.choices && group.choices.length > 0 && (
+            <ChoicesPool choices={group.choices} title="Options" />
+          )}
+          {(!hasContext || !contextHasBlanks) && (
             <div className="space-y-2.5">
               {group.items.map((item) => (
-                <QuestionShell {...shellProps(item.number)} key={item.number} hideNumber>
+                <QuestionShell {...shellProps(item.number)} key={item.number} hideNumber={false}>
                   <p className="text-sm text-foreground/90 leading-relaxed">
                     {renderItemPrompt(item.prompt, item.number, answers, onAnswer, submitted)}
                   </p>

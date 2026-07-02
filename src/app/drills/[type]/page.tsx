@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, Target } from "lucide-react";
@@ -17,6 +18,26 @@ import { DrillRunner } from "./drill-runner";
 interface DrillTypePageProps {
   params: Promise<{ type: string }>;
   searchParams: Promise<{ source?: string; level?: string; skill?: string }>;
+}
+
+export async function generateMetadata({ params, searchParams }: DrillTypePageProps): Promise<Metadata> {
+  const [{ type: slug }, { skill }] = await Promise.all([params, searchParams]);
+  const isListening = skill === "listening";
+  const registry = isListening ? LISTENING_DRILL_TYPES : DRILL_TYPES;
+  const matched = registry.find((t) => t.slug === slug);
+  if (!matched) return { title: "Drills | Get9" };
+
+  const skillLabel = isListening ? "Listening" : "Reading";
+  const title = `IELTS ${skillLabel}: ${matched.label} Drills`;
+  const description = `Practise IELTS ${skillLabel} ${matched.label} questions with adaptive drills. Improve accuracy and speed for the real exam.`;
+  const url = `https://get9.uz/drills/${slug}${isListening ? "?skill=listening" : ""}`;
+
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { title: `${title} | Get9`, description, url },
+  };
 }
 
 export default async function DrillTypePage({
@@ -56,7 +77,7 @@ export default async function DrillTypePage({
         <Navbar />
         <div className="flex-1 p-6 md:p-8 overflow-y-auto max-w-3xl mx-auto w-full space-y-6">
           <Link
-            href="/drills"
+            href={isListening ? "/drills/listening" : "/drills/reading"}
             className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors"
           >
             <ArrowLeft className="h-3 w-3" />
@@ -106,7 +127,7 @@ export default async function DrillTypePage({
                 </Link>
               )}
               <Link
-                href="/drills"
+                href={isListening ? "/drills/listening" : "/drills/reading"}
                 className="text-xs font-semibold text-brand-primary hover:underline"
               >
                 Browse other drill types
@@ -118,7 +139,22 @@ export default async function DrillTypePage({
     );
   }
 
+  const skillLabel = isListening ? "Listening" : "Reading";
+  const url = `https://get9.uz/drills/${slug}${isListening ? "?skill=listening" : ""}`;
+  const breadcrumbSchema = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://get9.uz" },
+      { "@type": "ListItem", position: 2, name: "Drills", item: "https://get9.uz/drills" },
+      { "@type": "ListItem", position: 3, name: `${skillLabel}: ${matched.label}`, item: url },
+    ],
+  };
+
   return (
-    <DrillRunner drills={drills} type={matched.type} label={matched.label} />
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
+      <DrillRunner drills={drills} type={matched.type} label={matched.label} />
+    </>
   );
 }

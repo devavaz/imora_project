@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   AlignLeft,
@@ -17,6 +17,7 @@ import {
   ListChecks,
   ListOrdered,
   ListTree,
+  Mic,
   MessageSquare,
   StickyNote,
   Table as TableIcon,
@@ -60,11 +61,13 @@ const ICON_BY_TYPE: Record<QuestionType, LucideIcon> = {
 };
 
 type Skill = "reading" | "listening";
+type ListeningTab = "drills" | "dictation";
 
 interface DrillsClientProps {
   cambridgeCounts: Record<QuestionType, number>;
   listeningCounts: Record<QuestionType, number>;
   dailyLevelMatrix: DailyLevelMatrix;
+  activeSkill: "reading" | "listening";
 }
 
 type DrillTypeDef = { type: QuestionType; label: string; slug: string };
@@ -80,27 +83,14 @@ export function DrillsClient({
   cambridgeCounts,
   listeningCounts,
   dailyLevelMatrix,
+  activeSkill,
 }: DrillsClientProps) {
   const [activeCategory, setActiveCategory] = useState<Category>("Daily");
   const [selectedLevel, setSelectedLevel] = useState<LevelFilter>("All");
-  // Reading vs Listening is the primary axis. Listening is Cambridge-only for now.
-  // Initial render matches SSR ("reading"); the last-used tab is restored from
-  // localStorage after mount so returning from a drill reopens the right skill.
-  const [skill, setSkillState] = useState<Skill>("reading");
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(DRILL_SKILL_STORAGE_KEY);
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (stored === "reading" || stored === "listening") setSkillState(stored);
-    } catch {}
-  }, []);
-  const setSkill = (next: Skill) => {
-    setSkillState(next);
-    try {
-      localStorage.setItem(DRILL_SKILL_STORAGE_KEY, next);
-    } catch {}
-  };
-  const isListening = skill === "listening";
+  
+  const [listeningTab, setListeningTab] = useState<ListeningTab>("drills");
+
+  const isListening = activeSkill === "listening";
   const activeTypes = isListening ? LISTENING_DRILL_TYPES : DRILL_TYPES;
 
   // Per-type Daily totals derived from the level matrix.
@@ -163,31 +153,37 @@ export function DrillsClient({
         </p>
       </div>
 
-      {/* ─── SKILL TOGGLE (primary axis) ─── */}
-      <div className="flex flex-wrap gap-1 bg-secondary/40 p-0.5 rounded-lg border border-border/45 w-fit">
-        {([
-          { id: "reading" as Skill, label: "Reading", icon: BookOpen },
-          { id: "listening" as Skill, label: "Listening", icon: Headphones },
-        ]).map((s) => {
-          const active = skill === s.id;
-          const SkillIcon = s.icon;
-          return (
-            <button
-              key={s.id}
-              onClick={() => setSkill(s.id)}
-              className={cn(
-                "text-xs font-semibold tracking-tight transition-all px-3.5 py-1.5 rounded-md cursor-pointer outline-none flex items-center gap-1.5",
-                active
-                  ? "bg-card text-brand-primary shadow-2xs ring-1 ring-black/[0.03] dark:ring-white/[0.03]"
-                  : "text-muted-foreground/60 hover:text-foreground hover:bg-secondary/20",
-              )}
-            >
-              <SkillIcon className="h-3.5 w-3.5" />
-              <span>{s.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* ─── SKILL TOGGLE (removed as per request) ─── */}
+
+      {/* ─── LISTENING SUB-TABS (Drills vs Dictation) ─── */}
+      {isListening && (
+        <div className="flex flex-wrap gap-1 bg-secondary/40 p-0.5 rounded-lg border border-border/45 w-fit">
+          {(
+            [
+              { id: "drills" as ListeningTab, label: "Question Types", icon: Headphones },
+              { id: "dictation" as ListeningTab, label: "Dictation", icon: Mic },
+            ] as const
+          ).map((tab) => {
+            const active = listeningTab === tab.id;
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setListeningTab(tab.id)}
+                className={cn(
+                  "text-xs font-semibold tracking-tight transition-all px-3.5 py-1.5 rounded-md cursor-pointer outline-none flex items-center gap-1.5",
+                  active
+                    ? "bg-card text-brand-primary shadow-2xs ring-1 ring-black/[0.03] dark:ring-white/[0.03]"
+                    : "text-muted-foreground/60 hover:text-foreground hover:bg-secondary/20",
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* ─── CATEGORY TABS (Reading only — Listening is Cambridge-sourced) ─── */}
       {!isListening && (
@@ -218,8 +214,55 @@ export function DrillsClient({
         </div>
       )}
 
+      {/* ─── DICTATION PANEL ─── */}
+      {isListening && listeningTab === "dictation" && (
+        <div className="space-y-4">
+          <div className="bg-brand-surface ring-1 ring-brand-primary/10 rounded-xl p-4 flex items-start gap-3">
+            <div className="h-8 w-8 rounded-lg bg-card border border-brand-primary/15 text-brand-primary flex items-center justify-center shrink-0">
+              <Mic className="h-4 w-4" />
+            </div>
+            <div className="space-y-0.5 flex-1">
+              <h2 className="text-sm font-semibold text-foreground">
+                Listen and fill in the missing words
+              </h2>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Topics from the Perfect IELTS Listening Dictation book. Each section has 20 topics with 10 sentences — listen, type, then check your answers.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {([
+              { section: 1, label: "Section 1", range: "Topics 1–20" },
+              { section: 2, label: "Section 2", range: "Topics 21–40" },
+              { section: 3, label: "Section 3", range: "Topics 41–60" },
+              { section: 4, label: "Section 4", range: "Topics 61–80" },
+              { section: 5, label: "Section 5", range: "S2 Topics 1–20" },
+            ] as const).map(({ section, label, range }) => (
+              <Link
+                key={section}
+                href={`/drills/listening/dictation/${section}`}
+                className="group flex items-center justify-between border border-border/60 rounded-xl p-4 bg-card hover:border-brand-primary/30 hover:shadow-sm transition-all"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="h-9 w-9 rounded-lg bg-brand-surface border border-brand-primary/15 text-brand-primary flex items-center justify-center group-hover:border-brand-primary/30 transition-colors text-sm font-bold font-mono">
+                    {section}
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-foreground group-hover:text-brand-primary transition-colors">
+                      {label}
+                    </p>
+                    <p className="text-xs text-muted-foreground/70">{range} · 10 sentences each</p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 text-muted-foreground/50 group-hover:text-brand-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* ─── BODY: Cambridge grid OR empty state for other categories ─── */}
-      {isActiveCategoryEmpty ? (
+      {(!isListening || listeningTab === "drills") && (isActiveCategoryEmpty ? (
         <EmptyCategoryState category={activeCategory} />
       ) : (
         <>
@@ -418,7 +461,7 @@ export function DrillsClient({
             </div>
           </div>
         </>
-      )}
+      ))}
     </div>
   );
 }

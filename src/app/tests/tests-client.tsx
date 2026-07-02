@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import {
   Search,
@@ -10,6 +10,8 @@ import {
   ArrowRight,
   X,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   BookOpen,
   Headphones,
   PenLine,
@@ -29,7 +31,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 
 export type Skill = "Reading" | "Listening" | "Writing" | "Speaking";
-export type Category = "Real-Exam" | "Cambridge" | "Gold" | "Mock" | "Speaking";
+export type Category = "Real-Exam" | "Cambridge" | "ZIM" | "Gold" | "Mock" | "Speaking";
 export type Part = "Full Test" | "Part 1" | "Part 2" | "Part 3" | "Part 4";
 export type Difficulty = "Easy" | "Medium" | "Hard";
 
@@ -57,6 +59,7 @@ interface TestsClientProps {
 
 const CATEGORY_TABS: Array<{ id: Category; label: string }> = [
   { id: "Cambridge", label: "Cambridge" },
+  { id: "ZIM", label: "ZIM Practice" },
   { id: "Real-Exam", label: "Real Exam" },
   { id: "Gold", label: "Gold" },
   { id: "Mock", label: "AI Mocks" },
@@ -142,11 +145,11 @@ const SKILL_THEME: Record<
 
 
 const VALID_SKILLS: Skill[] = ["Reading", "Listening", "Writing", "Speaking"];
-const VALID_CATEGORIES: Category[] = ["Real-Exam", "Cambridge", "Gold", "Mock", "Speaking"];
+const VALID_CATEGORIES: Category[] = ["Real-Exam", "Cambridge", "ZIM", "Gold", "Mock", "Speaking"];
+const PER_PAGE = 12;
 
 export function TestsClient({ tests }: TestsClientProps) {
   const searchParams = useSearchParams();
-  const router = useRouter();
 
   const [activeCategory, setActiveCategoryState] = useState<Category>(() => {
     const v = searchParams.get("category") as Category | null;
@@ -159,19 +162,20 @@ export function TestsClient({ tests }: TestsClientProps) {
   const [activePart, setActivePart] = useState<Part>("Full Test");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDifficulty, setSelectedDifficulty] = useState<"All" | Difficulty>("All");
+  const [page, setPage] = useState(1);
 
   const setActiveSkill = (skill: Skill) => {
     setActiveSkillState(skill);
-    const p = new URLSearchParams(searchParams.toString());
+    const p = new URLSearchParams(window.location.search);
     p.set("skill", skill);
-    router.replace(`/tests?${p.toString()}`, { scroll: false });
+    window.history.replaceState(null, "", `/tests?${p.toString()}`);
   };
 
   const setActiveCategory = (cat: Category) => {
     setActiveCategoryState(cat);
-    const p = new URLSearchParams(searchParams.toString());
+    const p = new URLSearchParams(window.location.search);
     p.set("category", cat);
-    router.replace(`/tests?${p.toString()}`, { scroll: false });
+    window.history.replaceState(null, "", `/tests?${p.toString()}`);
   };
 
   // Which categories have any data → others get a "SOON" badge.
@@ -203,13 +207,19 @@ export function TestsClient({ tests }: TestsClientProps) {
     selectedDifficulty !== "All" ||
     activePart !== "Full Test";
 
+  // Reset to page 1 whenever any filter changes
+  useEffect(() => { setPage(1); }, [activeCategory, activeSkill, activePart, searchQuery, selectedDifficulty]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredTests.length / PER_PAGE));
+  const pagedTests = filteredTests.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
   const fullTests = useMemo(
-    () => filteredTests.filter((t) => t.part === "Full Test"),
-    [filteredTests],
+    () => pagedTests.filter((t) => t.part === "Full Test"),
+    [pagedTests],
   );
   const partTests = useMemo(
-    () => filteredTests.filter((t) => t.part !== "Full Test"),
-    [filteredTests],
+    () => pagedTests.filter((t) => t.part !== "Full Test"),
+    [pagedTests],
   );
 
   const handleResetFilters = () => {
@@ -500,6 +510,55 @@ export function TestsClient({ tests }: TestsClientProps) {
             onReset={handleResetFilters}
           />
         )}
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between pt-2 pb-4">
+            <button
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page === 1}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground hover:bg-surface transition-colors disabled:opacity-30 disabled:pointer-events-none"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" /> Previous
+            </button>
+
+            <div className="flex items-center gap-1">
+              {Array.from({ length: totalPages }, (_, i) => i + 1)
+                .filter((p) => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
+                .reduce<(number | "…")[]>((acc, p, idx, arr) => {
+                  if (idx > 0 && p - (arr[idx - 1] as number) > 1) acc.push("…");
+                  acc.push(p);
+                  return acc;
+                }, [])
+                .map((p, i) =>
+                  p === "…" ? (
+                    <span key={`e-${i}`} className="px-1 text-xs text-muted-foreground">…</span>
+                  ) : (
+                    <button
+                      key={p}
+                      onClick={() => setPage(p as number)}
+                      className={cn(
+                        "inline-flex h-7 w-7 items-center justify-center rounded-lg text-xs font-semibold transition-colors",
+                        p === page
+                          ? "bg-primary text-white"
+                          : "border border-border text-foreground hover:bg-surface",
+                      )}
+                    >
+                      {p}
+                    </button>
+                  )
+                )}
+            </div>
+
+            <button
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={page === totalPages}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground hover:bg-surface transition-colors disabled:opacity-30 disabled:pointer-events-none"
+            >
+              Next <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -525,7 +584,7 @@ function EmptyState({
     heading = "No tests yet";
     body =
       "Import a Cambridge book via the Gemini CLI workflow, then run `npm run cambridge:seed` to populate this hub.";
-  } else if (activeCategory !== "Cambridge") {
+  } else if (activeCategory !== "Cambridge" && activeCategory !== "ZIM") {
     heading = `${activeCategory} content coming soon`;
     body = `Switch to the Cambridge tab to see imported tests.`;
   } else if (!filtersActive) {

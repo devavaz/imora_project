@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import AuthModal from "@/components/AuthModal";
+import Footer from "@/components/Footer";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -938,47 +939,7 @@ export default function Get9Landing() {
       </main>
 
       {/* ── Footer ──────────────────────────────────────────────────── */}
-      <footer className="overflow-hidden border-t border-paper-line bg-stage">
-        <div className="container-wide pt-12">
-          <div className="flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
-            <div className="max-w-xs">
-              <div className="flex items-center">
-                <Image
-                  src="/imora.png"
-                  alt="Get9"
-                  width={36}
-                  height={36}
-                  className="-mr-2 h-9 w-9 object-contain"
-                />
-                <span className="text-[18px] font-black tracking-tight t-paper">Get9</span>
-              </div>
-              <p className="mt-3 text-[13px] leading-relaxed t-paper-faint">
-                The AI-native IELTS operating system. Built for candidates who are serious
-                about their band.
-              </p>
-            </div>
-            <nav className="flex flex-wrap gap-x-8 gap-y-3 text-[13px] t-paper-soft">
-              <a href="#skills" className="transition-colors hover:text-[var(--paper)]">The engine</a>
-              <a href="#grading" className="transition-colors hover:text-[var(--paper)]">Live grading</a>
-              <a href="#method" className="transition-colors hover:text-[var(--paper)]">The method</a>
-              <a href="#results" className="transition-colors hover:text-[var(--paper)]">Results</a>
-            </nav>
-          </div>
-          <div className="hairline-paper my-8" />
-          <div className="flex flex-col items-center justify-between gap-3 pb-2 text-[12px] t-paper-faint sm:flex-row">
-            <span>© {new Date().getFullYear()} Get9 Education. All rights reserved.</span>
-            <span className="flex items-center gap-1.5">
-              Crafted for <span className="font-semibold t-green-lit">focused ambition</span>
-            </span>
-          </div>
-          <div
-            className="watermark watermark-paper display mt-6 -mb-[0.18em] text-center text-[clamp(4.5rem,15vw,11rem)] leading-[0.82] tracking-[-0.04em]"
-            aria-hidden
-          >
-            GET9
-          </div>
-        </div>
-      </footer>
+      <Footer dark />
 
       <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} initialView={authView} />
     </div>

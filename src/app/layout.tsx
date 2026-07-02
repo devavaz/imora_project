@@ -8,8 +8,9 @@ import QueryProvider from "@/components/QueryProvider";
 import FeedbackButton from "@/components/FeedbackButton";
 import ClickSound from "@/components/ClickSound";
 import { ToastHub } from "@/lib/toast";
+import GoogleAnalytics from "@/components/GoogleAnalytics";
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
+const geist = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
 // Examination Hall typography — used by the practice exam shell & tests landing.
 const fraunces = Fraunces({
@@ -22,6 +23,7 @@ const newsreader = Newsreader({
   subsets: ["latin"],
   variable: "--font-reading",
   style: ["normal", "italic"],
+  display: "swap",
 });
 
 const siteUrl = "https://get9.uz";
@@ -33,24 +35,30 @@ export const metadata: Metadata = {
     template: "%s | Get9",
   },
   description:
-    "Interactive IELTS practice that builds confidence and band scores. Adaptive prep for Listening, Reading, Writing, and Speaking — trusted by thousands of students.",
+    "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, and AI feedback. Boost your band score with Get9.",
   keywords: [
-    "IELTS prep",
-    "IELTS practice",
-    "IELTS Listening",
-    "IELTS Reading",
-    "IELTS Writing",
-    "IELTS Speaking",
-    "band score",
-    "test prep",
+    "IELTS preparation",
+    "IELTS practice tests",
+    "IELTS listening practice",
+    "IELTS reading practice",
+    "IELTS writing feedback",
+    "IELTS speaking practice",
+    "Cambridge IELTS",
+    "band score improvement",
+    "IELTS band 7",
+    "IELTS band 8",
+    "IELTS band 9",
     "Get9",
-    "adaptive learning",
-    "IELTS study guide",
-    "IELTS band improvement",
+    "IELTS online course",
+    "IELTS drills",
+    "IELTS mock test",
   ],
   authors: [{ name: "Get9 Education" }],
   creator: "Get9",
   publisher: "Get9 Education",
+  alternates: {
+    canonical: siteUrl,
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "32x32" },
@@ -66,22 +74,13 @@ export const metadata: Metadata = {
     siteName: "Get9",
     title: "Get9 — Master IELTS by Doing",
     description:
-      "Interactive IELTS practice that builds confidence and band scores. Adaptive prep for Listening, Reading, Writing, and Speaking.",
-    images: [
-      {
-        url: "/imora.png",
-        width: 512,
-        height: 512,
-        alt: "Get9 — IELTS Prep Platform",
-      },
-    ],
+      "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, and AI feedback.",
   },
   twitter: {
     card: "summary_large_image",
     title: "Get9 — Master IELTS by Doing",
     description:
-      "Interactive IELTS practice that builds confidence and band scores. Adaptive prep for Listening, Reading, Writing, and Speaking.",
-    images: ["/imora.png"],
+      "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, and AI feedback.",
   },
   robots: {
     index: true,
@@ -96,6 +95,28 @@ export const metadata: Metadata = {
   },
 };
 
+const organizationSchema = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "Get9",
+  url: siteUrl,
+  logo: `${siteUrl}/icon-512.png`,
+  sameAs: [],
+  description: "IELTS preparation platform offering adaptive drills, Cambridge mock tests, AI writing feedback, and BBC podcast listening practice.",
+};
+
+const websiteSchema = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "Get9",
+  url: siteUrl,
+  potentialAction: {
+    "@type": "SearchAction",
+    target: { "@type": "EntryPoint", urlTemplate: `${siteUrl}/drills?q={search_term_string}` },
+    "query-input": "required name=search_term_string",
+  },
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -104,6 +125,15 @@ export default function RootLayout({
   return (
     <html lang="en" className={cn("font-sans", geist.variable, fraunces.variable, newsreader.variable)}>
       <body className="font-sans antialiased min-[901px]:pl-[180px]">
+        <GoogleAnalytics />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}
+        />
         <QueryProvider>
           <AuthProvider>
             <XpPillProvider>{children}</XpPillProvider>
@@ -113,7 +143,6 @@ export default function RootLayout({
           <ClickSound />
         </QueryProvider>
       </body>
-
     </html>
   );
 }

@@ -3,16 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BookOpen,
-  House,
+  GraduationCap,
+  SunHorizon,
   UserCircle,
-  PencilLine,
+  Headphones,
+  Exam,
 } from "@phosphor-icons/react";
 
 const navItems = [
-  { href: "/home", label: "Home", icon: House },
-  { href: "/courses", label: "Courses", icon: BookOpen },
-  { href: "/tests", label: "Practice", icon: PencilLine },
+  { href: "/home", label: "Today", icon: SunHorizon },
+  { href: "/tests", label: "Practice", icon: Exam, match: (p: string) => p.startsWith("/tests") || p.startsWith("/drills") },
+  { href: "/courses", label: "Lessons", icon: GraduationCap, match: (p: string) => p.startsWith("/courses") },
+  { href: "/podcast", label: "Podcast", icon: Headphones, match: (p: string) => p.startsWith("/podcast") },
   { href: "/profile", label: "Profile", icon: UserCircle },
 ];
 
@@ -21,11 +23,9 @@ export default function BottomNav() {
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border/80 bg-white/95 px-3 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2 backdrop-blur-xl min-[901px]:hidden">
-      <div className="mx-auto grid max-w-[430px] grid-cols-4 gap-1">
+      <div className="mx-auto grid max-w-[430px] grid-cols-5 gap-1">
         {navItems.map((item) => {
-          const isActive =
-            pathname === item.href ||
-            (item.href === "/tests" && (pathname.startsWith("/tests") || pathname.startsWith("/drills")));
+          const isActive = item.match ? item.match(pathname) : pathname === item.href;
           const Icon = item.icon;
 
           return (

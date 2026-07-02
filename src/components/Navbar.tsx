@@ -1,24 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  House,
+  SunHorizon,
   UserCircle,
   SignOut,
   BookOpenText,
   Cards,
-  Target,
+  Exam,
   Sparkle,
-  ChatCircle,
-  Calendar,
+  ChatTeardropText,
+  CalendarCheck,
   GraduationCap,
-  ClockCounterClockwise,
+  Headphones,
+  MicrophoneStage,
+  ChartLineUp,
   CaretDown,
   Check,
   ShieldCheck,
+  YoutubeLogo,
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
 import AuthModal from "./AuthModal";
@@ -33,7 +36,7 @@ type NavItem = {
   icon: PhIcon;
   tint: string;
   badge?: "new" | "soon";
-  match?: (path: string) => boolean;
+  match?: (path: string, skill: string | null) => boolean;
 };
 
 type NavSection = {
@@ -44,24 +47,32 @@ type NavSection = {
 const navSections: NavSection[] = [
   {
     items: [
-      { href: "/home", label: "Home", icon: House, tint: "text-primary" },
-      { href: "/ai", label: "AI", icon: ChatCircle, tint: "text-blue" },
-      { href: "/courses", label: "Courses", icon: GraduationCap, tint: "text-emerald-500", match: (p) => p.startsWith("/courses") },
-      { href: "/planner", label: "Planner", icon: Calendar, tint: "text-violet-500", badge: "new" },
+      { href: "/home", label: "Today", icon: SunHorizon, tint: "text-amber-500" },
+      { href: "/planner", label: "Study Plan", icon: CalendarCheck, tint: "text-violet-500" },
     ],
   },
   {
     header: "Practice",
     items: [
-      { href: "/tests",  label: "Tests",  icon: Target,       tint: "text-blue",    match: (p) => p.startsWith("/tests") },
-      { href: "/drills", label: "Drills", icon: BookOpenText, tint: "text-primary", match: (p) => p.startsWith("/drills") },
-      { href: "/vocabulary", label: "Vocabulary", icon: Cards, tint: "text-amber-500", badge: "new", match: (p) => p.startsWith("/vocabulary") },
+      { href: "/drills/reading",   label: "Reading Drills",   icon: BookOpenText, tint: "text-primary", match: (p) => p.startsWith("/drills/reading") || (p.startsWith("/drills") && !p.startsWith("/drills/listening") && !p.startsWith("/drills/dictation")) },
+      { href: "/drills/listening", label: "Listening Drills", icon: Headphones,   tint: "text-cyan-500", match: (p) => p.startsWith("/drills/listening") || p.startsWith("/drills/dictation") || p.includes("skill=listening") },
+      { href: "/tests", label: "Mock Tests", icon: Exam, tint: "text-blue", match: (p) => p.startsWith("/tests") },
+    ],
+  },
+  {
+    header: "Learn",
+    items: [
+      { href: "/courses", label: "Lessons", icon: GraduationCap, tint: "text-emerald-500", match: (p) => p.startsWith("/courses") },
+      { href: "/videos", label: "Study Videos", icon: YoutubeLogo, tint: "text-red-500", match: (p) => p.startsWith("/videos") },
+      { href: "/ai", label: "AI Tutor", icon: ChatTeardropText, tint: "text-blue" },
+      { href: "/vocabulary", label: "Vocabulary", icon: Cards, tint: "text-amber-500", match: (p) => p.startsWith("/vocabulary") },
+      { href: "/podcast", label: "Podcast Room", icon: MicrophoneStage, tint: "text-cyan-500", match: (p) => p.startsWith("/podcast") },
     ],
   },
   {
     header: "Progress",
     items: [
-      { href: "/progress/attempts",        label: "Attempts",       icon: ClockCounterClockwise, tint: "text-violet-500" },
+      { href: "/progress/attempts", label: "My Progress", icon: ChartLineUp, tint: "text-violet-500" },
     ],
   },
 ];
@@ -73,9 +84,11 @@ const products = [
 
 type ProductKey = typeof products[number]["key"];
 
-export default function Navbar() {
+function NavbarContent() {
   const pathname = usePathname() ?? "";
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const skillParam = searchParams.get("skill");
   const { user, signOut } = useAuth();
   const navSectionsForUser: NavSection[] = isOwner(user?.email)
     ? [...navSections, { header: "Admin", items: [{ href: "/admin", label: "Admin", icon: ShieldCheck, tint: "text-foreground", match: (p) => p.startsWith("/admin") }] }]
@@ -168,7 +181,7 @@ export default function Navbar() {
               )}
               <ul className="flex flex-col gap-0.5">
                 {section.items.map((item) => {
-                  const isActive = item.match ? item.match(pathname) : pathname === item.href;
+                  const isActive = item.match ? item.match(pathname, skillParam) : pathname === item.href;
                   const Icon = item.icon;
                   return (
                     <li key={item.href}>
@@ -240,9 +253,6 @@ export default function Navbar() {
                 )}
                 <span className="min-w-0 flex-1 truncate text-sm font-bold">
                   {user.displayName?.split(" ")[0] || "Profile"}
-                </span>
-                <span className="shrink-0 inline-flex items-center rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-white select-none shadow-[0_2px_8px_rgba(245,158,11,0.2)]">
-                  PRO
                 </span>
               </Link>
               <button
@@ -393,5 +403,13 @@ export default function Navbar() {
         initialView={authView}
       />
     </>
+  );
+}
+
+export default function Navbar() {
+  return (
+    <Suspense fallback={<div className="w-[180px] shrink-0 bg-background border-r border-border min-h-screen hidden min-[901px]:block" />}>
+      <NavbarContent />
+    </Suspense>
   );
 }

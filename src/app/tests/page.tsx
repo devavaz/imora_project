@@ -1,4 +1,18 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
+
+export const metadata: Metadata = {
+  title: "IELTS Mock Tests — Cambridge Practice Papers",
+  description:
+    "Take full-length IELTS mock tests using authentic Cambridge practice papers. Covers Academic Listening, Reading, Writing, and Speaking under real exam conditions.",
+  alternates: { canonical: "https://get9.uz/tests" },
+  openGraph: {
+    title: "IELTS Mock Tests — Cambridge Practice Papers | Get9",
+    description:
+      "Full-length IELTS mock tests with Cambridge materials. Simulate the real exam, track your band score, and identify weak areas.",
+    url: "https://get9.uz/tests",
+  },
+};
 import {
   getCambridgeCatalog,
   type BookSummary,
@@ -17,10 +31,17 @@ function truncate(text: string | null | undefined, max: number) {
   return text.slice(0, max).trimEnd() + "…";
 }
 
+function bookCategory(bookId: string): TestItem["category"] {
+  if (bookId === "ieltsmaterial-reading") return "Real-Exam";
+  if (bookId.startsWith("zim-")) return "ZIM";
+  return "Cambridge";
+}
+
 function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
   const data = test.data;
   const baseTitle = `${book.title} · Test ${test.test_number}`;
   const items: TestItem[] = [];
+  const cat = bookCategory(book.id);
 
   const hrefFull = (skill: string) =>
     `/tests/${skill}?book=${book.id}&test=${test.test_number}`;
@@ -35,7 +56,7 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
     id: idFor("reading", "full"),
     title: baseTitle,
     type: "Reading",
-    category: "Cambridge",
+    category: cat,
     part: "Full Test",
     difficulty: "Hard",
     bandRange: "Band 5.0 – 9.0",
@@ -59,7 +80,7 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
       id: idFor("reading", `part-${n}`),
       title: `${baseTitle} · Passage ${n}`,
       type: "Reading",
-      category: "Cambridge",
+      category: cat,
       part: `Part ${n}` as TestItem["part"],
       difficulty: n === 3 ? "Hard" : n === 2 ? "Medium" : "Easy",
       bandRange: "Band 5.0 – 9.0",
@@ -72,13 +93,16 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
     });
   });
 
-  // ─── Listening ───────────────────────────────────────────────────────
+  // ─── Listening ─────────────────────────────────────────────── (skip stubs)
+  const hasListening = (data.listening ?? []).some((s: any) => s.audioUrl);
+  if (!hasListening) return items;
+
   const listeningContext = data.listening[0]?.context ?? "";
   items.push({
     id: idFor("listening", "full"),
     title: baseTitle,
     type: "Listening",
-    category: "Cambridge",
+    category: cat,
     part: "Full Test",
     difficulty: "Medium",
     bandRange: "Band 5.0 – 9.0",
@@ -102,7 +126,7 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
       id: idFor("listening", `part-${n}`),
       title: `${baseTitle} · Section ${n}`,
       type: "Listening",
-      category: "Cambridge",
+      category: cat,
       part: `Part ${n}` as TestItem["part"],
       difficulty: n >= 3 ? "Hard" : "Medium",
       bandRange: "Band 5.0 – 9.0",
@@ -120,7 +144,7 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
     id: idFor("writing", "full"),
     title: baseTitle,
     type: "Writing",
-    category: "Cambridge",
+    category: cat,
     part: "Full Test",
     difficulty: "Hard",
     bandRange: "Band 5.0 – 9.0",
@@ -138,7 +162,7 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
       id: idFor("writing", `part-${n}`),
       title: `${baseTitle} · Task ${n}`,
       type: "Writing",
-      category: "Cambridge",
+      category: cat,
       part: `Part ${n}` as TestItem["part"],
       difficulty: n === 2 ? "Hard" : "Medium",
       bandRange: "Band 5.0 – 9.0",
@@ -156,7 +180,7 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
     id: idFor("speaking", "full"),
     title: baseTitle,
     type: "Speaking",
-    category: "Cambridge",
+    category: cat,
     part: "Full Test",
     difficulty: "Medium",
     bandRange: "Band 5.0 – 9.0",
@@ -177,7 +201,7 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
       id: idFor("speaking", `part-${n}`),
       title: `${baseTitle} · Part ${n}`,
       type: "Speaking",
-      category: "Cambridge",
+      category: cat,
       part: `Part ${n}` as TestItem["part"],
       difficulty: n === 3 ? "Hard" : "Medium",
       bandRange: "Band 5.0 – 9.0",

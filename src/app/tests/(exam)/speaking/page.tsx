@@ -14,17 +14,15 @@ import {
   Maximize2,
   Minimize2,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { recordPracticeSession } from "@/lib/activity/record";
 import { useGrade } from "@/hooks/useGrade";
 import GradePanel from "@/components/GradePanel";
 
-// Cue card shown in the Part 2 panel below. Kept here so the recorded session
-// can reference the same topic the user spoke about.
 const CUE_CARD_TOPIC = "Describe a book that had a major influence on you.";
 const CUE_CARD_PROMPT = `${CUE_CARD_TOPIC}\nYou should say: what book it is and who wrote it; when you read it; what it is about; and explain why it had a major influence on you.`;
 
-// Speech Spectrogram SVG Waveform Animator — landing greens.
 const SpeechSpectrogram = ({ isActive }: { isActive: boolean }) => {
   const [phase, setPhase] = useState(0);
 
@@ -47,7 +45,6 @@ const SpeechSpectrogram = ({ isActive }: { isActive: boolean }) => {
   const getPath = (amplitude: number, freq: number, phaseShift: number) => {
     const points = [];
     for (let x = 0; x <= width; x += 4) {
-      // Create a smooth bell curve envelope
       const envelope = Math.sin((x / width) * Math.PI);
       const y = height / 2 + Math.sin(x * freq + phase + phaseShift) * amplitude * envelope;
       points.push(`${x},${y}`);
@@ -60,7 +57,7 @@ const SpeechSpectrogram = ({ isActive }: { isActive: boolean }) => {
   const path3 = getPath(6, 0.11, Math.PI);
 
   return (
-    <div className="relative flex h-16 w-full max-w-xs items-center justify-center overflow-hidden rounded-xl border border-line bg-white px-4">
+    <div className="relative flex h-16 w-full max-w-xs items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white px-4">
       <svg width="100%" height="100%" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="overflow-visible">
         <defs>
           <linearGradient id="waveGrad1" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -74,14 +71,8 @@ const SpeechSpectrogram = ({ isActive }: { isActive: boolean }) => {
             <stop offset="100%" stopColor="#38d97f" stopOpacity="0.45" />
           </linearGradient>
         </defs>
-
-        {/* Layer 2 */}
         <path d={path2} fill="none" stroke="url(#waveGrad2)" strokeWidth="2" className="transition-all duration-75" />
-
-        {/* Layer 3 */}
         <path d={path3} fill="none" stroke="#2ecc71" strokeWidth="1" strokeDasharray="3,3" opacity="0.35" className="transition-all duration-75" />
-
-        {/* Layer 1 (Main) */}
         <path d={path1} fill="none" stroke="url(#waveGrad1)" strokeWidth="3" className="transition-all duration-75" />
       </svg>
     </div>
@@ -104,7 +95,6 @@ export default function SpeakingExamPage() {
 
   const prepTimerRef = useRef<NodeJS.Timeout | null>(null);
   const recordTimerRef = useRef<NodeJS.Timeout | null>(null);
-  // Web Speech API recognizer (Chrome/Edge). Falls back to manual transcript.
   const recognitionRef = useRef<{ stop: () => void } | null>(null);
 
   const insertTemplate = () => {
@@ -121,7 +111,6 @@ export default function SpeakingExamPage() {
     toast.success("Vocabulary boosters inserted!");
   };
 
-  // Prep Timer Effect
   useEffect(() => {
     if (isPrepping && prepTimeLeft > 0) {
       prepTimerRef.current = setInterval(() => {
@@ -145,7 +134,6 @@ export default function SpeakingExamPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPrepping, prepTimeLeft]);
 
-  // Recording Timer Effect
   useEffect(() => {
     if (isRecording) {
       recordTimerRef.current = setInterval(() => {
@@ -170,7 +158,7 @@ export default function SpeakingExamPage() {
       (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
         .SpeechRecognition ||
       (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
-    if (!SR) return; // browser can't transcribe — user types manually
+    if (!SR) return;
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const rec: any = new (SR as any)();
@@ -213,8 +201,6 @@ export default function SpeakingExamPage() {
     toast.success("Response captured. Add/edit your transcript, then grade it.");
   };
 
-  // Grade the spoken response (transcript) with Gemini, then record the session.
-  // One call per distinct transcript — useGrade dedupes unchanged re-clicks.
   const gradeSpeaking = async () => {
     const text = transcript.trim();
     if (text.length < 20) {
@@ -252,59 +238,68 @@ export default function SpeakingExamPage() {
   };
 
   return (
-    <div className="imora-landing flex h-screen min-h-screen flex-col overflow-hidden">
-      {/* Header */}
-      <div className="flex shrink-0 items-center justify-between border-b border-line bg-white/70 px-4 py-3 backdrop-blur">
+    <div className="flex h-screen min-h-screen flex-col overflow-hidden font-sans bg-white text-slate-900">
+
+      {/* HEADER */}
+      <header className="border-b border-slate-200 bg-white/95 backdrop-blur px-4 py-2 flex shrink-0 items-center justify-between z-30">
         <div className="flex items-center gap-3">
           <Link
             href="/tests"
-            className="flex items-center gap-1 text-xs font-semibold t-faint transition-colors hover:text-[var(--ink)]"
+            className="flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors"
           >
-            <ChevronLeft className="h-4 w-4" /> Back to Tests
+            <ChevronLeft className="h-3.5 w-3.5" /> Back to Tests
           </Link>
-          <span className="h-4 w-px bg-[var(--line-strong)]" />
-          <div className="flex flex-col">
-            <span className="eyebrow text-[9px]">IELTS Speaking</span>
-            <h2 className="text-[13px] font-bold t-ink">Simulation room · Part 2</h2>
+          <span className="h-4 w-px bg-slate-200" />
+          <div className="flex flex-col leading-tight">
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+              IELTS Speaking
+            </span>
+            <h2 className="text-xs font-semibold tracking-tight text-slate-900">
+              Simulation room · Part 2
+            </h2>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="chip px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider t-green">
+          <span className="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
             Practice mode
           </span>
-          <button
+          <Button
+            variant="outline"
+            size="icon-sm"
             onClick={toggleFullscreen}
+            className="h-7 w-7"
             title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-            className="rounded-lg border border-transparent p-1.5 t-faint transition-colors hover:border-line hover:bg-white hover:text-[var(--green-deep)]"
           >
-            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-          </button>
+            {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+          </Button>
         </div>
-      </div>
+      </header>
 
-      {/* Main Layout Grid */}
+      {/* MAIN LAYOUT */}
       <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
-        {/* Left Side: Examiner, Cue Card, Scratchpad, Prep timer */}
-        <div className="flex w-full flex-col justify-between space-y-5 overflow-y-auto border-b border-line bg-paper-2 p-5 md:w-1/2 md:border-b-0 md:border-r md:p-8">
+
+        {/* LEFT — Examiner card, Cue card, Scratchpad, Prep timer */}
+        <div className="flex w-full flex-col justify-between space-y-5 overflow-y-auto border-b border-slate-200 bg-slate-50 p-5 md:w-1/2 md:border-b-0 md:border-r md:p-8">
           <div className="space-y-5">
+
             {/* Examiner card */}
-            <div className="surface flex gap-4 p-5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--green)] text-sm font-bold text-white">
+            <div className="rounded-xl border border-slate-200 bg-white flex gap-4 p-5">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-800 text-sm font-bold text-white">
                 SP
               </div>
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-3 text-[10px] font-semibold t-faint">
+                <div className="flex items-center justify-between gap-3 text-[10px] font-semibold text-slate-500">
                   <span>Examiner · Sarah Parker</span>
-                  <span className="flex items-center gap-1.5 t-green">
+                  <span className="flex items-center gap-1.5 text-emerald-600">
                     <span className="relative flex h-1.5 w-1.5">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--green)] opacity-60" />
-                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--green)]" />
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
                     </span>
                     Listening live
                   </span>
                 </div>
-                <p className="reading-serif text-[13px] italic leading-relaxed t-soft">
+                <p className="font-serif text-[13px] italic leading-relaxed text-slate-600">
                   &quot;Hello. Welcome to Part 2 of the IELTS Speaking exam. I will give you a card
                   with a topic, and you will have one minute to prepare your response. Afterwards,
                   you will speak for one to two minutes on the topic. Let&apos;s begin.&quot;
@@ -313,19 +308,23 @@ export default function SpeakingExamPage() {
             </div>
 
             {/* Cue card */}
-            <div className="surface relative space-y-4 overflow-hidden p-5">
-              <div className="absolute right-0 top-0 rounded-bl-xl border-b border-l border-line bg-tint px-3 py-1 text-[10px] font-bold uppercase tracking-wider t-green">
+            <div className="rounded-xl border border-slate-200 bg-white relative space-y-4 overflow-hidden p-5">
+              <div className="absolute right-0 top-0 rounded-bl-xl border-b border-l border-slate-200 bg-slate-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
                 Part 2 cue card
               </div>
 
               <div className="space-y-1 pt-1">
-                <span className="eyebrow text-[9px]">Prompt topic</span>
-                <h3 className="display text-[1.05rem] leading-snug t-ink">{CUE_CARD_TOPIC}</h3>
+                <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+                  Prompt topic
+                </span>
+                <h3 className="text-[1.05rem] font-semibold leading-snug tracking-tight text-slate-900">
+                  {CUE_CARD_TOPIC}
+                </h3>
               </div>
 
-              <div className="space-y-2 border-t border-line pt-3">
-                <span className="text-[10px] font-semibold t-faint">You should say:</span>
-                <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed t-soft">
+              <div className="space-y-2 border-t border-slate-200 pt-3">
+                <span className="text-[10px] font-semibold text-slate-500">You should say:</span>
+                <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-slate-600">
                   <li>What book it is and who wrote it</li>
                   <li>When you read it for the first time</li>
                   <li>What it is about</li>
@@ -335,25 +334,24 @@ export default function SpeakingExamPage() {
             </div>
 
             {/* Scratchpad */}
-            <div className="surface space-y-2.5 p-4">
-              <div className="flex items-center justify-between border-b border-line pb-2">
-                <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider t-faint">
-                  <PenTool className="h-3.5 w-3.5 t-green" /> Scratchpad · Prep notes
+            <div className="rounded-xl border border-slate-200 bg-white space-y-2.5 p-4">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  <PenTool className="h-3.5 w-3.5" /> Scratchpad · Prep notes
                 </span>
-                <span className="nums text-[10px] font-semibold t-faint">Drafting mode</span>
+                <span className="font-mono text-[10px] font-semibold text-slate-500">Drafting mode</span>
               </div>
 
-              {/* Template injector chips */}
               <div className="flex gap-1.5 pt-0.5">
                 <button
                   onClick={insertTemplate}
-                  className="rounded-full border border-line bg-paper px-2.5 py-0.5 text-[10px] font-semibold t-soft transition-colors hover:border-line-strong hover:text-[var(--ink)]"
+                  className="rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-slate-600 transition-colors hover:border-slate-400 hover:text-slate-900"
                 >
                   + Outline template
                 </button>
                 <button
                   onClick={insertKeywords}
-                  className="rounded-full border border-line bg-tint px-2.5 py-0.5 text-[10px] font-semibold t-green transition-colors hover:brightness-95"
+                  className="rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
                 >
                   ⚡ Lexical boosters
                 </button>
@@ -363,105 +361,102 @@ export default function SpeakingExamPage() {
                 value={scratchpadText}
                 onChange={(e) => setScratchpadText(e.target.value)}
                 placeholder="Jot down keywords and outline your ideas here during preparation time..."
-                className="h-24 w-full resize-none border-0 bg-transparent p-0 text-xs leading-relaxed t-ink placeholder:text-[var(--ink-faint)] focus:outline-none focus:ring-0"
+                className="h-24 w-full resize-none border-0 bg-transparent p-0 text-xs leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0"
               />
 
-              <div className="flex items-center justify-between border-t border-line pt-1.5 text-[10px] t-faint">
+              <div className="flex items-center justify-between border-t border-slate-200 pt-1.5 text-[10px] text-slate-500">
                 <span>Notepad is local &amp; confidential</span>
-                <span className="nums">{scratchpadText.split(/\s+/).filter(Boolean).length} words</span>
+                <span className="font-mono">{scratchpadText.split(/\s+/).filter(Boolean).length} words</span>
               </div>
             </div>
           </div>
 
           {/* Prep timer */}
-          <div className="surface flex items-center justify-between p-4">
+          <div className="rounded-xl border border-slate-200 bg-white flex items-center justify-between p-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-tint">
-                <Clock className="h-5 w-5 t-green" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100">
+                <Clock className="h-5 w-5 text-slate-600" />
               </div>
               <div>
-                <div className="text-xs font-bold t-ink">Preparation time</div>
-                <div className="text-[10px] t-faint">Take notes before speaking</div>
+                <div className="text-xs font-semibold text-slate-900">Preparation time</div>
+                <div className="text-[10px] text-slate-500">Take notes before speaking</div>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
-              <span className="display nums text-xl t-green">{prepTimeLeft}s</span>
-              <button
+              <span className="font-mono text-xl font-semibold text-slate-900">{prepTimeLeft}s</span>
+              <Button
                 onClick={handleStartPrep}
                 disabled={isPrepping || prepTimeLeft === 0}
-                className="cta-primary h-8 px-4 text-[12px] disabled:cursor-not-allowed disabled:opacity-50"
+                className="h-8 px-4 text-xs"
               >
                 {isPrepping ? "Preparing…" : "Start prep"}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
 
-        {/* Right Side: Recording UI & AI grading */}
-        <div className="flex w-full flex-col justify-between overflow-y-auto bg-paper p-5 md:w-1/2 md:p-8">
-          {/* Mic capture stage */}
-          <div className="surface relative flex flex-col items-center justify-center gap-5 overflow-hidden p-6 text-center">
-            <div className="aurora left-1/2 top-[-6rem] h-[14rem] w-[24rem] -translate-x-1/2 opacity-50" />
+        {/* RIGHT — Recording UI & AI grading */}
+        <div className="flex w-full flex-col justify-between overflow-y-auto bg-white p-5 md:w-1/2 md:p-8">
 
+          {/* Mic capture stage */}
+          <div className="rounded-xl border border-slate-200 bg-white relative flex flex-col items-center justify-center gap-5 overflow-hidden p-6 text-center">
             {isRecording ? (
               <button
                 onClick={handleStopRecording}
                 aria-label="Stop recording"
-                className="relative flex h-16 w-16 cursor-pointer items-center justify-center rounded-full bg-[var(--green)] text-white shadow-[0_10px_26px_-10px_rgba(13,140,78,0.6)]"
+                className="relative flex h-16 w-16 cursor-pointer items-center justify-center rounded-full bg-rose-500 text-white shadow-[0_10px_26px_-10px_rgba(239,68,68,0.45)]"
               >
-                <span className="absolute inset-0 animate-ping rounded-full bg-[var(--green)] opacity-30" />
+                <span className="absolute inset-0 animate-ping rounded-full bg-rose-500 opacity-30" />
                 <Square className="relative h-6 w-6" />
               </button>
             ) : (
               <button
                 onClick={handleStartRecording}
                 aria-label="Start recording"
-                className="flex h-16 w-16 cursor-pointer items-center justify-center rounded-full border border-line bg-white t-green shadow-sm transition-all hover:border-[var(--green)] hover:bg-tint"
+                className="flex h-16 w-16 cursor-pointer items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 shadow-sm transition-all hover:border-slate-400 hover:bg-slate-50"
               >
                 <Mic className="h-6 w-6" />
               </button>
             )}
 
             <div className="relative space-y-1">
-              <h3 className="display text-[1rem] t-ink">
+              <h3 className="text-[1rem] font-semibold tracking-tight text-slate-900">
                 {isRecording ? "Capturing your response…" : hasRecorded ? "Speech captured" : "Ready to record"}
               </h3>
-              <p className="text-[11px] t-faint">
+              <p className="text-[11px] text-slate-500">
                 {isRecording
                   ? "Speak clearly. Try to maintain fluent pacing."
                   : "Click the microphone button to start recording your answer."}
               </p>
             </div>
 
-            {/* Live recording timer or playback control */}
             <div className="relative flex items-center gap-2.5">
-              <span className="display nums text-[15px] t-ink">
+              <span className="font-mono text-[15px] font-semibold text-slate-900">
                 {isRecording ? formatSeconds(recordingSeconds) : hasRecorded ? formatSeconds(recordingSeconds) : "0:00"}
               </span>
               {hasRecorded && (
                 <button
                   onClick={handlePlayback}
-                  className="cta-ghost h-7 px-3 text-[11px]"
+                  className="h-7 px-3 text-[11px] font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
                 >
                   {isPlayingBack ? "Pause playback" : "Listen back"}
                 </button>
               )}
             </div>
 
-            {/* Real-time Spectrogram Waves */}
             <SpeechSpectrogram isActive={isRecording} />
           </div>
 
-          {/* Transcript + AI grading (visible after recording) */}
+          {/* Transcript + AI grading */}
           {hasRecorded ? (
-            <div className="space-y-4 border-t border-line pt-6">
+            <div className="space-y-4 border-t border-slate-200 pt-6">
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider t-faint">
-                    <PenTool className="h-3.5 w-3.5 t-green" /> Your response transcript
+                  <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    <PenTool className="h-3.5 w-3.5" /> Your response transcript
                   </span>
-                  <span className="nums text-[10px] t-faint">
+                  <span className="font-mono text-[10px] text-slate-500">
                     {transcript.split(/\s+/).filter(Boolean).length} words
                   </span>
                 </div>
@@ -469,37 +464,40 @@ export default function SpeakingExamPage() {
                   value={transcript}
                   onChange={(e) => setTranscript(e.target.value)}
                   placeholder="Your speech is transcribed here automatically (Chrome/Edge). If nothing appears, type or paste what you said, then grade it."
-                  className="h-28 w-full resize-none rounded-xl border border-line bg-white p-3 text-xs leading-relaxed t-ink placeholder:text-[var(--ink-faint)] focus:outline-none focus:ring-1 focus:ring-[var(--green)]/40"
+                  className="h-28 w-full resize-none rounded-xl border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500/40"
                 />
               </div>
 
               {gradeStatus === "idle" ? (
-                <button onClick={gradeSpeaking} className="cta-primary h-10 w-full text-[13px]">
+                <Button onClick={gradeSpeaking} className="h-10 w-full text-[13px] gap-2">
                   <Sparkles className="h-4 w-4" /> Get AI band &amp; feedback
-                </button>
+                </Button>
               ) : (
                 <GradePanel status={gradeStatus} grade={grade} error={gradeError} title="AI Speaking Report" />
               )}
               {gradeStatus === "error" && (
-                <button onClick={gradeSpeaking} className="cta-ghost h-10 w-full text-[13px]">
+                <button
+                  onClick={gradeSpeaking}
+                  className="h-10 w-full text-[13px] font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
+                >
                   Try again
                 </button>
               )}
             </div>
           ) : (
-            <div className="py-6 text-center text-xs t-faint">
+            <div className="py-6 text-center text-xs text-slate-500">
               Record (or type) your answer, then get an AI examiner band with feedback on fluency,
               lexical resource, grammar, and pronunciation.
             </div>
           )}
 
           {/* History row */}
-          <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs t-faint">
+          <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-4 text-xs text-slate-500">
             <span className="flex items-center gap-1.5">
               <History className="h-3.5 w-3.5" /> Recent speaking mock
             </span>
-            <span className="nums font-bold t-ink">
-              Band <span className="t-green">7.0</span>
+            <span className="font-mono font-semibold text-slate-900">
+              Band <span className="text-emerald-600">7.0</span>
             </span>
           </div>
         </div>

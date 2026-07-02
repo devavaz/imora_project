@@ -7,7 +7,6 @@ import { toast } from "@/lib/toast";
 import {
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   Headphones,
   RefreshCcw,
   Sparkles,
@@ -31,6 +30,25 @@ import { recordPracticeSession } from "@/lib/activity/record";
 
 import type { Drill, DrillDifficulty } from "@/data/drills/types";
 import { DRILL_SKILL_STORAGE_KEY } from "@/data/drills/constants";
+
+// Non-text answers that can't be highlighted in the passage
+const NON_HIGHLIGHTABLE = new Set(["TRUE", "FALSE", "NOT GIVEN", "YES", "NO"]);
+
+function highlightPassageText(text: string, term: string): React.ReactNode {
+  const lower = text.toLowerCase();
+  const termLower = term.toLowerCase();
+  const idx = lower.indexOf(termLower);
+  if (idx === -1) return text;
+  return (
+    <>
+      {text.slice(0, idx)}
+      <mark className="bg-amber-300/70 dark:bg-amber-500/40 text-inherit rounded-sm px-0.5 not-italic">
+        {text.slice(idx, idx + term.length)}
+      </mark>
+      {highlightPassageText(text.slice(idx + term.length), term)}
+    </>
+  );
+}
 
 interface DrillRunnerProps {
   drills: Drill[];
@@ -85,8 +103,25 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
   const [showCompletionModal, setShowCompletionModal] = useState(false);
   // Guards the one-time session log on completion (see effect below).
   const hasRecordedRef = useRef(false);
+  // Passage term to highlight when user opens an answer explanation.
+  const [passageHighlight, setPassageHighlight] = useState<string | null>(null);
+  const passagePaneRef = useRef<HTMLElement | null>(null);
+
+  const handleExplainRequest = useCallback((qNum: number | null) => {
+    if (qNum === null) { setPassageHighlight(null); return; }
+    const correct = current.answers[qNum];
+    if (!correct) { setPassageHighlight(null); return; }
+    const term = Array.isArray(correct) ? correct[0] : correct;
+    if (!term || NON_HIGHLIGHTABLE.has(term.trim().toUpperCase())) {
+      setPassageHighlight(null);
+      return;
+    }
+    setPassageHighlight(term.trim());
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentIndex, drills]);
 
   const current = drills[currentIndex];
+  const backHref = current?.skill === "listening" ? "/drills/listening" : "/drills/reading";
 
   const isSubmitted = submitted.has(currentIndex);
   const isLast = currentIndex === drills.length - 1;
@@ -97,6 +132,20 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (done) setShowCompletionModal(true);
   }, [done]);
+
+  // Clear passage highlight when the user moves to a different drill.
+  useEffect(() => {
+    setPassageHighlight(null);
+  }, [currentIndex]);
+
+  // Scroll the first highlighted mark into view after highlight renders.
+  useEffect(() => {
+    if (!passageHighlight) return;
+    const timer = setTimeout(() => {
+      passagePaneRef.current?.querySelector("mark")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [passageHighlight]);
 
   useEffect(() => {
     // Remember the skill being practised so returning to /drills reopens this
@@ -297,7 +346,7 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
           {/* ─── Compact top bar ─── */}
           <header className="border-b border-border/45 px-5 md:px-7 py-3 flex items-center justify-between gap-3 flex-wrap shrink-0 bg-card/40">
             <Link
-              href="/drills"
+              href={backHref}
               className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors"
             >
               <ArrowLeft className="h-3 w-3" />
@@ -409,7 +458,7 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
               </p>
             </article>
           ) : current.passage ? (
-            <article className="md:basis-3/5 md:max-w-[760px] overflow-y-auto px-5 md:px-8 py-6 md:py-8 md:border-r border-b md:border-b-0 border-border/45">
+            <article ref={passagePaneRef} className="md:basis-3/5 md:max-w-[760px] overflow-y-auto px-5 md:px-8 py-6 md:py-8 md:border-r border-b md:border-b-0 border-border/45">
               <header className="space-y-1.5 mb-6">
                 <h2 className="font-serif text-2xl md:text-[26px] font-bold tracking-tight text-foreground leading-tight">
                   {current.passage.title}
@@ -432,7 +481,9 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
                         </span>
                       )}
                       <p className="flex-1 leading-[1.85] text-justify text-foreground/95 text-[15px]">
-                        {para.text}
+                        {passageHighlight
+                          ? highlightPassageText(para.text, passageHighlight)
+                          : para.text}
                       </p>
                     </div>
                   );
@@ -449,25 +500,6 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
           {/* Questions (right, 40%, scrollable, sticky CTA) */}
           <section className="md:basis-2/5 flex-1 flex flex-col min-h-0 bg-secondary/15">
             <div className="flex-1 overflow-y-auto px-5 md:px-6 py-6">
-              {isSubmitted && currentScore.scored && (
-                <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-3 flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                    <CheckCircle2 className="h-4.5 w-4.5" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h3 className="text-sm font-semibold text-foreground">
-                      {currentScore.correct} of {currentScore.total} correct
-                    </h3>
-                    <p className="text-[11px] text-muted-foreground">
-                      Review the marked answers below.
-                    </p>
-                  </div>
-                  <span className="text-base font-mono font-semibold text-emerald-700 dark:text-emerald-400">
-                    {Math.round((currentScore.correct / currentScore.total) * 100)}%
-                  </span>
-                </div>
-              )}
-
               <QuestionRenderer
                 key={`${currentIndex}-${type}`}
                 group={current.group}
@@ -482,6 +514,7 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
                 }
                 submitted={isSubmitted}
                 correctAnswers={current.answers}
+                onExplainRequest={isSubmitted ? handleExplainRequest : undefined}
                 mapImageUrl={
                   current.skill === "listening" && current.listening?.mapImageUrl
                     ? resolveCambridgeAsset(current.listening.mapImageUrl)
@@ -622,7 +655,7 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
               >
                 Review answers
               </Button>
-              <Link href="/drills">
+              <Link href={backHref}>
                 <Button variant="outline" className="text-xs font-semibold px-4 py-2">
                   Back to drills
                 </Button>

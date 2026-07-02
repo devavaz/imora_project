@@ -45,6 +45,17 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: "/courses", destination: "/courses/all", permanent: false }];
   },
+
+  // Proxy Firebase Auth handler to the custom domain so the Google Sign-in
+  // popup displays the app's domain instead of firebaseapp.com.
+  async rewrites() {
+    return [
+      {
+        source: "/__/auth/:path*",
+        destination: "https://ielts-fc87f.firebaseapp.com/__/auth/:path*",
+      },
+    ];
+  },
 };
 
 export default nextConfig;

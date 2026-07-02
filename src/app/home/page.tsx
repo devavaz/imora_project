@@ -58,6 +58,7 @@ type HomeProfile = {
   weeklyXpGoal?: number;
   dailyMinGoal?: number;
   onboarded?: boolean;
+  isPro?: boolean;
 };
 
 type SkillKey = "listening" | "reading" | "writing" | "speaking";
@@ -192,16 +193,6 @@ function perfLabelValue(it: PerfItem): string {
   return it.unit === "band" ? it.value.toFixed(1) : `${it.value}%`;
 }
 
-type HomeLeaderboardUser = {
-  rank: number;
-  name: string;
-  xp: number;
-  initial: string;
-  color: string;
-  change?: number;
-  isYou?: boolean;
-};
-
 type HomeActiveCourse = {
   courseSlug: string;
   lastLessonSlug: string;
@@ -216,7 +207,6 @@ type HomeActiveCourse = {
 type HomeQueryData = {
   profile: HomeProfile | null;
   activeCourse: HomeActiveCourse | null;
-  leaderboard: HomeLeaderboardUser[];
   challenges: HomeChallenge[];
   dailyActivity?: { problemsSolved?: number; lessonsCompleted?: number };
   skillBands?: Record<SkillKey, number | null>;
@@ -527,9 +517,11 @@ export default function HomePage() {
                   <h1 className="text-2xl font-black tracking-tight text-foreground max-md:text-lg">
                     Hello, {profile?.displayName?.split(" ")[0] || "Student"}
                   </h1>
-                  <span className="inline-flex items-center rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white select-none shadow-[0_2px_8px_rgba(245,158,11,0.25)]">
-                    PRO
-                  </span>
+                  {profile?.isPro && (
+                    <span className="inline-flex items-center rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white select-none shadow-[0_2px_8px_rgba(245,158,11,0.25)]">
+                      PRO
+                    </span>
+                  )}
                 </div>
                 <p className="mt-1 text-sm text-muted max-md:hidden">
                   {daysUntilTest != null

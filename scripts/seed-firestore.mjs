@@ -161,12 +161,40 @@ async function seedLessons() {
   console.log(`  lessons: ${count}`);
 }
 
+// ── 4. Dictation topics ─────────────────────────────────────────────────────
+async function seedDictation() {
+  const DATA_DIR = join(ROOT, "src/data/dictation");
+  // Support multiple section files: section1.json, section2.json, …
+  let files;
+  try { files = readdirSync(DATA_DIR).filter((f) => f.endsWith(".json")); }
+  catch { console.log("  dictation: no data dir, skipped"); return; }
+
+  const w = makeWriter();
+  let count = 0;
+  for (const file of files) {
+    let data;
+    try { data = JSON.parse(readFileSync(join(DATA_DIR, file), "utf8")); } catch { continue; }
+    const section = data.section;
+    for (const topic of data.topics ?? []) {
+      const docId = `section${section}__topic-${topic.id}`;
+      await w.set(db.collection("dictation_topics").doc(docId), {
+        section,
+        ...topic,
+      });
+      count++;
+    }
+  }
+  await w.flush();
+  console.log(`  dictation_topics: ${count}`);
+}
+
 // ── run ─────────────────────────────────────────────────────────────────────
 try {
   if (want("cambridge")) await seedCambridge();
   if (want("drills")) console.log("  drills: skipped (Firestore is the source of truth; no local drill library)");
   if (want("curriculum")) await seedCurriculum();
   if (want("lessons")) await seedLessons();
+  if (want("dictation")) await seedDictation();
   console.log(`\n${dryRun ? "DRY-RUN complete — nothing written." : "✓ Seed complete."}`);
   process.exit(0);
 } catch (err) {

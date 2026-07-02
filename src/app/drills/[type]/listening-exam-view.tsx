@@ -87,7 +87,7 @@ export function ListeningExam(props: ListeningExamProps) {
       <header className="border-b border-slate-200 bg-white/95 backdrop-blur px-4 py-2 flex items-center justify-between shrink-0 z-30 h-12">
         <div className="flex items-center gap-3">
           <Link
-            href="/drills"
+            href="/drills/listening"
             className="text-slate-600 hover:text-slate-900 text-xs font-medium flex items-center gap-1 transition-colors"
           >
             <ChevronLeft className="h-3.5 w-3.5" /> Exit
