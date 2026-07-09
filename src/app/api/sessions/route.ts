@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
-import { cookies } from "next/headers";
+import { adminDb } from "@/lib/firebase/admin";
+import { getUser } from "@/lib/auth-server";
 import { FieldValue } from "firebase-admin/firestore";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import {
@@ -12,17 +12,6 @@ import {
 } from "@/lib/aggregates";
 
 const XP_PER_CORRECT = 10;
-
-async function getUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("__session")?.value;
-  if (!sessionCookie) return null;
-  try {
-    return await adminAuth.verifySessionCookie(sessionCookie, true);
-  } catch {
-    return null;
-  }
-}
 
 // POST /api/sessions — save a completed practice session
 export async function POST(request: Request) {

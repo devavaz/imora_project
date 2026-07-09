@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 
-import { getCambridgeTest } from "@/data/cambridge/queries";
+// Legacy URL shape (/tests/writing?book=X&test=N&part=P) — permanently moved
+// to the statically generated /tests/writing/[book]/[test]. This page only
+// redirects, so it stays a cheap dynamic route with no data fetch.
 
-import { WritingExam } from "./writing-exam";
-
-interface WritingPageProps {
+interface Props {
   searchParams: Promise<{
     book?: string | string[];
     test?: string | string[];
@@ -17,34 +17,12 @@ function pick(value: string | string[] | undefined): string | null {
   return value ?? null;
 }
 
-export default async function WritingExamPage({ searchParams }: WritingPageProps) {
+export default async function LegacyWritingExamPage({ searchParams }: Props) {
   const params = await searchParams;
   const bookId = pick(params.book);
-  const testParam = pick(params.test);
+  const test = pick(params.test);
+  if (!bookId || !test || !Number.isFinite(Number(test))) redirect("/tests");
 
-  if (!bookId || !testParam) {
-    redirect("/tests");
-  }
-
-  const testNumber = Number(testParam);
-  if (!Number.isFinite(testNumber) || testNumber < 1) {
-    redirect("/tests");
-  }
-
-  const test = await getCambridgeTest(bookId, testNumber);
-
-  if (!test || !Array.isArray(test.writing) || test.writing.length !== 2) {
-    redirect("/tests");
-  }
-
-  const partParam = pick(params.part);
-  let restrictToTask: 1 | 2 | undefined;
-  if (partParam !== null) {
-    const n = Number(partParam);
-    if (n === 1 || n === 2) {
-      restrictToTask = n;
-    }
-  }
-
-  return <WritingExam test={test} restrictToTask={restrictToTask} />;
+  const part = pick(params.part);
+  redirect(`/tests/writing/${bookId}/${test}${part ? `?part=${part}` : ""}`);
 }

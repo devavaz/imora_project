@@ -69,6 +69,7 @@ export default async function DictationTopicPage({ params }: Props) {
     <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
       <Navbar />
       <DictationTopicClient
+        key={`${sectionId}-${topicId}`}
         topic={topicData}
         sectionId={sectionId}
         totalTopics={totalTopics}

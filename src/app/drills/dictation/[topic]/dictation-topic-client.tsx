@@ -74,19 +74,8 @@ export function DictationTopicClient({ topic, totalTopics, prevId, nextId }: Pro
   const [allChecked, setAllChecked] = useState(false);
   const [revealed, setRevealed] = useState<boolean[]>(topic.sentences.map(() => false));
 
-  // Reset inputs when topic changes
-  useEffect(() => {
-    setStates(topic.sentences.map((s) => ({
-      inputs: s.answers.map(() => ""),
-      checked: false,
-      correct: null,
-    })));
-    setAllChecked(false);
-    setRevealed(topic.sentences.map(() => false));
-    setCurrentTime(0);
-    setDuration(0);
-    setPlaying(false);
-  }, [topic.id]);
+  // Per-topic state resets via the `key` prop on this component (the page
+  // keys it by topic id), so no reset effect is needed here.
 
   // Audio events
   useEffect(() => {

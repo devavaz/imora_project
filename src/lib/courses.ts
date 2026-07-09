@@ -8,14 +8,13 @@ const COURSES_DIR = path.join(process.cwd(), "lessons");
 
 // ── Module-level cache ───────────────────────────────────────────────────────
 let _coursesCache: Course[] | null = null;
-let _lessonCache: Map<string, Lesson> = new Map();
+const _lessonCache: Map<string, Lesson> = new Map();
 
 /**
  * Read a single MDX lesson file → frontmatter + raw markdown body.
  */
 function parseLessonFile(
-  filePath: string,
-  courseSlug: string
+  filePath: string
 ): { frontmatter: LessonFrontmatter; content: string; slug: string } {
   const raw = fs.readFileSync(filePath, "utf-8");
   const { data, content } = matter(raw);
@@ -49,10 +48,7 @@ export function getAllCourses(): Course[] {
           .sort();
 
         lessons = files.map((file) => {
-          const { frontmatter, slug } = parseLessonFile(
-            path.join(courseDir, file),
-            config.slug
-          );
+          const { frontmatter, slug } = parseLessonFile(path.join(courseDir, file));
 
           const visualKey = `${config.slug}/${slug}`;
           const visual = lessonVisuals[visualKey] ?? {
@@ -111,7 +107,7 @@ export function getLesson(
   const filePath = path.join(COURSES_DIR, courseSlug, `${lessonSlug}.mdx`);
   if (!fs.existsSync(filePath)) return null;
 
-  const { frontmatter, content, slug } = parseLessonFile(filePath, courseSlug);
+  const { frontmatter, content, slug } = parseLessonFile(filePath);
 
   const visualKey = `${courseSlug}/${slug}`;
   const visual = lessonVisuals[visualKey] ?? {

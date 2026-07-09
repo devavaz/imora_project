@@ -1,23 +1,12 @@
 import { NextResponse } from "next/server";
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
-import { cookies } from "next/headers";
+import { adminDb } from "@/lib/firebase/admin";
+import { getUser } from "@/lib/auth-server";
 import { FieldValue } from "firebase-admin/firestore";
 
 export const dynamic = "force-dynamic";
 
 // XP granted the first time a curriculum lesson is completed.
 const XP_PER_LESSON = 25;
-
-async function getUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("__session")?.value;
-  if (!sessionCookie) return null;
-  try {
-    return await adminAuth.verifySessionCookie(sessionCookie, true);
-  } catch {
-    return null;
-  }
-}
 
 // GET /api/courses/lesson-progress — the user's completion map ("skill/course/lesson": true)
 export async function GET() {

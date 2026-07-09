@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from "react";
+import React, { useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { 
   ShieldCheck, 
@@ -21,7 +21,6 @@ import {
   Calculator,
   TrendUp,
   ArrowUpRight,
-  ArrowDownRight,
   CaretRight,
   Sliders,
   Pulse
@@ -29,6 +28,8 @@ import {
 import CambridgeImagesManager from "./CambridgeImagesManager";
 import ListeningPromptCard from "./ListeningPromptCard";
 import AdminActivityFeed from "./AdminActivityFeed";
+import AnswerKeyEditor from "./AnswerKeyEditor";
+import { PLAN_PRICES } from "../pricing/config";
 
 interface FeedbackItem {
   id: string;
@@ -39,6 +40,13 @@ interface FeedbackItem {
   created_at?: string;
 }
 
+interface MissingAnswerIssue {
+  bookId: string;
+  testNumber: number;
+  missingCount: number;
+  totalQuestions: number;
+}
+
 interface AdminDashboardClientProps {
   initialUsers: number;
   initialSessions: number;
@@ -47,6 +55,8 @@ interface AdminDashboardClientProps {
   courseCount: number;
   lessonCount: number;
   ownerEmail: string;
+  missingAnswerIssues: MissingAnswerIssue[];
+  catalogSummary: { bookId: string; testNumber: number }[];
 }
 
 const CAT_TONE: Record<string, string> = {
@@ -106,6 +116,8 @@ function AdminDashboardContent({
   courseCount,
   lessonCount,
   ownerEmail,
+  missingAnswerIssues,
+  catalogSummary,
 }: AdminDashboardClientProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -126,36 +138,47 @@ function AdminDashboardContent({
   // ── 1. Dashboard State / Pricing & Assumptions ( Collapsible Side Panel ) ──
   const [dau, setDau] = useState<number>(2500);
   const [proConversionRate, setProConversionRate] = useState<number>(6.5); // % of active users converting to paid
-  const [sixMonthShare, setSixMonthShare] = useState<number>(40); // % of paid users on 6-month plan (rest Monthly)
+  const [fiveMonthShare, setFiveMonthShare] = useState<number>(30); // % of paid users on 5-month plan
+  const [yearlyShare, setYearlyShare] = useState<number>(20); // % of paid users on 1-year plan
   
   // Pricing Assumptions (UZS)
-  const [monthlyPriceUzs, setMonthlyPriceUzs] = useState<number>(99000);
-  const [sixMonthPriceUzs, setSixMonthPriceUzs] = useState<number>(500000);
+  const [monthlyPriceUzs, setMonthlyPriceUzs] = useState<number>(PLAN_PRICES.monthly.totalPrice);
+  const [fiveMonthPriceUzs, setFiveMonthPriceUzs] = useState<number>(PLAN_PRICES.fivemonth.totalPrice);
+  const [yearlyPriceUzs, setYearlyPriceUzs] = useState<number>(PLAN_PRICES.yearly.totalPrice);
   const [cacUzs, setCacUzs] = useState<number>(25000); // customer acquisition cost in UZS
   
   // Operating parameters & costs
   const [geminiCallsPerUser, setGeminiCallsPerUser] = useState<number>(2.0);
   const [hostingBaseUsd, setHostingBaseUsd] = useState<number>(20.00); // Vercel
-  const [r2StorageUsd, setR2StorageUsd] = useState<number>(2.00); // Cloudflare
+  const [r2StorageUsd] = useState<number>(2.00); // Cloudflare
 
   const UZS_USD_RATE = 12800; // Exchange rate
 
   // ── 2. Business Logic & SaaS Calculations ──
-  const amortizedSixMonthPriceUzs = sixMonthPriceUzs / 6;
-
-  // Single Paid Subscriber calculation to prevent double counting
+  // Breakdown by plan
   const totalPaidSubscribers = Math.round(dau * (proConversionRate / 100));
-  const sixMonthSubscribers = Math.round(totalPaidSubscribers * (sixMonthShare / 100));
-  const monthlySubscribers = Math.max(0, totalPaidSubscribers - sixMonthSubscribers);
+  const fiveMonthSubscribers = Math.round(totalPaidSubscribers * (fiveMonthShare / 100));
+  const yearlySubscribers = Math.round(totalPaidSubscribers * (yearlyShare / 100));
+  const monthlySubscribers = totalPaidSubscribers - fiveMonthSubscribers - yearlySubscribers;
+  const monthlyShare = 100 - fiveMonthShare - yearlyShare;
 
-  // MRR (Monthly Recurring Revenue) - Amortized
+  // Weighted Average Revenue Per User (ARPU) in UZS based on active subscriptions
+  const amortizedFiveMonthPriceUzs = fiveMonthPriceUzs / 5;
+  const amortizedYearlyPriceUzs = yearlyPriceUzs / 12;
+  const averageArpuUzs = ((fiveMonthShare / 100) * amortizedFiveMonthPriceUzs) + ((yearlyShare / 100) * amortizedYearlyPriceUzs) + ((monthlyShare / 100) * monthlyPriceUzs);
+  
+  // Cash Collection Assumptions
+  const projectedNewSubs = totalPaidSubscribers * 0.1; // Assume 10% churn/new replacement per month
+
+  // MRR specific metrics
+  const mrrFiveMonthPlanUzs = fiveMonthSubscribers * amortizedFiveMonthPriceUzs;
+  const mrrYearlyPlanUzs = yearlySubscribers * amortizedYearlyPriceUzs;
   const mrrMonthlyPlanUzs = monthlySubscribers * monthlyPriceUzs;
-  const mrrSixMonthPlanUzs = sixMonthSubscribers * amortizedSixMonthPriceUzs;
-  const totalMRRUzs = mrrMonthlyPlanUzs + mrrSixMonthPlanUzs;
+  const totalMRRUzs = mrrFiveMonthPlanUzs + mrrYearlyPlanUzs + mrrMonthlyPlanUzs;
   const totalMRRUsd = totalMRRUzs / UZS_USD_RATE;
 
   // Monthly Cash Collected (Upfront cash collected in a month)
-  const monthlyCollectionsUzs = (monthlySubscribers * monthlyPriceUzs) + (sixMonthSubscribers * sixMonthPriceUzs);
+  const monthlyCollectionsUzs = projectedNewSubs * (((fiveMonthShare / 100) * fiveMonthPriceUzs) + ((yearlyShare / 100) * yearlyPriceUzs) + ((monthlyShare / 100) * monthlyPriceUzs));
   const monthlyCollectionsUsd = monthlyCollectionsUzs / UZS_USD_RATE;
 
   // Infrastructure Load Projections
@@ -188,7 +211,6 @@ function AdminDashboardContent({
   const geminiCostUsd = (projectedGeminiCalls * ((1500 * GEMINI_INPUT_RATE_USD) + (400 * GEMINI_OUTPUT_RATE_USD))) * 30.4375;
   
   const totalMonthlyCostUsd = firestoreCostUsd + geminiCostUsd + hostingBaseUsd + r2StorageUsd;
-  const totalMonthlyCostUzs = totalMonthlyCostUsd * UZS_USD_RATE;
 
   // Net Profit & Margins
   const netMonthlyProfitUsd = Math.max(0, totalMRRUsd - totalMonthlyCostUsd);
@@ -197,15 +219,15 @@ function AdminDashboardContent({
 
   // SaaS Unit Economics: CAC & LTV
   const LTV_MONTHLY_UZS = 3 * monthlyPriceUzs; // 3 months retention
-  const LTV_SIX_MONTH_UZS = 1.2 * sixMonthPriceUzs; // 7.2 months retention
+  const LTV_FIVE_MONTH_UZS = 1.2 * fiveMonthPriceUzs; // 6 months retention
+  const LTV_YEARLY_UZS = 1.2 * yearlyPriceUzs; // 14.4 months retention
   
   const weightedLtvUzs = totalPaidSubscribers > 0
-    ? ((monthlySubscribers * LTV_MONTHLY_UZS) + (sixMonthSubscribers * LTV_SIX_MONTH_UZS)) / totalPaidSubscribers
+    ? ((monthlySubscribers * LTV_MONTHLY_UZS) + (fiveMonthSubscribers * LTV_FIVE_MONTH_UZS) + (yearlySubscribers * LTV_YEARLY_UZS)) / totalPaidSubscribers
     : 0;
   const weightedLtvUsd = weightedLtvUzs / UZS_USD_RATE;
   
   const ltvCacRatio = cacUzs > 0 ? weightedLtvUzs / cacUzs : 0;
-  const averageArpuUzs = totalPaidSubscribers > 0 ? totalMRRUzs / totalPaidSubscribers : 0;
   const paybackPeriodMonths = averageArpuUzs > 0 ? cacUzs / averageArpuUzs : 0;
 
   // System status alerts
@@ -225,11 +247,12 @@ function AdminDashboardContent({
   for (let i = 0; i < chartSteps; i++) {
     const scaleFactor = 0.7 + (i * 0.12); // Growth simulated from 70% to 130%
     const currentSubs = Math.round(totalPaidSubscribers * scaleFactor);
-    const currentSixMonth = Math.round(currentSubs * (sixMonthShare / 100));
-    const currentMonthly = Math.max(0, currentSubs - currentSixMonth);
+    const currentFiveMonth = Math.round(currentSubs * (fiveMonthShare / 100));
+    const currentYearly = Math.round(currentSubs * (yearlyShare / 100));
+    const currentMonthly = Math.max(0, currentSubs - currentFiveMonth - currentYearly);
     
-    const currentMrr = (currentMonthly * monthlyPriceUzs) + (currentSixMonth * amortizedSixMonthPriceUzs);
-    const currentCash = (currentMonthly * monthlyPriceUzs) + (currentSixMonth * sixMonthPriceUzs);
+    const currentMrr = (currentMonthly * monthlyPriceUzs) + (currentFiveMonth * amortizedFiveMonthPriceUzs) + (currentYearly * amortizedYearlyPriceUzs);
+    const currentCash = (currentMonthly * monthlyPriceUzs) + (currentFiveMonth * fiveMonthPriceUzs) + (currentYearly * yearlyPriceUzs);
     
     // Scale costs proportionally to scaling factor
     const currentCostUsd = ((firestoreCostUsd + geminiCostUsd) * scaleFactor) + hostingBaseUsd + r2StorageUsd;
@@ -657,7 +680,7 @@ function AdminDashboardContent({
                           1-Month Plan
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-foreground font-semibold">{monthlySubscribers}</td>
-                        <td className="py-3 px-4 text-right text-muted-foreground">{(100 - sixMonthShare)}%</td>
+                        <td className="py-3 px-4 text-right text-muted-foreground">{monthlyShare}%</td>
                         <td className="py-3 px-4 text-right text-muted-foreground font-mono">{monthlyPriceUzs.toLocaleString()} UZS</td>
                         <td className="py-3 pl-4 text-right font-mono text-foreground font-semibold">
                           {mrrMonthlyPlanUzs.toLocaleString()} UZS 
@@ -667,24 +690,46 @@ function AdminDashboardContent({
                         </td>
                       </tr>
 
-                      {/* 6-Month Plan Row */}
+                      {/* 5-Month Plan Row */}
                       <tr className="hover:bg-muted/10 transition-colors">
                         <td className="py-3 pr-4 font-semibold text-foreground flex items-center gap-1.5">
                           <span className="h-2 w-2 rounded-full bg-violet-500" />
-                          6-Month Plan
+                          5-Month Plan
                         </td>
-                        <td className="py-3 px-4 text-right font-mono text-foreground font-semibold">{sixMonthSubscribers}</td>
-                        <td className="py-3 px-4 text-right text-muted-foreground">{sixMonthShare}%</td>
+                        <td className="py-3 px-4 text-right font-mono text-foreground font-semibold">{fiveMonthSubscribers}</td>
+                        <td className="py-3 px-4 text-right text-muted-foreground">{fiveMonthShare}%</td>
                         <td className="py-3 px-4 text-right text-muted-foreground font-mono">
-                          {Math.round(amortizedSixMonthPriceUzs).toLocaleString()} UZS
+                          {Math.round(amortizedFiveMonthPriceUzs).toLocaleString()} UZS
                           <span className="text-[10px] text-muted-foreground block font-normal">
-                            (500k contract)
+                            ({(fiveMonthPriceUzs/1000).toFixed(0)}k contract)
                           </span>
                         </td>
                         <td className="py-3 pl-4 text-right font-mono text-foreground font-semibold">
-                          {mrrSixMonthPlanUzs.toLocaleString()} UZS
+                          {mrrFiveMonthPlanUzs.toLocaleString()} UZS
                           <span className="text-[10px] text-muted-foreground font-normal ml-1">
-                            (≈ ${Math.round(mrrSixMonthPlanUzs / UZS_USD_RATE)} USD)
+                            (≈ ${Math.round(mrrFiveMonthPlanUzs / UZS_USD_RATE)} USD)
+                          </span>
+                        </td>
+                      </tr>
+
+                      {/* 1-Year Plan Row */}
+                      <tr className="hover:bg-muted/10 transition-colors">
+                        <td className="py-3 pr-4 font-semibold text-foreground flex items-center gap-1.5">
+                          <span className="h-2 w-2 rounded-full bg-amber-500" />
+                          1-Year Plan
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-foreground font-semibold">{yearlySubscribers}</td>
+                        <td className="py-3 px-4 text-right text-muted-foreground">{yearlyShare}%</td>
+                        <td className="py-3 px-4 text-right text-muted-foreground font-mono">
+                          {Math.round(amortizedYearlyPriceUzs).toLocaleString()} UZS
+                          <span className="text-[10px] text-muted-foreground block font-normal">
+                            ({(yearlyPriceUzs/1000).toFixed(0)}k contract)
+                          </span>
+                        </td>
+                        <td className="py-3 pl-4 text-right font-mono text-foreground font-semibold">
+                          {mrrYearlyPlanUzs.toLocaleString()} UZS
+                          <span className="text-[10px] text-muted-foreground font-normal ml-1">
+                            (≈ ${Math.round(mrrYearlyPlanUzs / UZS_USD_RATE)} USD)
                           </span>
                         </td>
                       </tr>
@@ -954,7 +999,7 @@ function AdminDashboardContent({
                         <span className="font-mono font-bold text-indigo-600">{dau.toLocaleString()}</span>
                       </div>
                       <input 
-                        type="range" min="10" max="10000" step="50" value={dau} 
+                        type="range" min="10" max="50000" step="50" value={dau} 
                         onChange={(e) => setDau(Number(e.target.value))}
                         className="w-full h-1 bg-secondary rounded-lg appearance-none cursor-pointer accent-indigo-600 focus:outline-none"
                       />
@@ -973,16 +1018,37 @@ function AdminDashboardContent({
                       />
                     </div>
 
-                    {/* 6-Month Share */}
+                    {/* 5-Month Share */}
                     <div className="space-y-1">
                       <div className="flex justify-between text-xs font-semibold">
-                        <span className="text-muted-foreground">6-Month Plan Share</span>
-                        <span className="font-mono font-bold text-indigo-600">{sixMonthShare}%</span>
+                        <span className="text-muted-foreground">5-Month Plan Share</span>
+                        <span className="font-mono font-bold text-indigo-600">{fiveMonthShare}%</span>
                       </div>
                       <input 
-                        type="range" min="0" max="100" step="5" value={sixMonthShare} 
-                        onChange={(e) => setSixMonthShare(Number(e.target.value))}
+                        type="range" min="0" max="100" step="1" value={fiveMonthShare} 
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (v + yearlyShare > 100) setYearlyShare(100 - v);
+                          setFiveMonthShare(v);
+                        }}
                         className="w-full h-1 bg-secondary rounded-lg appearance-none cursor-pointer accent-indigo-600 focus:outline-none"
+                      />
+                    </div>
+
+                    {/* 1-Year Share */}
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-xs font-semibold">
+                        <span className="text-muted-foreground">1-Year Plan Share</span>
+                        <span className="font-mono font-bold text-amber-600">{yearlyShare}%</span>
+                      </div>
+                      <input 
+                        type="range" min="0" max="100" step="1" value={yearlyShare} 
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (v + fiveMonthShare > 100) setFiveMonthShare(100 - v);
+                          setYearlyShare(v);
+                        }}
+                        className="w-full h-1 bg-secondary rounded-lg appearance-none cursor-pointer accent-amber-600 focus:outline-none"
                       />
                     </div>
 
@@ -996,12 +1062,22 @@ function AdminDashboardContent({
                       />
                     </div>
 
-                    {/* 6-Month Price UZS */}
+                    {/* 5-Month Price UZS */}
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">6-Month Price (UZS)</label>
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">5-Month Price (UZS)</label>
                       <input 
-                        type="number" value={sixMonthPriceUzs} 
-                        onChange={(e) => setSixMonthPriceUzs(Number(e.target.value))}
+                        type="number" value={fiveMonthPriceUzs} 
+                        onChange={(e) => setFiveMonthPriceUzs(Number(e.target.value))}
+                        className="w-full px-2.5 py-1 text-xs rounded-lg border border-border bg-white text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      />
+                    </div>
+
+                    {/* 1-Year Price UZS */}
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">1-Year Price (UZS)</label>
+                      <input 
+                        type="number" value={yearlyPriceUzs} 
+                        onChange={(e) => setYearlyPriceUzs(Number(e.target.value))}
                         className="w-full px-2.5 py-1 text-xs rounded-lg border border-border bg-white text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500"
                       />
                     </div>
@@ -1214,6 +1290,39 @@ function AdminDashboardContent({
       {/* ── 4. CONTENT & TOOLS TAB ── */}
       {activeTab === "content" && (
         <div className="space-y-6">
+          {/* Missing answer keys */}
+          {missingAnswerIssues.length > 0 && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-5 space-y-3">
+              <div className="flex items-center gap-2">
+                <Warning className="w-4 h-4 text-amber-600 shrink-0" weight="fill" />
+                <h3 className="text-sm font-semibold text-amber-900">
+                  Listening Tests Missing Answer Keys ({missingAnswerIssues.length})
+                </h3>
+              </div>
+              <p className="text-xs text-amber-700">
+                These tests have no answers in <code className="font-mono bg-amber-100 px-1 rounded">answerKey.listening</code>. Scoring will always show 0/40.
+              </p>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-4">
+                {missingAnswerIssues.map((issue) => (
+                  <div
+                    key={`${issue.bookId}-${issue.testNumber}`}
+                    className="flex items-center justify-between rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs"
+                  >
+                    <span className="font-mono font-semibold text-slate-700">
+                      {issue.bookId} / test-{issue.testNumber}
+                    </span>
+                    <span className="ml-2 text-amber-700 font-semibold shrink-0">
+                      {issue.missingCount}/{issue.totalQuestions} missing
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Answer key editor */}
+          <AnswerKeyEditor catalogSummary={catalogSummary} />
+
           {/* Listening drill prompts card */}
           <ListeningPromptCard />
 

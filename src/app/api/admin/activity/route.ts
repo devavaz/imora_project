@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const user = await getUser();
+    const user = await getUser({ checkRevoked: true });
     if (!isAdminUser(user)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -22,10 +22,10 @@ export async function GET() {
     const sessions = sessionsSnap.docs.map((doc) => ({
       id: doc.id,
       ...doc.data(),
-    }));
+    })) as ({ id: string; user_id?: string } & FirebaseFirestore.DocumentData)[];
 
     // Collect unique user IDs
-    const userIds = Array.from(new Set(sessions.map((s: any) => s.user_id as string).filter(Boolean)));
+    const userIds = Array.from(new Set(sessions.map((s) => s.user_id).filter((u): u is string => Boolean(u))));
 
     // Fetch user profiles in chunks of 10 to resolve names and emails
     const userMap: Record<string, { displayName?: string; email?: string }> = {};
@@ -47,9 +47,9 @@ export async function GET() {
     }
 
     // Attach user info to sessions
-    const enrichedSessions = sessions.map((s: any) => ({
+    const enrichedSessions = sessions.map((s) => ({
       ...s,
-      user: userMap[s.user_id as string] || { displayName: "Unknown User", email: "unknown@example.com" },
+      user: (s.user_id && userMap[s.user_id]) || { displayName: "Unknown User", email: "unknown@example.com" },
     }));
 
     return NextResponse.json({ sessions: enrichedSessions });

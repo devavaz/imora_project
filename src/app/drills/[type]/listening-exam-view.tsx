@@ -247,7 +247,7 @@ export function ListeningExam(props: ListeningExamProps) {
           {/* Question number strip */}
           <div className="flex-1 overflow-x-auto">
             <div className="flex items-stretch h-7">
-              {qNums.map((qNum, idx) => {
+              {qNums.map((qNum) => {
                 const v = answers[qNum];
                 const hasAnswer =
                   v !== undefined &&

@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { Headphones, CaretLeft, CaretRight } from "@phosphor-icons/react/dist/ssr";
+import { Headphones } from "@phosphor-icons/react/dist/ssr";
 
 import Navbar from "@/components/Navbar";
 import { getListenEpisodes, SHOW_META, SHOW_KEYS, type ShowKey } from "@/data/bbc/queries";
-import { EpisodeCard } from "./episode-card";
+import { EpisodeCard, PodcastPagination } from "./episode-card";
 
 export const metadata = {
   title: "IELTS Listening — BBC Learning English Podcast Room",
@@ -37,13 +37,6 @@ export default async function PodcastPage({ searchParams }: Props) {
   const slice = episodes.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
   const showMeta = SHOW_META[activeShow];
-
-  function pageHref(p: number) {
-    const sp = new URLSearchParams();
-    sp.set("show", activeShow);
-    if (p > 1) sp.set("page", String(p));
-    return `/podcast?${sp.toString()}`;
-  }
 
   function showHref(s: ShowKey) {
     return `/podcast?show=${s}`;
@@ -113,59 +106,7 @@ export default async function PodcastPage({ searchParams }: Props) {
           </div>
         )}
 
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between pt-2">
-            {page > 1 ? (
-              <Link
-                href={pageHref(page - 1)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground hover:bg-surface transition-colors"
-              >
-                <CaretLeft size={13} weight="bold" /> Previous
-              </Link>
-            ) : (
-              <span />
-            )}
-
-            <div className="flex items-center gap-1">
-              {Array.from({ length: totalPages }, (_, i) => i + 1)
-                .filter((p) => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
-                .reduce<(number | "…")[]>((acc, p, idx, arr) => {
-                  if (idx > 0 && p - (arr[idx - 1] as number) > 1) acc.push("…");
-                  acc.push(p);
-                  return acc;
-                }, [])
-                .map((p, i) =>
-                  p === "…" ? (
-                    <span key={`ellipsis-${i}`} className="px-1 text-xs text-muted-foreground">…</span>
-                  ) : (
-                    <Link
-                      key={p}
-                      href={pageHref(p as number)}
-                      className={`inline-flex h-7 w-7 items-center justify-center rounded-lg text-xs font-semibold transition-colors ${
-                        p === page
-                          ? "bg-primary text-white"
-                          : "border border-border text-foreground hover:bg-surface"
-                      }`}
-                    >
-                      {p}
-                    </Link>
-                  )
-                )}
-            </div>
-
-            {page < totalPages ? (
-              <Link
-                href={pageHref(page + 1)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground hover:bg-surface transition-colors"
-              >
-                Next <CaretRight size={13} weight="bold" />
-              </Link>
-            ) : (
-              <span />
-            )}
-          </div>
-        )}
+        <PodcastPagination page={page} totalPages={totalPages} activeShow={activeShow} />
       </div>
     </div>
   );

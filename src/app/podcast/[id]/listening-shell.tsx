@@ -24,7 +24,7 @@ export function ListeningShell({ episode }: { episode: ListenEpisode }) {
   const [showTranscript, setShowTranscript] = useState(false);
 
   const qtype = episodeQuestionType(episode.id);
-  const cloze = useMemo(() => buildPracticeQuestions(episode, qtype), [episode.id]);
+  const cloze = useMemo(() => buildPracticeQuestions(episode, qtype), [episode, qtype]);
 
   return (
     <div className="space-y-5">

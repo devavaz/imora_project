@@ -1,23 +1,12 @@
 import { NextResponse } from "next/server";
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
-import { cookies } from "next/headers";
+import { adminDb } from "@/lib/firebase/admin";
+import { getUser } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
 
 const MODULES = ["reading", "listening", "writing", "speaking"] as const;
 type Module = (typeof MODULES)[number];
 const PAGE_SIZE = 8;
-
-async function getUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("__session")?.value;
-  if (!sessionCookie) return null;
-  try {
-    return await adminAuth.verifySessionCookie(sessionCookie, true);
-  } catch {
-    return null;
-  }
-}
 
 // GET /api/progress/attempts?module=reading&cursor=<completed_at>&dir=next|prev
 //
@@ -40,6 +29,22 @@ export async function GET(req: Request) {
 
   try {
     const col = adminDb.collection("practice_sessions");
+
+    // ?counts=1 → tab badge counts only (4 aggregation reads). The client
+    // caches these separately so pagination clicks don't re-pay for them.
+    if (url.searchParams.get("counts") === "1") {
+      const countSnaps = await Promise.all(
+        MODULES.map((t) =>
+          col.where("user_id", "==", user.uid).where("tab", "==", t).count().get(),
+        ),
+      );
+      const counts: Record<string, number> = { reading: 0, listening: 0, writing: 0, speaking: 0 };
+      MODULES.forEach((t, i) => {
+        counts[t] = countSnaps[i].data().count;
+      });
+      return NextResponse.json({ counts, pageSize: PAGE_SIZE });
+    }
+
     const base = col
       .where("user_id", "==", user.uid)
       .where("tab", "==", mod)
@@ -52,18 +57,7 @@ export async function GET(req: Request) {
           ? base.startAfter(cursor).limit(PAGE_SIZE)
           : base.limit(PAGE_SIZE);
 
-    // Page rows + one count() per tab, all in parallel.
-    const [snap, ...countSnaps] = await Promise.all([
-      pageQuery.get(),
-      ...MODULES.map((t) =>
-        col.where("user_id", "==", user.uid).where("tab", "==", t).count().get(),
-      ),
-    ]);
-
-    const counts: Record<string, number> = { reading: 0, listening: 0, writing: 0, speaking: 0 };
-    MODULES.forEach((t, i) => {
-      counts[t] = countSnaps[i].data().count;
-    });
+    const snap = await pageQuery.get();
 
     const attempts = snap.docs.map((doc) => {
       const x = doc.data() as Record<string, unknown>;
@@ -86,14 +80,8 @@ export async function GET(req: Request) {
       };
     });
 
-    const total = counts[mod];
-    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-
     return NextResponse.json({
       attempts,
-      counts,
-      total,
-      totalPages,
       pageSize: PAGE_SIZE,
       firstCursor: attempts[0]?.completedAt ?? null,
       lastCursor: attempts[attempts.length - 1]?.completedAt ?? null,

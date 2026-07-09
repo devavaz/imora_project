@@ -1,27 +1,16 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { adminDb } from "@/lib/firebase/admin";
+import { getUser } from "@/lib/auth-server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { PLANS, type PlanId } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
-async function getUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("__session")?.value;
-  if (!sessionCookie) return null;
-  try {
-    return await adminAuth.verifySessionCookie(sessionCookie, true);
-  } catch {
-    return null;
-  }
-}
-
 // POST /api/payments/create-order
 // Body: { plan: "monthly" | "biannual", provider: "click" | "lemonsqueezy" }
 // Returns: { url: string } — redirect the user to the payment page
 export async function POST(req: Request) {
-  const user = await getUser();
+  const user = await getUser({ checkRevoked: true });
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const limited = checkRateLimit(callerKey(req, user.uid), {
@@ -58,9 +47,9 @@ export async function POST(req: Request) {
   if (provider === "lemonsqueezy") {
     // LemonSqueezy hosted checkout. Variant IDs are set per plan in env.
     const variantId =
-      plan === "monthly"
-        ? process.env.LS_VARIANT_MONTHLY
-        : process.env.LS_VARIANT_BIANNUAL;
+      plan === "monthly"   ? process.env.LS_VARIANT_MONTHLY :
+      plan === "fivemonth" ? process.env.LS_VARIANT_FIVEMONTH :
+                             process.env.LS_VARIANT_YEARLY;
 
     if (!variantId) {
       return NextResponse.json({ error: "LemonSqueezy not configured" }, { status: 503 });

@@ -1,20 +1,8 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { adminAuth } from "@/lib/firebase/admin";
+import { getUser } from "@/lib/auth-server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
-
-async function getUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("__session")?.value;
-  if (!sessionCookie) return null;
-  try {
-    return await adminAuth.verifySessionCookie(sessionCookie, true);
-  } catch {
-    return null;
-  }
-}
 
 const SYSTEM_PROMPT = `You are Get9 AI, a friendly, encouraging, and highly certified IELTS tutor.
 You help students master the IELTS exam. Your goal is to guide students step-by-step through any questions they are stuck on, explain concepts clearly, and give actionable tips to raise their band scores.
@@ -52,10 +40,12 @@ export async function POST(request: Request) {
     }));
 
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        // Key goes in a header, not the query string — URLs end up in proxy
+        // and server logs.
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
           contents,
           systemInstruction: {
@@ -84,7 +74,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ text });
   } catch (error) {
     const msg = (error as Error).message;
+    console.error("AI chat error:", msg);
+    // Don't echo internal errors (upstream response bodies, config details)
+    // back to the client.
     const status = msg.includes("not configured") ? 503 : 500;
-    return NextResponse.json({ error: msg }, { status });
+    return NextResponse.json(
+      { error: status === 503 ? "AI chat is not available right now." : "Something went wrong. Please try again." },
+      { status },
+    );
   }
 }

@@ -166,7 +166,9 @@ export const TipTapEditor = forwardRef<TipTapEditorHandle, TipTapEditorProps>(
       onChangeRef.current = onChange;
     }, [onChange]);
 
-    const [isEmpty, setIsEmpty] = useState(value.length === 0);
+    // `value` is the source of truth (parent plain-text state), so emptiness
+    // is derived rather than mirrored from editor state.
+    const isEmpty = value.length === 0;
 
     const editor = useEditor({
       // Next.js + React 19 SSR: render on the client after mount to avoid
@@ -185,7 +187,6 @@ export const TipTapEditor = forwardRef<TipTapEditorHandle, TipTapEditorProps>(
       },
       onUpdate({ editor: ed }: { editor: Editor }) {
         const plain = ed.getText({ blockSeparator: "\n" });
-        setIsEmpty(ed.isEmpty);
         if (plain !== value) {
           onChangeRef.current(plain);
         }
@@ -205,13 +206,9 @@ export const TipTapEditor = forwardRef<TipTapEditorHandle, TipTapEditorProps>(
     useEffect(() => {
       if (!editor) return;
       const current = editor.getText({ blockSeparator: "\n" });
-      if (current === value) {
-        if (editor.isEmpty !== isEmpty) setIsEmpty(editor.isEmpty);
-        return;
-      }
+      if (current === value) return;
       editor.commands.setContent(textToDoc(value), { emitUpdate: false });
-      setIsEmpty(editor.isEmpty);
-    }, [editor, value, isEmpty]);
+    }, [editor, value]);
 
     useImperativeHandle(
       ref,

@@ -12,7 +12,7 @@ import {
 export const dynamic = "force-dynamic";
 
 async function requireOwner() {
-  const user = await getUser();
+  const user = await getUser({ checkRevoked: true });
   return isAdminUser(user) ? user : null;
 }
 

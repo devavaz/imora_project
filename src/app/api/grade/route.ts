@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { createHash } from "crypto";
-import { adminAuth } from "@/lib/firebase/admin";
+import { getUser } from "@/lib/auth-server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { gradeWithGemini, type GradeResult } from "@/lib/grade";
 
@@ -30,17 +29,6 @@ function cacheSet(key: string, grade: GradeResult) {
     if (oldest) gradeCache.delete(oldest);
   }
   gradeCache.set(key, { grade, at: Date.now() });
-}
-
-async function getUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("__session")?.value;
-  if (!sessionCookie) return null;
-  try {
-    return await adminAuth.verifySessionCookie(sessionCookie, true);
-  } catch {
-    return null;
-  }
 }
 
 // POST /api/grade — grade a Writing/Speaking response with Gemini.

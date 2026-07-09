@@ -150,25 +150,33 @@ export default function CalendarPlanner() {
   // Local working copy of tasks (mirrors server; edits persist via debounced PUT).
   const [tasks, setTasks] = useState<TaskMap>({});
   const [config, setConfig] = useState<PlanConfig | null>(null);
-  const seeded = useRef(false);
-  useEffect(() => {
-    if (data && !seeded.current) {
-      setTasks(data.tasks ?? {});
-      setConfig(data.config ?? null);
-      seeded.current = true;
-    }
-  }, [data]);
+  // Seed the working copy once, when server data first arrives. State is
+  // adjusted during render (with previous-value tracking) instead of in an
+  // effect — see react.dev "You Might Not Need an Effect".
+  const [seededFrom, setSeededFrom] = useState<PlannerData | null>(null);
+  if (data && seededFrom === null) {
+    setSeededFrom(data);
+    setTasks(data.tasks ?? {});
+    setConfig(data.config ?? null);
+  }
 
   const [activeTab, setActiveTab] = useState<"week" | "roadmap">("week");
   const [weekStart, setWeekStart] = useState<DateTime>(() => DateTime.now().startOf("week"));
+  // Captured once at mount — "today" doesn't need to tick live, and impure
+  // clock reads during render break React Compiler memoization.
+  const [today] = useState(() => DateTime.now());
   const [modal, setModal] = useState<null | { mode: "add"; dateKey: string } | { mode: "edit"; dateKey: string; task: PlanTask }>(null);
 
   // Setup controls
   const [includeWeekends, setIncludeWeekends] = useState(false);
   const [intensity, setIntensity] = useState<PlanConfig["intensity"]>("standard");
-  useEffect(() => {
+  // Mirror the plan config into the setup controls whenever it changes,
+  // using the same render-time adjustment pattern as the seed above.
+  const [prevConfig, setPrevConfig] = useState<PlanConfig | null>(null);
+  if (config !== prevConfig) {
+    setPrevConfig(config);
     if (config) { setIncludeWeekends(config.includeWeekends); setIntensity(config.intensity); }
-  }, [config]);
+  }
 
   // ── Persist (debounced PUT) ────────────────────────────────────────────────
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -233,7 +241,7 @@ export default function CalendarPlanner() {
 
   // ── Derived ────────────────────────────────────────────────────────────────
   const days = Array.from({ length: 7 }, (_, i) => weekStart.plus({ days: i }));
-  const todayISO = DateTime.now().toISODate() as string;
+  const todayISO = today.toISODate() as string;
   const weekLabel = (() => {
     const s = days[0], e = days[6];
     return s.month === e.month ? `${s.toFormat("MMM d")} – ${e.toFormat("d, yyyy")}` : `${s.toFormat("MMM d")} – ${e.toFormat("MMM d, yyyy")}`;
@@ -243,7 +251,7 @@ export default function CalendarPlanner() {
   const skillLoad = SKILL_ORDER.map((s) => ({ skill: s, n: Object.values(tasks).flat().filter((t) => t.type === s).length }));
   const examDate = data?.profile.examDate ?? config?.examDate ?? null;
   const targetBand = data?.profile.targetBand ?? config?.targetBand ?? null;
-  const daysToExam = examDate ? Math.max(0, Math.ceil((new Date(examDate).getTime() - Date.now()) / 86_400_000)) : null;
+  const daysToExam = examDate ? Math.max(0, Math.ceil((new Date(examDate).getTime() - today.toMillis()) / 86_400_000)) : null;
 
   if (isLoading) {
     return (

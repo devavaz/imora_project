@@ -7,6 +7,7 @@ import { toast } from "@/lib/toast";
 import { readingRawToBand as rawToBand } from "@/lib/ielts-bands";
 import {
   Activity,
+  AlertTriangle,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -112,6 +113,9 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
   const panesContainerRef = useRef<HTMLDivElement>(null);
   const [contrastMode, setContrastMode] = useState<"normal" | "cream" | "contrast">("normal");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [submitConfirmOpen, setSubmitConfirmOpen] = useState(false);
+  const [shownWarnings, setShownWarnings] = useState<Set<string>>(new Set());
+  const [activeWarning, setActiveWarning] = useState<"yellow" | "red" | null>(null);
 
   // Highlight selection state
   const [selectedText, setSelectedText] = useState("");
@@ -372,6 +376,18 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
     };
   }, [isDragging]);
 
+  // Time warnings — 15 min and 5 min remaining
+  useEffect(() => {
+    if (submitted || isPaused) return;
+    if (timeLeft <= 300 && !shownWarnings.has("red")) {
+      setActiveWarning("red");
+      setShownWarnings((prev) => new Set([...prev, "red"]));
+    } else if (timeLeft <= 900 && !shownWarnings.has("yellow")) {
+      setActiveWarning("yellow");
+      setShownWarnings((prev) => new Set([...prev, "yellow"]));
+    }
+  }, [timeLeft, shownWarnings, submitted, isPaused]);
+
   const getThemeClasses = () => {
     if (contrastMode === "cream") {
       return "bg-[#faf6ee] text-[#2e2520]";
@@ -482,6 +498,32 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
         </div>
       </div>
 
+      {/* Time warning banner */}
+      {activeWarning && (
+        <div
+          className={cn(
+            "shrink-0 px-4 py-2 flex items-center gap-2 text-xs font-medium border-b",
+            activeWarning === "red"
+              ? "bg-rose-50 border-rose-200 text-rose-700"
+              : "bg-amber-50 border-amber-200 text-amber-700",
+          )}
+        >
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+          <span>
+            {activeWarning === "red"
+              ? "Less than 5 minutes remaining — complete your answers now."
+              : "Less than 15 minutes remaining."}
+          </span>
+          <button
+            onClick={() => setActiveWarning(null)}
+            className="ml-auto opacity-60 hover:opacity-100"
+            aria-label="Dismiss warning"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* MAIN — two panes with a draggable divider */}
       <div
         ref={panesContainerRef}
@@ -549,26 +591,37 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
                 </header>
 
                 <div className="space-y-4">
-                  {passage.paragraphs.map((para, idx) => {
-                    const paraId = `p${passage.number}-${idx}`;
-                    return (
-                      <div
-                        key={paraId}
-                        id={paraId}
-                        onMouseUp={(e) => handleMouseUp(e, paraId)}
-                        className="flex gap-3"
-                      >
-                        {para.label && (
-                          <span className="shrink-0 w-6 h-6 flex items-center justify-center font-serif font-bold text-slate-900 text-sm">
-                            {para.label}
-                          </span>
-                        )}
-                        <p className="flex-1 leading-[1.85] text-justify text-slate-900/95">
-                          {renderTextWithHighlights(para.text, paraId)}
-                        </p>
-                      </div>
-                    );
-                  })}
+                  {passage.paragraphs.length === 0 ? (
+                    <p className="text-sm text-slate-400 italic">
+                      Passage text is not available for this section.
+                    </p>
+                  ) : (
+                    passage.paragraphs.map((para, idx) => {
+                      const paraId = `p${passage.number}-${idx}`;
+                      const isHeading = para.label && para.label.length > 2;
+                      return (
+                        <div
+                          key={paraId}
+                          id={paraId}
+                          onMouseUp={(e) => handleMouseUp(e, paraId)}
+                          className={isHeading ? "flex flex-col gap-0.5" : "flex gap-3"}
+                        >
+                          {isHeading ? (
+                            <p className="font-bold text-slate-900 leading-snug">
+                              {para.label}
+                            </p>
+                          ) : para.label ? (
+                            <span className="shrink-0 w-6 h-6 flex items-center justify-center font-serif font-bold text-slate-900 text-sm">
+                              {para.label}
+                            </span>
+                          ) : null}
+                          <p className="flex-1 leading-[1.85] text-justify text-slate-900/95">
+                            {renderTextWithHighlights(para.text, paraId)}
+                          </p>
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               </section>
             ))}
@@ -629,25 +682,31 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
         >
           <div className="flex-1 overflow-y-auto px-8 md:px-10 py-6 space-y-8 pb-24">
             {/* Question groups per passage */}
-            {visiblePassages.map((passage) => (
-              <div key={passage.number} className="space-y-8 max-w-2xl">
-                {passage.groups.map((group, gi) => (
-                  <QuestionRenderer
-                    key={`${passage.number}-${gi}`}
-                    group={group}
-                    answers={answers}
-                    onAnswer={handleAnswer}
-                    markedQuestions={markedQuestions}
-                    onToggleMark={toggleMark}
-                    activeQuestion={activeQuestion}
-                    setActiveQuestion={setActiveQuestion}
-                    registerQuestionRef={registerQuestionRef}
-                    submitted={submitted}
-                    correctAnswers={correctAnswers}
-                  />
-                ))}
-              </div>
-            ))}
+            {visiblePassages.map((passage) => {
+              const paraLabels = passage.paragraphs
+                .map((p) => p.label)
+                .filter((l): l is string => !!l);
+              return (
+                <div key={passage.number} className="space-y-8 max-w-2xl">
+                  {passage.groups.map((group, gi) => (
+                    <QuestionRenderer
+                      key={`${passage.number}-${gi}`}
+                      group={group}
+                      answers={answers}
+                      onAnswer={handleAnswer}
+                      markedQuestions={markedQuestions}
+                      onToggleMark={toggleMark}
+                      activeQuestion={activeQuestion}
+                      setActiveQuestion={setActiveQuestion}
+                      registerQuestionRef={registerQuestionRef}
+                      submitted={submitted}
+                      correctAnswers={correctAnswers}
+                      paragraphLabels={paraLabels.length > 0 ? paraLabels : undefined}
+                    />
+                  ))}
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -684,52 +743,61 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
             </span>
           )}
 
-          {/* Question number strip — ONLY the current part's questions */}
+          {/* Question number strip — all parts in full mode, current part only in restricted mode */}
           <div className="flex-1 overflow-x-auto">
             <div className="flex items-stretch h-7">
-              {Array.from(
-                {
-                  length:
-                    currentPassage.questionRange[1] -
-                    currentPassage.questionRange[0] +
-                    1,
-                },
-                (_, i) => currentPassage.questionRange[0] + i,
-              ).map((qNum, idx) => {
-                const v = answers[qNum];
-                const hasAnswer =
-                  v !== undefined &&
-                  ((typeof v === "string" && v.trim().length > 0) ||
-                    (Array.isArray(v) && v.length > 0));
-                const isMarked = !!markedQuestions[qNum];
-                const isCurrent = activeQuestion === qNum;
-                const isWrong = submitted && !isAnswerCorrect(answers[qNum], correctAnswers[qNum]);
+              {(restrictedPassage ? [currentPassage] : test.reading).map((passage, passageIdx) => (
+                <React.Fragment key={passage.number}>
+                  {passageIdx > 0 && (
+                    <span className="flex items-center px-1">
+                      <span className="w-px h-4 bg-slate-300" aria-hidden />
+                    </span>
+                  )}
+                  {!restrictedPassage && (
+                    <span className="inline-flex items-center px-1 text-[9px] font-bold uppercase tracking-wider text-slate-400 font-mono shrink-0 select-none">
+                      P{passage.number}
+                    </span>
+                  )}
+                  {Array.from(
+                    { length: passage.questionRange[1] - passage.questionRange[0] + 1 },
+                    (_, i) => passage.questionRange[0] + i,
+                  ).map((qNum, idx) => {
+                    const v = answers[qNum];
+                    const hasAnswer =
+                      v !== undefined &&
+                      ((typeof v === "string" && v.trim().length > 0) ||
+                        (Array.isArray(v) && v.length > 0));
+                    const isMarked = !!markedQuestions[qNum];
+                    const isCurrent = activeQuestion === qNum;
+                    const isWrong = submitted && !isAnswerCorrect(answers[qNum], correctAnswers[qNum]);
 
-                let textCls = "text-slate-400";
-                if (isCurrent) {
-                  textCls = "text-rose-600 font-semibold";
-                } else if (submitted) {
-                  textCls = isWrong ? "text-rose-600" : "text-slate-700";
-                } else if (hasAnswer) {
-                  textCls = "text-slate-900 font-medium";
-                }
+                    let textCls = "text-slate-400";
+                    if (isCurrent) {
+                      textCls = "text-rose-600 font-semibold";
+                    } else if (submitted) {
+                      textCls = isWrong ? "text-rose-600" : "text-slate-700";
+                    } else if (hasAnswer) {
+                      textCls = "text-slate-900 font-medium";
+                    }
 
-                return (
-                  <React.Fragment key={qNum}>
-                    {idx > 0 && <span className="w-px bg-slate-200 my-1" aria-hidden />}
-                    <button
-                      onClick={() => scrollToQuestion(qNum)}
-                      className={`relative px-2.5 inline-flex items-center justify-center text-[11px] font-mono shrink-0 hover:bg-slate-50 transition-colors ${textCls}`}
-                      title={`Question ${qNum}${isMarked ? " (flagged)" : ""}`}
-                    >
-                      {qNum}
-                      {isMarked && (
-                        <span className="absolute left-1/2 -translate-x-1/2 -bottom-0.5 w-1 h-1 rounded-full bg-amber-500" />
-                      )}
-                    </button>
-                  </React.Fragment>
-                );
-              })}
+                    return (
+                      <React.Fragment key={qNum}>
+                        {idx > 0 && <span className="w-px bg-slate-200 my-1" aria-hidden />}
+                        <button
+                          onClick={() => scrollToQuestion(qNum)}
+                          className={`relative px-2 inline-flex items-center justify-center text-[11px] font-mono shrink-0 hover:bg-slate-50 transition-colors ${textCls}`}
+                          title={`Question ${qNum}${isMarked ? " (flagged for review)" : ""}`}
+                        >
+                          {qNum}
+                          {isMarked && (
+                            <span className="absolute top-0.5 right-0 w-1.5 h-1.5 rounded-full bg-amber-400 border border-white" />
+                          )}
+                        </button>
+                      </React.Fragment>
+                    );
+                  })}
+                </React.Fragment>
+              ))}
             </div>
           </div>
 
@@ -763,7 +831,7 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
               </button>
             ) : (
               <button
-                onClick={submitExam}
+                onClick={() => setSubmitConfirmOpen(true)}
                 className="h-8 w-8 ml-1 rounded-md bg-rose-500 text-white hover:bg-rose-600 inline-flex items-center justify-center transition-colors"
                 title="Submit exam"
               >
@@ -910,6 +978,56 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
             <Button onClick={() => setSettingsOpen(false)} className="mt-5 w-full">
               Done
             </Button>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      {/* Submit confirmation dialog */}
+      <Dialog.Root open={submitConfirmOpen} onOpenChange={setSubmitConfirmOpen}>
+        <Dialog.Portal>
+          <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" />
+          <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl outline-none">
+            <Dialog.Title className="text-base font-semibold tracking-tight">
+              Submit test?
+            </Dialog.Title>
+            <Dialog.Description className="mt-1.5 text-sm text-slate-600 leading-relaxed">
+              {inRangeCount - answeredCount > 0 ? (
+                <>
+                  You have{" "}
+                  <span className="font-semibold text-rose-600">
+                    {inRangeCount - answeredCount}{" "}
+                    {inRangeCount - answeredCount === 1 ? "question" : "questions"} unanswered
+                  </span>
+                  . This action cannot be undone.
+                </>
+              ) : (
+                "All questions answered. This action cannot be undone."
+              )}
+            </Dialog.Description>
+            {Object.values(markedQuestions).filter(Boolean).length > 0 && (
+              <p className="mt-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                {Object.values(markedQuestions).filter(Boolean).length} question
+                {Object.values(markedQuestions).filter(Boolean).length > 1 ? "s" : ""} still flagged for review.
+              </p>
+            )}
+            <div className="mt-5 flex gap-2">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setSubmitConfirmOpen(false)}
+              >
+                Go back
+              </Button>
+              <Button
+                className="flex-1 bg-rose-500 hover:bg-rose-600 text-white border-0"
+                onClick={() => {
+                  setSubmitConfirmOpen(false);
+                  submitExam();
+                }}
+              >
+                Submit
+              </Button>
+            </div>
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>

@@ -47,12 +47,13 @@ interface Attempt {
 }
 interface AttemptsResponse {
   attempts: Attempt[];
-  counts: Record<string, number>;
-  total: number;
-  totalPages: number;
   pageSize: number;
   firstCursor: string | null;
   lastCursor: string | null;
+}
+interface AttemptCountsResponse {
+  counts: Record<string, number>;
+  pageSize: number;
 }
 
 function pctTone(pct: number | null): string {
@@ -131,13 +132,27 @@ export default function AttemptsPage() {
     staleTime: 30_000,
   });
 
+  // Tab badge counts, cached separately from the page rows so pagination and
+  // tab switches don't re-run the four count() aggregations on the server.
+  const { data: countsData } = useQuery({
+    queryKey: ["progressAttemptCounts", user?.uid ?? null],
+    queryFn: async () => {
+      const res = await fetch("/api/progress/attempts?counts=1");
+      if (!res.ok) return null;
+      return (await res.json()) as AttemptCountsResponse;
+    },
+    enabled: !!user && !sessionSyncing,
+    staleTime: 2 * 60 * 1000,
+  });
+
   const active = TABS.find((t) => t.key === tab)!;
   const ActiveIcon = active.icon;
 
-  const counts = data?.counts ?? {};
+  const counts = countsData?.counts ?? {};
   const attempts = data?.attempts ?? [];
-  const totalPages = data?.totalPages ?? 1;
-  const total = data?.total ?? 0;
+  const pageSize = data?.pageSize ?? 8;
+  const total = counts[tab] ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const currentPage = nav.pageIndex + 1;
 
   function switchTab(key: ModuleKey) {
@@ -166,10 +181,6 @@ export default function AttemptsPage() {
       <main className="mx-auto w-full max-w-5xl space-y-5 p-6 pb-24 md:p-8 max-md:p-4 max-md:pb-28">
         {/* Header */}
         <div>
-          <div className="mb-1 flex items-center gap-2 text-primary">
-            <ChartBar size={15} weight="duotone" />
-            <span className="text-[10px] font-semibold uppercase tracking-widest">Progress</span>
-          </div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your attempts</h1>
           <p className="mt-0.5 text-xs text-muted-foreground">Review your completed tests, skill by skill.</p>
         </div>

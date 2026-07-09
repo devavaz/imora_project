@@ -29,17 +29,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { QuestionType } from "@/data/cambridge/types";
-import { DRILL_TYPES, LISTENING_DRILL_TYPES, DRILL_SKILL_STORAGE_KEY } from "@/data/drills/constants";
+import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 import type { DailyLevelMatrix, DrillDifficulty } from "@/data/drills/types";
 
 type LevelFilter = "All" | DrillDifficulty;
-
-type Category = "Daily" | "Cambridge";
-
-const CATEGORY_TABS: Array<{ id: Category; label: string }> = [
-  { id: "Daily", label: "Daily" },
-  { id: "Cambridge", label: "Cambridge" },
-];
 
 const ICON_BY_TYPE: Record<QuestionType, LucideIcon> = {
   true_false_not_given: CheckSquare,
@@ -60,11 +53,9 @@ const ICON_BY_TYPE: Record<QuestionType, LucideIcon> = {
   map_labeling: ImageIcon,
 };
 
-type Skill = "reading" | "listening";
 type ListeningTab = "drills" | "dictation";
 
 interface DrillsClientProps {
-  cambridgeCounts: Record<QuestionType, number>;
   listeningCounts: Record<QuestionType, number>;
   dailyLevelMatrix: DailyLevelMatrix;
   activeSkill: "reading" | "listening";
@@ -80,16 +71,10 @@ function sumCounts(
 }
 
 export function DrillsClient({
-  cambridgeCounts,
   listeningCounts,
   dailyLevelMatrix,
   activeSkill,
 }: DrillsClientProps) {
-  const [activeCategory, setActiveCategory] = useState<Category>("Daily");
-  const [selectedLevel, setSelectedLevel] = useState<LevelFilter>("All");
-  
-  const [listeningTab, setListeningTab] = useState<ListeningTab>("drills");
-
   const isListening = activeSkill === "listening";
   const activeTypes = isListening ? LISTENING_DRILL_TYPES : DRILL_TYPES;
 
@@ -100,8 +85,9 @@ export function DrillsClient({
     dailyCounts[type] = m ? m.easy + m.medium + m.hard : 0;
   }
 
-  // When a level is selected on the Daily tab, narrow the per-type counts to
-  // just that level. Cambridge ignores the level filter entirely.
+  const [selectedLevel, setSelectedLevel] = useState<LevelFilter>("All");
+  const [listeningTab, setListeningTab] = useState<ListeningTab>("drills");
+
   const dailyFilteredCounts =
     selectedLevel === "All"
       ? dailyCounts
@@ -112,38 +98,22 @@ export function DrillsClient({
           ]),
         ) as Record<QuestionType, number>);
 
-  const cambridgeTotal = sumCounts(cambridgeCounts);
   const dailyTotal = sumCounts(dailyCounts);
   const listeningTotal = sumCounts(listeningCounts, LISTENING_DRILL_TYPES);
 
-  const counts = isListening
-    ? listeningCounts
-    : activeCategory === "Daily"
-    ? dailyFilteredCounts
-    : cambridgeCounts;
+  const counts = isListening ? listeningCounts : dailyFilteredCounts;
   const totalAvailable = sumCounts(counts, activeTypes);
 
-  const isCategoryEmpty = (c: Category) =>
-    (c === "Daily" ? dailyTotal : cambridgeTotal) === 0;
-  const isActiveCategoryEmpty = isListening
-    ? listeningTotal === 0
-    : isCategoryEmpty(activeCategory);
+  const isActiveCategoryEmpty = isListening ? listeningTotal === 0 : dailyTotal === 0;
 
-  const showLevelFilter =
-    !isListening && activeCategory === "Daily" && !isActiveCategoryEmpty;
-  const filtersActive =
-    !isListening && activeCategory === "Daily" && selectedLevel !== "All";
+  const showLevelFilter = !isListening && !isActiveCategoryEmpty;
+  const filtersActive = !isListening && selectedLevel !== "All";
 
   return (
     <div className="flex-1 p-6 md:p-8 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full">
       {/* ─── HEADER ─── */}
       <div>
-        <div className="flex items-center gap-2 text-brand-primary mb-1">
-          <Target className="h-4 w-4" />
-          <span className="text-xsmall uppercase tracking-widest font-semibold text-brand-primary/90">
-            Focused Practice
-          </span>
-        </div>
+
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Drills
         </h1>
@@ -179,35 +149,6 @@ export function DrillsClient({
               >
                 <Icon className="h-3.5 w-3.5" />
                 <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* ─── CATEGORY TABS (Reading only — Listening is Cambridge-sourced) ─── */}
-      {!isListening && (
-        <div className="flex flex-wrap gap-1 bg-secondary/40 p-0.5 rounded-lg border border-border/45 w-fit">
-          {CATEGORY_TABS.map((tab) => {
-            const isActive = activeCategory === tab.id;
-            const isEmpty = isCategoryEmpty(tab.id);
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveCategory(tab.id)}
-                className={cn(
-                  "text-xs font-semibold tracking-tight transition-all px-3 py-1.5 rounded-md cursor-pointer outline-none flex items-center gap-1.5",
-                  isActive
-                    ? "bg-card text-brand-primary shadow-2xs ring-1 ring-black/[0.03] dark:ring-white/[0.03]"
-                    : "text-muted-foreground/60 hover:text-foreground hover:bg-secondary/20",
-                )}
-              >
-                <span>{tab.label}</span>
-                {isEmpty && (
-                  <span className="text-xsmall font-bold tracking-wider uppercase text-muted-foreground/45 bg-secondary/40 px-1 py-0.5 rounded-sm leading-none">
-                    soon
-                  </span>
-                )}
               </button>
             );
           })}
@@ -261,41 +202,35 @@ export function DrillsClient({
         </div>
       )}
 
-      {/* ─── BODY: Cambridge grid OR empty state for other categories ─── */}
+      {/* ─── BODY ─── */}
       {(!isListening || listeningTab === "drills") && (isActiveCategoryEmpty ? (
-        <EmptyCategoryState category={activeCategory} />
+        <EmptyState />
       ) : (
         <>
           {/* Explainer card */}
-          <div className="bg-brand-surface ring-1 ring-brand-primary/10 rounded-xl p-4 flex items-start gap-3">
-            <div className="h-8 w-8 rounded-lg bg-card border border-brand-primary/15 text-brand-primary flex items-center justify-center shrink-0">
-              <Target className="h-4 w-4" />
+          {!isListening && (
+            <div className="bg-brand-surface ring-1 ring-brand-primary/10 rounded-xl p-4 flex items-start gap-3">
+              <div className="h-8 w-8 rounded-lg bg-card border border-brand-primary/15 text-brand-primary flex items-center justify-center shrink-0">
+                <Target className="h-4 w-4" />
+              </div>
+              <div className="space-y-0.5 flex-1">
+                <h2 className="text-sm font-semibold text-foreground">
+                  Fresh drills built from open-licensed science writing
+                </h2>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Short reading passages adapted from CC-BY sources like The Conversation and Wikipedia, written to exam difficulty. New material added regularly.
+                </p>
+              </div>
+              <div className="hidden sm:flex flex-col items-end shrink-0">
+                <span className="text-xsmall uppercase font-mono text-muted-foreground/60 tracking-wider">
+                  Available
+                </span>
+                <span className="text-base font-semibold text-brand-primary font-mono">
+                  {totalAvailable}
+                </span>
+              </div>
             </div>
-            <div className="space-y-0.5 flex-1">
-              <h2 className="text-sm font-semibold text-foreground">
-                {isListening
-                  ? "Listen, then answer — one question type at a time"
-                  : activeCategory === "Daily"
-                  ? "Fresh drills built from open-licensed science writing"
-                  : "Each drill = 5 sets from real Cambridge tests"}
-              </h2>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                {isListening
-                  ? "Original exam-style audio with British voices, focused on one question type. Replay as much as you like, then reveal the transcript to review."
-                  : activeCategory === "Daily"
-                  ? "Short reading passages adapted from CC-BY sources like The Conversation and Wikipedia, written to exam difficulty. New material added regularly."
-                  : "No timer. Scored immediately. Built from the same passages you'll see on exam day, sliced down to the one technique you're practising."}
-              </p>
-            </div>
-            <div className="hidden sm:flex flex-col items-end shrink-0">
-              <span className="text-xsmall uppercase font-mono text-muted-foreground/60 tracking-wider">
-                Available
-              </span>
-              <span className="text-base font-semibold text-brand-primary font-mono">
-                {totalAvailable}
-              </span>
-            </div>
-          </div>
+          )}
 
           {/* Level filter — mirrors the Tests Hub pattern */}
           {showLevelFilter && (
@@ -349,11 +284,9 @@ export function DrillsClient({
 
                 const href = isListening
                   ? `/drills/${slug}?skill=listening`
-                  : activeCategory === "Daily"
-                    ? selectedLevel === "All"
-                      ? `/drills/${slug}?source=daily&level=all`
-                      : `/drills/${slug}?source=daily&level=${selectedLevel}`
-                    : `/drills/${slug}`;
+                  : selectedLevel === "All"
+                    ? `/drills/${slug}?source=daily&level=all`
+                    : `/drills/${slug}?source=daily&level=${selectedLevel}`;
 
                 const card = (
                   <Card
@@ -377,15 +310,14 @@ export function DrillsClient({
                           <Icon className="h-4 w-4" strokeWidth={1.75} />
                         </div>
                         <div className="flex items-center gap-1.5">
-                          {activeCategory === "Daily" &&
-                            selectedLevel !== "All" && (
-                              <Badge
-                                variant="outline"
-                                className="text-xsmall px-1.5 py-0 border-border/70 bg-background/50 font-medium capitalize"
-                              >
-                                {selectedLevel}
-                              </Badge>
-                            )}
+                          {!isListening && selectedLevel !== "All" && (
+                            <Badge
+                              variant="outline"
+                              className="text-xsmall px-1.5 py-0 border-border/70 bg-background/50 font-medium capitalize"
+                            >
+                              {selectedLevel}
+                            </Badge>
+                          )}
                           <Badge
                             variant="outline"
                             className="text-xsmall px-1.5 py-0 border-border/70 bg-background/50 font-mono normal-case tracking-normal"
@@ -407,32 +339,21 @@ export function DrillsClient({
                         </h4>
                         {disabled ? (
                           <p className="text-xs text-muted-foreground/70 leading-relaxed">
-                            {activeCategory === "Daily" &&
-                            selectedLevel !== "All"
+                            {!isListening && selectedLevel !== "All"
                               ? `No ${selectedLevel} drills yet.`
-                              : "No questions available yet."}
-                          </p>
-                        ) : activeCategory === "Daily" ? (
-                          <p className="text-xs text-muted-foreground/75 leading-relaxed">
-                            {count} fresh drill{count === 1 ? "" : "s"} from
-                            open-licensed science writing.
+                              : "No drills available yet."}
                           </p>
                         ) : (
                           <p className="text-xs text-muted-foreground/75 leading-relaxed">
-                            {count} question{count === 1 ? "" : "s"} from
-                            Cambridge across {Math.min(5, count)} drill set
-                            {Math.min(5, count) === 1 ? "" : "s"}.
+                            {count} fresh drill{count === 1 ? "" : "s"} from
+                            open-licensed science writing.
                           </p>
                         )}
                       </div>
                     </CardContent>
                     <div className="py-2.5 px-4 flex items-center justify-between text-[11px] bg-secondary/25 border-t border-border/30">
                       <span className="text-xsmall text-muted-foreground/55 font-mono uppercase tracking-wider">
-                        {disabled
-                          ? "unavailable"
-                          : activeCategory === "Daily"
-                            ? `${Math.min(5, count)} drill${Math.min(5, count) === 1 ? "" : "s"} · no timer`
-                            : "5 sets · no timer"}
+                        {disabled ? "unavailable" : ""}
                       </span>
                       {!disabled && (
                         <span className="text-[11px] font-semibold text-muted-foreground group-hover:text-brand-primary flex items-center gap-1 transition-colors">
@@ -466,24 +387,16 @@ export function DrillsClient({
   );
 }
 
-function EmptyCategoryState({ category }: { category: Category }) {
-  const label = CATEGORY_TABS.find((t) => t.id === category)?.label ?? category;
-  const otherCategory: Category = category === "Daily" ? "Cambridge" : "Daily";
+function EmptyState() {
   return (
     <div className="py-16 text-center space-y-3 max-w-md mx-auto">
       <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-secondary/40 border border-border">
         <Target className="h-5 w-5 text-muted-foreground/55" />
       </div>
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold text-foreground">
-          No {label} drills yet
-        </h3>
+        <h3 className="text-sm font-semibold text-foreground">No drills yet</h3>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          Try the{" "}
-          <span className="font-semibold text-foreground">
-            {otherCategory}
-          </span>{" "}
-          tab — it has drills ready to practise right now.
+          Check back soon — new drills are added regularly.
         </p>
       </div>
     </div>

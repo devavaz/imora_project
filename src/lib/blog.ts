@@ -133,7 +133,7 @@ export function getBlogPost(slug: string) {
     const filePath = path.join(process.cwd(), "blog", `${slug}.mdx`);
     const content = fs.readFileSync(filePath, "utf-8");
     return { ...post, content };
-  } catch (error) {
+  } catch {
     return null;
   }
 }

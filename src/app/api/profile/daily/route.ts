@@ -1,19 +1,7 @@
 import { NextResponse } from "next/server";
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
-import { cookies } from "next/headers";
+import { adminDb } from "@/lib/firebase/admin";
+import { getUser } from "@/lib/auth-server";
 import { FieldValue } from "firebase-admin/firestore";
-
-async function getUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("__session")?.value;
-  if (!sessionCookie) return null;
-  try {
-    const decodedClaims = await adminAuth.verifySessionCookie(sessionCookie, true);
-    return decodedClaims;
-  } catch {
-    return null;
-  }
-}
 
 // ─── GET — returns daily activity + challenge state in one read ───────────────
 export async function GET() {
@@ -91,7 +79,7 @@ export async function POST(request: Request) {
       let usedFreeze = false;
       let streakBrokenReason: string | null = null;
 
-      const updates: Record<string, any> = {};
+      const updates: Record<string, unknown> = {};
 
       if (lastLogin === yesterday && lastActiveDayMet) {
         newStreak += 1;
@@ -141,7 +129,7 @@ export async function POST(request: Request) {
       const dayOfCycle = ((streak - 1) % 7) + 1;
       const reward = DAILY_REWARDS[dayOfCycle] ?? { xp: 10 };
 
-      const updates: Record<string, any> = {
+      const updates: Record<string, unknown> = {
         claimedRewards: FieldValue.arrayUnion(today),
       };
       if (reward.xp) updates.xp = FieldValue.increment(reward.xp);

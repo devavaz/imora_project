@@ -1,8 +1,7 @@
-import { cookies } from "next/headers";
 import { Readable } from "node:stream";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { adminAuth } from "@/lib/firebase/admin";
+import { getUser } from "@/lib/auth-server";
 import { getR2Client, R2_BUCKET } from "@/lib/r2";
 
 export const dynamic = "force-dynamic";
@@ -25,17 +24,6 @@ export const dynamic = "force-dynamic";
  */
 
 const SIGNED_URL_TTL_SECONDS = 60 * 60; // 1h — covers a full listening session
-
-async function getUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("__session")?.value;
-  if (!sessionCookie) return null;
-  try {
-    return await adminAuth.verifySessionCookie(sessionCookie, true);
-  } catch {
-    return null;
-  }
-}
 
 // WebKit clients (all iOS browsers + desktop Safari) keep the streaming path;
 // everyone else gets the free-egress signed-URL redirect.

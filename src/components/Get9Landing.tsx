@@ -91,39 +91,255 @@ function Counter({
   );
 }
 
-// ── The examiner's slip — hero interactive that grades itself ───────────────
-function ExaminerSlip() {
-  const full =
-    "In recent years, technology has transformed the way students learn. I believe the benefits ";
-  const [text, setText] = useState("");
-  const [step, setStep] = useState(0); // 0 typing · 1 flagged · 2 upgraded · 3 hold
+/* ═══ The skill deck — one card, all four skills marked live ═══════════════
+   The hero interactive cycles Listening → Reading → Writing → Speaking so
+   the first thing a visitor sees is the whole exam, not one module. */
+
+function PanelListening() {
+  const answer = "9.30 am";
+  const [typed, setTyped] = useState("");
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    let iv: ReturnType<typeof setInterval> | undefined;
+    const t = setTimeout(() => {
+      let i = 0;
+      iv = setInterval(() => {
+        i++;
+        setTyped(answer.slice(0, i));
+        if (i >= answer.length) {
+          if (iv) clearInterval(iv);
+          setDone(true);
+        }
+      }, 95);
+    }, 800);
+    return () => {
+      clearTimeout(t);
+      if (iv) clearInterval(iv);
+    };
+  }, []);
+
+  const bars = [38, 62, 46, 78, 54, 88, 40, 66, 52, 82, 44, 70, 58, 90, 48, 64, 36, 74, 50, 60, 42, 68];
+  return (
+    <div className="flex h-full flex-col justify-between p-5">
+      <div className="flex items-baseline justify-between text-[11px] font-semibold t-faint">
+        <span>Section 2 · Note completion</span>
+        <span className="nums">Q14 of 40</span>
+      </div>
+      <div className="flex h-12 items-end gap-[5px]">
+        {bars.map((h, i) => (
+          <span
+            key={i}
+            className="eq-bar block w-[5px] rounded-full"
+            style={{
+              height: `${h}%`,
+              background: i % 4 === 1 ? "var(--green)" : "rgba(12,23,17,0.1)",
+              animationDelay: `${(i % 7) * 0.13}s`,
+            }}
+          />
+        ))}
+      </div>
+      <div className="rounded-xl border border-line bg-paper-2 px-4 py-3 text-[13.5px] t-ink">
+        <span className="t-soft">Ferry departs at: </span>
+        <span className="font-bold">{typed}</span>
+        {!done && <span className="caret-blink ml-0.5 inline-block h-3.5 w-[2px] translate-y-0.5 bg-[var(--green)]" />}
+        {done && (
+          <span className="fade-in ml-2 inline-flex items-center gap-1 rounded-full bg-tint px-2 py-0.5 text-[10.5px] font-bold t-green">
+            <Check className="h-3 w-3" /> correct
+          </span>
+        )}
+      </div>
+      <div className="text-[11.5px] t-faint">
+        Synced audio · auto-scrolling questions · instant transcript review
+      </div>
+    </div>
+  );
+}
+
+function PanelReading() {
+  const [picked, setPicked] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setPicked(true), 1500);
+    return () => clearTimeout(t);
+  }, []);
+  const lines = [100, 90, 96, 78, 94, 62];
+  return (
+    <div className="grid h-full grid-cols-[1fr_1.1fr] gap-5 p-5">
+      <div className="flex flex-col justify-between py-1">
+        <div className="text-[11px] font-semibold t-faint">Passage 2 · paragraph C</div>
+        {lines.map((w, i) => (
+          <span
+            key={i}
+            className="relative block h-[5px] rounded-full bg-[rgba(12,23,17,0.07)]"
+            style={{ width: `${w}%` }}
+          >
+            {i === 2 && (
+              <span className="mark-grow absolute -inset-y-[2px] left-0 block w-full rounded-[4px] bg-[rgba(46,204,113,0.3)]" />
+            )}
+          </span>
+        ))}
+      </div>
+      <div className="flex flex-col justify-between border-l border-line py-1 pl-5">
+        <div className="flex items-baseline justify-between text-[11px] font-semibold t-faint">
+          <span>Q7 · T / F / NG</span>
+          <span className="nums">18:42 left</span>
+        </div>
+        {["True", "False", "Not Given"].map((o, i) => (
+          <span
+            key={o}
+            className={`flex items-center gap-2.5 rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-colors duration-300 ${
+              picked && i === 0
+                ? "border-transparent bg-tint t-green"
+                : "border-line t-soft"
+            }`}
+          >
+            <span
+              className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
+                picked && i === 0 ? "border-transparent bg-[var(--green)]" : "border-line-strong"
+              }`}
+            >
+              {picked && i === 0 && <Check className="h-2.5 w-2.5 text-white" />}
+            </span>
+            {o}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PanelWriting() {
+  const [step, setStep] = useState(0); // 0 typing pause · 1 flagged · 2 upgraded
+  useEffect(() => {
+    const t1 = setTimeout(() => setStep(1), 1000);
+    const t2 = setTimeout(() => setStep(2), 2500);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, []);
+  return (
+    <div className="flex h-full flex-col justify-between p-5">
+      <div className="flex items-baseline justify-between text-[11px] font-semibold t-faint">
+        <span>Task 2 · marked as you type</span>
+        <span className="nums">247 words</span>
+      </div>
+      <p className="reading-serif text-[14.5px] leading-relaxed t-ink">
+        I believe the benefits{" "}
+        {step < 2 ? (
+          <span
+            className={
+              step === 1
+                ? "rounded-[3px] bg-[#ff6b6b]/12 px-0.5 font-semibold text-[#d6453f] underline decoration-[#ff6b6b]/60 decoration-wavy underline-offset-2"
+                : ""
+            }
+          >
+            far outweigh
+          </span>
+        ) : (
+          <span className="fade-in rounded-[3px] bg-tint px-0.5 font-semibold t-green">
+            substantially eclipse
+          </span>
+        )}{" "}
+        the drawbacks for learners worldwide.
+        <span className="caret-blink ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 bg-[var(--green)]" />
+      </p>
+      <div className="flex items-center gap-3">
+        <span className="w-28 shrink-0 text-[10.5px] font-semibold t-faint">Lexical resource</span>
+        <div className="h-1 flex-1 overflow-hidden rounded-full bg-[rgba(12,23,17,0.08)]">
+          <div
+            className="h-full rounded-full"
+            style={{
+              width: `${((step >= 2 ? 7.5 : 6.5) / 9) * 100}%`,
+              background: `linear-gradient(90deg, #38d97f, ${GREEN})`,
+              transition: "width 0.9s cubic-bezier(0.16,1,0.3,1)",
+            }}
+          />
+        </div>
+        <span className={`nums w-7 shrink-0 text-right text-[11px] font-bold ${step >= 2 ? "t-green" : "t-ink"}`}>
+          {(step >= 2 ? 7.5 : 6.5).toFixed(1)}
+        </span>
+      </div>
+      <div className="flex min-h-[1.1rem] items-start gap-2 text-[11.5px] leading-snug">
+        <Sparkles className="mt-0.5 h-3 w-3 shrink-0 t-green" />
+        {step === 1 ? (
+          <span className="fade-in t-ink">
+            <span className="font-bold text-[#d6453f]">&ldquo;far outweigh&rdquo;</span> is imprecise — it caps
+            Lexical resource at 6.5.
+          </span>
+        ) : step >= 2 ? (
+          <span className="fade-in t-ink">
+            <span className="font-bold t-green">Upgraded.</span> Precision vocabulary lifts the band to 7.5.
+          </span>
+        ) : (
+          <span className="t-faint">Marking against all four band descriptors&hellip;</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PanelSpeaking() {
+  return (
+    <div className="flex h-full flex-col justify-between p-5">
+      <div className="flex items-baseline justify-between text-[11px] font-semibold t-faint">
+        <span>Part 2 · cue card, 2 minutes</span>
+        <span className="nums">01:24</span>
+      </div>
+      <div className="flex items-center gap-5">
+        <span className="relative flex h-14 w-14 shrink-0 items-center justify-center">
+          <span className="ring-out absolute inset-0 rounded-full border border-[var(--green)]" />
+          <span
+            className="ring-out absolute inset-0 rounded-full border border-[var(--green)]"
+            style={{ animationDelay: "1.3s" }}
+          />
+          <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-[var(--green)]">
+            <Mic className="h-4 w-4 text-white" />
+          </span>
+        </span>
+        <div className="flex-1">
+          <div className="flex items-baseline justify-between text-[10px] font-semibold t-faint">
+            <span>Fluency · live</span>
+            <span className="nums text-[13px] font-bold t-ink">92%</span>
+          </div>
+          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[rgba(12,23,17,0.08)]">
+            <span
+              className="shimmer block h-full w-[92%] rounded-full"
+              style={{ background: `linear-gradient(90deg, #38d97f, ${GREEN})` }}
+            />
+          </div>
+          <div className="mt-2.5 flex items-baseline justify-between text-[10px] font-semibold t-faint">
+            <span>Pacing · 142 wpm</span>
+            <span className="nums text-[13px] font-bold t-ink">88%</span>
+          </div>
+          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[rgba(12,23,17,0.08)]">
+            <span
+              className="block h-full w-[88%] rounded-full"
+              style={{ background: `linear-gradient(90deg, #38d97f, ${GREEN})` }}
+            />
+          </div>
+        </div>
+      </div>
+      <div className="text-[11.5px] t-faint">
+        A virtual examiner scoring fluency, lexis, grammar and pronunciation live
+      </div>
+    </div>
+  );
+}
+
+function SkillDeck() {
+  const tabs = [
+    { name: "Listening", short: "L", icon: Headphones, band: "8.0", panel: <PanelListening /> },
+    { name: "Reading", short: "R", icon: BookOpen, band: "7.5", panel: <PanelReading /> },
+    { name: "Writing", short: "W", icon: PenTool, band: "7.0", panel: <PanelWriting /> },
+    { name: "Speaking", short: "S", icon: Mic, band: "7.5", panel: <PanelSpeaking /> },
+  ];
+  const [active, setActive] = useState(0);
 
   useEffect(() => {
-    if (step === 0) {
-      setText("");
-      let i = 0;
-      const iv = setInterval(() => {
-        setText(full.slice(0, i));
-        i++;
-        if (i > full.length) {
-          clearInterval(iv);
-          setStep(1);
-        }
-      }, 36);
-      return () => clearInterval(iv);
-    }
-    const hold = { 1: 2300, 2: 3400, 3: 1700 }[step] ?? 2000;
-    const t = setTimeout(() => setStep((s) => (s + 1) % 4), hold);
-    return () => clearTimeout(t);
-  }, [step]);
-
-  const band = step >= 2 ? 7.5 : 7.0;
-  const marks = [
-    { k: "Task response", v: 7.0 },
-    { k: "Coherence", v: 7.5 },
-    { k: "Lexical resource", v: step >= 2 ? 7.5 : 6.5, live: true },
-    { k: "Grammar", v: 7.0 },
-  ];
+    const t = setInterval(() => setActive((a) => (a + 1) % tabs.length), 4800);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
 
   return (
     <div className="surface overflow-hidden">
@@ -134,93 +350,60 @@ function ExaminerSlip() {
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--green)] opacity-60" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--green)]" />
           </span>
-          Writing · Task 2
+          Full mock · marked live
         </div>
         <span className="eyebrow text-[9px]">Get9 examiner</span>
       </div>
 
-      {/* the essay, set like exam paper */}
-      <div className="reading-serif min-h-[148px] p-5 text-[15.5px] leading-relaxed t-ink">
-        <p className="inline">
-          {text}
-          {step === 1 && (
-            <span className="rounded-[3px] bg-[#ff6b6b]/12 px-0.5 font-semibold text-[#d6453f] underline decoration-[#ff6b6b]/60 decoration-wavy underline-offset-2">
-              far outweigh
-            </span>
-          )}
-          {step >= 2 && (
-            <span className="fade-in rounded-[3px] bg-tint px-0.5 font-semibold t-green">
-              substantially eclipse
-            </span>
-          )}
-          {step >= 2 && " the drawbacks for learners worldwide."}
-          <span className="caret-blink ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 bg-[var(--green)]" />
-        </p>
-      </div>
-
-      {/* coach line */}
-      <div className="flex min-h-[3.6rem] items-start gap-2 border-y border-line bg-paper-2 px-5 py-3">
-        <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 t-green" />
-        {step === 1 ? (
-          <span className="fade-in text-[12px] leading-snug t-ink">
-            <span className="font-bold text-[#d6453f]">&ldquo;far outweigh&rdquo;</span> is
-            imprecise — it caps Lexical resource at 6.5.
-          </span>
-        ) : step >= 2 ? (
-          <span className="fade-in text-[12px] leading-snug t-ink">
-            <span className="font-bold t-green">Upgraded.</span> Precision vocabulary lifts
-            Lexical resource to 7.5.
-          </span>
-        ) : (
-          <span className="text-[12px] leading-snug t-faint">
-            Marking live against all four band descriptors&hellip;
-          </span>
-        )}
-      </div>
-
-      {/* descriptor meters */}
-      <div className="space-y-2.5 px-5 py-4">
-        {marks.map((m) => (
-          <div key={m.k} className="flex items-center gap-3">
-            <span className="w-28 shrink-0 text-[10.5px] font-semibold t-faint">{m.k}</span>
-            <div className="h-1 flex-1 overflow-hidden rounded-full bg-[rgba(12,23,17,0.08)]">
-              <div
-                className="h-full rounded-full"
-                style={{
-                  width: `${(m.v / 9) * 100}%`,
-                  background: `linear-gradient(90deg, #38d97f, ${GREEN})`,
-                  transition: "width 0.9s cubic-bezier(0.16,1,0.3,1)",
-                }}
-              />
-            </div>
-            <span
-              className={`nums w-7 shrink-0 text-right text-[11px] font-bold ${
-                m.live && step >= 2 ? "t-green" : "t-ink"
-              }`}
+      {/* skill rail */}
+      <div className="grid grid-cols-4 border-b border-line">
+        {tabs.map((t, i) => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.name}
+              onClick={() => setActive(i)}
+              aria-pressed={i === active}
+              className={`relative flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-bold transition-colors duration-300 ${
+                i === active ? "bg-tint t-green" : "t-faint hover:text-[var(--ink)]"
+              } ${i > 0 ? "border-l border-line" : ""}`}
             >
-              {m.v.toFixed(1)}
-            </span>
-          </div>
-        ))}
+              <Icon className="h-3 w-3" />
+              <span className="max-sm:hidden">{t.name}</span>
+              <span className="sm:hidden">{t.short}</span>
+              {i === active && (
+                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--green)]" />
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      {/* predicted band */}
+      {/* live panel — keyed so each skill's demo restarts on entry */}
+      <div key={active} className="fade-in h-[218px]">
+        {tabs[active].panel}
+      </div>
+
+      {/* the report card — all four bands, always visible */}
       <div className="flex items-end justify-between border-t border-line px-5 py-4">
-        <div>
-          <div className="eyebrow text-[9px]">Predicted band</div>
-          <div className="display nums mt-1 text-[2.6rem] leading-none t-ink">
-            <span key={band} className="stamp-in inline-block">
-              {band.toFixed(1)}
-            </span>
-          </div>
+        <div className="flex gap-5 sm:gap-6">
+          {tabs.map((t, i) => (
+            <div key={t.name}>
+              <div className="text-[9.5px] font-bold uppercase tracking-[0.14em] t-faint">{t.short}</div>
+              <div
+                className={`nums mt-0.5 text-[15px] font-bold transition-colors duration-300 ${
+                  i === active ? "t-green" : "t-ink"
+                }`}
+              >
+                {t.band}
+              </div>
+            </div>
+          ))}
         </div>
-        {step >= 2 ? (
-          <span className="fade-in nums mb-1 flex items-center gap-1 rounded-full bg-tint px-2.5 py-1 text-[11px] font-bold t-green">
-            <ArrowUpRight className="h-3 w-3" /> +0.5 this session
-          </span>
-        ) : (
-          <span className="nums mb-1 text-[11px] font-semibold t-faint">target 8.0</span>
-        )}
+        <div className="text-right">
+          <div className="eyebrow text-[9px]">Overall band</div>
+          <div className="display nums mt-0.5 text-[2.1rem] leading-none t-ink">7.5</div>
+        </div>
       </div>
     </div>
   );
@@ -367,6 +550,7 @@ export default function Get9Landing() {
   }, []);
 
   const engineRef = useReveal();
+  const libraryRef = useReveal();
   const reportRef = useReveal();
   const routeRef = useReveal();
   const proofRef = useReveal();
@@ -407,30 +591,24 @@ export default function Get9Landing() {
     },
   ];
 
-  const report = [
+  const library = [
     {
-      k: "Task response",
-      from: "6.5",
-      to: "7.0",
-      note: "Position held through both body paragraphs",
+      num: "100+",
+      t: "Full mock tests",
+      d: "Cambridge and partner volumes rebuilt question-by-question inside the CBT engine — every passage, recording and answer key, exactly as the exam sets them.",
+      meta: "Authentic exam material",
     },
     {
-      k: "Coherence & cohesion",
-      from: "6.5",
-      to: "7.5",
-      note: "Paragraph progression repaired in 4 edits",
+      num: "16",
+      t: "Question types",
+      d: "From True/False/Not Given to map labelling — every format the exam uses, sliced from real tests into adaptive drills that attack your weakest types first.",
+      meta: "Drilled daily · hardest first",
     },
     {
-      k: "Lexical resource",
-      from: "6.0",
-      to: "7.5",
-      note: "“far outweigh” → “substantially eclipse”",
-    },
-    {
-      k: "Grammatical range",
-      from: "6.5",
-      to: "7.0",
-      note: "Complex clauses up, slips down",
+      num: "60+",
+      t: "Listening episodes",
+      d: "BBC 6 Minute English and VOA episodes converted into IELTS-style listening drills with synced transcripts, so practice never runs dry between mocks.",
+      meta: "Fresh episodes weekly",
     },
   ];
 
@@ -453,6 +631,18 @@ export default function Get9Landing() {
       d: "Every graded answer becomes tomorrow's drill. Mistakes don't repeat — they retire.",
       meta: "Compounds daily",
     },
+  ];
+
+  // Universities — text wordmarks by design; drop a monochrome SVG into
+  // /public/universities and add `logo: "/universities/<file>.svg"` to swap one in.
+  const universities: { name: string; full: string; logo?: string }[] = [
+    { name: "Harvard", full: "Harvard University" },
+    { name: "Stanford", full: "Stanford University" },
+    { name: "Carnegie Mellon", full: "Carnegie Mellon University" },
+    { name: "Oxford", full: "University of Oxford" },
+    { name: "Cambridge", full: "University of Cambridge" },
+    { name: "Imperial College", full: "Imperial College London" },
+    { name: "Toronto", full: "University of Toronto" },
   ];
 
   const transforms = [
@@ -482,14 +672,35 @@ export default function Get9Landing() {
               className="h-14 w-14 -mr-3 object-contain max-md:h-11 max-md:w-11 max-md:-mr-2.5"
               priority
             />
-            <span className="text-[26px] font-black tracking-tight t-ink max-md:text-[22px]">Get9</span>
+            <span
+              className={`text-[26px] font-black tracking-tight max-md:text-[22px] ${
+                scrolled ? "t-ink" : "text-white [text-shadow:0_1px_14px_rgba(7,42,28,0.45)]"
+              }`}
+            >
+              Get9
+            </span>
           </Link>
 
-          <nav className="hidden items-center gap-8 text-[14px] font-medium t-soft md:flex">
-            <a href="#skills" className="transition-colors hover:text-[var(--ink)]">The engine</a>
-            <a href="#grading" className="transition-colors hover:text-[var(--ink)]">Live grading</a>
-            <a href="#method" className="transition-colors hover:text-[var(--ink)]">The method</a>
-            <a href="#results" className="transition-colors hover:text-[var(--ink)]">Results</a>
+          <nav
+            className={`hidden items-center gap-8 text-[14px] font-medium md:flex ${
+              scrolled ? "t-soft" : "text-white/85 [text-shadow:0_1px_12px_rgba(7,42,28,0.45)]"
+            }`}
+          >
+            {[
+              ["#skills", "The engine"],
+              ["#library", "The library"],
+              ["#grading", "Live marking"],
+              ["#method", "The method"],
+              ["#results", "Results"],
+            ].map(([href, label]) => (
+              <a
+                key={href}
+                href={href}
+                className={`transition-colors ${scrolled ? "hover:text-[var(--ink)]" : "hover:text-white"}`}
+              >
+                {label}
+              </a>
+            ))}
           </nav>
 
           <div className="flex items-center gap-2">
@@ -499,7 +710,12 @@ export default function Get9Landing() {
               </Link>
             ) : (
               <>
-                <button onClick={openSignIn} className="rounded-full px-4 py-2 text-[13px] font-semibold t-soft transition-colors hover:text-[var(--ink)] max-md:hidden">
+                <button
+                  onClick={openSignIn}
+                  className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-colors max-md:hidden ${
+                    scrolled ? "t-soft hover:text-[var(--ink)]" : "text-white/85 hover:text-white"
+                  }`}
+                >
                   Sign in
                 </button>
                 <button onClick={openSignUp} className="cta-primary h-9 px-4 text-[13px]">
@@ -512,94 +728,108 @@ export default function Get9Landing() {
       </header>
 
       <main>
-        {/* ── Hero — the examiner is already marking ──────────────────── */}
-        <section className="relative grain">
-          <div className="aurora left-1/2 top-[-8rem] h-[34rem] w-[min(74rem,96vw)] -translate-x-1/2" />
-          <div className="pointer-events-none absolute inset-0 dot-grid [mask-image:radial-gradient(ellipse_62%_52%_at_42%_24%,#000,transparent)]" />
+        {/* ── Hero — full-bleed park panorama, headline set in the sky ── */}
+        <section className="relative flex min-h-[100svh] flex-col overflow-hidden">
+          <Image
+            src="/hero.png"
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover object-bottom"
+          />
+          {/* readability veil over the sky */}
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-[46%] bg-gradient-to-b from-[rgba(6,46,101,0.3)] to-transparent"
+            aria-hidden
+          />
+          {/* mobile scrim — the text descends into the park on tall narrow screens */}
+          <div
+            className="pointer-events-none absolute inset-0 lg:hidden bg-[linear-gradient(180deg,rgba(6,46,101,0.32)_0%,rgba(6,46,101,0.1)_45%,rgba(8,44,24,0.42)_100%)]"
+            aria-hidden
+          />
 
-          <div className="container-wide relative pb-16 pt-28 sm:pt-32 lg:pb-20">
-            <div className="grid items-center gap-14 lg:grid-cols-[1.05fr_minmax(360px,430px)] lg:gap-20">
-              <div>
-                <div className="rise rise-1 chip px-3 py-1.5 text-[11px] font-semibold t-green">
-                  <Sparkles className="h-3 w-3" />
-                  The AI-native IELTS operating system
-                </div>
-                <h1 className="rise rise-2 display mt-6 text-[clamp(2.7rem,5vw,4.3rem)] t-ink">
-                  Walk in already knowing your{" "}
-                  <span className="accent-serif t-green">score.</span>
-                </h1>
-                <p className="rise rise-3 mt-6 max-w-lg text-[17px] leading-relaxed t-soft">
-                  Get9 rebuilds the real computer-based IELTS, grades every word you
-                  write and speak like an examiner, and turns the marks you lose into
-                  tomorrow&apos;s training route.
-                </p>
+          <div className="container-wide relative flex flex-1 flex-col items-center pb-14 pt-40 text-center sm:pt-48 lg:pt-56">
+            <h1 className="rise rise-1 display max-w-4xl text-[clamp(2.6rem,6vw,4.5rem)] text-white [text-shadow:0_2px_28px_rgba(7,42,28,0.35)]">
+              Your IELTS opens
+              <br className="max-sm:hidden" /> the{" "}
+              <span className="accent-serif relative inline-block whitespace-nowrap px-1">
+                world
+                <svg
+                  viewBox="0 0 240 100"
+                  fill="none"
+                  preserveAspectRatio="none"
+                  className="absolute -inset-x-2 -inset-y-0.5 h-[calc(100%+0.25rem)] w-[calc(100%+1rem)]"
+                  aria-hidden
+                >
+                  <path
+                    d="M168 9 C 216 15, 236 34, 231 55 C 224 82, 162 96, 106 92 C 50 88, 8 70, 9 44 C 10 19, 58 4, 122 6 C 148 7, 176 11, 199 20"
+                    pathLength={1}
+                    className="draw-circle"
+                    stroke="var(--green)"
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+              </span>
+              .
+            </h1>
 
-                <div className="rise rise-4 mt-8 flex flex-wrap items-center gap-3">
-                  <button onClick={goPrimary} className="cta-primary h-12 px-6 text-[15px]">
-                    {user ? "Resume your route" : "Start free"}
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
-                  <a href="#skills" className="cta-ghost h-12 px-5 text-[15px]">
-                    Explore the engine
-                    <ArrowRight className="h-3.5 w-3.5 t-green" />
-                  </a>
-                </div>
+            <p className="rise rise-2 mt-6 max-w-2xl rounded-2xl bg-[rgba(3,80,150,0.18)] px-6 py-2.5 text-[16.5px] leading-relaxed text-white backdrop-blur-sm md:rounded-full [text-shadow:0_1px_12px_rgba(3,60,120,0.5)]">
+              100+ real Cambridge mocks, adaptive drills and AI marking for all
+              four skills.
+            </p>
 
-                <div className="rise rise-5 mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] t-faint">
-                  {["No card required", "Real CBT exam engine", "Instant AI band feedback"].map((t) => (
-                    <span key={t} className="flex items-center gap-1.5">
-                      <Check className="h-3.5 w-3.5 t-green" />
-                      {t}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              {/* the slip — tilted like a document on a desk */}
-              <div className="rise rise-4 relative transition-transform duration-700 lg:rotate-[1.2deg] lg:hover:rotate-0">
-                <div className="breathe">
-                  <ExaminerSlip />
-                </div>
-
-                <div className="float-slow absolute -left-9 -bottom-7 hidden surface px-4 py-3 lg:block">
-                  <div className="text-[10px] t-faint">Speaking · fluency</div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="display nums text-[18px] t-green">92%</span>
-                    <ArrowUpRight className="h-3 w-3 t-green" />
-                  </div>
-                </div>
-                <div className="float-fast absolute -right-6 -top-6 hidden surface px-4 py-3 lg:block">
-                  <div className="text-[10px] t-faint">Reading this week</div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="nums text-[12px] t-faint">7.0</span>
-                    <ArrowRight className="h-3 w-3 t-green" />
-                    <span className="display nums text-[18px] t-green">8.0</span>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
 
-          {/* folio stat strip */}
-          <div className="border-y border-line bg-white/50">
-            <div className="container-wide grid grid-cols-2 md:grid-cols-4">
-              {[
-                { e: 94, suffix: "%", l: "hit their target band" },
-                { e: 12400, suffix: "+", l: "active candidates" },
-                { e: 1.4, decimals: 1, prefix: "+", l: "avg. band-score gain" },
-                { e: 14, suffix: " days", l: "median route to +0.5" },
-              ].map((s, i) => (
-                <div
-                  key={i}
-                  className={`py-7 max-md:px-2 md:px-8 ${i > 0 ? "md:border-l md:border-line" : ""} ${i % 2 === 1 ? "max-md:border-l max-md:border-line max-md:pl-6" : ""} md:first:pl-0`}
+          {/* alumni wordmark row — set into the lawn, typographic by design */}
+          <div className="rise rise-4 container-wide relative pb-10 [text-shadow:0_1px_3px_rgba(8,44,24,0.55),0_1px_12px_rgba(8,44,24,0.45)]">
+            <div className="flex flex-wrap items-center justify-center gap-x-9 gap-y-3.5">
+              {universities.map((u) => (
+                <span
+                  key={u.name}
+                  title={u.full}
+                  className="flex shrink-0 items-center gap-2 text-white/90 transition-colors duration-300 hover:text-white"
                 >
-                  <div className="display text-[clamp(1.5rem,2.6vw,2.1rem)] t-ink">
-                    <Counter end={s.e} decimals={s.decimals} prefix={s.prefix} suffix={s.suffix} />
-                  </div>
-                  <div className="mt-1 text-[12px] t-faint">{s.l}</div>
-                </div>
+                  {u.logo ? (
+                    <Image
+                      src={u.logo}
+                      alt={u.full}
+                      width={110}
+                      height={26}
+                      className="h-6 w-auto opacity-80 brightness-0 invert"
+                    />
+                  ) : (
+                    <span className="reading-serif text-[15.5px] font-bold tracking-[0.01em]">
+                      {u.name}
+                    </span>
+                  )}
+                </span>
               ))}
             </div>
+          </div>
+        </section>
+
+        {/* ── Folio stat strip ────────────────────────────────────────── */}
+        <section className="border-b border-line bg-white/50">
+          <div className="container-wide grid grid-cols-2 md:grid-cols-4">
+            {[
+              { e: 100, suffix: "+", l: "full mock tests, rebuilt to the pixel" },
+              { e: 16, l: "question types, every one drilled" },
+              { e: 1.4, decimals: 1, prefix: "+", l: "avg. band-score gain" },
+              { e: 94, suffix: "%", l: "hit their target band" },
+            ].map((s, i) => (
+              <div
+                key={i}
+                className={`py-7 max-md:px-2 md:px-8 ${i > 0 ? "md:border-l md:border-line" : ""} ${i % 2 === 1 ? "max-md:border-l max-md:border-line max-md:pl-6" : ""} md:first:pl-0`}
+              >
+                <div className="display text-[clamp(1.5rem,2.6vw,2.1rem)] t-ink">
+                  <Counter end={s.e} decimals={s.decimals} prefix={s.prefix} suffix={s.suffix} />
+                </div>
+                <div className="mt-1 text-[12px] t-faint">{s.l}</div>
+              </div>
+            ))}
           </div>
         </section>
 
@@ -676,7 +906,42 @@ export default function Get9Landing() {
           </div>
         </section>
 
-        {/* ── The dark act — the examiner's report ────────────────────── */}
+        {/* ── The library — more paper than the exam hall ─────────────── */}
+        <section id="library" className="scroll-mt-16 border-t border-line bg-paper-2 py-24 sm:py-32">
+          <div ref={libraryRef} className="reveal container-wide">
+            <div className="max-w-2xl">
+              <div className="eyebrow">The library</div>
+              <h2 className="display mt-3 text-[clamp(1.9rem,4vw,3rem)] t-ink">
+                More practice than the <span className="accent-serif t-green">exam hall.</span>
+              </h2>
+              <p className="mt-4 max-w-lg text-[15px] leading-relaxed t-soft">
+                Every test is authentic exam material — not AI-invented passages.
+                Extracted, checked and rebuilt question-by-question, so nothing on
+                exam day feels new.
+              </p>
+            </div>
+
+            <div className="mt-14 grid gap-12 md:grid-cols-3 md:gap-0">
+              {library.map((c, i) => (
+                <div
+                  key={c.t}
+                  className={`reveal reveal-delay-${i} md:px-10 md:first:pl-0 md:last:pr-0 ${
+                    i > 0 ? "md:border-l md:border-line" : ""
+                  }`}
+                >
+                  <div className="display nums num-ghost text-[3.6rem] leading-none">{c.num}</div>
+                  <h3 className="display mt-5 text-[1.4rem] t-ink">{c.t}</h3>
+                  <p className="mt-2.5 text-[14.5px] leading-relaxed t-soft">{c.d}</p>
+                  <div className="mt-5 text-[11px] font-bold uppercase tracking-[0.14em] t-green">
+                    {c.meta}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ── The dark act — a full mock, marked in one sitting ───────── */}
         <section id="grading" className="bg-stage relative scroll-mt-16 overflow-hidden py-24 sm:py-32">
           <div className="aurora right-[-10rem] top-[-6rem] h-[28rem] w-[36rem] opacity-30" />
           <div className="aurora bottom-[-10rem] left-[-12rem] h-[24rem] w-[30rem] opacity-20" />
@@ -686,20 +951,20 @@ export default function Get9Landing() {
             className="reveal container-wide relative grid items-center gap-14 lg:grid-cols-[0.95fr_1.05fr] lg:gap-20"
           >
             <div className="max-w-md">
-              <div className="eyebrow t-green-lit">Live AI grading</div>
+              <div className="eyebrow t-green-lit">Live AI marking</div>
               <h2 className="display mt-3 text-[clamp(1.9rem,4vw,3rem)] t-paper">
-                Feedback in days? Try{" "}
-                <span className="accent-serif t-green-lit">keystrokes.</span>
+                A full mock, marked before you{" "}
+                <span className="accent-serif t-green-lit">stand up.</span>
               </h2>
               <p className="mt-4 text-[15px] leading-relaxed t-paper-soft">
-                Every sentence you write and every answer you speak is marked against the
-                four official band descriptors the moment it leaves your hands. Get9 flags
-                the exact words costing you marks, shows the upgrade, and moves your
-                predicted band in real time.
+                Real centres make you wait 13 days for a result. Get9 scores Listening
+                and Reading against the key the second you submit, and puts Writing and
+                Speaking in front of an AI examiner trained on the official band
+                descriptors — so every mock ends with a full four-skill report.
               </p>
 
               <div className="mt-6 flex flex-wrap gap-2">
-                {["Task response", "Coherence", "Lexical resource", "Grammar"].map((c) => (
+                {["Listening · instant", "Reading · instant", "Writing · AI examiner", "Speaking · AI examiner"].map((c) => (
                   <span
                     key={c}
                     className="rounded-full border border-paper-line px-3 py-1 text-[11px] font-semibold t-paper-faint"
@@ -711,9 +976,9 @@ export default function Get9Landing() {
 
               <ul className="mt-7 space-y-3">
                 {[
-                  "Inline corrections mapped to band descriptors",
-                  "Live coherence, lexical, grammar & task scores",
-                  "A predicted band that updates with every edit",
+                  "Listening & Reading scored against the key on submit",
+                  "Writing & Speaking marked on all four band descriptors",
+                  "Every lost mark becomes a drill in tomorrow's route",
                 ].map((f) => (
                   <li key={f} className="flex items-start gap-3 text-[14.5px] t-paper-soft">
                     <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[rgba(46,204,113,0.16)]">
@@ -724,47 +989,29 @@ export default function Get9Landing() {
                 ))}
               </ul>
               <button onClick={goPrimary} className="cta-primary mt-8 h-11 px-5 text-[14px]">
-                Try the writing workspace <ArrowRight className="h-4 w-4" />
+                Take a marked mock test <ArrowRight className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="reveal reveal-delay-1 lg:-rotate-1">
-              <div className="surface overflow-hidden">
-                <div className="flex items-center justify-between border-b border-line px-6 py-4">
-                  <div>
-                    <div className="eyebrow text-[9px]">Examiner&apos;s report</div>
-                    <div className="mt-0.5 text-[13.5px] font-bold t-ink">Writing · Task 2</div>
-                  </div>
-                  <div className="nums text-[11px] font-semibold t-faint">Session 042 · 38 min</div>
+            {/* the deck — the live examiner, tilted like a document on a desk */}
+            <div className="reveal reveal-delay-1 relative transition-transform duration-700 lg:-rotate-1 lg:hover:rotate-0">
+              <div className="breathe">
+                <SkillDeck />
+              </div>
+
+              <div className="float-slow absolute -left-9 -bottom-7 hidden surface px-4 py-3 lg:block">
+                <div className="text-[10px] t-faint">Mock tests completed</div>
+                <div className="flex items-center gap-1.5">
+                  <span className="display nums text-[18px] t-green">12</span>
+                  <ArrowUpRight className="h-3 w-3 t-green" />
                 </div>
-
-                {report.map((r) => (
-                  <div
-                    key={r.k}
-                    className="flex items-center justify-between gap-4 border-b border-line px-6 py-4"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-[13px] font-bold t-ink">{r.k}</div>
-                      <div className="mt-0.5 truncate text-[12px] t-faint">{r.note}</div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <span className="nums text-[12px] t-faint">{r.from}</span>
-                      <ArrowRight className="h-3 w-3 t-green" />
-                      <span className="display nums text-[17px] t-green">{r.to}</span>
-                    </div>
-                  </div>
-                ))}
-
-                <div className="flex items-center justify-between bg-paper px-6 py-5">
-                  <div>
-                    <div className="eyebrow text-[9px]">Overall band</div>
-                    <div className="mt-1 flex items-center gap-1.5 text-[12px] font-semibold t-green">
-                      <ArrowUpRight className="h-3.5 w-3.5" /> +1.0 since first diagnostic
-                    </div>
-                  </div>
-                  <div className="display nums text-[2.8rem] leading-none t-ink">
-                    <span className="stamp-late inline-block">7.5</span>
-                  </div>
+              </div>
+              <div className="float-fast absolute -right-6 -top-6 hidden surface px-4 py-3 lg:block">
+                <div className="text-[10px] t-faint">Overall this month</div>
+                <div className="flex items-center gap-1.5">
+                  <span className="nums text-[12px] t-faint">6.5</span>
+                  <ArrowRight className="h-3 w-3 t-green" />
+                  <span className="display nums text-[18px] t-green">7.5</span>
                 </div>
               </div>
             </div>
@@ -772,7 +1019,7 @@ export default function Get9Landing() {
         </section>
 
         {/* ── The method — three ruled columns ────────────────────────── */}
-        <section id="method" className="scroll-mt-16 border-b border-line bg-paper-2 py-24 sm:py-32">
+        <section id="method" className="scroll-mt-16 border-b border-line py-24 sm:py-32">
           <div ref={routeRef} className="reveal container-wide">
             <div className="max-w-2xl">
               <div className="eyebrow">The method</div>
@@ -927,7 +1174,7 @@ export default function Get9Landing() {
               </button>
             </div>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[12.5px] t-faint">
-              {["No card required", "Real CBT exam engine", "Instant AI band feedback"].map((t) => (
+              {["No card required", "Real Cambridge tests", "Instant AI band feedback"].map((t) => (
                 <span key={t} className="flex items-center gap-1.5">
                   <Check className="h-3.5 w-3.5 t-green" />
                   {t}

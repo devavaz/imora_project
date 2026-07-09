@@ -28,7 +28,7 @@ export default function NotFound() {
           </p>
           <h1 className="text-2xl font-bold text-foreground">Page not found</h1>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            This page doesn't exist or has moved. Pick up where you left off.
+            This page doesn&apos;t exist or has moved. Pick up where you left off.
           </p>
         </div>
 

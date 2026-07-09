@@ -50,10 +50,7 @@ export default function SkillCoursesPage() {
       <main className="mx-auto w-full max-w-5xl space-y-6 p-6 pb-24 md:p-8 max-md:p-4 max-md:pb-28">
         {/* Header */}
         <div>
-          <div className="mb-1 flex items-center gap-2 text-brand-primary">
-            <GraduationCap size={15} weight="duotone" />
-            <span className="text-xsmall font-semibold uppercase tracking-widest text-brand-primary/90">Courses</span>
-          </div>
+
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             {allMode ? "All Courses" : section?.title ?? "Courses"}
           </h1>

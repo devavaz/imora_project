@@ -203,10 +203,7 @@ export default function AskAiPage() {
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between pb-4 border-b border-border/50 max-[900px]:px-5">
           <div>
-            <div className="mb-1 flex items-center gap-2 text-primary">
-              <Sparkle size={15} weight="fill" className="text-primary" />
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-primary/90">Coaching</span>
-            </div>
+
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">Ask Get9 AI</h1>
             <p className="mt-0.5 text-xs text-muted-foreground">Chat with an expert IELTS tutor trained on writing, speaking, and test structures.</p>
           </div>

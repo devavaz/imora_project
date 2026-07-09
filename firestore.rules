@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// ── Get9 SAT Prep — Firestore security rules ──
+// ── Get9 IELTS platform — Firestore security rules ──
 //
 // Public reference data (questions, passages, decks, tests, stats):
 //   - Read: anyone

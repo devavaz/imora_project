@@ -41,6 +41,27 @@ const nextConfig: NextConfig = {
   // Browser source maps in prod ship megabytes of map files. We don't need them.
   productionBrowserSourceMaps: false,
 
+  // Baseline security headers on every response. CSP is intentionally not set
+  // here — adding one needs an inventory of inline scripts/styles first, or it
+  // silently breaks the app. SAMEORIGIN (not DENY) because the Firebase auth
+  // helper proxied at /__/auth/* is embedded as a same-origin iframe during
+  // Google sign-in.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // Only meaningful over HTTPS in production; harmless in dev.
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), geolocation=(), payment=()" },
+        ],
+      },
+    ];
+  },
+
   // Courses opens on the "All" view by default.
   async redirects() {
     return [{ source: "/courses", destination: "/courses/all", permanent: false }];

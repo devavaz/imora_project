@@ -54,6 +54,7 @@ interface DrillRunnerProps {
   drills: Drill[];
   type: QuestionType;
   label: string;
+  backHref?: string;
 }
 
 const DIFFICULTY_TONE: Record<DrillDifficulty, string> = {
@@ -91,7 +92,7 @@ function isAnswered(v: AnswerValue | undefined): boolean {
  * nullable (plus an indexed `source` text column) would unblock attempt
  * tracking for tier-1 slices without waiting on tier 3.
  */
-export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
+export function DrillRunner({ drills, type, label, backHref: backHrefProp }: DrillRunnerProps) {
   const router = useRouter();
   const [currentIndex, setCurrentIndex] = useState(0);
   // Answers scoped per drill index → question number, so switching drills never
@@ -121,15 +122,16 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
   }, [currentIndex, drills]);
 
   const current = drills[currentIndex];
-  const backHref = current?.skill === "listening" ? "/drills/listening" : "/drills/reading";
+  const backHref =
+    backHrefProp ??
+    (current?.skill === "listening" ? "/drills/listening" : "/drills/reading");
 
   const isSubmitted = submitted.has(currentIndex);
   const isLast = currentIndex === drills.length - 1;
   const done = submitted.size === drills.length;
 
+  // Open the results modal once every drill is submitted.
   useEffect(() => {
-    // Open the results modal once every drill is submitted.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (done) setShowCompletionModal(true);
   }, [done]);
 
@@ -350,7 +352,7 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
               className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors"
             >
               <ArrowLeft className="h-3 w-3" />
-              Exit
+              All drills
             </Link>
           <div className="flex items-center gap-2 flex-wrap">
             <Badge variant="brandSurface" className="text-xsmall">
@@ -583,7 +585,7 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
                 {label}
               </h2>
               <p className="text-xs text-muted-foreground">
-                {drills.length}-drill set finished. Review your accuracy below.
+                {drills.length === 1 ? "Drill complete." : `${drills.length}-drill set finished.`} Review your accuracy below.
               </p>
             </div>
 
@@ -657,7 +659,7 @@ export function DrillRunner({ drills, type, label }: DrillRunnerProps) {
               </Button>
               <Link href={backHref}>
                 <Button variant="outline" className="text-xs font-semibold px-4 py-2">
-                  Back to drills
+                  All drills
                 </Button>
               </Link>
               <Button

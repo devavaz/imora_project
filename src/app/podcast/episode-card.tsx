@@ -4,7 +4,26 @@ import Link from "next/link";
 import { Clock, CheckCircle } from "@phosphor-icons/react";
 
 import { useCompletedEpisodes } from "@/lib/completed-episodes";
-import type { ListenEpisode } from "@/data/bbc/queries";
+import type { ListenEpisode, ShowKey } from "@/data/bbc/queries";
+import { Pagination } from "@/components/ui/pagination";
+
+export function PodcastPagination({
+  page,
+  totalPages,
+  activeShow,
+}: {
+  page: number;
+  totalPages: number;
+  activeShow: ShowKey;
+}) {
+  function pageHref(p: number) {
+    const sp = new URLSearchParams();
+    sp.set("show", activeShow);
+    if (p > 1) sp.set("page", String(p));
+    return `/podcast?${sp.toString()}`;
+  }
+  return <Pagination page={page} totalPages={totalPages} getHref={pageHref} />;
+}
 
 function mmss(s: number) {
   const m = Math.floor(s / 60);

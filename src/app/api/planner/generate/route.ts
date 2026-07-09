@@ -1,22 +1,11 @@
 import { NextResponse } from "next/server";
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
-import { cookies } from "next/headers";
+import { adminDb } from "@/lib/firebase/admin";
+import { getUser } from "@/lib/auth-server";
 import { generatePlan, type PlanConfig, type Skill } from "@/lib/planner/plan";
 
 export const dynamic = "force-dynamic";
 
 const SKILLS: Skill[] = ["listening", "reading", "writing", "speaking"];
-
-async function getUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("__session")?.value;
-  if (!sessionCookie) return null;
-  try {
-    return await adminAuth.verifySessionCookie(sessionCookie, true);
-  } catch {
-    return null;
-  }
-}
 
 /** Lowest-accuracy skills from the user's practice history (for weighting). */
 async function weakSkillsFor(uid: string): Promise<Skill[]> {

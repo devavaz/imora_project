@@ -230,7 +230,17 @@ export default function HomePage() {
     queryFn: async () => {
       const res = await fetch("/api/home");
       if (!res.ok) return null;
-      return (await res.json()) as HomeQueryData;
+      const data = (await res.json()) as HomeQueryData;
+      // /api/home already returns the profile + today's activity, which is
+      // exactly the ["profile"] payload shape — seed that cache so navigating
+      // home → profile costs zero extra fetches.
+      if (data?.profile) {
+        queryClient.setQueryData(["profile"], {
+          ...data.profile,
+          dailyActivity: data.dailyActivity ?? { problemsSolved: 0, lessonsCompleted: 0 },
+        });
+      }
+      return data;
     },
     enabled: !!user && !sessionSyncing,
     staleTime: 2 * 60 * 1000,
@@ -1076,6 +1086,32 @@ export default function HomePage() {
                 </Card>
               </Link>
             )}
+            {/* Leaderboard — coming soon */}
+            <Card>
+              <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
+                <div className="flex items-center gap-2.5 max-md:gap-2">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-md bg-amber-500/10 max-md:h-5 max-md:w-5">
+                    <Trophy size={13} weight="duotone" className="text-amber-500" />
+                  </div>
+                  <span className="text-sm font-bold text-foreground max-md:text-xs">Leaderboard</span>
+                </div>
+                <span className="rounded-full bg-amber-500/10 px-3 py-0.5 text-[10px] font-bold text-amber-600 uppercase tracking-wide">
+                  Soon
+                </span>
+              </div>
+
+              <div className="flex flex-col items-center gap-3 px-6 py-10 text-center max-md:px-3.5 max-md:py-8">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/10">
+                  <Trophy size={24} weight="duotone" className="text-amber-500" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-foreground">Coming Soon</p>
+                  <p className="text-xs text-muted leading-relaxed max-w-[180px]">
+                    Compete with other learners and climb the weekly rankings.
+                  </p>
+                </div>
+              </div>
+            </Card>
           </div>
         </div>
       </main>

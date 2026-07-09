@@ -1,21 +1,11 @@
 import { NextResponse } from "next/server";
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
-import { cookies } from "next/headers";
+import { adminDb } from "@/lib/firebase/admin";
+import { getUser } from "@/lib/auth-server";
+import { resolveProfile } from "@/lib/profile-server";
 import { getCourse } from "@/lib/courses";
 import { getCachedLeaderboard, getUserRankFromCache } from "@/lib/leaderboard-cache";
 
 export const dynamic = "force-dynamic";
-
-async function getUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("__session")?.value;
-  if (!sessionCookie) return null;
-  try {
-    return await adminAuth.verifySessionCookie(sessionCookie, true);
-  } catch {
-    return null;
-  }
-}
 
 export async function GET() {
   const user = await getUser();
@@ -32,22 +22,10 @@ export async function GET() {
     ]);
 
     // ── Profile ───────────────────────────────────────────────────────────────
-    let profileData = profileDoc.exists ? profileDoc.data()! : null;
-    if (!profileData) {
-      const freshUser = await adminAuth.getUser(uid);
-      const now = new Date().toISOString();
-      profileData = {
-        displayName: freshUser.displayName || user.name || "Student",
-        email: user.email || "",
-        xp: 0, coins: 0, streak: 0, longest_streak: 0, level: 1,
-        joined_date: now, lastLoginDate: now, completedLessons: 0,
-        claimedRewards: [], bookmarks: [], todos: [], notes: "", satTestDate: "",
-      };
-      await profileRef.set(profileData);
-    }
+    const profileData = await resolveProfile(user, profileDoc);
 
     // Bookmarks live in the profile doc — no extra read needed
-    const bookmarks: any[] = profileData.bookmarks || [];
+    const bookmarks: unknown[] = profileData.bookmarks || [];
 
     // ── Courses ───────────────────────────────────────────────────────────────
     const courses = coursesSnapshot.docs.map(doc => {

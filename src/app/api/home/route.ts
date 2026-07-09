@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
-import { cookies } from "next/headers";
+import { adminDb } from "@/lib/firebase/admin";
+import { getUser } from "@/lib/auth-server";
+import { resolveProfile } from "@/lib/profile-server";
 import { getCourse, getLesson, getAdjacentLessons } from "@/lib/courses";
 import { buildDailyChallenges, sessionFulfils, type SessionLike } from "@/lib/challenges";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
@@ -17,17 +18,6 @@ import {
 } from "@/lib/aggregates";
 
 export const dynamic = "force-dynamic";
-
-async function getUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("__session")?.value;
-  if (!sessionCookie) return null;
-  try {
-    return await adminAuth.verifySessionCookie(sessionCookie, true);
-  } catch {
-    return null;
-  }
-}
 
 
 // ─── GET /api/home ────────────────────────────────────────────────────────────
@@ -82,28 +72,8 @@ export async function GET() {
         .catch((e) => console.error("recent-sessions backfill failed:", e));
     }
 
-    // ── Profile ───────────────────────────────────────────────────────────────
-    let profileData = profileDoc.exists ? profileDoc.data()! : null;
-    if (!profileData) {
-      // Fetch the latest Auth user record to get the displayName
-      // (session cookie may not have it yet if profile was just created)
-      const freshUser = await adminAuth.getUser(uid);
-      const now = new Date().toISOString();
-      profileData = {
-        displayName: freshUser.displayName || user.name || "Student",
-        email: user.email || "",
-        xp: 0, coins: 0, streak: 0, longest_streak: 0, level: 1,
-        joined_date: now, lastLoginDate: now, completedLessons: 0, claimedRewards: [],
-      };
-      await profileRef.set(profileData);
-    } else if (profileData.displayName === "Student") {
-      // Fix profiles that were created before displayName was available
-      const freshUser = await adminAuth.getUser(uid);
-      if (freshUser.displayName) {
-        profileData.displayName = freshUser.displayName;
-        await profileRef.update({ displayName: freshUser.displayName });
-      }
-    }
+    // ── Profile (provision on first touch, repair placeholder names) ──────────
+    const profileData = await resolveProfile(user, profileDoc);
 
     // ── Daily activity ────────────────────────────────────────────────────────
     const activityData = activityDoc.exists ? activityDoc.data()! : {};

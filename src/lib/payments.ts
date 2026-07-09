@@ -2,8 +2,9 @@ import { createHash } from "crypto";
 import { adminDb } from "@/lib/firebase/admin";
 
 export const PLANS = {
-  monthly:  { amount: 99000,  durationDays: 30,  label: "Monthly Pro" },
-  biannual: { amount: 500000, durationDays: 180, label: "6-Month Pro" },
+  monthly:   { amount: 59000,  durationDays: 30,  label: "Monthly" },
+  fivemonth: { amount: 200000, durationDays: 150, label: "5-Month" },
+  yearly:    { amount: 400000, durationDays: 365, label: "1-Year" },
 } as const;
 
 export type PlanId = keyof typeof PLANS;

@@ -27,12 +27,7 @@ export function VocabularyClient() {
     <div className="flex-1 p-6 md:p-8 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full">
       {/* ─── HEADER ─── */}
       <div>
-        <div className="flex items-center gap-2 text-brand-primary mb-1">
-          <Sparkles className="h-4 w-4" />
-          <span className="text-xsmall uppercase tracking-widest font-semibold text-brand-primary/90">
-            Lexical Resource
-          </span>
-        </div>
+
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Vocabulary
         </h1>

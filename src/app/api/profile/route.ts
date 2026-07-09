@@ -1,19 +1,8 @@
 import { NextResponse } from "next/server";
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
-import { cookies } from "next/headers";
+import { adminDb } from "@/lib/firebase/admin";
+import { getUser } from "@/lib/auth-server";
+import { resolveProfile } from "@/lib/profile-server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
-
-async function getUser() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("__session")?.value;
-  if (!sessionCookie) return null;
-  try {
-    const decodedClaims = await adminAuth.verifySessionCookie(sessionCookie, true);
-    return decodedClaims;
-  } catch {
-    return null;
-  }
-}
 
 export async function GET(req: Request) {
   const user = await getUser();
@@ -41,28 +30,8 @@ export async function GET(req: Request) {
       lessonsCompleted: activityData?.lessonsCompleted || 0,
     };
 
-    if (profileDoc.exists) {
-      return NextResponse.json({ ...profileDoc.data(), dailyActivity });
-    } else {
-      // Auto-provision a new profile document with default values
-      const now = new Date().toISOString();
-      const defaultProfile = {
-        displayName: user.name || "Student",
-        email: user.email || "",
-        xp: 0,
-        coins: 0,
-        streak: 0,
-        longest_streak: 0,
-        level: 1,
-        joined_date: now,
-        lastLoginDate: now,
-        completedLessons: 0,
-        claimedRewards: [],
-      };
-
-      await adminDb.collection("profiles").doc(user.uid).set(defaultProfile);
-      return NextResponse.json({ ...defaultProfile, dailyActivity });
-    }
+    const profileData = await resolveProfile(user, profileDoc);
+    return NextResponse.json({ ...profileData, dailyActivity });
   } catch (error) {
     return NextResponse.json({ error: (error as Error).message }, { status: 500 });
   }

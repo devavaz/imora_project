@@ -19,6 +19,7 @@ import {
   type TestRow,
 } from "@/data/cambridge/queries";
 import { TestsClient, type TestItem } from "./tests-client";
+import type { QuestionGroup, QuestionItem } from "@/data/cambridge/types";
 
 // The Cambridge catalog is static content (no per-user data). ISR-cache the
 // rendered hub for an hour so the heavy `cambridge_tests` read runs ~once/hour
@@ -31,26 +32,45 @@ function truncate(text: string | null | undefined, max: number) {
   return text.slice(0, max).trimEnd() + "…";
 }
 
+// Sorted question numbers across all groups. Some older JSON files carry `id`
+// instead of `number` on question items, so accept either.
+function questionNumbers(groups: QuestionGroup[]): number[] {
+  return groups
+    .flatMap((g) => g.items.map((i: QuestionItem & { id?: number }) => i.id ?? i.number))
+    .filter((x): x is number => typeof x === "number")
+    .sort((a, b) => a - b);
+}
+
 function bookCategory(bookId: string): TestItem["category"] {
-  if (bookId === "ieltsmaterial-reading") return "Real-Exam";
+  if (bookId === "101") return "101";
+  if (bookId.startsWith("real-ielts-")) return "Real-Exam";
   if (bookId.startsWith("zim-")) return "ZIM";
+  if (bookId.startsWith("gold-")) return "Gold";
   return "Cambridge";
 }
 
-function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
+function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number): TestItem[] {
   const data = test.data;
-  const baseTitle = `${book.title} · Test ${test.test_number}`;
+  const baseTitle = `${book.title} · Test ${displayNumber ?? test.test_number}`;
   const items: TestItem[] = [];
   const cat = bookCategory(book.id);
 
+  // Reading/listening/writing exams are statically generated path routes
+  // (instant, prefetchable). Speaking still reads its params client-side.
   const hrefFull = (skill: string) =>
-    `/tests/${skill}?book=${book.id}&test=${test.test_number}`;
+    skill === "speaking"
+      ? `/tests/${skill}?book=${book.id}&test=${test.test_number}`
+      : `/tests/${skill}/${book.id}/${test.test_number}`;
   const hrefPart = (skill: string, part: number) =>
-    `/tests/${skill}?book=${book.id}&test=${test.test_number}&part=${part}`;
+    skill === "speaking"
+      ? `/tests/${skill}?book=${book.id}&test=${test.test_number}&part=${part}`
+      : `/tests/${skill}/${book.id}/${test.test_number}?part=${part}`;
   const idFor = (skill: string, suffix: string) =>
     `${book.id}-${test.test_number}-${skill}-${suffix}`;
 
   // ─── Reading ─────────────────────────────────────────────────────────
+  const hasReading = (data.reading ?? []).length > 0;
+  if (hasReading) {
   const readingTitles = (data.reading ?? []).map((p) => `"${p.title}"`).join(", ");
   items.push({
     id: idFor("reading", "full"),
@@ -72,7 +92,7 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
   (data.reading ?? []).forEach((passage, idx) => {
     const n = idx + 1;
     const qr = passage.questionRange ?? (() => {
-      const ids = passage.groups.flatMap((g: any) => g.items.map((i: any) => i.id ?? i.number)).filter((x: any) => typeof x === 'number').sort((a: number, b: number) => a - b);
+      const ids = questionNumbers(passage.groups);
       return ids.length ? [ids[0], ids[ids.length - 1]] : [1, 13];
     })();
     const [from, to] = qr;
@@ -92,9 +112,10 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
       href: hrefPart("reading", n),
     });
   });
+  } // end hasReading
 
   // ─── Listening ─────────────────────────────────────────────── (skip stubs)
-  const hasListening = (data.listening ?? []).some((s: any) => s.audioUrl);
+  const hasListening = (data.listening ?? []).some((s) => s.audioUrl);
   if (!hasListening) return items;
 
   const listeningContext = data.listening[0]?.context ?? "";
@@ -118,7 +139,7 @@ function buildTestItems(book: BookSummary, test: TestRow): TestItem[] {
   (data.listening ?? []).forEach((section, idx) => {
     const n = idx + 1;
     const lqr = section.questionRange ?? (() => {
-      const ids = section.groups.flatMap((g: any) => g.items.map((i: any) => i.id ?? i.number)).filter((x: any) => typeof x === 'number').sort((a: number, b: number) => a - b);
+      const ids = questionNumbers(section.groups);
       return ids.length ? [ids[0], ids[ids.length - 1]] : [(n - 1) * 10 + 1, n * 10];
     })();
     const [from, to] = lqr;
@@ -224,14 +245,17 @@ export default async function TestsPage() {
   const items: TestItem[] = [];
   const bookNum = (id: string) => parseInt(id.replace("cambridge-", ""), 10) || 0;
   const sorted = [...tests].sort((a, b) =>
-    bookNum(b.book_id) !== bookNum(a.book_id)
-      ? bookNum(b.book_id) - bookNum(a.book_id)
-      : b.test_number - a.test_number,
+    bookNum(a.book_id) !== bookNum(b.book_id)
+      ? bookNum(a.book_id) - bookNum(b.book_id)
+      : a.test_number - b.test_number,
   );
+  const bookCounter = new Map<string, number>();
   for (const row of sorted) {
     const book = booksById.get(row.book_id);
     if (!book) continue;
-    items.push(...buildTestItems(book, row));
+    const seq = (bookCounter.get(row.book_id) ?? 0) + 1;
+    bookCounter.set(row.book_id, seq);
+    items.push(...buildTestItems(book, row, seq));
   }
 
   return (

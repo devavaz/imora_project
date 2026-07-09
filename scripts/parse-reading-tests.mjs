@@ -590,7 +590,6 @@ function parseAnswerKeys(text) {
     // We split blockText into sections to handle columnar vs horizontal layouts differently
     const sections = ("\n" + blockText).split(/\n\s*Section (\d+)\s*\n/i).slice(1);
     for (let s = 0; s < sections.length; s += 2) {
-      const secNum = parseInt(sections[s]);
       const secText = sections[s + 1] || "";
       const lines = secText.split("\n").filter(Boolean);
       

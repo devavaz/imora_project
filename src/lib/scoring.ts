@@ -1,0 +1,97 @@
+// Deterministic answer scoring for Reading/Listening exams and drills.
+// Pure functions — no React, no I/O — so the marking rules are unit-testable.
+
+import type { QuestionGroup } from "@/data/cambridge/types";
+
+export type AnswerValue = string | string[];
+
+/** Case/whitespace-insensitive comparison form of a typed answer. */
+export function normalize(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/**
+ * Score an entire question group, returning the number of marks earned.
+ *
+ * For `multiple_choice_multi` groups, this avoids the "user picks fewer letters
+ * than required" ambiguity: the user's selection is stored as an array mirrored
+ * across every qNum in the range, and Cambridge awards 1 mark per correct
+ * letter chosen (no full-set requirement). We compute the intersection between
+ * the user's set and the correct set.
+ *
+ * For all other group types, we fall back to per-question grading via
+ * `isAnswerCorrect`.
+ */
+export function scoreGroup(
+  group: QuestionGroup,
+  userAnswers: Record<number, AnswerValue>,
+  correctAnswers: Record<number, AnswerValue>,
+): number {
+  const [start, end] = group.range;
+  const expectedCount = end - start + 1;
+
+  if (group.type === "multiple_choice_multi") {
+    const userRaw = userAnswers[start];
+    const correctRaw = correctAnswers[start];
+    const userArr = Array.isArray(userRaw)
+      ? userRaw
+      : typeof userRaw === "string" && userRaw.length > 0
+        ? [userRaw]
+        : [];
+    const correctArr = Array.isArray(correctRaw)
+      ? correctRaw
+      : typeof correctRaw === "string" && correctRaw.length > 0
+        ? [correctRaw]
+        : [];
+    const correctSet = new Set(correctArr.map(normalize));
+    let hits = 0;
+    const seen = new Set<string>();
+    for (const u of userArr) {
+      const n = normalize(u);
+      if (seen.has(n)) continue;
+      seen.add(n);
+      if (correctSet.has(n)) hits += 1;
+    }
+    return Math.min(hits, expectedCount);
+  }
+
+  let total = 0;
+  for (let qNum = start; qNum <= end; qNum += 1) {
+    if (isAnswerCorrect(userAnswers[qNum], correctAnswers[qNum])) total += 1;
+  }
+  return total;
+}
+
+export function isAnswerCorrect(
+  userAnswer: AnswerValue | undefined,
+  correct: AnswerValue | undefined,
+): boolean {
+  if (correct === undefined || userAnswer === undefined) return false;
+  if (Array.isArray(correct)) {
+    // If user answer is array → multi-choice: compare as set, case-insensitive
+    if (Array.isArray(userAnswer)) {
+      if (userAnswer.length !== correct.length) {
+        // multi-answer alternates may have differing length, fall through to single check
+        const userSet = new Set(userAnswer.map(normalize));
+        const correctSet = new Set(correct.map(normalize));
+        if (userSet.size !== correctSet.size) {
+          // try alt-answer mode: any user answer matching any correct alt
+          return userAnswer.some((u) => correct.some((c) => normalize(u) === normalize(c)));
+        }
+        for (const v of userSet) if (!correctSet.has(v)) return false;
+        return true;
+      }
+      const userSet = new Set(userAnswer.map(normalize));
+      const correctSet = new Set(correct.map(normalize));
+      for (const v of userSet) if (!correctSet.has(v)) return false;
+      return true;
+    }
+    // single value vs array of accepted alternatives
+    return correct.some((c) => normalize(c) === normalize(userAnswer));
+  }
+  // correct is a string
+  if (Array.isArray(userAnswer)) {
+    return userAnswer.some((u) => normalize(u) === normalize(correct));
+  }
+  return normalize(userAnswer) === normalize(correct);
+}

@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { recordPracticeSession } from "@/lib/activity/record";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
+import { useAuth } from "@/context/AuthContext";
 import type {
   AnswerKey,
   CambridgeTest,
@@ -70,6 +71,7 @@ function mapImageUrlFor(test: CambridgeTest, section: ListeningSection): string 
 }
 
 export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
+  const { user } = useAuth();
   const restrictedSection: ListeningSection | null = useMemo(() => {
     if (!restrictToSection) return null;
     return test.listening.find((s) => s.number === restrictToSection) ?? null;
@@ -115,6 +117,9 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
   const [fontFamily, setFontFamily] = useState<"serif" | "sans">("sans");
   const [contrastMode, setContrastMode] = useState<"normal" | "cream" | "contrast">("normal");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [submitConfirmOpen, setSubmitConfirmOpen] = useState(false);
+  const [shownWarnings, setShownWarnings] = useState<Set<string>>(new Set());
+  const [activeWarning, setActiveWarning] = useState<"yellow" | "red" | null>(null);
 
   const [audioErrored, setAudioErrored] = useState<Record<number, boolean>>({});
   const [transcriptOpen, setTranscriptOpen] = useState<Record<number, boolean>>({});
@@ -157,6 +162,9 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
   // 2. The effect's cleanup function — fires when the component is genuinely
   //    unmounted (e.g. full-page reload) or when Activity tears it down.
   useEffect(() => {
+    // Capture the element now — audioRef.current may already be null by the
+    // time the cleanup runs.
+    const audio = audioRef.current;
     const pauseIfHidden = () => {
       if (document.visibilityState === "hidden") {
         audioRef.current?.pause();
@@ -165,7 +173,7 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
     document.addEventListener("visibilitychange", pauseIfHidden);
     return () => {
       document.removeEventListener("visibilitychange", pauseIfHidden);
-      audioRef.current?.pause();
+      audio?.pause();
     };
   }, []);
 
@@ -257,6 +265,18 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
       if (raf) cancelAnimationFrame(raf);
     };
   }, [activeSection, pendingScrollTo]);
+
+  // Time warnings — 15 min and 5 min remaining
+  useEffect(() => {
+    if (submitted || isPaused) return;
+    if (timeLeft <= 300 && !shownWarnings.has("red")) {
+      setActiveWarning("red");
+      setShownWarnings((prev) => new Set([...prev, "red"]));
+    } else if (timeLeft <= 900 && !shownWarnings.has("yellow")) {
+      setActiveWarning("yellow");
+      setShownWarnings((prev) => new Set([...prev, "yellow"]));
+    }
+  }, [timeLeft, shownWarnings, submitted, isPaused]);
 
   // Stats
   const answeredCount = useMemo(() => {
@@ -412,6 +432,32 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
         </div>
       </div>
 
+      {/* Time warning banner */}
+      {activeWarning && (
+        <div
+          className={cn(
+            "shrink-0 px-4 py-2 flex items-center gap-2 text-xs font-medium border-b",
+            activeWarning === "red"
+              ? "bg-rose-50 border-rose-200 text-rose-700"
+              : "bg-amber-50 border-amber-200 text-amber-700",
+          )}
+        >
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+          <span>
+            {activeWarning === "red"
+              ? "Less than 5 minutes remaining — complete your answers now."
+              : "Less than 15 minutes remaining."}
+          </span>
+          <button
+            onClick={() => setActiveWarning(null)}
+            className="ml-auto opacity-60 hover:opacity-100"
+            aria-label="Dismiss warning"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* AUDIO STRIP — between banner and questions */}
       <div className="border-b border-slate-200 bg-white px-3 py-3 shrink-0 z-20">
         <div className="max-w-5xl mx-auto flex items-center gap-3">
@@ -421,10 +467,14 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
           {audioErrored[currentSection.number] ? (
             <div className="flex-1 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-              <span>
-                Audio not available for this section yet. You can still answer the questions and use the
-                transcript review after submission.
-              </span>
+              {user ? (
+                <span>Audio unavailable for this section. You can still answer the questions and review the transcript after submission.</span>
+              ) : (
+                <span>
+                  <Link href="/login" className="font-semibold underline underline-offset-2 hover:text-amber-900">Sign in</Link>
+                  {" "}to listen to this section. You can still answer the questions and review the transcript after submission.
+                </span>
+              )}
             </div>
           ) : (
             <audio
@@ -436,6 +486,13 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
               onError={() =>
                 setAudioErrored((prev) => ({ ...prev, [currentSection.number]: true }))
               }
+              onEnded={() => {
+                if (!restrictedSection && activeSection < 4) {
+                  const next = (activeSection + 1) as 1 | 2 | 3 | 4;
+                  toast.success(`Moving to Section ${next}`);
+                  setTimeout(() => jumpToSection(next), 800);
+                }
+              }}
               className="flex-1 h-9 rounded-md"
             >
               Your browser does not support the audio element.
@@ -556,59 +613,61 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
             </span>
           )}
 
-          {/* Question number strip — ONLY the current section's questions */}
+          {/* Question number strip — all sections in full mode, current section in restricted mode */}
           <div className="flex-1 overflow-x-auto">
             <div className="flex items-stretch h-7">
-              {Array.from(
-                {
-                  length:
-                    currentSection.questionRange[1] -
-                    currentSection.questionRange[0] +
-                    1,
-                },
-                (_, i) => currentSection.questionRange[0] + i,
-              ).map((qNum, idx) => {
-                const v = answers[qNum];
-                const hasAnswer =
-                  v !== undefined &&
-                  ((typeof v === "string" && v.trim().length > 0) ||
-                    (Array.isArray(v) && v.length > 0));
-                const isMarked = !!markedQuestions[qNum];
-                const isCurrent = activeQuestion === qNum;
-                const isWrong = submitted && !isAnswerCorrect(answers[qNum], correctAnswers[qNum]);
-                const qSection = sectionNumberFor(qNum, test);
-                const isSectionBoundary = qNum > 1 && qSection !== sectionNumberFor(qNum - 1, test);
+              {(restrictedSection ? [currentSection] : test.listening).map((section, sectionIdx) => (
+                <React.Fragment key={section.number}>
+                  {sectionIdx > 0 && (
+                    <span className="flex items-center px-1">
+                      <span className="w-px h-4 bg-slate-300" aria-hidden />
+                    </span>
+                  )}
+                  {!restrictedSection && (
+                    <span className="inline-flex items-center px-1 text-[9px] font-bold uppercase tracking-wider text-slate-400 font-mono shrink-0 select-none">
+                      S{section.number}
+                    </span>
+                  )}
+                  {Array.from(
+                    { length: section.questionRange[1] - section.questionRange[0] + 1 },
+                    (_, i) => section.questionRange[0] + i,
+                  ).map((qNum, idx) => {
+                    const v = answers[qNum];
+                    const hasAnswer =
+                      v !== undefined &&
+                      ((typeof v === "string" && v.trim().length > 0) ||
+                        (Array.isArray(v) && v.length > 0));
+                    const isMarked = !!markedQuestions[qNum];
+                    const isCurrent = activeQuestion === qNum;
+                    const isWrong = submitted && !isAnswerCorrect(answers[qNum], correctAnswers[qNum]);
 
-                let textCls = "text-slate-400";
-                if (isCurrent) {
-                  textCls = "text-rose-600 font-semibold";
-                } else if (submitted) {
-                  textCls = isWrong ? "text-rose-600" : "text-slate-700";
-                } else if (hasAnswer) {
-                  textCls = "text-slate-900 font-medium";
-                }
+                    let textCls = "text-slate-400";
+                    if (isCurrent) {
+                      textCls = "text-rose-600 font-semibold";
+                    } else if (submitted) {
+                      textCls = isWrong ? "text-rose-600" : "text-slate-700";
+                    } else if (hasAnswer) {
+                      textCls = "text-slate-900 font-medium";
+                    }
 
-                return (
-                  <React.Fragment key={qNum}>
-                    {idx > 0 && (
-                      <span
-                        className={`my-1 ${isSectionBoundary ? "w-px bg-slate-300 mx-2" : "w-px bg-slate-200"}`}
-                        aria-hidden
-                      />
-                    )}
-                    <button
-                      onClick={() => scrollToQuestion(qNum)}
-                      className={`relative px-2.5 inline-flex items-center justify-center text-[11px] font-mono shrink-0 hover:bg-slate-50 transition-colors ${textCls}`}
-                      title={`Section ${qSection} · Q${qNum}${isMarked ? " (flagged)" : ""}`}
-                    >
-                      {qNum}
-                      {isMarked && (
-                        <span className="absolute left-1/2 -translate-x-1/2 -bottom-0.5 w-1 h-1 rounded-full bg-amber-500" />
-                      )}
-                    </button>
-                  </React.Fragment>
-                );
-              })}
+                    return (
+                      <React.Fragment key={qNum}>
+                        {idx > 0 && <span className="w-px bg-slate-200 my-1" aria-hidden />}
+                        <button
+                          onClick={() => scrollToQuestion(qNum)}
+                          className={`relative px-2 inline-flex items-center justify-center text-[11px] font-mono shrink-0 hover:bg-slate-50 transition-colors ${textCls}`}
+                          title={`Section ${section.number} · Q${qNum}${isMarked ? " (flagged for review)" : ""}`}
+                        >
+                          {qNum}
+                          {isMarked && (
+                            <span className="absolute top-0.5 right-0 w-1.5 h-1.5 rounded-full bg-amber-400 border border-white" />
+                          )}
+                        </button>
+                      </React.Fragment>
+                    );
+                  })}
+                </React.Fragment>
+              ))}
             </div>
           </div>
 
@@ -635,18 +694,20 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
             {submitted ? (
               <button
                 onClick={() => setResultsOpen(true)}
-                className="h-8 w-8 ml-1 rounded-md border border-rose-500 bg-white text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center transition-colors"
+                className="h-8 px-3 ml-1 rounded-md border border-rose-500 bg-white text-rose-600 hover:bg-rose-50 inline-flex items-center gap-1.5 transition-colors text-xs font-semibold"
                 title="View results"
               >
-                <Check className="h-4 w-4" strokeWidth={2.5} />
+                <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                Results
               </button>
             ) : (
               <button
-                onClick={submitExam}
-                className="h-8 w-8 ml-1 rounded-md bg-rose-500 text-white hover:bg-rose-600 inline-flex items-center justify-center transition-colors"
+                onClick={() => setSubmitConfirmOpen(true)}
+                className="h-8 px-3 ml-1 rounded-md bg-rose-500 text-white hover:bg-rose-600 inline-flex items-center gap-1.5 transition-colors text-xs font-semibold"
                 title="Submit exam"
               >
-                <Check className="h-4 w-4" strokeWidth={2.5} />
+                <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                Finish
               </button>
             )}
           </div>
@@ -766,6 +827,56 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
             <Button onClick={() => setSettingsOpen(false)} className="mt-5 w-full">
               Done
             </Button>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      {/* Submit confirmation dialog */}
+      <Dialog.Root open={submitConfirmOpen} onOpenChange={setSubmitConfirmOpen}>
+        <Dialog.Portal>
+          <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" />
+          <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl outline-none">
+            <Dialog.Title className="text-base font-semibold tracking-tight">
+              Submit test?
+            </Dialog.Title>
+            <Dialog.Description className="mt-1.5 text-sm text-slate-600 leading-relaxed">
+              {inRangeCount - answeredCount > 0 ? (
+                <>
+                  You have{" "}
+                  <span className="font-semibold text-rose-600">
+                    {inRangeCount - answeredCount}{" "}
+                    {inRangeCount - answeredCount === 1 ? "question" : "questions"} unanswered
+                  </span>
+                  . This action cannot be undone.
+                </>
+              ) : (
+                "All questions answered. This action cannot be undone."
+              )}
+            </Dialog.Description>
+            {Object.values(markedQuestions).filter(Boolean).length > 0 && (
+              <p className="mt-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                {Object.values(markedQuestions).filter(Boolean).length} question
+                {Object.values(markedQuestions).filter(Boolean).length > 1 ? "s" : ""} still flagged for review.
+              </p>
+            )}
+            <div className="mt-5 flex gap-2">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setSubmitConfirmOpen(false)}
+              >
+                Go back
+              </Button>
+              <Button
+                className="flex-1 bg-rose-500 hover:bg-rose-600 text-white border-0"
+                onClick={() => {
+                  setSubmitConfirmOpen(false);
+                  submitExam();
+                }}
+              >
+                Submit
+              </Button>
+            </div>
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>

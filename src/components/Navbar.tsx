@@ -18,6 +18,7 @@ import {
   Headphones,
   MicrophoneStage,
   ChartLineUp,
+  Trophy,
   CaretDown,
   Check,
   ShieldCheck,
@@ -73,6 +74,7 @@ const navSections: NavSection[] = [
     header: "Progress",
     items: [
       { href: "/progress/attempts", label: "My Progress", icon: ChartLineUp, tint: "text-violet-500" },
+      { href: "/leaderboard", label: "Leaderboard", icon: Trophy, tint: "text-amber-500" },
     ],
   },
 ];
