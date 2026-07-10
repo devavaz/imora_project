@@ -10,10 +10,14 @@ import { ReadingExamFromQuery } from "./exam-from-query";
 export const revalidate = 3600;
 
 export async function generateStaticParams() {
-  const { tests } = await getCambridgeCatalog();
-  return tests
-    .filter((t) => Array.isArray(t.data.reading) && t.data.reading.length === 3)
-    .map((t) => ({ book: t.book_id, test: String(t.test_number) }));
+  try {
+    const { tests } = await getCambridgeCatalog();
+    return tests
+      .filter((t) => Array.isArray(t.data.reading) && t.data.reading.length === 3)
+      .map((t) => ({ book: t.book_id, test: String(t.test_number) }));
+  } catch {
+    return [];
+  }
 }
 
 interface Props {

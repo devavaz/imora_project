@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   },
 };
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 export default async function ListeningDrillsPage() {
   const [listeningCounts, dailyLevelMatrix] = await Promise.all([

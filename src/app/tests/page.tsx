@@ -21,10 +21,10 @@ import {
 import { TestsClient, type TestItem } from "./tests-client";
 import type { QuestionGroup, QuestionItem } from "@/data/cambridge/types";
 
-// The Cambridge catalog is static content (no per-user data). ISR-cache the
-// rendered hub for an hour so the heavy `cambridge_tests` read runs ~once/hour
-// per region instead of on every visit; the CDN serves cached HTML in between.
-export const revalidate = 3600;
+// Dynamic render so the build doesn't need a live Firestore connection.
+// The in-process content-cache (1-hour TTL) still limits Firestore round-trips
+// per serverless instance.
+export const dynamic = "force-dynamic";
 
 function truncate(text: string | null | undefined, max: number) {
   if (!text) return "";
