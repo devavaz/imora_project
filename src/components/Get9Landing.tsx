@@ -710,14 +710,7 @@ export default function Get9Landing() {
               </Link>
             ) : (
               <>
-                <button
-                  onClick={openSignIn}
-                  className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-colors max-md:hidden ${
-                    scrolled ? "t-soft hover:text-[var(--ink)]" : "text-white/85 hover:text-white"
-                  }`}
-                >
-                  Sign in
-                </button>
+
                 <button onClick={openSignUp} className="cta-primary h-9 px-4 text-[13px]">
                   Get started <ArrowRight className="h-3.5 w-3.5" />
                 </button>
@@ -731,7 +724,7 @@ export default function Get9Landing() {
         {/* ── Hero — full-bleed park panorama, headline set in the sky ── */}
         <section className="relative flex min-h-[100svh] flex-col overflow-hidden">
           <Image
-            src="/hero.png"
+            src="/newhero.png"
             alt=""
             fill
             priority

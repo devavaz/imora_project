@@ -23,6 +23,7 @@ import {
   type AnswerValue,
 } from "@/app/tests/(exam)/reading/reading-questions";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
+import { drillRemark } from "@/lib/drill-remark";
 import type { Drill } from "@/data/drills/types";
 
 function formatTime(s: number) {
@@ -184,16 +185,25 @@ export function ListeningExam(props: ListeningExamProps) {
       {/* QUESTIONS */}
       <div className="flex-1 overflow-y-auto bg-white">
         <div className="px-6 md:px-10 py-6 max-w-5xl mx-auto w-full pb-24">
-          {submitted && score.scored && (
-            <div className="mb-5 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 flex items-center justify-between gap-3">
-              <span className="text-sm font-semibold text-emerald-800">
-                {score.correct} of {score.total} correct
-              </span>
-              <span className="text-base font-mono font-bold text-emerald-700">
-                {Math.round((score.correct / score.total) * 100)}%
-              </span>
-            </div>
-          )}
+          {submitted && score.scored && (() => {
+            const remark = drillRemark(score.correct, score.total);
+            return (
+              <div className="mb-5 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 flex items-center gap-4">
+                <div className="flex flex-col items-center justify-center w-16 h-16 rounded-lg bg-white border border-emerald-200 shrink-0">
+                  <span className="text-lg font-bold font-mono text-emerald-700 leading-none">
+                    {remark.accuracy}%
+                  </span>
+                  <span className="text-[10px] font-mono text-emerald-600/70 mt-0.5">
+                    {score.correct}/{score.total}
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-emerald-900">{remark.title}</p>
+                  <p className="text-xs text-emerald-800/80 leading-relaxed">{remark.message}</p>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="space-y-8">
             <QuestionRenderer

@@ -92,8 +92,9 @@ function NavbarContent() {
   const searchParams = useSearchParams();
   const skillParam = searchParams.get("skill");
   const { user, signOut } = useAuth();
+  const adminUrl = process.env.NEXT_PUBLIC_ADMIN_URL || "http://localhost:3001";
   const navSectionsForUser: NavSection[] = isOwner(user?.email)
-    ? [...navSections, { header: "Admin", items: [{ href: "/admin", label: "Admin", icon: ShieldCheck, tint: "text-foreground", match: (p) => p.startsWith("/admin") }] }]
+    ? [...navSections, { header: "Admin", items: [{ href: adminUrl, label: "Admin", icon: ShieldCheck, tint: "text-foreground", match: () => false }] }]
     : navSections;
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"signin" | "signup">("signin");

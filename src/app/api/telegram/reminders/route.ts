@@ -1,0 +1,121 @@
+import { NextResponse } from "next/server";
+import { randomBytes } from "crypto";
+import { Timestamp } from "firebase-admin/firestore";
+import { adminDb } from "@/lib/firebase/admin";
+import { getUser } from "@/lib/auth-server";
+import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import { deriveTelegramChatId } from "@/lib/telegram-server";
+import { TELEGRAM_BOT_USERNAME } from "@/lib/telegram";
+import { DEFAULT_HOUR, DEFAULT_TZ } from "@/lib/telegram/daily";
+import { bindTelegramChat, unbindTelegramChat } from "@/lib/telegram/link";
+
+export const dynamic = "force-dynamic";
+
+// Reminder link tokens are one-shot and short-lived — long enough to switch to
+// Telegram and tap Start, not long enough to be worth hijacking.
+const LINK_TTL_MS = 15 * 60_000;
+
+interface ReminderStatus {
+  linked: boolean;
+  enabled: boolean;
+  hour: number;
+  timezone: string;
+  username: string | null;
+}
+
+function readStatus(p: Record<string, unknown>): ReminderStatus {
+  return {
+    linked: !!p.telegramChatId,
+    enabled: p.telegramRemindersEnabled !== false && !!p.telegramChatId,
+    hour: typeof p.telegramReminderHour === "number" ? p.telegramReminderHour : DEFAULT_HOUR,
+    timezone: (p.telegramTimezone as string) || DEFAULT_TZ,
+    username: (p.telegramUsername as string) ?? null,
+  };
+}
+
+// GET — current reminder status for the signed-in user.
+export async function GET() {
+  const user = await getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const snap = await adminDb.collection("profiles").doc(user.uid).get();
+  return NextResponse.json(readStatus(snap.data() ?? {}));
+}
+
+// POST — begin linking. For Telegram-login accounts we already know the chat id,
+// so we bind it immediately. Otherwise we mint a one-time token and hand back a
+// t.me deep link; the bot webhook completes the bind when the user taps Start.
+export async function POST(req: Request) {
+  const user = await getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const limited = checkRateLimit(callerKey(req, user.uid), {
+    scope: "telegram.link",
+    limit: 10,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+
+  const body = (await req.json().catch(() => ({}))) as { timezone?: string };
+  const timezone = typeof body.timezone === "string" && body.timezone ? body.timezone : DEFAULT_TZ;
+
+  // Fast path: the account itself is a Telegram identity — no handshake needed.
+  const derivedChatId = deriveTelegramChatId(user.uid);
+  if (derivedChatId) {
+    await bindTelegramChat(user.uid, derivedChatId, { timezone });
+    return NextResponse.json({ linked: true, method: "auto" });
+  }
+
+  // Slow path: mint a token bound to this uid; the bot burns it on /start.
+  const token = randomBytes(16).toString("hex");
+  const expiresAt = Date.now() + LINK_TTL_MS;
+  await adminDb.collection("telegramLinks").doc(token).set({
+    uid: user.uid,
+    timezone,
+    expiresAt,
+    ttlAt: Timestamp.fromMillis(expiresAt), // Firestore TTL policy auto-cleans
+    consumed: false,
+  });
+
+  return NextResponse.json({
+    linked: false,
+    method: "deeplink",
+    url: `https://t.me/${TELEGRAM_BOT_USERNAME}?start=link_${token}`,
+    expiresInMs: LINK_TTL_MS,
+  });
+}
+
+// PATCH — toggle reminders / change the send hour or timezone (never chat id).
+export async function PATCH(req: Request) {
+  const user = await getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const body = (await req.json().catch(() => ({}))) as {
+    enabled?: boolean;
+    hour?: number;
+    timezone?: string;
+  };
+
+  const updates: Record<string, unknown> = {};
+  if (typeof body.enabled === "boolean") updates.telegramRemindersEnabled = body.enabled;
+  if (typeof body.hour === "number" && body.hour >= 0 && body.hour <= 23) {
+    updates.telegramReminderHour = Math.floor(body.hour);
+  }
+  if (typeof body.timezone === "string" && body.timezone) updates.telegramTimezone = body.timezone;
+
+  if (Object.keys(updates).length === 0) {
+    return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
+  }
+
+  await adminDb.collection("profiles").doc(user.uid).set(updates, { merge: true });
+  const snap = await adminDb.collection("profiles").doc(user.uid).get();
+  return NextResponse.json(readStatus(snap.data() ?? {}));
+}
+
+// DELETE — unlink: forget the chat id and stop all reminders.
+export async function DELETE() {
+  const user = await getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  await unbindTelegramChat(user.uid);
+  return NextResponse.json({ linked: false });
+}

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { Timestamp } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
+import { bindTelegramChat, findUidByChat } from "@/lib/telegram/link";
+import { sendTodaysPlan } from "@/lib/telegram/daily";
 
 /**
  * Telegram bot webhook. Telegram POSTs every update (messages, button taps)
@@ -81,6 +83,36 @@ async function getOrCreateCode(from: TgUser): Promise<{ code: string; reused: bo
   return { code, reused: false };
 }
 
+/**
+ * Consume a reminder-link token (minted by /api/telegram/reminders) and bind
+ * this chat to the account that requested it. Single-use, via transaction, so a
+ * leaked deep link can't be replayed. Returns true on a successful bind.
+ */
+async function consumeLinkToken(token: string, from: TgUser): Promise<boolean> {
+  const ref = adminDb.collection("telegramLinks").doc(token);
+  let bound: { uid: string; timezone?: string } | null = null;
+  try {
+    bound = await adminDb.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) return null;
+      const d = snap.data() as Record<string, unknown>;
+      if (d.consumed) return null;
+      if (typeof d.expiresAt === "number" && Date.now() > d.expiresAt) return null;
+      tx.update(ref, { consumed: true, consumedAt: Date.now() });
+      return { uid: String(d.uid), timezone: d.timezone ? String(d.timezone) : undefined };
+    });
+  } catch {
+    return false;
+  }
+  if (!bound) return false;
+  await bindTelegramChat(bound.uid, from.id, { username: from.username ?? null, timezone: bound.timezone });
+  return true;
+}
+
+const LINKED_OK =
+  "✅ Bog'landi! Endi har kuni ertalab kunlik rejangizni shu yerda yuboraman.\n\n" +
+  "Linked! I'll send your daily study plan here each morning. Send /today to see today's, or /stop to pause.";
+
 const WELCOME =
   "👋 *Get9*ga xush kelibsiz!\n\n" +
   "Saytga kirish uchun pastdagi tugmani bosing yoki /login yuboring — sizga 6 xonali kod beraman.\n\n" +
@@ -132,13 +164,54 @@ export async function POST(request: Request) {
 
     const msg = update.message;
 
-    // ── /start — welcome ──
+    // ── /start — welcome, or /start link_<token> to bind reminders ──
     if (msg?.text && /^\/start\b/.test(msg.text.trim())) {
+      const param = msg.text.trim().split(/\s+/)[1] ?? "";
+      if (param.startsWith("link_")) {
+        const ok = await consumeLinkToken(param.slice("link_".length), msg.from);
+        await callTelegram("sendMessage", {
+          chat_id: msg.chat.id,
+          text: ok
+            ? LINKED_OK
+            : "⚠️ Bu havola muddati tugagan yoki ishlatilgan. Saytdan qaytadan urinib ko'ring.\n\nThat link expired or was already used. Please try again from the website.",
+        });
+        return NextResponse.json({ ok: true });
+      }
       await callTelegram("sendMessage", {
         chat_id: msg.chat.id,
         text: WELCOME,
         parse_mode: "Markdown",
         reply_markup: GET_CODE_KEYBOARD,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    // ── /today — send the plan for today on demand ──
+    if (msg?.text && /^\/today\b/.test(msg.text.trim())) {
+      const uid = await findUidByChat(msg.chat.id);
+      if (!uid) {
+        await callTelegram("sendMessage", {
+          chat_id: msg.chat.id,
+          text: "You're not linked yet. Open Get9 → Profile → Link Telegram to get daily reminders.",
+        });
+      } else {
+        await sendTodaysPlan(uid, { force: true });
+      }
+      return NextResponse.json({ ok: true });
+    }
+
+    // ── /stop — pause reminders (keeps the link so /today still works) ──
+    if (msg?.text && /^\/stop\b/.test(msg.text.trim())) {
+      const uid = await findUidByChat(msg.chat.id);
+      if (uid) {
+        await adminDb.collection("profiles").doc(uid).set(
+          { telegramRemindersEnabled: false },
+          { merge: true },
+        );
+      }
+      await callTelegram("sendMessage", {
+        chat_id: msg.chat.id,
+        text: "🔕 Daily reminders paused. Send /today anytime, or re-enable them in the app.",
       });
       return NextResponse.json({ ok: true });
     }

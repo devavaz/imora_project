@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { recordPracticeSession } from "@/lib/activity/record";
+import { markTestDone } from "@/lib/completed-tests";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
 import { useAuth } from "@/context/AuthContext";
 import type {
@@ -318,6 +319,8 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
       durationSeconds: totalTime - timeLeft,
       details: { answers, restricted: Boolean(restrictedSection) },
     });
+    // Optimistic completion so the /tests checkmark shows immediately on return.
+    markTestDone(`listening:${test.bookId}/test-${test.testNumber}:${restrictedSection ? `section-${restrictedSection.number}` : "full"}`);
     if (restrictedSection) {
       const pct = Math.round((correct / inRangeCount) * 100);
       toast.success(`Submitted — ${correct}/${inRangeCount} correct (${pct}% accuracy)`);

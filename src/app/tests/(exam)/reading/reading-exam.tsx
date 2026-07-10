@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { recordPracticeSession } from "@/lib/activity/record";
+import { markTestDone } from "@/lib/completed-tests";
 import type {
   AnswerKey,
   CambridgeTest,
@@ -329,6 +330,9 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
       durationSeconds: totalTime - timeLeft,
       details: { answers, restricted: Boolean(restrictedPassage) },
     });
+    // Optimistically flag this test done so the /tests checkmark shows on return
+    // without waiting for the completed-tests sync TTL. Must match page.tsx's key.
+    markTestDone(`reading:${test.bookId}/test-${test.testNumber}:${restrictedPassage ? `passage-${restrictedPassage.number}` : "full"}`);
     if (restrictedPassage) {
       const pct = Math.round((correct / inRangeCount) * 100);
       toast.success(`Submitted — ${correct}/${inRangeCount} correct (${pct}% accuracy)`);

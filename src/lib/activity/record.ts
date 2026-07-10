@@ -29,6 +29,12 @@ export interface RecordSessionInput {
   keepalive?: boolean;
   /** Provenance — e.g. "cambridge-18/test-1". */
   source?: string | null;
+  /**
+   * Ids of the drills completed in this session. Persisted server-side so the
+   * drills list can show a "done" checkmark across devices. Only set for drill
+   * sessions (single drill from the list, or a multi-drill set).
+   */
+  drillIds?: string[] | null;
   /** Human-readable label for the history feed. */
   label?: string | null;
   /** Auto-scored count; omit for writing/speaking. */
@@ -88,6 +94,9 @@ export async function recordPracticeSession(
     }
     if (typeof input.skill === "string" && input.skill) {
       body.skill = input.skill;
+    }
+    if (Array.isArray(input.drillIds) && input.drillIds.length > 0) {
+      body.drill_ids = input.drillIds.filter((d) => typeof d === "string" && d);
     }
     if (input.incomplete) {
       body.incomplete = true;

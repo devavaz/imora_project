@@ -15,6 +15,15 @@
 export const RECENT_SESSIONS_LIMIT = 50;
 export const AGGREGATES_COLLECTION = "aggregates";
 export const RECENT_DOC = "recent"; // profiles/{uid}/aggregates/recent
+// profiles/{uid}/aggregates/completed_drills — { ids: string[] }. One doc so the
+// drills list hydrates completion in a single read; written via arrayUnion.
+export const COMPLETED_DRILLS_DOC = "completed_drills";
+// profiles/{uid}/aggregates/completed_tests — { keys: string[] }. Same idea for
+// the /tests hub; keys are `${module}:${source}:${activity_type}`.
+export const COMPLETED_TESTS_DOC = "completed_tests";
+// Session modules that map to a /tests card (drives the completed_tests write).
+// Speaking is excluded — its exam only records a partial (part-2) session.
+export const TEST_COMPLETION_MODULES = new Set(["reading", "listening", "writing"]);
 
 /** The subset of a practice_sessions doc the home dashboard derives from. */
 export interface SessionFingerprint {

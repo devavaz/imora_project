@@ -68,6 +68,12 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
   const idFor = (skill: string, suffix: string) =>
     `${book.id}-${test.test_number}-${skill}-${suffix}`;
 
+  // Completion key mirroring exactly what the exam records
+  // (module:source:activityType) — see src/app/tests/(exam)/*/recordPracticeSession.
+  const source = `${book.id}/test-${test.test_number}`;
+  const keyFor = (module: string, activityType: string) =>
+    `${module}:${source}:${activityType}`;
+
   // ─── Reading ─────────────────────────────────────────────────────────
   const hasReading = (data.reading ?? []).length > 0;
   if (hasReading) {
@@ -80,7 +86,6 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
     part: "Full Test",
     difficulty: "Hard",
     bandRange: "Band 5.0 – 9.0",
-    completed: false,
     isPremium: false,
     duration: 60,
     aiTag: "Official Cambridge passages",
@@ -88,6 +93,7 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
       ? `Passages: ${readingTitles}`
       : "3 academic passages, 40 questions.",
     href: hrefFull("reading"),
+    sessionKey: keyFor("reading", "full"),
   });
   (data.reading ?? []).forEach((passage, idx) => {
     const n = idx + 1;
@@ -104,12 +110,12 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
       part: `Part ${n}` as TestItem["part"],
       difficulty: n === 3 ? "Hard" : n === 2 ? "Medium" : "Easy",
       bandRange: "Band 5.0 – 9.0",
-      completed: false,
       isPremium: false,
       duration: 20,
       aiTag: `Passage ${n} only`,
       description: `${passage.title} · Q${from}–${to}.`,
       href: hrefPart("reading", n),
+      sessionKey: keyFor("reading", `passage-${n}`),
     });
   });
   } // end hasReading
@@ -127,7 +133,6 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
     part: "Full Test",
     difficulty: "Medium",
     bandRange: "Band 5.0 – 9.0",
-    completed: false,
     isPremium: false,
     duration: 40,
     aiTag: "Official Cambridge audio",
@@ -135,6 +140,7 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
       ? `Section 1: ${truncate(listeningContext, 110)}`
       : "4 sections, 40 questions.",
     href: hrefFull("listening"),
+    sessionKey: keyFor("listening", "full"),
   });
   (data.listening ?? []).forEach((section, idx) => {
     const n = idx + 1;
@@ -151,12 +157,12 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
       part: `Part ${n}` as TestItem["part"],
       difficulty: n >= 3 ? "Hard" : "Medium",
       bandRange: "Band 5.0 – 9.0",
-      completed: false,
       isPremium: false,
       duration: 10,
       aiTag: `Section ${n} only`,
       description: `${truncate(section.context || `Section ${n}`, 90)} · Q${from}–${to}.`,
       href: hrefPart("listening", n),
+      sessionKey: keyFor("listening", `section-${n}`),
     });
   });
 
@@ -169,12 +175,12 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
     part: "Full Test",
     difficulty: "Hard",
     bandRange: "Band 5.0 – 9.0",
-    completed: false,
     isPremium: false,
     duration: 60,
     aiTag: "Two writing tasks",
     description: "Task 1 (150 words) + Task 2 (250 words). 60 minutes.",
     href: hrefFull("writing"),
+    sessionKey: keyFor("writing", "full"),
   });
   (Array.isArray(data.writing) ? data.writing : Object.values(data.writing ?? {})).forEach((rawTask, idx) => {
     const task = rawTask as { prompt?: string; instruction?: string };
@@ -187,12 +193,12 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
       part: `Part ${n}` as TestItem["part"],
       difficulty: n === 2 ? "Hard" : "Medium",
       bandRange: "Band 5.0 – 9.0",
-      completed: false,
       isPremium: false,
       duration: n === 1 ? 20 : 40,
       aiTag: `Task ${n} only`,
       description: truncate(task.prompt ?? task.instruction ?? `Task ${n}`, 110),
       href: hrefPart("writing", n),
+      sessionKey: keyFor("writing", `academic-task-${n}`),
     });
   });
 
@@ -205,7 +211,6 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
     part: "Full Test",
     difficulty: "Medium",
     bandRange: "Band 5.0 – 9.0",
-    completed: false,
     isPremium: false,
     duration: 15,
     aiTag: "Three speaking parts",
@@ -226,7 +231,6 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
       part: `Part ${n}` as TestItem["part"],
       difficulty: n === 3 ? "Hard" : "Medium",
       bandRange: "Band 5.0 – 9.0",
-      completed: false,
       isPremium: false,
       duration: n === 1 ? 5 : n === 2 ? 4 : 6,
       aiTag: `Part ${n} — ${part.topic}`,

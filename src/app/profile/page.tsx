@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
+import TelegramReminderCard from "@/components/TelegramReminderCard";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/lib/toast";
 import { isSoundEnabled, setSoundEnabled, getClickTone, setClickTone, CLICK_TONES } from "@/lib/sound";
@@ -168,6 +169,9 @@ export default function ProfilePage() {
                   last
                 />
               </SectionCard>
+
+              {/* Telegram reminders */}
+              <TelegramReminderCard enabled={!!user && !sessionSyncing} />
 
               {/* Support */}
               <SectionCard icon={Lifebuoy} title="Support">

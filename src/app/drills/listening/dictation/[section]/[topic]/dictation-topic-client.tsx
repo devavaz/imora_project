@@ -23,6 +23,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { drillRemark } from "@/lib/drill-remark";
 
 interface Sentence {
   id: number;
@@ -174,6 +175,7 @@ export function DictationTopicClient({ topic, sectionId, totalTopics, prevId, ne
     : 0;
 
   const totalBlanks = topic.sentences.reduce((acc, s) => acc + s.answers.length, 0);
+  const remark = allChecked ? drillRemark(correctCount, totalBlanks) : null;
 
   return (
     <div className="flex-1 p-6 md:p-8 overflow-y-auto max-w-3xl mx-auto w-full space-y-6">
@@ -393,6 +395,24 @@ export function DictationTopicClient({ topic, sectionId, totalTopics, prevId, ne
           </span>
         )}
       </div>
+
+      {/* Completion remark */}
+      {remark && (
+        <div className="rounded-xl border border-brand-primary/20 bg-brand-primary/5 p-4 flex items-center gap-4">
+          <div className="flex flex-col items-center justify-center w-16 h-16 rounded-lg bg-card border border-border/60 shrink-0">
+            <span className="text-lg font-bold font-mono text-brand-primary leading-none">
+              {remark.accuracy}%
+            </span>
+            <span className="text-[10px] font-mono text-muted-foreground/60 mt-0.5">
+              {correctCount}/{totalBlanks}
+            </span>
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-foreground">{remark.title}</p>
+            <p className="text-xs text-muted-foreground leading-relaxed">{remark.message}</p>
+          </div>
+        </div>
+      )}
 
       {/* Next topic */}
       {nextId && (

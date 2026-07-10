@@ -28,6 +28,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { recordPracticeSession } from "@/lib/activity/record";
+import { markTestDone } from "@/lib/completed-tests";
 import GradePanel from "@/components/GradePanel";
 import type { GradeResult } from "@/lib/grade";
 import type { GradeStatus } from "@/hooks/useGrade";
@@ -365,6 +366,8 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
         })),
       },
     });
+    // Optimistic completion so the /tests checkmark shows immediately on return.
+    markTestDone(`writing:${test.bookId}/test-${test.testNumber}:${restrictToTask ? `academic-task-${restrictToTask}` : "full"}`);
   };
 
   const handleSubmit = () => {

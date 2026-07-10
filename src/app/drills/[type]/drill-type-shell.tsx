@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Target } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Target } from "lucide-react";
 
 import Navbar from "@/components/Navbar";
 import { Pagination } from "@/components/ui/pagination";
 import { cn } from "@/lib/utils";
+import { syncCompletedDrills, useCompletedDrills } from "@/lib/completed-drills";
 import type { QuestionType } from "@/data/cambridge/types";
 import type { Drill, DrillDifficulty } from "@/data/drills/types";
 
@@ -45,6 +46,9 @@ function DrillCard({
   slug: string;
   isListening: boolean;
 }) {
+  const completed = useCompletedDrills();
+  const isDone = completed.has(drill.id);
+
   const title =
     drill.passage?.title ??
     drill.listening?.context ??
@@ -55,13 +59,23 @@ function DrillCard({
   return (
     <Link
       href={href}
-      className="block rounded-xl border bg-card hover:border-brand-primary/40 hover:shadow-sm transition-all p-4"
+      className={cn(
+        "block rounded-xl border hover:border-brand-primary/40 hover:shadow-sm transition-all p-4",
+        isDone
+          ? "border-emerald-300 bg-emerald-50/40 dark:border-emerald-900/60 dark:bg-emerald-950/20"
+          : "border-border bg-card",
+      )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-foreground truncate leading-snug">
-            {title}
-          </p>
+          <div className="flex items-center gap-1.5">
+            {isDone && (
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+            )}
+            <p className="text-sm font-semibold text-foreground truncate leading-snug">
+              {title}
+            </p>
+          </div>
           <p className="mt-0.5 text-[11px] text-muted-foreground/60">
             {sourceLabel(drill.source)}
           </p>
@@ -96,6 +110,13 @@ function DrillListView({
 }) {
   const [diffFilter, setDiffFilter] = useState<DiffFilter>("all");
   const [page, setPage] = useState(1);
+
+  // Reconcile local "done" marks with the account's completed drills so the
+  // checkmarks show on any device. TTL-guarded: at most one Firestore read per
+  // ~10 min per device, no matter how many drill pages the user opens.
+  useEffect(() => {
+    void syncCompletedDrills();
+  }, []);
 
   const hasDifficulty = drills.some((d) => d.difficulty);
 

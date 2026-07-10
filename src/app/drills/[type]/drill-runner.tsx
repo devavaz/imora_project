@@ -30,6 +30,8 @@ import { recordPracticeSession } from "@/lib/activity/record";
 
 import type { Drill, DrillDifficulty } from "@/data/drills/types";
 import { DRILL_SKILL_STORAGE_KEY } from "@/data/drills/constants";
+import { drillRemark } from "@/lib/drill-remark";
+import { markDrillDone } from "@/lib/completed-drills";
 
 // Non-text answers that can't be highlighted in the passage
 const NON_HIGHLIGHTABLE = new Set(["TRUE", "FALSE", "NOT GIVEN", "YES", "NO"]);
@@ -185,6 +187,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     });
     const correct = scoreGroup(current.group, answers[currentIndex] ?? {}, current.answers);
     const total = current.group.range[1] - current.group.range[0] + 1;
+    markDrillDone(current.id);
     toast.success(`Drill ${currentIndex + 1}: ${correct}/${total} correct`);
   }, [currentIndex, current, answers]);
 
@@ -225,6 +228,9 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     return { correct, total };
   }, [perDrillScores]);
 
+  // Encouraging, accuracy-tuned remark for the completion screen.
+  const remark = useMemo(() => drillRemark(totals.correct, totals.total), [totals]);
+
   // Persist the finished set once, when the last drill is submitted. We log at
   // session granularity (one row for the 5-drill set) into `practice_sessions`
   // rather than per-question `drill_attempts` — see the file-header TODO. A ref
@@ -241,6 +247,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
       label: `${label} drill`,
       correct: totals.correct,
       total: totals.total,
+      drillIds: drills.map((d) => d.id),
       details: {
         perDrill: perDrillScores.map((s) => ({
           correct: s.correct,
@@ -253,12 +260,13 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   // Latest scored progress, mirrored into a ref so the unmount handler below can
   // read it without re-subscribing (cleanup closures otherwise capture stale
   // state). Only scored drills count toward a partial attempt.
-  const liveRef = useRef({ submittedCount: 0, correct: 0, total: 0, perDrill: [] as { correct: number; total: number }[] });
+  const liveRef = useRef({ submittedCount: 0, correct: 0, total: 0, perDrill: [] as { correct: number; total: number }[], drillIds: [] as string[] });
   liveRef.current = {
     submittedCount: submitted.size,
     correct: totals.correct,
     total: totals.total,
     perDrill: perDrillScores.filter((s) => s.scored).map((s) => ({ correct: s.correct, total: s.total })),
+    drillIds: [...submitted].map((i) => drills[i]?.id).filter((id): id is string => !!id),
   };
 
   // Save a partial attempt when the user leaves a set they started but never
@@ -283,6 +291,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
         total: live.total,
         incomplete: true,
         keepalive: true,
+        drillIds: live.drillIds,
         details: { perDrill: live.perDrill },
       });
     };
@@ -299,6 +308,11 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   // Active drill (either pre-submit or in review mode).
   const drillTotal = current.group.range[1] - current.group.range[0] + 1;
   const currentScore = perDrillScores[currentIndex];
+  // Per-drill remark shown on the card once this drill is submitted.
+  const currentRemark =
+    isSubmitted && currentScore?.scored
+      ? drillRemark(currentScore.correct, currentScore.total)
+      : null;
 
   // Submit is only enabled once every question in the current drill is answered.
   const curAnswers = answers[currentIndex] ?? {};
@@ -502,6 +516,22 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
           {/* Questions (right, 40%, scrollable, sticky CTA) */}
           <section className="md:basis-2/5 flex-1 flex flex-col min-h-0 bg-secondary/15">
             <div className="flex-1 overflow-y-auto px-5 md:px-6 py-6">
+              {currentRemark && currentScore && (
+                <div className="mb-5 rounded-xl border border-brand-primary/20 bg-brand-primary/5 p-4 flex items-center gap-4">
+                  <div className="flex flex-col items-center justify-center w-16 h-16 rounded-lg bg-card border border-border/60 shrink-0">
+                    <span className="text-lg font-bold font-mono text-brand-primary leading-none">
+                      {currentRemark.accuracy}%
+                    </span>
+                    <span className="text-[10px] font-mono text-muted-foreground/60 mt-0.5">
+                      {currentScore.correct}/{currentScore.total}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">{currentRemark.title}</p>
+                    <p className="text-xs text-muted-foreground leading-relaxed">{currentRemark.message}</p>
+                  </div>
+                </div>
+              )}
               <QuestionRenderer
                 key={`${currentIndex}-${type}`}
                 group={current.group}
@@ -578,14 +608,14 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
               <div className="flex items-center gap-2 text-brand-primary mb-1">
                 <Sparkles className="h-4 w-4" />
                 <span className="text-xsmall uppercase tracking-widest font-semibold text-brand-primary/90">
-                  Session complete
+                  {label} · complete
                 </span>
               </div>
               <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-                {label}
+                {remark.title}
               </h2>
               <p className="text-xs text-muted-foreground">
-                {drills.length === 1 ? "Drill complete." : `${drills.length}-drill set finished.`} Review your accuracy below.
+                {remark.message}
               </p>
             </div>
 
