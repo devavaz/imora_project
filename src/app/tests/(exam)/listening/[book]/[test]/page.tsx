@@ -10,15 +10,19 @@ import { ListeningExamFromQuery } from "./exam-from-query";
 export const revalidate = 3600;
 
 export async function generateStaticParams() {
-  const { tests } = await getCambridgeCatalog();
-  return tests
-    .filter(
-      (t) =>
-        Array.isArray(t.data.listening) &&
-        t.data.listening.length === 4 &&
-        t.data.listening.some((s) => s.audioUrl),
-    )
-    .map((t) => ({ book: t.book_id, test: String(t.test_number) }));
+  try {
+    const { tests } = await getCambridgeCatalog();
+    return tests
+      .filter(
+        (t) =>
+          Array.isArray(t.data.listening) &&
+          t.data.listening.length === 4 &&
+          t.data.listening.some((s) => s.audioUrl),
+      )
+      .map((t) => ({ book: t.book_id, test: String(t.test_number) }));
+  } catch {
+    return [];
+  }
 }
 
 interface Props {

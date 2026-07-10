@@ -12,7 +12,7 @@ import type { Drill } from "@/data/drills/types";
 
 import { DrillTypeShell, type DrillTypeMeta } from "./drill-type-shell";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 interface DrillTypePageProps {
   params: Promise<{ type: string }>;
