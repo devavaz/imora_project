@@ -10,9 +10,11 @@ import {
   ArrowRight,
   ArrowLeft,
 } from "@phosphor-icons/react";
+import { FreeBadge, ProBadge, ProPaywall } from "@/components/ProPaywall";
 import { findCourse, SKILL_META, type SkillKey } from "@/data/courses/ielts-curriculum";
 import { useCurriculum } from "@/data/courses/use-curriculum";
 import { useCourseProgress, lessonKey } from "@/data/courses/progress";
+import { useFreeCourses } from "@/hooks/useFreeCourses";
 
 function pick(v: string | string[] | undefined): string {
   return Array.isArray(v) ? v[0] ?? "" : v ?? "";
@@ -27,8 +29,9 @@ export default function CourseLessonsPage() {
   const found = findCourse(sections, skillKey, courseId);
 
   const { progress } = useCourseProgress();
+  const { canOpenCourse, isFree, loading: accessLoading } = useFreeCourses();
 
-  if (isLoading) {
+  if (isLoading || accessLoading) {
     return (
       <div className="min-h-screen bg-background text-foreground">
         <Navbar />
@@ -61,6 +64,30 @@ export default function CourseLessonsPage() {
   const doneCount = course.lessons.filter((l) => progress[lessonKey(skillKey, courseId, l.slug)]).length;
   const pct = total ? Math.round((doneCount / total) * 100) : 0;
   const currentIndex = course.lessons.findIndex((l) => !progress[lessonKey(skillKey, courseId, l.slug)]);
+  const freeSample = isFree(skillKey, courseId);
+  const allowed = canOpenCourse(skillKey, courseId);
+
+  if (!allowed) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <Navbar />
+        <main className="mx-auto w-full max-w-5xl space-y-4 p-6 pb-24 md:p-8">
+          <Link
+            href="/courses/all"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft size={13} weight="bold" /> All Courses
+          </Link>
+          <ProPaywall
+            variant="page"
+            title="Unlock this course"
+            description={`${course.title} is included with Get9 Pro. Free accounts get one course from each skill.`}
+            freeHint="Free: 1 course per skill · Pro: full curriculum"
+          />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -74,7 +101,10 @@ export default function CourseLessonsPage() {
 
         {/* Header */}
         <div>
-          <span className={`text-xsmall font-semibold uppercase tracking-widest ${meta.tint}`}>{skill.title}</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className={`text-xsmall font-semibold uppercase tracking-widest ${meta.tint}`}>{skill.title}</span>
+            {freeSample ? <FreeBadge /> : <ProBadge />}
+          </div>
           <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-foreground">{course.title}</h1>
           <p className="mt-0.5 max-w-xl text-xs text-muted-foreground">{course.blurb}</p>
           <div className="mt-3 flex items-center gap-3">
@@ -96,6 +126,7 @@ export default function CourseLessonsPage() {
           {course.lessons.map((lesson, i) => {
             const done = progress[lessonKey(skillKey, courseId, lesson.slug)] === true;
             const isCurrent = i === currentIndex;
+            // Course is already free/pro-gated above; all lessons here are open.
             return (
               <Link
                 key={lesson.slug}

@@ -51,8 +51,9 @@ export default function HomeLoading() {
             <div className="h-7 w-52 rounded-lg skeleton max-md:h-6 max-md:w-40" />
             <div className="mt-2 h-4 w-44 rounded-lg skeleton max-md:hidden" />
           </div>
+          {/* Five pills: XP · Level · lessons · pts · streak (matches page.tsx) */}
           <div className="flex gap-2 max-md:w-full">
-            {[1, 2, 3, 4].map((i) => (
+            {[1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="h-8 w-20 rounded-full skeleton max-md:h-7 max-md:flex-1" />
             ))}
           </div>

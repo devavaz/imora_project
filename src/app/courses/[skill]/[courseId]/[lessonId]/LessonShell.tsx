@@ -13,9 +13,12 @@ import {
   CheckCircle,
   Check,
 } from "@phosphor-icons/react";
+import Navbar from "@/components/Navbar";
+import { ProPaywall } from "@/components/ProPaywall";
 import { SKILL_META, XP_PER_LESSON, type SkillKey } from "@/data/courses/ielts-curriculum";
 import { useCourseProgress, lessonKey } from "@/data/courses/progress";
 import type { LessonQuizQuestion } from "@/data/courses/types";
+import { useFreeCourses } from "@/hooks/useFreeCourses";
 import LessonQuiz from "./LessonQuiz";
 
 interface NavLesson {
@@ -59,11 +62,13 @@ export default function LessonShell({
   const { progress, markDone } = useCourseProgress();
   const { data: profile } = useProfile();
   const streak = profile?.streak || 0;
+  const { canOpenCourse, loading: accessLoading } = useFreeCourses();
 
   const meta = SKILL_META[skill];
   const done = progress[lessonKey(skill, courseId, lessonId)] === true;
   const isLast = !next;
   const coursePath = `/courses/${skill}/${courseId}`;
+  const courseAllowed = canOpenCourse(skill, courseId);
 
   const quizQuestions = quiz ?? [];
   const hasQuiz = quizQuestions.length > 0;
@@ -77,6 +82,28 @@ export default function LessonShell({
     markDone(skill, courseId, lessonId);
     router.push(next ? `${coursePath}/${next.slug}` : coursePath);
   };
+
+  if (accessLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="h-8 w-8 rounded-full border-2 border-brand-primary/30 border-t-brand-primary animate-spin" />
+      </div>
+    );
+  }
+
+  if (!courseAllowed) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <Navbar />
+        <ProPaywall
+          variant="page"
+          title="Unlock this course"
+          description={`${courseTitle} is included with Get9 Pro. Free accounts get one course from each skill.`}
+          freeHint="Free: 1 course per skill · Pro: full curriculum"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen w-screen bg-background min-[901px]:-ml-[180px]">

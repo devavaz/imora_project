@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import {
   Search,
@@ -35,6 +35,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { FreeBadge, ProBadge } from "@/components/ProPaywall";
+import { usePro } from "@/hooks/usePro";
+import { canAccess } from "@/lib/pro/access";
+import { pricingHref } from "@/lib/pro/return-path";
 import { syncCompletedTests, useCompletedTests } from "@/lib/completed-tests";
 
 export type Skill = "Reading" | "Listening" | "Writing" | "Speaking";
@@ -162,6 +166,12 @@ const PER_PAGE = 12;
 
 export function TestsClient({ tests }: TestsClientProps) {
   const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const { isPro } = usePro();
+  const here =
+    pathname +
+    (searchParams.toString() ? `?${searchParams.toString()}` : "");
+  const unlockHref = pricingHref(here);
 
   // Completion is per-user, but this page is ISR-cached (shared HTML), so we
   // hydrate the "done" set client-side from the account. TTL-guarded read.
@@ -170,6 +180,7 @@ export function TestsClient({ tests }: TestsClientProps) {
     void syncCompletedTests();
   }, []);
   const isDone = (t: TestItem) => !!t.sessionKey && completedTests.has(t.sessionKey);
+  const isLocked = (t: TestItem) => !canAccess(isPro, !t.isPremium);
 
   const [activeCategory, setActiveCategoryState] = useState<Category>(() => {
     const v = searchParams.get("category") as Category | null;
@@ -422,12 +433,18 @@ export function TestsClient({ tests }: TestsClientProps) {
             {/* Full Test cards — large, descriptive */}
             {fullTests.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {fullTests.map((test) => (
-                    <Link key={test.id} href={test.href} className="block group">
-                      <Card className="cursor-pointer hover:ring-brand-primary/20 hover:border-brand-primary/15 transition-all duration-200 flex flex-col justify-between min-h-[150px] bg-card relative overflow-hidden h-full">
+                  {fullTests.map((test) => {
+                    const locked = isLocked(test);
+                    const href = locked ? unlockHref : test.href;
+                    return (
+                    <Link key={test.id} href={href} className="block group">
+                      <Card className={cn(
+                        "cursor-pointer hover:ring-brand-primary/20 hover:border-brand-primary/15 transition-all duration-200 flex flex-col justify-between min-h-[150px] bg-card relative overflow-hidden h-full",
+                        locked && "opacity-90",
+                      )}>
                         <CardHeader className="pb-2">
                           <div className="flex items-center justify-between text-xsmall text-muted-foreground/65">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1">
                               <Badge variant="outline" className="text-xsmall px-1.5 py-0 border-border/70 bg-background/50 font-medium">
                                 {test.part}
                               </Badge>
@@ -435,12 +452,12 @@ export function TestsClient({ tests }: TestsClientProps) {
                                 {test.difficulty}
                               </Badge>
                             </div>
-                            <div className="flex items-center gap-1.5">
-                              {test.isPremium && (
-                                <Badge variant="brandSurface" className="text-xsmall px-1.5 py-0 font-semibold lowercase">
-                                  premium
-                                </Badge>
-                              )}
+                            <div className="flex items-center gap-1">
+                              {locked ? (
+                                <ProBadge />
+                              ) : !test.isPremium ? (
+                                <FreeBadge />
+                              ) : null}
                               <div className="flex items-center gap-1">
                                 <Clock className="h-3 w-3 opacity-60" strokeWidth={1.5} />
                                 <span>{test.duration}m</span>
@@ -470,30 +487,40 @@ export function TestsClient({ tests }: TestsClientProps) {
                             </span>
                           )}
                           <span className="text-[11px] font-semibold text-muted-foreground group-hover:text-brand-primary flex items-center gap-1 transition-colors">
-                            <span>{isDone(test) ? "Retake" : "Start"}</span>
+                            <span>{locked ? "Unlock" : isDone(test) ? "Retake" : "Start"}</span>
                             <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
                           </span>
                         </CardFooter>
                       </Card>
                     </Link>
-                  ))}
+                    );
+                  })}
               </div>
             )}
 
             {/* Part / Section / Task cards — compact */}
             {partTests.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
-                  {partTests.map((test) => (
-                    <Link key={test.id} href={test.href} className="block group">
-                      <Card className="cursor-pointer hover:border-brand-primary/25 hover:ring-1 hover:ring-brand-primary/10 transition-all duration-150 flex flex-col bg-card relative overflow-hidden h-full">
+                  {partTests.map((test) => {
+                    const locked = isLocked(test);
+                    const href = locked ? unlockHref : test.href;
+                    return (
+                    <Link key={test.id} href={href} className="block group">
+                      <Card className={cn(
+                        "cursor-pointer hover:border-brand-primary/25 hover:ring-1 hover:ring-brand-primary/10 transition-all duration-150 flex flex-col bg-card relative overflow-hidden h-full",
+                        locked && "opacity-90",
+                      )}>
                         <div className="px-3 py-2.5 space-y-1.5">
                           <div className="flex items-center justify-between text-xsmall text-muted-foreground/65">
                             <span className="font-semibold text-brand-primary/85 font-mono uppercase tracking-wider">
                               {test.part}
                             </span>
                             <div className="flex items-center gap-1">
-                              <Clock className="h-2.5 w-2.5 opacity-50" strokeWidth={1.5} />
-                              <span className="font-mono">{test.duration}m</span>
+                              {locked ? <ProBadge /> : !test.isPremium ? <FreeBadge /> : null}
+                              <div className="flex items-center gap-1">
+                                <Clock className="h-2.5 w-2.5 opacity-50" strokeWidth={1.5} />
+                                <span className="font-mono">{test.duration}m</span>
+                              </div>
                             </div>
                           </div>
                           <h4 className="text-sm font-semibold tracking-tight text-foreground group-hover:text-brand-primary transition-colors leading-snug line-clamp-2">
@@ -515,13 +542,14 @@ export function TestsClient({ tests }: TestsClientProps) {
                             </span>
                           )}
                           <span className="font-semibold text-muted-foreground group-hover:text-brand-primary flex items-center gap-0.5 transition-colors">
-                            <span>{isDone(test) ? "Retake" : "Start"}</span>
+                            <span>{locked ? "Unlock" : isDone(test) ? "Retake" : "Start"}</span>
                             <ArrowRight className="h-2.5 w-2.5 transition-transform group-hover:translate-x-0.5" />
                           </span>
                         </div>
                       </Card>
                     </Link>
-                  ))}
+                    );
+                  })}
               </div>
             )}
           </div>

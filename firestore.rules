@@ -2,24 +2,30 @@ rules_version = '2';
 
 // ── Get9 IELTS platform — Firestore security rules ──
 //
-// Public reference data (questions, passages, decks, tests, stats):
-//   - Read: anyone
-//   - Write: server only (Admin SDK bypasses rules — seed scripts use Admin SDK)
+// Source of truth for content is Firestore; all client product traffic goes
+// through Next.js API routes that use the Admin SDK (bypasses these rules).
+// These rules are a second line of defense if a client ever talks to Firestore
+// directly with a user ID token.
 //
-// User-private data (profiles, sessions, progress):
-//   - Read/write: signed-in user, only their own docs
-//   - Server APIs use Admin SDK to bypass rules where needed
+// Public reference data (read-only if ever exposed to client SDK):
+//   - Read: denied by default (server Admin SDK only) for Cambridge / drills
+//   - Legacy practice_* collections remain public-read for any old clients
 //
-// Default-deny on anything not listed.
+// User-private data:
+//   - Read: signed-in owner only
+//   - Write: denied (API + Admin SDK only)
 //
 // Deploy:  firebase deploy --only firestore:rules
-// Or paste this into Firebase Console → Firestore → Rules → Publish.
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
     // ─────────────────────────────────────────────────────────────────────
-    // Public reference data — anyone can read, no client writes
+    // Legacy public reference data — anyone can read, no client writes
     // ─────────────────────────────────────────────────────────────────────
     match /practice_questions/{doc} {
       allow read: if true;
@@ -52,28 +58,58 @@ service cloud.firestore {
     }
 
     // ─────────────────────────────────────────────────────────────────────
-    // User-private data — owner-only access
-    // Most API routes use Admin SDK and bypass these, so client reads/writes
-    // are restricted to the authenticated owner only.
+    // Product content — Admin SDK only (answer keys, passages, lessons).
+    // Never expose Cambridge answer keys or full tests via the client SDK.
+    // ─────────────────────────────────────────────────────────────────────
+    match /cambridge_books/{doc} {
+      allow read, write: if false;
+    }
+
+    match /cambridge_tests/{doc} {
+      allow read, write: if false;
+    }
+
+    match /cambridge_assets/{doc} {
+      allow read, write: if false;
+    }
+
+    match /drills/{doc} {
+      allow read, write: if false;
+    }
+
+    match /curriculum/{doc} {
+      allow read, write: if false;
+    }
+
+    match /lessons/{doc} {
+      allow read, write: if false;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // User-private data — owner can read; all writes via Admin SDK
     // ─────────────────────────────────────────────────────────────────────
     match /profiles/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow write: if false; // writes flow through API routes (Admin SDK)
+      allow read: if isOwner(uid);
+      allow write: if false;
 
       match /{subcollection=**} {
-        allow read: if request.auth != null && request.auth.uid == uid;
+        allow read: if isOwner(uid);
         allow write: if false;
       }
     }
 
     match /users/{uid}/{subcollection=**} {
-      allow read: if request.auth != null && request.auth.uid == uid;
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    match /study_plans/{uid} {
+      allow read: if isOwner(uid);
       allow write: if false;
     }
 
     // ─────────────────────────────────────────────────────────────────────
-    // Server-managed collections — no direct client access.
-    // Reads are proxied through API routes that filter by request.auth.uid.
+    // Server-managed — no direct client access
     // ─────────────────────────────────────────────────────────────────────
     match /question_progress/{doc} {
       allow read, write: if false;
@@ -83,21 +119,29 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Telegram 6-digit login codes. Minted by the bot (get9-admin, Admin SDK),
-    // read + burned by /api/auth/telegram/code (Admin SDK). No client touches
-    // these — a code in the clear would otherwise be a login bypass.
+    match /payment_orders/{doc} {
+      allow read, write: if false;
+    }
+
+    match /feedback/{doc} {
+      allow read, write: if false;
+    }
+
+    // Telegram 6-digit login codes. Minted by the bot (Admin SDK),
+    // read + burned by /api/auth/telegram/code (Admin SDK).
     match /loginCodes/{code} {
       allow read, write: if false;
     }
 
-    // Tracks each user's currently-active login code (bot-only bookkeeping).
     match /loginUsers/{telegramId} {
       allow read, write: if false;
     }
 
-    // Payment orders — created and updated exclusively via the Admin SDK.
-    // Click webhook hits /api/payments/click (server-side); no client access.
-    match /payment_orders/{doc} {
+    match /telegramLinks/{token} {
+      allow read, write: if false;
+    }
+
+    match /telegramChats/{chatId} {
       allow read, write: if false;
     }
 

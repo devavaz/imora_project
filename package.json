@@ -30,7 +30,8 @@
     "tts:validate": "node scripts/tts/validate.mjs",
     "tts:synth": "node scripts/tts/synth.mjs",
     "tts:gen": "node scripts/tts/generate.mjs",
-    "bbc:sync": "node scripts/bbc/sync.mjs"
+    "bbc:sync": "node scripts/bbc/sync.mjs",
+    "bbc:align": "node scripts/bbc/align-timings.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.91.1",

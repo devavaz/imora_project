@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, MagnifyingGlass, BookOpen, Exam, Headphones } from "@phosphor-icons/react/dist/ssr";
+import { ArrowLeft, MagnifyingGlass, BookOpen, Exam } from "@phosphor-icons/react/dist/ssr";
 import Navbar from "@/components/Navbar";
 
 export const metadata: Metadata = {
@@ -13,7 +13,6 @@ const QUICK_LINKS = [
   { href: "/drills",    label: "Drills",     icon: MagnifyingGlass, desc: "Targeted question-type practice" },
   { href: "/tests",     label: "Mock Tests",  icon: Exam,            desc: "Full Cambridge practice papers" },
   { href: "/courses",   label: "Lessons",     icon: BookOpen,        desc: "Structured IELTS courses" },
-  { href: "/podcast",   label: "Podcast",     icon: Headphones,      desc: "BBC 6 Minute English" },
 ];
 
 export default function NotFound() {

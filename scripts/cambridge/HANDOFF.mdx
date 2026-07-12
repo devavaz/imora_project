@@ -1,0 +1,343 @@
+# Cambridge IELTS 1–19 — extraction handoff
+
+**Date:** 2026-07-11  
+**Workspace:** `/Users/avazbek/Desktop/get9`  
+**Source PDFs + MP3s:** `/Users/avazbek/Desktop/tests/{1..19}/`  
+**Continue with:** Claude Code (this doc is the handoff)
+
+---
+
+## Goal
+
+Make every official Cambridge Academic test **1–19 × T1–T4** fully exam-ready:
+
+- Real reading passages + question stems (not `Question N` stubs)
+- Real listening stems + working audio
+- Complete answer keys (1–40 reading + 1–40 listening)
+- Writing / speaking where the book has them
+- Seeded to Firestore + audio on R2
+
+---
+
+## What was already done
+
+### 1. Audio (complete)
+
+- **304/304** MP3s imported from `/Users/avazbek/Desktop/tests` →  
+  `public/cambridge/cambridge-N/test-T/listening-section-S.mp3`
+- Uploaded to **Cloudflare R2** bucket `imora-assets` (full 16/16 per book for books 1–19)
+- Import script handles every naming convention found in the source folder:
+
+```bash
+node scripts/import-cambridge-audio.mjs
+node scripts/import-cambridge-audio.mjs --dry-run
+node scripts/import-cambridge-audio.mjs --only=9,10,11
+```
+
+File: `scripts/import-cambridge-audio.mjs`
+
+**Book 12 audio note:** source files are labeled Test 5–8 → mapped to Academic tests 1–4.  
+**Books 7–8:** `Track 01–08` + `(2)` variants → T1–T2 (plain) and T3–T4 (`(2)`).
+
+Serve path in JSON:
+
+```text
+/cambridge/cambridge-{n}/test-{t}/listening-section-{s}.mp3
+```
+
+Browser resolves via `resolveCambridgeAsset` → `/api/cambridge-audio?p=...` → R2.
+
+### 2. Answer keys (complete)
+
+- Every existing test has **answer keys for every question number that appears in groups**
+- Cambridge 3: full 40/40 L+R rewritten from PDF answer key pages (raw text)
+- C1 T3 listening: added Q41–42 (older books sometimes have 42 listening Qs)
+- C9 T1–T2, C10 T1–T3, C11 all 4: answer keys filled from OCR of official keys
+- Multi answers use arrays (alternatives or choose-two), matching `src/lib/scoring.ts`
+
+### 3. Missing tests created
+
+| Book | Tests added | Status |
+|---|---|---|
+| `cambridge-9` | T1, T2 | Passages + keys + audio; stems OCR-noisy |
+| `cambridge-10` | T1, T2, T3 | Same |
+| `cambridge-11` | T1–T4 (whole book was missing) | Same |
+| book.json | Updated `testNumbers: [1,2,3,4]` for 9, 10, 11 | Done |
+
+### 4. Empty reading passages restored (OCR / text PDF)
+
+| Book | Tests | Method |
+|---|---|---|
+| cambridge-3 | T1–T4 | Text-layer PDF + column-aware extract; T1 reading groups fully hand-fixed |
+| cambridge-5 | T1–T4 | OCR column-split + extract |
+| cambridge-6 | T2, T4 | Per-test PDFs OCR’d |
+| cambridge-8 | T3 | OCR pages 63–78 |
+
+### 5. OCR + parse tooling added
+
+| Script | Purpose |
+|---|---|
+| `scripts/import-cambridge-audio.mjs` | Map source MP3s → `public/cambridge/...` |
+| `scripts/cambridge/ocr-test-pages.mjs` | pdftoppm + column-split + tesseract → `~/ocr-work/<label>/all.txt` |
+| `scripts/cambridge/parse-ocr-to-test.py` | OCR → reading/listening/writing skeleton (deterministic) |
+| `scripts/cambridge/structure-from-ocr.mjs` | OCR → Gemini structured JSON (**blocked**: Gemini prepay credits depleted) |
+| `scripts/cambridge/extract-reading-from-pdf.py` | Text-layer PDF reading extract (partial success) |
+| `scripts/upload-cambridge-to-r2.mjs` | Upload `public/cambridge/**` to R2 (`--only=mp3 --skip-existing`) |
+| `scripts/seed-firestore.mjs` | Seed local JSON → Firestore |
+
+### 6. Firestore
+
+```bash
+node scripts/seed-firestore.mjs --only=cambridge
+# Last run: cambridge_books: 23 · cambridge_tests: 166
+```
+
+Runtime reads Firestore only (`src/data/cambridge/queries.ts`), not local JSON.
+
+---
+
+## Source layout
+
+```text
+/Users/avazbek/Desktop/tests/
+  1/ … 19/          # one folder per book
+    *.pdf           # full book (book 6 = per-test PDFs)
+    *.mp3           # 16 files per book (4 tests × 4 sections)
+```
+
+Local data:
+
+```text
+src/data/cambridge/books/cambridge-{n}/
+  book.json
+  test-1.json … test-4.json
+
+public/cambridge/cambridge-{n}/test-{t}/
+  listening-section-{1..4}.mp3
+  writing-task-1.png (some)
+```
+
+OCR cache (local machine, not in git):
+
+```text
+~/ocr-work/
+  c9-t1-full/all.txt, c9-t1-merged.txt, c9-t2-full/
+  c10-t1-full/ … c10-t3-full/
+  c11-t1-full/ … c11-t4-full/
+  c12-t1-full/, c12-t2-full/, c12-t4-full/
+  c5-t1r/ … c5-t4r/, c6-t2/, c6-t4/, c8-t3r/
+  c3-t4p2/  # etc.
+```
+
+Schema (do not change casually): `src/data/cambridge/types.ts`  
+Agent rules: `scripts/cambridge/AGENT.md`
+
+---
+
+## Readiness snapshot (last audit)
+
+Rough grades for 76 Cambridge tests (1–19 × 4):
+
+| Grade | ~Count | Meaning |
+|---|---|---|
+| **BEST** | ~44 | Full passages, mostly real stems, answers, audio |
+| **READY** | ~11 | Usable; minor OCR/transcript gaps |
+| **PARTIAL** | ~21 | Passages + answers + audio OK; **listening/reading stems still OCR-noisy** |
+| **BROKEN** | 0 | No missing files |
+
+### Ship freely (high confidence)
+
+- **Cambridge 13–19** (all skills)
+- C9 T3–T4, C10 T4, C8 T1/T4, C5 T2, C6 T3, many mid-book tests
+
+### Still PARTIAL (need stem polish)
+
+```text
+c2t2, c3t1–t4, c5t3, c7t1–t4, c8t3,
+c9t1–t2, c10t1–t2, c11t1–t3, c12t1–t2–t4
+```
+
+(Exact list may shift slightly after re-audit; run the audit snippet below.)
+
+### UI readiness
+
+- **Yes** — exam UI, catalog, audio API, scoring all work.
+- UI does **not** hide partial content. Partial tests still appear as Cambridge entries; users will see messy stems / thin writing if not filtered.
+- Catalog: `src/app/tests/page.tsx` lists any test with reading or `audioUrl`.
+- Optional next step: hide PARTIAL books until stem quality is fixed.
+
+---
+
+## What’s wrong on PARTIAL tests
+
+1. **Listening stems** — many recovered as `Question N` or bare `N _____` or passage fragments mis-harvested as Q numbers (OCR line noise; reading vs listening number spaces collide if not split carefully).
+2. **Reading groups** — often one big `short_answer` group instead of correct types (TFNG, matching_headings, MCQ with options, etc.).
+3. **Writing/speaking** — often thin or generic on newly scaffolded tests.
+4. **Transcripts** — mostly empty on older books (optional for product; audio works without them).
+5. **OCR typos** — e.g. `| 775` → should be `1775`; some titles wrong on C6 T4 (PDF content is pharma sales / literacy / bullying, not the old stub titles).
+
+---
+
+## How to continue (Claude Code checklist)
+
+### A. Preferred: Gemini structure pass (best quality)
+
+Gemini CLI is installed but **prepay credits were depleted** (`429 RESOURCE_EXHAUSTED`). After billing is fixed:
+
+```bash
+# Example: structure one test from existing OCR
+node scripts/cambridge/structure-from-ocr.mjs \
+  --book=cambridge-11 --test=1 \
+  --ocr=~/ocr-work/c11-t1-full/all.txt \
+  --section=both
+
+# Then seed
+node scripts/seed-firestore.mjs --only=cambridge
+```
+
+Priority order for structure pass:
+
+1. `cambridge-11` tests 1–4  
+2. `cambridge-9` T1–T2  
+3. `cambridge-10` T1–T3  
+4. `cambridge-12` T1, T2, T4  
+5. `cambridge-8` T3, `cambridge-3` all (listening), `cambridge-7` listening  
+
+OCR for most of these **already exists** under `~/ocr-work/`.
+
+### B. Without Gemini: improve deterministic parse
+
+1. Re-OCR with higher DPI if needed:
+
+```bash
+node scripts/cambridge/ocr-test-pages.mjs \
+  --pdf="/Users/avazbek/Desktop/tests/11/Cambridge IELTS 11 - Clear PDF Version.pdf" \
+  --start=8 --end=30 --label=c11-t1-full --dpi=200
+```
+
+2. Run parse (preserves answerKey + audioUrl):
+
+```bash
+python3 scripts/cambridge/parse-ocr-to-test.py \
+  --book cambridge-11 --test 1 \
+  --ocr ~/ocr-work/c11-t1-full/all.txt
+```
+
+3. Manually fix high-value groups (see C3 T1 pattern in git history / `test-1.json` — full matching_headings + MCQ with options).
+
+4. For text-layer PDFs (books **1–3**, partial **2/4**): prefer `pdftotext` / pymupdf `get_text()` over OCR.
+
+### C. After any content change
+
+```bash
+# Validate JSON
+node -e "JSON.parse(require('fs').readFileSync('src/data/cambridge/books/cambridge-11/test-1.json','utf8')); console.log('ok')"
+
+# Re-seed
+node scripts/seed-firestore.mjs --only=cambridge
+
+# Optional: re-upload only new local audio
+node scripts/upload-cambridge-to-r2.mjs --only=mp3 --skip-existing
+```
+
+### D. Quick readiness audit (paste into shell)
+
+```bash
+node <<'EOF'
+const fs=require('fs');
+function paraText(p){return typeof p==='string'?p:(p?.text||'')}
+function isStub(p){
+  if(!p||p.length<4) return true;
+  if(/^Question \d+$/i.test(p.trim())) return true;
+  if(/^\d+\s*_____$/.test(p.trim())) return true;
+  return false;
+}
+for(let n=1;n<=19;n++) for(let t=1;t<=4;t++){
+  const f=`src/data/cambridge/books/cambridge-${n}/test-${t}.json`;
+  if(!fs.existsSync(f)) { console.log('MISSING',n,t); continue; }
+  const d=JSON.parse(fs.readFileSync(f,'utf8'));
+  let rC=0,rI=0,rS=0,lI=0,lS=0;
+  for(const p of d.reading||[]){
+    rC+=(p.paragraphs||[]).reduce((s,x)=>s+paraText(x).length,0);
+    for(const g of p.groups||[]) for(const it of g.items||[]){rI++;if(isStub(it.prompt))rS++;}
+  }
+  for(const s of d.listening||[]) for(const g of s.groups||[]) for(const it of g.items||[]){lI++;if(isStub(it.prompt))lS++;}
+  const rP=rI?Math.round(100*rS/rI):100, lP=lI?Math.round(100*lS/lI):100;
+  if(rP>40||lP>40||rC<3000) console.log(`PARTIAL c${n}t${t} rChars=${rC} rStub=${rP}% lStub=${lP}%`);
+}
+EOF
+```
+
+---
+
+## Important implementation notes
+
+### Schema (`CambridgeTest`)
+
+- `reading`: 3 passages, continuous Q1–40  
+- `listening`: 4 sections, continuous Q1–40, `audioUrl` required  
+- `answerKey.reading` / `answerKey.listening`: keys `"1"`…`"40"`, values `string | string[]`  
+- Arrays = alternatives **or** multi-select (see scoring in `src/lib/scoring.ts`)  
+- Matching headings: `choices` = roman pool; `items[].prompt` = `Paragraph A`  
+- Completion types: prefer `context` with `_____` blanks  
+
+### PDF reality
+
+| Books | Text layer? |
+|---|---|
+| 1–3 | Yes (use pymupdf / pdftotext) |
+| 4–19 (most) | Scanned → OCR (tesseract works from **home paths**, not always `/tmp`) |
+| 6 | Per-test PDFs under `tests/6/` |
+
+### Known good reference tests
+
+Use these as quality bars when editing:
+
+- `cambridge-19/test-1.json`  
+- `cambridge-17/test-1.json`  
+- `cambridge-3/test-1.json` (reading groups hand-fixed)  
+- `cambridge-9/test-3.json` (was already solid before this work)
+
+### Do not
+
+- Invent answers — only from official answer keys  
+- Paraphrase passages — copy verbatim (light OCR typo fix OK)  
+- Read local JSON at runtime in app code — seed Firestore  
+- Assume Gemini works until credits restored  
+
+---
+
+## Suggested Claude Code first tasks
+
+1. **Top up Gemini** → run `structure-from-ocr.mjs` on all `~/ocr-work/c11-t*-full/all.txt` and c9/c10/c12 OCR folders.  
+2. **C3 listening** — text PDF available; extract form/note questions properly (pages ~12–18, 34–42, 56–64, 80–88).  
+3. **C7 listening stems** — OCR listening pages only; keep existing reading.  
+4. **Hide PARTIAL** in `src/app/tests/page.tsx` until stem quality ≥ READY (optional product gate).  
+5. **Writing images** — extract Task 1 charts via `pdftoppm` + crop per `AGENT.md` §4a.  
+6. Re-run readiness audit + seed after each batch.
+
+---
+
+## Env vars needed
+
+```text
+# Firestore seed / admin
+NEXT_PUBLIC_FIREBASE_PROJECT_ID
+FIREBASE_CLIENT_EMAIL
+FIREBASE_PRIVATE_KEY
+
+# R2 audio/images
+R2_ACCOUNT_ID
+R2_ACCESS_KEY_ID
+R2_SECRET_ACCESS_KEY
+R2_BUCKET
+NEXT_PUBLIC_R2_PUBLIC_URL
+```
+
+Loaded from `.env` then `.env.local` by scripts.
+
+---
+
+## One-line status for Claude
+
+> Cambridge 1–19 audio and answer keys are done and seeded; ~55 tests are exam-usable; ~21 still need **question-stem / group-type polish** from existing OCR under `~/ocr-work` (Gemini preferred once credits work). Prefer improving PARTIAL tests over re-importing audio.

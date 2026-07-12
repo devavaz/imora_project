@@ -1,8 +1,14 @@
+import { randomInt } from "node:crypto";
 import { NextResponse } from "next/server";
 import { Timestamp } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
 import { bindTelegramChat, findUidByChat } from "@/lib/telegram/link";
 import { sendTodaysPlan } from "@/lib/telegram/daily";
+import {
+  handleAdminProCommand,
+  isAdminProCommand,
+  isTelegramAdmin,
+} from "@/lib/telegram/admin-pro";
 
 /**
  * Telegram bot webhook. Telegram POSTs every update (messages, button taps)
@@ -10,6 +16,7 @@ import { sendTodaysPlan } from "@/lib/telegram/daily";
  *   - `/start`            → welcome + a "get code" button
  *   - `/login`            → mint a 6-digit code and send it
  *   - the "Renew" button  → mint a fresh code in place
+ *   - admin Pro cmds      → /pro /revokepro /whois (TELEGRAM_ADMIN_CHAT_IDS)
  *
  * The code is written to `loginCodes/{code}`; the website's
  * /api/auth/telegram/code endpoint reads + burns it to log the user in.
@@ -55,10 +62,10 @@ async function getOrCreateCode(from: TgUser): Promise<{ code: string; reused: bo
     }
   }
 
-  // Mint a fresh, collision-free 6-digit code.
+  // Mint a fresh, collision-free 6-digit code (CSPRNG — not Math.random).
   let code = "";
   for (let i = 0; i < 5; i++) {
-    code = String(Math.floor(100000 + Math.random() * 900000));
+    code = String(randomInt(100000, 1000000)); // inclusive 100000 … exclusive 1000000
     const snap = await adminDb.collection("loginCodes").doc(code).get();
     const d = snap.data();
     if (!snap.exists || d?.consumed || (typeof d?.expiresAt === "number" && Date.now() > d.expiresAt)) break;
@@ -225,6 +232,35 @@ export async function POST(request: Request) {
         parse_mode: "Markdown",
         reply_markup: result.reused ? undefined : RENEW_KEYBOARD,
       });
+      return NextResponse.json({ ok: true });
+    }
+
+    // ── Admin Pro commands (/pro, /revokepro, /whois, /adminhelp) ──
+    if (msg?.text && isAdminProCommand(msg.text)) {
+      const fromId = msg.from?.id;
+      if (!fromId || !isTelegramAdmin(fromId)) {
+        await callTelegram("sendMessage", {
+          chat_id: msg.chat.id,
+          text: "⛔ Admin only.",
+        });
+        return NextResponse.json({ ok: true });
+      }
+      try {
+        const reply = await handleAdminProCommand(msg.text);
+        if (reply) {
+          await callTelegram("sendMessage", {
+            chat_id: msg.chat.id,
+            text: reply,
+            parse_mode: "Markdown",
+          });
+        }
+      } catch (err) {
+        console.error("[telegram admin] command failed", err);
+        await callTelegram("sendMessage", {
+          chat_id: msg.chat.id,
+          text: `❌ Failed: ${err instanceof Error ? err.message : "unknown error"}`,
+        });
+      }
       return NextResponse.json({ ok: true });
     }
 

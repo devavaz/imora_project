@@ -118,6 +118,25 @@ type HomeChallenge = {
   color: string;
   bg: string;
   xp: number;
+  personalized?: boolean;
+};
+
+type ChallengeProgress = {
+  done: number;
+  total: number;
+  completed: {
+    id: string;
+    title: string;
+    category: HomeChallenge["category"];
+    scoreLabel: string;
+    xpEarned: number;
+  }[];
+};
+
+type SkillMeta = {
+  n: number;
+  fullN: number;
+  updatedAt: string | null;
 };
 
 // ── Practice accuracy ───────────────────────────────────────────────────────
@@ -149,22 +168,6 @@ const QT_META: Record<string, { label: string; slug: string }> = (() => {
 function prettifyType(raw: string): string {
   return raw.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
-
-// Sample fallbacks — shown only until the user has real data for that lens.
-const LR_SAMPLE: PerfItem[] = [
-  { label: "True / False / Not Given", value: 84, unit: "percent", attempts: 48 },
-  { label: "Matching Headings", value: 62, unit: "percent", attempts: 35 },
-  { label: "Multiple Choice", value: 73, unit: "percent", attempts: 54 },
-  { label: "Sentence Completion", value: 90, unit: "percent", attempts: 61 },
-  { label: "Diagram Labeling", value: 56, unit: "percent", attempts: 19 },
-  { label: "Table Completion", value: 77, unit: "percent", attempts: 28 },
-];
-const WS_SAMPLE: PerfItem[] = [
-  { label: "Task Achievement", value: 6.0, unit: "band", attempts: 3 },
-  { label: "Coherence & Cohesion", value: 6.5, unit: "band", attempts: 3 },
-  { label: "Lexical Resource", value: 5.5, unit: "band", attempts: 3 },
-  { label: "Grammatical Range & Accuracy", value: 6.0, unit: "band", attempts: 3 },
-];
 
 // Below this many samples a row is real but too thin to trust — flagged, not hidden.
 const LOW_SAMPLE = 5;
@@ -208,8 +211,11 @@ type HomeQueryData = {
   profile: HomeProfile | null;
   activeCourse: HomeActiveCourse | null;
   challenges: HomeChallenge[];
+  challengeProgress?: ChallengeProgress;
   dailyActivity?: { problemsSolved?: number; lessonsCompleted?: number };
   skillBands?: Record<SkillKey, number | null>;
+  skillMeta?: Record<SkillKey, SkillMeta>;
+  overallBand?: number | null;
   recentSessions?: RecentSession[];
   practiceAccuracy?: {
     questionTypes: { type: string; accuracy: number; attempts: number; sessions: number }[];
@@ -244,8 +250,20 @@ export default function HomePage() {
     },
     enabled: !!user && !sessionSyncing,
     staleTime: 2 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
   });
+
+  // Keep Skill shape / Daily Challenge / accuracy live after every practice
+  // write (exams, drills). Fired from recordPracticeSession on success.
+  useEffect(() => {
+    if (!user) return;
+    const onSession = () => {
+      void queryClient.invalidateQueries({ queryKey: ["home", user.uid] });
+      void queryClient.invalidateQueries({ queryKey: ["profile"] });
+    };
+    window.addEventListener("get9:session-recorded", onSession);
+    return () => window.removeEventListener("get9:session-recorded", onSession);
+  }, [user, queryClient]);
 
   // The saved study plan — Today's Route surfaces today's first task from it.
   // Shares the ["planner"] cache key + payload shape with CalendarPlanner so the
@@ -274,9 +292,15 @@ export default function HomePage() {
       }
     );
   }, [homeData?.skillBands]);
+  const skillMeta = useMemo(
+    () => homeData?.skillMeta ?? null,
+    [homeData?.skillMeta],
+  );
+  const overallBand = homeData?.overallBand ?? null;
   const recentSessions = useMemo(() => homeData?.recentSessions ?? [], [homeData?.recentSessions]);
+  const challengeProgress = homeData?.challengeProgress;
 
-  // ── Practice accuracy — real data with a sample fallback per lens ──
+  // ── Practice accuracy — real sessions only (no sample placeholders) ──
   const perf = useMemo(() => {
     const pa = homeData?.practiceAccuracy;
     const realLR: PerfItem[] = (pa?.questionTypes ?? []).map((q) => {
@@ -295,17 +319,13 @@ export default function HomePage() {
       unit: "band" as const,
       attempts: c.samples,
     }));
-    const lrItems = realLR.length > 0 ? realLR : LR_SAMPLE;
-    const wsItems = realWS.length > 0 ? realWS : WS_SAMPLE;
-    // Weakest real reading/listening type with a drill route → "sharpen next" CTA.
     const focus = realLR.length > 0
-      ? [...realLR].sort((a, b) => a.value - b.value).find((i) => i.href)
+      ? [...realLR].sort((a, b) => a.value - b.value).find((i) => i.href && i.attempts >= LOW_SAMPLE)
+        ?? [...realLR].sort((a, b) => a.value - b.value).find((i) => i.href)
       : undefined;
     return {
-      lrItems,
-      wsItems,
-      lrIsSample: realLR.length === 0,
-      wsIsSample: realWS.length === 0,
+      lrItems: realLR,
+      wsItems: realWS,
       anyReal: realLR.length > 0 || realWS.length > 0,
       focus,
     };
@@ -764,14 +784,50 @@ export default function HomePage() {
                   </div>
                   <span className="text-sm font-bold text-foreground max-md:text-xs">Daily Challenge</span>
                 </div>
-                {!loadingChallenges && displayChallenges.length > 0 && (
+                {!loadingChallenges && challengeProgress && challengeProgress.total > 0 && (
                   <span className="rounded-full bg-coral/10 px-3 py-0.5 text-[10px] font-bold text-coral">
-                    +{displayChallenges.reduce((sum, c) => sum + c.xp, 0)} XP
+                    {challengeProgress.done}/{challengeProgress.total} done
                   </span>
                 )}
               </div>
 
               <div className="p-6 max-md:p-3.5">
+                {/* Progress from real session scores */}
+                {!loadingChallenges && challengeProgress && challengeProgress.total > 0 && (
+                  <div className="mb-4">
+                    <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold text-muted">
+                      <span>Today&apos;s progress</span>
+                      <span className="text-foreground">
+                        {challengeProgress.done}/{challengeProgress.total}
+                      </span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-surface">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-coral to-amber-400 transition-all duration-500"
+                        style={{
+                          width: `${Math.round((challengeProgress.done / Math.max(1, challengeProgress.total)) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                    {challengeProgress.completed.length > 0 && (
+                      <ul className="mt-2.5 space-y-1">
+                        {challengeProgress.completed.map((c) => (
+                          <li
+                            key={c.id}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-primary/[0.06] px-2.5 py-1.5 text-[11px]"
+                          >
+                            <span className="flex min-w-0 items-center gap-1.5 font-semibold text-foreground">
+                              <CheckCircle size={13} weight="fill" className="shrink-0 text-primary" />
+                              <span className="truncate">{c.title}</span>
+                            </span>
+                            <span className="shrink-0 font-bold text-primary">{c.scoreLabel}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-3 gap-3 max-md:flex max-md:gap-2.5 max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[-ms-overflow-style:none] max-md:[&::-webkit-scrollbar]:hidden max-md:-mx-3.5 max-md:px-3.5 max-md:pb-1">
                   {loadingChallenges ? (
                     [1, 2, 3].map((i) => (
@@ -783,11 +839,11 @@ export default function HomePage() {
                       </div>
                     ))
                   ) : displayChallenges.length === 0 ? (
-                    <div className="col-span-3 flex flex-col items-center gap-2 py-8 text-center">
+                    <div className="col-span-3 flex flex-col items-center gap-2 py-6 text-center">
                       <CheckCircle size={28} weight="fill" className="text-primary" />
                       <p className="text-sm font-bold text-foreground">All done for today</p>
                       <p className="text-xs text-muted">
-                        You&apos;ve cleared today&apos;s challenge — fresh tasks arrive tomorrow.
+                        Scores are saved — fresh tasks arrive tomorrow as content updates.
                       </p>
                     </div>
                   ) : (
@@ -797,6 +853,11 @@ export default function HomePage() {
                         href={task.href}
                         className={`group relative flex flex-col items-start gap-3 rounded-xl border bg-surface/40 p-4 transition-all hover:-translate-y-0.5 hover:bg-surface/70 max-md:min-w-[200px] max-md:flex-shrink-0 max-md:gap-2 max-md:rounded-lg max-md:p-3 ${CHALLENGE_BORDER[task.category]}`}
                       >
+                        {task.personalized && (
+                          <span className="absolute right-2 top-2 rounded-full bg-coral/15 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-coral">
+                            For you
+                          </span>
+                        )}
                         <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${task.bg} max-md:h-8 max-md:w-8 max-md:rounded-lg`}>
                           {task.icon === "BookOpen" && <BookOpen size={20} weight="duotone" className={task.color} />}
                           {task.icon === "Headphones" && <Headphones size={20} weight="duotone" className={task.color} />}
@@ -836,12 +897,11 @@ export default function HomePage() {
                 {perf.anyReal ? (
                   <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[10px] font-bold text-primary">
                     <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                    From your last 50 sessions
+                    Live from your sessions
                   </span>
                 ) : (
-                  <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-amber-500/10 px-3 py-1 text-[10px] font-bold text-amber-600">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                    Sample — practice to populate
+                  <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-[10px] font-bold text-muted">
+                    No data yet
                   </span>
                 )}
               </div>
@@ -863,6 +923,21 @@ export default function HomePage() {
                       </div>
                     ))}
                   </div>
+                ) : !perf.anyReal ? (
+                  <div className="flex flex-col items-center gap-2 py-10 text-center">
+                    <ChartLineUp size={28} weight="duotone" className="text-muted" />
+                    <p className="text-sm font-bold text-foreground">Scores will appear here</p>
+                    <p className="max-w-sm text-xs text-muted leading-relaxed">
+                      Finish drills and full tests — accuracy by question type and Writing/Speaking
+                      criteria update automatically from every session.
+                    </p>
+                    <Link
+                      href="/drills"
+                      className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline"
+                    >
+                      Start a drill <ArrowRight size={12} weight="bold" />
+                    </Link>
+                  </div>
                 ) : (
                   <>
                     <div className="grid gap-x-10 gap-y-9 md:grid-cols-2 max-md:gap-y-7">
@@ -870,13 +945,11 @@ export default function HomePage() {
                         title="Listening & Reading"
                         caption="by question type"
                         items={perf.lrItems}
-                        isSample={perf.lrIsSample}
                       />
                       <PerfPanel
                         title="Writing & Speaking"
                         caption="by band criterion"
                         items={perf.wsItems}
-                        isSample={perf.wsIsSample}
                       />
                     </div>
 
@@ -1027,7 +1100,9 @@ export default function HomePage() {
                   <span className="text-sm font-bold text-foreground max-md:text-xs">Skill shape</span>
                 </div>
                 <span className="rounded-full bg-primary/10 px-3 py-0.5 text-[10px] font-bold text-primary">
-                  Goal {targetBand.toFixed(1)}
+                  {overallBand != null
+                    ? `Est. ${overallBand.toFixed(1)} · goal ${targetBand.toFixed(1)}`
+                    : `Goal ${targetBand.toFixed(1)}`}
                 </span>
               </div>
 
@@ -1035,7 +1110,12 @@ export default function HomePage() {
                 {loadingCourse ? (
                   <div className="mx-auto my-4 aspect-square w-[78%] max-w-[220px] rounded-full skeleton" />
                 ) : (
-                  <SkillRadar bands={skillBands} target={targetBand} attempted={attemptedCount} />
+                  <SkillRadar
+                    bands={skillBands}
+                    meta={skillMeta}
+                    target={targetBand}
+                    attempted={attemptedCount}
+                  />
                 )}
               </div>
             </Card>
@@ -1246,10 +1326,12 @@ function SetLink({ children }: { children: React.ReactNode }) {
 // ── Skill shape radar — four-axis band radar with a dashed target ring ──
 function SkillRadar({
   bands,
+  meta,
   target,
   attempted,
 }: {
   bands: Record<SkillKey, number | null>;
+  meta: Record<SkillKey, SkillMeta> | null;
   target: number;
   attempted: number;
 }) {
@@ -1257,7 +1339,7 @@ function SkillRadar({
   useEffect(() => {
     const t = setTimeout(() => setDrawn(true), 90);
     return () => clearTimeout(t);
-  }, []);
+  }, [bands]);
 
   const AXES: { key: SkillKey; label: string; angle: number; color: string }[] = [
     { key: "listening", label: "Listening", angle: -90, color: "#8b5cf6" },
@@ -1290,7 +1372,6 @@ function SkillRadar({
           </linearGradient>
         </defs>
 
-        {/* grid rings */}
         {[0.25, 0.5, 0.75, 1].map((f) => (
           <polygon
             key={f}
@@ -1303,13 +1384,11 @@ function SkillRadar({
           />
         ))}
 
-        {/* axes */}
         {AXES.map((ax) => {
           const [x, y] = pt(ax.angle, R);
           return <line key={ax.key} x1={CX} y1={CY} x2={x} y2={y} className="stroke-border" strokeWidth="1" opacity="0.55" />;
         })}
 
-        {/* target goal ring */}
         <polygon
           points={poly(() => (target / 9) * R)}
           fill="none"
@@ -1320,7 +1399,6 @@ function SkillRadar({
           strokeLinejoin="round"
         />
 
-        {/* data polygon (grows in) */}
         <g
           style={{
             transformBox: "fill-box",
@@ -1337,17 +1415,18 @@ function SkillRadar({
           })}
         </g>
 
-        {/* labels */}
         {AXES.map((ax) => {
           const [lx, ly] = pt(ax.angle, R + 15);
           const anchor = ax.angle === 0 ? "start" : ax.angle === 180 ? "end" : "middle";
           const dy = ax.angle === -90 ? -3 : ax.angle === 90 ? 11 : -3;
           const b = bands[ax.key];
+          const n = meta?.[ax.key]?.n ?? 0;
           return (
             <text key={ax.key} x={lx} y={ly + dy} textAnchor={anchor} className="fill-foreground" fontSize="11" fontWeight="700">
               {ax.label}
               <tspan x={lx} dy="13" className="fill-muted" fontSize="11" fontWeight="800">
                 {b != null ? b.toFixed(1) : "—"}
+                {n > 0 ? ` ·${n}` : ""}
               </tspan>
             </text>
           );
@@ -1356,13 +1435,11 @@ function SkillRadar({
 
       {attempted === 0 && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <p className="max-w-[170px] rounded-xl bg-white/85 px-3 py-2 text-center text-[11px] font-semibold leading-snug text-muted backdrop-blur-sm">
-            Take a Listening or Reading test to map your skill shape.
+          <p className="max-w-[180px] rounded-xl bg-white/85 px-3 py-2 text-center text-[11px] font-semibold leading-snug text-muted backdrop-blur-sm">
+            Finish a full Listening or Reading test — skill shape updates live from every session.
           </p>
         </div>
       )}
-
-
     </div>
   );
 }
@@ -1372,12 +1449,10 @@ function PerfPanel({
   title,
   caption,
   items,
-  isSample = false,
 }: {
   title: string;
   caption: string;
   items: PerfItem[];
-  isSample?: boolean;
 }) {
   // Weakest first, by normalised fill so band and percent panels both order right.
   const sorted = [...items].sort((a, b) => perfFill(a) - perfFill(b));
@@ -1390,34 +1465,28 @@ function PerfPanel({
         <h3 className="text-sm font-black tracking-tight text-foreground">
           {title} <span className="text-[11px] font-semibold text-muted">· {caption}</span>
         </h3>
-        {isSample ? (
-          <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-600">
-            sample
-          </span>
-        ) : (
+        {items.length > 0 && (
           <span className="shrink-0 text-[11px] font-semibold text-muted">weakest first</span>
         )}
       </div>
 
       {sorted.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border/70 px-4 py-6 text-center text-[12px] text-muted">
-          No data yet — complete a few drills to see this.
+          No data yet — complete a few sessions to unlock this lens.
         </p>
       ) : (
-        <div className={`relative ${isSample ? "opacity-60" : ""}`}>
-          {/* gridlines aligned to the bar column (col 1 = 6rem + gap 0.75rem) */}
+        <div className="relative">
           <div className="pointer-events-none absolute inset-0 left-[6.75rem] flex justify-between">
             {[0, 1, 2, 3, 4].map((i) => (
               <span key={i} className="border-l border-dashed border-border/70" />
             ))}
           </div>
 
-          {/* rows */}
           <div className="relative grid grid-cols-[6rem_1fr] items-center gap-x-3 gap-y-4">
             {sorted.map((it) => {
               const c = perfColor(it);
               const fill = perfFill(it);
-              const lowData = !isSample && it.attempts < LOW_SAMPLE;
+              const lowData = it.attempts < LOW_SAMPLE;
               return (
                 <Fragment key={it.label}>
                   <span
@@ -1448,7 +1517,6 @@ function PerfPanel({
             })}
           </div>
 
-          {/* axis */}
           <div className="mt-2.5 grid grid-cols-[6rem_1fr] gap-x-3">
             <span />
             <div className="flex justify-between text-[10px] font-semibold text-muted">

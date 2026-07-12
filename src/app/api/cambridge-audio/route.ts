@@ -2,6 +2,7 @@ import { Readable } from "node:stream";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getUser } from "@/lib/auth-server";
+import { canAccessAudioPath } from "@/lib/pro/server";
 import { getR2Client, R2_BUCKET } from "@/lib/r2";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +42,12 @@ export async function GET(request: Request) {
   const key = raw.replace(/^\/+/, ""); // accept "/cambridge/..." or "cambridge/..."
   if (!key.startsWith("cambridge/") || key.includes("..") || !/\.mp3$/i.test(key)) {
     return new Response("Invalid path", { status: 400 });
+  }
+
+  // Freemium: free sample packs always stream; paid packs need Pro.
+  const access = await canAccessAudioPath(key);
+  if (!access.allowed) {
+    return new Response("Pro required", { status: 403 });
   }
 
   const forceStream = url.searchParams.get("stream") === "1";

@@ -51,6 +51,11 @@ export interface RecordSessionInput {
   criteria?: { name: string; band: number }[] | null;
   /** Activity-specific payload (answers, essay text, topic, …). */
   details?: Record<string, unknown>;
+  /**
+   * Optional stable id for idempotent writes (double-submit / network retry).
+   * Prefer `${module}:${source}:${activityType}` for full tests.
+   */
+  submitId?: string | null;
 }
 
 export interface RecordSessionResult {
@@ -108,6 +113,21 @@ export async function recordPracticeSession(
         .map((c) => ({ name: c.name.slice(0, 60), band: c.band }));
       if (clean.length > 0) body.criteria = clean;
     }
+    if (typeof input.submitId === "string" && input.submitId) {
+      body.submit_id = input.submitId.slice(0, 120);
+    } else if (input.source && input.activityType) {
+      // Stable-enough key so double-clicks on Submit don't double-award XP.
+      body.submit_id = `${input.module}:${input.source}:${input.activityType}${input.incomplete ? ":i" : ""}`;
+    }
+    // Optional details (capped server-side). Never send huge blobs.
+    if (input.details && typeof input.details === "object") {
+      try {
+        const json = JSON.stringify(input.details);
+        if (json.length <= 24_000) body.details = input.details;
+      } catch {
+        /* ignore */
+      }
+    }
 
     const res = await fetch("/api/sessions", {
       method: "POST",
@@ -118,6 +138,13 @@ export async function recordPracticeSession(
     });
 
     if (!res.ok) return { ok: false, error: `http-${res.status}` };
+
+    // Notify live dashboards (home Skill shape, Daily Challenge, accuracy) so
+    // they refetch without waiting for staleTime. Keep name stable — home listens.
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("get9:session-recorded"));
+    }
+
     return { ok: true };
   } catch (err) {
     return {
@@ -126,3 +153,6 @@ export async function recordPracticeSession(
     };
   }
 }
+
+/** CustomEvent name fired after a successful practice session write. */
+export const SESSION_RECORDED_EVENT = "get9:session-recorded";

@@ -49,11 +49,18 @@ export interface ListeningExamProps {
   transcriptOpen: boolean;
   onToggleTranscript: () => void;
   questionType: QuestionType;
+  /** Server-returned keys after submit (empty before). */
+  correctAnswers?: Record<number, AnswerValue>;
+  /** Server-returned transcript after submit. */
+  reviewTranscript?: string;
+  submitting?: boolean;
 }
 
 export function ListeningExam(props: ListeningExamProps) {
   const { drill, label, index, total, isLast, answers, submitted, score } = props;
   const listening = drill.listening!;
+  const correctAnswers = props.correctAnswers ?? {};
+  const reviewTranscript = props.reviewTranscript ?? "";
   const [from, to] = drill.group.range;
 
   const [timeLeft, setTimeLeft] = useState(600);
@@ -217,12 +224,12 @@ export function ListeningExam(props: ListeningExamProps) {
               setActiveQuestion={setActiveQuestion}
               registerQuestionRef={registerRef}
               submitted={submitted}
-              correctAnswers={drill.answers}
+              correctAnswers={correctAnswers}
             />
           </div>
 
           {/* Transcript — post-submit only */}
-          {submitted && listening.transcript && (
+          {submitted && reviewTranscript && (
             <div className="pt-4 border-t border-slate-200 mt-6 space-y-3">
               <h3 className="text-[11px] font-bold uppercase tracking-widest text-slate-500 font-mono">
                 Transcript (review)
@@ -241,7 +248,7 @@ export function ListeningExam(props: ListeningExamProps) {
                 </button>
                 {props.transcriptOpen && (
                   <div className="px-4 py-3 border-t border-slate-200 bg-slate-50/50 text-base leading-[1.85] whitespace-pre-line text-slate-800 font-serif">
-                    {listening.transcript}
+                    {reviewTranscript}
                   </div>
                 )}
               </div>
@@ -264,7 +271,8 @@ export function ListeningExam(props: ListeningExamProps) {
                   ((typeof v === "string" && v.trim().length > 0) ||
                     (Array.isArray(v) && v.length > 0));
                 const isCurrent = activeQuestion === qNum;
-                const isWrong = submitted && !isAnswerCorrect(answers[qNum], drill.answers[qNum]);
+                const isWrong =
+                  submitted && !isAnswerCorrect(answers[qNum], correctAnswers[qNum]);
 
                 let textCls = "text-slate-400";
                 if (isCurrent) textCls = "text-rose-600 font-semibold";
@@ -309,8 +317,14 @@ export function ListeningExam(props: ListeningExamProps) {
             {!submitted ? (
               <button
                 onClick={props.onSubmit}
-                disabled={!props.allAnswered}
-                title={props.allAnswered ? "Submit" : "Answer every question to submit"}
+                disabled={!props.allAnswered || props.submitting}
+                title={
+                  props.submitting
+                    ? "Scoring…"
+                    : props.allAnswered
+                      ? "Submit"
+                      : "Answer every question to submit"
+                }
                 className="h-8 w-8 ml-1 rounded-md bg-rose-500 text-white hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors"
               >
                 <Check className="h-4 w-4" strokeWidth={2.5} />

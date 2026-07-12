@@ -18,6 +18,7 @@ import {
   type BookSummary,
   type TestRow,
 } from "@/data/cambridge/queries";
+import { bookCategory, packKey, selectFreeTestPacks } from "@/lib/pro/access";
 import { TestsClient, type TestItem } from "./tests-client";
 import type { QuestionGroup, QuestionItem } from "@/data/cambridge/types";
 
@@ -41,15 +42,12 @@ function questionNumbers(groups: QuestionGroup[]): number[] {
     .sort((a, b) => a - b);
 }
 
-function bookCategory(bookId: string): TestItem["category"] {
-  if (bookId === "101") return "101";
-  if (bookId.startsWith("real-ielts-")) return "Real-Exam";
-  if (bookId.startsWith("zim-")) return "ZIM";
-  if (bookId.startsWith("gold-")) return "Gold";
-  return "Cambridge";
-}
-
-function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number): TestItem[] {
+function buildTestItems(
+  book: BookSummary,
+  test: TestRow,
+  displayNumber: number | undefined,
+  isPremium: boolean,
+): TestItem[] {
   const data = test.data;
   const baseTitle = `${book.title} · Test ${displayNumber ?? test.test_number}`;
   const items: TestItem[] = [];
@@ -86,7 +84,7 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
     part: "Full Test",
     difficulty: "Hard",
     bandRange: "Band 5.0 – 9.0",
-    isPremium: false,
+    isPremium,
     duration: 60,
     aiTag: "Official Cambridge passages",
     description: readingTitles
@@ -110,7 +108,7 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
       part: `Part ${n}` as TestItem["part"],
       difficulty: n === 3 ? "Hard" : n === 2 ? "Medium" : "Easy",
       bandRange: "Band 5.0 – 9.0",
-      isPremium: false,
+      isPremium,
       duration: 20,
       aiTag: `Passage ${n} only`,
       description: `${passage.title} · Q${from}–${to}.`,
@@ -133,7 +131,7 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
     part: "Full Test",
     difficulty: "Medium",
     bandRange: "Band 5.0 – 9.0",
-    isPremium: false,
+    isPremium,
     duration: 40,
     aiTag: "Official Cambridge audio",
     description: listeningContext
@@ -157,7 +155,7 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
       part: `Part ${n}` as TestItem["part"],
       difficulty: n >= 3 ? "Hard" : "Medium",
       bandRange: "Band 5.0 – 9.0",
-      isPremium: false,
+      isPremium,
       duration: 10,
       aiTag: `Section ${n} only`,
       description: `${truncate(section.context || `Section ${n}`, 90)} · Q${from}–${to}.`,
@@ -175,7 +173,7 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
     part: "Full Test",
     difficulty: "Hard",
     bandRange: "Band 5.0 – 9.0",
-    isPremium: false,
+    isPremium,
     duration: 60,
     aiTag: "Two writing tasks",
     description: "Task 1 (150 words) + Task 2 (250 words). 60 minutes.",
@@ -193,7 +191,7 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
       part: `Part ${n}` as TestItem["part"],
       difficulty: n === 2 ? "Hard" : "Medium",
       bandRange: "Band 5.0 – 9.0",
-      isPremium: false,
+      isPremium,
       duration: n === 1 ? 20 : 40,
       aiTag: `Task ${n} only`,
       description: truncate(task.prompt ?? task.instruction ?? `Task ${n}`, 110),
@@ -211,7 +209,7 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
     part: "Full Test",
     difficulty: "Medium",
     bandRange: "Band 5.0 – 9.0",
-    isPremium: false,
+    isPremium,
     duration: 15,
     aiTag: "Three speaking parts",
     description: "Parts 1, 2, 3 — interviewer-led discussion. ~15 minutes.",
@@ -231,7 +229,7 @@ function buildTestItems(book: BookSummary, test: TestRow, displayNumber?: number
       part: `Part ${n}` as TestItem["part"],
       difficulty: n === 3 ? "Hard" : "Medium",
       bandRange: "Band 5.0 – 9.0",
-      isPremium: false,
+      isPremium,
       duration: n === 1 ? 5 : n === 2 ? 4 : 6,
       aiTag: `Part ${n} — ${part.topic}`,
       description: truncate(summary ?? `Part ${n}`, 110),
@@ -253,13 +251,20 @@ export default async function TestsPage() {
       ? bookNum(a.book_id) - bookNum(b.book_id)
       : a.test_number - b.test_number,
   );
+
+  // Free tier: first full test pack in each category (all skills of that pack).
+  const freePacks = selectFreeTestPacks(
+    sorted.map((t) => ({ bookId: t.book_id, testNumber: t.test_number })),
+  );
+
   const bookCounter = new Map<string, number>();
   for (const row of sorted) {
     const book = booksById.get(row.book_id);
     if (!book) continue;
     const seq = (bookCounter.get(row.book_id) ?? 0) + 1;
     bookCounter.set(row.book_id, seq);
-    items.push(...buildTestItems(book, row, seq));
+    const isPremium = !freePacks.has(packKey(row.book_id, row.test_number));
+    items.push(...buildTestItems(book, row, seq, isPremium));
   }
 
   return (

@@ -4,6 +4,7 @@
 // with depended on which page the user happened to load first.
 
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { isProActive } from "@/lib/plans";
 
 export interface SessionUserLike {
   uid: string;
@@ -70,5 +71,21 @@ export async function resolveProfile(
         .update({ displayName: freshUser.displayName });
     }
   }
+
+  // Authoritative Pro flag for every consumer of resolveProfile (home, profile).
+  // Expired subs are treated as free even if isPro was left true in Firestore.
+  const active = isProActive(profileData);
+  if (profileData.isPro === true && !active) {
+    profileData.isPro = false;
+    // Best-effort clear so the next read is cheap; never block profile resolution.
+    adminDb
+      .collection("profiles")
+      .doc(user.uid)
+      .set({ isPro: false }, { merge: true })
+      .catch((e) => console.error("pro expiry clear failed:", e));
+  } else {
+    profileData.isPro = active;
+  }
+
   return profileData;
 }

@@ -7,6 +7,7 @@ import Navbar from "@/components/Navbar";
 import TelegramReminderCard from "@/components/TelegramReminderCard";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/lib/toast";
+import { pricingHref } from "@/lib/pro/return-path";
 import { isSoundEnabled, setSoundEnabled, getClickTone, setClickTone, CLICK_TONES } from "@/lib/sound";
 import {
   UserCircle,
@@ -225,7 +226,7 @@ export default function ProfilePage() {
                     <KeyVal k="Plan" v={<span className="font-semibold text-foreground">Free</span>} />
                     {/* Be Pro CTA */}
                     <button
-                      onClick={() => router.push("/pricing")}
+                      onClick={() => router.push(pricingHref("/profile"))}
                       className="mt-2 flex w-full items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-[#2ecc71] to-[#27ae60] px-4 py-3.5 text-left text-black transition-all hover:opacity-90 hover:scale-[1.01] active:scale-[0.99]"
                     >
                       <div>

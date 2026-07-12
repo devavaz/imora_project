@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
-import { getListenEpisodes } from "@/data/bbc/queries";
 
 const siteUrl = "https://get9.uz";
 
@@ -15,7 +14,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${siteUrl}/drills`,        lastModified: now, changeFrequency: "weekly",  priority: 0.9 },
     { url: `${siteUrl}/courses`,       lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
     { url: `${siteUrl}/vocabulary`,    lastModified: now, changeFrequency: "weekly",  priority: 0.7 },
-    { url: `${siteUrl}/podcast`,       lastModified: now, changeFrequency: "weekly",  priority: 0.7 },
   ];
 
   // ── Courses by skill ────────────────────────────────────────────────────────
@@ -44,20 +42,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.6,
   }));
 
-  // ── BBC podcast episode pages ────────────────────────────────────────────────
-  const episodes = getListenEpisodes();
-  const episodePages: MetadataRoute.Sitemap = episodes.map((ep) => ({
-    url: `${siteUrl}/podcast/${ep.id}`,
-    lastModified: ep.date ? new Date(ep.date) : now,
-    changeFrequency: "monthly" as const,
-    priority: 0.5,
-  }));
-
   return [
     ...staticPages,
     ...skillPages,
     ...readingDrillPages,
     ...listeningDrillPages,
-    ...episodePages,
   ];
 }

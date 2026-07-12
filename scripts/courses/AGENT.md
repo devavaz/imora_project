@@ -91,8 +91,10 @@ component use. The verification pass is told **not** to touch any of this.
 Lessons render through `src/components/lesson/blocks.tsx`. Generators may use
 ONLY: `<Callout type="tip|note|warning|example">`, `<Flow steps="A|B|C" />`,
 `<Steps><Step>…</Step></Steps>`, `<Compare><Do>…</Do><Dont>…</Dont></Compare>`,
-`<BandScale band="7" />`, `<KeyTerm>…</KeyTerm>`. Always closed; no other HTML;
-no code fences; avoid stray `<`/`>` outside components.
+`<BandScale band="7" />`, `<KeyTerm>…</KeyTerm>`,
+`<Figure src="…" alt="…" caption="…" />` (self-closing; original teaching images
+under `public/courses/…`, matched via `public/courses/writing/task-1/manifest.json`).
+Always closed; no other HTML; no code fences; avoid stray `<`/`>` outside components.
 
 ---
 

@@ -1,16 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Target } from "lucide-react";
 
 import Navbar from "@/components/Navbar";
+import { CARD_CHIP, FreeBadge, ProBadge, ProPaywall } from "@/components/ProPaywall";
+import { Badge } from "@/components/ui/badge";
 import { Pagination } from "@/components/ui/pagination";
+import { usePro } from "@/hooks/usePro";
+import { canAccess, selectFreeDrillIds } from "@/lib/pro/access";
+import { pricingHref } from "@/lib/pro/return-path";
 import { cn } from "@/lib/utils";
 import { syncCompletedDrills, useCompletedDrills } from "@/lib/completed-drills";
 import type { QuestionType } from "@/data/cambridge/types";
 import type { Drill, DrillDifficulty } from "@/data/drills/types";
+
+const DIFFICULTY_CHIP: Record<DrillDifficulty, string> = {
+  easy: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 uppercase",
+  medium: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 uppercase",
+  hard: "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400 uppercase",
+};
 
 import { DrillRunner } from "./drill-runner";
 
@@ -41,10 +52,16 @@ function DrillCard({
   drill,
   slug,
   isListening,
+  locked,
+  isFree,
+  unlockHref,
 }: {
   drill: Drill;
   slug: string;
   isListening: boolean;
+  locked: boolean;
+  isFree: boolean;
+  unlockHref: string;
 }) {
   const completed = useCompletedDrills();
   const isDone = completed.has(drill.id);
@@ -54,7 +71,9 @@ function DrillCard({
     drill.listening?.context ??
     drill.source;
 
-  const href = `/drills/${slug}?id=${encodeURIComponent(drill.id)}${isListening ? "&skill=listening" : ""}`;
+  const href = locked
+    ? unlockHref
+    : `/drills/${slug}?id=${encodeURIComponent(drill.id)}${isListening ? "&skill=listening" : ""}`;
 
   return (
     <Link
@@ -64,6 +83,7 @@ function DrillCard({
         isDone
           ? "border-emerald-300 bg-emerald-50/40 dark:border-emerald-900/60 dark:bg-emerald-950/20"
           : "border-border bg-card",
+        locked && "opacity-90",
       )}
     >
       <div className="flex items-start justify-between gap-3">
@@ -80,20 +100,17 @@ function DrillCard({
             {sourceLabel(drill.source)}
           </p>
         </div>
-        {drill.difficulty && (
-          <span
-            className={cn(
-              "text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md border shrink-0 mt-0.5",
-              drill.difficulty === "easy"
-                ? "bg-emerald-500/8 border-emerald-500/20 text-emerald-700 dark:text-emerald-400"
-                : drill.difficulty === "medium"
-                  ? "bg-amber-500/8 border-amber-500/20 text-amber-700 dark:text-amber-400"
-                  : "bg-rose-500/8 border-rose-500/20 text-rose-700 dark:text-rose-400",
-            )}
-          >
-            {drill.difficulty}
-          </span>
-        )}
+        <div className="flex flex-col items-end gap-1 shrink-0 mt-0.5">
+          {locked ? <ProBadge /> : isFree ? <FreeBadge /> : null}
+          {drill.difficulty && (
+            <Badge
+              variant="outline"
+              className={cn(CARD_CHIP, DIFFICULTY_CHIP[drill.difficulty])}
+            >
+              {drill.difficulty}
+            </Badge>
+          )}
+        </div>
       </div>
     </Link>
   );
@@ -103,11 +120,16 @@ function DrillListView({
   drills,
   meta,
   isListening,
+  freeIds,
+  unlockHref,
 }: {
   drills: Drill[];
   meta: DrillTypeMeta;
   isListening: boolean;
+  freeIds: Set<string>;
+  unlockHref: string;
 }) {
+  const { isPro } = usePro();
   const [diffFilter, setDiffFilter] = useState<DiffFilter>("all");
   const [page, setPage] = useState(1);
 
@@ -203,14 +225,21 @@ function DrillListView({
         {/* Grid */}
         {paged.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {paged.map((drill) => (
-              <DrillCard
-                key={drill.id}
-                drill={drill}
-                slug={meta.slug}
-                isListening={isListening}
-              />
-            ))}
+            {paged.map((drill) => {
+              const isFree = freeIds.has(drill.id);
+              const locked = !canAccess(isPro, isFree);
+              return (
+                <DrillCard
+                  key={drill.id}
+                  drill={drill}
+                  slug={meta.slug}
+                  isListening={isListening}
+                  locked={locked}
+                  isFree={isFree}
+                  unlockHref={unlockHref}
+                />
+              );
+            })}
           </div>
         ) : (
           <div className="py-16 text-center text-xs text-muted-foreground">
@@ -231,21 +260,65 @@ export function DrillTypeShell({
   listeningDrills,
 }: DrillTypeShellProps) {
   const sp = useSearchParams();
+  const pathname = usePathname();
+  const { isPro, loading: proLoading } = usePro();
 
   const isListening =
     (sp.get("skill") === "listening" && !!listeningMeta) ||
     (!readingMeta && !!listeningMeta);
 
   const meta = (isListening ? listeningMeta : readingMeta)!;
-  const allDrills = isListening ? (listeningDrills ?? []) : allReadingDrills;
+  const allDrills = useMemo(
+    () => (isListening ? (listeningDrills ?? []) : allReadingDrills),
+    [isListening, listeningDrills, allReadingDrills],
+  );
+
+  // Free tier: first drill of each question-type category.
+  const freeIds = useMemo(
+    () => selectFreeDrillIds(allDrills.map((d) => d.id)),
+    [allDrills],
+  );
+
+  // Return to this list after leaving pricing (strip ?id= so we don't reopen a locked drill).
+  const listQs = new URLSearchParams();
+  if (isListening) listQs.set("skill", "listening");
+  const listPath =
+    pathname + (listQs.toString() ? `?${listQs.toString()}` : "");
+  const unlockHref = pricingHref(listPath);
 
   const drillId = sp.get("id");
 
-  // A drill was selected from the list — run it full-screen.
+  // A drill was selected from the list — run it full-screen (or paywall).
   if (drillId) {
     const drill = allDrills.find((d) => d.id === drillId);
     if (drill) {
+      const isFree = freeIds.has(drill.id);
+      const allowed = canAccess(isPro, isFree);
       const backHref = `/drills/${meta.slug}${isListening ? "?skill=listening" : ""}`;
+
+      if (!allowed) {
+        if (proLoading) {
+          return (
+            <div className="min-h-screen bg-background flex items-center justify-center">
+              <div className="h-8 w-8 rounded-full border-2 border-brand-primary/30 border-t-brand-primary animate-spin" />
+            </div>
+          );
+        }
+        return (
+          <div className="min-h-screen bg-background text-foreground flex">
+            <Navbar />
+            <div className="flex-1">
+              <ProPaywall
+                variant="page"
+                title="Unlock more drills"
+                description={`Free includes one ${meta.label} drill. Get Pro for the full set of focused practice.`}
+                freeHint="Free: 1 drill per question type · Pro: unlimited drills"
+              />
+            </div>
+          </div>
+        );
+      }
+
       return (
         <DrillRunner
           key={drillId}
@@ -289,5 +362,13 @@ export function DrillTypeShell({
     );
   }
 
-  return <DrillListView drills={allDrills} meta={meta} isListening={isListening} />;
+  return (
+    <DrillListView
+      drills={allDrills}
+      meta={meta}
+      isListening={isListening}
+      freeIds={freeIds}
+      unlockHref={unlockHref}
+    />
+  );
 }

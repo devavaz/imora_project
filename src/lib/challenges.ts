@@ -1,19 +1,23 @@
 /**
  * Daily Challenge — a small, date-seeded set of concrete practice actions.
  *
- * Replaces the old abstract "solve N problems / complete N lessons" goals. Each
- * day the learner gets three suggested activities — one Daily reading drill, one
- * listening drill, and one Writing-or-Speaking test (alternating day to day) —
- * chosen deterministically from whatever content is actually available. Items
- * the learner has already finished today are filtered out by the caller
- * (see `sessionFulfils`), so the card only ever shows what's left to do.
+ * Each day the learner gets three suggested activities — one Daily reading
+ * drill, one listening drill, and one Writing-or-Speaking test — chosen from
+ * content that actually exists (so new uploads show up automatically).
  *
- * No XP is granted here: completing the underlying drill/test records a
- * practice_session, which is what awards XP. The challenge card is purely a
- * curated, self-clearing to-do list.
+ * When the learner has score history, one slot is biased toward their weakest
+ * skill / question type so challenges stay connected to real performance.
+ *
+ * Finished items are not deleted from the set — callers keep them in a
+ * progress strip with the session score, and only surface remaining tiles.
+ *
+ * XP on tiles is informational; real XP is granted by practice_sessions.
  */
 import type { QuestionType } from "@/data/cambridge/types";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
+import type { SkillKey } from "@/lib/skill-stats";
+import { formatSessionScore } from "@/lib/skill-stats";
+import type { SessionFingerprint } from "@/lib/aggregates";
 
 export type ChallengeCategory = "reading" | "listening" | "writing" | "speaking";
 
@@ -29,9 +33,11 @@ export interface ChallengeMatch {
   /**
    * When set, the session's `source` must start with this. Disambiguates
    * Daily-reading vs listening drills, which both record `module: "drill"` —
-   * daily reading sources start with "ai-gen", listening sources with "tts/".
+   * daily reading sources start with "ai-gen" / "daily:", listening with "tts/".
    */
   sourcePrefix?: string;
+  /** Alternate accepted prefixes (any match wins). */
+  sourcePrefixes?: string[];
 }
 
 export interface DailyChallengeItem {
@@ -47,6 +53,8 @@ export interface DailyChallengeItem {
   /** Suggested reward shown on the tile (informational — sessions grant real XP). */
   xp: number;
   match: ChallengeMatch;
+  /** True when this slot was swapped in for the learner's weak skill/type. */
+  personalized?: boolean;
 }
 
 /** Content available to draw challenges from (computed from the drill library). */
@@ -55,6 +63,13 @@ export interface ChallengePools {
   readingTypes: QuestionType[];
   /** Listening question types that have at least one drill, in display order. */
   listeningTypes: QuestionType[];
+}
+
+export interface ChallengePersonalization {
+  /** Lowest assessed IELTS skill — biases Writing/Speaking or skill-family drills. */
+  weakestSkill?: SkillKey | null;
+  /** Weakest drill question type (activity_type slug) with enough attempts. */
+  weakestType?: string | null;
 }
 
 const READING_DEF = new Map(DRILL_TYPES.map((t) => [t.type, t] as const));
@@ -69,95 +84,128 @@ function hashDate(dateStr: string): number {
   return Math.abs(h);
 }
 
-function readingItem(type: QuestionType): DailyChallengeItem {
+function readingItem(type: QuestionType, personalized = false): DailyChallengeItem {
   const def = READING_DEF.get(type);
   return {
     id: `dc_reading_${type}`,
     category: "reading",
     questionType: type,
     title: `Reading: ${def?.label ?? type}`,
-    desc: "A fresh Daily reading drill",
+    desc: personalized ? "Your weak type — drill it today" : "A fresh Daily reading drill",
     href: `/drills/${def?.slug ?? type}?source=daily&level=all`,
     icon: "BookOpen",
     color: "text-blue-500",
     bg: "bg-blue-500/10",
     xp: 30,
-    match: { module: "drill", activityType: type, sourcePrefix: "ai-gen" },
+    match: {
+      module: "drill",
+      activityType: type,
+      // Daily / AI-gen reading drills — both prefixes appear as content grows.
+      sourcePrefixes: ["ai-gen", "daily:"],
+    },
+    personalized,
   };
 }
 
-function listeningItem(type: QuestionType): DailyChallengeItem {
+function listeningItem(type: QuestionType, personalized = false): DailyChallengeItem {
   const def = LISTENING_DEF.get(type);
   return {
     id: `dc_listening_${type}`,
     category: "listening",
     questionType: type,
     title: `Listening: ${def?.label ?? type}`,
-    desc: "An exam-style listening drill",
+    desc: personalized ? "Your weak type — drill it today" : "An exam-style listening drill",
     href: `/drills/${def?.slug ?? type}?skill=listening`,
     icon: "Headphones",
     color: "text-violet-500",
     bg: "bg-violet-500/10",
     xp: 30,
     match: { module: "drill", activityType: type, sourcePrefix: "tts/" },
+    personalized,
   };
 }
 
-function writingItem(): DailyChallengeItem {
+function writingItem(personalized = false): DailyChallengeItem {
   return {
     id: "dc_writing",
     category: "writing",
     questionType: null,
     title: "Writing: a full task",
-    desc: "Plan and write one essay",
+    desc: personalized ? "Your weakest skill — practise a task" : "Plan and write one essay",
     href: "/tests?skill=Writing",
     icon: "PencilLine",
     color: "text-coral",
     bg: "bg-coral/10",
     xp: 50,
     match: { module: "writing" },
+    personalized,
   };
 }
 
-function speakingItem(): DailyChallengeItem {
+function speakingItem(personalized = false): DailyChallengeItem {
   return {
     id: "dc_speaking",
     category: "speaking",
     questionType: null,
     title: "Speaking: a cue card",
-    desc: "Record a Part 2 long turn",
+    desc: personalized ? "Your weakest skill — record a long turn" : "Record a Part 2 long turn",
     href: "/tests?skill=Speaking",
     icon: "Microphone",
     color: "text-emerald-500",
     bg: "bg-emerald-500/10",
     xp: 50,
     match: { module: "speaking" },
+    personalized,
   };
 }
 
 /**
- * Build today's challenge set — one Daily reading drill, one listening drill,
- * and one Writing/Speaking test (alternating by day). A category with no
- * available content is skipped rather than shown as a dead link.
+ * Build today's challenge set. Content pools come from live drill counts so
+ * newly seeded Cambridge/AI drills appear without redeploying this file.
  */
 export function buildDailyChallenges(
   dateStr: string,
   pools: ChallengePools,
+  personalization?: ChallengePersonalization,
 ): DailyChallengeItem[] {
   const h = hashDate(dateStr);
   const items: DailyChallengeItem[] = [];
 
+  const weakType = personalization?.weakestType ?? null;
+  const weakSkill = personalization?.weakestSkill ?? null;
+
+  // Reading drill — prefer weakest type when it exists in today's pool.
   if (pools.readingTypes.length > 0) {
-    items.push(readingItem(pools.readingTypes[h % pools.readingTypes.length]));
+    const preferReading =
+      weakType && pools.readingTypes.includes(weakType as QuestionType)
+        ? (weakType as QuestionType)
+        : null;
+    const type =
+      preferReading ??
+      pools.readingTypes[h % pools.readingTypes.length];
+    items.push(readingItem(type, Boolean(preferReading)));
   }
+
+  // Listening drill
   if (pools.listeningTypes.length > 0) {
-    // Shift the hash so the listening pick isn't coupled to the reading pick.
-    items.push(
-      listeningItem(pools.listeningTypes[(h >> 4) % pools.listeningTypes.length]),
-    );
+    const preferListening =
+      weakType && pools.listeningTypes.includes(weakType as QuestionType)
+        ? (weakType as QuestionType)
+        : null;
+    const type =
+      preferListening ??
+      pools.listeningTypes[(h >> 4) % pools.listeningTypes.length];
+    items.push(listeningItem(type, Boolean(preferListening)));
   }
-  // Alternate Writing and Speaking day to day.
-  items.push((h & 1) === 0 ? speakingItem() : writingItem());
+
+  // Writing / Speaking — bias to weakest productive skill when relevant.
+  if (weakSkill === "writing") {
+    items.push(writingItem(true));
+  } else if (weakSkill === "speaking") {
+    items.push(speakingItem(true));
+  } else {
+    items.push((h & 1) === 0 ? speakingItem() : writingItem());
+  }
 
   return items;
 }
@@ -168,6 +216,11 @@ export interface SessionLike {
   mode?: unknown;
   activity_type?: unknown;
   source?: unknown;
+  correct_count?: unknown;
+  total_questions?: unknown;
+  band_estimate?: unknown;
+  xp_earned?: unknown;
+  completed_at?: unknown;
 }
 
 /**
@@ -183,9 +236,67 @@ export function sessionFulfils(item: DailyChallengeItem, session: SessionLike): 
   if (item.match.activityType && session.activity_type !== item.match.activityType) {
     return false;
   }
-  if (item.match.sourcePrefix) {
+  const prefixes = [
+    ...(item.match.sourcePrefixes ?? []),
+    ...(item.match.sourcePrefix ? [item.match.sourcePrefix] : []),
+  ];
+  if (prefixes.length > 0) {
     const src = typeof session.source === "string" ? session.source : "";
-    if (!src.startsWith(item.match.sourcePrefix)) return false;
+    if (!prefixes.some((p) => src.startsWith(p))) return false;
   }
   return true;
+}
+
+export type ChallengeCompleted = {
+  id: string;
+  title: string;
+  category: ChallengeCategory;
+  scoreLabel: string;
+  xpEarned: number;
+};
+
+export type ChallengeProgress = {
+  done: number;
+  total: number;
+  completed: ChallengeCompleted[];
+};
+
+/**
+ * Split today's set into remaining tiles + completed-with-score progress.
+ * First matching session (newest-first list) wins per challenge item.
+ */
+export function resolveChallengeProgress(
+  items: DailyChallengeItem[],
+  todaysSessions: SessionLike[],
+): { remaining: DailyChallengeItem[]; progress: ChallengeProgress } {
+  const completed: ChallengeCompleted[] = [];
+  const remaining: DailyChallengeItem[] = [];
+
+  for (const item of items) {
+    const match = todaysSessions.find((s) => sessionFulfils(item, s));
+    if (match) {
+      const fp = match as SessionFingerprint;
+      completed.push({
+        id: item.id,
+        title: item.title,
+        category: item.category,
+        scoreLabel: formatSessionScore(fp),
+        xpEarned:
+          typeof match.xp_earned === "number"
+            ? match.xp_earned
+            : item.xp,
+      });
+    } else {
+      remaining.push(item);
+    }
+  }
+
+  return {
+    remaining,
+    progress: {
+      done: completed.length,
+      total: items.length,
+      completed,
+    },
+  };
 }

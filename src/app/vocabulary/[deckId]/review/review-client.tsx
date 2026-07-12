@@ -13,8 +13,14 @@ import {
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { ProPaywall } from "@/components/ProPaywall";
+import { usePro } from "@/hooks/usePro";
+import { FREE_VOCAB_CARDS, canAccess } from "@/lib/pro/access";
 import { cn } from "@/lib/utils";
-import { getDeck, getDeckWords, type Word } from "../../data";
+import { DECKS, getDeck, getDeckWords, type Word } from "../../data";
+
+/** First deck in the hub is the free sample for non-Pro users. */
+const FREE_DECK_ID = DECKS[0]?.id ?? "saved";
 
 /* ─────────────────────────────────────────────────────────────────────────
  * Flashcard spaced-repetition session (Leitner). Interface mock — SRS state
@@ -53,20 +59,41 @@ const RATINGS: Array<{
 
 export function ReviewClient({ deckId }: { deckId: string }) {
   const deck = getDeck(deckId)!;
-  const initial = useMemo<SessionCard[]>(
-    () => getDeckWords(deckId).map((w) => ({ w, box: w.box, lapses: 0 })),
-    [deckId],
-  );
+  const { isPro, loading: proLoading } = usePro();
+
+  // Free: 1 card from the first deck only. Pro: full deck.
+  const isFreeDeck = deckId === FREE_DECK_ID;
+  const deckAllowed = canAccess(isPro, isFreeDeck);
+
+  const initial = useMemo<SessionCard[]>(() => {
+    const words = getDeckWords(deckId);
+    const limited = isPro ? words : words.slice(0, FREE_VOCAB_CARDS);
+    return limited.map((w) => ({ w, box: w.box, lapses: 0 }));
+  }, [deckId, isPro]);
   const total = initial.length;
+  const freeSampleSession = !isPro && isFreeDeck;
 
   const [queue, setQueue] = useState<SessionCard[]>(initial);
   const [flipped, setFlipped] = useState(false);
   const [graduated, setGraduated] = useState(0);
   const [reviews, setReviews] = useState(0);
   const [lapses, setLapses] = useState(0);
+  const [showFreeUpsell, setShowFreeUpsell] = useState(false);
+
+  // When Pro status resolves, rebuild the queue if the free limit no longer applies.
+  const [prevInitial, setPrevInitial] = useState(initial);
+  if (prevInitial !== initial) {
+    setPrevInitial(initial);
+    setQueue(initial);
+    setFlipped(false);
+    setGraduated(0);
+    setReviews(0);
+    setLapses(0);
+    setShowFreeUpsell(false);
+  }
 
   const current = queue[0];
-  const done = queue.length === 0;
+  const done = queue.length === 0 && !showFreeUpsell;
 
   const restart = useCallback(() => {
     setQueue(initial);
@@ -74,6 +101,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
     setGraduated(0);
     setReviews(0);
     setLapses(0);
+    setShowFreeUpsell(false);
   }, [initial]);
 
   const flip = useCallback(() => setFlipped(true), []);
@@ -83,6 +111,16 @@ export function ReviewClient({ deckId }: { deckId: string }) {
     (rating: Rating) => {
       setFlipped(false);
       setReviews((r) => r + 1);
+
+      // Free sample: after rating the one free card, show the Pro upsell.
+      if (freeSampleSession) {
+        if (rating === "good" || rating === "easy") setGraduated((g) => g + 1);
+        else if (rating === "again") setLapses((l) => l + 1);
+        setQueue([]);
+        setShowFreeUpsell(true);
+        return;
+      }
+
       setQueue((q) => {
         if (q.length === 0) return q;
         const [card, ...rest] = q;
@@ -102,7 +140,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
         return [...rest.slice(0, offset), updated, ...rest.slice(offset)];
       });
     },
-    [],
+    [freeSampleSession],
   );
 
   // Keyboard: Space/Enter to flip, 1–4 to rate.
@@ -144,7 +182,59 @@ export function ReviewClient({ deckId }: { deckId: string }) {
       .catch(() => {});
   }, [done]);
 
-  const progress = Math.round((graduated / total) * 100);
+  const progress = total ? Math.round((graduated / total) * 100) : 0;
+
+  if (proLoading) {
+    return (
+      <div className="min-h-screen w-full bg-background flex items-center justify-center min-[901px]:-ml-[180px] min-[901px]:w-screen">
+        <div className="h-8 w-8 rounded-full border-2 border-brand-primary/30 border-t-brand-primary animate-spin" />
+      </div>
+    );
+  }
+
+  if (!deckAllowed) {
+    return (
+      <div className="min-h-screen w-full bg-background text-foreground flex flex-col min-[901px]:-ml-[180px] min-[901px]:w-screen">
+        <div className="flex items-center gap-3 px-4 sm:px-6 h-14 border-b border-border/50">
+          <Link
+            href="/vocabulary"
+            className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+            aria-label="Close review"
+          >
+            <X className="h-4.5 w-4.5" />
+          </Link>
+        </div>
+        <ProPaywall
+          variant="page"
+          title="Unlock full vocabulary"
+          description="Free includes one sample flashcard. Pro unlocks every deck and unlimited review."
+          freeHint="Free: 1 vocab card · Pro: all decks"
+        />
+      </div>
+    );
+  }
+
+  if (showFreeUpsell) {
+    return (
+      <div className="min-h-screen w-full bg-background text-foreground flex flex-col min-[901px]:-ml-[180px] min-[901px]:w-screen">
+        <div className="flex items-center gap-3 px-4 sm:px-6 h-14 border-b border-border/50">
+          <Link
+            href="/vocabulary"
+            className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+            aria-label="Close review"
+          >
+            <X className="h-4.5 w-4.5" />
+          </Link>
+        </div>
+        <ProPaywall
+          variant="page"
+          title="Nice work — that's your free card"
+          description="You've used today's free vocabulary sample. Upgrade to Pro for every deck and spaced-repetition review."
+          freeHint="Free: 1 vocab card · Pro: unlimited cards & decks"
+        />
+      </div>
+    );
+  }
 
   return (
     // Full-screen shell: this route has no sidebar, so cancel the body's

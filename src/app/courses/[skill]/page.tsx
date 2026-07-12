@@ -1,7 +1,8 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import {
   Headphones,
@@ -10,13 +11,17 @@ import {
   Microphone,
   Stack,
   ArrowRight,
-  GraduationCap,
   CheckCircle,
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
+import { FreeBadge, ProBadge } from "@/components/ProPaywall";
 import { findSection, SKILL_META, SKILL_ORDER, type SkillKey } from "@/data/courses/ielts-curriculum";
 import { useCurriculum } from "@/data/courses/use-curriculum";
 import { useCourseProgress, lessonKey } from "@/data/courses/progress";
+import { usePro } from "@/hooks/usePro";
+import { canAccess, selectFreeCourseKeys } from "@/lib/pro/access";
+import { pricingHref } from "@/lib/pro/return-path";
+import { cn } from "@/lib/utils";
 
 const ICONS: Record<string, PhIcon> = { Headphones, BookOpen, PencilLine, Microphone };
 
@@ -26,6 +31,7 @@ function pick(v: string | string[] | undefined): string {
 
 export default function SkillCoursesPage() {
   const params = useParams();
+  const pathname = usePathname();
   const skillKey = pick(params.skill);
   const allMode = skillKey === "all";
 
@@ -33,6 +39,13 @@ export default function SkillCoursesPage() {
   const section = allMode ? null : findSection(sections, skillKey);
 
   const { progress } = useCourseProgress();
+  const { isPro } = usePro();
+
+  const freeCourseKeys = useMemo(
+    () => selectFreeCourseKeys(sections),
+    [sections],
+  );
+  const unlockHref = pricingHref(pathname || "/courses/all");
 
   // Flattened course list: all sections in order, or just the active section.
   const items = allMode
@@ -50,12 +63,13 @@ export default function SkillCoursesPage() {
       <main className="mx-auto w-full max-w-5xl space-y-6 p-6 pb-24 md:p-8 max-md:p-4 max-md:pb-28">
         {/* Header */}
         <div>
-
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             {allMode ? "All Courses" : section?.title ?? "Courses"}
           </h1>
           <p className="mt-0.5 max-w-xl text-xs text-muted-foreground">
-            {allMode ? "Every course across all four skills, in order." : section?.blurb}
+            {allMode
+              ? "Every course across all four skills, in order. Free includes 1 course per skill."
+              : section?.blurb}
           </p>
         </div>
 
@@ -107,18 +121,32 @@ export default function SkillCoursesPage() {
               const done = keys.filter((k) => progress[k]).length;
               const pct = total ? Math.round((done / total) * 100) : 0;
               const complete = done === total && total > 0;
+              const isFree = freeCourseKeys.has(`${sKey}/${course.slug}`);
+              const locked = !canAccess(isPro, isFree);
+              const href = locked
+                ? unlockHref
+                : `/courses/${sKey}/${course.slug}`;
+
               return (
                 <Link
                   key={`${sKey}/${course.slug}`}
-                  href={`/courses/${sKey}/${course.slug}`}
-                  className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-border bg-card transition-all duration-200 hover:border-brand-primary/15 hover:shadow-md hover:ring-1 hover:ring-brand-primary/25"
+                  href={href}
+                  className={cn(
+                    "group relative flex flex-col justify-between overflow-hidden rounded-xl border border-border bg-card transition-all duration-200 hover:border-brand-primary/15 hover:shadow-md hover:ring-1 hover:ring-brand-primary/25",
+                    locked && "opacity-90",
+                  )}
                 >
                   <div className="flex flex-col gap-3 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm font-black ${complete ? "bg-primary/10 text-primary" : `${meta.surface} ${meta.tint}`}`}>
                         {complete ? <CheckCircle size={18} weight="fill" /> : allMode ? <SkillIcon size={18} weight="duotone" /> : index + 1}
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1">
+                        {locked ? (
+                          <ProBadge />
+                        ) : isFree ? (
+                          <FreeBadge />
+                        ) : null}
                         {allMode && (
                           <span className={`rounded-full px-1.5 py-0.5 text-xsmall font-bold ${meta.surface} ${meta.tint}`}>{meta.label}</span>
                         )}
@@ -141,7 +169,8 @@ export default function SkillCoursesPage() {
                   <div className="flex items-center justify-between border-t border-border/30 bg-secondary/25 px-4 py-2.5 text-[11px]">
                     <span className="font-mono text-xsmall uppercase tracking-wider text-muted-foreground/55">{complete ? "completed" : `${pct}% complete`}</span>
                     <span className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground transition-colors group-hover:text-brand-primary">
-                      {done > 0 ? "Continue" : "Start"} <ArrowRight size={12} weight="bold" />
+                      {locked ? "Unlock" : done > 0 ? "Continue" : "Start"}{" "}
+                      <ArrowRight size={12} weight="bold" />
                     </span>
                   </div>
                 </Link>

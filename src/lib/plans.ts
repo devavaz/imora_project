@@ -1,0 +1,35 @@
+/**
+ * Plan catalog + Pro entitlement helpers (no I/O).
+ * Safe to import from client and unit tests.
+ */
+
+export const PLANS = {
+  "1month": { amount: 59000, durationDays: 30, label: "1 Month" },
+  "3month": { amount: 149000, durationDays: 90, label: "3 Months" },
+  "6month": { amount: 249000, durationDays: 180, label: "6 Months" },
+} as const;
+
+export type PlanId = keyof typeof PLANS;
+
+export function isPlanId(plan: unknown): plan is PlanId {
+  return typeof plan === "string" && plan in PLANS;
+}
+
+/**
+ * Authoritative Pro check. Expired subs are not Pro even if isPro was left true.
+ * Legacy profiles with isPro and no expiry remain active.
+ */
+export function isProActive(
+  profile?: {
+    isPro?: unknown;
+    proExpiresAt?: unknown;
+  } | null,
+): boolean {
+  if (!profile || profile.isPro !== true) return false;
+  if (typeof profile.proExpiresAt !== "string" || !profile.proExpiresAt) {
+    return true;
+  }
+  const exp = Date.parse(profile.proExpiresAt);
+  if (Number.isNaN(exp)) return false;
+  return exp > Date.now();
+}

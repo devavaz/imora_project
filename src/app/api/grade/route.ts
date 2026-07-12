@@ -65,7 +65,7 @@ export async function POST(request: Request) {
     if (cached) return NextResponse.json({ grade: cached, cached: true });
 
     // Grading is an LLM call — keep it modestly rate-limited.
-    const limited = checkRateLimit(callerKey(request, user.uid), {
+    const limited = await checkRateLimit(callerKey(request, user.uid), {
       scope: "grade.post",
       limit: 20,
       windowMs: 5 * 60_000,

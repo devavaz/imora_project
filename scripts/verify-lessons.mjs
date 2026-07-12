@@ -54,7 +54,7 @@ Lesson: ${meta.lessonTitle}
 
 YOUR JOB
 Find every claim that is factually wrong or unverifiable: incorrect timings, question counts, criteria, word counts or format; invented statistics or percentages; fabricated quotes or "official rules"; exact raw-score-to-band claims stated as fixed; guarantees; anything contradicting the facts above.
-- If you find problems, CORRECT them with the minimum change needed. Preserve the lesson's wording, voice, structure, headings, the custom components (<Callout>, <Flow>, <Steps>, <Compare>, <BandScale>, <KeyTerm>), tables, length and formatting EXACTLY — change ONLY the inaccurate words/claims. Do NOT rewrite for style, do NOT reorder, do NOT shorten.
+- If you find problems, CORRECT them with the minimum change needed. Preserve the lesson's wording, voice, structure, headings, the custom components (<Callout>, <Flow>, <Steps>, <Compare>, <BandScale>, <KeyTerm>, <Figure>), tables, length and formatting EXACTLY — change ONLY the inaccurate words/claims. Do NOT rewrite for style, do NOT reorder, do NOT shorten.
 - If there are NO factual problems, output the lesson completely unchanged.
 
 OUTPUT EXACTLY THIS, nothing else:

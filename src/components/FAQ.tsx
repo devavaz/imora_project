@@ -32,7 +32,7 @@ const faqs = [
   {
     question: "Is Get9 free?",
     answer:
-      "We offer a free tier with limited daily practice. For unlimited access, full-length practice tests, and detailed analytics, check out our premium plans.",
+      "Free includes one full test from every category, one drill per question type, and one vocabulary card. Pro unlocks the full library — every paper, drill, and deck.",
   },
   {
     question: "How can I contact the team?",
