@@ -3,8 +3,6 @@ import { callerKey, checkRateLimit } from "./rate-limit";
 
 const OPTS = { limit: 3, windowMs: 60_000 };
 
-// Each test gets its own scope so state in the module-level bucket map
-// can't leak between tests.
 let scopeCounter = 0;
 function freshScope() {
   scopeCounter += 1;
@@ -14,23 +12,28 @@ function freshScope() {
 describe("checkRateLimit", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    // Force in-memory path in tests.
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
   });
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it("allows requests under the limit", () => {
+  it("allows requests under the limit", async () => {
     const scope = freshScope();
-    expect(checkRateLimit("u:1", { ...OPTS, scope })).toBeNull();
-    expect(checkRateLimit("u:1", { ...OPTS, scope })).toBeNull();
-    expect(checkRateLimit("u:1", { ...OPTS, scope })).toBeNull();
+    expect(await checkRateLimit("u:1", { ...OPTS, scope })).toBeNull();
+    expect(await checkRateLimit("u:1", { ...OPTS, scope })).toBeNull();
+    expect(await checkRateLimit("u:1", { ...OPTS, scope })).toBeNull();
   });
 
   it("returns a 429 with Retry-After once the limit is hit", async () => {
     const scope = freshScope();
-    for (let i = 0; i < OPTS.limit; i++) checkRateLimit("u:1", { ...OPTS, scope });
+    for (let i = 0; i < OPTS.limit; i++) {
+      await checkRateLimit("u:1", { ...OPTS, scope });
+    }
 
-    const res = checkRateLimit("u:1", { ...OPTS, scope });
+    const res = await checkRateLimit("u:1", { ...OPTS, scope });
     expect(res).not.toBeNull();
     expect(res!.status).toBe(429);
     expect(Number(res!.headers.get("Retry-After"))).toBeGreaterThan(0);
@@ -38,20 +41,24 @@ describe("checkRateLimit", () => {
     expect(body.error).toBe("Too many requests");
   });
 
-  it("tracks different callers independently", () => {
+  it("tracks different callers independently", async () => {
     const scope = freshScope();
-    for (let i = 0; i < OPTS.limit; i++) checkRateLimit("u:1", { ...OPTS, scope });
-    expect(checkRateLimit("u:1", { ...OPTS, scope })).not.toBeNull();
-    expect(checkRateLimit("u:2", { ...OPTS, scope })).toBeNull();
+    for (let i = 0; i < OPTS.limit; i++) {
+      await checkRateLimit("u:1", { ...OPTS, scope });
+    }
+    expect(await checkRateLimit("u:1", { ...OPTS, scope })).not.toBeNull();
+    expect(await checkRateLimit("u:2", { ...OPTS, scope })).toBeNull();
   });
 
-  it("frees the budget after the window slides past", () => {
+  it("frees the budget after the window slides past", async () => {
     const scope = freshScope();
-    for (let i = 0; i < OPTS.limit; i++) checkRateLimit("u:1", { ...OPTS, scope });
-    expect(checkRateLimit("u:1", { ...OPTS, scope })).not.toBeNull();
+    for (let i = 0; i < OPTS.limit; i++) {
+      await checkRateLimit("u:1", { ...OPTS, scope });
+    }
+    expect(await checkRateLimit("u:1", { ...OPTS, scope })).not.toBeNull();
 
     vi.advanceTimersByTime(OPTS.windowMs + 1);
-    expect(checkRateLimit("u:1", { ...OPTS, scope })).toBeNull();
+    expect(await checkRateLimit("u:1", { ...OPTS, scope })).toBeNull();
   });
 });
 

@@ -238,13 +238,21 @@ if (R2_ACCOUNT_ID && R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY && R2_BUCKET) {
 const manifestPath = join(process.cwd(), "src/data/tts", "episodes.json");
 const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")) : [];
 const credit = PROVIDER === "elevenlabs" ? "Synthesized (ElevenLabs) — original script" : "Synthesized (Gemini TTS) — original script";
+// Normalize legacy / loose types to the app's QuestionType union so badges & filters work.
+const TYPE_ALIASES = {
+  form_completion: "note_completion",
+  matching: "matching_features",
+};
+const rawType = script.drill.group.type;
+const questionType = TYPE_ALIASES[rawType] || rawType;
+const group = { ...script.drill.group, type: questionType };
 const entry = {
   id: scriptId, title: script.title, section: script.section, durationSec: durSec, audioUrl, credit,
   drill: {
-    id: `tts-${scriptId}`, skill: "listening", questionType: script.drill.group.type,
+    id: `tts-${scriptId}`, skill: "listening", questionType,
     source: `tts/${scriptId}`, difficulty: script.difficulty || "medium",
     listening: { audioUrl, transcript: script.turns.map((t) => `${t.speaker}: ${t.text}`).join("\n"), context: script.context },
-    group: script.drill.group, answers: script.drill.answers,
+    group, answers: script.drill.answers,
   },
 };
 const idx = manifest.findIndex((e) => e.id === scriptId);

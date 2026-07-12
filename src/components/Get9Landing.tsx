@@ -1179,7 +1179,7 @@ export default function Get9Landing() {
       </main>
 
       {/* ── Footer ──────────────────────────────────────────────────── */}
-      <Footer dark />
+      <Footer />
 
       <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} initialView={authView} />
     </div>

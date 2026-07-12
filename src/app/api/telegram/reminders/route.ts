@@ -48,7 +48,7 @@ export async function POST(req: Request) {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const limited = checkRateLimit(callerKey(req, user.uid), {
+  const limited = await checkRateLimit(callerKey(req, user.uid), {
     scope: "telegram.link",
     limit: 10,
     windowMs: 60_000,

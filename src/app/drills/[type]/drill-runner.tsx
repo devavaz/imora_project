@@ -13,6 +13,7 @@ import {
   Target,
 } from "lucide-react";
 
+import { CARD_CHIP } from "@/components/ProPaywall";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -20,7 +21,6 @@ import { cn } from "@/lib/utils";
 import type { QuestionType } from "@/data/cambridge/types";
 import {
   QuestionRenderer,
-  scoreGroup,
   type AnswerValue,
 } from "@/app/tests/(exam)/reading/reading-questions";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
@@ -59,10 +59,10 @@ interface DrillRunnerProps {
   backHref?: string;
 }
 
-const DIFFICULTY_TONE: Record<DrillDifficulty, string> = {
-  easy: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
-  medium: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
-  hard: "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/25",
+const DIFFICULTY_CHIP: Record<DrillDifficulty, string> = {
+  easy: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 uppercase",
+  medium: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 uppercase",
+  hard: "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400 uppercase",
 };
 
 // Turn a raw drill source into a clean attribution. Daily drills carry
@@ -100,7 +100,14 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   // Answers scoped per drill index → question number, so switching drills never
   // leaks the previous drill's selections (daily drills reuse question numbers).
   const [answers, setAnswers] = useState<Record<number, Record<number, AnswerValue>>>({});
+  // Answer keys + scores returned by POST /api/drills/submit (never in page payload).
+  const [reviewKeys, setReviewKeys] = useState<Record<number, Record<number, AnswerValue>>>({});
+  const [serverScores, setServerScores] = useState<
+    Record<number, { correct: number; total: number }>
+  >({});
+  const [reviewTranscripts, setReviewTranscripts] = useState<Record<number, string>>({});
   const [submitted, setSubmitted] = useState<Set<number>>(new Set());
+  const [submitting, setSubmitting] = useState(false);
   // Which listening drills have their transcript revealed (per index).
   const [openTranscripts, setOpenTranscripts] = useState<Set<number>>(new Set());
   const [showCompletionModal, setShowCompletionModal] = useState(false);
@@ -110,9 +117,11 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   const [passageHighlight, setPassageHighlight] = useState<string | null>(null);
   const passagePaneRef = useRef<HTMLElement | null>(null);
 
+  const current = drills[currentIndex];
+
   const handleExplainRequest = useCallback((qNum: number | null) => {
     if (qNum === null) { setPassageHighlight(null); return; }
-    const correct = current.answers[qNum];
+    const correct = reviewKeys[currentIndex]?.[qNum];
     if (!correct) { setPassageHighlight(null); return; }
     const term = Array.isArray(correct) ? correct[0] : correct;
     if (!term || NON_HIGHLIGHTABLE.has(term.trim().toUpperCase())) {
@@ -120,10 +129,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
       return;
     }
     setPassageHighlight(term.trim());
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentIndex, drills]);
-
-  const current = drills[currentIndex];
+  }, [currentIndex, reviewKeys]);
   const backHref =
     backHrefProp ??
     (current?.skill === "listening" ? "/drills/listening" : "/drills/reading");
@@ -179,17 +185,66 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     [],
   );
 
-  const submitCurrent = useCallback(() => {
-    setSubmitted((prev) => {
-      const next = new Set(prev);
-      next.add(currentIndex);
-      return next;
-    });
-    const correct = scoreGroup(current.group, answers[currentIndex] ?? {}, current.answers);
-    const total = current.group.range[1] - current.group.range[0] + 1;
-    markDrillDone(current.id);
-    toast.success(`Drill ${currentIndex + 1}: ${correct}/${total} correct`);
-  }, [currentIndex, current, answers]);
+  const submitCurrent = useCallback(async () => {
+    if (!current || submitting || submitted.has(currentIndex)) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/drills/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          drillId: current.id,
+          answers: answers[currentIndex] ?? {},
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Submit failed");
+
+      const keyMap: Record<number, AnswerValue> = {};
+      if (data.correctAnswers && typeof data.correctAnswers === "object") {
+        for (const [k, v] of Object.entries(
+          data.correctAnswers as Record<string, AnswerValue>,
+        )) {
+          keyMap[Number(k)] = v;
+        }
+      }
+      setReviewKeys((prev) => ({ ...prev, [currentIndex]: keyMap }));
+      setServerScores((prev) => ({
+        ...prev,
+        [currentIndex]: {
+          correct: typeof data.correct === "number" ? data.correct : 0,
+          total:
+            typeof data.total === "number"
+              ? data.total
+              : current.group.range[1] - current.group.range[0] + 1,
+        },
+      }));
+      if (typeof data.transcript === "string" && data.transcript) {
+        setReviewTranscripts((prev) => ({
+          ...prev,
+          [currentIndex]: data.transcript,
+        }));
+      }
+
+      setSubmitted((prev) => {
+        const next = new Set(prev);
+        next.add(currentIndex);
+        return next;
+      });
+      markDrillDone(current.id);
+      const correct = typeof data.correct === "number" ? data.correct : 0;
+      const total =
+        typeof data.total === "number"
+          ? data.total
+          : current.group.range[1] - current.group.range[0] + 1;
+      toast.success(`Drill ${currentIndex + 1}: ${correct}/${total} correct`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not submit drill");
+    } finally {
+      setSubmitting(false);
+    }
+  }, [current, currentIndex, answers, submitting, submitted]);
 
   const goNext = useCallback(() => {
     if (currentIndex < drills.length - 1) {
@@ -199,22 +254,29 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
 
   const reset = useCallback(() => {
     setAnswers({});
+    setReviewKeys({});
+    setServerScores({});
+    setReviewTranscripts({});
     setSubmitted(new Set());
     setCurrentIndex(0);
     hasRecordedRef.current = false;
     router.refresh();
   }, [router]);
 
-  // Per-drill scores — recomputed on every render but cheap (≤5 drills × tiny
-  // arrays). Used by both the live "next drill" banner and the final summary.
+  // Per-drill scores from the server (keys never lived on the client pre-submit).
   const perDrillScores = useMemo(() => {
     return drills.map((d, idx) => {
       const total = d.group.range[1] - d.group.range[0] + 1;
-      if (!submitted.has(idx)) return { correct: 0, total, scored: false };
-      const correct = scoreGroup(d.group, answers[idx] ?? {}, d.answers);
-      return { correct, total, scored: true };
+      if (!submitted.has(idx) || !serverScores[idx]) {
+        return { correct: 0, total, scored: false };
+      }
+      return {
+        correct: serverScores[idx].correct,
+        total: serverScores[idx].total || total,
+        scored: true,
+      };
     });
-  }, [drills, answers, submitted]);
+  }, [drills, submitted, serverScores]);
 
   const totals = useMemo(() => {
     let correct = 0;
@@ -342,7 +404,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
           answeredCount={answeredCount}
           drillTotal={drillTotal}
           score={currentScore}
-          onSubmit={submitCurrent}
+          onSubmit={() => void submitCurrent()}
           onNext={goNext}
           onSeeResults={() => setShowCompletionModal(true)}
           transcriptOpen={openTranscripts.has(currentIndex)}
@@ -355,6 +417,9 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
             })
           }
           questionType={type}
+          correctAnswers={reviewKeys[currentIndex] ?? {}}
+          reviewTranscript={reviewTranscripts[currentIndex]}
+          submitting={submitting}
         />
       ) : (
       <div className="h-screen w-screen bg-background text-foreground flex overflow-hidden min-[901px]:-ml-[180px]">
@@ -374,14 +439,12 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
               {label}
             </Badge>
             {current.difficulty && (
-              <span
-                className={cn(
-                  "text-xsmall font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md border",
-                  DIFFICULTY_TONE[current.difficulty],
-                )}
+              <Badge
+                variant="outline"
+                className={cn(CARD_CHIP, DIFFICULTY_CHIP[current.difficulty])}
               >
                 {current.difficulty}
-              </span>
+              </Badge>
             )}
             <span className="text-[11px] font-mono text-muted-foreground">
               {currentIndex + 1} / {drills.length}
@@ -445,8 +508,8 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                 </p>
               )}
 
-              {/* Transcript — revealed after submit, for review */}
-              {isSubmitted && current.listening.transcript && (
+              {/* Transcript — revealed after submit (server payload only) */}
+              {isSubmitted && reviewTranscripts[currentIndex] && (
                 <div className="mt-6 border-t border-border/30 pt-4">
                   <button
                     onClick={() =>
@@ -463,7 +526,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                   </button>
                   {openTranscripts.has(currentIndex) && (
                     <div className="mt-3 whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/90">
-                      {current.listening.transcript}
+                      {reviewTranscripts[currentIndex]}
                     </div>
                   )}
                 </div>
@@ -545,7 +608,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                   isSubmitted ? noopRegister : registerQuestionRef
                 }
                 submitted={isSubmitted}
-                correctAnswers={current.answers}
+                correctAnswers={reviewKeys[currentIndex] ?? {}}
                 onExplainRequest={isSubmitted ? handleExplainRequest : undefined}
                 mapImageUrl={
                   current.skill === "listening" && current.listening?.mapImageUrl
@@ -562,8 +625,12 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                   <p className="text-[11px] text-muted-foreground">
                     {answeredCount}/{drillTotal} answered
                   </p>
-                  <Button onClick={submitCurrent} disabled={!allAnswered} title={allAnswered ? undefined : "Answer every question to submit"}>
-                    Submit
+                  <Button
+                    onClick={() => void submitCurrent()}
+                    disabled={!allAnswered || submitting}
+                    title={allAnswered ? undefined : "Answer every question to submit"}
+                  >
+                    {submitting ? "Scoring…" : "Submit"}
                   </Button>
                 </>
               ) : (

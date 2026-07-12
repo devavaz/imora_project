@@ -6,7 +6,6 @@ import {
   GraduationCap,
   SunHorizon,
   UserCircle,
-  Headphones,
   Exam,
 } from "@phosphor-icons/react";
 
@@ -14,7 +13,6 @@ const navItems = [
   { href: "/home", label: "Today", icon: SunHorizon },
   { href: "/tests", label: "Practice", icon: Exam, match: (p: string) => p.startsWith("/tests") || p.startsWith("/drills") },
   { href: "/courses", label: "Lessons", icon: GraduationCap, match: (p: string) => p.startsWith("/courses") },
-  { href: "/podcast", label: "Podcast", icon: Headphones, match: (p: string) => p.startsWith("/podcast") },
   { href: "/profile", label: "Profile", icon: UserCircle },
 ];
 

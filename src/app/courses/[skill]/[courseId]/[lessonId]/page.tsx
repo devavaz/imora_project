@@ -5,7 +5,7 @@ import { MDXRemote } from "next-mdx-remote/rsc";
 import { type SkillKey, SKILL_META } from "@/data/courses/ielts-curriculum";
 import { getLesson, getLessonBody } from "@/data/courses/ielts-curriculum.server";
 import LessonShell from "./LessonShell";
-import { Callout, Flow, Steps, Step, Compare, Do, Dont, BandScale, KeyTerm, type CalloutType } from "@/components/lesson/blocks";
+import { Callout, Flow, Steps, Step, Compare, Do, Dont, BandScale, KeyTerm, Figure, type CalloutType } from "@/components/lesson/blocks";
 
 interface LessonPageProps {
   params: Promise<{ skill: string; courseId: string; lessonId: string }>;
@@ -39,8 +39,8 @@ export const revalidate = 3600;
 
 // Only these JSX components are allowed through; any other "<Tag" (or stray "<")
 // is escaped so generated content can never break MDX compilation.
-const ALLOWED = new Set(["Callout", "Flow", "Steps", "Step", "Compare", "Do", "Dont", "BandScale", "KeyTerm"]);
-// Container components that need a matching close tag. (Flow/BandScale are
+const ALLOWED = new Set(["Callout", "Flow", "Steps", "Step", "Compare", "Do", "Dont", "BandScale", "KeyTerm", "Figure"]);
+// Container components that need a matching close tag. (Flow/BandScale/Figure are
 // self-closing and aren't balanced here.)
 const CONTAINER_RE = /<(\/?)(Callout|Steps|Step|Compare|Do|Dont|KeyTerm)\b([^>]*)>/g;
 
@@ -120,6 +120,7 @@ const mdxComponents = {
   Dont,
   BandScale,
   KeyTerm,
+  Figure,
   table: (p: React.HTMLAttributes<HTMLTableElement>) => (
     <div className="my-4 overflow-x-auto rounded-xl border border-border">
       <table className="w-full text-left text-[13px]" {...p} />

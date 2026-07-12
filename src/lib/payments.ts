@@ -1,42 +1,109 @@
-import { createHash } from "crypto";
 import { adminDb } from "@/lib/firebase/admin";
+import { PLANS, isPlanId, type PlanId } from "@/lib/plans";
 
-export const PLANS = {
-  monthly:   { amount: 59000,  durationDays: 30,  label: "Monthly" },
-  fivemonth: { amount: 200000, durationDays: 150, label: "5-Month" },
-  yearly:    { amount: 400000, durationDays: 365, label: "1-Year" },
-} as const;
+export { PLANS, isPlanId, isProActive, type PlanId } from "@/lib/plans";
 
-export type PlanId = keyof typeof PLANS;
+/** Paid catalog plans plus admin-only lifetime (no expiry). */
+export type AdminGrantPlan = PlanId | "lifetime";
 
-export function md5(...parts: (string | number)[]) {
-  return createHash("md5").update(parts.join("")).digest("hex");
+export function isAdminGrantPlan(plan: unknown): plan is AdminGrantPlan {
+  return plan === "lifetime" || isPlanId(plan);
 }
 
-/** Activate Pro on a user's profile and return the expiry ISO string. */
-export async function activateSubscription(uid: string, plan: PlanId): Promise<string> {
-  const { durationDays } = PLANS[plan];
-  const now = new Date();
+/** Who activated Pro — never default paid webhooks to "admin". */
+export type ProGrantSource = "admin" | "lemonsqueezy" | "manual" | "system";
 
-  // If user already has an active Pro subscription, extend from current expiry
-  const profileSnap = await adminDb.collection("profiles").doc(uid).get();
-  const existing = profileSnap.exists ? profileSnap.data() : null;
-  const base =
-    existing?.proExpiresAt && new Date(existing.proExpiresAt) > now
-      ? new Date(existing.proExpiresAt)
-      : now;
+/**
+ * Activate or extend Pro. Transactional so concurrent webhooks don't race.
+ * `lifetime` sets isPro with no expiry (isProActive treats missing expiry as active).
+ * Returns expiry ISO string, or null for lifetime.
+ */
+export async function activateSubscription(
+  uid: string,
+  plan: AdminGrantPlan,
+  source: ProGrantSource = "system",
+): Promise<string | null> {
+  if (!isAdminGrantPlan(plan)) {
+    throw new Error("Invalid plan");
+  }
+  const profileRef = adminDb.collection("profiles").doc(uid);
+  // Lifetime is always an admin action even if caller forgot the source.
+  const grantedBy: ProGrantSource =
+    plan === "lifetime" ? "admin" : source;
 
-  const expiresAt = new Date(base.getTime() + durationDays * 86_400_000).toISOString();
+  return adminDb.runTransaction(async (tx) => {
+    const snap = await tx.get(profileRef);
+    const existing = snap.exists ? snap.data() : null;
+    const now = new Date();
 
-  await adminDb.collection("profiles").doc(uid).set(
-    {
-      isPro: true,
-      proExpiresAt: expiresAt,
-      proPlan: plan,
-      proActivatedAt: now.toISOString(),
-    },
-    { merge: true },
-  );
+    if (plan === "lifetime") {
+      tx.set(
+        profileRef,
+        {
+          isPro: true,
+          proExpiresAt: null,
+          proPlan: "lifetime",
+          proActivatedAt: now.toISOString(),
+          proGrantedBy: grantedBy,
+        },
+        { merge: true },
+      );
+      return null;
+    }
 
-  return expiresAt;
+    const { durationDays } = PLANS[plan];
+    const base =
+      existing?.proExpiresAt && new Date(existing.proExpiresAt) > now
+        ? new Date(existing.proExpiresAt)
+        : now;
+
+    const expiresAt = new Date(base.getTime() + durationDays * 86_400_000).toISOString();
+
+    tx.set(
+      profileRef,
+      {
+        isPro: true,
+        proExpiresAt: expiresAt,
+        proPlan: plan,
+        proActivatedAt: now.toISOString(),
+        proGrantedBy: grantedBy,
+      },
+      { merge: true },
+    );
+
+    return expiresAt;
+  });
+}
+
+/** Immediately revoke Pro (free tier). */
+export async function deactivateSubscription(uid: string): Promise<void> {
+  const profileRef = adminDb.collection("profiles").doc(uid);
+  await adminDb.runTransaction(async (tx) => {
+    const snap = await tx.get(profileRef);
+    if (!snap.exists) {
+      // Still write so a bare grant can be cleared later if profile was partial
+      tx.set(
+        profileRef,
+        {
+          isPro: false,
+          proExpiresAt: null,
+          proPlan: null,
+          proRevokedAt: new Date().toISOString(),
+        },
+        { merge: true },
+      );
+      return;
+    }
+    tx.set(
+      profileRef,
+      {
+        isPro: false,
+        proExpiresAt: null,
+        proPlan: null,
+        proRevokedAt: new Date().toISOString(),
+        proGrantedBy: null,
+      },
+      { merge: true },
+    );
+  });
 }

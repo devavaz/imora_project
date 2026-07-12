@@ -9,6 +9,7 @@ import {
   getListeningDrillsByType,
 } from "@/data/drills/queries";
 import type { Drill } from "@/data/drills/types";
+import { forClientDrills } from "@/lib/drill-client";
 
 import { DrillTypeShell, type DrillTypeMeta } from "./drill-type-shell";
 
@@ -53,17 +54,22 @@ export default async function DrillTypePage({ params }: DrillTypePageProps) {
   if (!readingMeta && !listeningMeta) redirect("/drills");
 
   // Reading: daily AI-generated drills only — full Cambridge test passages are too long.
+  // Strip answer keys before the browser (scored via POST /api/drills/submit).
   const filteredReadingDrills: Drill[] = readingMeta
-    ? await getDailyDrillsByType(readingMeta.type, { limit: 100 })
+    ? forClientDrills(await getDailyDrillsByType(readingMeta.type, { limit: 100 }))
     : [];
 
-  // Listening: Cambridge listening sections are short clips, keep them but drop untagged ones.
+  // Listening: owned TTS drills; strip answers + transcripts until submit.
   const listeningDrillsRaw: Drill[] | null = listeningMeta
     ? await getListeningDrillsByType(listeningMeta.type, 100)
     : null;
 
   const listeningDrills = listeningDrillsRaw
-    ? listeningDrillsRaw.filter((d) => d.difficulty || !d.source.startsWith("cambridge-"))
+    ? forClientDrills(
+        listeningDrillsRaw.filter(
+          (d) => d.difficulty || !d.source.startsWith("cambridge-"),
+        ),
+      )
     : null;
 
   const canonicalMeta = (readingMeta ?? listeningMeta)!;

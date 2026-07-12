@@ -49,6 +49,61 @@ function renderInstructions(text: string): React.ReactNode {
   });
 }
 
+/**
+ * Answer-blank patterns in completion contexts. Supports the forms Cambridge
+ * extracts actually use:
+ *   1_____   1 _____   1.........   1………
+ *   £(2)_____   (3)_____   7 $_____   20£_____
+ *   _____   _____ (4)
+ *
+ * Capture groups (first non-undefined wins as the question number):
+ *   1 = (N) before gap   2 = plain N before gap   3 = (N) after gap
+ */
+const BLANK_CORE = "(?:_{3,}|\\.{3,}|…+)";
+const PLACEHOLDER_RE_SOURCE =
+  `(?:£\\s*)?(?:\\((\\d+)\\)|(\\d+))\\.?\\s*(?:£|\\$)?\\s*${BLANK_CORE}` +
+  `|(?:${BLANK_CORE})(?:\\s*\\((\\d+)\\))?`;
+
+function makePlaceholderRe(): RegExp {
+  return new RegExp(PLACEHOLDER_RE_SOURCE, "g");
+}
+
+function blankQuestionNumber(
+  match: RegExpExecArray,
+  fallback: number,
+): { qNum: number; explicit: number | null } {
+  const explicitRaw = match[1] ?? match[2] ?? match[3] ?? null;
+  const explicit = explicitRaw != null ? Number(explicitRaw) : null;
+  return { qNum: explicit ?? fallback, explicit };
+}
+
+/** True if a string contains any fillable answer blank. */
+function hasAnswerBlank(text: string): boolean {
+  return makePlaceholderRe().test(text);
+}
+
+/**
+ * Which question numbers in [lo, hi] appear as blanks in `context`.
+ * Mirrors renderContextWithBlanks numbering (explicit N, else positional).
+ */
+function contextCoveredNumbers(
+  context: string,
+  range: [number, number],
+): Set<number> {
+  const covered = new Set<number>();
+  const re = makePlaceholderRe();
+  let m: RegExpExecArray | null;
+  let counter = range[0];
+  while ((m = re.exec(context)) !== null) {
+    const { qNum, explicit } = blankQuestionNumber(m, counter);
+    if (qNum >= range[0] && qNum <= range[1]) {
+      covered.add(qNum);
+      if (explicit === null) counter += 1;
+    }
+  }
+  return covered;
+}
+
 // Scoring logic lives in @/lib/scoring (pure + unit-tested); re-exported here
 // so existing imports from this module keep working.
 import { isAnswerCorrect, type AnswerValue } from "@/lib/scoring";
@@ -289,6 +344,7 @@ function TextInput({
   placeholder,
   disabled,
   review,
+  choices,
 }: {
   qNum: number;
   value: string;
@@ -298,6 +354,8 @@ function TextInput({
   // When provided (after submit) the box is colour-coded and, if the response
   // was wrong, the correct answer is revealed inline next to it.
   review?: { correct: AnswerValue | undefined };
+  /** When set, blanks use a letter dropdown so the word bank stays usable. */
+  choices?: { label: string; text: string }[];
 }) {
   const ok = review ? isAnswerCorrect(value, review.correct) : false;
   const stateCls = review
@@ -305,6 +363,38 @@ function TextInput({
       ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
       : "border-rose-500 bg-rose-50 text-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
     : "border-slate-400 bg-white text-slate-900 focus:border-slate-700 focus:ring-1 focus:ring-slate-300 dark:bg-slate-900 dark:border-slate-600 dark:text-slate-100";
+
+  // Letter bank → native select with full option text (best for flow charts).
+  if (choices && choices.length > 0) {
+    const matched = choices.find(
+      (c) => c.label.toLowerCase() === value.trim().toLowerCase(),
+    );
+    return (
+      <span className="inline-flex max-w-full flex-col items-stretch gap-0.5 align-middle sm:inline-flex sm:flex-row sm:items-baseline sm:gap-1">
+        <select
+          value={matched ? matched.label : value}
+          onChange={(e) => onAnswer(qNum, e.target.value)}
+          disabled={disabled}
+          aria-label={`Question ${qNum}${placeholder ? ` — ${placeholder}` : ""}`}
+          title={matched ? `${matched.label} — ${matched.text}` : `Question ${qNum}`}
+          className={`inline-block min-w-[7.5rem] max-w-[min(100%,18rem)] border px-2 py-1.5 text-left align-middle text-sm font-semibold outline-none transition-colors disabled:opacity-100 ${stateCls}`}
+        >
+          <option value="">{qNum}</option>
+          {choices.map((c) => (
+            <option key={c.label} value={c.label}>
+              {c.label} — {c.text}
+            </option>
+          ))}
+        </select>
+        {review && !ok && (
+          <span className="text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
+            {Array.isArray(review.correct) ? review.correct.join(" / ") : (review.correct ?? "—")}
+          </span>
+        )}
+      </span>
+    );
+  }
+
   return (
     <span className="inline-flex items-baseline gap-1 align-middle">
       <input
@@ -337,24 +427,17 @@ function renderContextWithBlanks(
     correctAnswers?: Record<number, AnswerValue>;
     registerQuestionRef?: (qNum: number, el: HTMLElement | null) => void;
     setActiveQuestion?: (qNum: number) => void;
+    /** Letter bank for select blanks (flow-chart / matching pools). */
+    choices?: { label: string; text: string }[];
   },
 ) {
-  // Replace each "N_____" placeholder with an inline input. The context uses
-  // patterns like "1_____" or just "_____" (in order). Every node returned is
-  // wrapped in a keyed Fragment so React 19 doesn't warn about mixed
-  // string/element children when this array is rendered.
+  // Replace each answer blank with an inline input. See PLACEHOLDER_RE_SOURCE
+  // for supported forms (N_____, £(N)_____, bare _____, etc.).
   //
   // `counterRef` lets the caller thread a shared positional counter across
   // multiple invocations (e.g. one per table cell). Without it, anonymous
-  // `_____` placeholders in adjacent cells would all bind to range[0]. Current
-  // extracted data always uses explicit "N_____" so this is defensive.
-  // A leading question number may be glued ("1_____") or spaced ("1 _____")
-  // before the blank. Capture it (and swallow the gap) so it isn't left in the
-  // text as a duplicate of the number badge we render next to the input.
-  // The question number may sit before the gap ("1_____") or after it in
-  // parentheses ("_____ (1)"); capture either and swallow it so it isn't left
-  // in the text as a duplicate of the number now shown inside the input box.
-  const placeholderRe = /(?:(\d+)\.?\s*)?(?:_{3,}|\.{3,}|…+)(?:\s*\((\d+)\))?/g;
+  // `_____` placeholders in adjacent cells would all bind to range[0].
+  const placeholderRe = makePlaceholderRe();
   const nodes: React.ReactNode[] = [];
   let lastIndex = 0;
   const ownCounter = counterRef ?? { value: range[0] };
@@ -371,12 +454,7 @@ function renderContextWithBlanks(
     if (match.index > lastIndex) {
       push(context.slice(lastIndex, match.index));
     }
-    const explicit = match[1]
-      ? Number(match[1])
-      : match[2]
-        ? Number(match[2])
-        : null;
-    const qNum = explicit ?? ownCounter.value;
+    const { qNum, explicit } = blankQuestionNumber(match, ownCounter.value);
     if (qNum >= range[0] && qNum <= range[1]) {
       const v = answers[qNum];
       const strVal = typeof v === "string" ? v : "";
@@ -396,6 +474,7 @@ function renderContextWithBlanks(
             onAnswer={onAnswer}
             disabled={submitted}
             review={submitted ? { correct: opts?.correctAnswers?.[qNum] } : undefined}
+            choices={opts?.choices}
           />
         </span>,
       );
@@ -441,7 +520,7 @@ function renderItemPrompt(
   submitted: boolean,
   correctAnswers?: Record<number, AnswerValue>,
 ) {
-  if (/_{3,}|\.{3,}|…+/.test(prompt)) {
+  if (hasAnswerBlank(prompt)) {
     return renderContextWithBlanks(
       prompt,
       [qNum, qNum],
@@ -470,6 +549,249 @@ function renderItemPrompt(
   );
 }
 
+/** Parse flow-chart context into a title + ordered steps.
+ * Supports:
+ *  - bracketed nodes: one `[step]` per line
+ *  - vertical arrows: lines separated by `↓` / `▼` / bare `v`
+ *  - horizontal chains: steps joined by `→` / `->` / `⇒` (kept as one step row)
+ *  - plain multi-line skeletons used by IELTS Trainer data
+ */
+function parseFlowChartSteps(ctx: string): { title?: string; steps: string[] } {
+  const raw = ctx.replace(/\r\n/g, "\n").trim();
+  if (!raw) return { steps: [] };
+
+  // 1) Bracketed-node syntax (legacy Cambridge extracts)
+  const nodeRe = /^\s*\[([\s\S]+?)\]\s*$/;
+  const bracketed = raw
+    .split("\n")
+    .map((line) => {
+      const m = line.match(nodeRe);
+      return m ? m[1].trim() : null;
+    })
+    .filter((n): n is string => n !== null && n.length > 0);
+  if (bracketed.length >= 2) return { steps: bracketed };
+
+  // 2) Normalise vertical arrow lines into a splitter token, then split
+  const hasVerticalArrow = /(?:^|\n)\s*(?:↓|▼|⬇|v)\s*(?:\n|$)/i.test(raw) || raw.includes("↓");
+  if (hasVerticalArrow) {
+    const normalised = raw
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0)
+      .map((l) => (/^(?:↓|▼|⬇|v)$/i.test(l) ? "§§§" : l))
+      .join("\n");
+    // Also allow inline "text ↓ text"
+    const chunks = normalised
+      .split(/\s*§§§\s*|\s*↓\s*/)
+      .map((c) => c.replace(/\n+/g, " ").trim())
+      .filter((c) => c.length > 0);
+
+    if (chunks.length >= 2) {
+      // First chunk is a title when it has no blank and is short
+      const firstHasBlank = /(?:_{3,}|\.{3,}|…+|\d+\s*_{2,})/.test(chunks[0]);
+      if (!firstHasBlank && chunks[0].length <= 48 && chunks.length >= 3) {
+        return { title: chunks[0], steps: chunks.slice(1) };
+      }
+      return { steps: chunks };
+    }
+  }
+
+  // 3) Multi-line skeleton without explicit arrows — each non-empty line is a step
+  const lines = raw
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0 && !/^(?:↓|▼|⬇|->|→|⇒)$/i.test(l));
+
+  if (lines.length >= 2) {
+    const firstHasBlank = /(?:_{3,}|\.{3,}|…+|\d+\s*_{2,})/.test(lines[0]);
+    if (!firstHasBlank && lines[0].length <= 48) {
+      return { title: lines[0], steps: lines.slice(1) };
+    }
+    return { steps: lines };
+  }
+
+  // 4) Single-line horizontal chain
+  if (/→|->|⇒/.test(raw)) {
+    const parts = raw
+      .split(/\s*(?:→|->|⇒)\s*/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (parts.length >= 2) return { steps: parts };
+  }
+
+  return { steps: raw ? [raw] : [] };
+}
+
+function FlowChartBlock({
+  group,
+  answers,
+  onAnswer,
+  submitted,
+  correctAnswers,
+  registerQuestionRef,
+  setActiveQuestion,
+}: {
+  group: QuestionGroup;
+  answers: Record<number, AnswerValue>;
+  onAnswer: (qNum: number, value: AnswerValue) => void;
+  submitted: boolean;
+  correctAnswers: Record<number, AnswerValue>;
+  registerQuestionRef: (qNum: number, el: HTMLElement | null) => void;
+  setActiveQuestion: (qNum: number) => void;
+}) {
+  if (!group.context) return null;
+  const { title, steps } = parseFlowChartSteps(group.context);
+  if (steps.length === 0) return null;
+
+  const blankOpts = {
+    correctAnswers,
+    registerQuestionRef,
+    setActiveQuestion,
+    choices: group.choices,
+  };
+  const sharedCounter = { value: group.range[0] };
+  const isHorizontal =
+    steps.length >= 2 &&
+    steps.every((s) => !s.includes("\n")) &&
+    /→|->|⇒/.test(group.context) &&
+    !group.context.includes("↓");
+
+  const renderStepBody = (stepText: string) => {
+    // Horizontal sub-chain inside a step (e.g. "A → B → C")
+    if (/(?:→|->|⇒)/.test(stepText) && !/(?:_{3,}|\.{3,}|…+)/.test(stepText.split(/(?:→|->|⇒)/)[0] ?? "")) {
+      // leave to blank renderer for whole string
+    }
+    if (/(?:→|->|⇒)/.test(stepText)) {
+      const bits = stepText
+        .split(/\s*(?:→|->|⇒)\s*/)
+        .map((b) => b.trim())
+        .filter(Boolean);
+      if (bits.length >= 2) {
+        return (
+          <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
+            {bits.map((bit, bi) => (
+              <React.Fragment key={bi}>
+                <span className="inline-flex flex-wrap items-center justify-center gap-1">
+                  {renderContextWithBlanks(
+                    bit,
+                    group.range,
+                    answers,
+                    onAnswer,
+                    submitted,
+                    sharedCounter,
+                    blankOpts,
+                  )}
+                </span>
+                {bi < bits.length - 1 && (
+                  <span
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-200/80 text-[10px] font-bold text-slate-500 dark:bg-slate-700 dark:text-slate-300"
+                    aria-hidden
+                  >
+                    →
+                  </span>
+                )}
+              </React.Fragment>
+            ))}
+          </span>
+        );
+      }
+    }
+    return (
+      <span className="inline-flex flex-wrap items-center justify-center gap-1 text-center">
+        {renderContextWithBlanks(
+          stepText,
+          group.range,
+          answers,
+          onAnswer,
+          submitted,
+          sharedCounter,
+          blankOpts,
+        )}
+      </span>
+    );
+  };
+
+  if (isHorizontal) {
+    return (
+      <div className="rounded-xl border border-slate-300/90 bg-gradient-to-b from-slate-50 to-white shadow-sm dark:border-slate-600 dark:from-slate-900 dark:to-slate-950 overflow-hidden">
+        {title && (
+          <div className="border-b border-slate-200 bg-slate-100/80 px-4 py-2.5 dark:border-slate-700 dark:bg-slate-800/80">
+            <p className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">
+              {title}
+            </p>
+          </div>
+        )}
+        <div className="flex flex-wrap items-stretch justify-center gap-2 p-4">
+          {steps.map((step, idx) => (
+            <React.Fragment key={idx}>
+              <div className="min-w-[140px] max-w-[220px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm leading-relaxed text-slate-900 shadow-[0_1px_0_rgba(15,23,42,0.04)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100">
+                <div className="mb-2 flex justify-center">
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-800 px-1.5 text-[10px] font-bold tabular-nums text-white dark:bg-slate-200 dark:text-slate-900">
+                    {idx + 1}
+                  </span>
+                </div>
+                <div className="flex min-h-[2.5rem] items-center justify-center">
+                  {renderStepBody(step)}
+                </div>
+              </div>
+              {idx < steps.length - 1 && (
+                <div className="flex items-center self-center text-slate-400 dark:text-slate-500" aria-hidden>
+                  <span className="text-lg font-semibold leading-none">→</span>
+                </div>
+              )}
+            </React.Fragment>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-xl border border-slate-300/90 bg-gradient-to-b from-slate-50 via-white to-slate-50/80 shadow-sm dark:border-slate-600 dark:from-slate-900 dark:via-slate-950 dark:to-slate-900 overflow-hidden">
+      {title && (
+        <div className="border-b border-slate-200 bg-slate-100/80 px-4 py-2.5 dark:border-slate-700 dark:bg-slate-800/80">
+          <p className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">
+            {title}
+          </p>
+        </div>
+      )}
+      <div className="flex flex-col items-stretch gap-0 px-3 py-4 sm:px-5">
+        {steps.map((step, idx) => {
+          const isLast = idx === steps.length - 1;
+          return (
+            <div key={idx} className="relative flex flex-col items-center">
+              {/* Vertical rail behind the stack */}
+              {!isLast && (
+                <div
+                  className="pointer-events-none absolute left-1/2 top-[calc(100%-2px)] z-0 h-[22px] w-px -translate-x-1/2 bg-gradient-to-b from-slate-300 to-slate-200 dark:from-slate-600 dark:to-slate-700"
+                  aria-hidden
+                />
+              )}
+              <div className="relative z-10 w-full max-w-xl rounded-xl border border-slate-300/90 bg-white px-4 py-3.5 text-sm leading-relaxed text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:shadow-none">
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-[11px] font-bold tabular-nums text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                    {idx + 1}
+                  </span>
+                  <div className="min-w-0 flex-1 pt-0.5">
+                    {renderStepBody(step)}
+                  </div>
+                </div>
+              </div>
+              {!isLast && (
+                <div className="relative z-10 my-0.5 flex h-[22px] items-center justify-center" aria-hidden>
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-500 shadow-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">
+                    <ArrowDown className="h-3 w-3" strokeWidth={2.5} />
+                  </span>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function ContextBlock({
   group,
   answers,
@@ -495,60 +817,32 @@ function ContextBlock({
   const blankOpts = { correctAnswers, registerQuestionRef, setActiveQuestion };
   const looksLikeTable = ctx.includes("|") && ctx.includes("\n");
 
-  // ─── Flow chart: bracketed-node syntax, one `[...]` per line ─────────
-  // Linear vertical chart; connector lines (arrows, ↓, blanks) are ignored.
-  // Blanks inside a node (`_____` or `N_____`) become typed inputs.
+  // ─── Flow chart: dedicated step-card layout ──────────────────────────
   if (group.type === "flow_chart_completion") {
-    const nodeRe = /^\s*\[([\s\S]+?)\]\s*$/;
-    const nodeTexts = ctx
-      .split("\n")
-      .map((line) => {
-        const m = line.match(nodeRe);
-        return m ? m[1].trim() : null;
-      })
-      .filter((n): n is string => n !== null);
-
-    // Only render as a flow chart if we got at least 2 nodes — otherwise
-    // fall through to plain-prose rendering as a safety net.
-    if (nodeTexts.length >= 2) {
-      const sharedCounter = { value: group.range[0] };
+    const parsed = parseFlowChartSteps(ctx);
+    if (parsed.steps.length >= 1) {
       return (
-        <div className="border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 p-4 flex flex-col items-stretch gap-1.5">
-          {nodeTexts.map((nodeText, idx) => (
-            <React.Fragment key={idx}>
-              <div className="border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 px-4 py-2.5 text-sm leading-relaxed text-slate-900 dark:text-slate-100 text-center min-h-[40px] flex items-center justify-center">
-                <span className="inline-flex flex-wrap items-center justify-center gap-1">
-                  {renderContextWithBlanks(
-                    nodeText,
-                    group.range,
-                    answers,
-                    onAnswer,
-                    submitted,
-                    sharedCounter,
-                    blankOpts,
-                  )}
-                </span>
-              </div>
-              {idx < nodeTexts.length - 1 && (
-                <div className="flex justify-center">
-                  <ArrowDown
-                    className="h-4 w-4 text-muted-foreground/45"
-                    strokeWidth={2}
-                  />
-                </div>
-              )}
-            </React.Fragment>
-          ))}
-        </div>
+        <FlowChartBlock
+          group={group}
+          answers={answers}
+          onAnswer={onAnswer}
+          submitted={submitted}
+          correctAnswers={correctAnswers}
+          registerQuestionRef={registerQuestionRef}
+          setActiveQuestion={setActiveQuestion}
+        />
       );
     }
-    // Fall through to plain prose rendering below.
+    // Fall through to plain prose rendering as a safety net.
   }
 
   if (looksLikeTable) {
     const lines = ctx.split("\n");
     const tableLines: string[] = [];
-    const headerLines: string[] = [];
+    /** Non-pipe lines before the first table row (titles, form fields with blanks). */
+    const preambleLines: string[] = [];
+    /** Non-pipe lines after the table block. */
+    const trailingLines: string[] = [];
     let inTable = false;
     for (const line of lines) {
       // Match lines that contain `|` regardless of whether they start with it
@@ -557,10 +851,9 @@ function ContextBlock({
         inTable = true;
         tableLines.push(line);
       } else if (!inTable) {
-        headerLines.push(line);
+        preambleLines.push(line);
       } else {
-        // line after table — treat as trailing
-        headerLines.push(line);
+        trailingLines.push(line);
       }
     }
     const rows = tableLines
@@ -569,19 +862,67 @@ function ContextBlock({
       .map((l) => l.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim()));
     // Skip separator row (e.g. ":---")
     const filtered = rows.filter((r) => !r.every((cell) => /^[: -]+$/.test(cell)));
-    const [headerRow, ...bodyRows] = filtered;
+    const cellHasBlank = (c: string) => hasAnswerBlank(c);
+    const rowHasBlank = (r: string[]) => r.some(cellHasBlank);
+
+    // Many Cambridge extracts put every row as "Label: value | Label: value"
+    // with no separate header row — the first row still has answer blanks.
+    // Treating that row as <th> made those blanks unfillable plain text.
+    let headerRow: string[] | undefined;
+    let bodyRows: string[][] = [];
+    if (filtered.length === 0) {
+      // fall through
+    } else if (filtered.length === 1) {
+      // Single pipe-row: not a multi-row table — fall through to prose.
+    } else if (!rowHasBlank(filtered[0])) {
+      // Classic markdown table: first row is a true header.
+      headerRow = filtered[0];
+      bodyRows = filtered.slice(1);
+    } else {
+      // First row is data (contains blanks). Prefer labels from "Key: value"
+      // cell prefixes shared across rows; otherwise use empty column headers.
+      const labelFrom = (cell: string) => {
+        const m = cell.match(/^([^:|]+):\s+/);
+        return m ? m[1].trim() : "";
+      };
+      const labels = filtered[0].map(labelFrom);
+      const labelsOk =
+        labels.length > 0 &&
+        labels.every((l) => l.length > 0) &&
+        filtered.every(
+          (row) =>
+            row.length === labels.length &&
+            row.every((cell, i) => {
+              const lab = labelFrom(cell);
+              return lab === labels[i] || lab === "";
+            }),
+        );
+      if (labelsOk) {
+        headerRow = labels;
+        bodyRows = filtered.map((row) =>
+          row.map((cell) => {
+            const m = cell.match(/^[^:|]+:\s+(.*)$/);
+            return m ? m[1] : cell;
+          }),
+        );
+      } else {
+        headerRow = filtered[0].map((_, i) => "");
+        bodyRows = filtered;
+      }
+    }
 
     // Only render as an HTML table when parsing produced actual data rows.
     // If no body rows exist (e.g. a cross-section diagram that uses "|" as a
     // visual separator, not a real table), fall through to the prose renderer
     // below so blanks still become typed inputs.
     if (headerRow && bodyRows.length > 0) {
-      // Share a single positional counter across every body cell so anonymous
-      // "_____" placeholders bind in document order, not per-cell.
+      // Shared counter across preamble → table → trailing so anonymous blanks
+      // and document order stay correct for mixed form+table skeletons
+      // (e.g. C8 S1 booking form fields then an events table).
       const sharedCounter = { value: group.range[0] };
-      const renderCell = (cell: string) =>
+      const renderChunk = (text: string) =>
         renderContextWithBlanks(
-          cell,
+          text,
           group.range,
           answers,
           onAnswer,
@@ -589,33 +930,52 @@ function ContextBlock({
           sharedCounter,
           blankOpts,
         );
-      return (
-        <div className="border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 space-y-0 overflow-hidden">
-          {headerLines.filter((l) => l.trim().length > 0).map((line, idx) => (
-            <p key={idx} className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 whitespace-pre-line px-4 pt-3">
+      const showHeader = headerRow.some((c) => c.trim().length > 0);
+      const renderNoteLines = (noteLines: string[], keyPrefix: string) =>
+        noteLines.map((line, idx) =>
+          line.trim().length === 0 ? (
+            <div key={`${keyPrefix}-sp-${idx}`} className="h-2" aria-hidden />
+          ) : hasAnswerBlank(line) ? (
+            <div
+              key={`${keyPrefix}-${idx}`}
+              className="px-4 pt-2 leading-[2.4] text-sm text-slate-800 dark:text-slate-200"
+            >
+              {renderChunk(line)}
+            </div>
+          ) : (
+            <p
+              key={`${keyPrefix}-${idx}`}
+              className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 whitespace-pre-line px-4 pt-2 font-semibold first:pt-3"
+            >
               {line.replace(/\*\*/g, "")}
             </p>
-          ))}
+          ),
+        );
+      return (
+        <div className="border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 space-y-0 overflow-hidden">
+          {renderNoteLines(preambleLines, "pre")}
           <div className="overflow-x-auto">
             <table className="w-full text-sm border-collapse">
-              <thead>
-                <tr className="border-b-2 border-slate-800 dark:border-slate-300">
-                  {headerRow.map((c, i) => (
-                    <th key={i} className="border border-slate-300 dark:border-slate-600 px-3 py-2 text-left font-bold text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800">
-                      {c.replace(/\*\*/g, "")}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
+              {showHeader && (
+                <thead>
+                  <tr className="border-b-2 border-slate-800 dark:border-slate-300">
+                    {headerRow.map((c, i) => (
+                      <th key={i} className="border border-slate-300 dark:border-slate-600 px-3 py-2 text-left font-bold text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800">
+                        {c.replace(/\*\*/g, "")}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+              )}
               <tbody>
                 {bodyRows.map((row, ri) => (
                   <tr key={ri} className={ri % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-slate-50/60 dark:bg-slate-800/40"}>
                     {row.map((cell, ci) => (
                       <td key={ci} className="border border-slate-200 dark:border-slate-700 px-3 py-2.5 align-top text-slate-800 dark:text-slate-200 leading-[2.2]">
-                        {ci === 0 && !/(?:_{3,}|\.{3,}|…+)/.test(cell) ? (
+                        {ci === 0 && !cellHasBlank(cell) ? (
                           <span className="font-semibold">{cell.replace(/\*\*/g, "")}</span>
                         ) : (
-                          renderCell(cell)
+                          renderChunk(cell)
                         )}
                       </td>
                     ))}
@@ -624,13 +984,14 @@ function ContextBlock({
               </tbody>
             </table>
           </div>
+          {renderNoteLines(trailingLines, "trail")}
         </div>
       );
     }
   }
 
   const lines = ctx.split("\n");
-  const lineHasBlank = (l: string) => /(?:_{3,}|\.{3,}|…+)/.test(l);
+  const lineHasBlank = (l: string) => hasAnswerBlank(l);
 
   // Note/summary completion types always render line-by-line so the structured
   // notes form is preserved — prose-collapsing destroys the visual hierarchy.
@@ -710,6 +1071,66 @@ function ChoicesPool({ choices, title }: { choices: { label: string; text: strin
           <li key={c.label} className="flex gap-3">
             <span className="font-mono font-bold text-slate-700 dark:text-slate-300 shrink-0 w-6">{c.label}</span>
             <span>{c.text}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Letter bank that stays visible while the flow chart scrolls.
+ * - Mobile: sticky top strip (scrolls with the exam panel, pins at top)
+ * - Desktop: sticky sidebar next to the chart
+ */
+function StickyChoicesBank({
+  choices,
+  title = "List of options",
+}: {
+  choices: { label: string; text: string }[];
+  title?: string;
+}) {
+  return (
+    <div
+      className={[
+        // Pin inside the questions overflow-y-auto pane
+        "sticky top-0 z-20",
+        "rounded-xl border border-slate-300/90 bg-white/95 shadow-sm backdrop-blur-md",
+        "dark:border-slate-600 dark:bg-slate-900/95",
+        // Desktop: sit as a sidebar column; still sticky for long charts
+        "lg:top-2 lg:max-h-[min(70vh,36rem)] lg:overflow-y-auto",
+      ].join(" ")}
+    >
+      <div className="border-b border-slate-200 px-3 py-2 dark:border-slate-700">
+        <h5 className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+          {title}
+        </h5>
+        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+          Pick a letter in each blank — the list stays here while you fill the chart.
+        </p>
+      </div>
+
+      {/* Compact letter row — always visible at a glance */}
+      <div className="flex flex-wrap gap-1.5 border-b border-slate-100 px-3 py-2 dark:border-slate-800">
+        {choices.map((c) => (
+          <span
+            key={`chip-${c.label}`}
+            title={`${c.label} — ${c.text}`}
+            className="inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-slate-300 bg-slate-50 px-1.5 font-mono text-xs font-bold text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+          >
+            {c.label}
+          </span>
+        ))}
+      </div>
+
+      {/* Full definitions */}
+      <ul className="max-h-[40vh] space-y-1.5 overflow-y-auto px-3 py-2.5 text-sm leading-snug lg:max-h-none">
+        {choices.map((c) => (
+          <li key={c.label} className="flex gap-2.5">
+            <span className="mt-0.5 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded border border-slate-300 bg-slate-50 font-mono text-[11px] font-bold text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+              {c.label}
+            </span>
+            <span className="text-slate-800 dark:text-slate-200">{c.text}</span>
           </li>
         ))}
       </ul>
@@ -1414,32 +1835,85 @@ export function QuestionRenderer({
       );
     }
 
-    case "summary_completion":
-    case "note_completion":
-    case "table_completion":
     case "flow_chart_completion": {
       const hasContext = !!group.context;
-      const contextHasBlanks = hasContext && /(?:_{3,}|\.{3,}|…+)/.test(group.context!);
+      const contextHasBlanks = hasContext && hasAnswerBlank(group.context!);
+      const contextCovered = contextHasBlanks
+        ? contextCoveredNumbers(group.context!, group.range)
+        : new Set<number>();
+      const uncoveredItems = group.items.filter((it) => !contextCovered.has(it.number));
+      const parsed = hasContext ? parseFlowChartSteps(group.context!) : { steps: [] as string[] };
+      const hasLetterBank = !!(group.choices && group.choices.length > 0);
 
-      // Find which question numbers are covered by blanks in the context.
-      // Mirrors renderContextWithBlanks: explicit "N_____" or "_____ (N)" are
-      // assigned by number; anonymous "_____" are assigned positionally from
-      // range[0] upward. Both forms count as covered.
-      const contextCovered = new Set<number>();
-      if (contextHasBlanks) {
-        const blankRe = /(?:(\d+)\.?\s*)?(?:_{3,}|\.{3,}|…+)(?:\s*\((\d+)\))?/g;
-        let bm: RegExpExecArray | null;
-        let counter = group.range[0];
-        while ((bm = blankRe.exec(group.context!)) !== null) {
-          const explicit = bm[1] ? Number(bm[1]) : bm[2] ? Number(bm[2]) : null;
-          const qNum = explicit ?? counter;
-          if (qNum >= group.range[0] && qNum <= group.range[1]) {
-            contextCovered.add(qNum);
-            if (explicit === null) counter += 1;
-          }
-        }
-      }
-      // Items not covered by the context → render individually below
+      const chart = hasContext && parsed.steps.length > 0 ? (
+        <FlowChartBlock
+          group={group}
+          answers={answers}
+          onAnswer={onAnswer}
+          submitted={submitted}
+          correctAnswers={correctAnswers}
+          registerQuestionRef={registerQuestionRef}
+          setActiveQuestion={setActiveQuestion}
+        />
+      ) : hasContext ? (
+        contextHasBlanks ? (
+          <ContextBlock
+            group={group}
+            answers={answers}
+            onAnswer={onAnswer}
+            submitted={submitted}
+            correctAnswers={correctAnswers}
+            registerQuestionRef={registerQuestionRef}
+            setActiveQuestion={setActiveQuestion}
+          />
+        ) : (
+          <h5 className="font-semibold text-slate-800 dark:text-slate-100">{group.context}</h5>
+        )
+      ) : null;
+
+      return (
+        <div className="space-y-4">
+          {Heading}
+          {/* Letter bank stays visible: sticky top on mobile, sticky sidebar on desktop */}
+          {hasLetterBank ? (
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+              <div className="min-w-0 shrink-0 lg:w-60 xl:w-64">
+                <StickyChoicesBank
+                  choices={group.choices!}
+                  title="List of options"
+                />
+              </div>
+              <div className="min-w-0 flex-1 space-y-3">{chart}</div>
+            </div>
+          ) : (
+            chart
+          )}
+          {/* Fallback list only for items not represented by blanks in the chart */}
+          {(!hasContext || !contextHasBlanks || uncoveredItems.length > 0) && (
+            <div className="space-y-2.5">
+              {(contextHasBlanks ? uncoveredItems : group.items).map((item) => (
+                <QuestionShell {...shellProps(item.number)} key={item.number} hideNumber={false}>
+                  <p className="text-sm text-foreground/90 leading-relaxed">
+                    {renderItemPrompt(item.prompt, item.number, answers, onAnswer, submitted, correctAnswers)}
+                  </p>
+                </QuestionShell>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    case "summary_completion":
+    case "note_completion":
+    case "table_completion": {
+      const hasContext = !!group.context;
+      const contextHasBlanks = hasContext && hasAnswerBlank(group.context!);
+      // Numbers present as blanks in context (same rules as renderContextWithBlanks).
+      // Anything missing still renders as a standalone card below.
+      const contextCovered = contextHasBlanks
+        ? contextCoveredNumbers(group.context!, group.range)
+        : new Set<number>();
       const uncoveredItems = group.items.filter((it) => !contextCovered.has(it.number));
 
       return (

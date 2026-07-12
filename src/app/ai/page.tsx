@@ -177,21 +177,33 @@ export default function AskAiPage() {
     setMessages([{ role: "ai", content: INITIAL_GREETING }]);
   };
 
+  // Escape first so model/user text cannot inject HTML/script, then apply
+  // lightweight markdown (bold / italic / list bullets only).
   const formatMessageContent = (text: string) => {
+    const escapeHtml = (s: string) =>
+      s
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+
     return text
       .split("\n")
       .map((line) => {
-        let formatted = line;
+        let formatted = escapeHtml(line);
         formatted = formatted.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
         formatted = formatted.replace(/\*(.*?)\*/g, "<em>$1</em>");
-        
+
         if (formatted.trim().startsWith("- ")) {
           return `<li class="ml-5 list-disc pl-0.5 py-0.5 text-sm">${formatted.trim().substring(2)}</li>`;
         }
         if (formatted.trim().startsWith("* ")) {
           return `<li class="ml-5 list-disc pl-0.5 py-0.5 text-sm">${formatted.trim().substring(2)}</li>`;
         }
-        return formatted ? `<p class="mb-2 text-sm leading-relaxed">${formatted}</p>` : `<div class="h-2"></div>`;
+        return formatted
+          ? `<p class="mb-2 text-sm leading-relaxed">${formatted}</p>`
+          : `<div class="h-2"></div>`;
       })
       .join("");
   };

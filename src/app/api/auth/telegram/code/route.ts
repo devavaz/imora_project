@@ -17,7 +17,7 @@ import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 export async function POST(request: Request) {
   // Brute-forcing a 6-digit code is the obvious attack, so keep the per-IP
   // budget tight. An honest user types one code, maybe fat-fingers it once.
-  const limited = checkRateLimit(callerKey(request), {
+  const limited = await checkRateLimit(callerKey(request), {
     scope: "auth.telegram.code",
     limit: 10,
     windowMs: 60_000,

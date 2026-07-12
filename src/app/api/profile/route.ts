@@ -8,7 +8,7 @@ export async function GET(req: Request) {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const limited = checkRateLimit(callerKey(req, user.uid), {
+  const limited = await checkRateLimit(callerKey(req, user.uid), {
     scope: "profile.get",
     limit: 60,
     windowMs: 60_000,
@@ -41,7 +41,7 @@ export async function PATCH(request: Request) {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const limited = checkRateLimit(callerKey(request, user.uid), {
+  const limited = await checkRateLimit(callerKey(request, user.uid), {
     scope: "profile.patch",
     limit: 20,
     windowMs: 60_000,
@@ -87,6 +87,32 @@ export async function PATCH(request: Request) {
     if (updates.currentBand !== undefined) {
       const n = Number(updates.currentBand);
       if (!Number.isFinite(n) || n < 0 || n > 9) delete updates.currentBand;
+      else updates.currentBand = Math.round(n * 2) / 2; // half-band steps
+    }
+    if (updates.targetBand !== undefined) {
+      const n = Number(updates.targetBand);
+      if (!Number.isFinite(n) || n < 0 || n > 9) delete updates.targetBand;
+      else updates.targetBand = Math.round(n * 2) / 2;
+    }
+    if (updates.displayName !== undefined) {
+      if (typeof updates.displayName !== "string") delete updates.displayName;
+      else updates.displayName = updates.displayName.trim().slice(0, 80);
+    }
+    if (updates.weeklyXpGoal !== undefined) {
+      const n = Number(updates.weeklyXpGoal);
+      if (!Number.isFinite(n) || n < 0 || n > 50_000) delete updates.weeklyXpGoal;
+      else updates.weeklyXpGoal = Math.floor(n);
+    }
+    if (updates.dailyMinGoal !== undefined) {
+      const n = Number(updates.dailyMinGoal);
+      if (!Number.isFinite(n) || n < 0 || n > 500) delete updates.dailyMinGoal;
+      else updates.dailyMinGoal = Math.floor(n);
+    }
+    if (updates.onboarded !== undefined) {
+      updates.onboarded = updates.onboarded === true;
+    }
+    if (updates.emailNewsletter !== undefined) {
+      updates.emailNewsletter = updates.emailNewsletter === true;
     }
 
     if (Object.keys(updates).length > 0) {

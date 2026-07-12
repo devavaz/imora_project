@@ -11,6 +11,37 @@ const root = process.cwd();
 const curriculum = JSON.parse(fs.readFileSync(path.join(root, "src/data/courses/curriculum.json"), "utf8"));
 const outRoot = path.join(root, "src/data/courses/lessons");
 
+// Original Task 1 teaching figures (SVG). Matched into lessons by keyword so
+// visual-type courses get real charts/maps/processes, not text-only descriptions.
+const figuresManifestPath = path.join(root, "public/courses/writing/task-1/manifest.json");
+const FIGURES = fs.existsSync(figuresManifestPath)
+  ? JSON.parse(fs.readFileSync(figuresManifestPath, "utf8")).figures || []
+  : [];
+
+function pickFigures(skillKey, course, lesson) {
+  if (skillKey !== "writing" || !FIGURES.length) return [];
+  const hay = `${course.slug} ${course.title} ${lesson.slug} ${lesson.title} ${lesson.summary}`.toLowerCase();
+  // Prefer keyword hits; for the dedicated visual-types course, also allow
+  // sequential fallback so every figure type still appears somewhere.
+  const hits = FIGURES.filter((f) => (f.keywords || []).some((k) => hay.includes(String(k).toLowerCase())));
+  if (hits.length) return hits.slice(0, 2);
+  const visualCourse = /visual|task-1|task1|chart|graph|diagram|map/.test(`${course.slug} ${course.title}`.toLowerCase());
+  if (!visualCourse) return [];
+  // Stable one-figure fallback from lesson index so the course is fully illustrated.
+  const idx = Math.abs([...lesson.slug].reduce((a, ch) => a + ch.charCodeAt(0), 0)) % FIGURES.length;
+  return [FIGURES[idx]];
+}
+
+function figureBlock(figures) {
+  if (!figures.length) return "";
+  const lines = figures.map((f) => {
+    const caption = (f.caption || "").replace(/"/g, "'");
+    const alt = (f.alt || "").replace(/"/g, "'");
+    return `- Include EXACTLY this tag near the top (after the opening hook, before deep strategy):\n  <Figure src="${f.src}" alt="${alt}" caption="${caption}" />\n  Teach FROM this image: use its categories, years, units and trends in your worked examples. Do not invent different data that contradicts the figure.`;
+  });
+  return `\nFIGURES FOR THIS LESSON (required — these are original teaching assets, not official IELTS items):\n${lines.join("\n")}\n`;
+}
+
 function gen(promptText) {
   return execFileSync("gemini", ["-y", "--skip-trust", "-p", promptText], {
     encoding: "utf8",
@@ -52,6 +83,7 @@ for (const s of curriculum.skills) {
         console.log(`[${done}/${total}] skip ${s.key}/${c.slug}/${l.slug}`);
         continue;
       }
+      const figures = pickFigures(s.key, c, l);
       const prompt = `You are an expert IELTS teacher writing one lesson for an IELTS Academic prep app. Your goal: a detailed, genuinely useful, FACTUALLY CORRECT lesson a Band 7-8 candidate can act on — no filler, no fabrication.
 
 ${IELTS_FACTS}
@@ -66,10 +98,10 @@ Course: ${c.title}
 Lesson ${i + 1} of ${c.lessons.length}: ${l.title}
 Focus: ${l.summary}
 Write 800-1000 words, teaching this ONE focus clearly and deeply.
-
+${figureBlock(figures)}
 ${VARIETY_RULES}
 This lesson's structural approach: ${style}
-Where you need an example topic, draw it from: ${domain} (adapt naturally; don't force it).
+Where you need an example topic, draw it from: ${domain} (adapt naturally; don't force it). Prefer aligning examples with any FIGURES above when present.
 
 FORMAT
 Use markdown headings (## and ###) with SPECIFIC, descriptive titles, short paragraphs, lists where they help, tables where useful, and **bold** for key terms.
@@ -80,6 +112,7 @@ Make it visual with these components (and ONLY these), where they genuinely help
 - <Compare><Do>good approach</Do><Dont>what to avoid</Dont></Compare>
 - <BandScale band="7" />  (illustrate a band level)
 - <KeyTerm>term</KeyTerm>  (inline-highlight a key term)
+- <Figure src="/path.svg" alt="short alt" caption="short caption" />  (self-closing; ONLY when a FIGURES block above requires it — copy the tag exactly)
 
 OUTPUT RULES
 - Output ONLY the markdown body. Do NOT include the lesson title as an H1 heading.

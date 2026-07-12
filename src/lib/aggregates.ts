@@ -15,6 +15,8 @@
 export const RECENT_SESSIONS_LIMIT = 50;
 export const AGGREGATES_COLLECTION = "aggregates";
 export const RECENT_DOC = "recent"; // profiles/{uid}/aggregates/recent
+// profiles/{uid}/aggregates/skills — rolling skill bands + overall (write-on-session).
+export const SKILLS_DOC = "skills";
 // profiles/{uid}/aggregates/completed_drills — { ids: string[] }. One doc so the
 // drills list hydrates completion in a single read; written via arrayUnion.
 export const COMPLETED_DRILLS_DOC = "completed_drills";
@@ -29,6 +31,8 @@ export const TEST_COMPLETION_MODULES = new Set(["reading", "listening", "writing
 export interface SessionFingerprint {
   module?: string | null;
   mode?: string | null;
+  /** Real skill for drills ("reading"/"listening") — skill-tab + personalisation. */
+  skill?: string | null;
   band_estimate?: number | null;
   activity_type?: string | null;
   correct_count?: number | null;
@@ -39,11 +43,14 @@ export interface SessionFingerprint {
   xp_earned?: number | null;
   topic?: string | null;
   source?: string | null;
+  /** Partial drill abandon — excluded from accuracy aggregates. */
+  incomplete?: boolean | null;
 }
 
 const FIELDS: (keyof SessionFingerprint)[] = [
   "module",
   "mode",
+  "skill",
   "band_estimate",
   "activity_type",
   "correct_count",
@@ -54,6 +61,7 @@ const FIELDS: (keyof SessionFingerprint)[] = [
   "xp_earned",
   "topic",
   "source",
+  "incomplete",
 ];
 
 /**

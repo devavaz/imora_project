@@ -60,7 +60,7 @@ const faqSchema = {
       name: "Is Get9 free to use?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Get9 offers a free tier with access to core drills and limited tests. A Pro subscription unlocks unlimited Cambridge mock tests, AI feedback, and all 60+ podcast episodes.",
+        text: "Get9 free includes one full test from every category, one drill per question type, and one vocabulary card. Pro unlocks the full library, AI feedback, and unlimited practice.",
       },
     },
   ],

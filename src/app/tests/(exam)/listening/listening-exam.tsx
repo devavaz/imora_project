@@ -26,12 +26,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
-import { recordPracticeSession } from "@/lib/activity/record";
 import { markTestDone } from "@/lib/completed-tests";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
 import { useAuth } from "@/context/AuthContext";
 import type {
-  AnswerKey,
   CambridgeTest,
   ListeningSection,
 } from "@/data/cambridge/types";
@@ -39,7 +37,6 @@ import type {
 import {
   QuestionRenderer,
   isAnswerCorrect,
-  scoreGroup,
   type AnswerValue,
 } from "../reading/reading-questions";
 
@@ -178,14 +175,10 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
     };
   }, []);
 
-  const correctAnswers: Record<number, AnswerValue> = useMemo(() => {
-    const key: AnswerKey["listening"] = test.answerKey?.listening ?? {};
-    const map: Record<number, AnswerValue> = {};
-    for (const [k, v] of Object.entries(key)) {
-      map[Number(k)] = v as AnswerValue;
-    }
-    return map;
-  }, [test.answerKey]);
+  // Keys + transcripts arrive only after POST /api/exams/submit
+  // (stripped from the exam page payload).
+  const [correctAnswers, setCorrectAnswers] = useState<Record<number, AnswerValue>>({});
+  const [reviewTranscripts, setReviewTranscripts] = useState<Record<number, string>>({});
 
   const currentSection: ListeningSection = useMemo(() => {
     return test.listening.find((s) => s.number === activeSection) ?? test.listening[0];
@@ -292,40 +285,71 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
     return count;
   }, [answers, inRangeStart, inRangeEnd]);
 
-  const submitExam = () => {
-    // Score per group so `multiple_choice_multi` is graded by intersection
-    // rather than per-question alt-answer fallback (see scoreGroup docs).
-    let correct = 0;
-    for (const section of visibleSections) {
-      for (const group of section.groups) {
-        correct += scoreGroup(group, answers, correctAnswers);
-      }
-    }
-    setScore(correct);
-    setSubmitted(true);
-    setResultsOpen(true);
+  const submitExam = async () => {
     setIsPaused(true);
-    const total = restrictedSection ? inRangeCount : 40;
-    void recordPracticeSession({
-      module: "listening",
-      activityType: restrictedSection ? `section-${restrictedSection.number}` : "full",
-      source: `${test.bookId}/test-${test.testNumber}`,
-      label: restrictedSection
-        ? `Listening · Section ${restrictedSection.number}`
-        : "Listening test",
-      correct,
-      total,
-      bandEstimate: restrictedSection ? null : rawToBand(correct),
-      durationSeconds: totalTime - timeLeft,
-      details: { answers, restricted: Boolean(restrictedSection) },
-    });
-    // Optimistic completion so the /tests checkmark shows immediately on return.
-    markTestDone(`listening:${test.bookId}/test-${test.testNumber}:${restrictedSection ? `section-${restrictedSection.number}` : "full"}`);
-    if (restrictedSection) {
-      const pct = Math.round((correct / inRangeCount) * 100);
-      toast.success(`Submitted — ${correct}/${inRangeCount} correct (${pct}% accuracy)`);
-    } else {
-      toast.success(`Submitted — ${correct}/40 correct (Band ${rawToBand(correct).toFixed(1)})`);
+    try {
+      const res = await fetch("/api/exams/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          module: "listening",
+          bookId: test.bookId,
+          testNumber: test.testNumber,
+          answers,
+          restrictToSection: restrictedSection?.number,
+          durationSeconds: totalTime - timeLeft,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Submit failed");
+
+      const keyMap: Record<number, AnswerValue> = {};
+      if (data.correctAnswers && typeof data.correctAnswers === "object") {
+        for (const [k, v] of Object.entries(data.correctAnswers as Record<string, AnswerValue>)) {
+          keyMap[Number(k)] = v;
+        }
+      }
+      setCorrectAnswers(keyMap);
+
+      // Transcripts are omitted from the page payload; attach post-submit only.
+      const txMap: Record<number, string> = {};
+      if (data.transcripts && typeof data.transcripts === "object") {
+        for (const [k, v] of Object.entries(data.transcripts as Record<string, unknown>)) {
+          if (typeof v === "string" && v) txMap[Number(k)] = v;
+        }
+      }
+      setReviewTranscripts(txMap);
+
+      setScore(typeof data.correct === "number" ? data.correct : 0);
+      setSubmitted(true);
+      setResultsOpen(true);
+
+      if (typeof data.sessionKey === "string") {
+        markTestDone(data.sessionKey);
+      } else {
+        markTestDone(
+          `listening:${test.bookId}/test-${test.testNumber}:${restrictedSection ? `section-${restrictedSection.number}` : "full"}`,
+        );
+      }
+
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("get9:session-recorded"));
+      }
+
+      const correct = typeof data.correct === "number" ? data.correct : 0;
+      const total = typeof data.total === "number" ? data.total : inRangeCount;
+      if (restrictedSection) {
+        const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
+        toast.success(`Submitted — ${correct}/${total} correct (${pct}% accuracy)`);
+      } else {
+        const band =
+          typeof data.band === "number" ? data.band : rawToBand(correct);
+        toast.success(`Submitted — ${correct}/${total} correct (Band ${band.toFixed(1)})`);
+      }
+    } catch (e) {
+      setIsPaused(false);
+      toast.error((e as Error).message || "Could not submit exam");
     }
   };
 
@@ -573,7 +597,9 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
                       </button>
                       {open && (
                         <div className="px-4 py-3 border-t border-slate-200 bg-slate-50/50 text-base leading-[1.85] whitespace-pre-line text-slate-800 font-serif">
-                          {section.transcript}
+                          {reviewTranscripts[section.number] ||
+                            section.transcript ||
+                            "Transcript unavailable."}
                         </div>
                       )}
                     </div>

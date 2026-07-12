@@ -4,6 +4,11 @@ function Bar({ className }: { className?: string }) {
   return <div className={`skeleton rounded ${className ?? ""}`} />;
 }
 
+/**
+ * Mirrors VocabularyClient (src/app/vocabulary/vocabulary-client.tsx):
+ * header → hero CTA → deck grid → save-a-word hint.
+ * Keep in sync if the hub layout changes.
+ */
 export default function VocabularyLoading() {
   return (
     <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
@@ -12,54 +17,32 @@ export default function VocabularyLoading() {
       <div className="flex-1 p-6 md:p-8 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full">
         {/* Header */}
         <div className="space-y-2">
-          <Bar className="h-3 w-32" />
           <Bar className="h-7 w-36" />
           <Bar className="h-3 w-80 max-w-full" />
         </div>
 
-        {/* Hero: review due */}
-        <div className="rounded-2xl bg-card ring-1 ring-foreground/10 shadow-sm p-5 sm:p-6">
+        {/* Hero CTA */}
+        <div className="relative overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10 shadow-sm p-5 sm:p-6">
           <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-            <div className="skeleton h-[88px] w-[88px] rounded-full shrink-0" />
-            <div className="flex-1 space-y-2.5">
-              <Bar className="h-5 w-56 max-w-full" />
+            <div className="flex-1 space-y-2.5 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <Bar className="h-5 w-56 max-w-full" />
+                <Bar className="h-5 w-36 rounded-full" />
+              </div>
               <Bar className="h-3 w-full max-w-md" />
-              <div className="space-y-1.5 max-w-xs pt-1">
-                <Bar className="h-2.5 w-full" />
-                <Bar className="h-1.5 w-full rounded-full" />
-              </div>
+              <Bar className="h-3 w-4/5 max-w-sm" />
             </div>
-            <Bar className="h-11 w-32 rounded-xl shrink-0" />
+            <Bar className="h-11 w-36 rounded-xl shrink-0" />
           </div>
         </div>
 
-        {/* Stats strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div
-              key={i}
-              className="rounded-xl bg-card ring-1 ring-foreground/10 shadow-sm p-3.5 flex items-center gap-3"
-            >
-              <Bar className="h-9 w-9 rounded-lg shrink-0" />
-              <div className="flex-1 space-y-1.5">
-                <Bar className="h-4 w-10" />
-                <Bar className="h-2.5 w-20" />
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Decks: heading + filter */}
-        <div className="flex items-center justify-between gap-3 flex-wrap pt-1">
+        {/* Decks heading */}
+        <div className="flex items-center gap-2 pt-1">
+          <Bar className="h-4 w-4 rounded" />
           <Bar className="h-4 w-28" />
-          <div className="flex gap-1 w-fit bg-secondary/40 p-0.5 rounded-lg border border-border/45">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <Bar key={i} className="h-7 w-20" />
-            ))}
-          </div>
         </div>
 
-        {/* Deck card grid */}
+        {/* Deck card grid — matches DeckCard chrome */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           {Array.from({ length: 8 }).map((_, i) => (
             <div
@@ -77,12 +60,21 @@ export default function VocabularyLoading() {
                   <Bar className="h-2.5 w-2/3" />
                 </div>
               </div>
-              <div className="py-1.5 px-2.5 flex items-center justify-between bg-secondary/25 border-t border-border/30">
-                <Bar className="h-2.5 w-14" />
-                <Bar className="h-2.5 w-12" />
+              <div className="py-1.5 px-2.5 flex items-center justify-end bg-secondary/25 border-t border-border/30">
+                <Bar className="h-2.5 w-16" />
               </div>
             </div>
           ))}
+        </div>
+
+        {/* Save-a-word hint */}
+        <div className="bg-brand-surface ring-1 ring-brand-primary/10 rounded-xl p-4 flex items-start gap-3">
+          <Bar className="h-8 w-8 rounded-lg shrink-0" />
+          <div className="flex-1 space-y-1.5">
+            <Bar className="h-4 w-48" />
+            <Bar className="h-3 w-full max-w-md" />
+            <Bar className="h-3 w-4/5 max-w-sm" />
+          </div>
         </div>
       </div>
     </div>

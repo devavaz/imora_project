@@ -120,3 +120,36 @@ export function BandScale({ band }: { band?: string }) {
 export function KeyTerm({ children }: { children: ReactNode }) {
   return <strong className="rounded bg-primary/10 px-1 py-0.5 font-semibold text-primary">{children}</strong>;
 }
+
+/**
+ * Illustrative figure for lessons (Task 1 charts, maps, processes, etc.).
+ * String-only props so it survives the MDX sanitizer.
+ * <Figure src="/courses/writing/task-1/line-energy.svg" alt="Line graph of electricity use" caption="Electricity consumption in four countries, 1990–2020" />
+ */
+export function Figure({
+  src,
+  alt,
+  caption,
+}: {
+  src?: string;
+  alt?: string;
+  caption?: string;
+}) {
+  if (!src) return null;
+  return (
+    <figure className="my-6 overflow-hidden rounded-xl border border-border bg-secondary/20">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={alt || caption || "Lesson figure"}
+        className="mx-auto max-h-[420px] w-full object-contain bg-white p-3 dark:bg-white"
+        loading="lazy"
+      />
+      {caption ? (
+        <figcaption className="border-t border-border/60 px-3 py-2 text-center text-[12px] leading-snug text-muted-foreground">
+          {caption}
+        </figcaption>
+      ) : null}
+    </figure>
+  );
+}

@@ -1,0 +1,328 @@
+/**
+ * Shared atomic practice-session write used by POST /api/sessions and
+ * POST /api/exams/submit. Keeps XP, daily activity, and home aggregates consistent.
+ */
+import { createHash } from "crypto";
+import { FieldValue } from "firebase-admin/firestore";
+import { adminDb } from "@/lib/firebase/admin";
+import {
+  AGGREGATES_COLLECTION,
+  COMPLETED_DRILLS_DOC,
+  COMPLETED_TESTS_DOC,
+  RECENT_DOC,
+  RECENT_SESSIONS_LIMIT,
+  SKILLS_DOC,
+  TEST_COMPLETION_MODULES,
+  prependCapped,
+  toFingerprint,
+  type SessionFingerprint,
+} from "@/lib/aggregates";
+import { computeSkillStats } from "@/lib/skill-stats";
+import { localDateString, profileTimeZone } from "@/lib/local-day";
+import {
+  computeSessionXp,
+  computeXp,
+  maxTotalFor,
+  MAX_TOTAL_BY_MODULE,
+  MAX_XP_CLIENT_SCORED,
+  MAX_XP_PER_SESSION,
+  MAX_XP_WRITING_SPEAKING,
+} from "@/lib/session-xp";
+
+export {
+  computeSessionXp,
+  computeXp,
+  maxTotalFor,
+  MAX_TOTAL_BY_MODULE,
+  MAX_XP_CLIENT_SCORED,
+  MAX_XP_PER_SESSION,
+  MAX_XP_WRITING_SPEAKING,
+};
+
+const DEDUPE_WINDOW_MS = 3 * 60_000;
+/** Soft cap on completed_drills ids retained in the aggregate doc. */
+const MAX_COMPLETED_DRILL_IDS = 500;
+/** Max JSON size for optional session details (answers/essay snippets). */
+export const MAX_DETAILS_BYTES = 24_000;
+
+function dedupeDocId(uid: string, key: string): string {
+  return createHash("sha256").update(`${uid}\0${key}`).digest("hex").slice(0, 40);
+}
+
+export function sanitizeDetails(details: unknown): Record<string, unknown> | null {
+  if (!details || typeof details !== "object" || Array.isArray(details)) return null;
+  try {
+    const json = JSON.stringify(details);
+    if (json.length > MAX_DETAILS_BYTES) {
+      return { _truncated: true, bytes: json.length };
+    }
+    return JSON.parse(json) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+export interface WriteSessionInput {
+  uid: string;
+  module: string;
+  mode?: string;
+  topic?: string;
+  total_questions: number;
+  correct_count: number;
+  time_spent_seconds?: number;
+  band_estimate?: number | null;
+  source?: string | null;
+  activity_type?: string | null;
+  skill?: string | null;
+  incomplete?: boolean;
+  drill_ids?: string[];
+  criteria?: { name: string; band: number }[];
+  submit_id?: string | null;
+  details?: Record<string, unknown> | null;
+  /** True when scores came from server-side marking (exams/submit). */
+  server_scored?: boolean;
+}
+
+export interface WriteSessionResult {
+  ok: true;
+  xp_earned: number;
+  duplicate?: boolean;
+  sessionId?: string;
+}
+
+export async function writePracticeSession(
+  input: WriteSessionInput,
+): Promise<WriteSessionResult> {
+  const rawModule = input.module;
+  const incomplete = input.incomplete === true;
+  const correct_count = input.correct_count;
+  const total_questions = input.total_questions;
+
+  const duration =
+    typeof input.time_spent_seconds === "number" &&
+    Number.isFinite(input.time_spent_seconds) &&
+    input.time_spent_seconds >= 0 &&
+    input.time_spent_seconds <= 6 * 3600
+      ? Math.floor(input.time_spent_seconds)
+      : 0;
+
+  const hasBand =
+    typeof input.band_estimate === "number" &&
+    Number.isFinite(input.band_estimate) &&
+    input.band_estimate >= 0 &&
+    input.band_estimate <= 9;
+
+  const cleanCriteria = Array.isArray(input.criteria)
+    ? input.criteria
+        .filter(
+          (c) =>
+            c &&
+            typeof c.name === "string" &&
+            typeof c.band === "number" &&
+            c.band >= 0 &&
+            c.band <= 9,
+        )
+        .slice(0, 6)
+        .map((c) => ({ name: c.name.slice(0, 60), band: c.band }))
+    : [];
+
+  const drillIds = Array.isArray(input.drill_ids)
+    ? [...new Set(input.drill_ids.filter((d) => typeof d === "string" && d).map((d) => d.slice(0, 160)))].slice(
+        0,
+        20,
+      )
+    : [];
+
+  const xp_earned = computeSessionXp({
+    module: rawModule,
+    correct_count,
+    total_questions,
+    server_scored: input.server_scored === true,
+    incomplete,
+    band_estimate: hasBand ? input.band_estimate : null,
+  });
+  const completedAt = new Date().toISOString();
+
+  const testKey =
+    TEST_COMPLETION_MODULES.has(rawModule) &&
+    typeof input.source === "string" &&
+    input.source &&
+    typeof input.activity_type === "string" &&
+    input.activity_type
+      ? `${rawModule}:${input.source}:${input.activity_type}`
+      : null;
+
+  const tab =
+    rawModule === "drill"
+      ? typeof input.skill === "string"
+        ? input.skill
+        : ""
+      : rawModule;
+
+  const clientSubmitId =
+    typeof input.submit_id === "string" && input.submit_id.length > 0
+      ? input.submit_id.slice(0, 120)
+      : null;
+  const dedupeKey =
+    clientSubmitId ??
+    (typeof input.source === "string" &&
+    input.source &&
+    typeof input.activity_type === "string"
+      ? `${rawModule}|${input.source}|${input.activity_type}|${incomplete ? "i" : "c"}`
+      : null);
+
+  const userRef = adminDb.collection("profiles").doc(input.uid);
+  const profileSnap = await userRef.get();
+  const tz = profileTimeZone(profileSnap.exists ? profileSnap.data() : null);
+  const today = localDateString(tz);
+
+  const details = sanitizeDetails(input.details);
+
+  const sessionRecord = {
+    mode: input.mode ?? rawModule,
+    topic:
+      typeof input.topic === "string" ? input.topic.slice(0, 200) : input.topic,
+    total_questions,
+    correct_count,
+    xp_earned,
+    time_spent_seconds: duration,
+    ...(rawModule ? { module: rawModule } : {}),
+    ...(hasBand ? { band_estimate: input.band_estimate } : {}),
+    ...(typeof input.source === "string" && input.source
+      ? { source: input.source.slice(0, 200) }
+      : {}),
+    ...(typeof input.activity_type === "string" && input.activity_type
+      ? { activity_type: input.activity_type.slice(0, 80) }
+      : {}),
+    ...(typeof input.skill === "string" && input.skill
+      ? { skill: input.skill.slice(0, 40) }
+      : {}),
+    ...(incomplete ? { incomplete: true } : {}),
+    ...(tab ? { tab } : {}),
+    ...(cleanCriteria.length > 0 ? { criteria: cleanCriteria } : {}),
+    ...(details ? { details } : {}),
+    ...(input.server_scored ? { server_scored: true } : {}),
+    completed_at: completedAt,
+  };
+
+  const sessionRef = adminDb.collection("practice_sessions").doc();
+  const recentRef = userRef.collection(AGGREGATES_COLLECTION).doc(RECENT_DOC);
+  const skillsRef = userRef.collection(AGGREGATES_COLLECTION).doc(SKILLS_DOC);
+  const drillsRef = userRef.collection(AGGREGATES_COLLECTION).doc(COMPLETED_DRILLS_DOC);
+  const dedupeRef = dedupeKey
+    ? userRef
+        .collection(AGGREGATES_COLLECTION)
+        .doc(`dedupe_${dedupeDocId(input.uid, dedupeKey)}`)
+    : null;
+
+  return adminDb.runTransaction(async (tx) => {
+    if (dedupeRef) {
+      const prev = await tx.get(dedupeRef);
+      if (prev.exists) {
+        const prevData = prev.data()!;
+        const prevAt = Date.parse(String(prevData.completedAt ?? 0));
+        if (!Number.isNaN(prevAt) && Date.now() - prevAt < DEDUPE_WINDOW_MS) {
+          return {
+            ok: true as const,
+            xp_earned: typeof prevData.xp_earned === "number" ? prevData.xp_earned : 0,
+            duplicate: true,
+            sessionId: typeof prevData.sessionId === "string" ? prevData.sessionId : undefined,
+          };
+        }
+      }
+    }
+
+    const recentSnap = await tx.get(recentRef);
+    const existing = (
+      recentSnap.exists ? recentSnap.data()?.sessions : []
+    ) as SessionFingerprint[];
+    const fp = toFingerprint(sessionRecord);
+    const sessions = prependCapped(existing ?? [], fp, RECENT_SESSIONS_LIMIT);
+
+    // Optional trim of completed drills if we're about to grow the list a lot.
+    let drillIdsToWrite = drillIds;
+    if (drillIds.length > 0) {
+      const drillsSnap = await tx.get(drillsRef);
+      const existingIds = (
+        drillsSnap.exists ? (drillsSnap.data()?.ids as string[]) : []
+      ) ?? [];
+      if (existingIds.length + drillIds.length > MAX_COMPLETED_DRILL_IDS) {
+        // Keep newest union, drop oldest overflow (arrayUnion can't reorder —
+        // rewrite capped list).
+        const merged = [...new Set([...existingIds, ...drillIds])].slice(
+          -MAX_COMPLETED_DRILL_IDS,
+        );
+        tx.set(
+          drillsRef,
+          { ids: merged, updatedAt: completedAt },
+          { merge: true },
+        );
+        drillIdsToWrite = []; // already wrote
+      }
+    }
+
+    tx.set(sessionRef, {
+      user_id: input.uid,
+      ...sessionRecord,
+    });
+
+    if (xp_earned > 0) {
+      tx.set(
+        userRef,
+        {
+          xp: FieldValue.increment(xp_earned),
+          last_active_date: today,
+        },
+        { merge: true },
+      );
+    } else {
+      tx.set(userRef, { last_active_date: today }, { merge: true });
+    }
+
+    const problemInc = incomplete ? 0 : 1;
+    if (problemInc > 0) {
+      tx.set(
+        userRef.collection("dailyActivity").doc(today),
+        {
+          problemsSolved: FieldValue.increment(problemInc),
+          date: today,
+          timezone: tz,
+        },
+        { merge: true },
+      );
+    }
+
+    if (drillIdsToWrite.length > 0) {
+      tx.set(
+        drillsRef,
+        { ids: FieldValue.arrayUnion(...drillIdsToWrite), updatedAt: completedAt },
+        { merge: true },
+      );
+    }
+    if (testKey) {
+      tx.set(
+        userRef.collection(AGGREGATES_COLLECTION).doc(COMPLETED_TESTS_DOC),
+        { keys: FieldValue.arrayUnion(testKey), updatedAt: completedAt },
+        { merge: true },
+      );
+    }
+
+    tx.set(recentRef, { sessions, updatedAt: completedAt });
+    tx.set(skillsRef, computeSkillStats(sessions));
+
+    if (dedupeRef) {
+      tx.set(dedupeRef, {
+        key: dedupeKey,
+        completedAt,
+        xp_earned,
+        sessionId: sessionRef.id,
+      });
+    }
+
+    return {
+      ok: true as const,
+      xp_earned,
+      sessionId: sessionRef.id,
+    };
+  });
+}

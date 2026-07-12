@@ -2,60 +2,61 @@ import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase/admin";
 import { getUser } from "@/lib/auth-server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
-import { PLANS, type PlanId } from "@/lib/payments";
+import { PLANS, isPlanId, type PlanId } from "@/lib/payments";
+import { apiError, apiUnauthorized } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
 // POST /api/payments/create-order
-// Body: { plan: "monthly" | "biannual", provider: "click" | "lemonsqueezy" }
-// Returns: { url: string } — redirect the user to the payment page
+// Body: { plan: "1month" | "3month" | "6month" }
+// Returns: { url: string } — LemonSqueezy checkout redirect
+// Manual UzCard transfer is handled client-side (no order required).
 export async function POST(req: Request) {
   const user = await getUser({ checkRevoked: true });
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return apiUnauthorized();
 
-  const limited = checkRateLimit(callerKey(req, user.uid), {
+  const limited = await checkRateLimit(callerKey(req, user.uid), {
     scope: "payments.create",
     limit: 5,
     windowMs: 60_000,
   });
   if (limited) return limited;
 
-  const body = await req.json();
-  const plan = body?.plan as string;
-  const provider: "click" | "lemonsqueezy" = body?.provider === "lemonsqueezy" ? "lemonsqueezy" : "click";
+  try {
+    const body = await req.json().catch(() => ({}));
+    const plan = body?.plan;
 
-  if (!(plan in PLANS)) {
-    return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
-  }
-
-  const { amount } = PLANS[plan as PlanId];
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://get9.uz";
-
-  // Record the pending order
-  const orderRef = adminDb.collection("payment_orders").doc();
-  await orderRef.set({
-    uid: user.uid,
-    plan,
-    amount,
-    provider,
-    status: "pending",
-    createdAt: new Date().toISOString(),
-  });
-
-  let url: string;
-
-  if (provider === "lemonsqueezy") {
-    // LemonSqueezy hosted checkout. Variant IDs are set per plan in env.
-    const variantId =
-      plan === "monthly"   ? process.env.LS_VARIANT_MONTHLY :
-      plan === "fivemonth" ? process.env.LS_VARIANT_FIVEMONTH :
-                             process.env.LS_VARIANT_YEARLY;
-
-    if (!variantId) {
-      return NextResponse.json({ error: "LemonSqueezy not configured" }, { status: 503 });
+    if (!isPlanId(plan)) {
+      return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
     }
 
-    // Pass uid, plan, and order_id as custom data so the webhook can activate the right user
+    const { amount } = PLANS[plan as PlanId];
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://get9.uz";
+
+    const variantId =
+      plan === "1month"
+        ? (process.env.LS_VARIANT_1MONTH ?? process.env.LS_VARIANT_MONTHLY)
+        : plan === "3month"
+          ? (process.env.LS_VARIANT_3MONTH ?? process.env.LS_VARIANT_FIVEMONTH)
+          : (process.env.LS_VARIANT_6MONTH ?? process.env.LS_VARIANT_YEARLY);
+
+    if (!variantId) {
+      return NextResponse.json(
+        { error: "Card checkout is not configured yet" },
+        { status: 503 },
+      );
+    }
+
+    const orderRef = adminDb.collection("payment_orders").doc();
+    await orderRef.set({
+      uid: user.uid,
+      plan,
+      amount,
+      provider: "lemonsqueezy",
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    });
+
     const params = new URLSearchParams({
       "checkout[custom][uid]": user.uid,
       "checkout[custom][plan]": plan,
@@ -63,18 +64,9 @@ export async function POST(req: Request) {
       "checkout[success_url]": `${appUrl}/pricing?paid=1`,
     });
 
-    url = `https://store.lemonsqueezy.com/buy/${variantId}?${params.toString()}`;
-  } else {
-    // Click hosted checkout
-    const returnUrl = `${appUrl}/pricing?paid=1`;
-    url =
-      `https://my.click.uz/services/pay` +
-      `?service_id=${process.env.CLICK_SERVICE_ID}` +
-      `&merchant_id=${process.env.CLICK_MERCHANT_ID}` +
-      `&amount=${amount}` +
-      `&transaction_param=${orderRef.id}` +
-      `&return_url=${encodeURIComponent(returnUrl)}`;
+    const url = `https://store.lemonsqueezy.com/buy/${variantId}?${params.toString()}`;
+    return NextResponse.json({ url, orderId: orderRef.id });
+  } catch (e) {
+    return apiError(e, "Could not start checkout");
   }
-
-  return NextResponse.json({ url });
 }

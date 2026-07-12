@@ -16,7 +16,6 @@ import {
   CalendarCheck,
   GraduationCap,
   Headphones,
-  MicrophoneStage,
   ChartLineUp,
   Trophy,
   CaretDown,
@@ -67,7 +66,6 @@ const navSections: NavSection[] = [
       { href: "/videos", label: "Study Videos", icon: YoutubeLogo, tint: "text-red-500", match: (p) => p.startsWith("/videos") },
       { href: "/ai", label: "AI Tutor", icon: ChatTeardropText, tint: "text-blue" },
       { href: "/vocabulary", label: "Vocabulary", icon: Cards, tint: "text-amber-500", match: (p) => p.startsWith("/vocabulary") },
-      { href: "/podcast", label: "Podcast Room", icon: MicrophoneStage, tint: "text-cyan-500", match: (p) => p.startsWith("/podcast") },
     ],
   },
   {

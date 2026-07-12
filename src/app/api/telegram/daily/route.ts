@@ -12,7 +12,8 @@ export const maxDuration = 60;
  * only in the hour that matches their local reminder time, so one hourly job
  * covers all timezones.
  *
- * Auth: send `Authorization: Bearer <CRON_SECRET>` (or `?key=<CRON_SECRET>`).
+ * Auth: send `Authorization: Bearer <CRON_SECRET>` only.
+ * (Query-string secrets leak via logs/proxies — not accepted.)
  * Idempotent per local day via `telegramLastSentDate`, so a double-fire or a
  * retry won't double-send.
  */
@@ -20,9 +21,7 @@ function authorized(req: Request): boolean {
   const secret = process.env.CRON_SECRET;
   if (!secret) return false; // fail closed — no secret configured, no sending
   const auth = req.headers.get("authorization");
-  if (auth === `Bearer ${secret}`) return true;
-  const url = new URL(req.url);
-  return url.searchParams.get("key") === secret;
+  return auth === `Bearer ${secret}`;
 }
 
 async function run(req: Request) {

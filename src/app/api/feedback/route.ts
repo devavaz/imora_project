@@ -48,7 +48,7 @@ export async function POST(req: Request) {
   const user = await getUser();
 
   // 5 submissions per 10 minutes per user (or per IP if anonymous).
-  const limited = checkRateLimit(callerKey(req, user?.uid), {
+  const limited = await checkRateLimit(callerKey(req, user?.uid), {
     scope: "feedback",
     limit: 5,
     windowMs: 10 * 60_000,

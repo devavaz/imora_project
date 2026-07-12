@@ -1,4 +1,5 @@
-export type ModalPlan = "monthly" | "fivemonth" | "yearly";
+export type ModalPlan = "1month" | "3month" | "6month";
+
 export const BASE_MONTHLY_PRICE = 59000;
 export const USD_EXCHANGE_RATE = 12500;
 
@@ -7,9 +8,9 @@ export function formatCurrency(amount: number) {
 }
 
 export const PLAN_PRICES: Record<ModalPlan, { months: number; totalPrice: number }> = {
-  monthly:   { months: 1,  totalPrice: BASE_MONTHLY_PRICE },
-  fivemonth: { months: 5,  totalPrice: 200000 },
-  yearly:    { months: 12, totalPrice: 400000 },
+  "1month": { months: 1, totalPrice: 59000 },
+  "3month": { months: 3, totalPrice: 149000 },
+  "6month": { months: 6, totalPrice: 249000 },
 };
 
 export function calculatePlanMetrics(planId: ModalPlan) {

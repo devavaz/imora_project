@@ -1,15 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   ArrowRight,
   Bookmark,
   Layers,
-  Sparkles,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { FreeBadge, ProBadge } from "@/components/ProPaywall";
+import { usePro } from "@/hooks/usePro";
+import { canAccess } from "@/lib/pro/access";
+import { pricingHref } from "@/lib/pro/return-path";
 import { DECKS, type Deck } from "./data";
+
+const FREE_DECK_ID = DECKS[0]?.id ?? "saved";
 
 /* ─────────────────────────────────────────────────────────────────────────
  * Vocabulary hub. Deck + word content (./data) is real and browsable — each
@@ -22,6 +28,9 @@ import { DECKS, type Deck } from "./data";
 export function VocabularyClient() {
   const decks = DECKS;
   const firstDeck = decks[0];
+  const { isPro } = usePro();
+  const pathname = usePathname();
+  const unlockHref = pricingHref(pathname || "/vocabulary");
 
   return (
     <div className="flex-1 p-6 md:p-8 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full">
@@ -33,7 +42,7 @@ export function VocabularyClient() {
         </h1>
         <p className="text-xs text-muted-foreground mt-0.5 max-w-xl">
           Build high-band vocabulary one deck at a time — each set opens a quick
-          flashcard session you can run as often as you like.
+          flashcard session. Free includes 1 sample card; Pro unlocks every deck.
         </p>
       </div>
 
@@ -85,9 +94,19 @@ export function VocabularyClient() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          {decks.map((deck) => (
-            <DeckCard key={deck.id} deck={deck} />
-          ))}
+          {decks.map((deck) => {
+            const isFree = deck.id === FREE_DECK_ID;
+            const locked = !canAccess(isPro, isFree);
+            return (
+              <DeckCard
+                key={deck.id}
+                deck={deck}
+                locked={locked}
+                isFree={isFree}
+                unlockHref={unlockHref}
+              />
+            );
+          })}
         </div>
       </div>
 
@@ -111,12 +130,23 @@ export function VocabularyClient() {
   );
 }
 
-function DeckCard({ deck }: { deck: Deck }) {
+function DeckCard({
+  deck,
+  locked,
+  isFree,
+  unlockHref,
+}: {
+  deck: Deck;
+  locked: boolean;
+  isFree: boolean;
+  unlockHref: string;
+}) {
   const Icon = deck.icon;
+  const href = locked ? unlockHref : `/vocabulary/${deck.id}/review`;
 
   return (
     <Link
-      href={`/vocabulary/${deck.id}/review`}
+      href={href}
       className="group text-left flex flex-col rounded-lg bg-card ring-1 ring-foreground/10 shadow-sm transition-all duration-200 hover:shadow-md hover:ring-foreground/15 cursor-pointer overflow-hidden"
     >
       <div className="p-2.5 flex-1">
@@ -128,12 +158,15 @@ function DeckCard({ deck }: { deck: Deck }) {
             <Icon className="h-3.5 w-3.5" strokeWidth={1.85} />
           </div>
 
-          <Badge
-            variant="outline"
-            className="text-[10px] px-1.5 py-0 border-border/70 bg-background/50 normal-case tracking-normal"
-          >
-            {deck.total} words
-          </Badge>
+          <div className="flex items-center gap-1">
+            {locked ? <ProBadge /> : isFree ? <FreeBadge /> : null}
+            <Badge
+              variant="outline"
+              className="text-xsmall px-1.5 py-0 border-border/70 bg-background/50 font-medium normal-case tracking-normal"
+            >
+              {deck.total} words
+            </Badge>
+          </div>
         </div>
 
         <div className="mt-2 space-y-0.5">
@@ -155,7 +188,7 @@ function DeckCard({ deck }: { deck: Deck }) {
 
       <div className="py-1.5 px-2.5 flex items-center justify-end text-[10px] bg-secondary/25 border-t border-border/30">
         <span className="text-[10px] font-semibold text-muted-foreground group-hover:text-brand-primary flex items-center gap-0.5 transition-colors shrink-0">
-          <span>Start</span>
+          <span>{locked ? "Unlock" : "Start"}</span>
           <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
         </span>
       </div>

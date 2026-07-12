@@ -11,9 +11,9 @@ interface Props {
 }
 
 const PLAN_LABEL: Record<ModalPlan, { title: string; desc: string }> = {
-  monthly:   { title: "Monthly",  desc: "Full access for 1 month" },
-  fivemonth: { title: "5-Month",  desc: "Full access for 5 months + Study Abroad channel" },
-  yearly:    { title: "1-Year",   desc: "Full access for 1 year + free agency consultation" },
+  "1month": { title: "1 Month",  desc: "Full Pro access for 30 days" },
+  "3month": { title: "3 Months", desc: "Full Pro + Study Abroad channel" },
+  "6month": { title: "6 Months", desc: "Full Pro + channel + free consultation" },
 };
 
 const UZCARD_NUMBER = "8600 0000 0000 0000"; // TODO: replace with real card number
@@ -45,7 +45,7 @@ export function PaymentModal({ plan, onClose }: Props) {
       const res = await fetch("/api/payments/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan, provider: "lemonsqueezy" }),
+        body: JSON.stringify({ plan }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Something went wrong");
@@ -83,7 +83,6 @@ export function PaymentModal({ plan, onClose }: Props) {
         )}
 
         <div className="space-y-3">
-          {/* UzCard manual transfer */}
           <div
             className={`rounded-2xl border-2 transition-all ${
               selected === "uzcard"
@@ -109,7 +108,6 @@ export function PaymentModal({ plan, onClose }: Props) {
 
             {selected === "uzcard" && (
               <div className="border-t border-brand-primary/20 px-5 pb-5 pt-4 space-y-4">
-                {/* Card number */}
                 <div>
                   <p className="mb-1.5 text-[11px] font-black uppercase tracking-wider text-muted-foreground">
                     Card number
@@ -131,7 +129,6 @@ export function PaymentModal({ plan, onClose }: Props) {
                   </div>
                 </div>
 
-                {/* Amount */}
                 <div>
                   <p className="mb-1.5 text-[11px] font-black uppercase tracking-wider text-muted-foreground">
                     Amount to send
@@ -141,7 +138,6 @@ export function PaymentModal({ plan, onClose }: Props) {
                   </div>
                 </div>
 
-                {/* Instructions */}
                 <div className="rounded-xl border border-brand-primary/20 bg-brand-primary/5 px-4 py-3 text-xs text-foreground/80 leading-relaxed space-y-1">
                   <p>1. Transfer the exact amount to the card above.</p>
                   <p>2. Screenshot your receipt.</p>
@@ -160,7 +156,6 @@ export function PaymentModal({ plan, onClose }: Props) {
             )}
           </div>
 
-          {/* International card via LemonSqueezy */}
           <button
             onClick={handleLemonSqueezy}
             disabled={loading}

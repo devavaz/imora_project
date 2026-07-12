@@ -2,15 +2,19 @@ import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase/admin";
 import { getUser } from "@/lib/auth-server";
 import { FieldValue } from "firebase-admin/firestore";
+import { localDateString, localYesterday, profileTimeZone } from "@/lib/local-day";
+import { apiError, apiUnauthorized } from "@/lib/api-error";
 
 // ─── GET — returns daily activity + challenge state in one read ───────────────
 export async function GET() {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return apiUnauthorized();
 
   try {
-    const today = new Date().toISOString().split("T")[0];
     const profileRef = adminDb.collection("profiles").doc(user.uid);
+    const profileDoc = await profileRef.get();
+    const tz = profileTimeZone(profileDoc.exists ? profileDoc.data() : null);
+    const today = localDateString(tz);
     const activityRef = profileRef.collection("dailyActivity").doc(today);
 
     const activityDoc = await activityRef.get();
@@ -18,15 +22,14 @@ export async function GET() {
     const problemsSolved: number = activityData.problemsSolved || 0;
     const lessonsCompleted: number = activityData.lessonsCompleted || 0;
 
-    // Daily Challenge state now lives on /api/home — it's derived from
-    // practice_sessions, not stored completion flags.
     return NextResponse.json({
       problemsSolved,
       lessonsCompleted,
       date: today,
+      timezone: tz,
     });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return apiError(error, "Could not load daily activity");
   }
 }
 
@@ -44,7 +47,7 @@ const DAILY_REWARDS: Record<number, { xp?: number; freeze?: boolean }> = {
 // ─── POST — streak login tracking + daily reward claim ───────────────────────
 export async function POST(request: Request) {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return apiUnauthorized();
 
   try {
     const body = await request.json();
@@ -58,15 +61,18 @@ export async function POST(request: Request) {
     }
 
     const data = profileDoc.data()!;
-    const today = new Date().toISOString().split("T")[0];
-    const lastLogin = data.lastLoginDate ? data.lastLoginDate.split("T")[0] : null;
+    const tz = profileTimeZone(data);
+    const today = localDateString(tz);
+    const lastLogin = data.lastLoginDate
+      ? String(data.lastLoginDate).slice(0, 10)
+      : null;
 
     if (action === "login") {
       if (lastLogin === today) {
         return NextResponse.json({ streak: data.streak, message: "Already tracked today" });
       }
 
-      const yesterday = new Date(Date.now() - 86_400_000).toISOString().split("T")[0];
+      const yesterday = localYesterday(tz);
 
       let lastActiveDayMet = true;
       if (lastLogin) {
@@ -146,6 +152,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return apiError(error, "Could not update daily progress");
   }
 }

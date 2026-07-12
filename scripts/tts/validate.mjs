@@ -32,11 +32,14 @@ const norm = (v) => String(v).trim().toLowerCase().replace(/\s+/g, " ");
 // Answers copied verbatim FROM the spoken transcript.
 const FROM_TRANSCRIPT = new Set([
   "note_completion", "sentence_completion", "summary_completion",
-  "table_completion", "flow_chart_completion", "form_completion",
+  "table_completion", "flow_chart_completion", "form_completion", // form_completion → note_completion at synth
   "short_answer", "map_labeling", "diagram_labeling",
 ]);
+// App QuestionType set (+ legacy aliases form_completion / matching that synth remaps).
 const ALLOWED_TYPES = new Set([
-  ...FROM_TRANSCRIPT, "multiple_choice", "multiple_choice_multi", "matching",
+  ...FROM_TRANSCRIPT,
+  "multiple_choice", "multiple_choice_multi",
+  "matching", "matching_information", "matching_features",
 ]);
 
 // ── voice resolution (kept in sync with synth.mjs) ──────────────────────────
@@ -48,9 +51,11 @@ const GEMINI_VOICES = new Set(
    "Sadaltager","Sulafat"].map((v) => v.toLowerCase()),
 );
 const LEGACY_MAP = { daniel:1, george:1, eric:1, brian:1, lily:1, sarah:1, alice:1, matilda:1 };
+// Kokoro-ONNX British/American voice prefixes (synth-free.py --provider=kokoro)
+const KOKORO_PREFIX = /^(af|am|bf|bm)_/i;
 const voiceResolves = (name) => {
   const n = String(name).trim().toLowerCase();
-  return GEMINI_VOICES.has(n) || n in LEGACY_MAP;
+  return GEMINI_VOICES.has(n) || n in LEGACY_MAP || KOKORO_PREFIX.test(n);
 };
 
 // ── number-word → digit helpers (for numeric answer confirmation) ───────────

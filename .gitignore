@@ -52,3 +52,7 @@ next-env.d.ts
 /public/bbc-6min/
 /src/data/bbc/
 /src/app/bbc/
+
+# Claude Code local-only settings
+.claude/settings.local.json
+.claude/scheduled_tasks.lock

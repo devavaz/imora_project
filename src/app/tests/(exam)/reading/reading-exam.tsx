@@ -25,10 +25,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
-import { recordPracticeSession } from "@/lib/activity/record";
 import { markTestDone } from "@/lib/completed-tests";
 import type {
-  AnswerKey,
   CambridgeTest,
   ReadingPassage,
 } from "@/data/cambridge/types";
@@ -36,7 +34,6 @@ import type {
 import {
   QuestionRenderer,
   isAnswerCorrect,
-  scoreGroup,
   type AnswerValue,
 } from "./reading-questions";
 
@@ -137,14 +134,9 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
     return () => clearInterval(timer);
   }, [isPaused, submitted]);
 
-  const correctAnswers: Record<number, AnswerValue> = useMemo(() => {
-    const key: AnswerKey["reading"] = test.answerKey?.reading ?? {};
-    const map: Record<number, AnswerValue> = {};
-    for (const [k, v] of Object.entries(key)) {
-      map[Number(k)] = v as AnswerValue;
-    }
-    return map;
-  }, [test.answerKey]);
+  // Answer key is empty during the exam (stripped server-side) and filled from
+  // POST /api/exams/submit after the server scores the paper.
+  const [correctAnswers, setCorrectAnswers] = useState<Record<number, AnswerValue>>({});
 
   const handleAnswer = useCallback((qNum: number, value: AnswerValue) => {
     setAnswers((prev) => ({ ...prev, [qNum]: value }));
@@ -300,44 +292,63 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
     return count;
   }, [answers, inRangeStart, inRangeEnd]);
 
-  const submitExam = () => {
-    // Score per group so `multiple_choice_multi` (Cambridge: 1 mark per
-    // correctly-chosen letter) doesn't collapse into the alt-answer codepath
-    // when the user picks fewer letters than required.
-    let correct = 0;
-    for (const passage of visiblePassages) {
-      for (const group of passage.groups) {
-        correct += scoreGroup(group, answers, correctAnswers);
-      }
-    }
-    setScore(correct);
-    setSubmitted(true);
-    setResultsOpen(true);
+  const submitExam = async () => {
+    // Server-side scoring against the answer key (keys never ship with the exam payload).
     setIsPaused(true);
-    const total = restrictedPassage ? inRangeCount : 40;
-    // Band only means something for a full 40-question test; a single passage
-    // can't map to an IELTS band.
-    void recordPracticeSession({
-      module: "reading",
-      activityType: restrictedPassage ? `passage-${restrictedPassage.number}` : "full",
-      source: `${test.bookId}/test-${test.testNumber}`,
-      label: restrictedPassage
-        ? `Reading · Passage ${restrictedPassage.number}`
-        : "Reading test",
-      correct,
-      total,
-      bandEstimate: restrictedPassage ? null : rawToBand(correct),
-      durationSeconds: totalTime - timeLeft,
-      details: { answers, restricted: Boolean(restrictedPassage) },
-    });
-    // Optimistically flag this test done so the /tests checkmark shows on return
-    // without waiting for the completed-tests sync TTL. Must match page.tsx's key.
-    markTestDone(`reading:${test.bookId}/test-${test.testNumber}:${restrictedPassage ? `passage-${restrictedPassage.number}` : "full"}`);
-    if (restrictedPassage) {
-      const pct = Math.round((correct / inRangeCount) * 100);
-      toast.success(`Submitted — ${correct}/${inRangeCount} correct (${pct}% accuracy)`);
-    } else {
-      toast.success(`Submitted — ${correct}/40 correct (Band ${rawToBand(correct).toFixed(1)})`);
+    try {
+      const res = await fetch("/api/exams/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          module: "reading",
+          bookId: test.bookId,
+          testNumber: test.testNumber,
+          answers,
+          restrictToPart: restrictedPassage?.number,
+          durationSeconds: totalTime - timeLeft,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Submit failed");
+
+      const keyMap: Record<number, AnswerValue> = {};
+      if (data.correctAnswers && typeof data.correctAnswers === "object") {
+        for (const [k, v] of Object.entries(data.correctAnswers as Record<string, AnswerValue>)) {
+          keyMap[Number(k)] = v;
+        }
+      }
+      setCorrectAnswers(keyMap);
+      setScore(typeof data.correct === "number" ? data.correct : 0);
+      setSubmitted(true);
+      setResultsOpen(true);
+
+      if (typeof data.sessionKey === "string") {
+        markTestDone(data.sessionKey);
+      } else {
+        markTestDone(
+          `reading:${test.bookId}/test-${test.testNumber}:${restrictedPassage ? `passage-${restrictedPassage.number}` : "full"}`,
+        );
+      }
+
+      // Notify home dashboards (session already written server-side).
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("get9:session-recorded"));
+      }
+
+      const correct = typeof data.correct === "number" ? data.correct : 0;
+      const total = typeof data.total === "number" ? data.total : inRangeCount;
+      if (restrictedPassage) {
+        const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
+        toast.success(`Submitted — ${correct}/${total} correct (${pct}% accuracy)`);
+      } else {
+        const band =
+          typeof data.band === "number" ? data.band : rawToBand(correct);
+        toast.success(`Submitted — ${correct}/${total} correct (Band ${band.toFixed(1)})`);
+      }
+    } catch (e) {
+      setIsPaused(false);
+      toast.error((e as Error).message || "Could not submit exam");
     }
   };
 
