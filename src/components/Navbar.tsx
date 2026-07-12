@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, Suspense } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -25,11 +26,13 @@ import {
   YoutubeLogo,
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
-import AuthModal from "./AuthModal";
 import BottomNav from "./BottomNav";
 import Banner from "./Banner";
 import { useAuth } from "@/context/AuthContext";
 import { isOwner } from "@/lib/admin";
+
+// Auth modal is rarely opened — keep it out of the initial nav JS chunk.
+const AuthModal = dynamic(() => import("./AuthModal"), { ssr: false });
 
 type NavItem = {
   href: string;

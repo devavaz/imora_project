@@ -8,6 +8,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
 import { Dialog } from "@base-ui/react/dialog";
@@ -29,12 +30,25 @@ import { Button } from "@/components/ui/button";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { recordPracticeSession } from "@/lib/activity/record";
 import { markTestDone } from "@/lib/completed-tests";
-import GradePanel from "@/components/GradePanel";
 import type { GradeResult } from "@/lib/grade";
 import type { GradeStatus } from "@/hooks/useGrade";
 import type { CambridgeTest, WritingTask } from "@/data/cambridge/types";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
-import { TipTapEditor, type TipTapEditorHandle } from "./tiptap-editor";
+import type { TipTapEditorHandle } from "./tiptap-editor";
+
+// TipTap + GradePanel are heavy — only needed once the user opens rich text / results.
+const TipTapEditor = dynamic(
+  () => import("./tiptap-editor").then((m) => m.TipTapEditor),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex-1 w-full min-h-[200px] animate-pulse rounded-md bg-muted/30" />
+    ),
+  },
+);
+const GradePanel = dynamic(() => import("@/components/GradePanel"), {
+  ssr: false,
+});
 
 type EditorMode = "plain" | "rich";
 const EDITOR_MODE_STORAGE_KEY = "ielts:writing:editor-mode";

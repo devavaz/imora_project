@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import AuthModal from "@/components/AuthModal";
 import Footer from "@/components/Footer";
 import {
   ArrowRight,
@@ -20,7 +20,14 @@ import {
   Quote,
 } from "lucide-react";
 
+const AuthModal = dynamic(() => import("@/components/AuthModal"), { ssr: false });
+
 const GREEN = "#2ecc71";
+
+// Tiny 32×22 WebP (~274B) of the park panorama — paints instantly under the
+// full hero while /newhero.webp (≈140KB) streams in.
+const HERO_BLUR_DATA_URL =
+  "data:image/webp;base64,UklGRgoBAABXRUJQVlA4IP4AAAAQBgCdASogABYAPu1sq0+ppiOiMBgIATAdiWwAsR80OniAzkciSwQsiCLxg8pnJOJW3nkQ60z9yoAA+eMSDbrCWYRYky34z9r5eHD1ghBD1BupKVRVf5pZHnf0S/7gxwRJxTK//hWtT7xaYg3s/+wHzC0XC6YmpLLv7gnj9z9ALZc4vEiNOf1QW4AJHmEvIEMs3O/zt0Wjxjmzv0SyznccGWBaeMvQvImQlRqLt8FqQxkGp0X40qXqBU01x6M8D4ZCKBffa+nXvCgvTIibrhzqENN7dkFTs0/r6MmPit6XJ4cFOiRnp/VRlqTpg/H9InriZDuhlM7Qve7kXsa0AA==";
 
 // ── Scroll-reveal hook ──────────────────────────────────────────────────────
 function useReveal<T extends HTMLElement = HTMLDivElement>() {
@@ -722,15 +729,30 @@ export default function Get9Landing() {
 
       <main>
         {/* ── Hero — full-bleed park panorama, headline set in the sky ── */}
-        <section className="relative flex min-h-[100svh] flex-col overflow-hidden">
-          <Image
-            src="/newhero.png"
-            alt=""
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover object-bottom"
-          />
+        <section
+          className="relative flex min-h-[100svh] flex-col overflow-hidden"
+          style={{ backgroundImage: `url(${HERO_BLUR_DATA_URL})`, backgroundSize: "cover", backgroundPosition: "bottom" }}
+        >
+          {/*
+            Static pre-compressed WebPs (mobile ~47KB / desktop ~140KB) served
+            directly from /public — no /_next/image hop on first paint. Blur is
+            the section CSS background; <picture> picks the right file by viewport.
+            Page-level <link rel="preload media=...> matches the same breakpoints.
+          */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <picture className="absolute inset-0">
+            <source media="(max-width: 767px)" srcSet="/newhero-mobile.webp" type="image/webp" />
+            <source media="(min-width: 768px)" srcSet="/newhero.webp" type="image/webp" />
+            <img
+              src="/newhero.webp"
+              alt=""
+              fetchPriority="high"
+              decoding="async"
+              width={1920}
+              height={1280}
+              className="absolute inset-0 h-full w-full object-cover object-bottom"
+            />
+          </picture>
           {/* readability veil over the sky */}
           <div
             className="pointer-events-none absolute inset-x-0 top-0 h-[46%] bg-gradient-to-b from-[rgba(6,46,101,0.3)] to-transparent"

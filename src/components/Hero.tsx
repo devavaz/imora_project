@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   GraduationCap,
@@ -8,7 +9,8 @@ import {
   Users,
 } from "@phosphor-icons/react";
 import { useAuth } from "@/context/AuthContext";
-import AuthModal from "./AuthModal";
+
+const AuthModal = dynamic(() => import("./AuthModal"), { ssr: false });
 
 function MiniChart() {
   const bars = [

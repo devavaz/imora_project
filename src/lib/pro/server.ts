@@ -3,6 +3,7 @@
  * Import only from Server Components / API routes.
  */
 
+import { cache } from "react";
 import { adminDb } from "@/lib/firebase/admin";
 import { getUser } from "@/lib/auth-server";
 import { getCambridgeBookIndex, orderCatalogRows } from "@/data/cambridge/queries";
@@ -21,16 +22,21 @@ const FREE_PACKS_TTL_MS = 60 * 60 * 1000; // match Cambridge catalog cache
  * Free pack keys for the current catalog (cached 1h). Reads only the book
  * index (id + testNumbers) — this gates every exam page and audio request, so
  * it must never pull full test docs.
+ *
+ * Stored as a string[] in the Next Data Cache (Sets are not JSON-serializable),
+ * then rehydrated to a Set for callers.
  */
 export async function getFreeTestPacks(): Promise<Set<string>> {
-  return cached(
+  const keys = await cached(
     "pro:free-test-packs",
     async () => {
       const books = await getCambridgeBookIndex();
-      return selectFreeTestPacks(orderCatalogRows(books));
+      return Array.from(selectFreeTestPacks(orderCatalogRows(books)));
     },
     FREE_PACKS_TTL_MS,
+    ["cambridge-content", "pro-free-packs"],
   );
+  return new Set(keys);
 }
 
 export async function isTestPackFree(
@@ -48,7 +54,8 @@ export async function getSessionIsPro(): Promise<boolean> {
   return getUserIsPro(user.uid);
 }
 
-export async function getUserIsPro(uid: string): Promise<boolean> {
+/** Per-request dedupe — exam shell + audio gate often both need Pro status. */
+export const getUserIsPro = cache(async (uid: string): Promise<boolean> => {
   try {
     const snap = await adminDb.collection("profiles").doc(uid).get();
     if (!snap.exists) return false;
@@ -56,7 +63,7 @@ export async function getUserIsPro(uid: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
+});
 
 /**
  * Whether the current session may load a Cambridge pack (exam page / audio).

@@ -7,7 +7,7 @@ const task = (over: Partial<PlanTask> = {}): PlanTask => ({
   title: "Reading: Cambridge 18 Test 1",
   type: "reading",
   timeEstimate: "1h",
-  href: "/tests/reading?book=cambridge-18&test=1",
+  href: "/tests/reading/cambridge-18/1",
   ...over,
 });
 
@@ -28,7 +28,7 @@ describe("formatDailyPlanMessage", () => {
     const msg = formatDailyPlanMessage([task()], { name: "Ali Valiev" })!;
     expect(msg).toContain("Good morning, Ali!");
     expect(msg).toContain("1 task");
-    expect(msg).toContain('href="https://get9.uz/tests/reading?book=cambridge-18&amp;test=1"');
+    expect(msg).toContain('href="https://get9.uz/tests/reading/cambridge-18/1"');
     expect(msg).toContain("Reading: Cambridge 18 Test 1");
   });
 

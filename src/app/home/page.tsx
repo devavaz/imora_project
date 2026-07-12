@@ -26,12 +26,12 @@ import {
 } from "@phosphor-icons/react";
 
 import { useState, useEffect, useMemo, Fragment } from "react";
+import dynamic from "next/dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PlanTask, TaskMap, TaskType } from "@/lib/planner/plan";
 import AnimatedNumber from "@/components/AnimatedNumber";
-import AchievementsModal from "@/components/AchievementsModal";
 import LevelUpWatcher from "@/components/LevelUpWatcher";
-import OnboardingModal, { type OnboardingValues } from "@/components/OnboardingModal";
+import type { OnboardingValues } from "@/components/OnboardingModal";
 import { levelFromXp } from "@/lib/levels";
 import { useXpPill } from "@/context/XpPillContext";
 import { useAuth } from "@/context/AuthContext";
@@ -45,6 +45,14 @@ import {
   VOCAB_MAX_DECK,
   VOCAB_TOTAL_WORDS,
 } from "@/app/vocabulary/deck-stats";
+
+// Modals are closed by default — load only when opened.
+const AchievementsModal = dynamic(() => import("@/components/AchievementsModal"), {
+  ssr: false,
+});
+const OnboardingModal = dynamic(() => import("@/components/OnboardingModal"), {
+  ssr: false,
+});
 
 type HomeProfile = {
   displayName?: string;
