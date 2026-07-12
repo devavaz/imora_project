@@ -16,15 +16,20 @@ export interface AssetOverride {
 
 /** All overrides as a flat { slotId: url } map (cached in-process). */
 export async function getAssetOverrideUrls(): Promise<Record<string, string>> {
-  return cached("cambridge:asset-overrides", async () => {
-    const snap = await adminDb.collection("cambridge_assets").get();
-    const out: Record<string, string> = {};
-    snap.docs.forEach((d) => {
-      const x = d.data() as AssetOverride;
-      if (x?.url) out[d.id] = x.url;
-    });
-    return out;
-  }, 60_000);
+  return cached(
+    "cambridge:asset-overrides",
+    async () => {
+      const snap = await adminDb.collection("cambridge_assets").get();
+      const out: Record<string, string> = {};
+      snap.docs.forEach((d) => {
+        const x = d.data() as AssetOverride;
+        if (x?.url) out[d.id] = x.url;
+      });
+      return out;
+    },
+    60_000,
+    ["cambridge-content"],
+  );
 }
 
 /** Full override docs (for the admin manager — includes storage path + time). */

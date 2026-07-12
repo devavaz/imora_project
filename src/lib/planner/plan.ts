@@ -26,8 +26,12 @@ export interface PlanConfig {
 export type TaskMap = Record<string, PlanTask[]>;
 
 // ── Deep-link helpers (point at content that actually exists in the DB) ──────
+// Path-based exam URLs match the real routes (/tests/{skill}/{book}/{n}).
+// Avoid the legacy ?book=&test= shape — it only redirects and used to land on
+// ISR pages that 500'd when cookies() ran (DYNAMIC_SERVER_USAGE).
 const drill = (slug: string) => `/drills/${slug}?source=daily`;
-const test = (skill: Skill, book: string, n: number) => `/tests/${skill}?book=${book}&test=${n}`;
+const test = (skill: Skill, book: string, n: number, part?: number) =>
+  `/tests/${skill}/${book}/${n}${part ? `?part=${part}` : ""}`;
 const course = (skill: Skill) => `/courses/${skill}`;
 
 const BOOKS = ["cambridge-18", "cambridge-19"] as const;
@@ -79,8 +83,8 @@ function poolFor(skill: Skill): Tmpl[] {
   if (skill === "writing") {
     return BOOKS.flatMap((b) =>
       TESTS.flatMap((n) => [
-        { title: `Writing Task 1: ${b.replace("cambridge-", "Cambridge ")} Test ${n}`, type: "writing" as const, count: 1, unit: "tasks" as const, timeEstimate: "20m", href: test("writing", b, n) },
-        { title: `Writing Task 2: ${b.replace("cambridge-", "Cambridge ")} Test ${n}`, type: "writing" as const, count: 1, unit: "tasks" as const, timeEstimate: "40m", href: test("writing", b, n) },
+        { title: `Writing Task 1: ${b.replace("cambridge-", "Cambridge ")} Test ${n}`, type: "writing" as const, count: 1, unit: "tasks" as const, timeEstimate: "20m", href: test("writing", b, n, 1) },
+        { title: `Writing Task 2: ${b.replace("cambridge-", "Cambridge ")} Test ${n}`, type: "writing" as const, count: 1, unit: "tasks" as const, timeEstimate: "40m", href: test("writing", b, n, 2) },
       ]),
     );
   }

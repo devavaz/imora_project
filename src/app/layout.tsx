@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { AuthProvider } from "@/context/AuthContext";
 import { XpPillProvider } from "@/context/XpPillContext";
 import QueryProvider from "@/components/QueryProvider";
-import FeedbackButton from "@/components/FeedbackButton";
+import DeferredFeedback from "@/components/DeferredFeedback";
 import ClickSound from "@/components/ClickSound";
 import { ToastHub } from "@/lib/toast";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
@@ -117,6 +117,15 @@ const websiteSchema = {
   },
 };
 
+const r2PublicHost = (() => {
+  const raw = process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? "";
+  try {
+    return raw ? new URL(raw).origin : null;
+  } catch {
+    return null;
+  }
+})();
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -125,6 +134,17 @@ export default function RootLayout({
   return (
     <html lang="en" className={cn("font-sans", geist.variable, fraunces.variable, newsreader.variable)}>
       <body className="font-sans antialiased min-[901px]:pl-[180px]">
+        {/* Body-ok resource hints — warm auth + media origins before first request. */}
+        <link rel="preconnect" href="https://identitytoolkit.googleapis.com" />
+        <link rel="dns-prefetch" href="https://identitytoolkit.googleapis.com" />
+        <link rel="preconnect" href="https://firestore.googleapis.com" />
+        <link rel="dns-prefetch" href="https://firestore.googleapis.com" />
+        {r2PublicHost && (
+          <>
+            <link rel="preconnect" href={r2PublicHost} crossOrigin="anonymous" />
+            <link rel="dns-prefetch" href={r2PublicHost} />
+          </>
+        )}
         <GoogleAnalytics />
         <script
           type="application/ld+json"
@@ -137,7 +157,7 @@ export default function RootLayout({
         <QueryProvider>
           <AuthProvider>
             <XpPillProvider>{children}</XpPillProvider>
-            <FeedbackButton />
+            <DeferredFeedback />
           </AuthProvider>
           <ToastHub />
           <ClickSound />

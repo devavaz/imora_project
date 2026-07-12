@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import Get9Landing from "@/components/Get9Landing";
 
 const siteUrl = "https://get9.uz";
+
+// Static page — no cookies()/headers(). Logged-in users are redirected to
+// /home in proxy.ts (edge) so this HTML stays cacheable and the hero LCP
+// image can paint without waiting on a dynamic server render.
+export const dynamic = "force-static";
 
 export const metadata: Metadata = {
   title: "Get9 — Master IELTS by Doing",
@@ -16,6 +19,7 @@ export const metadata: Metadata = {
       "Real Cambridge tests · Adaptive drills · AI writing feedback · BBC Podcast listening. The fastest way to a higher IELTS band score.",
     url: siteUrl,
     type: "website",
+    images: [{ url: "/newhero.webp", width: 1920, height: 1280, alt: "Get9 IELTS" }],
   },
 };
 
@@ -86,16 +90,26 @@ const courseSchema = {
   ],
 };
 
-export default async function Home() {
-  const cookieStore = await cookies();
-  const session = cookieStore.get("__session")?.value;
-
-  if (session) {
-    redirect("/home");
-  }
-
+export default function Home() {
   return (
     <>
+      {/* LCP preloads — one per breakpoint so mobile never pulls the desktop file. */}
+      <link
+        rel="preload"
+        as="image"
+        href="/newhero-mobile.webp"
+        type="image/webp"
+        media="(max-width: 767px)"
+        fetchPriority="high"
+      />
+      <link
+        rel="preload"
+        as="image"
+        href="/newhero.webp"
+        type="image/webp"
+        media="(min-width: 768px)"
+        fetchPriority="high"
+      />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}

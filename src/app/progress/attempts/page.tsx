@@ -81,7 +81,7 @@ function reviewHref(a: Attempt): string {
   if (a.module === "speaking") return "/tests/speaking";
   const m = a.source?.match(/^([\w-]+)\/test-(\d+)$/);
   if (!m) return "/tests";
-  return `/tests/${a.module}?book=${m[1]}&test=${m[2]}`;
+  return `/tests/${a.module}/${m[1]}/${m[2]}`;
 }
 
 function fmtDate(iso: string | null): string {

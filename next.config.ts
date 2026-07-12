@@ -1,11 +1,15 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Don't leak framework fingerprint; tiny response-size win.
+  poweredByHeader: false,
+
   // Per-page tree-shaking for icon and SDK barrel imports.
   // Cuts ~30-80KB per icon-heavy route and prunes unused Firebase modules.
   experimental: {
     optimizePackageImports: [
       "@phosphor-icons/react",
+      "lucide-react",
       "firebase",
       "firebase/app",
       "firebase/auth",

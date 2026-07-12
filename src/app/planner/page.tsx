@@ -1,8 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import CalendarPlanner from "@/components/CalendarPlanner";
+
+const CalendarPlanner = dynamic(() => import("@/components/CalendarPlanner"), {
+  ssr: false,
+  loading: () => (
+    <div className="h-[480px] w-full animate-pulse rounded-xl bg-muted/40" />
+  ),
+});
 
 export default function PlannerPage() {
   return (
