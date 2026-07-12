@@ -48,10 +48,9 @@ next-env.d.ts
 # Large Cambridge listening audio — host on CDN/Storage or Git LFS, not in git
 /public/cambridge/**/*.mp3
 
-# BBC 6 Minute English — personal/local use only, never ship
+# BBC 6 Minute English — code + episode metadata ship; audio lives on R2 (not git).
+# public/bbc-6min holds unreferenced local mp3 orphans; episodes.json points to R2.
 /public/bbc-6min/
-/src/data/bbc/
-/src/app/bbc/
 
 # Claude Code local-only settings
 .claude/settings.local.json
