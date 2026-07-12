@@ -5,7 +5,7 @@
 
 import { adminDb } from "@/lib/firebase/admin";
 import { getUser } from "@/lib/auth-server";
-import { getCambridgeCatalog } from "@/data/cambridge/queries";
+import { getCambridgeBookIndex, orderCatalogRows } from "@/data/cambridge/queries";
 import { cached } from "@/lib/content-cache";
 import {
   isFreeTestPack,
@@ -17,27 +17,17 @@ import {
 
 const FREE_PACKS_TTL_MS = 60 * 60 * 1000; // match Cambridge catalog cache
 
-/** Sorted the same way as /tests so free picks stay stable. */
-function sortCatalogRows(
-  tests: Array<{ book_id: string; test_number: number }>,
-): Array<{ bookId: string; testNumber: number }> {
-  const bookNum = (id: string) => parseInt(id.replace("cambridge-", ""), 10) || 0;
-  return [...tests]
-    .sort((a, b) =>
-      bookNum(a.book_id) !== bookNum(b.book_id)
-        ? bookNum(a.book_id) - bookNum(b.book_id)
-        : a.test_number - b.test_number,
-    )
-    .map((t) => ({ bookId: t.book_id, testNumber: t.test_number }));
-}
-
-/** Free pack keys for the current catalog (cached 1h). */
+/**
+ * Free pack keys for the current catalog (cached 1h). Reads only the book
+ * index (id + testNumbers) — this gates every exam page and audio request, so
+ * it must never pull full test docs.
+ */
 export async function getFreeTestPacks(): Promise<Set<string>> {
   return cached(
     "pro:free-test-packs",
     async () => {
-      const { tests } = await getCambridgeCatalog();
-      return selectFreeTestPacks(sortCatalogRows(tests));
+      const books = await getCambridgeBookIndex();
+      return selectFreeTestPacks(orderCatalogRows(books));
     },
     FREE_PACKS_TTL_MS,
   );
