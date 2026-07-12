@@ -35,13 +35,16 @@ import OnboardingModal, { type OnboardingValues } from "@/components/OnboardingM
 import { levelFromXp } from "@/lib/levels";
 import { useXpPill } from "@/context/XpPillContext";
 import { useAuth } from "@/context/AuthContext";
+import { fetchWithSessionRetry } from "@/lib/session-client";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
-import { DECKS } from "@/app/vocabulary/data";
-
-// Vocabulary library summary (real deck word counts; SRS progress not tracked yet).
-const VOCAB_DECK_COUNT = DECKS.length;
-const VOCAB_TOTAL_WORDS = DECKS.reduce((sum, d) => sum + d.total, 0);
-const VOCAB_MAX_DECK = Math.max(...DECKS.map((d) => d.total), 1);
+// Vocabulary library summary (real deck word counts; SRS progress not tracked
+// yet) — from deck-stats, not ./data, to keep word lists out of this bundle.
+import {
+  DECK_STATS,
+  VOCAB_DECK_COUNT,
+  VOCAB_MAX_DECK,
+  VOCAB_TOTAL_WORDS,
+} from "@/app/vocabulary/deck-stats";
 
 type HomeProfile = {
   displayName?: string;
@@ -234,7 +237,10 @@ export default function HomePage() {
   const { data: homeData, isLoading, isFetching } = useQuery({
     queryKey: ["home", user?.uid ?? null],
     queryFn: async () => {
-      const res = await fetch("/api/home");
+      // Session-retrying fetch: if the localStorage mint stamp is fresh but
+      // the cookie is gone (cleared cookies, early expiry), one 401 triggers a
+      // re-mint + retry instead of stranding the dashboard.
+      const res = await fetchWithSessionRetry("/api/home");
       if (!res.ok) return null;
       const data = (await res.json()) as HomeQueryData;
       // /api/home already returns the profile + today's activity, which is
@@ -271,7 +277,7 @@ export default function HomePage() {
   const { data: plannerData } = useQuery<{ tasks?: TaskMap }>({
     queryKey: ["planner"],
     queryFn: async () => {
-      const res = await fetch("/api/planner");
+      const res = await fetchWithSessionRetry("/api/planner");
       if (!res.ok) return { tasks: {} as TaskMap };
       return res.json();
     },
@@ -1150,7 +1156,7 @@ export default function HomePage() {
 
                   {/* Library composition — one bar per deck, sized by word count */}
                   <div className="mt-3 flex h-[44px] items-end gap-1.5 max-md:h-[38px]">
-                    {DECKS.map((d) => (
+                    {DECK_STATS.map((d) => (
                       <div
                         key={d.id}
                         className="flex-1 rounded-[3px] bg-emerald-500/25 transition-all duration-500 hover:bg-emerald-500/45"

@@ -64,9 +64,10 @@ function makeWriter() {
   let n = 0;
   let committed = 0;
   return {
-    async set(ref, data) {
+    async set(ref, data, options) {
       if (dryRun) { committed++; return; }
-      batch.set(ref, data);
+      if (options) batch.set(ref, data, options);
+      else batch.set(ref, data);
       n++;
       if (n >= 450) { await batch.commit(); batch = db.batch(); committed += n; n = 0; }
     },
@@ -90,6 +91,54 @@ function walk(dir, pred) {
 }
 
 // ── 1. Cambridge books + tests ──────────────────────────────────────────────
+// Pruned per-test summary stored on the cambridge_books doc so the /tests hub
+// and free-pack selection never download full test docs (~7.6MB collection).
+// Shape must stay a structural subset of CambridgeTest — see CatalogTestSummary
+// in src/data/cambridge/queries.ts.
+function questionRangeOf(section) {
+  const qr = section?.questionRange;
+  if (Array.isArray(qr) && qr.length === 2) return qr;
+  const nums = (section?.groups ?? [])
+    .flatMap((g) => (g.items ?? []).map((i) => i.id ?? i.number))
+    .filter((n) => typeof n === "number")
+    .sort((a, b) => a - b);
+  return nums.length ? [nums[0], nums[nums.length - 1]] : null;
+}
+
+function summariseTest(data) {
+  const truncate = (s, n) => (typeof s === "string" && s.length > n ? s.slice(0, n) : s);
+  const writingTasks = Array.isArray(data.writing) ? data.writing : Object.values(data.writing ?? {});
+  const summary = {
+    reading: (data.reading ?? []).map((p) => {
+      const qr = questionRangeOf(p);
+      return { title: p.title ?? "", ...(qr ? { questionRange: qr } : {}) };
+    }),
+    listening: (data.listening ?? []).map((s) => {
+      const qr = questionRangeOf(s);
+      return {
+        ...(s.audioUrl ? { audioUrl: s.audioUrl } : {}),
+        ...(s.context ? { context: truncate(s.context, 160) } : {}),
+        ...(qr ? { questionRange: qr } : {}),
+      };
+    }),
+    writing: writingTasks.map((t) => ({
+      ...(t?.prompt
+        ? { prompt: truncate(t.prompt, 160) }
+        : t?.instruction
+          ? { instruction: truncate(t.instruction, 160) }
+          : {}),
+    })),
+    speaking: (data.speaking ?? []).map((p) => ({
+      topic: p.topic ?? "",
+      ...(p.cueCard ? { cueCard: truncate(p.cueCard.split("\n")[0], 160) } : {}),
+      ...(Array.isArray(p.questions) && p.questions.length
+        ? { questions: [truncate(p.questions[0], 160)] }
+        : {}),
+    })),
+  };
+  return summary;
+}
+
 async function seedCambridge() {
   const BOOKS_DIR = join(ROOT, "src/data/cambridge/books");
   let bookIds;
@@ -109,18 +158,21 @@ async function seedCambridge() {
     if (bookFilter && !bookFilter.has(bookId)) continue;
     let book;
     try { book = JSON.parse(readFileSync(join(BOOKS_DIR, bookId, "book.json"), "utf8")); } catch { continue; }
-    await w.set(db.collection("cambridge_books").doc(bookId), {
-      id: book.id, title: book.title, publishedYear: book.publishedYear, testNumbers: book.testNumbers ?? [],
-    });
-    books++;
+    const testSummaries = {};
     for (const n of book.testNumbers ?? []) {
       let data;
       try { data = JSON.parse(readFileSync(join(BOOKS_DIR, bookId, `test-${n}.json`), "utf8")); } catch { continue; }
       await w.set(db.collection("cambridge_tests").doc(`${bookId}__test-${n}`), {
         book_id: bookId, test_number: n, data,
       });
+      testSummaries[String(n)] = summariseTest(data);
       tests++;
     }
+    await w.set(db.collection("cambridge_books").doc(bookId), {
+      id: book.id, title: book.title, publishedYear: book.publishedYear, testNumbers: book.testNumbers ?? [],
+      testSummaries,
+    });
+    books++;
   }
   await w.flush();
   console.log(`  cambridge_books: ${books}  ·  cambridge_tests: ${tests}`);
@@ -188,9 +240,37 @@ async function seedDictation() {
   console.log(`  dictation_topics: ${count}`);
 }
 
+// ── Cambridge summaries backfill (no content rewrite) ───────────────────────
+// `--only=cambridge-summaries` reads the existing cambridge_tests docs FROM
+// FIRESTORE (so admin answer-key edits are preserved — nothing is overwritten)
+// and merge-writes the pruned `testSummaries` map onto each cambridge_books
+// doc. Use this to enable the lightweight /tests catalog without a full
+// content re-seed.
+async function seedCambridgeSummaries() {
+  const snap = await db.collection("cambridge_tests").get();
+  const byBook = new Map();
+  for (const doc of snap.docs) {
+    const { book_id, test_number, data } = doc.data();
+    if (!book_id || !Number.isFinite(test_number) || !data) continue;
+    if (!byBook.has(book_id)) byBook.set(book_id, {});
+    byBook.get(book_id)[String(test_number)] = summariseTest(data);
+  }
+
+  const w = makeWriter();
+  let books = 0, tests = 0;
+  for (const [bookId, testSummaries] of byBook) {
+    await w.set(db.collection("cambridge_books").doc(bookId), { testSummaries }, { merge: true });
+    books++;
+    tests += Object.keys(testSummaries).length;
+  }
+  await w.flush();
+  console.log(`  cambridge_books summaries: ${books} books · ${tests} tests`);
+}
+
 // ── run ─────────────────────────────────────────────────────────────────────
 try {
-  if (want("cambridge")) await seedCambridge();
+  if (want("cambridge") && !only?.has("cambridge-summaries")) await seedCambridge();
+  if (only?.has("cambridge-summaries")) await seedCambridgeSummaries();
   if (want("drills")) console.log("  drills: skipped (Firestore is the source of truth; no local drill library)");
   if (want("curriculum")) await seedCurriculum();
   if (want("lessons")) await seedLessons();

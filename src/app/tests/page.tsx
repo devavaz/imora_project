@@ -14,11 +14,12 @@ export const metadata: Metadata = {
   },
 };
 import {
-  getCambridgeCatalog,
+  getCambridgeCatalogSummaries,
   type BookSummary,
-  type TestRow,
+  type SummaryRow,
 } from "@/data/cambridge/queries";
-import { bookCategory, packKey, selectFreeTestPacks } from "@/lib/pro/access";
+import { getFreeTestPacks } from "@/lib/pro/server";
+import { bookCategory, packKey } from "@/lib/pro/access";
 import { TestsClient, type TestItem } from "./tests-client";
 import type { QuestionGroup, QuestionItem } from "@/data/cambridge/types";
 
@@ -44,7 +45,7 @@ function questionNumbers(groups: QuestionGroup[]): number[] {
 
 function buildTestItems(
   book: BookSummary,
-  test: TestRow,
+  test: SummaryRow,
   displayNumber: number | undefined,
   isPremium: boolean,
 ): TestItem[] {
@@ -96,7 +97,7 @@ function buildTestItems(
   (data.reading ?? []).forEach((passage, idx) => {
     const n = idx + 1;
     const qr = passage.questionRange ?? (() => {
-      const ids = questionNumbers(passage.groups);
+      const ids = questionNumbers(passage.groups ?? []);
       return ids.length ? [ids[0], ids[ids.length - 1]] : [1, 13];
     })();
     const [from, to] = qr;
@@ -122,7 +123,7 @@ function buildTestItems(
   const hasListening = (data.listening ?? []).some((s) => s.audioUrl);
   if (!hasListening) return items;
 
-  const listeningContext = data.listening[0]?.context ?? "";
+  const listeningContext = data.listening?.[0]?.context ?? "";
   items.push({
     id: idFor("listening", "full"),
     title: baseTitle,
@@ -143,7 +144,7 @@ function buildTestItems(
   (data.listening ?? []).forEach((section, idx) => {
     const n = idx + 1;
     const lqr = section.questionRange ?? (() => {
-      const ids = questionNumbers(section.groups);
+      const ids = questionNumbers(section.groups ?? []);
       return ids.length ? [ids[0], ids[ids.length - 1]] : [(n - 1) * 10 + 1, n * 10];
     })();
     const [from, to] = lqr;
@@ -241,7 +242,12 @@ function buildTestItems(
 }
 
 export default async function TestsPage() {
-  const { books, tests } = await getCambridgeCatalog();
+  // Summaries + free packs both come from the small book-index read (shared
+  // in-process cache), so this page no longer downloads full test docs.
+  const [{ books, tests }, freePacks] = await Promise.all([
+    getCambridgeCatalogSummaries(),
+    getFreeTestPacks(),
+  ]);
 
   const booksById = new Map<string, BookSummary>(books.map((b) => [b.id, b]));
   const items: TestItem[] = [];
@@ -250,11 +256,6 @@ export default async function TestsPage() {
     bookNum(a.book_id) !== bookNum(b.book_id)
       ? bookNum(a.book_id) - bookNum(b.book_id)
       : a.test_number - b.test_number,
-  );
-
-  // Free tier: first full test pack in each category (all skills of that pack).
-  const freePacks = selectFreeTestPacks(
-    sorted.map((t) => ({ bookId: t.book_id, testNumber: t.test_number })),
   );
 
   const bookCounter = new Map<string, number>();
