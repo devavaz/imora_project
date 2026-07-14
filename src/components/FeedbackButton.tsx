@@ -14,7 +14,10 @@ import {
   TelegramLogo,
 } from "@phosphor-icons/react";
 import { FLAGS } from "@/lib/flags";
-import { TELEGRAM_BOT_URL, TELEGRAM_BOT_USERNAME } from "@/lib/telegram";
+import {
+  TELEGRAM_SUPPORT_HANDLE,
+  TELEGRAM_SUPPORT_URL,
+} from "@/lib/telegram";
 
 type Category = "bug" | "idea" | "praise" | "other";
 
@@ -185,17 +188,17 @@ export default function FeedbackButton() {
                   )}
                 </button>
 
-                {/* Telegram channel — same bot used for login */}
+                {/* Human support chat — not the login bot */}
                 <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
                   <span className="text-[11px] text-muted">Prefer Telegram?</span>
                   <a
-                    href={TELEGRAM_BOT_URL}
+                    href={TELEGRAM_SUPPORT_URL}
                     target="_blank"
                     rel="noreferrer"
                     className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[#2AABEE]/10 px-3 py-1.5 text-[12px] font-bold text-[#1c9ce0] transition-colors hover:bg-[#2AABEE]/20"
                   >
                     <TelegramLogo size={14} weight="fill" />
-                    @{TELEGRAM_BOT_USERNAME}
+                    {TELEGRAM_SUPPORT_HANDLE}
                   </a>
                 </div>
               </div>

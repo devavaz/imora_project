@@ -32,6 +32,9 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "**.r2.dev" },
       { protocol: "https", hostname: "upload.wikimedia.org" },
+      // Admin map/diagram overrides uploaded via /api/admin/cambridge-assets
+      { protocol: "https", hostname: "firebasestorage.googleapis.com" },
+      { protocol: "https", hostname: "storage.googleapis.com" },
     ],
     // Many Wikimedia Commons diagrams are SVG; next/image refuses to optimize
     // SVG unless explicitly allowed. The host allowlist above keeps this scoped

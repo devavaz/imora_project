@@ -1,34 +1,72 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase/admin";
 import { getUser } from "@/lib/auth-server";
+import {
+  AGGREGATES_COLLECTION,
+  RECENT_DOC,
+  SKILLS_DOC,
+} from "@/lib/aggregates";
 import { generatePlan, type PlanConfig, type Skill } from "@/lib/planner/plan";
 
 export const dynamic = "force-dynamic";
 
 const SKILLS: Skill[] = ["listening", "reading", "writing", "speaking"];
 
-/** Lowest-accuracy skills from the user's practice history (for weighting). */
+/**
+ * Lowest-accuracy skills for plan weighting.
+ * Prefer materialised aggregates/skills (1 doc) over scanning 300 practice_sessions.
+ */
 async function weakSkillsFor(uid: string): Promise<Skill[]> {
   try {
-    const snap = await adminDb
-      .collection("practice_sessions")
-      .where("user_id", "==", uid)
-      .orderBy("completed_at", "desc")
-      .limit(300)
+    const skillsSnap = await adminDb
+      .collection("profiles")
+      .doc(uid)
+      .collection(AGGREGATES_COLLECTION)
+      .doc(SKILLS_DOC)
       .get();
+    if (skillsSnap.exists) {
+      const data = skillsSnap.data() as {
+        weakestSkill?: string | null;
+        skillBands?: Partial<Record<Skill, number | null>>;
+      };
+      const bands = data.skillBands ?? {};
+      const hasAnyBand = SKILLS.some((s) => typeof bands[s] === "number");
+      if (hasAnyBand || (data.weakestSkill && SKILLS.includes(data.weakestSkill as Skill))) {
+        const ranked = SKILLS.map((s) => ({
+          skill: s,
+          band: typeof bands[s] === "number" ? (bands[s] as number) : 99,
+        })).sort((a, b) => a.band - b.band);
+        return ranked.slice(0, 2).map((r) => r.skill);
+      }
+    }
+
+    // Fallback: recent fingerprints only (not full history).
+    const recentSnap = await adminDb
+      .collection("profiles")
+      .doc(uid)
+      .collection(AGGREGATES_COLLECTION)
+      .doc(RECENT_DOC)
+      .get();
+    const sessions = (
+      recentSnap.exists
+        ? ((recentSnap.data()?.sessions as Array<Record<string, unknown>>) ?? [])
+        : []
+    );
     const agg: Record<string, { correct: number; total: number }> = {};
-    snap.docs.forEach((d) => {
-      const x = d.data() as Record<string, unknown>;
+    for (const x of sessions) {
       const m = (x.module ?? x.mode) as string | undefined;
-      if (!m || !SKILLS.includes(m as Skill)) return;
+      if (!m || !SKILLS.includes(m as Skill)) continue;
       const total = typeof x.total_questions === "number" ? x.total_questions : 0;
       const correct = typeof x.correct_count === "number" ? x.correct_count : 0;
-      if (total <= 0) return;
+      if (total <= 0) continue;
       agg[m] = agg[m] ?? { correct: 0, total: 0 };
       agg[m].correct += correct;
       agg[m].total += total;
-    });
-    const scored = Object.entries(agg).map(([s, v]) => ({ skill: s as Skill, acc: v.correct / v.total }));
+    }
+    const scored = Object.entries(agg).map(([s, v]) => ({
+      skill: s as Skill,
+      acc: v.correct / v.total,
+    }));
     if (scored.length === 0) return [];
     scored.sort((a, b) => a.acc - b.acc);
     return scored.slice(0, 2).map((s) => s.skill);

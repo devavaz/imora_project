@@ -424,11 +424,14 @@ def main():
             title = old.get("title") or title
             neu_chars = old_chars
 
-        m = re.search(r"Questions?\s+(\d+)\s*[-–—]\s*(\d+)", body)
-        if m:
-            q0, q1 = int(m.group(1)), int(m.group(2))
+        if old and old.get("questionRange"):
+            q0, q1 = old["questionRange"]
         else:
-            q0, q1 = {1: (1, 13), 2: (14, 26), 3: (27, 40)}[pnum]
+            m = re.search(r"Questions?\s+(\d+)\s*[-–—]\s*(\d+)", body)
+            if m:
+                q0, q1 = int(m.group(1)), int(m.group(2))
+            else:
+                q0, q1 = {1: (1, 13), 2: (14, 26), 3: (27, 40)}[pnum]
 
         groups = parse_groups(body, q0, q1)
         # If questions appear before passage (matching headings layout), also parse full body
@@ -447,6 +450,9 @@ def main():
             f"  P{pnum}: {title!r:.45} chars={neu_chars} groups={len(groups)} "
             f"items={sum(len(g['items']) for g in groups)} stub={stub_pct(groups):.0%}"
         )
+        all_nums = [it["number"] for g in groups for it in g.get("items", [])]
+        if all_nums:
+            q0, q1 = min(all_nums), max(all_nums)
         reading.append(
             {
                 "number": pnum,
@@ -475,6 +481,9 @@ def main():
             sec["transcript"] = old_sec["transcript"]
         if old_sec and old_sec.get("imageUrl"):
             sec["imageUrl"] = old_sec["imageUrl"]
+        all_nums = [it["number"] for g in sec["groups"] for it in g.get("items", [])]
+        if all_nums:
+            sec["questionRange"] = [min(all_nums), max(all_nums)]
         print(
             f"  L{i + 1}: items={sum(len(g['items']) for g in sec['groups'])} "
             f"stub={stub_pct(sec['groups']):.0%} ctx={sec['context'][:50]!r}"

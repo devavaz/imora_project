@@ -81,7 +81,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "How do I pay?",
-    a: "UzCard/Humo transfer + receipt on Telegram (activation in ~5 minutes), or international Visa/Mastercard via secure checkout.",
+    a: "UzCard/Humo transfer + send your receipt to @askget9 on Telegram (activation in ~5 minutes), or international Visa/Mastercard via secure checkout.",
   },
   {
     q: "Can I upgrade later?",

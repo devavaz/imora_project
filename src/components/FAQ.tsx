@@ -37,7 +37,7 @@ const faqs = [
   {
     question: "How can I contact the team?",
     answer:
-      "You can reach us anytime at support@get9.uz or through the help center inside the app. We typically respond within 24 hours.",
+      "Message us on Telegram at @askget9 — we typically respond within a few hours. For billing, send payment receipts there too so we can activate Pro quickly.",
   },
 ];
 

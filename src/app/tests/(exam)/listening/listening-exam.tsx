@@ -26,8 +26,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
+import { useTestsHubHref } from "@/lib/tests-hub";
 import { markTestDone } from "@/lib/completed-tests";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
+import { slotId } from "@/data/cambridge/asset-slots";
 import { useAuth } from "@/context/AuthContext";
 import type {
   CambridgeTest,
@@ -70,6 +72,7 @@ function mapImageUrlFor(test: CambridgeTest, section: ListeningSection): string 
 
 export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
   const { user } = useAuth();
+  const testsHubHref = useTestsHubHref();
   const restrictedSection: ListeningSection | null = useMemo(() => {
     if (!restrictToSection) return null;
     return test.listening.find((s) => s.number === restrictToSection) ?? null;
@@ -378,7 +381,7 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
       <header className="border-b border-slate-200 bg-white/95 backdrop-blur px-4 py-2 flex items-center justify-between shrink-0 z-30">
         <div className="flex items-center gap-3">
           <Link
-            href="/tests"
+            href={testsHubHref}
             className="text-slate-600 hover:text-slate-900 text-xs font-medium flex items-center gap-1 transition-colors"
           >
             <ChevronLeft className="h-3.5 w-3.5" /> Exit
@@ -535,7 +538,7 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
           className={`w-full flex flex-col h-full relative overflow-y-auto`}
         >
           <div
-            className={`px-6 md:px-10 py-6 space-y-6 pb-24 max-w-5xl mx-auto w-full ${fontSizeClass} ${
+            className={`px-4 md:px-6 lg:px-8 py-6 space-y-6 pb-24 max-w-5xl mx-auto w-full ${fontSizeClass} ${
               fontFamily === "serif" ? "font-serif" : "font-sans"
             }`}
           >
@@ -555,6 +558,7 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
                   submitted={submitted}
                   correctAnswers={correctAnswers}
                   mapImageUrl={resolveCambridgeAsset(mapImageUrlFor(test, currentSection))}
+                  adminSlotId={slotId(test.bookId, test.testNumber, "map", currentSection.number)}
                 />
               ))}
             </div>

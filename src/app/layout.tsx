@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Fraunces, Newsreader } from "next/font/google";
+import { Geist } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { AuthProvider } from "@/context/AuthContext";
@@ -10,21 +10,9 @@ import ClickSound from "@/components/ClickSound";
 import { ToastHub } from "@/lib/toast";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
 
+// Only the app UI font on every page. Exam display/reading fonts load in
+// tests/(exam)/layout.tsx so home/drills/courses don't pay for serif files.
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
-
-// Examination Hall typography — used by the practice exam shell & tests landing.
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  variable: "--font-display",
-  style: ["normal", "italic"],
-  display: "swap",
-});
-const newsreader = Newsreader({
-  subsets: ["latin"],
-  variable: "--font-reading",
-  style: ["normal", "italic"],
-  display: "swap",
-});
 
 const siteUrl = "https://get9.uz";
 
@@ -132,7 +120,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={cn("font-sans", geist.variable, fraunces.variable, newsreader.variable)}>
+    <html lang="en" className={cn("font-sans", geist.variable)}>
       <body className="font-sans antialiased min-[901px]:pl-[180px]">
         {/* Body-ok resource hints — warm auth + media origins before first request. */}
         <link rel="preconnect" href="https://identitytoolkit.googleapis.com" />

@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth-server";
 import { isAdminUser } from "@/lib/admin";
 import { getCambridgeCatalog } from "@/data/cambridge/queries";
-import { enumerateSlots, type AssetSlot } from "@/data/cambridge/asset-slots";
+import {
+  enumerateSlots,
+  isValidAssetSlotId,
+  type AssetSlot,
+} from "@/data/cambridge/asset-slots";
 import {
   getAssetOverrideDocs,
   uploadAssetOverride,
@@ -46,10 +50,16 @@ export async function POST(req: Request) {
   if (!(await requireOwner())) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
     const form = await req.formData();
-    const slot = String(form.get("slot") ?? "");
+    const slot = String(form.get("slot") ?? "").trim();
     const file = form.get("file");
-    if (!/^[\w-]+__test-\d+__(writing|map|diagram)-\d+$/.test(slot)) {
-      return NextResponse.json({ error: "Invalid slot id" }, { status: 400 });
+    if (!isValidAssetSlotId(slot)) {
+      return NextResponse.json(
+        {
+          error:
+            "Invalid slot id — open the map/diagram from a full exam or drill that has a slot (e.g. cambridge-19__test-1__map-2 or drill__script-id__map)",
+        },
+        { status: 400 },
+      );
     }
     if (!(file instanceof File)) return NextResponse.json({ error: "No file" }, { status: 400 });
     if (!file.type.startsWith("image/")) return NextResponse.json({ error: "File must be an image" }, { status: 400 });
@@ -67,8 +77,10 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   if (!(await requireOwner())) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
-    const slot = new URL(req.url).searchParams.get("slot") ?? "";
-    if (!slot) return NextResponse.json({ error: "Missing slot" }, { status: 400 });
+    const slot = (new URL(req.url).searchParams.get("slot") ?? "").trim();
+    if (!isValidAssetSlotId(slot)) {
+      return NextResponse.json({ error: "Invalid or missing slot id" }, { status: 400 });
+    }
     await deleteAssetOverride(slot);
     return NextResponse.json({ ok: true });
   } catch (error) {

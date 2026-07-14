@@ -3,6 +3,7 @@ import { Headphones } from "@phosphor-icons/react/dist/ssr";
 
 import Navbar from "@/components/Navbar";
 import { getListenEpisodes, SHOW_META, SHOW_KEYS, type ShowKey } from "@/data/bbc/queries";
+import { buildPodcastListPath } from "@/lib/list-return";
 import { EpisodeCard, PodcastPagination } from "./episode-card";
 
 export const metadata = {
@@ -39,8 +40,10 @@ export default async function PodcastPage({ searchParams }: Props) {
   const showMeta = SHOW_META[activeShow];
 
   function showHref(s: ShowKey) {
-    return `/podcast?show=${s}`;
+    return buildPodcastListPath(s, 1);
   }
+
+  const listHref = buildPodcastListPath(activeShow, page);
 
   return (
     <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
@@ -90,7 +93,7 @@ export default async function PodcastPage({ searchParams }: Props) {
         {slice.length > 0 ? (
           <div className="space-y-3">
             {slice.map((ep) => (
-              <EpisodeCard key={ep.id} ep={ep} />
+              <EpisodeCard key={ep.id} ep={ep} listHref={listHref} />
             ))}
           </div>
         ) : (

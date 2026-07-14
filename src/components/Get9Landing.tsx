@@ -416,6 +416,7 @@ function SkillDeck() {
   );
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
 // ── Skill vignettes — miniature live UI fragments (decorative) ──────────────
 function VignetteListening() {
   const bars = [38, 62, 46, 78, 54, 88, 40, 66, 52, 82, 44, 70, 58, 90, 48, 64, 36, 74, 50, 60];
@@ -533,6 +534,7 @@ function VignetteSpeaking() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+
 export default function Get9Landing() {
   const router = useRouter();
   const { user } = useAuth();

@@ -4,6 +4,10 @@ import { useState } from "react";
 import { X, CreditCard, CircleNotch, Copy, CheckCircle } from "@phosphor-icons/react";
 
 import { type ModalPlan, calculatePlanMetrics } from "./config";
+import {
+  TELEGRAM_SUPPORT_HANDLE,
+  TELEGRAM_SUPPORT_URL,
+} from "@/lib/telegram";
 
 interface Props {
   plan: ModalPlan;
@@ -17,7 +21,6 @@ const PLAN_LABEL: Record<ModalPlan, { title: string; desc: string }> = {
 };
 
 const UZCARD_NUMBER = "8600 0000 0000 0000"; // TODO: replace with real card number
-const TELEGRAM_HANDLE = "@get9uz";           // TODO: replace with real Telegram handle
 
 type Provider = "uzcard" | "lemonsqueezy";
 
@@ -141,16 +144,20 @@ export function PaymentModal({ plan, onClose }: Props) {
                 <div className="rounded-xl border border-brand-primary/20 bg-brand-primary/5 px-4 py-3 text-xs text-foreground/80 leading-relaxed space-y-1">
                   <p>1. Transfer the exact amount to the card above.</p>
                   <p>2. Screenshot your receipt.</p>
-                  <p>3. Send it to {TELEGRAM_HANDLE} on Telegram — we&apos;ll activate your account within 5 minutes.</p>
+                  <p>
+                    3. Send it to{" "}
+                    <span className="font-bold text-foreground">{TELEGRAM_SUPPORT_HANDLE}</span> on
+                    Telegram — we&apos;ll activate your account within 5 minutes.
+                  </p>
                 </div>
 
                 <a
-                  href={`https://t.me/${TELEGRAM_HANDLE.replace("@", "")}`}
+                  href={TELEGRAM_SUPPORT_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-sm font-black text-white hover:bg-brand-wine transition-colors active:scale-[0.98]"
                 >
-                  Send receipt on Telegram
+                  Send receipt to {TELEGRAM_SUPPORT_HANDLE}
                 </a>
               </div>
             )}

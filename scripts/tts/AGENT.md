@@ -37,7 +37,17 @@ induction, course booking, equipment hire, visiting a site.
 Use a `groups` array (not a single `group`). Single-group S1 is acceptable only
 when the entire form is homogeneous (e.g. a transport survey with no table).
 
-**Context title style (short, document-like — not a sentence):**
+**Drill `title` (card list — must be unique and specific):**
+- Short topic name students will recognise in the drill list.
+- ✓ `"The Origins of the Crossword Puzzle"` · `"Swimming Lesson Booking"` · `"Community Orchard Guided Tour"`
+- ✗ `"A university lecture on…"` · `"Section 4 — a university lecture on…"` · same prefix for every S4 drill
+- Episode `title` and `drill.title` should match this short form (no “· Get9 Kokoro”).
+
+**Listening `context` (scenario line / exam banner):**
+- Prefer the **same short title** for note_completion S4, or a one-line unique scenario.
+- ✗ Do not start every lecture with `"Section 4 — a university lecture on…"` — cards used to strip only “Section 4 —” and left identical openers.
+
+**Context title style for completion forms (short, document-like — not a sentence):**
 - `"Guitar Group"` ✓ &nbsp; `"Transport survey"` ✓ &nbsp; `"Wayside Camera Club membership form"` ✓
 - `"A phone conversation about joining a guitar group"` ✗
 
@@ -71,11 +81,9 @@ Never a single completion type for all 10 S2 questions — that is S4.
 **Register:** Students (uncertain, building ideas) + tutor (guiding, probing).  
 **Topics:** Assignment feedback, experiment design, a talk they attended, a
 research project, a reading, documentary analysis.  
-**Difficulty:** Varies — not always hard. Aim for a mix:
-- **Medium** (most drills): distractors are clear, correct answer is gettable with
-  careful listening. Students disagree but one position is clearly stated.
-- **Medium-hard** (some drills): answers require inference, paraphrase, or tracking
-  a position that shifts mid-discussion. Use this for roughly 1 in 3 S3 drills.
+**Difficulty:** Prefer **easy**. Students may disagree, but the correct answer is
+stated clearly and usually confirmed. Avoid position-tracking puzzles unless the
+user asked for medium/hard.
 
 **Structure — always 2–3 mixed groups. Never 10 plain MC questions.**
 
@@ -92,11 +100,9 @@ Common real-exam patterns:
 **Topics:** Niche and specific. "Pockets in European clothing", "tardigrades",
 "Céide Fields", "space traffic management", "elephant translocation". Avoid
 obvious topics (climate change, social media). The more surprising, the better.  
-**Difficulty:** Varies — not always hard:
-- **Medium-hard** (most drills): signposting is clear, vocabulary is accessible,
-  answers follow the structure of the notes. Use for roughly 2 in 3 S4 drills.
-- **Hard** (some drills): denser vocabulary, less obvious signposting, answers
-  require following a longer explanatory arc. Use for roughly 1 in 3 S4 drills.
+**Difficulty:** Prefer **easy / easy-medium**. Clear signposting, accessible
+vocabulary, answers follow the note structure and are easy to catch. Niche
+topics are fine — difficulty comes from attention, not dense academic lexis.
 
 **Structure:** Always a single `note_completion` group. Range is Q1–N where N is 5, 6, or 7.
 
@@ -322,19 +328,55 @@ Omit from listening drill scripts.
 
 ---
 
-### `map_labeling`
+### `map_labeling` / `diagram_labeling`
 
 **What the student sees:**  
-A placeholder map area (grey box with text "[Map image not available — refer
-to the audio]" if no image URL). Below: a choices pool if provided, then one
-input per item. With choices: a dropdown "— Select label —". Without choices:
-a short text input (max 3 chars, placeholder "A–H").
+A map/diagram image (or grey placeholder if `mapImageUrl` is missing) with
+**letter labels only** (A, B, C…). Questions list **place names** (or short
+descriptions). Student picks a **letter** for each question.
 
-For TTS drills the map image is not available at generation time — write the
-script so the locations are described clearly enough in the audio that a student
-can follow along with a pencil on a printed map. Leave `mapImageUrl` absent.
+**Every new generation must be different** (topic + layout + `imagePrompt`):
+- Do **not** clone orchard / botanical garden / park / harbour / lighthouse /
+  watermill if that venue already exists under `src/data/tts/scripts/` or
+  `episodes.json`. Pick a **new venue type** and a **new path geometry**.
+- Vary: entrance position, path shape (straight / Y-junction / loop / river-split),
+  letter set (A–F vs A–H), 6–8 distinct place names, speaker role, and title.
+- **`imagePrompt` must be freshly written** for that venue — never paste a prior
+  prompt and only rename the place. Validator rejects near-duplicate prompts.
 
-**JSON structure:**
+**Venue bank (prefer unused):** marina boardwalk · city farm · museum floor ·
+zoo walk · campus library wing · sports stadium concourse · ferry terminal ·
+nature reserve · art gallery rooms · market hall · adventure playground ·
+science centre · castle grounds · allotment site · wildlife park · pier ·
+ski resort base · bus station · hospital wing · university labs corridor.
+
+**Must require listening (anti-cheat):**
+- Map drawing: **letters only** next to features — do **not** print place names.
+- No “Labels” word bank of `A beehives / B pond` on the student page.
+- `group.choices` may store letter→name for authors; UI shows letters only.
+- Audio must place each feature (cardinals / left-right from a clear start).
+
+**Required top-level field — `imagePrompt`:**  
+Admin-only AI image description. Leave `mapImageUrl` empty until art is uploaded.
+
+`imagePrompt` rules:
+- Name a **unique proper venue** in the first sentence (not a generic “garden”).
+- Transparent PNG alpha (no solid paper fill).
+- Print ONLY circled letters; placement key: `Placement (do not write these words…): A = …`
+- Describe this layout’s geometry explicitly (so prompts diverge across drills).
+- Black line work, high contrast, no people/logos.
+
+Example (one venue — invent a different one next time):
+```json
+{
+  "id": "s2-penfield-harbour-map",
+  "title": "Penfield Harbour Visitor Map",
+  "imagePrompt": "IELTS listening map, clean black line plan, transparent background (PNG alpha), no paper texture or solid white fill. Penfield Harbour top-down. North arrow. Water basin centre, north and south quays, footbridge east. Draw generic buildings/slipway only. Print ONLY circled letters A–H — do NOT print place names or any other words on the map. Placement (do not write these words on the image): A = lifeboat station west entrance; B = open market mid-north quay; C = chandlery NE quay; D = glass info centre south quay; E = slipway ramp; F = boat sheds by slipway; G = harbourmaster office SE with flagpole; H = café by east wall.",
+  "mapImageUrl": null
+}
+```
+
+**Group JSON structure:**
 ```json
 {
   "range": [15, 20],
@@ -353,6 +395,8 @@ can follow along with a pencil on a printed map. Leave `mapImageUrl` absent.
   ]
 }
 ```
+`choices[].text` is for authors/scoring only; students only pick letters.
+Items are the place names from the audio — **not** “Location A / Location B”.
 
 ---
 
@@ -394,7 +438,7 @@ short phrase; blanks use `N_____` format.
   "turns": [
     {
       "speaker": "Narrator",
-      "text": "Section one. You will hear a conversation between a man and a coordinator at the Wayside Camera Club. The man wants to join the club. First, you have some time to look at questions one to five.",
+      "text": "Get9 note completion and table completion practice. You will hear a conversation between a man and a coordinator at the Wayside Camera Club. The man wants to join the club. First, you have some time to look at questions one to five.",
       "gapAfterMs": 900
     },
     { "speaker": "Coordinator", "text": "Good afternoon, Wayside Camera Club." },
@@ -461,7 +505,7 @@ short phrase; blanks use `N_____` format.
   "turns": [
     {
       "speaker": "Narrator",
-      "text": "Section four. You will hear part of a university lecture on the history of pockets. First, you have some time to look at questions one to ten.",
+      "text": "Get9 note completion practice. You will hear part of a university lecture on the history of pockets. First, you have some time to look at questions one to ten.",
       "gapAfterMs": 900
     },
     { "speaker": "Lecturer", "text": "Good morning." }
@@ -547,17 +591,62 @@ rotate — don't reuse the same voice in back-to-back drills.
 - S3: students disagree and build on each other — the disagreement is where answers
   and distractors live. Tutor guides, questions, and corrects.
 
-**Spelling sequences — natural, not robotic:**
-- The listener must *ask* for the spelling first. Never have a speaker volunteer
-  a spelling unprompted. Use natural phrases:
-  "How do you spell that?", "Could you spell that for me?",
-  "There are a few different spellings — could you go through it?"
-- Write letters hyphen-separated: `"B-R-E-N-N-A-N."` Add `"gapAfterMs": 400` to
-  the spelling turn — this inserts a beat before the listener responds, mimicking
-  the natural pause while someone writes letters down.
-- After the spelling, the listener echoes back the full name (not the letters) and
-  confirms: `"Brennan — got it, thank you."` This makes the answer audible a second
-  time without repeating the full spelling, exactly as real IELTS recordings do.
+**Letter spelling (names / places) — do NOT re-spell letters every time:**
+
+Hyphen chains (`W-H-I-T-F-I-E-L-D`) make Kokoro race through letters. When you *do*
+spell letters, use **comma-space** only (`"F, A, I, R, C, H, I, L, D."`) with
+`"gapAfterMs": 600`. Never hyphens.
+
+**Default for surnames / place names — no letter re-spell loop:**
+
+1. Speaker says the name clearly once: `"It's Fairchild."`
+2. Listener may echo the **spoken name** (not letters): `"Fairchild — got it."`
+3. **Do not** routinely ask “spell that” + re-ask last 2–3 letters. That pattern
+   felt repetitive across drills — **skip letter re-confirmation by default**.
+
+**When letter spelling is useful (optional, once only):**
+
+- Uncommon / ambiguous names only (e.g. *Wivenhoe*, *Braithwaite*).
+- Max **one** full letter spell per drill for a name answer.
+- Pattern: listener asks → speaker spells **once** → listener closes with the
+  **full spoken name** (no second letter chain).
+
+```json
+{ "speaker": "Receptionist", "text": "Could you spell that for me?" },
+{ "speaker": "Caller", "text": "Sure — F, A, I, R, C, H, I, L, D.", "gapAfterMs": 600 },
+{ "speaker": "Receptionist", "text": "Fairchild — thank you." }
+```
+
+✗ Avoid by default:
+- `"last three letters again?"` + `"I, L, D."` re-spell on every S1 form
+- Two full letter-spells of the same name
+- Spelling out ordinary words that are clear when spoken
+
+Long names (9+ letters): if spelling, may split across two turns — still **no**
+extra 2–3 letter re-confirm after.
+
+**Digit-by-digit numbers (phone, postcodes with digits, reference codes) — OK to repeat:**
+
+Numbers *should* be confirmed — this is different from letter spelling.
+
+- Comma-space between spoken digits:
+  `"zero, seven, seven, zero, zero, nine, zero, zero, four, two, one."`
+- `"gapAfterMs": 500` on the number turn.
+- Receiver reads back in natural groups; speaker confirms:
+  `"So that's zero seven seven zero zero — nine zero zero — four two one?"`
+  → `"Yes, that's right."`
+
+**Confirmed spoken numbers (prices, distances, ages):**
+- Echo with digit dictation is fine: `"a hundred and eighty — so one, eight, zero."`
+  with `"gapAfterMs": 400`.
+
+**General pacing rules for realism:**
+- Use `"gapAfterMs": 500–700` after any turn where the listener is clearly writing
+  something down (form fields, table cells, a reference number).
+- Use `"gapAfterMs": 300–400` after self-corrections so the corrected answer has
+  time to register before the next line.
+- Default gap for normal dialogue turns is 350 ms (set by the synthesiser). Only
+  override `gapAfterMs` when extra time is genuinely needed for realism or writing.
 
 **Monologues (S2 & S4):**
 - S2: warm, audience-facing. "Good morning everyone…", "If you look ahead you'll see…",
@@ -575,18 +664,17 @@ rotate — don't reuse the same voice in back-to-back drills.
 
 ## Traps — 4–6 spread across the section
 
-**Completion traps (S1, S2, S4):**
+**Completion traps (S1, S2, S4) — keep gentle for easier drills:**
 - Self-correction: "It starts at seven — sorry, half past seven." (answer = 7.30)
 - Rejected distractor: "Tuesdays? No, that's full — it's Thursdays now."
-- Spelled name: "It's Hargreaves — H-A-R-G-R-E-A-V-E-S."
-- Confirmed number: "a hundred and eighty… so one-eight-oh pounds."
-- Word-limit trap: natural phrase is longer than the limit; shorter form is the answer.
-  e.g. said: "a Spanish-English dictionary" → limit ONE WORD → answer: `dictionary`
+- Name: say clearly + spoken echo (letter-spell once only if uncommon — no re-spell)
+- Confirmed number: "a hundred and eighty… so one, eight, zero pounds."
+- Prefer **2–4** traps. Skip word-limit hide-and-seek unless `difficulty=hard`.
 
-**MC / matching traps (S2, S3):**
-- All options are *mentioned*; two explicitly ruled out before the right one confirmed.
-- A speaker states a view then changes it; the final position is the answer.
-- Paraphrase: correct option uses different words from what's spoken (no literal match).
+**MC / matching traps (S2, S3) — easier bias:**
+- Correct option is a near-verbatim match to what is said.
+- Wrong options absent or clearly dismissed (“no”, “actually…”).
+- Avoid “all options equally mentioned” puzzles unless user asked for hard.
 
 ---
 
@@ -601,31 +689,136 @@ rotate — don't reuse the same voice in back-to-back drills.
 
 ---
 
-## Difficulty coverage across the drill set
+## Difficulty — **a bit easier for every type** (Get9 product default)
 
-Every question type must have drills spanning **easy → medium → hard**, just like reading drills. Before writing a new script, check `src/data/tts/scripts/` to see what difficulty is already represented for the type. Fill the least-covered level first.
+Drills are **practice tools**, slightly easier than Cambridge. Prefer **easy /
+easy-medium** for **every** question type. Never write `hard` unless the user
+explicitly requests it. Never auto-fill inventory with hard drills.
 
-### Per-type difficulty table
+### Product bias (always apply)
 
-| Type | Easy | Medium | Hard |
+1. Default `difficulty` field: **`"easy"`** when the user does not pass `difficulty=`.
+2. Every answer spoken **clearly**, ideally **twice** (direct + echo / confirmation).
+3. Labels, gaps, and chart words use **the same wording as the audio** (minimal paraphrase).
+4. Everyday vocabulary; short turns; one idea per turn.
+5. Traps: **2–4**, obvious self-corrections / rejected days — not buried inference.
+6. Avoid by default: word-limit hide-and-seek, all-options-mentioned MC, near-identical matching clues, relative-only maps.
+
+### Per-type “make it easier” checklist
+
+| Type | Easy (default for new drills) | Medium (only if requested) | Hard (only if user asks) |
 |---|---|---|---|
-| `note_completion` / `form_completion` | Common vocabulary; answers stated directly; self-correction is obvious | Some paraphrase between audio and context label; one subtle distractor | Dense lexis; word-limit trap obscures the answer; must hold two pieces of info |
-| `table_completion` | Column/row labels match spoken words closely; distractors clearly rejected | Labels require moderate inference; some rejected options in similar register | Multiple plausible values per slot; labels use different register from audio |
-| `sentence_completion` | Sentence frame closely paraphrases audio; gap fills naturally | One inferential step; vocabulary mismatch between sentence and audio | Two steps of inference; answer is a nominalisation or reformulation |
-| `multiple_choice` | Correct option directly paraphrases audio; wrong options not mentioned | Two options mentioned; correct confirmed after one explicit rejection | All options mentioned; correct stated in different vocabulary from the option text |
-| `multiple_choice_multi` | Both correct options clearly confirmed; others clearly dismissed | One correct option stated indirectly; other confirmed after a distractor | Both require inference; all five options debated before pair emerges |
-| `matching_features` | Choices closely match spoken words; 1–2 choices unused | Moderate inference needed; some items share similar spoken descriptions | All choices mentioned; 2+ items have near-identical clues before correct one is pinned |
-| `map_labeling` / `diagram_labeling` | Positions stated using cardinal directions (north/south); each stated twice | Mix of relative and cardinal directions; one position self-corrected | Relative directions only ("behind", "facing", "just past"); each position stated once |
-| `flow_chart_completion` | Steps clearly signposted ("first", "next", "finally"); answers verbatim | One step uses different vocabulary from the chart label | Two steps require inference; signposting is implicit ("at this point", "once complete") |
+| `note_completion` / `form_completion` | Everyday vocab; answer twice; label = speech; obvious self-correction | Mild paraphrase; one soft distractor; answer once clearly | Dense lexis; word-limit trap; hold two facts |
+| `table_completion` | Headers ≈ speech; wrong values dismissed; answers twice | Moderate inference; similar rejected options | Multiple plausible slots; different register |
+| `sentence_completion` | Gap = exact word heard (or very close) | One small inference | Nominalisation / reformulation |
+| `summary_completion` | Order follows talk; clear content words | Light paraphrase | Dense lecture paraphrase |
+| `multiple_choice` | Correct near-verbatim; wrong options absent or killed fast | Two options mentioned; one rejection | All options; paraphrase-only key |
+| `multiple_choice_multi` | Both correct confirmed; distractors dismissed briefly | One indirect correct | All five debated |
+| `matching_features` | Keyword ≈ choice text; 1–2 choices unused | Moderate inference | Near-identical clues for 2+ items |
+| `matching_information` | Distinctive detail per item | Some overlap | Highly similar clues |
+| `map_labeling` / `diagram_labeling` | Cardinals; each place **twice**; clear start | Mix relative + cardinal | Relative only; once each |
+| `flow_chart_completion` | First/then/finally; verbatim answer | One soft synonym step | Implicit signposting |
+| `short_answer` | Clear question word; short answer repeated | Mild paraphrase | Dense paraphrase + limit trap |
 
-### Difficulty vs section baseline
+### Section baseline (easier than full exam)
 
-| Section | Baseline | Allowed range |
+| Section | Default | Without explicit user ask |
 |---|---|---|
-| 1 | easy | easy → medium (no hard S1 — always accessible) |
-| 2 | easy–medium | easy → medium (avoid hard) |
-| 3 | medium | medium → hard |
-| 4 | medium-hard | medium → hard |
+| 1 | easy | easy only |
+| 2 | easy | easy (medium only if requested) |
+| 3 | easy | easy → easy-medium |
+| 4 | easy / easy-medium | medium only if requested; hard only if asked |
+
+### Inventory note
+
+You may still grow easy → medium coverage over time, but **new gen-drill runs
+default to easy**. Do not pick hard to “balance the set.”
+
+---
+
+
+## IELTS audio structure — follow this exactly
+
+Despite the Get9 branding opener, every drill must follow the structural conventions of a real Cambridge IELTS recording. The narrator's tone is always **formal, measured, and unhurried** — no warmth, no hedging, no conversational filler.
+
+### Turn sequence
+
+**Opening (narrator):**
+```
+"Get9 [type label] practice. You will hear [brief scene description]. [One sentence of setup if needed.] First, you have some time to look at questions one to [N]."
+```
+Add `"gapAfterMs": 4000` — this is the preparation pause where the student reads the questions. Real IELTS gives 30–45 seconds; we compress to 4 s for a drill.
+
+**Between groups (narrator, multi-group drills only):**
+When group 1 ends and group 2 begins, insert a narrator turn:
+```
+"Now look at questions [X] to [Y]."
+```
+Add `"gapAfterMs": 2500` — a shorter prep pause (student is mid-listen; questions are fewer).
+
+**Closing (narrator, end of all turns):**
+```
+"That is the end of this practice drill."
+```
+Add `"gapAfterMs": 800`.
+
+### Example full S1 narrator sequence
+```json
+{ "speaker": "Narrator", "text": "Get9 note completion and table completion practice. You will hear a phone call between a man and a coordinator at the Wayside Camera Club. First, you have some time to look at questions one to five.", "gapAfterMs": 4000 },
+... (group 1 dialogue) ...
+{ "speaker": "Narrator", "text": "Now look at questions six to ten.", "gapAfterMs": 2500 },
+... (group 2 dialogue) ...
+{ "speaker": "Narrator", "text": "That is the end of this practice drill.", "gapAfterMs": 800 }
+```
+
+### Narrator tone rules
+- No contractions, no hedging ("um", "so", "okay") — the narrator never sounds casual.
+- Always use full ordinals: "questions one to five", "question six", not "Q1–5".
+- Sentence structure mirrors Cambridge: "You will hear…", "First, you have some time to look at…", "Now look at…", "That is the end of…"
+- The narrator's voice is `bm_george`. Do not add any `styles` entry for Narrator.
+
+---
+
+## Narrator intro — branding rule
+
+**Never say "Section one / two / three / four" in the narrator's opening turn.**
+
+The narrator must open with **"Get9 [type label] practice."** where `[type label]` is the human-readable name of the question type(s) in the drill:
+
+| JSON type | Spoken label |
+|---|---|
+| `note_completion` / `form_completion` | note completion |
+| `table_completion` | table completion |
+| `sentence_completion` | sentence completion |
+| `multiple_choice` | multiple choice |
+| `multiple_choice_multi` | multiple choice |
+| `matching_features` | matching features |
+| `map_labeling` | map labelling |
+| `flow_chart_completion` | flow chart completion |
+
+For **single-group drills**: use that group's type label.
+For **multi-group drills**: name both types — "Get9 note completion and table completion practice."
+
+After the branding line, continue with the usual description ("You will hear…") and look-at instruction.
+
+**Examples:**
+```
+"Get9 note completion practice. You will hear a phone call about joining a camera club. First, you have some time to look at questions one to five."
+
+"Get9 note completion and table completion practice. You will hear a conversation between a man and a coordinator at the Wayside Camera Club. First, you have some time to look at questions one to five."
+
+"Get9 multiple choice practice. You will hear two students discussing their research project. First, you have some time to look at questions one to six."
+
+"Get9 matching features practice. You will hear part of a talk about a community orchard. First, you have some time to look at questions one to six."
+```
+
+**Wrong:**
+```
+"Section one. You will hear a conversation…"   ← never do this
+"Get9 question type practice. …"               ← too generic, never do this
+```
+
+The word "Section" must not appear in any Narrator turn.
 
 ---
 
@@ -646,6 +839,11 @@ Every question type must have drills spanning **easy → medium → hard**, just
 13. 3–5 traps (scaled to question count); ~750–1000 words; ~40–55 turns; 4–6 min audio.
 14. `voices`: all Kokoro British; Narrator = `bm_george`; no two speakers share a voice.
 15. Only the Narrator intro has `gapAfterMs: 900`.
+16. Letter spelling is optional (uncommon names only): comma-space letters, **once**, no “last three again” re-spell; default = spoken name + spoken echo.
+17. Digit-by-digit number turns: comma-space digits, `gapAfterMs: 500`, and read-back confirmation is encouraged.
+18. Opening narrator turn has `gapAfterMs: 4000` (prep pause).
+19. Multi-group drills have a "Now look at questions X to Y." narrator turn with `gapAfterMs: 2500` between groups.
+20. Final narrator turn is "That is the end of this practice drill." with `gapAfterMs: 800`.
 
 ---
 
@@ -654,9 +852,13 @@ Every question type must have drills spanning **easy → medium → hard**, just
 ```bash
 node scripts/tts/validate.mjs <id>
 .venv-tts/bin/python scripts/tts/synth-free.py --script=<id> --provider=kokoro --wire
-node scripts/tts/upload-r2.mjs <id>-kokoro
+# Product drill.id = <id>, source = listening/<id>, audio /drills/audio/<id>.mp3
+# Never put tts or kokoro in drill id / source / title / app URL
+node scripts/tts/upload-r2.mjs <id>
+
 ```
 
-Upload patches `episodes.json` with the R2 URL and **deletes local audio**
-(`public/tts-free/<id>.mp3` and `/tmp/tts-free/<id>*`). Pass `--keep-local` to retain them.
+Upload patches `episodes.json` with the R2 URL (`audio/<id>.mp3` — no tts/kokoro
+in the key) and **deletes local audio** (`public/drills/audio/<id>.mp3` and
+`/tmp/tts-free/*`). Pass `--keep-local` to retain them.
 

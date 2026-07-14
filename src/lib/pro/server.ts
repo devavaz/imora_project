@@ -68,11 +68,19 @@ export const getUserIsPro = cache(async (uid: string): Promise<boolean> => {
 /**
  * Whether the current session may load a Cambridge pack (exam page / audio).
  * Free packs always pass; Pro always passes; otherwise false.
+ *
+ * Development: always allow — so re-seeded / new books (e.g. Gold imports)
+ * open on localhost without a Pro account. Production freemium is unchanged.
  */
 export async function canAccessTestPack(
   bookId: string,
   testNumber: number,
 ): Promise<{ allowed: boolean; isPro: boolean; isFree: boolean }> {
+  if (process.env.NODE_ENV === "development") {
+    const isFree = await isTestPackFree(bookId, testNumber);
+    return { allowed: true, isPro: true, isFree };
+  }
+
   const isFree = await isTestPackFree(bookId, testNumber);
   if (isFree) return { allowed: true, isPro: false, isFree: true };
 

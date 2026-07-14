@@ -33,7 +33,8 @@ export interface ChallengeMatch {
   /**
    * When set, the session's `source` must start with this. Disambiguates
    * Daily-reading vs listening drills, which both record `module: "drill"` —
-   * daily reading sources start with "ai-gen" / "daily:", listening with "tts/".
+   * daily reading sources start with "ai-gen" / "daily:"; listening with
+   * "listening/" (new) or legacy "tts/".
    */
   sourcePrefix?: string;
   /** Alternate accepted prefixes (any match wins). */
@@ -120,7 +121,12 @@ function listeningItem(type: QuestionType, personalized = false): DailyChallenge
     color: "text-violet-500",
     bg: "bg-violet-500/10",
     xp: 30,
-    match: { module: "drill", activityType: type, sourcePrefix: "tts/" },
+    // New drills: source "listening/<id>". Legacy gen-drill rows: "tts/…-kokoro".
+    match: {
+      module: "drill",
+      activityType: type,
+      sourcePrefixes: ["listening/", "tts/"],
+    },
     personalized,
   };
 }

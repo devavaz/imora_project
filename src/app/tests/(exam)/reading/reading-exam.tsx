@@ -19,12 +19,15 @@ import {
   Pause,
   Play,
   Settings,
+  StickyNote,
+  Trash2,
   X,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
+import { useTestsHubHref } from "@/lib/tests-hub";
 import { markTestDone } from "@/lib/completed-tests";
 import type {
   CambridgeTest,
@@ -36,6 +39,7 @@ import {
   isAnswerCorrect,
   type AnswerValue,
 } from "./reading-questions";
+import { slotId } from "@/data/cambridge/asset-slots";
 
 interface ReadingExamProps {
   test: CambridgeTest;
@@ -57,6 +61,7 @@ function formatTime(seconds: number): string {
 }
 
 export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
+  const testsHubHref = useTestsHubHref();
   const restrictedPassage: ReadingPassage | null = useMemo(() => {
     if (!restrictToPart) return null;
     return test.reading[restrictToPart - 1] ?? null;
@@ -119,6 +124,13 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
   const [selectedText, setSelectedText] = useState("");
   const [selectedParagraphId, setSelectedParagraphId] = useState("");
   const [selectionCoordinates, setSelectionCoordinates] = useState<{ x: number; y: number } | null>(null);
+  const [noteMode, setNoteMode] = useState(false);
+  const [noteInput, setNoteInput] = useState("");
+  const [clickedHighlight, setClickedHighlight] = useState<{
+    highlight: Highlight;
+    x: number;
+    y: number;
+  } | null>(null);
 
   const passageRef = useRef<HTMLDivElement>(null);
   const questionsRef = useRef<HTMLDivElement>(null);
@@ -177,6 +189,7 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
       setSelectionCoordinates(null);
       setSelectedText("");
       setSelectedParagraphId("");
+      setClickedHighlight(null);
       return;
     }
 
@@ -190,6 +203,9 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
         const containerRect = container.getBoundingClientRect();
         setSelectedText(text);
         setSelectedParagraphId(paragraphId);
+        setNoteMode(false);
+        setNoteInput("");
+        setClickedHighlight(null);
         setSelectionCoordinates({
           x: Math.max(10, rect.left - containerRect.left + (rect.width / 2) - 80),
           y: rect.top - containerRect.top + container.scrollTop - 48,
@@ -207,12 +223,14 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
       text: selectedText,
       color,
       paragraphId: selectedParagraphId,
-      note: noteText,
+      note: noteText || undefined,
     };
     setHighlights((prev) => [...prev, newHl]);
     setSelectionCoordinates(null);
     setSelectedText("");
-    toast.success(noteText ? "Note attached." : "Text highlighted.");
+    setNoteMode(false);
+    setNoteInput("");
+    toast.success(noteText ? "Note saved." : "Highlighted.");
   };
 
   const clearHighlight = (id: string) => {
@@ -264,12 +282,22 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
           className={cls}
           onClick={(e) => {
             e.stopPropagation();
-            if (confirm("Remove this highlight?")) clearHighlight(seg.highlight.id);
+            const spanRect = e.currentTarget.getBoundingClientRect();
+            const container = passageRef.current;
+            if (container) {
+              const containerRect = container.getBoundingClientRect();
+              setSelectionCoordinates(null);
+              setClickedHighlight({
+                highlight: seg.highlight,
+                x: Math.max(10, spanRect.left - containerRect.left + spanRect.width / 2 - 100),
+                y: spanRect.top - containerRect.top + container.scrollTop - 8,
+              });
+            }
           }}
         >
           {text.slice(seg.start, seg.end)}
           {seg.highlight.note && (
-            <span className="ml-1 inline-flex items-center"><FileText className="w-3 h-3 text-slate-700" /></span>
+            <span className="ml-0.5 inline-flex items-center"><StickyNote className="w-3 h-3 text-slate-600" /></span>
           )}
         </span>,
       );
@@ -437,7 +465,7 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
       <header className="border-b border-slate-200 bg-white/95 backdrop-blur px-4 py-2 flex items-center justify-between shrink-0 z-30">
         <div className="flex items-center gap-3">
           <Link
-            href="/tests"
+            href={testsHubHref}
             className="text-slate-600 hover:text-slate-900 text-xs font-medium flex items-center gap-1 transition-colors"
           >
             <ChevronLeft className="h-3.5 w-3.5" /> Exit
@@ -556,34 +584,80 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
           {/* Selection menu */}
           {selectionCoordinates && (
             <div
-              className="absolute bg-white border border-slate-200 shadow-lg rounded-lg px-2.5 py-1.5 flex items-center gap-2 z-40"
+              className="absolute bg-white border border-slate-200 shadow-lg rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 z-40"
               style={{ top: `${selectionCoordinates.y}px`, left: `${selectionCoordinates.x}px` }}
+              onMouseDown={(e) => e.preventDefault()}
             >
-              <button
-                onClick={() => addHighlight("yellow")}
-                className="w-4 h-4 rounded-full bg-amber-400 border border-amber-500 hover:scale-125 transition-transform"
-                title="Yellow highlight"
-              />
-              <button
-                onClick={() => addHighlight("crimson")}
-                className="w-4 h-4 rounded-full bg-rose-400 border border-rose-500 hover:scale-125 transition-transform"
-                title="Red highlight"
-              />
-              <button
-                onClick={() => addHighlight("teal")}
-                className="w-4 h-4 rounded-full bg-emerald-400 border border-emerald-500 hover:scale-125 transition-transform"
-                title="Teal highlight"
-              />
-              <span className="w-px h-4 bg-slate-200" />
-              <button
-                onClick={() => {
-                  const note = prompt("Add a note:");
-                  if (note) addHighlight("yellow", note);
-                }}
-                className="text-[10px] font-semibold text-slate-600 hover:text-slate-900"
-              >
-                Note
-              </button>
+              {noteMode ? (
+                <>
+                  <StickyNote className="w-3 h-3 text-slate-500 shrink-0" />
+                  <input
+                    autoFocus
+                    value={noteInput}
+                    onChange={(e) => setNoteInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") addHighlight("yellow", noteInput || undefined);
+                      if (e.key === "Escape") { setNoteMode(false); setNoteInput(""); }
+                    }}
+                    placeholder="Type a note…"
+                    className="text-[11px] w-40 border border-slate-200 rounded px-1.5 py-0.5 outline-none focus:border-slate-400 bg-white"
+                  />
+                  <span className="w-px h-4 bg-slate-200 shrink-0" />
+                  <button onClick={() => addHighlight("yellow", noteInput || undefined)} className="w-4 h-4 rounded-full bg-amber-400 border border-amber-500 hover:scale-125 transition-transform shrink-0" title="Save as yellow" />
+                  <button onClick={() => addHighlight("crimson", noteInput || undefined)} className="w-4 h-4 rounded-full bg-rose-400 border border-rose-500 hover:scale-125 transition-transform shrink-0" title="Save as red" />
+                  <button onClick={() => addHighlight("teal", noteInput || undefined)} className="w-4 h-4 rounded-full bg-emerald-400 border border-emerald-500 hover:scale-125 transition-transform shrink-0" title="Save as teal" />
+                  <button onClick={() => { setNoteMode(false); setNoteInput(""); }} className="ml-0.5 text-slate-400 hover:text-slate-700 transition-colors" title="Cancel">
+                    <X className="w-3 h-3" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button onClick={() => addHighlight("yellow")} className="w-4 h-4 rounded-full bg-amber-400 border border-amber-500 hover:scale-125 transition-transform" title="Yellow highlight" />
+                  <button onClick={() => addHighlight("crimson")} className="w-4 h-4 rounded-full bg-rose-400 border border-rose-500 hover:scale-125 transition-transform" title="Red highlight" />
+                  <button onClick={() => addHighlight("teal")} className="w-4 h-4 rounded-full bg-emerald-400 border border-emerald-500 hover:scale-125 transition-transform" title="Teal highlight" />
+                  <span className="w-px h-4 bg-slate-200" />
+                  <button
+                    onClick={() => setNoteMode(true)}
+                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600 hover:text-slate-900 transition-colors"
+                  >
+                    <StickyNote className="w-3 h-3" />
+                    Note
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Clicked-highlight popover */}
+          {clickedHighlight && (
+            <div
+              className="absolute bg-white border border-slate-200 shadow-lg rounded-lg z-40 min-w-[160px] max-w-[240px]"
+              style={{ top: `${clickedHighlight.y}px`, left: `${clickedHighlight.x}px` }}
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              {clickedHighlight.highlight.note && (
+                <div className="px-3 pt-2.5 pb-2 border-b border-slate-100">
+                  <p className="text-[11px] text-slate-500 font-medium uppercase tracking-wider mb-1">Note</p>
+                  <p className="text-xs text-slate-800 leading-snug">{clickedHighlight.highlight.note}</p>
+                </div>
+              )}
+              <div className="flex items-center gap-1 px-2 py-1.5">
+                <button
+                  onClick={() => { clearHighlight(clickedHighlight.highlight.id); setClickedHighlight(null); }}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 text-[11px] font-medium text-rose-600 hover:bg-rose-50 rounded-md px-2 py-1 transition-colors"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  Remove
+                </button>
+                <span className="w-px h-4 bg-slate-200 shrink-0" />
+                <button
+                  onClick={() => setClickedHighlight(null)}
+                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-50 rounded-md transition-colors"
+                  title="Close"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
             </div>
           )}
 
@@ -611,7 +685,15 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
                       Passage text is not available for this section.
                     </p>
                   ) : (
-                    passage.paragraphs.map((para, idx) => {
+                    passage.paragraphs.filter((para) => {
+                      const t = para.text?.trim() ?? "";
+                      // Strip OCR artifacts that leak into passage content from the PDF:
+                      // exam-time instructions ("You should spend about…") and short
+                      // page-header debris ("Test4", "READING", etc.).
+                      if (/^(you|yoi)\s+shou[/l]?d?\s+spend\s+about/i.test(t)) return false;
+                      if (t.length <= 8 && /^(test\s*\d+|reading|r\s*e\s*[a-z])/i.test(t)) return false;
+                      return true;
+                    }).map((para, idx) => {
                       const paraId = `p${passage.number}-${idx}`;
                       const isHeading = para.label && para.label.length > 2;
                       return (
@@ -717,6 +799,7 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
                       submitted={submitted}
                       correctAnswers={correctAnswers}
                       paragraphLabels={paraLabels.length > 0 ? paraLabels : undefined}
+                      adminSlotId={slotId(test.bookId, test.testNumber, "diagram", passage.number)}
                     />
                   ))}
                 </div>

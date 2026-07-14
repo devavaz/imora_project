@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getCambridgeTest } from "@/data/cambridge/queries";
 import { canAccessTestPack } from "@/lib/pro/server";
 import { ProExamGate } from "@/components/ProExamGate";
+import ExamLoading from "../../../loading";
 
 import { WritingExamFromQuery } from "./exam-from-query";
 
@@ -38,7 +39,7 @@ export default async function WritingExamPage({ params }: Props) {
   if (!data || !Array.isArray(data.writing) || data.writing.length !== 2) notFound();
 
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ExamLoading />}>
       <WritingExamFromQuery test={data} isFreeContent={access.isFree} />
     </Suspense>
   );

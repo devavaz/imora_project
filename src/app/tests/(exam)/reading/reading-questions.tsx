@@ -2,7 +2,7 @@
 
 import React, { useCallback, useState } from "react";
 import Image from "next/image";
-import { AlertCircle, ArrowDown, Bookmark, CheckCircle2, X } from "lucide-react";
+import { AlertCircle, ArrowDown, Bookmark, CheckCircle2, Minus, Plus } from "lucide-react";
 import type { QuestionGroup, QuestionItem } from "@/data/cambridge/types";
 
 /**
@@ -107,6 +107,7 @@ function contextCoveredNumbers(
 // Scoring logic lives in @/lib/scoring (pure + unit-tested); re-exported here
 // so existing imports from this module keep working.
 import { isAnswerCorrect, type AnswerValue } from "@/lib/scoring";
+import { AdminImageSlot } from "@/components/AdminImageSlot";
 export { scoreGroup, isAnswerCorrect } from "@/lib/scoring";
 export type { AnswerValue } from "@/lib/scoring";
 
@@ -123,6 +124,8 @@ interface QuestionRendererProps {
   correctAnswers: Record<number, AnswerValue>;
   /** Optional: URL to the map image used by `map_labeling` groups (listening). */
   mapImageUrl?: string;
+  /** Admin-only: slot id for the map/diagram image so the admin overlay can replace it. */
+  adminSlotId?: string;
   /** Called when the user opens (qNum) or closes (null) an answer explanation. */
   onExplainRequest?: (qNum: number | null) => void;
   /** Paragraph labels from the current passage (e.g. ["A","B","C","D","E"]) used by matching_information. */
@@ -283,11 +286,14 @@ function QuestionShell({
   explainOpen?: boolean;
   onToggleExplain?: (qNum: number) => void;
 }) {
+  const isCorrect = submitted && !wrong;
   const tintCls = wrong
     ? "bg-rose-50/50"
-    : active
-      ? "bg-slate-50"
-      : "";
+    : isCorrect
+      ? "bg-emerald-50/40"
+      : active
+        ? "bg-slate-50"
+        : "";
 
   return (
     <div
@@ -360,9 +366,9 @@ function TextInput({
   const ok = review ? isAnswerCorrect(value, review.correct) : false;
   const stateCls = review
     ? ok
-      ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
-      : "border-rose-500 bg-rose-50 text-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
-    : "border-slate-400 bg-white text-slate-900 focus:border-slate-700 focus:ring-1 focus:ring-slate-300 dark:bg-slate-900 dark:border-slate-600 dark:text-slate-100";
+      ? "border-emerald-500 bg-emerald-50 text-emerald-900"
+      : "border-rose-500 bg-rose-50 text-rose-900"
+    : "border-slate-400 bg-white text-slate-900 focus:border-slate-700 focus:ring-1 focus:ring-slate-300";
 
   // Letter bank → native select with full option text (best for flow charts).
   if (choices && choices.length > 0) {
@@ -370,7 +376,7 @@ function TextInput({
       (c) => c.label.toLowerCase() === value.trim().toLowerCase(),
     );
     return (
-      <span className="inline-flex max-w-full flex-col items-stretch gap-0.5 align-middle sm:inline-flex sm:flex-row sm:items-baseline sm:gap-1">
+      <span className="inline-flex max-w-full flex-row items-baseline gap-1 align-middle">
         <select
           value={matched ? matched.label : value}
           onChange={(e) => onAnswer(qNum, e.target.value)}
@@ -382,7 +388,10 @@ function TextInput({
           <option value="">{qNum}</option>
           {choices.map((c) => (
             <option key={c.label} value={c.label}>
-              {c.label} — {c.text}
+              {/* Word banks sometimes had label===text → avoid "word — word" */}
+              {!c.text || c.label === c.text
+                ? c.label
+                : `${c.label} — ${c.text}`}
             </option>
           ))}
         </select>
@@ -396,7 +405,7 @@ function TextInput({
   }
 
   return (
-    <span className="inline-flex items-baseline gap-1 align-middle">
+    <span className="inline-flex items-baseline gap-1 align-middle mx-0.5">
       <input
         type="text"
         value={value}
@@ -405,7 +414,7 @@ function TextInput({
         title={placeholder}
         aria-label={`Question ${qNum}${placeholder ? ` — ${placeholder}` : ""}`}
         disabled={disabled}
-        className={`inline-block min-w-[120px] max-w-full border px-3 py-1 text-center align-middle text-sm font-semibold outline-none transition-colors placeholder:font-bold placeholder:text-slate-500 dark:placeholder:text-slate-400 disabled:opacity-100 ${stateCls}`}
+        className={`inline-block min-w-[120px] max-w-full border px-3 py-1 text-center align-middle text-sm font-semibold outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 disabled:opacity-100 ${stateCls}`}
       />
       {review && !ok && (
         <span className="text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
@@ -528,7 +537,7 @@ function renderItemPrompt(
       onAnswer,
       submitted,
       undefined,
-      correctAnswers ? { correctAnswers } : undefined,
+      { correctAnswers },
     );
   }
   const v = answers[qNum];
@@ -993,13 +1002,15 @@ function ContextBlock({
   const lines = ctx.split("\n");
   const lineHasBlank = (l: string) => hasAnswerBlank(l);
 
-  // Note/summary completion types always render line-by-line so the structured
-  // notes form is preserved — prose-collapsing destroys the visual hierarchy.
-  const isNoteType =
-    group.type === "note_completion" || group.type === "summary_completion";
-  const isStructured =
-    isNoteType ||
-    lines.some((l) => /^\s*[•\-–—]/.test(l) || /^\s*\d+[.)]\s/.test(l));
+  // Notes keep a line-by-line form (labels + gaps). Summaries are continuous
+  // prose — OCR soft-wraps used to be treated as hard lines, which made short
+  // fragments ("The", "by some") render as bold section headers mid-sentence.
+  const isNoteType = group.type === "note_completion";
+  const hasListMarkers = lines.some(
+    (l) => /^\s*[•\-–—]/.test(l) || /^\s*\d+[.)]\s/.test(l),
+  );
+  // Line-by-line only for real notes (or list-shaped summaries).
+  const isStructured = isNoteType || hasListMarkers;
 
   if (isStructured) {
     const proseCounter = { value: group.range[0] };
@@ -1036,22 +1047,38 @@ function ContextBlock({
     );
   }
 
-  // Flowing prose: soft-wrapped source lines are joined with a space so the
-  // paragraph renders as continuous text with inline answer boxes.
-  const proseText = lines.join(" ").replace(/ {2,}/g, " ").trim();
+  // Flowing prose (summary_completion + plain table fallbacks): soft-wrapped
+  // source lines are joined with a space. Double newlines stay as paragraphs.
+  const paragraphs = ctx
+    .split(/\n\s*\n/)
+    .map((p) => p.split("\n").join(" ").replace(/ {2,}/g, " ").trim())
+    .filter(Boolean);
+  const proseBlocks =
+    paragraphs.length > 0
+      ? paragraphs
+      : [lines.join(" ").replace(/ {2,}/g, " ").trim()];
+  // One counter across all paragraphs so bare `_____` blanks stay sequential.
+  const proseCounter = { value: group.range[0] };
   return (
     <div className="border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-foreground">
-      <p className="px-5 py-4 leading-[2.6] text-slate-800 dark:text-slate-200">
-        {renderContextWithBlanks(
-          proseText,
-          group.range,
-          answers,
-          onAnswer,
-          submitted,
-          { value: group.range[0] },
-          blankOpts,
-        )}
-      </p>
+      <div className="px-5 py-4 space-y-3">
+        {proseBlocks.map((proseText, i) => (
+          <p
+            key={i}
+            className="leading-[2.6] text-slate-800 dark:text-slate-200"
+          >
+            {renderContextWithBlanks(
+              proseText,
+              group.range,
+              answers,
+              onAnswer,
+              submitted,
+              proseCounter,
+              blankOpts,
+            )}
+          </p>
+        ))}
+      </div>
     </div>
   );
 }
@@ -1067,12 +1094,22 @@ function ChoicesPool({ choices, title }: { choices: { label: string; text: strin
         </div>
       )}
       <ul className="px-4 py-3 space-y-1.5 text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
-        {choices.map((c) => (
-          <li key={c.label} className="flex gap-3">
-            <span className="font-mono font-bold text-slate-700 dark:text-slate-300 shrink-0 w-6">{c.label}</span>
-            <span>{c.text}</span>
-          </li>
-        ))}
+        {choices.map((c) => {
+          const same =
+            !c.text ||
+            String(c.label).trim().toLowerCase() ===
+              String(c.text).trim().toLowerCase();
+          return (
+            <li key={c.label} className="flex gap-3">
+              {!same && (
+                <span className="font-mono font-bold text-slate-700 dark:text-slate-300 shrink-0 w-6">
+                  {c.label}
+                </span>
+              )}
+              <span>{same ? c.label : c.text}</span>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
@@ -1125,14 +1162,24 @@ function StickyChoicesBank({
 
       {/* Full definitions */}
       <ul className="max-h-[40vh] space-y-1.5 overflow-y-auto px-3 py-2.5 text-sm leading-snug lg:max-h-none">
-        {choices.map((c) => (
-          <li key={c.label} className="flex gap-2.5">
-            <span className="mt-0.5 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded border border-slate-300 bg-slate-50 font-mono text-[11px] font-bold text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
-              {c.label}
-            </span>
-            <span className="text-slate-800 dark:text-slate-200">{c.text}</span>
-          </li>
-        ))}
+        {choices.map((c) => {
+          const same =
+            !c.text ||
+            String(c.label).trim().toLowerCase() ===
+              String(c.text).trim().toLowerCase();
+          return (
+            <li key={c.label} className="flex gap-2.5">
+              {!same && (
+                <span className="mt-0.5 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded border border-slate-300 bg-slate-50 font-mono text-[11px] font-bold text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                  {c.label}
+                </span>
+              )}
+              <span className="text-slate-800 dark:text-slate-200">
+                {same ? c.label : c.text}
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
@@ -1158,72 +1205,83 @@ function HeadingsList({ choices }: { choices: { label: string; text: string }[] 
   );
 }
 
-function MapLabelingBlock({ url, label = "Map / Plan", emptyText = "[Map image not available — refer to the audio]" }: { url?: string; label?: string; emptyText?: string }) {
+/** Map/diagram zoom: 75%–140% of base size (step 10%). Caps keep it readable without dominating the shell. */
+const MAP_ZOOM_MIN = 0.75;
+const MAP_ZOOM_MAX = 1.4;
+const MAP_ZOOM_STEP = 0.1;
+const MAP_ZOOM_DEFAULT = 1;
+
+function MapLabelingBlock({ url, label = "Map / Plan", emptyText = "[Map image not available — refer to the audio]", slotId }: { url?: string; label?: string; emptyText?: string; slotId?: string }) {
   const [errored, setErrored] = useState(false);
-  const [zoomed, setZoomed] = useState(false);
+  const [zoom, setZoom] = useState(MAP_ZOOM_DEFAULT);
+  // Only wrap with admin upload when we have a real slot (drills used to pass "").
+  const wrap = (node: React.ReactNode) =>
+    slotId ? <AdminImageSlot slotId={slotId}>{node}</AdminImageSlot> : <>{node}</>;
 
   if (!url || errored) {
-    return (
+    return wrap(
       <div className="rounded-xl border border-dashed border-border bg-secondary/20 px-4 py-6 text-center text-[11px] text-muted-foreground">
         {emptyText}
-      </div>
+      </div>,
     );
   }
 
-  return (
-    <>
-      <figure className="rounded-xl border border-border bg-card overflow-hidden">
-        <figcaption className="flex items-center justify-between px-3 py-2 bg-secondary/30 border-b border-border">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground font-mono">
-            {label}
+  const canZoomOut = zoom > MAP_ZOOM_MIN + 0.001;
+  const canZoomIn = zoom < MAP_ZOOM_MAX - 0.001;
+  const zoomOut = () =>
+    setZoom((z) => Math.max(MAP_ZOOM_MIN, Math.round((z - MAP_ZOOM_STEP) * 100) / 100));
+  const zoomIn = () =>
+    setZoom((z) => Math.min(MAP_ZOOM_MAX, Math.round((z + MAP_ZOOM_STEP) * 100) / 100));
+
+  // Base size * zoom; hard caps so + never fills the whole viewport
+  const maxH = `min(${Math.round(58 * zoom)}vh, ${Math.round(560 * zoom)}px)`;
+
+  return wrap(
+    <figure className="rounded-xl border border-border bg-card/40 overflow-hidden w-full max-w-[560px] mx-auto">
+      <figcaption className="flex items-center justify-between gap-2 px-3 py-2 bg-secondary/30 border-b border-border">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground font-mono">
+          {label}
+        </span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={zoomOut}
+            disabled={!canZoomOut}
+            title="Smaller"
+            aria-label="Make image smaller"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-secondary/60 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <span className="min-w-[2.5rem] text-center text-[10px] font-mono text-muted-foreground tabular-nums">
+            {Math.round(zoom * 100)}%
           </span>
           <button
             type="button"
-            onClick={() => setZoomed(true)}
-            className="text-[10px] font-semibold text-blue-700 hover:underline cursor-pointer"
+            onClick={zoomIn}
+            disabled={!canZoomIn}
+            title="Larger"
+            aria-label="Make image larger"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-secondary/60 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
           >
-            Click to enlarge
+            <Plus className="h-3.5 w-3.5" />
           </button>
-        </figcaption>
+        </div>
+      </figcaption>
+      <div className="overflow-auto bg-transparent p-3 flex items-center justify-center min-h-[280px] max-h-[min(64vh,600px)]">
         <Image
           src={url}
           alt="Map for labelling"
           width={1400}
           height={900}
-          sizes="(max-width: 768px) 100vw, 50vw"
-          onClick={() => setZoomed(true)}
+          sizes="(max-width: 768px) 100vw, 560px"
+          unoptimized={/^https?:\/\//i.test(url)}
           onError={() => setErrored(true)}
-          className="w-full h-auto block cursor-zoom-in bg-white"
+          style={{ maxHeight: maxH, width: "auto", height: "auto", maxWidth: "100%" }}
+          className="object-contain object-center block bg-transparent mx-auto select-none"
         />
-      </figure>
-
-      {zoomed && (
-        <div
-          onClick={() => setZoomed(false)}
-          className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-6 cursor-zoom-out"
-          role="dialog"
-          aria-label="Enlarged map view"
-        >
-          <Image
-            src={url}
-            alt="Map for labelling — enlarged"
-            width={1800}
-            height={1200}
-            sizes="100vw"
-            className="max-w-full max-h-full object-contain rounded-lg shadow-2xl bg-white w-auto h-auto"
-            onClick={(e) => e.stopPropagation()}
-          />
-          <button
-            type="button"
-            onClick={() => setZoomed(false)}
-            className="absolute top-4 right-4 rounded-full p-2 bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
-            aria-label="Close enlarged view"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-    </>
+      </div>
+    </figure>,
   );
 }
 
@@ -1239,6 +1297,7 @@ export function QuestionRenderer({
   submitted,
   correctAnswers,
   mapImageUrl,
+  adminSlotId,
   onExplainRequest,
   paragraphLabels,
 }: QuestionRendererProps) {
@@ -1330,7 +1389,7 @@ export function QuestionRenderer({
                   const isWrong = submitted && !isAnswerCorrect(answers[item.number], correctAnswers[item.number]);
                   const isCorrect = submitted && isAnswerCorrect(answers[item.number], correctAnswers[item.number]);
                   const rowBg = isWrong
-                    ? "bg-rose-50/60"
+                    ? "bg-rose-50/50"
                     : isCorrect
                       ? "bg-emerald-50/40"
                       : activeQuestion === item.number
@@ -1341,6 +1400,10 @@ export function QuestionRenderer({
                       key={item.number}
                       ref={(el) => registerQuestionRef(item.number, el)}
                       onClick={() => setActiveQuestion(item.number)}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        onToggleMark(item.number);
+                      }}
                       className={`border-t border-slate-200 transition-colors ${rowBg}`}
                     >
                       <td className="px-4 py-3 align-middle">
@@ -1421,6 +1484,10 @@ export function QuestionRenderer({
                   key={item.number}
                   ref={(el) => registerQuestionRef(item.number, el)}
                   onClick={() => setActiveQuestion(item.number)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    onToggleMark(item.number);
+                  }}
                   className={`flex flex-col px-2 py-2 -mx-2 rounded-md transition-colors ${
                     isWrong ? "bg-rose-50/50" : isCorrect ? "bg-emerald-50/40" : activeQuestion === item.number ? "bg-slate-50" : ""
                   }`}
@@ -1429,14 +1496,16 @@ export function QuestionRenderer({
                     <span className="shrink-0 inline-flex items-center justify-center w-6 h-6 border border-rose-500 text-slate-900 font-mono text-xs leading-none">
                       {item.number}
                     </span>
-                    <span className="text-sm font-medium text-slate-800 dark:text-slate-200 shrink-0 w-24">
-                      {item.prompt || `Paragraph ${String.fromCharCode(64 + (item.number - group.range[0] + 1))}`}
+                    <span className="text-sm font-medium text-slate-800 shrink-0 w-24">
+                      {item.prompt && !hasAnswerBlank(item.prompt)
+                        ? item.prompt
+                        : `Paragraph ${String.fromCharCode(64 + (item.number - group.range[0] + 1))}`}
                     </span>
                     <select
                       value={val}
                       disabled={submitted}
                       onChange={(e) => onAnswer(item.number, e.target.value)}
-                      className="flex-1 bg-white dark:bg-slate-900 border border-slate-400 dark:border-slate-600 text-sm px-2 py-1.5 focus:border-slate-700 outline-none text-slate-800 dark:text-slate-200"
+                      className="flex-1 bg-white border border-slate-400 text-sm px-2 py-1.5 focus:border-slate-700 outline-none text-slate-800"
                     >
                       <option value="">— Select —</option>
                       {choices.map((c) => (
@@ -1491,6 +1560,26 @@ export function QuestionRenderer({
           <div className="space-y-2.5">
             {group.items.map((item) => {
               const val = getAnswerString(answers, item.number);
+              // Graceful fallback: if the item prompt is just a blank marker and
+              // the group has explicit word-bank choices, render as word-bank
+              // completion (handles mis-typed question groups in source data).
+              if (hasAnswerBlank(item.prompt) && group.choices && group.choices.length > 0) {
+                return (
+                  <QuestionShell {...shellProps(item.number)} key={item.number}>
+                    <div className="py-0.5">
+                      {renderContextWithBlanks(
+                        item.prompt,
+                        [item.number, item.number],
+                        answers,
+                        onAnswer,
+                        submitted,
+                        undefined,
+                        { correctAnswers, choices: group.choices },
+                      )}
+                    </div>
+                  </QuestionShell>
+                );
+              }
               return (
                 <QuestionShell {...shellProps(item.number)} key={item.number}>
                   <>
@@ -1501,7 +1590,7 @@ export function QuestionRenderer({
                       value={val}
                       disabled={submitted}
                       onChange={(e) => onAnswer(item.number, e.target.value)}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-400 dark:border-slate-600 text-sm px-2 py-1.5 focus:border-slate-700 outline-none"
+                      className="w-full bg-white border border-slate-400 text-sm px-2 py-1.5 text-slate-800 focus:border-slate-700 outline-none"
                     >
                       <option value="">— Select paragraph —</option>
                       {paraLabels.map((label) => (
@@ -1553,7 +1642,7 @@ export function QuestionRenderer({
                   const isWrong = submitted && !isAnswerCorrect(answers[item.number], correctAnswers[item.number]);
                   const isCorrect = submitted && isAnswerCorrect(answers[item.number], correctAnswers[item.number]);
                   const rowBg = isWrong
-                    ? "bg-rose-50/60"
+                    ? "bg-rose-50/50"
                     : isCorrect
                       ? "bg-emerald-50/40"
                       : activeQuestion === item.number
@@ -1564,6 +1653,10 @@ export function QuestionRenderer({
                       key={item.number}
                       ref={(el) => registerQuestionRef(item.number, el)}
                       onClick={() => setActiveQuestion(item.number)}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        onToggleMark(item.number);
+                      }}
                       className={`border-t border-slate-200 transition-colors ${rowBg}`}
                     >
                       <td className="px-4 py-3 align-middle">
@@ -1650,7 +1743,7 @@ export function QuestionRenderer({
                       value={val}
                       disabled={submitted}
                       onChange={(e) => onAnswer(item.number, e.target.value)}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-400 dark:border-slate-600 text-sm px-2 py-1.5 focus:border-slate-700 outline-none"
+                      className="w-full bg-white border border-slate-400 text-sm px-2 py-1.5 text-slate-800 focus:border-slate-700 outline-none"
                     >
                       <option value="">— Select —</option>
                       {choices.map((c) => (
@@ -1679,6 +1772,28 @@ export function QuestionRenderer({
               // the shared group.choices pool (Daily-drill shape) so the question
               // never renders empty. Mirrors the multiple_choice_multi case.
               const opts = (item.options?.length ? item.options : group.choices) ?? [];
+
+              // When the prompt is essentially just a blank marker (e.g. "30_____"),
+              // the item is a word-bank completion — render inline with a letter
+              // dropdown instead of showing the blank text as a question stem.
+              if (hasAnswerBlank(item.prompt) && opts.length > 0) {
+                return (
+                  <QuestionShell {...shellProps(item.number)} key={item.number}>
+                    <div className="py-0.5">
+                      {renderContextWithBlanks(
+                        item.prompt,
+                        [item.number, item.number],
+                        answers,
+                        onAnswer,
+                        submitted,
+                        undefined,
+                        { correctAnswers, choices: opts },
+                      )}
+                    </div>
+                  </QuestionShell>
+                );
+              }
+
               return (
                 <QuestionShell {...shellProps(item.number)} key={item.number}>
                   <>
@@ -1730,14 +1845,12 @@ export function QuestionRenderer({
     }
 
     case "multiple_choice_multi": {
-      // Multi-select grouped under the range; same option-list is repeated per item per the schema,
-      // but we render a single picker with the answer applied to ALL items in the range.
+      // Multi-select: one option pool, answers mirrored across every q in the range.
       const first: QuestionItem | undefined = group.items[0];
-      // Options live on items[0].options (Cambridge shape) OR on group.choices
-      // (the Daily-drill shape — shared pool, empty item prompts).
+      // Options live on items[0].options (Cambridge shape) OR on group.choices (Daily-drill shape).
       const opts = (first?.options?.length ? first.options : group.choices) ?? [];
       const expectedCount = group.range[1] - group.range[0] + 1;
-      // Use the FIRST question number to hold the canonical array; mirror across the range.
+      // Canonical question number holds the answer array; mirrored to every q in range.
       const canonical = group.range[0];
       const selected = getAnswerArray(answers, canonical);
 
@@ -1747,12 +1860,10 @@ export function QuestionRenderer({
         if (selected.includes(label)) {
           next = selected.filter((l) => l !== label);
         } else if (selected.length >= expectedCount) {
-          // replace the oldest selection
           next = [...selected.slice(1), label];
         } else {
           next = [...selected, label];
         }
-        // mirror to every q in the range so answered-state reflects correctly
         for (let n = group.range[0]; n <= group.range[1]; n += 1) {
           onAnswer(n, next);
         }
@@ -1768,6 +1879,10 @@ export function QuestionRenderer({
               }
             }}
             onClick={() => setActiveQuestion(group.range[0])}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              onToggleMark(group.range[0]);
+            }}
             className={`flex gap-3 px-2 py-2 -mx-2 rounded-md transition-colors ${
               activeQuestion >= group.range[0] && activeQuestion <= group.range[1]
                 ? "bg-slate-50"
@@ -1778,57 +1893,83 @@ export function QuestionRenderer({
               {group.range[0]}&ndash;{group.range[1]}
             </span>
             <div className="flex-1 min-w-0">
-              <div className="flex items-baseline justify-between gap-2 mb-1">
-                {first?.prompt ? (
-                  <p className="text-sm text-slate-900 leading-snug">{first.prompt}</p>
-                ) : <span />}
-                <span className="text-[10px] font-mono text-slate-500 shrink-0">
-                  {selected.length}/{expectedCount}
-                </span>
-              </div>
-              <p className="text-sm text-slate-600 dark:text-slate-400 mb-2">Select <strong className="font-semibold text-slate-900 dark:text-slate-100">{expectedCount}</strong> answers. ({selected.length}/{expectedCount} chosen)</p>
-              <div className="space-y-1">
-                {opts.map((opt) => {
-                  const checked = selected.includes(opt.label);
-                  return (
-                    <label
-                      key={opt.label}
-                      className="flex items-start gap-2 text-sm text-slate-800 cursor-pointer select-none py-0.5"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggle(opt.label)}
-                        disabled={submitted}
-                        className="mt-1 w-3.5 h-3.5 accent-slate-700"
-                      />
-                      <span className="font-semibold text-slate-700 shrink-0">{opt.label}</span>
-                      <span className={`leading-snug ${checked ? "text-slate-900" : ""}`}>
-                        {opt.text}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-              {submitted && (
-                <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
-                  {Array.from({ length: expectedCount }, (_, i) => group.range[0] + i).map((qNum) => {
-                    const ok = isAnswerCorrect(answers[qNum], correctAnswers[qNum]);
-                    return (
-                      <span
-                        key={qNum}
-                        className={
-                          ok
-                            ? "text-slate-700"
-                            : "text-rose-600"
-                        }
-                      >
-                        Q{qNum}: {ok ? "OK" : Array.isArray(correctAnswers[qNum]) ? (correctAnswers[qNum] as string[]).join("/") : (correctAnswers[qNum] ?? "—")}
-                      </span>
-                    );
-                  })}
+              <div className="flex items-start gap-2">
+                <div className="flex-1 min-w-0">
+                  {first?.prompt && (
+                    <p className="text-sm text-slate-900 leading-snug mb-1">{first.prompt}</p>
+                  )}
+                  <p className="text-sm text-slate-600 dark:text-slate-400 mb-2">
+                    Select{" "}
+                    <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                      {expectedCount}
+                    </strong>{" "}
+                    answers.{" "}
+                    <span className="text-[11px] font-mono">
+                      ({selected.length}/{expectedCount})
+                    </span>
+                  </p>
+                  <div className="space-y-1">
+                    {opts.map((opt) => {
+                      const checked = selected.includes(opt.label);
+                      return (
+                        <label
+                          key={opt.label}
+                          className="flex items-start gap-2 text-sm text-slate-800 cursor-pointer select-none py-0.5"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggle(opt.label)}
+                            disabled={submitted}
+                            className="mt-1 w-3.5 h-3.5 accent-slate-700"
+                          />
+                          <span className="font-semibold text-slate-700 shrink-0">{opt.label}</span>
+                          <span className={`leading-snug ${checked ? "text-slate-900" : ""}`}>
+                            {opt.text}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  {submitted && (
+                    <div className="mt-2 space-y-1">
+                      {Array.from({ length: expectedCount }, (_, i) => group.range[0] + i).map(
+                        (qNum) => (
+                          <ExplainPanel
+                            key={qNum}
+                            qNum={qNum}
+                            submitted={submitted}
+                            correctAnswers={correctAnswers}
+                            userAnswer={answers[qNum]}
+                            open={openExplain === qNum}
+                          />
+                        ),
+                      )}
+                    </div>
+                  )}
                 </div>
-              )}
+                <div className="flex flex-col items-center gap-1.5 shrink-0 mt-0.5">
+                  {submitted &&
+                    Array.from({ length: expectedCount }, (_, i) => group.range[0] + i).map(
+                      (qNum) => (
+                        <ReviewIcon
+                          key={qNum}
+                          qNum={qNum}
+                          submitted={submitted}
+                          correctAnswers={correctAnswers}
+                          userAnswer={answers[qNum]}
+                          explainOpen={openExplain === qNum}
+                          onToggleExplain={handleToggleExplain}
+                        />
+                      ),
+                    )}
+                  <FlagButton
+                    qNum={group.range[0]}
+                    marked={!!markedQuestions[group.range[0]]}
+                    onToggleMark={onToggleMark}
+                  />
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1953,14 +2094,10 @@ export function QuestionRenderer({
       );
     }
 
-    case "sentence_completion":
-    case "diagram_labeling": {
+    case "sentence_completion": {
       return (
         <div className="space-y-4">
           {Heading}
-          {group.imageUrl && (
-            <MapLabelingBlock url={group.imageUrl} label="Diagram" emptyText="[Diagram image not available]" />
-          )}
           <div className="space-y-2.5">
             {group.items.map((item) => (
               <QuestionShell {...shellProps(item.number)} key={item.number}>
@@ -1969,6 +2106,43 @@ export function QuestionRenderer({
                 </p>
               </QuestionShell>
             ))}
+          </div>
+        </div>
+      );
+    }
+
+    case "diagram_labeling": {
+      // Centered map + questions panel (not full-bleed left/right with empty middle).
+      const diagramUrl = group.imageUrl || mapImageUrl;
+      const questions = (
+        <div className="space-y-2.5 min-w-0 w-full max-w-sm">
+          {group.items.map((item) => (
+            <QuestionShell {...shellProps(item.number)} key={item.number}>
+              <p className="text-sm text-foreground leading-relaxed">
+                {renderItemPrompt(item.prompt, item.number, answers, onAnswer, submitted, correctAnswers)}
+              </p>
+            </QuestionShell>
+          ))}
+        </div>
+      );
+      return (
+        <div className="space-y-5 max-w-5xl mx-auto w-full">
+          <div className="text-center sm:text-left">{Heading}</div>
+          {/* items-stretch: map column grows with questions so sticky can travel to last Q */}
+          <div className="flex flex-col md:flex-row gap-6 md:gap-8 md:items-stretch md:justify-center">
+            <div className="w-full md:w-[min(100%,560px)] shrink-0 flex justify-center md:self-stretch">
+              <div className="w-full md:sticky md:top-2 md:self-start z-[1]">
+                <MapLabelingBlock
+                  url={diagramUrl}
+                  label="Diagram"
+                  emptyText="[Diagram image not available — hover to upload]"
+                  slotId={adminSlotId}
+                />
+              </div>
+            </div>
+            <div className="w-full md:w-[min(100%,360px)] shrink-0 flex justify-center md:justify-start">
+              {questions}
+            </div>
           </div>
         </div>
       );
@@ -1992,55 +2166,76 @@ export function QuestionRenderer({
     }
 
     case "map_labeling": {
-      // Listening-only. Render a placeholder map area + a reference list of
-      // choices (if provided) + one input per item.
+      // Listening-only. Map has letter labels A–F; questions are place names.
+      // Do NOT show "A beehives / B pond" word bank — that lets students answer
+      // without listening (question text = choice text). Dropdown is letters only.
       const choices = group.choices ?? [];
-      return (
-        <div className="space-y-4">
-          {Heading}
-          <MapLabelingBlock url={mapImageUrl} />
-          {choices.length > 0 && (
-            <ChoicesPool choices={choices} title="Labels" />
-          )}
+      const letterOptions =
+        choices.length > 0
+          ? choices.map((c) => c.label)
+          : Array.from(
+              new Set(
+                group.items
+                  .map((it) => String(correctAnswers[it.number] ?? "").trim().toUpperCase())
+                  .filter((L) => /^[A-I]$/.test(L)),
+              ),
+            ).sort();
+      // Prefer A–F from choices; if no choices and no review key yet, fall back A–I
+      const letters =
+        letterOptions.length > 0
+          ? letterOptions
+          : ["A", "B", "C", "D", "E", "F", "G", "H", "I"];
+      const questionsCol = (
+        <div className="min-w-0 space-y-3 w-full max-w-sm">
+          <p className="text-[11px] text-muted-foreground leading-snug">
+            Use the map. Letters A–{letters[letters.length - 1] ?? "F"} mark places on the plan —
+            listen and match each place to a letter.
+          </p>
           <div className="space-y-2.5">
             {group.items.map((item) => {
               const val = getAnswerString(answers, item.number);
-              const hasChoices = choices.length > 0;
               return (
                 <QuestionShell {...shellProps(item.number)} key={item.number}>
                   <>
                     <p className="text-sm text-foreground leading-relaxed mb-2">
                       {item.prompt}
                     </p>
-                    {hasChoices ? (
-                      <select
-                        value={val}
-                        disabled={submitted}
-                        onChange={(e) => onAnswer(item.number, e.target.value)}
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-400 dark:border-slate-600 text-sm px-2 py-1.5 focus:border-slate-700 outline-none"
-                      >
-                        <option value="">— Select label —</option>
-                        {choices.map((c) => (
-                          <option key={c.label} value={c.label}>
-                            {c.label}. {c.text}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        type="text"
-                        value={val}
-                        disabled={submitted}
-                        onChange={(e) => onAnswer(item.number, e.target.value.toUpperCase().slice(0, 3))}
-                        maxLength={3}
-                        placeholder="A–H"
-                        className="w-20 text-center font-mono font-bold uppercase bg-white dark:bg-slate-900 border border-slate-400 dark:border-slate-600 px-2 py-1.5 focus:border-slate-700 outline-none"
-                      />
-                    )}
+                    <select
+                      value={val}
+                      disabled={submitted}
+                      onChange={(e) => onAnswer(item.number, e.target.value)}
+                      className="w-full max-w-[12rem] bg-white border border-slate-400 text-sm px-2 py-1.5 text-slate-800 focus:border-slate-700 outline-none"
+                    >
+                      <option value="">— Letter —</option>
+                      {letters.map((L) => (
+                        <option key={L} value={L}>
+                          {L}
+                        </option>
+                      ))}
+                    </select>
                   </>
                 </QuestionShell>
               );
             })}
+          </div>
+        </div>
+      );
+      return (
+        <div className="space-y-5 max-w-5xl mx-auto w-full">
+          <div className="text-center sm:text-left">{Heading}</div>
+          {/*
+            Map column stretches to the questions column height so sticky has room
+            to keep the map visible while scrolling to the last question.
+          */}
+          <div className="flex flex-col md:flex-row gap-6 md:gap-8 md:items-stretch md:justify-center">
+            <div className="w-full md:w-[min(100%,560px)] shrink-0 flex justify-center md:self-stretch">
+              <div className="w-full md:sticky md:top-2 md:self-start z-[1]">
+                <MapLabelingBlock url={mapImageUrl} slotId={adminSlotId} />
+              </div>
+            </div>
+            <div className="w-full md:w-[min(100%,360px)] shrink-0 flex justify-center md:justify-start">
+              {questionsCol}
+            </div>
           </div>
         </div>
       );

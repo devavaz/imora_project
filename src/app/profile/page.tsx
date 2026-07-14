@@ -21,7 +21,9 @@ import {
   CaretRight,
   SignOut,
   Lightning,
+  PaperPlaneTilt,
 } from "@phosphor-icons/react";
+import { TELEGRAM_SUPPORT_HANDLE, TELEGRAM_SUPPORT_URL } from "@/lib/telegram";
 
 interface Profile {
   displayName?: string;
@@ -29,14 +31,20 @@ interface Profile {
   targetBand?: number;
   dailyMinGoal?: number;
   satTestDate?: string;
-  emailNewsletter?: boolean;
   joined_date?: string;
 }
 
 const CARD =
-  "rounded-2xl bg-white ring-1 ring-black/[0.03] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.03)] max-md:rounded-xl";
+  "rounded-2xl bg-white ring-1 ring-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_6px_20px_-12px_rgba(12,23,17,0.12)] max-md:rounded-xl";
 
 const BAND_OPTIONS = ["5.0", "5.5", "6.0", "6.5", "7.0", "7.5", "8.0", "8.5", "9.0"];
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -60,18 +68,11 @@ export default function ProfilePage() {
   const loading = authLoading || sessionSyncing || isLoading || (!!user && isFetching);
 
   // ── Local preferences (persisted to localStorage) ──
-  const [lang, setLang] = useState<"EN" | "RU">("EN");
-  const [push, setPush] = useState(true);
   const [sound, setSound] = useState(true);
   const [tone, setTone] = useState(CLICK_TONES[0].id);
 
   useEffect(() => {
-    // One-shot sync of persisted prefs from localStorage on mount.
-    const l = (localStorage.getItem("get9-lang") || localStorage.getItem("imora-lang")) as "EN" | "RU" | null;
-    const p = localStorage.getItem("get9-push") || localStorage.getItem("imora-push");
     /* eslint-disable react-hooks/set-state-in-effect */
-    if (l) setLang(l);
-    if (p != null) setPush(p === "1");
     setSound(isSoundEnabled());
     setTone(getClickTone());
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -95,6 +96,7 @@ export default function ProfilePage() {
         return o ? { ...o, profile: { ...o.profile, ...variables } } : o;
       });
       queryClient.invalidateQueries({ queryKey: ["home"] });
+      toast.success("Saved");
     },
     onError: () => toast.error("Couldn't save — try again."),
   });
@@ -120,21 +122,35 @@ export default function ProfilePage() {
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
 
-      <main className="mx-auto max-w-[1080px] px-8 pt-8 pb-24 max-md:px-4 max-md:pt-5 max-md:pb-28">
-        {/* Page header */}
-        <div className="mb-7 max-md:mb-5">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-primary">Account</p>
-          <h1 className="mt-1 text-3xl font-black tracking-tight text-foreground max-md:text-2xl">My profile</h1>
-          <p className="mt-1 text-sm text-muted">Manage your profile &amp; account settings</p>
+      <main className="mx-auto max-w-[1080px] px-8 pt-7 pb-24 max-md:px-4 max-md:pt-5 max-md:pb-28">
+        {/* Compact identity header */}
+        <div className="mb-6 flex items-center gap-4 max-md:mb-5">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-[#1a9f54] text-sm font-black text-white shadow-[0_6px_16px_-6px_rgba(13,140,78,0.55)] max-md:h-11 max-md:w-11 max-md:rounded-xl">
+            {loading ? "…" : initials(displayName)}
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="truncate text-2xl font-black tracking-tight text-foreground max-md:text-xl">
+                {loading ? "My profile" : displayName}
+              </h1>
+              {!loading && isPro && (
+                <span className="inline-flex items-center rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white select-none shadow-[0_2px_8px_rgba(245,158,11,0.25)]">
+                  PRO
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 truncate text-sm text-muted">
+              {loading ? "Manage your profile & account settings" : email || "Account settings"}
+            </p>
+          </div>
         </div>
 
         {loading ? (
           <ProfileSkeleton />
         ) : (
-          <div className="grid grid-cols-[1fr_340px] gap-6 max-lg:grid-cols-1 max-md:gap-4">
+          <div className="grid grid-cols-[1fr_320px] gap-5 max-lg:grid-cols-1 max-md:gap-4">
             {/* ── LEFT COLUMN ── */}
-            <div className="flex flex-col gap-6 max-md:gap-4">
-              {/* Profile */}
+            <div className="flex flex-col gap-5 max-md:gap-4">
               <SectionCard icon={UserCircle} title="Profile">
                 <EditableRow
                   label="Name"
@@ -161,36 +177,29 @@ export default function ProfilePage() {
                   value={examDate ?? "Not set"}
                   type="date"
                   onSave={(v) => save({ satTestDate: String(v) })}
-                />
-                <ToggleRow
-                  label="Email Newsletter"
-                  hint="Get tips & reminders"
-                  checked={!!profile?.emailNewsletter}
-                  onChange={(c) => save({ emailNewsletter: c })}
                   last
                 />
               </SectionCard>
 
-              {/* Telegram reminders */}
               <TelegramReminderCard enabled={!!user && !sessionSyncing} />
 
-              {/* Support */}
-              <SectionCard icon={Lifebuoy} title="Support">
+              <SectionCard icon={Lifebuoy} title="Support & legal">
+                <LinkRow
+                  icon={PaperPlaneTilt}
+                  label="Telegram"
+                  hint={TELEGRAM_SUPPORT_HANDLE}
+                  href={TELEGRAM_SUPPORT_URL}
+                />
                 <LinkRow icon={EnvelopeSimple} label="Email" hint="support@get9.uz" href="mailto:support@get9.uz" />
                 <LinkRow icon={Sparkle} label="Changelog" hint="View updates" href="#" />
-                <LinkRow icon={BookOpen} label="Help Center" hint="Browse articles" href="#" last />
-              </SectionCard>
-
-              {/* Legal */}
-              <SectionCard icon={FileText} title="Legal">
-                <LinkRow label="Privacy Policy" href="#" />
-                <LinkRow label="Terms of Service" href="#" last />
+                <LinkRow icon={BookOpen} label="Help Center" hint="Browse articles" href="#" />
+                <LinkRow icon={FileText} label="Privacy Policy" href="#" />
+                <LinkRow icon={FileText} label="Terms of Service" href="#" last />
               </SectionCard>
             </div>
 
             {/* ── RIGHT COLUMN ── */}
-            <div className="flex flex-col gap-6 max-md:gap-4">
-              {/* Subscription */}
+            <div className="flex flex-col gap-5 max-md:gap-4">
               <SectionCard icon={Crown} title="Subscription">
                 {isPro ? (
                   <div className="space-y-3 pt-1">
@@ -199,14 +208,14 @@ export default function ProfilePage() {
                       v={
                         <div className="flex items-center gap-1.5">
                           <span className="font-bold text-foreground">Active</span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#2ecc71]/15 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-[#27ae60] select-none">
-                            <Crown size={9} weight="fill" /> PRO
+                          <span className="inline-flex items-center rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white select-none shadow-[0_2px_8px_rgba(245,158,11,0.25)]">
+                            PRO
                           </span>
                         </div>
                       }
                     />
                     <KeyVal k="Plan" v={<span className="font-semibold text-foreground">Get9 Pro</span>} />
-                    <p className="rounded-xl border border-border/80 bg-surface/50 px-4 py-3 text-center text-xs font-medium text-muted">
+                    <p className="rounded-xl bg-surface/60 px-4 py-3 text-center text-xs font-medium text-muted ring-1 ring-border/50">
                       You have full access to all features.
                     </p>
                   </div>
@@ -215,25 +224,21 @@ export default function ProfilePage() {
                     <KeyVal
                       k="Status"
                       v={
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-bold text-foreground">Active</span>
-                          <span className="inline-flex items-center rounded-full bg-surface px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-muted select-none ring-1 ring-border/70">
-                            FREE
-                          </span>
-                        </div>
+                        <span className="inline-flex items-center rounded-full bg-surface px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-muted select-none ring-1 ring-border/70">
+                          FREE
+                        </span>
                       }
                     />
                     <KeyVal k="Plan" v={<span className="font-semibold text-foreground">Free</span>} />
-                    {/* Be Pro CTA */}
                     <button
                       onClick={() => router.push(pricingHref("/profile"))}
-                      className="mt-2 flex w-full items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-[#2ecc71] to-[#27ae60] px-4 py-3.5 text-left text-black transition-all hover:opacity-90 hover:scale-[1.01] active:scale-[0.99]"
+                      className="mt-1 flex w-full items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-[#2ecc71] to-[#1fb85a] px-4 py-3.5 text-left text-white transition-all hover:brightness-105 active:scale-[0.99]"
                     >
                       <div>
-                        <p className="text-sm font-black leading-tight">Be Pro</p>
-                        <p className="text-[11px] font-medium opacity-70">Unlock everything · $9/mo</p>
+                        <p className="text-sm font-black leading-tight">Upgrade to Pro</p>
+                        <p className="text-[11px] font-medium text-white/80">Unlock everything · $9/mo</p>
                       </div>
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/15">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20">
                         <Lightning size={15} weight="fill" />
                       </div>
                     </button>
@@ -241,32 +246,9 @@ export default function ProfilePage() {
                 )}
               </SectionCard>
 
-              {/* Preferences */}
               <SectionCard icon={GearSix} title="Preferences">
                 <div className="space-y-4 pt-1">
-                  <div>
-                    <p className="mb-1.5 text-xs font-semibold text-muted">Language</p>
-                    <Segmented
-                      options={["EN", "RU"]}
-                      value={lang}
-                      onChange={(v) => {
-                        setLang(v as "EN" | "RU");
-                        localStorage.setItem("get9-lang", v);
-                      }}
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-sm font-medium text-foreground">Push notifications</span>
-                    <Toggle
-                      checked={push}
-                      onChange={(c) => {
-                        setPush(c);
-                        localStorage.setItem("get9-push", c ? "1" : "0");
-                      }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between pt-1">
+                  <div className="flex items-center justify-between">
                     <span className="text-sm font-medium text-foreground">Click sounds</span>
                     <Toggle
                       checked={sound}
@@ -286,7 +268,7 @@ export default function ProfilePage() {
                           const t = CLICK_TONES.find((x) => x.label === label);
                           if (!t) return;
                           setTone(t.id);
-                          setClickTone(t.id); // persists + previews the sound
+                          setClickTone(t.id);
                         }}
                       />
                     </div>
@@ -294,16 +276,15 @@ export default function ProfilePage() {
                 </div>
               </SectionCard>
 
-              {/* Log out */}
               <button
                 onClick={handleSignOut}
-                className={`${CARD} flex items-center justify-center gap-2 py-3.5 text-sm font-bold text-foreground transition-colors hover:bg-surface/60`}
+                className={`${CARD} flex items-center justify-center gap-2 py-3.5 text-sm font-bold text-foreground transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600`}
               >
                 <SignOut size={16} weight="bold" /> Log out
               </button>
 
               {joined && (
-                <p className="-mt-2 text-center text-xs text-muted">Account created {joined}</p>
+                <p className="-mt-1 text-center text-xs text-muted">Member since {joined}</p>
               )}
             </div>
           </div>
@@ -325,12 +306,12 @@ function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className={`${CARD} p-6 max-md:p-4`}>
-      <div className="mb-4 flex items-center gap-2.5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10">
-          <Icon size={18} weight="duotone" className="text-primary" />
+    <section className={`${CARD} p-5 max-md:p-4`}>
+      <div className="mb-3.5 flex items-center gap-2.5 border-b border-border/40 pb-3.5">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
+          <Icon size={16} weight="duotone" className="text-primary" />
         </div>
-        <h2 className="text-base font-black tracking-tight text-foreground">{title}</h2>
+        <h2 className="text-[15px] font-black tracking-tight text-foreground">{title}</h2>
       </div>
       {children}
     </section>
@@ -415,30 +396,6 @@ function EditableRow({
           <CaretRight size={15} weight="bold" className="text-muted/50 transition-colors group-hover:text-primary" />
         </button>
       )}
-    </div>
-  );
-}
-
-function ToggleRow({
-  label,
-  hint,
-  checked,
-  onChange,
-  last,
-}: {
-  label: string;
-  hint?: string;
-  checked: boolean;
-  onChange: (c: boolean) => void;
-  last?: boolean;
-}) {
-  return (
-    <div className={`flex items-center justify-between py-3.5 ${last ? "" : "border-b border-border/50"}`}>
-      <div>
-        <p className="text-sm font-semibold text-foreground">{label}</p>
-        {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
-      </div>
-      <Toggle checked={checked} onChange={onChange} />
     </div>
   );
 }

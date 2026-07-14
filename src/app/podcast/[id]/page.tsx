@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 
 import Navbar from "@/components/Navbar";
 import { getListenEpisode } from "@/data/bbc/queries";
+import { readListReturnPath } from "@/lib/list-return";
 
 import { ListeningShell } from "./listening-shell";
 
@@ -12,6 +13,7 @@ const SITE = "https://get9.uz";
 
 interface Props {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ from?: string }>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -31,10 +33,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function ListenEpisodePage({ params }: Props) {
+export default async function ListenEpisodePage({ params, searchParams }: Props) {
   const { id } = await params;
+  const sp = await searchParams;
   const episode = getListenEpisode(id);
   if (!episode) redirect("/podcast");
+  const backHref = readListReturnPath(sp, "/podcast") ?? "/podcast";
 
   const url = `${SITE}/podcast/${id}`;
   const breadcrumbSchema = {
@@ -65,7 +69,7 @@ export default async function ListenEpisodePage({ params }: Props) {
       <Navbar />
       <div className="flex-1 p-6 md:p-8 overflow-y-auto max-w-3xl mx-auto w-full space-y-6">
         <Link
-          href="/podcast"
+          href={backHref}
           className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors"
         >
           <ArrowLeft className="h-3 w-3" />

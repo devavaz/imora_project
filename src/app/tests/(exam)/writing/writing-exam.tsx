@@ -17,6 +17,7 @@ import {
   AlertTriangle,
   ChevronLeft,
   Clock,
+  GripVertical,
   Loader2,
   Maximize2,
   Minimize2,
@@ -27,13 +28,17 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
+import { useTestsHubHref } from "@/lib/tests-hub";
 import { recordPracticeSession } from "@/lib/activity/record";
 import { markTestDone } from "@/lib/completed-tests";
 import type { GradeResult } from "@/lib/grade";
 import type { GradeStatus } from "@/hooks/useGrade";
 import type { CambridgeTest, WritingTask } from "@/data/cambridge/types";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
+import { slotId } from "@/data/cambridge/asset-slots";
+import { AdminImageSlot } from "@/components/AdminImageSlot";
 import type { TipTapEditorHandle } from "./tiptap-editor";
 
 // TipTap + GradePanel are heavy — only needed once the user opens rich text / results.
@@ -203,6 +208,7 @@ function SampleAnswerBlock({ answer }: { answer: string }) {
 }
 
 export function WritingExam({ test, restrictToTask }: WritingExamProps) {
+  const testsHubHref = useTestsHubHref();
   const tasks = test.writing;
 
   const totalTime = useMemo(() => {
@@ -230,6 +236,9 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
   const [fontFamily, setFontFamily] = useState<"sans" | "serif">("sans");
   const [fontSize, setFontSize] = useState<"sm" | "base" | "lg">("base");
   const [editorMode, updateEditorMode] = useEditorMode();
+  const [leftPercent, setLeftPercent] = useState(50);
+  const [isDragging, setIsDragging] = useState(false);
+  const panesContainerRef = useRef<HTMLDivElement>(null);
 
   const { isFullscreen, toggleFullscreen } = useExamFocus({ active: !isPaused });
 
@@ -253,6 +262,34 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
       toast.warning("Time's up — your writing has been auto-submitted.");
     }
   }, [timeLeft, submitted]);
+
+  useEffect(() => {
+    if (!isDragging) return;
+    const container = panesContainerRef.current;
+    if (!container) return;
+    const update = (clientX: number) => {
+      const rect = container.getBoundingClientRect();
+      const raw = ((clientX - rect.left) / rect.width) * 100;
+      setLeftPercent(Math.min(75, Math.max(25, raw)));
+    };
+    const onMove = (e: MouseEvent) => update(e.clientX);
+    const onTouchMove = (e: TouchEvent) => { if (e.touches[0]) update(e.touches[0].clientX); };
+    const stop = () => setIsDragging(false);
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", stop);
+    document.addEventListener("touchmove", onTouchMove, { passive: true });
+    document.addEventListener("touchend", stop);
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    return () => {
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", stop);
+      document.removeEventListener("touchmove", onTouchMove);
+      document.removeEventListener("touchend", stop);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+  }, [isDragging]);
 
   const visibleTasks: WritingTask[] = useMemo(() => {
     if (restrictToTask) {
@@ -407,7 +444,7 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
       <header className="border-b border-slate-200 bg-white/95 backdrop-blur px-4 py-2 flex items-center justify-between shrink-0 z-30">
         <div className="flex items-center gap-3">
           <Link
-            href="/tests"
+            href={testsHubHref}
             className="text-slate-600 hover:text-slate-900 text-xs font-medium flex items-center gap-1 transition-colors"
           >
             <ChevronLeft className="h-3.5 w-3.5" /> Exit
@@ -498,11 +535,17 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
         </div>
       )}
 
-      {/* MAIN — two panes */}
-      <div className="flex-1 flex max-md:flex-col overflow-hidden relative">
+      {/* MAIN — two panes with draggable divider */}
+      <div ref={panesContainerRef} className="flex-1 flex overflow-hidden relative">
 
         {/* PROMPT PANE */}
-        <div className="w-full md:w-1/2 max-md:h-1/2 flex flex-col h-full bg-slate-50 md:border-r max-md:border-b border-slate-200 overflow-y-auto">
+        <div
+          style={{ width: `${leftPercent}%` }}
+          className={cn(
+            "flex flex-col h-full relative overflow-y-auto bg-slate-50 border-r border-slate-200",
+            !isDragging && "transition-[width] duration-150",
+          )}
+        >
           <div className="px-6 md:px-10 py-6 space-y-5 max-w-2xl mx-auto w-full">
             <header className="border-b border-slate-200 pb-3 space-y-2">
               <div className="flex items-center justify-between">
@@ -524,7 +567,9 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
             </header>
 
             {currentTask.number === 1 && currentTask.imageUrl && (
-              <TaskImage src={resolveCambridgeAsset(currentTask.imageUrl)} />
+              <AdminImageSlot slotId={slotId(test.bookId, test.testNumber, "writing", currentTask.number)}>
+                <TaskImage src={resolveCambridgeAsset(currentTask.imageUrl)} />
+              </AdminImageSlot>
             )}
 
             <div className="space-y-3">
@@ -539,8 +584,50 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
           </div>
         </div>
 
+        {/* DIVIDER */}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-valuenow={Math.round(leftPercent)}
+          aria-valuemin={25}
+          aria-valuemax={75}
+          tabIndex={0}
+          onMouseDown={(e) => { e.preventDefault(); setIsDragging(true); }}
+          onTouchStart={(e) => { e.preventDefault(); setIsDragging(true); }}
+          onDoubleClick={() => setLeftPercent(50)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") setLeftPercent((p) => Math.max(25, p - 2));
+            else if (e.key === "ArrowRight") setLeftPercent((p) => Math.min(75, p + 2));
+            else if (e.key === "Home") setLeftPercent(25);
+            else if (e.key === "End") setLeftPercent(75);
+          }}
+          className={cn(
+            "relative w-px bg-slate-200 group cursor-col-resize select-none shrink-0 focus:outline-none focus:bg-rose-400",
+            isDragging && "bg-rose-400",
+          )}
+          title="Drag to resize · double-click to reset · arrow keys to nudge"
+        >
+          <div className="absolute inset-y-0 -left-1.5 -right-1.5" />
+          <span
+            className={cn(
+              "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 inline-flex items-center justify-center w-4 h-8 rounded-sm bg-white border text-slate-400 transition-colors",
+              isDragging
+                ? "border-rose-400 text-rose-500"
+                : "border-slate-300 group-hover:text-slate-700 group-hover:border-slate-400",
+            )}
+          >
+            <GripVertical className="w-3 h-3" />
+          </span>
+        </div>
+
         {/* RESPONSE PANE */}
-        <div className="w-full md:w-1/2 max-md:h-1/2 flex flex-col h-full bg-white">
+        <div
+          style={{ width: `${100 - leftPercent}%` }}
+          className={cn(
+            "flex flex-col h-full bg-white",
+            !isDragging && "transition-[width] duration-150",
+          )}
+        >
           <div className="flex-1 flex flex-col overflow-hidden">
             <div className="px-6 py-3 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
               <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
@@ -692,6 +779,41 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
               </div>
 
               <div className="space-y-2">
+                <div className="flex items-baseline justify-between">
+                  <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                    Pane split
+                  </label>
+                  <span className="text-[10px] font-mono text-slate-400">
+                    {Math.round(leftPercent)} / {Math.round(100 - leftPercent)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                  {(
+                    [
+                      ["40-60", 40],
+                      ["50-50", 50],
+                      ["60-40", 60],
+                    ] as const
+                  ).map(([label, value]) => (
+                    <button
+                      key={label}
+                      onClick={() => setLeftPercent(value)}
+                      className={`flex-1 py-1 text-xs font-mono rounded-md transition-all ${
+                        Math.round(leftPercent) === value
+                          ? "bg-white shadow-xs text-slate-900"
+                          : "text-slate-500 hover:text-slate-900"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[10px] text-slate-400 leading-relaxed">
+                  Or drag the vertical handle between the panes. Double-click to reset.
+                </p>
+              </div>
+
+              <div className="space-y-2">
                 <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Editor</label>
                 <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
                   {(["plain", "rich"] as const).map((m) => (
@@ -823,7 +945,7 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
             >
               View AI report
             </button>
-            <Link href="/tests" className="font-semibold text-slate-600 hover:text-slate-900 hover:underline">
+            <Link href={testsHubHref} className="font-semibold text-slate-600 hover:text-slate-900 hover:underline">
               Back to tests
             </Link>
           </div>

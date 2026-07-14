@@ -38,12 +38,17 @@ const outDir = join(ROOT, "src/data/cambridge/books", bookId);
 const outPath = join(outDir, `test-${testN}.json`);
 mkdirSync(outDir, { recursive: true });
 
-function gemini(prompt) {
-  return execFileSync("gemini", ["-y", "--skip-trust", "-p", prompt], {
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-    timeout: 600_000,
-  });
+function gemini(_prompt) {
+  console.error(`
+✗ structure-trainer-test.mjs no longer calls Gemini CLI.
+
+  cambridge-import is agent-native: structure with the coding agent's own
+  session/model token (read OCR, write test JSON). Do not use GEMINI_API_KEY.
+
+  See .grok/skills/cambridge-import/SKILL.md and:
+    node scripts/cambridge/structure-from-ocr.mjs --book=… --test=… --ocr=…
+`);
+  process.exit(1);
 }
 
 function parseJson(raw) {

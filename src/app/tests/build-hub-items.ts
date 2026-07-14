@@ -15,7 +15,8 @@ import { cached } from "@/lib/content-cache";
 import type { QuestionGroup, QuestionItem } from "@/data/cambridge/types";
 import type { TestItem } from "./tests-client";
 
-const HUB_TTL_MS = 60 * 60 * 1000; // match Cambridge catalog
+// Production: 1h (match catalog). Dev bypasses entirely via content-cache.
+const HUB_TTL_MS = 60 * 60 * 1000;
 
 function truncate(text: string | null | undefined, max: number) {
   if (!text) return "";

@@ -23,6 +23,8 @@
     "backfill:session-tab:dry": "node scripts/backfill-session-tab.mjs --dry-run",
     "r2:upload": "node scripts/upload-cambridge-to-r2.mjs",
     "r2:upload:dry": "node scripts/upload-cambridge-to-r2.mjs --dry-run",
+    "r2:migrate-overrides": "node scripts/migrate-asset-overrides-to-r2.mjs",
+    "r2:migrate-overrides:dry": "node scripts/migrate-asset-overrides-to-r2.mjs --dry-run",
     "r2:upload:dictation": "node scripts/upload-dictation-to-r2.mjs",
     "r2:upload:dictation:dry": "node scripts/upload-dictation-to-r2.mjs --dry-run",
     "voa:import": "node scripts/voa/import.mjs",
@@ -31,7 +33,16 @@
     "tts:synth": "node scripts/tts/synth.mjs",
     "tts:gen": "node scripts/tts/generate.mjs",
     "bbc:sync": "node scripts/bbc/sync.mjs",
-    "bbc:align": "node scripts/bbc/align-timings.mjs"
+    "bbc:align": "node scripts/bbc/align-timings.mjs",
+    "cambridge": "node scripts/cambridge/cli.mjs",
+    "cambridge:validate": "node scripts/cambridge/cli.mjs validate",
+    "cambridge:normalize": "node scripts/cambridge/cli.mjs normalize",
+    "cambridge:scaffold": "node scripts/cambridge/cli.mjs scaffold",
+    "cambridge:extract-text": "node scripts/cambridge/cli.mjs extract-text",
+    "cambridge:structure-all": "node scripts/cambridge/cli.mjs structure-all",
+    "cambridge:patch-reading": "node scripts/cambridge/cli.mjs patch-reading",
+    "cambridge:seed": "node scripts/cambridge/cli.mjs seed",
+    "cambridge:tools": "node scripts/cambridge/cli.mjs check-tools"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.91.1",
