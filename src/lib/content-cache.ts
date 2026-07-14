@@ -11,6 +11,9 @@
 //     Vercel / multi-process hosts, survives cold starts for the revalidate
 //     window. Values must be JSON-serializable (no Set/Map/class instances).
 //
+// Development: both layers are bypassed so re-seeds show up immediately
+// (no 30s–1h wait). Production keeps the dual-layer TTL behaviour.
+//
 // Full `"use cache"` + cacheComponents migration is left for later; this
 // upgrade gets the cross-instance win without rewriting every route.
 
@@ -19,6 +22,9 @@ import { unstable_cache, revalidateTag } from "next/cache";
 const store = new Map<string, { at: number; value: unknown }>();
 
 const DEFAULT_TTL_MS = 5 * 60 * 1000;
+
+/** True when running `next dev` — content must always hit Firestore live. */
+const IS_DEV = process.env.NODE_ENV === "development";
 
 /** Shared tag for all content cached through this module. */
 export const CONTENT_CACHE_TAG = "content";
@@ -29,6 +35,10 @@ export async function cached<T>(
   ttlMs: number = DEFAULT_TTL_MS,
   tags: string[] = [],
 ): Promise<T> {
+  // Dev: always recompute — seeds, answer-key edits, and new books show
+  // up on the next request without waiting for TTL or revalidateTag.
+  if (IS_DEV) return fn();
+
   const hit = store.get(key);
   const now = Date.now();
   if (hit && now - hit.at < ttlMs) return hit.value as T;

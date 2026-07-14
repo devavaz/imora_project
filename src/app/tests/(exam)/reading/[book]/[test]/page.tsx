@@ -5,6 +5,7 @@ import { getCambridgeTest } from "@/data/cambridge/queries";
 import { forClientExam } from "@/lib/exam-client";
 import { canAccessTestPack } from "@/lib/pro/server";
 import { ProExamGate } from "@/components/ProExamGate";
+import ExamLoading from "../../../loading";
 
 import { ReadingExamFromQuery } from "./exam-from-query";
 
@@ -39,7 +40,7 @@ export default async function ReadingExamPage({ params }: Props) {
   if (!data || !Array.isArray(data.reading) || data.reading.length !== 3) notFound();
 
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ExamLoading />}>
       <ReadingExamFromQuery
         test={forClientExam(data)}
         isFreeContent={access.isFree}

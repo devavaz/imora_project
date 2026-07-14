@@ -6,6 +6,7 @@ import { Clock, CheckCircle } from "@phosphor-icons/react";
 import { useCompletedEpisodes } from "@/lib/completed-episodes";
 import type { ListenEpisode, ShowKey } from "@/data/bbc/queries";
 import { Pagination } from "@/components/ui/pagination";
+import { buildPodcastListPath, withListReturn } from "@/lib/list-return";
 
 export function PodcastPagination({
   page,
@@ -17,10 +18,7 @@ export function PodcastPagination({
   activeShow: ShowKey;
 }) {
   function pageHref(p: number) {
-    const sp = new URLSearchParams();
-    sp.set("show", activeShow);
-    if (p > 1) sp.set("page", String(p));
-    return `/podcast?${sp.toString()}`;
+    return buildPodcastListPath(activeShow, p);
   }
   return <Pagination page={page} totalPages={totalPages} getHref={pageHref} />;
 }
@@ -31,13 +29,20 @@ function mmss(s: number) {
   return `${m}:${String(r).padStart(2, "0")}`;
 }
 
-export function EpisodeCard({ ep }: { ep: ListenEpisode }) {
+export function EpisodeCard({
+  ep,
+  listHref,
+}: {
+  ep: ListenEpisode;
+  /** Hub URL (show + page) so Back restores list position. */
+  listHref: string;
+}) {
   const done = useCompletedEpisodes();
   const isDone = done.has(ep.id);
 
   return (
     <Link
-      href={`/podcast/${ep.id}`}
+      href={withListReturn(`/podcast/${ep.id}`, listHref)}
       className={`block rounded-xl border bg-card hover:border-brand-primary/40 hover:shadow-sm transition-all p-4 ${
         isDone ? "border-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/20" : "border-border"
       }`}

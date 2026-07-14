@@ -7,7 +7,6 @@ import { toast } from "@/lib/toast";
 import {
   ArrowLeft,
   ArrowRight,
-  Headphones,
   RefreshCcw,
   Sparkles,
   Target,
@@ -24,12 +23,14 @@ import {
   type AnswerValue,
 } from "@/app/tests/(exam)/reading/reading-questions";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
+import { slotIdForDrill } from "@/data/cambridge/asset-slots";
 import { ListeningExam } from "./listening-exam-view";
 
 import { recordPracticeSession } from "@/lib/activity/record";
 
 import type { Drill, DrillDifficulty } from "@/data/drills/types";
 import { DRILL_SKILL_STORAGE_KEY } from "@/data/drills/constants";
+import { typeImproveNudge } from "@/data/drills/type-coaching";
 import { drillRemark } from "@/lib/drill-remark";
 import { markDrillDone } from "@/lib/completed-drills";
 
@@ -292,6 +293,12 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
 
   // Encouraging, accuracy-tuned remark for the completion screen.
   const remark = useMemo(() => drillRemark(totals.correct, totals.total), [totals]);
+  const skillForCoach =
+    drills[0]?.skill === "listening" ? "listening" : "reading";
+  const improveNudge = useMemo(
+    () => typeImproveNudge(type, skillForCoach, remark.accuracy),
+    [type, skillForCoach, remark.accuracy],
+  );
 
   // Persist the finished set once, when the last drill is submitted. We log at
   // session granularity (one row for the 5-drill set) into `practice_sessions`
@@ -420,6 +427,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
           correctAnswers={reviewKeys[currentIndex] ?? {}}
           reviewTranscript={reviewTranscripts[currentIndex]}
           submitting={submitting}
+          backHref={backHref}
         />
       ) : (
       <div className="h-screen w-screen bg-background text-foreground flex overflow-hidden min-[901px]:-ml-[180px]">
@@ -474,69 +482,8 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
 
         {/* ─── Split panes ─── */}
         <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
-          {/* Context (left, 60% on desktop, scrollable) — audio for listening, passage for reading */}
-          {current.skill === "listening" && current.listening ? (
-            <article className="md:basis-3/5 md:max-w-[760px] overflow-y-auto px-5 md:px-8 py-6 md:py-8 md:border-r border-b md:border-b-0 border-border/45">
-              <header className="space-y-2 mb-5">
-                <Badge variant="brandSurface" className="text-xsmall">
-                  <Headphones className="h-3 w-3" />
-                  Listening practice
-                </Badge>
-                {current.listening.context && (
-                  <h2 className="font-serif text-xl md:text-2xl font-bold tracking-tight text-foreground leading-snug">
-                    {current.listening.context}
-                  </h2>
-                )}
-              </header>
-
-              <audio
-                key={current.listening.audioUrl}
-                controls
-                preload="none"
-                className="w-full"
-                src={resolveCambridgeAsset(current.listening.audioUrl)}
-              >
-                Your browser does not support the audio element.
-              </audio>
-              <p className="mt-3 text-xs text-muted-foreground leading-relaxed">
-                Play the recording and answer on the right. You can replay it as many times as you
-                like — on exam day you only hear it once.
-              </p>
-              {current.source.startsWith("voa/") && (
-                <p className="mt-2 text-[11px] text-muted-foreground/60">
-                  Audio: Voice of America Learning English (public domain).
-                </p>
-              )}
-
-              {/* Transcript — revealed after submit (server payload only) */}
-              {isSubmitted && reviewTranscripts[currentIndex] && (
-                <div className="mt-6 border-t border-border/30 pt-4">
-                  <button
-                    onClick={() =>
-                      setOpenTranscripts((prev) => {
-                        const next = new Set(prev);
-                        if (next.has(currentIndex)) next.delete(currentIndex);
-                        else next.add(currentIndex);
-                        return next;
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-primary hover:underline"
-                  >
-                    {openTranscripts.has(currentIndex) ? "Hide transcript" : "Show transcript"}
-                  </button>
-                  {openTranscripts.has(currentIndex) && (
-                    <div className="mt-3 whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/90">
-                      {reviewTranscripts[currentIndex]}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <p className="mt-8 pt-4 border-t border-border/30 text-[11px] italic text-muted-foreground/55">
-                {formatSource(current.source)}
-              </p>
-            </article>
-          ) : current.passage ? (
+          {/* Context (left, 60% on desktop, scrollable) */}
+          {current.passage ? (
             <article ref={passagePaneRef} className="md:basis-3/5 md:max-w-[760px] overflow-y-auto px-5 md:px-8 py-6 md:py-8 md:border-r border-b md:border-b-0 border-border/45">
               <header className="space-y-1.5 mb-6">
                 <h2 className="font-serif text-2xl md:text-[26px] font-bold tracking-tight text-foreground leading-tight">
@@ -613,8 +560,11 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                 mapImageUrl={
                   current.skill === "listening" && current.listening?.mapImageUrl
                     ? resolveCambridgeAsset(current.listening.mapImageUrl)
-                    : undefined
+                    : current.group.imageUrl
+                      ? resolveCambridgeAsset(current.group.imageUrl)
+                      : undefined
                 }
+                adminSlotId={slotIdForDrill(current)}
               />
             </div>
 
@@ -683,6 +633,16 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
               </h2>
               <p className="text-xs text-muted-foreground">
                 {remark.message}
+              </p>
+            </div>
+
+            {/* Type-specific next step so practice compounds into improvement */}
+            <div className="rounded-xl border border-brand-primary/15 bg-brand-surface/60 px-4 py-3 space-y-1">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-brand-primary/80">
+                How to improve on {label}
+              </p>
+              <p className="text-xs text-foreground/90 leading-relaxed">
+                {improveNudge}
               </p>
             </div>
 

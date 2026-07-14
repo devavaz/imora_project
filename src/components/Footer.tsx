@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { TelegramLogo } from "@phosphor-icons/react";
+import { TELEGRAM_SUPPORT_URL } from "@/lib/telegram";
 
 export default function Footer() {
   const year = new Date().getFullYear();
@@ -47,10 +48,10 @@ export default function Footer() {
               FAQ
             </Link>
             <a
-              href="https://t.me/get9uzbot"
+              href={TELEGRAM_SUPPORT_URL}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Telegram"
+              aria-label="Telegram support @askget9"
               className="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-brand-primary"
             >
               <TelegramLogo size={14} weight="bold" />

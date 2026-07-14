@@ -1,9 +1,7 @@
 "use client";
 
-// UI tap sounds, synthesized with the Web Audio API — no assets, instant,
-// offline. These are dry, percussive *taps* (filtered noise + a tiny low
-// "thock"), like a keyboard key or Telegram's tap — NOT musical tones.
-// A chosen tap plays on clicks; reward/level-up reuse it as quick multi-taps.
+// UI tap sounds — Web Audio only (no assets). Dry, short, percussive clicks.
+// Profile → Preferences lets the user pick a tone; ClickSound plays it globally.
 
 const ENABLED_KEY = "get9.sound";
 const TONE_KEY = "get9.sound.tone";
@@ -11,25 +9,99 @@ const TONE_KEY = "get9.sound.tone";
 type Tap = {
   id: string;
   label: string;
-  filter: BiquadFilterType; // shapes the noise burst
+  /** Noise shape */
+  filter: BiquadFilterType;
   cutoff: number;
   q: number;
-  decay: number; // how fast it dies (seconds) — keep tiny for a "tick"
-  gain: number; // peak level of the noise click
-  body?: number; // optional low sine "thock" (Hz) for a weightier key press
+  decay: number; // seconds — keep short for a "tick"
+  gain: number;
+  /** Optional low sine "body" (Hz) for weight */
+  body?: number;
+  bodyGain?: number; // relative to noise gain
+  bodyDecay?: number;
+  /** Oscillator type for body */
+  bodyType?: OscillatorType;
+  /** Pitch jitter on noise (± ratio) */
+  jitter?: number;
 };
 
-// Selectable taps shown in Settings. Tuned to feel like real key/tap clicks.
+// Selectable taps — distinct, modern UI clicks (replaces Keyboard/Telegram/etc.).
 export const CLICK_TONES: { id: string; label: string }[] = [];
 const TAPS: Tap[] = [
-  { id: "keyboard", label: "Keyboard", filter: "bandpass", cutoff: 2200, q: 0.8, decay: 0.028, gain: 0.22, body: 180 },
-  { id: "telegram", label: "Telegram", filter: "lowpass", cutoff: 1500, q: 0.7, decay: 0.022, gain: 0.17, body: 240 },
-  { id: "type", label: "Typewriter", filter: "bandpass", cutoff: 3200, q: 1.0, decay: 0.04, gain: 0.2, body: 140 },
-  { id: "tap", label: "Soft tap", filter: "lowpass", cutoff: 900, q: 0.5, decay: 0.018, gain: 0.13 },
+  {
+    id: "crisp",
+    label: "Crisp",
+    filter: "highpass",
+    cutoff: 2600,
+    q: 0.55,
+    decay: 0.018,
+    gain: 0.16,
+    body: 380,
+    bodyGain: 0.28,
+    bodyDecay: 0.028,
+    bodyType: "sine",
+    jitter: 0.04,
+  },
+  {
+    id: "pop",
+    label: "Pop",
+    filter: "bandpass",
+    cutoff: 780,
+    q: 1.6,
+    decay: 0.042,
+    gain: 0.2,
+    body: 520,
+    bodyGain: 0.55,
+    bodyDecay: 0.06,
+    bodyType: "sine",
+    jitter: 0.03,
+  },
+  {
+    id: "thock",
+    label: "Thock",
+    filter: "lowpass",
+    cutoff: 720,
+    q: 0.85,
+    decay: 0.048,
+    gain: 0.22,
+    body: 88,
+    bodyGain: 0.7,
+    bodyDecay: 0.07,
+    bodyType: "triangle",
+    jitter: 0.02,
+  },
+  {
+    id: "glass",
+    label: "Glass",
+    filter: "bandpass",
+    cutoff: 4800,
+    q: 2.4,
+    decay: 0.032,
+    gain: 0.1,
+    body: 1240,
+    bodyGain: 0.35,
+    bodyDecay: 0.09,
+    bodyType: "sine",
+    jitter: 0.05,
+  },
+  {
+    id: "clack",
+    label: "Clack",
+    filter: "bandpass",
+    cutoff: 1950,
+    q: 1.15,
+    decay: 0.024,
+    gain: 0.19,
+    body: 165,
+    bodyGain: 0.4,
+    bodyDecay: 0.035,
+    bodyType: "triangle",
+    jitter: 0.035,
+  },
 ];
 for (const t of TAPS) CLICK_TONES.push({ id: t.id, label: t.label });
 
-const DEFAULT_TONE = "telegram";
+const DEFAULT_TONE = "crisp";
 
 let ctx: AudioContext | null = null;
 let noiseBuf: AudioBuffer | null = null;
@@ -43,14 +115,18 @@ function load() {
   try {
     enabled = window.localStorage.getItem(ENABLED_KEY) !== "off";
     const t = window.localStorage.getItem(TONE_KEY);
+    // Fall back to default if stored id was from the old set.
     if (t && TAPS.some((x) => x.id === t)) toneId = t;
+    else toneId = DEFAULT_TONE;
   } catch {}
 }
 
 function getCtx(): AudioContext | null {
   if (typeof window === "undefined") return null;
   if (!ctx) {
-    const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AC =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return null;
     try {
       ctx = new AC();
@@ -58,7 +134,7 @@ function getCtx(): AudioContext | null {
       return null;
     }
   }
-  if (ctx.state === "suspended") void ctx.resume(); // a click gesture unlocks it
+  if (ctx.state === "suspended") void ctx.resume();
   return ctx;
 }
 
@@ -73,37 +149,41 @@ function getNoise(ac: AudioContext): AudioBuffer {
   return noiseBuf;
 }
 
-// Schedule one tap at absolute time `start`.
 function scheduleTap(ac: AudioContext, t: Tap, start: number): void {
-  // noise click — the "tick"
+  const jitter = t.jitter ?? 0.03;
   const src = ac.createBufferSource();
   src.buffer = getNoise(ac);
-  src.playbackRate.value = 1 + (Math.random() * 0.06 - 0.03); // micro-variation so repeats don't machine-gun
+  src.playbackRate.value = 1 + (Math.random() * 2 - 1) * jitter;
+
   const filt = ac.createBiquadFilter();
   filt.type = t.filter;
   filt.frequency.value = t.cutoff;
   filt.Q.value = t.q;
+
   const g = ac.createGain();
   g.gain.setValueAtTime(0.0001, start);
-  g.gain.exponentialRampToValueAtTime(t.gain, start + 0.0008); // near-instant attack
+  g.gain.exponentialRampToValueAtTime(t.gain, start + 0.0007);
   g.gain.exponentialRampToValueAtTime(0.0001, start + t.decay);
+
   src.connect(filt).connect(g).connect(ac.destination);
   src.start(start);
   src.stop(start + t.decay + 0.03);
 
-  // optional low "thock" — gives a key-press its weight
   if (t.body) {
     const o = ac.createOscillator();
-    o.type = "sine";
+    o.type = t.bodyType ?? "sine";
     o.frequency.setValueAtTime(t.body, start);
-    o.frequency.exponentialRampToValueAtTime(t.body * 0.6, start + 0.04);
+    o.frequency.exponentialRampToValueAtTime(Math.max(40, t.body * 0.55), start + (t.bodyDecay ?? 0.05));
+
     const bg = ac.createGain();
+    const peak = t.gain * (t.bodyGain ?? 0.45);
     bg.gain.setValueAtTime(0.0001, start);
-    bg.gain.exponentialRampToValueAtTime(t.gain * 0.45, start + 0.002);
-    bg.gain.exponentialRampToValueAtTime(0.0001, start + 0.05);
+    bg.gain.exponentialRampToValueAtTime(peak, start + 0.0015);
+    bg.gain.exponentialRampToValueAtTime(0.0001, start + (t.bodyDecay ?? 0.05));
+
     o.connect(bg).connect(ac.destination);
     o.start(start);
-    o.stop(start + 0.06);
+    o.stop(start + (t.bodyDecay ?? 0.05) + 0.02);
   }
 }
 
@@ -111,7 +191,6 @@ function currentTap(): Tap {
   return TAPS.find((t) => t.id === toneId) ?? TAPS[0];
 }
 
-// Play the current tap N times at the given offsets (seconds).
 function taps(offsets: number[]): void {
   const ac = getCtx();
   if (!ac) return;
@@ -146,7 +225,7 @@ export function setClickTone(id: string): void {
   try {
     window.localStorage.setItem(TONE_KEY, id);
   } catch {}
-  if (enabled) playClick(); // preview
+  if (enabled) playClick();
 }
 
 export function playClick(): void {
@@ -155,25 +234,23 @@ export function playClick(): void {
   taps([0]);
 }
 
-// ── Event sounds — same dry tap, just doubled/tripled (no melody) ──
-
-/** Quick double-tap — a soft "got it". */
+/** Soft double-tap — confirmations. */
 export function playSuccess(): void {
   load();
   if (!enabled) return;
-  taps([0, 0.06]);
+  taps([0, 0.055]);
 }
 
-/** A little triple-tap roll for levelling up. */
+/** Triple-tap roll for level-ups. */
 export function playLevelUp(): void {
   load();
   if (!enabled) return;
-  taps([0, 0.07, 0.14]);
+  taps([0, 0.065, 0.13]);
 }
 
-/** Double-tap for XP / reward moments. */
+/** Double-tap for XP / rewards. */
 export function playReward(): void {
   load();
   if (!enabled) return;
-  taps([0, 0.08]);
+  taps([0, 0.07]);
 }

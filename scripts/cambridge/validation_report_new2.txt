@@ -1,0 +1,1415 @@
+
+--- Checking Book: 101 (34 tests found) ---
+  test-1.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-10.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-11.json: 20 issues found
+    - Reading Passage 2: question items count (14) does not match question range [14, 26] (expected 13)
+    - Reading Passage 3: question items count (13) does not match question range [27, 40] (expected 14)
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - ... and 10 more
+  test-12.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-13.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-14.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-15.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-16.json: 20 issues found
+    - Reading Passage 2: question items count (14) does not match question range [14, 26] (expected 13)
+    - Reading Passage 3: question items count (13) does not match question range [27, 40] (expected 14)
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - ... and 10 more
+  test-17.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-18.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-19.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-2.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-20.json: 20 issues found
+    - Reading Passage 2: question items count (14) does not match question range [14, 26] (expected 13)
+    - Reading Passage 3: question items count (13) does not match question range [27, 40] (expected 14)
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - ... and 10 more
+  test-21.json: 19 issues found
+    - Reading Passage 3: has 0 paragraphs
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - ... and 9 more
+  test-22.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-23.json: 20 issues found
+    - Reading Passage 1: question items count (14) does not match question range [1, 13] (expected 13)
+    - Reading Passage 3: question items count (13) does not match question range [27, 40] (expected 14)
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - ... and 10 more
+  test-24.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-25.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-26.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-27.json: 25 issues found
+    - Reading Passage 1 Group 3 Question 9: empty or 'MISSING' prompt
+    - Reading Passage 1 Group 3 Question 10: empty or 'MISSING' prompt
+    - Reading Passage 1 Group 4 Question 11: empty or 'MISSING' prompt
+    - Reading Passage 1 Group 4 Question 12: empty or 'MISSING' prompt
+    - Reading Passage 1 Group 4 Question 13: empty or 'MISSING' prompt
+    - Reading Passage 2: question items count (14) does not match question range [14, 26] (expected 13)
+    - Reading Passage 3: question items count (13) does not match question range [27, 40] (expected 14)
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - ... and 15 more
+  test-28.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-29.json: 20 issues found
+    - Reading Passage 2: question items count (14) does not match question range [14, 26] (expected 13)
+    - Reading Passage 3: question items count (13) does not match question range [27, 40] (expected 14)
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - ... and 10 more
+  test-3.json: 20 issues found
+    - Reading Passage 2: question items count (14) does not match question range [14, 26] (expected 13)
+    - Reading Passage 3: question items count (13) does not match question range [27, 40] (expected 14)
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - ... and 10 more
+  test-30.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-31.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-32.json: 20 issues found
+    - Reading Passage 2: question items count (14) does not match question range [14, 26] (expected 13)
+    - Reading Passage 3: question items count (13) does not match question range [27, 40] (expected 14)
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - ... and 10 more
+  test-33.json: 21 issues found
+    - Reading Passage 1: has 0 paragraphs
+    - Reading Passage 2: question items count (14) does not match question range [14, 26] (expected 13)
+    - Reading Passage 3: question items count (13) does not match question range [27, 40] (expected 14)
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - ... and 11 more
+  test-34.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-4.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-5.json: 20 issues found
+    - Reading Passage 2: question items count (14) does not match question range [14, 26] (expected 13)
+    - Reading Passage 3: question items count (13) does not match question range [27, 40] (expected 14)
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - ... and 10 more
+  test-6.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-7.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-8.json: 18 issues found
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (0) does not match question range [21, 30] (expected 10)
+    - Listening Section 4: missing or 'MISSING' audioUrl
+    - ... and 8 more
+  test-9.json: 21 issues found
+    - Reading Passage 1: question items count (14) does not match question range [1, 13] (expected 13)
+    - Reading Passage 2: has 0 paragraphs
+    - Reading Passage 3: question items count (13) does not match question range [27, 40] (expected 14)
+    - Listening Section 1: missing or 'MISSING' audioUrl
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (0) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: missing or 'MISSING' audioUrl
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (0) does not match question range [11, 20] (expected 10)
+    - Listening Section 3: missing or 'MISSING' audioUrl
+    - ... and 11 more
+
+--- Checking Book: cambridge-1 (4 tests found) ---
+  test-1.json: 6 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (10) does not match question range [1, 12] (expected 12)
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: question items count (10) does not match question range [11, 21] (expected 11)
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+  test-2.json: 5 issues found
+    - Reading Passage 3: question items count (13) does not match question range [28, 41] (expected 14)
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+  test-3.json: 7 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (10) does not match question range [1, 13] (expected 13)
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: question items count (10) does not match question range [24, 32] (expected 9)
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Answer Key: Reading has 38 answers instead of 40
+  test-4.json: 5 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Answer Key: Reading has 39 answers instead of 40
+
+--- Checking Book: cambridge-10 (4 tests found) ---
+  test-1.json: 8 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-10/test-1/writing-task-1.png
+    - Speaking Part 1: has 0 questions
+    - Speaking Part 2: missing or 'MISSING' cueCard
+    - Speaking Part 3: has 0 questions
+  test-2.json: 8 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-10/test-2/writing-task-1.png
+    - Speaking Part 1: has 0 questions
+    - Speaking Part 2: missing or 'MISSING' cueCard
+    - Speaking Part 3: has 0 questions
+  test-3.json: 8 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-10/test-3/writing-task-1.png
+    - Speaking Part 1: has 0 questions
+    - Speaking Part 2: missing or 'MISSING' cueCard
+    - Speaking Part 3: has 0 questions
+  test-4.json: 1 issues found
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-10/test-4/writing-task-1.png
+
+--- Checking Book: cambridge-11 (4 tests found) ---
+  test-1.json: 7 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Speaking Part 1: has 0 questions
+    - Speaking Part 2: missing or 'MISSING' cueCard
+    - Speaking Part 3: has 0 questions
+  test-2.json: 7 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Speaking Part 1: has 0 questions
+    - Speaking Part 2: missing or 'MISSING' cueCard
+    - Speaking Part 3: has 0 questions
+  test-3.json: 7 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Speaking Part 1: has 0 questions
+    - Speaking Part 2: missing or 'MISSING' cueCard
+    - Speaking Part 3: has 0 questions
+  test-4.json: 7 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Speaking Part 1: has 0 questions
+    - Speaking Part 2: missing or 'MISSING' cueCard
+    - Speaking Part 3: has 0 questions
+
+--- Checking Book: cambridge-12 (4 tests found) ---
+  test-1.json: 1 issues found
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-12/test-1/writing-task-1.png
+  test-2.json: 1 issues found
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-12/test-2/writing-task-1.png
+  test-3.json: 1 issues found
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-12/test-3/writing-task-1.png
+  test-4.json: 1 issues found
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-12/test-4/writing-task-1.png
+
+--- Checking Book: cambridge-13 (4 tests found) ---
+  test-1.json: 1 issues found
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-13/test-1/writing-task-1.png
+  test-2.json: OK
+  test-3.json: 1 issues found
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-13/test-3/writing-task-1.png
+  test-4.json: 1 issues found
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-13/test-4/writing-task-1.png
+
+--- Checking Book: cambridge-14 (4 tests found) ---
+  test-1.json: OK
+  test-2.json: OK
+  test-3.json: OK
+  test-4.json: OK
+
+--- Checking Book: cambridge-15 (4 tests found) ---
+  test-1.json: OK
+  test-2.json: OK
+  test-3.json: OK
+  test-4.json: OK
+
+--- Checking Book: cambridge-16 (4 tests found) ---
+  test-1.json: OK
+  test-2.json: OK
+  test-3.json: OK
+  test-4.json: OK
+
+--- Checking Book: cambridge-17 (4 tests found) ---
+  test-1.json: OK
+  test-2.json: OK
+  test-3.json: OK
+  test-4.json: OK
+
+--- Checking Book: cambridge-18 (4 tests found) ---
+  test-1.json: OK
+  test-2.json: OK
+  test-3.json: OK
+  test-4.json: OK
+
+--- Checking Book: cambridge-19 (4 tests found) ---
+  test-1.json: OK
+  test-2.json: OK
+  test-3.json: OK
+  test-4.json: OK
+
+--- Checking Book: cambridge-2 (4 tests found) ---
+  test-1.json: OK
+  test-2.json: OK
+  test-3.json: 3 issues found
+    - Speaking Part 1: has 0 questions
+    - Speaking Part 3: has 0 questions
+    - JSON contains the literal string 'MISSING'
+  test-4.json: OK
+
+--- Checking Book: cambridge-3 (4 tests found) ---
+  test-1.json: 4 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+  test-2.json: 4 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+  test-3.json: 5 issues found
+    - Reading Passage 3: question items count (36) does not match question range [29, 40] (expected 12)
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+  test-4.json: 4 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+
+--- Checking Book: cambridge-4 (4 tests found) ---
+  test-1.json: 4 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+  test-2.json: 5 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - JSON contains the literal string 'MISSING'
+  test-3.json: 18 issues found
+    - Reading Passage 1 Group 1 Question 1: empty or 'MISSING' prompt
+    - Reading Passage 1 Group 1 Question 2: empty or 'MISSING' prompt
+    - Reading Passage 1 Group 1 Question 3: empty or 'MISSING' prompt
+    - Reading Passage 1 Group 1 Question 4: empty or 'MISSING' prompt
+    - Reading Passage 1 Group 1 Question 5: empty or 'MISSING' prompt
+    - Reading Passage 1 Group 1 Question 6: empty or 'MISSING' prompt
+    - Reading Passage 1 Group 1 Question 7: empty or 'MISSING' prompt
+    - Reading Passage 1 Group 2 Question 8: empty or 'MISSING' prompt
+    - Reading Passage 1 Group 2 Question 9: empty or 'MISSING' prompt
+    - Reading Passage 1 Group 2 Question 10: empty or 'MISSING' prompt
+    - ... and 8 more
+  test-4.json: 5 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - JSON contains the literal string 'MISSING'
+
+--- Checking Book: cambridge-5 (4 tests found) ---
+  test-1.json: 7 issues found
+    - Reading Passage 1: question items count (13) does not match question range [8, 13] (expected 6)
+    - Reading Passage 2: question items count (13) does not match question range [14, 19] (expected 6)
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-5/test-1/writing-task-1.png
+  test-2.json: 7 issues found
+    - Reading Passage 1: question items count (13) does not match question range [11, 13] (expected 3)
+    - Reading Passage 2: question items count (13) does not match question range [14, 20] (expected 7)
+    - Reading Passage 3: question items count (14) does not match question range [28, 34] (expected 7)
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+  test-3.json: 7 issues found
+    - Reading Passage 1: question items count (13) does not match question range [1, 4] (expected 4)
+    - Reading Passage 2: question items count (13) does not match question range [18, 23] (expected 6)
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-5/test-3/writing-task-1.png
+  test-4.json: 8 issues found
+    - Reading Passage 1: question items count (11) does not match question range [4, 9] (expected 6)
+    - Reading Passage 2: question items count (13) does not match question range [14, 17] (expected 4)
+    - Reading Passage 3: question items count (16) does not match question range [27, 33] (expected 7)
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-5/test-4/writing-task-1.png
+
+--- Checking Book: cambridge-6 (4 tests found) ---
+  test-1.json: 1 issues found
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-6/test-1/writing-task-1.png
+  test-2.json: 10 issues found
+    - Reading Passage 2: question items count (13) does not match question range [14, 22] (expected 9)
+    - Reading Passage 3: question items count (10) does not match question range [27, 31] (expected 5)
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1: question items count (15) does not match question range [1, 10] (expected 10)
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: question items count (7) does not match question range [31, 40] (expected 10)
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-6/test-2/writing-task-1.png
+    - JSON contains the literal string 'MISSING'
+  test-3.json: 1 issues found
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-6/test-3/writing-task-1.png
+  test-4.json: 8 issues found
+    - Reading Passage 2: question items count (13) does not match question range [19, 24] (expected 6)
+    - Reading Passage 3: question items count (8) does not match question range [31, 34] (expected 4)
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-6/test-4/writing-task-1.png
+    - JSON contains the literal string 'MISSING'
+
+--- Checking Book: cambridge-7 (4 tests found) ---
+  test-1.json: OK
+  test-2.json: OK
+  test-3.json: OK
+  test-4.json: OK
+
+--- Checking Book: cambridge-8 (4 tests found) ---
+  test-1.json: 1 issues found
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-8/test-1/writing-task-1.png
+  test-2.json: 1 issues found
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-8/test-2/writing-task-1.png
+  test-3.json: 4 issues found
+    - Reading Passage 1: question items count (13) does not match question range [1, 3] (expected 3)
+    - Reading Passage 2: question items count (13) does not match question range [14, 18] (expected 5)
+    - Reading Passage 3: question items count (14) does not match question range [33, 36] (expected 4)
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-8/test-3/writing-task-1.png
+  test-4.json: 1 issues found
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-8/test-4/writing-task-1.png
+
+--- Checking Book: cambridge-9 (4 tests found) ---
+  test-1.json: 8 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-9/test-1/writing-task-1.png
+    - Speaking Part 1: has 0 questions
+    - Speaking Part 2: missing or 'MISSING' cueCard
+    - Speaking Part 3: has 0 questions
+  test-2.json: 8 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-9/test-2/writing-task-1.png
+    - Speaking Part 1: has 0 questions
+    - Speaking Part 2: missing or 'MISSING' cueCard
+    - Speaking Part 3: has 0 questions
+  test-3.json: 1 issues found
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-9/test-3/writing-task-1.png
+  test-4.json: 2 issues found
+    - Writing Task 1: image file not found at /Users/avazbek/Desktop/get9/public/cambridge/cambridge-9/test-4/writing-task-1.png
+    - JSON contains the literal string '[UNCLEAR'
+
+--- Checking Book: gold-1 (45 tests found) ---
+  test-1.json: 9 issues found
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-1/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-1/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-1/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-1/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Speaking has 0 parts instead of 3
+  test-10.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-10/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-10/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-10/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-10/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-11.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-12/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-12/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-12/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-12/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-12.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-13/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-13/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-13/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-13/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-13.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-14/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-14/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-14/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-14/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-14.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-15/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-15/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-15/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-15/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-15.json: 13 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-18/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-18/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-18/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-18/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 3 more
+  test-16.json: 16 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-19/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-19/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2 Group 3 Question 18: empty or 'MISSING' prompt
+    - Listening Section 2 Group 3 Question 19: empty or 'MISSING' prompt
+    - Listening Section 2 Group 3 Question 20: empty or 'MISSING' prompt
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-19/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - ... and 6 more
+  test-17.json: 13 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-20/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-20/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-20/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-20/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 3 more
+  test-18.json: 16 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-29/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 1 Group 2 Question 5: empty or 'MISSING' prompt
+    - Listening Section 1 Group 2 Question 6: empty or 'MISSING' prompt
+    - Listening Section 1 Group 2 Question 7: empty or 'MISSING' prompt
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-29/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-29/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - ... and 6 more
+  test-19.json: 13 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-32/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-32/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-32/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-32/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 3 more
+  test-2.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-2/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-2/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-2/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-2/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-20.json: 17 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-34/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-34/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-34/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-34/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4 Group 2 Question 37: empty or 'MISSING' prompt
+    - ... and 7 more
+  test-21.json: 13 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-36/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-36/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-36/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-36/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 3 more
+  test-22.json: 22 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-37/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-37/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-37/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3 Group 1 Question 21: empty or 'MISSING' prompt
+    - Listening Section 3 Group 1 Question 22: empty or 'MISSING' prompt
+    - Listening Section 3 Group 2 Question 23: empty or 'MISSING' prompt
+    - ... and 12 more
+  test-23.json: 13 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-39/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-39/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-39/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-39/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 3 more
+  test-24.json: 13 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-40/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-40/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-40/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-40/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 3 more
+  test-25.json: 14 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-41/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-41/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-41/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-41/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 4 more
+  test-26.json: 13 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-42/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-42/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-42/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-42/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 3 more
+  test-27.json: 13 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-43/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-43/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-43/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-43/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 3 more
+  test-28.json: 14 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-44/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-44/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-44/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-44/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 4 more
+  test-29.json: 14 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-45/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-45/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-45/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-45/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 4 more
+  test-3.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-3/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-3/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-3/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-3/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-30.json: 13 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-46/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-46/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-46/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-46/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 3 more
+  test-31.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-47/listening-full.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-47/listening-full.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-47/listening-full.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-47/listening-full.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-32.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-48/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-48/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-48/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-48/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-33.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-3/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-3/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-3/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-3/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-34.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-34/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-34/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-34/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-34/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-35.json: 13 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-35/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-35/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-35/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-35/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 3 more
+  test-36.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-36/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-36/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-36/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-36/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-37.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-37/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-37/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-37/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-37/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-38.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-38/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-38/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-38/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-38/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-39.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-39/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-39/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-39/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-39/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-4.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-4/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-4/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-4/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-4/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-40.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-40/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-40/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-40/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-40/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-41.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-41/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-41/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-41/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-41/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-42.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-42/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-42/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-42/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-42/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-43.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-43/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-43/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-43/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-43/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-44.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-44/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-44/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-44/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-44/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-45.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-45/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-45/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-45/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-45/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-5.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-5/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-5/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-5/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-5/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-6.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-6/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-6/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-6/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-6/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-7.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-7/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-7/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-7/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-7/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-8.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-8/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-8/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-8/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-8/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+  test-9.json: 12 issues found
+    - Reading has 0 passages instead of 3
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-9/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-9/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-9/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/gold-1/test-9/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - ... and 2 more
+
+--- Checking Book: real-ielts-trainer (6 tests found) ---
+  test-1.json: 4 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+  test-2.json: 4 issues found
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+  test-3.json: 1 issues found
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+  test-4.json: OK
+  test-5.json: OK
+  test-6.json: OK
+
+--- Checking Book: real-ielts-vol6 (6 tests found) ---
+  test-1.json: 14 issues found
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-1/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-1/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-1/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-1/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing Task 1: empty or 'MISSING' prompt
+    - Writing Task 2: empty or 'MISSING' prompt
+    - ... and 4 more
+  test-2.json: 14 issues found
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-2/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-2/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-2/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-2/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing Task 1: empty or 'MISSING' prompt
+    - Writing Task 2: empty or 'MISSING' prompt
+    - ... and 4 more
+  test-3.json: 14 issues found
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-3/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-3/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-3/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-3/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing Task 1: empty or 'MISSING' prompt
+    - Writing Task 2: empty or 'MISSING' prompt
+    - ... and 4 more
+  test-4.json: 14 issues found
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-4/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-4/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-4/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-4/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing Task 1: empty or 'MISSING' prompt
+    - Writing Task 2: empty or 'MISSING' prompt
+    - ... and 4 more
+  test-5.json: 10 issues found
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-5/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-5/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-5/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-5/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - Speaking has 0 parts instead of 3
+  test-6.json: 10 issues found
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-6/listening-section-1.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-6/listening-section-2.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-6/listening-section-3.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/real-ielts-vol6/test-6/listening-section-4.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - Speaking has 0 parts instead of 3
+
+--- Checking Book: zim-1 (5 tests found) ---
+  test-1.json: 10 issues found
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-1/listening.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-1/listening.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-1/listening.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-1/listening.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - Speaking has 0 parts instead of 3
+  test-2.json: 10 issues found
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-2/listening.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-2/listening.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-2/listening.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-2/listening.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - Speaking has 0 parts instead of 3
+  test-3.json: 10 issues found
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-3/listening.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-3/listening.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-3/listening.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-3/listening.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - Speaking has 0 parts instead of 3
+  test-4.json: 10 issues found
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-4/listening.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-4/listening.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-4/listening.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-4/listening.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - Speaking has 0 parts instead of 3
+  test-5.json: 10 issues found
+    - Listening Section 1: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-5/listening.mp3
+    - Listening Section 1: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 2: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-5/listening.mp3
+    - Listening Section 2: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 3: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-5/listening.mp3
+    - Listening Section 3: empty, 'TODO' or 'MISSING' transcript
+    - Listening Section 4: audio file not found at /Users/avazbek/Desktop/get9/public/cambridge/zim-1/test-5/listening.mp3
+    - Listening Section 4: empty, 'TODO' or 'MISSING' transcript
+    - Writing has 0 tasks instead of 2
+    - Speaking has 0 parts instead of 3
+
+Total issues found across all books: 1563

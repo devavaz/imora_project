@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import {
   Search,
@@ -39,6 +39,10 @@ import { FreeBadge, ProBadge } from "@/components/ProPaywall";
 import { usePro } from "@/hooks/usePro";
 import { canAccess } from "@/lib/pro/access";
 import { pricingHref } from "@/lib/pro/return-path";
+import {
+  buildTestsHubPath,
+  rememberTestsHub,
+} from "@/lib/tests-hub";
 import { syncCompletedTests, useCompletedTests } from "@/lib/completed-tests";
 
 export type Skill = "Reading" | "Listening" | "Writing" | "Speaking";
@@ -162,16 +166,20 @@ const SKILL_THEME: Record<
 
 const VALID_SKILLS: Skill[] = ["Reading", "Listening", "Writing", "Speaking"];
 const VALID_CATEGORIES: Category[] = ["Real-Exam", "Cambridge", "ZIM", "Gold", "101", "Mock", "Speaking"];
+const VALID_PARTS: Part[] = ["Full Test", "Part 1", "Part 2", "Part 3", "Part 4"];
 const PER_PAGE = 12;
+
+function partFromSearchParam(raw: string | null): Part {
+  if (!raw) return "Full Test";
+  if (raw === "full" || raw === "Full Test") return "Full Test";
+  if (/^[1-4]$/.test(raw)) return `Part ${raw}` as Part;
+  if (VALID_PARTS.includes(raw as Part)) return raw as Part;
+  return "Full Test";
+}
 
 export function TestsClient({ tests }: TestsClientProps) {
   const searchParams = useSearchParams();
-  const pathname = usePathname();
   const { isPro } = usePro();
-  const here =
-    pathname +
-    (searchParams.toString() ? `?${searchParams.toString()}` : "");
-  const unlockHref = pricingHref(here);
 
   // Completion is per-user, but this page is ISR-cached (shared HTML), so we
   // hydrate the "done" set client-side from the account. TTL-guarded read.
@@ -190,23 +198,57 @@ export function TestsClient({ tests }: TestsClientProps) {
     const v = searchParams.get("skill") as Skill | null;
     return v && VALID_SKILLS.includes(v) ? v : "Reading";
   });
-  const [activePart, setActivePart] = useState<Part>("Full Test");
+  const [activePart, setActivePartState] = useState<Part>(() =>
+    partFromSearchParam(searchParams.get("part")),
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDifficulty, setSelectedDifficulty] = useState<"All" | Difficulty>("All");
-  const [page, setPage] = useState(1);
+  const [page, setPageState] = useState(() => {
+    const v = parseInt(searchParams.get("page") ?? "1", 10);
+    return Math.max(1, isNaN(v) ? 1 : v);
+  });
+
+  // Single source of truth for the hub URL: query string + sessionStorage so
+  // Exit on exam pages can restore category / skill / part / page.
+  const hubPath = useMemo(
+    () =>
+      buildTestsHubPath({
+        category: activeCategory,
+        skill: activeSkill,
+        part: activePart,
+        page,
+      }),
+    [activeCategory, activeSkill, activePart, page],
+  );
+
+  useEffect(() => {
+    rememberTestsHub(hubPath);
+    if (typeof window === "undefined") return;
+    const next = hubPath === "/tests" ? "/tests" : hubPath;
+    if (window.location.pathname + window.location.search !== next) {
+      window.history.replaceState(null, "", next);
+    }
+  }, [hubPath]);
+
+  const unlockHref = pricingHref(hubPath);
+
+  const setPage = (newPage: number) => {
+    setPageState(newPage);
+  };
 
   const setActiveSkill = (skill: Skill) => {
     setActiveSkillState(skill);
-    const p = new URLSearchParams(window.location.search);
-    p.set("skill", skill);
-    window.history.replaceState(null, "", `/tests?${p.toString()}`);
+    setPageState(1);
   };
 
   const setActiveCategory = (cat: Category) => {
     setActiveCategoryState(cat);
-    const p = new URLSearchParams(window.location.search);
-    p.set("category", cat);
-    window.history.replaceState(null, "", `/tests?${p.toString()}`);
+    setPageState(1);
+  };
+
+  const setActivePart = (part: Part) => {
+    setActivePartState(part);
+    setPageState(1);
   };
 
   // Which categories have any data → others get a "SOON" badge.
@@ -245,7 +287,7 @@ export function TestsClient({ tests }: TestsClientProps) {
   const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
   if (prevFilterKey !== filterKey) {
     setPrevFilterKey(filterKey);
-    setPage(1);
+    setPageState(1);
   }
 
   const totalPages = Math.max(1, Math.ceil(filteredTests.length / PER_PAGE));
@@ -263,7 +305,8 @@ export function TestsClient({ tests }: TestsClientProps) {
   const handleResetFilters = () => {
     setSearchQuery("");
     setSelectedDifficulty("All");
-    setActivePart("Full Test");
+    setActivePartState("Full Test");
+    setPageState(1);
     toast.info("Filters cleared.");
   };
 
@@ -293,7 +336,7 @@ export function TestsClient({ tests }: TestsClientProps) {
                 className={cn(
                   "text-xs font-semibold tracking-tight transition-all px-3 py-1.5 rounded-md cursor-pointer outline-none flex items-center gap-1.5",
                   isActive
-                    ? "bg-card text-brand-primary shadow-2xs ring-1 ring-black/[0.03] dark:ring-white/[0.03]"
+                    ? "bg-card text-brand-primary shadow-2xs ring-1 ring-black/[0.03]"
                     : "text-muted-foreground/60 hover:text-foreground hover:bg-secondary/20",
                 )}
               >
@@ -437,7 +480,12 @@ export function TestsClient({ tests }: TestsClientProps) {
                     const locked = isLocked(test);
                     const href = locked ? unlockHref : test.href;
                     return (
-                    <Link key={test.id} href={href} className="block group">
+                    <Link
+                      key={test.id}
+                      href={href}
+                      className="block group"
+                      onClick={() => rememberTestsHub(hubPath)}
+                    >
                       <Card className={cn(
                         "cursor-pointer hover:ring-brand-primary/20 hover:border-brand-primary/15 transition-all duration-200 flex flex-col justify-between min-h-[150px] bg-card relative overflow-hidden h-full",
                         locked && "opacity-90",
@@ -477,7 +525,7 @@ export function TestsClient({ tests }: TestsClientProps) {
 
                         <CardFooter className="py-2.5 px-4 flex items-center justify-between text-[11px] bg-secondary/25 border-t border-border/30">
                           {isDone(test) ? (
-                            <span className="flex items-center gap-1 text-xsmall font-semibold text-emerald-600 dark:text-emerald-500">
+                            <span className="flex items-center gap-1 text-xsmall font-semibold text-emerald-600">
                               <CheckCircle2 className="h-3 w-3" strokeWidth={2} />
                               Completed
                             </span>
@@ -505,7 +553,12 @@ export function TestsClient({ tests }: TestsClientProps) {
                     const locked = isLocked(test);
                     const href = locked ? unlockHref : test.href;
                     return (
-                    <Link key={test.id} href={href} className="block group">
+                    <Link
+                      key={test.id}
+                      href={href}
+                      className="block group"
+                      onClick={() => rememberTestsHub(hubPath)}
+                    >
                       <Card className={cn(
                         "cursor-pointer hover:border-brand-primary/25 hover:ring-1 hover:ring-brand-primary/10 transition-all duration-150 flex flex-col bg-card relative overflow-hidden h-full",
                         locked && "opacity-90",
@@ -532,7 +585,7 @@ export function TestsClient({ tests }: TestsClientProps) {
                         </div>
                         <div className="mt-auto px-3 py-1.5 flex items-center justify-between text-xsmall border-t border-border/30 bg-secondary/20">
                           {isDone(test) ? (
-                            <span className="flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-500">
+                            <span className="flex items-center gap-1 font-semibold text-emerald-600">
                               <CheckCircle2 className="h-2.5 w-2.5" strokeWidth={2} />
                               Completed
                             </span>

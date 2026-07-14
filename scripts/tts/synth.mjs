@@ -251,7 +251,13 @@ const entry = {
   drill: {
     id: `tts-${scriptId}`, skill: "listening", questionType,
     source: `tts/${scriptId}`, difficulty: script.difficulty || "medium",
-    listening: { audioUrl, transcript: script.turns.map((t) => `${t.speaker}: ${t.text}`).join("\n"), context: script.context },
+    listening: {
+      audioUrl,
+      transcript: script.turns.map((t) => `${t.speaker}: ${t.text}`).join("\n"),
+      context: script.context,
+      ...(script.mapImageUrl ? { mapImageUrl: script.mapImageUrl } : {}),
+      ...(script.imagePrompt ? { imagePrompt: script.imagePrompt } : {}),
+    },
     group, answers: script.drill.answers,
   },
 };

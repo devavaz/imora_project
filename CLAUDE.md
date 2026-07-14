@@ -136,4 +136,4 @@ R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_BUCKET_NAME
 | `curriculum` / `lessons` | Course structure + MDX lesson bodies |
 | `user_sessions` | Per-user practice history |
 | `user_aggregates` | Per-user XP, streaks, accuracy stats |
-| `asset_overrides` | Admin-uploaded image URL overrides per slot |
+| `cambridge_assets` | Admin image overrides (slot id → R2 public URL under `cambridge/overrides/`) |

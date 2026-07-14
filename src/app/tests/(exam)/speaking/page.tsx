@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
+import { useTestsHubHref } from "@/lib/tests-hub";
 import { recordPracticeSession } from "@/lib/activity/record";
 import { useGrade } from "@/hooks/useGrade";
 import GradePanel from "@/components/GradePanel";
@@ -80,6 +81,7 @@ const SpeechSpectrogram = ({ isActive }: { isActive: boolean }) => {
 };
 
 export default function SpeakingExamPage() {
+  const testsHubHref = useTestsHubHref();
   const [prepTimeLeft, setPrepTimeLeft] = useState(60);
   const [isPrepping, setIsPrepping] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -244,7 +246,7 @@ export default function SpeakingExamPage() {
       <header className="border-b border-slate-200 bg-white/95 backdrop-blur px-4 py-2 flex shrink-0 items-center justify-between z-30">
         <div className="flex items-center gap-3">
           <Link
-            href="/tests"
+            href={testsHubHref}
             className="flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors"
           >
             <ChevronLeft className="h-3.5 w-3.5" /> Back to Tests

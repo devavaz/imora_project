@@ -1,0 +1,11 @@
+# ── Large media: production serves these from Cloudflare R2 ─────────────────
+# Keep local copies under public/ for offline/dev. Shipping them in the
+# serverless/static artifact (~3GB+) slows every deploy and cold start.
+# Audio delivery: /api/cambridge-audio (private R2). Dictation: NEXT_PUBLIC_R2_PUBLIC_URL.
+
+public/cambridge/**/*.mp3
+public/dictation/**/*.mp3
+
+# Generated TTS scratch audio (uploaded to R2 by scripts/tts/upload-r2.mjs)
+public/tts-free/**
+public/drills/audio/**

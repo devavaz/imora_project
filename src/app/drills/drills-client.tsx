@@ -30,6 +30,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { QuestionType } from "@/data/cambridge/types";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
+import { typeCardBlurb } from "@/data/drills/type-coaching";
 import type { DailyLevelMatrix, DrillDifficulty } from "@/data/drills/types";
 
 type LevelFilter = "All" | DrillDifficulty;
@@ -207,30 +208,32 @@ export function DrillsClient({
         <EmptyState />
       ) : (
         <>
-          {/* Explainer card */}
-          {!isListening && (
-            <div className="bg-brand-surface ring-1 ring-brand-primary/10 rounded-xl p-4 flex items-start gap-3">
-              <div className="h-8 w-8 rounded-lg bg-card border border-brand-primary/15 text-brand-primary flex items-center justify-center shrink-0">
-                <Target className="h-4 w-4" />
-              </div>
-              <div className="space-y-0.5 flex-1">
-                <h2 className="text-sm font-semibold text-foreground">
-                  Fresh drills built from open-licensed science writing
-                </h2>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Short reading passages adapted from CC-BY sources like The Conversation and Wikipedia, written to exam difficulty. New material added regularly.
-                </p>
-              </div>
-              <div className="hidden sm:flex flex-col items-end shrink-0">
-                <span className="text-xsmall uppercase font-mono text-muted-foreground/60 tracking-wider">
-                  Available
-                </span>
-                <span className="text-base font-semibold text-brand-primary font-mono">
-                  {totalAvailable}
-                </span>
-              </div>
+          {/* Explainer card — skill-specific */}
+          <div className="bg-brand-surface ring-1 ring-brand-primary/10 rounded-xl p-4 flex items-start gap-3">
+            <div className="h-8 w-8 rounded-lg bg-card border border-brand-primary/15 text-brand-primary flex items-center justify-center shrink-0">
+              <Target className="h-4 w-4" />
             </div>
-          )}
+            <div className="space-y-0.5 flex-1">
+              <h2 className="text-sm font-semibold text-foreground">
+                {isListening
+                  ? "Train one listening skill at a time"
+                  : "Train one reading skill at a time"}
+              </h2>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {isListening
+                  ? "Each type targets a real exam move — spelling names, tracking map directions, holding options until the speaker corrects themselves. Pick your weak type and practise until the method sticks."
+                  : "Short passages with one question type. Each card tells you what skill it builds and how to improve — use that method, then check your mistakes carefully."}
+              </p>
+            </div>
+            <div className="hidden sm:flex flex-col items-end shrink-0">
+              <span className="text-xsmall uppercase font-mono text-muted-foreground/60 tracking-wider">
+                Available
+              </span>
+              <span className="text-base font-semibold text-brand-primary font-mono">
+                {totalAvailable}
+              </span>
+            </div>
+          </div>
 
           {/* Level filter — mirrors the Tests Hub pattern */}
           {showLevelFilter && (
@@ -322,7 +325,9 @@ export function DrillsClient({
                             variant="outline"
                             className="text-xsmall px-1.5 py-0 border-border/70 bg-background/50 font-mono normal-case tracking-normal"
                           >
-                            {count} q
+                            {isListening
+                              ? `${count} drill${count === 1 ? "" : "s"}`
+                              : `${count} q`}
                           </Badge>
                         </div>
                       </div>
@@ -345,8 +350,11 @@ export function DrillsClient({
                           </p>
                         ) : (
                           <p className="text-xs text-muted-foreground/75 leading-relaxed">
-                            {count} fresh drill{count === 1 ? "" : "s"} from
-                            open-licensed science writing.
+                            {typeCardBlurb(
+                              type,
+                              isListening ? "listening" : "reading",
+                              count,
+                            )}
                           </p>
                         )}
                       </div>

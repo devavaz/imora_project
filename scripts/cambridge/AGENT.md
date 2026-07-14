@@ -159,13 +159,83 @@ These rules govern the content you put into each `test-<n>.json`.
 ### Completion-type groups
 - For `summary_completion`, `note_completion`, `table_completion`,
   `flow_chart_completion`: put the full surrounding text in `group.context`
-  with `_____` (five underscores) marking each blank. The `items` array still
-  has one entry per question — `item.prompt` is the sentence containing that
-  specific blank, so it can be rendered standalone if needed.
+  with `N_____` blanks (canonical: digit + five underscores). The `items` array still
+  has one entry per question — `item.prompt` is a short label for that blank.
+- **Never** set `context` to only numbered blanks:
+
+```text
+# BAD — UI looks empty (gold-exam-essentials listening bug)
+1_____
+2_____
+3_____
+
+# GOOD — book skeleton
+COMPLAINT RECORD
+Holiday booked in name of: 1_____
+Address: Flat 4, 2_____
+```
+
+Validate: `context_bare_blanks` (seed-blocking). Same rule for **listening and reading**.
+
+### Listening groups (required quality)
+
+- Schema: `listening` is an **array of 4 sections**, each with `groups[].items`.
+- Renderer uses `items` (not a `questions` field). Empty `items` = empty UI.
+- Answers + `audioUrl` alone are **not** shippable.
+- Forbidden stubs: `note N`, `item N`, `Sentence N`, `Question N`, `map location N`.
+- MCQ: real `item.options` from the book — not `"Option A"`.
+- Matching: real prompts + `choices` from the book — not `"Option A"`.
+- Reference good JSON: `cambridge-19/test-1.json` listening Section 1.
+- Exam Essentials rebuild helper: `scripts/cambridge/rebuild-ee-listening.mjs`.
 
 ### Matching headings
 - `choices` lists headings with labels `i`, `ii`, `iii`, ... and their text.
 - `items[].prompt` is the paragraph identifier ("Paragraph A", "Paragraph B"...).
+- **ONE group for the whole task** — e.g. Questions 4–9 → a single group with
+  `"range": [4, 9]`, six items, and a shared `choices` pool. The UI renders the
+  header from `range` as `Questions 4–9`.
+- **NEVER** emit six singleton groups (`[4,4]`, `[5,5]`, …) of type
+  `short_answer` just because OCR listed “4 Paragraph B / 5 Paragraph C” on
+  separate lines. That produces the broken UI `Questions 5–5`, `Questions 6–6`,
+  etc. and loses the heading bank.
+- Detection heuristic when structuring: if several consecutive items have
+  prompts like `Paragraph B` / `Paragraph C` (or “Section A”) and the paper
+  says “List of Headings” / “Choose the correct heading”, merge them into one
+  `matching_headings` group before writing JSON.
+
+### Choose TWO / THREE (multiple_choice_multi)
+- Option text is **verbatim** from the paper — never paraphrase a shorter list.
+- If the book says “Choose THREE letters A–H”, JSON must include **A through H**.
+- Put the same list on `group.choices` and on each multi item’s `options`.
+- Strip tip-box OCR out of option lines (“When you have to answer multiple choice…”).
+- Real failure: mcgraw-ielts-6 test 6 Q1–3 shipped with invented A–G wording.
+
+### Note / table / summary / flow-chart completion (reading and listening)
+- `group.context` must be the **full labeled skeleton** with `N_____` blanks.
+- Summaries: continuous book prose + blanks — not tip-box fragments mid-sentence.
+- Flow charts: title + every step with blanks — not steps like `3` or `Item 10`.
+- `items[].prompt` must come from **that same skeleton**, not from another skill.
+- **Never** leave `context` as bare `10_____\n11_____` or dump the skeleton only
+  into `instructions`.
+- Real failures:
+  - mcgraw-ielts-6 T6 Q10–13: listening stems on a reading note
+  - mcgraw-ielts-6 T5 Q1–5 / Q6–10: tip boxes + garbage flowchart until rebuilt
+
+### Tip boxes (scanned / “guided” books)
+- OCR often merges pedagogical side tips into question text.
+- Strip phrases like “When you have to…”, “some summaries are a summary of the
+  complete passage”, “Before you start filling in gaps…”, “allow you to do the
+  task more quickly” **before** writing JSON.
+- If still polluted, re-read that page image and rebuild the skeleton by hand.
+
+### Skill isolation
+- Build `reading` groups from reading pages only; `listening` from listening pages only.
+- Do not search “line starting with N” across the whole test OCR — dual-column
+  scans and tip bubbles cause skill bleed.
+
+### Single MCQ completeness
+- Every `multiple_choice` item needs the full printed option set (usually A–D).
+- Missing letters (A, C, D only) are a ship blocker — re-OCR that stem.
 
 ### Speaking
 - Part 1: 4-6 questions across 2-3 topics. `questions: []` for each part of Part 1.
@@ -342,6 +412,60 @@ In the final summary (see §7), list every image file you placed with:
 - whether it's a "clean crop" or "whole-page (uncropped) — needs human re-crop".
 
 Also list any expected images you could NOT produce, with the reason.
+
+---
+
+## 4b. Dual-column OCR & guided books (do not ship garbage)
+
+Scanned books (e.g. Exam Essentials) and “guided” task pages caused repeated
+production bugs. **These fail `cambridge:validate` and block seed.**
+
+### Reading paragraphs must be continuous prose
+
+`reading[i].paragraphs[].text` is **only** the academic passage. Forbidden:
+
+| Contamination | Symptom in UI |
+|---------------|----------------|
+| Dual-column OCR still interleaved (`word \| word`, `---COL---`, `===== PAGE`) | Unreadable left pane |
+| Task guide / step-by-step / “Write your answers in boxes…” | Guide text instead of passage |
+| Placeholder “being extracted…” | Empty-looking exam |
+
+**OCR:** prefer full-page (`columns=0`) for reading bodies, then **rewrite** into
+clean paragraphs. Never paste raw two-column dumps into JSON.
+
+### Word-bank summary boxes
+
+```json
+"choices": [ { "label": "A", "text": "story-telling" }, { "label": "B", "text": "confusing" } ]
+```
+
+Answers = **words**, not letters. Never `{ "label": "story-telling", "text": "story-telling" }`
+(UI shows “story-telling — story-telling”). `normalize --write` re-letters these.
+
+### Validate before seed
+
+```bash
+npm run cambridge:normalize -- --book=<id> --write
+npm run cambridge:validate -- --book=<id>
+```
+
+Error codes that block seed: `passage_ocr_garbage`, `passage_guide_contamination`,
+`choices_wordbank`, `choices_placeholder`, `passage_placeholder`, `thin_passage`,
+`context_bare_blanks`, `context_empty`, `stub_prompt`, `mcq_options`,
+`mcq_placeholder_options`, `choices_pool`, `items_count`, `audio`, …
+
+### Listening bare blanks & stub stems (do not ship “empty listening”)
+
+Repeated production failure: listening had 40 answer keys and mp3s, but groups
+used bare `1_____\n2_____` contexts and prompts like `note 16` / `item 11`. The
+app showed **no usable questions**.
+
+Before seed, for every listening group:
+
+1. Completion types → labeled book skeleton in `context` (see Completion-type groups).
+2. Every `items[].prompt` is a real stem or blank label from the book.
+3. MCQ/matching options/choices match the printed list.
+4. `npm run cambridge:validate` reports 0 errors on those codes.
 
 ---
 

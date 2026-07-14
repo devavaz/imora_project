@@ -7,8 +7,9 @@ Free TTS synth for IELTS listening scripts: Edge TTS and/or Kokoro-ONNX.
   .venv-tts/bin/python scripts/tts/synth-free.py --script=s3-group-project-multi --provider=both
 
 Writes:
-  /tmp/tts-free/<scriptId>-<provider>.mp3
-  optional --wire → append/update src/data/tts/episodes.json (local audio URL under /tts-free/)
+  /tmp/tts-free/<scriptId>-<provider>.mp3   (work dir only — provider name not public)
+  public/drills/audio/<scriptId>.mp3        (product path — no tts / no kokoro)
+  --wire → episodes.json with drill.id=<scriptId>, source=listening/<scriptId>
 """
 from __future__ import annotations
 
@@ -16,17 +17,42 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import wave
 from pathlib import Path
 
+# Spelling / digit dictation pacing.
+# Per-letter synth clips sound laboured (start/stop overhead). Instead we synth
+# the whole letter run as ONE utterance with period separators so Kokoro
+# inserts light beats without dragging. Dialogue stays at speed 1.0.
+SPELL_UTTERANCE_SPEED = 0.92
+DIGIT_UTTERANCE_SPEED = 0.94
+# Tiny breath only before the letter run starts (ms).
+SPELL_PREFIX_GAP_MS = 50
+
+# F, A, I, R, C, H, I, L, D  or  F, A, I, R, C, H, I, L, D.
+_COMMA_SPELL_RE = re.compile(r"\b(?:[A-Z],\s*){2,}[A-Z]\b\.?")
+# legacy hyphen form still expanded if present
+_HYPHEN_SPELL_RE = re.compile(r"\b(?:[A-Z]-){2,}[A-Z]\b\.?")
+_DIGIT_WORDS = (
+    "zero|oh|nought|one|two|three|four|five|six|seven|eight|nine"
+)
+_COMMA_DIGIT_RE = re.compile(
+    rf"\b(?:(?:{_DIGIT_WORDS}),\s*){{2,}}(?:{_DIGIT_WORDS})\b\.?",
+    re.I,
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "src" / "data" / "tts" / "scripts"
 MANIFEST = ROOT / "src" / "data" / "tts" / "episodes.json"
 OUT_DIR = Path("/tmp/tts-free")
-PUBLIC_DIR = ROOT / "public" / "tts-free"
+# Product-facing audio path — do NOT use public/tts-free or *-kokoro in URLs/ids.
+PUBLIC_DIR = ROOT / "public" / "drills" / "audio"
+# Legacy dir still read by upload-r2 for older local files
+LEGACY_PUBLIC_DIR = ROOT / "public" / "tts-free"
 KOKORO_DIR = ROOT / ".venv-tts" / "kokoro-models"
 
 # Edge Neural British voices
@@ -148,21 +174,134 @@ def stitch(parts: list[tuple[Path, int]], out_mp3: Path, work: Path):
     return int(round(float(dur)))
 
 
-async def synth_edge_turn(text: str, voice: str, out: Path):
+def _letters_from_spell_match(raw: str) -> list[str]:
+    """'F, A, I, R.' or 'F-A-I-R' → ['F','A','I','R']"""
+    body = raw.rstrip(".")
+    if "-" in body and "," not in body:
+        return [p.strip() for p in body.split("-") if p.strip()]
+    return [p.strip() for p in body.split(",") if p.strip()]
+
+
+def split_paced_segments(text: str) -> list[tuple[str, int, float]]:
+    """
+    Split a turn into (utterance, gap_after_ms, speed) pieces so letter/digit
+    dictation can be synthesised one unit at a time with real silence between.
+
+    Non-spelling turns return a single segment (full text, gap 0, speed 1.0).
+    """
+    # Prefer the first spelling or digit-dictation span in the turn.
+    candidates: list[tuple[int, int, str, str]] = []  # start, end, kind, match
+    for m in _COMMA_SPELL_RE.finditer(text):
+        candidates.append((m.start(), m.end(), "spell", m.group(0)))
+    for m in _HYPHEN_SPELL_RE.finditer(text):
+        candidates.append((m.start(), m.end(), "spell", m.group(0)))
+    for m in _COMMA_DIGIT_RE.finditer(text):
+        candidates.append((m.start(), m.end(), "digit", m.group(0)))
+    if not candidates:
+        return [(text, 0, 1.0)]
+
+    # Expand the earliest paced span (typical: one spelling per turn).
+    candidates.sort(key=lambda c: c[0])
+    start, end, kind, match = candidates[0]
+    prefix = text[:start].rstrip(" —–-\t")
+    suffix = text[end:].lstrip(" —–-\t")
+    # Drop a trailing connector left on the prefix ("that's", "Sure —")
+    segments: list[tuple[str, int, float]] = []
+
+    if prefix:
+        # Short breath before letters start (not a full stop-and-wait).
+        pre = prefix if prefix[-1] in ".!?…" else prefix + "."
+        segments.append((pre, SPELL_PREFIX_GAP_MS, 1.0))
+
+    if kind == "spell":
+        letters = _letters_from_spell_match(match)
+        # One utterance: "F. A. I. R. C. H. I. L. D." — clear letter names,
+        # natural micro-pauses, no per-letter clip overhead.
+        utt = ". ".join(letters) + "."
+        segments.append((utt, 40, SPELL_UTTERANCE_SPEED))
+    else:
+        digits = [p.strip() for p in match.rstrip(".").split(",") if p.strip()]
+        utt = ". ".join(digits) + "."
+        segments.append((utt, 40, DIGIT_UTTERANCE_SPEED))
+
+    if suffix:
+        # Avoid double full-stops if suffix already starts with punctuation.
+        suf = suffix if suffix[0].isupper() or suffix[0] in "\"'" else suffix
+        segments.append((suf, 0, 1.0))
+
+    return segments or [(text, 0, 1.0)]
+
+
+def concat_wav_segments(pieces: list[tuple[Path, int]], out: Path, work: Path, tag: str):
+    """pieces = [(wav, gap_after_ms), ...] → single mono 24k wav at out."""
+    seq: list[Path] = []
+    for j, (wav, gap) in enumerate(pieces):
+        norm = work / f"{tag}-n{j:02d}.wav"
+        run_ffmpeg(["-i", str(wav), "-ar", "24000", "-ac", "1", str(norm)])
+        seq.append(norm)
+        if gap and gap > 0:
+            sil = work / f"{tag}-sil-{gap}-{j}.wav"
+            if not sil.exists():
+                silence_wav(sil, gap)
+            seq.append(sil)
+    list_file = work / f"{tag}-concat.txt"
+    list_file.write_text("\n".join(f"file '{p}'" for p in seq))
+    run_ffmpeg(
+        ["-f", "concat", "-safe", "0", "-i", str(list_file), "-ar", "24000", "-ac", "1", str(out)]
+    )
+
+
+async def synth_edge_turn(text: str, voice: str, out: Path, speed: float = 1.0):
     import edge_tts
 
-    communicate = edge_tts.Communicate(text, voice)
+    # Edge rate: "+0%" default; map speed 0.82 → about -18%
+    rate_pct = int(round((speed - 1.0) * 100))
+    rate = f"{rate_pct:+d}%"
+    communicate = edge_tts.Communicate(text, voice, rate=rate)
     # edge saves mp3; convert to wav for concat
     mp3 = out.with_suffix(".mp3")
     await communicate.save(str(mp3))
     run_ffmpeg(["-i", str(mp3), "-ar", "24000", "-ac", "1", str(out)])
 
 
-def synth_kokoro_turn(kokoro, text: str, voice: str, out: Path):
+def synth_kokoro_turn(kokoro, text: str, voice: str, out: Path, speed: float = 1.0):
     import soundfile as sf
 
-    samples, sr = kokoro.create(text, voice=voice, speed=1.0, lang="en-gb")
+    samples, sr = kokoro.create(text, voice=voice, speed=speed, lang="en-gb")
     sf.write(str(out), samples, sr)
+
+
+async def synth_turn_paced(
+    *,
+    provider: str,
+    kokoro,
+    text: str,
+    voice: str,
+    out: Path,
+    work: Path,
+    turn_i: int,
+):
+    """Synth one dialogue turn; letter/digit dictation is split with real pauses."""
+    segments = split_paced_segments(text)
+    if len(segments) == 1:
+        utt, _, speed = segments[0]
+        if provider == "edge":
+            await synth_edge_turn(utt, voice, out, speed=speed)
+        else:
+            synth_kokoro_turn(kokoro, utt, voice, out, speed=speed)
+        return "flat"
+
+    pieces: list[tuple[Path, int]] = []
+    for j, (utt, gap_ms, speed) in enumerate(segments):
+        part = work / f"{turn_i:03d}-seg{j:02d}.wav"
+        if provider == "edge":
+            await synth_edge_turn(utt, voice, part, speed=speed)
+        else:
+            synth_kokoro_turn(kokoro, utt, voice, part, speed=speed)
+        pieces.append((part, gap_ms))
+    concat_wav_segments(pieces, out, work, tag=f"{turn_i:03d}")
+    n_letters = sum(1 for u, _, s in segments if s < 1.0)
+    return f"paced×{len(segments)} (~{n_letters} units)"
 
 
 async def render(script_id: str, provider: str, wire: bool):
@@ -220,70 +359,100 @@ async def render(script_id: str, provider: str, wire: bool):
         voice = voice_map[sp]
         wav = work / f"{i:03d}.wav"
         gap = int(turn.get("gapAfterMs") or (700 if sp == "Narrator" else 350))
+        mode = await synth_turn_paced(
+            provider=provider,
+            kokoro=kokoro,
+            text=text,
+            voice=voice,
+            out=wav,
+            work=work,
+            turn_i=i,
+        )
         if provider == "edge":
-            await synth_edge_turn(text, voice, wav)
-            # small politeness delay
             await asyncio.sleep(0.15)
-        else:
-            synth_kokoro_turn(kokoro, text, voice, wav)
         parts.append((wav, gap))
-        print(f"  ✓ {i+1}/{len(turns)}  {sp} ({voice}): {text[:48]}…")
+        flag = f" [{mode}]" if mode != "flat" else ""
+        print(f"  ✓ {i+1}/{len(turns)}  {sp} ({voice}): {text[:48]}…{flag}")
 
-    out_mp3 = OUT_DIR / f"{script_id}-{provider}.mp3"
-    dur = stitch(parts, out_mp3, work)
-    print(f"\nStitched → {out_mp3} ({dur//60}:{dur%60:02d})")
+    # Keep provider in the work-file name only (never in product id/URL).
+    work_mp3 = OUT_DIR / f"{script_id}-{provider}.mp3"
+    dur = stitch(parts, work_mp3, work)
+    print(f"\nStitched → {work_mp3} ({dur//60}:{dur%60:02d})")
 
-    # copy into public for local serving
+    # Product-facing file: /drills/audio/<scriptId>.mp3 (no tts / no kokoro in path)
     PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
-    public_mp3 = PUBLIC_DIR / f"{script_id}-{provider}.mp3"
-    shutil.copy2(out_mp3, public_mp3)
-    audio_url = f"/tts-free/{script_id}-{provider}.mp3"
+    public_mp3 = PUBLIC_DIR / f"{script_id}.mp3"
+    shutil.copy2(work_mp3, public_mp3)
+    audio_url = f"/drills/audio/{script_id}.mp3"
     print(f"Public → {public_mp3}")
 
     if wire:
-        entry_id = f"{script_id}-{provider}"
-        if provider == "edge":
-            credit = "Get9 · Edge TTS (Microsoft Neural) — original IELTS listening script"
-            title_suffix = " · Get9 Edge"
-        else:
-            credit = "Get9 · Kokoro — original IELTS listening script"
-            title_suffix = " · Get9 Kokoro"
+        # Clean product ids: never prefix tts- or suffix -kokoro/-edge
+        entry_id = script_id
+        credit = "Get9 · original IELTS listening practice"
         type_aliases = {"form_completion": "note_completion", "matching": "matching_features"}
         raw_type = script["drill"]["group"]["type"]
         qtype = type_aliases.get(raw_type, raw_type)
         group = {**script["drill"]["group"], "type": qtype}
         entry = {
             "id": entry_id,
-            "title": f"{script['title']}{title_suffix}",
+            "title": script["title"],
             "section": script.get("section"),
             "durationSec": dur,
             "audioUrl": audio_url,
             "credit": credit,
             "drill": {
-                "id": f"tts-{entry_id}",
+                "id": entry_id,
                 "skill": "listening",
                 "questionType": qtype,
-                "source": f"tts/{entry_id}",
+                "source": f"listening/{entry_id}",
                 "difficulty": script.get("difficulty") or "medium",
                 "listening": {
                     "audioUrl": audio_url,
                     "transcript": "\n".join(f"{t['speaker']}: {t['text']}" for t in turns),
                     "context": script.get("context"),
+                    **(
+                        {"mapImageUrl": script["mapImageUrl"]}
+                        if script.get("mapImageUrl")
+                        else {}
+                    ),
+                    **(
+                        {"imagePrompt": script["imagePrompt"]}
+                        if script.get("imagePrompt")
+                        else {}
+                    ),
                 },
                 "group": group,
                 "answers": script["drill"]["answers"],
             },
         }
         manifest = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else []
-        idx = next((i for i, e in enumerate(manifest) if e.get("id") == entry_id), -1)
+        # Prefer clean id; also replace legacy tts-…-kokoro rows for same script
+        legacy_ids = {
+            entry_id,
+            f"{script_id}-kokoro",
+            f"{script_id}-edge",
+            f"tts-{script_id}",
+            f"tts-{script_id}-kokoro",
+            f"tts-{script_id}-edge",
+        }
+        idx = next(
+            (
+                i
+                for i, e in enumerate(manifest)
+                if e.get("id") in legacy_ids
+                or e.get("drill", {}).get("id") in legacy_ids
+            ),
+            -1,
+        )
         if idx >= 0:
             manifest[idx] = entry
         else:
             manifest.append(entry)
         MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n")
-        print(f"Wrote manifest entry → {entry_id}")
+        print(f"Wrote manifest entry → {entry_id} (drill id / source without tts|kokoro)")
 
-    return out_mp3, dur
+    return work_mp3, dur
 
 
 async def main():
@@ -291,7 +460,11 @@ async def main():
     ap.add_argument("--script", default="", help="Script id, or omit with --all")
     ap.add_argument("--all", action="store_true", help="Render every script under src/data/tts/scripts/")
     ap.add_argument("--provider", choices=["edge", "kokoro", "both"], default="kokoro")
-    ap.add_argument("--wire", action="store_true", help="Write episodes.json + public/tts-free")
+    ap.add_argument(
+        "--wire",
+        action="store_true",
+        help="Write episodes.json + public/drills/audio/<id>.mp3 (clean product ids)",
+    )
     ap.add_argument("--skip-existing", action="store_true", help="Skip if public mp3 already exists")
     args = ap.parse_args()
 
@@ -305,10 +478,9 @@ async def main():
     providers = ["edge", "kokoro"] if args.provider == "both" else [args.provider]
     for script_id in ids:
         for p in providers:
-            out = OUT_DIR / f"{script_id}-{p}.mp3"
-            public = PUBLIC_DIR / f"{script_id}-{p}.mp3"
+            public = PUBLIC_DIR / f"{script_id}.mp3"
             if args.skip_existing and public.exists() and public.stat().st_size > 1000:
-                print(f"skip {script_id}-{p} (exists)")
+                print(f"skip {script_id} (exists)")
                 continue
             await render(script_id, p, wire=args.wire)
             print()

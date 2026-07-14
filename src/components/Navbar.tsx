@@ -8,7 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   SunHorizon,
   UserCircle,
-  SignOut,
+
   BookOpenText,
   Cards,
   Exam,
@@ -94,7 +94,7 @@ function NavbarContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const skillParam = searchParams.get("skill");
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const adminUrl = process.env.NEXT_PUBLIC_ADMIN_URL || "http://localhost:3001";
   const navSectionsForUser: NavSection[] = isOwner(user?.email)
     ? [...navSections, { header: "Admin", items: [{ href: adminUrl, label: "Admin", icon: ShieldCheck, tint: "text-foreground", match: () => false }] }]
@@ -131,6 +131,53 @@ function NavbarContent() {
     document.addEventListener("mousedown", onDocMouseDown);
     return () => document.removeEventListener("mousedown", onDocMouseDown);
   }, []);
+
+  // After first paint, warm the routes users open most — makes nav feel instant.
+  useEffect(() => {
+    const routes = [
+      "/home",
+      "/drills/reading",
+      "/drills/listening",
+      "/tests",
+      "/courses/all",
+      "/planner",
+      "/vocabulary",
+    ];
+    let cancelled = false;
+    const run = () => {
+      if (cancelled) return;
+      for (const href of routes) {
+        try {
+          router.prefetch(href);
+        } catch {
+          /* prefetch is best-effort */
+        }
+      }
+    };
+    // Prefer idle; fall back so mobile Safari still prefetches.
+    const ric = (
+      window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      }
+    ).requestIdleCallback;
+    let idleId: number | undefined;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    if (typeof ric === "function") {
+      idleId = ric(run, { timeout: 2500 });
+    } else {
+      timeoutId = setTimeout(run, 1200);
+    }
+    return () => {
+      cancelled = true;
+      if (idleId != null) {
+        (
+          window as Window & { cancelIdleCallback?: (id: number) => void }
+        ).cancelIdleCallback?.(idleId);
+      }
+      if (timeoutId != null) clearTimeout(timeoutId);
+    };
+  }, [router]);
 
   const selectProduct = (key: ProductKey, available: boolean) => {
     if (!available) return;
@@ -231,47 +278,35 @@ function NavbarContent() {
         <div className="shrink-0 border-t border-border/60 bg-surface/40 px-2.5 pt-2.5 pb-2.5">
 
           {user ? (
-            <div className="flex flex-col gap-1">
-              <Link
-                href="/profile"
-                className={`flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 transition-colors ${
-                  pathname === "/profile"
-                    ? "bg-primary/10 text-primary"
-                    : "text-foreground/85 hover:bg-white hover:text-foreground"
-                }`}
-              >
-                {user.photoURL ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={user.photoURL}
-                    alt={user.displayName || "Profile"}
-                    width={28}
-                    height={28}
-                    referrerPolicy="no-referrer"
-                    className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-border"
-                  />
-                ) : (
-                  <UserCircle
-                    size={26}
-                    weight={pathname === "/profile" ? "fill" : "duotone"}
-                    className={`shrink-0 ${pathname === "/profile" ? "text-primary" : "text-foreground/70"}`}
-                  />
-                )}
-                <span className="min-w-0 flex-1 truncate text-sm font-bold">
-                  {user.displayName?.split(" ")[0] || "Profile"}
-                </span>
-              </Link>
-              <button
-                onClick={async () => {
-                  await signOut();
-                  window.location.href = "/";
-                }}
-                className="flex w-full items-center justify-center gap-1.5 rounded-lg border-[1.5px] border-foreground/15 bg-white px-2.5 py-1.5 text-sm font-semibold text-foreground/75 transition-colors hover:border-foreground/40 hover:bg-surface hover:text-foreground"
-              >
-                <SignOut size={14} weight="bold" />
-                Sign out
-              </button>
-            </div>
+            <Link
+              href="/profile"
+              className={`flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 transition-colors ${
+                pathname === "/profile"
+                  ? "bg-primary/10 text-primary"
+                  : "text-foreground/85 hover:bg-white hover:text-foreground"
+              }`}
+            >
+              {user.photoURL ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={user.photoURL}
+                  alt={user.displayName || "Profile"}
+                  width={28}
+                  height={28}
+                  referrerPolicy="no-referrer"
+                  className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-border"
+                />
+              ) : (
+                <UserCircle
+                  size={26}
+                  weight={pathname === "/profile" ? "fill" : "duotone"}
+                  className={`shrink-0 ${pathname === "/profile" ? "text-primary" : "text-foreground/70"}`}
+                />
+              )}
+              <span className="min-w-0 flex-1 truncate text-sm font-bold">
+                {user.displayName?.split(" ")[0] || "Profile"}
+              </span>
+            </Link>
           ) : (
             <div className="flex flex-col gap-1.5">
               <button

@@ -932,6 +932,7 @@ body {
   letter-spacing: -0.015em;
 }
 
+
 /* ── Hand-drawn examiner's circle around the hero accent word ── */
 .draw-circle {
   stroke-dasharray: 1;

@@ -9,21 +9,21 @@ export default function ProfileLoading() {
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
 
-      <main className="mx-auto max-w-[1080px] px-8 pt-8 pb-24 max-md:px-4 max-md:pt-5 max-md:pb-28">
-        {/* Header */}
-        <div className="mb-7 max-md:mb-5">
-          <div className="h-3 w-16 rounded skeleton" />
-          <div className="mt-2 h-8 w-48 rounded-lg skeleton" />
-          <div className="mt-2 h-4 w-64 rounded skeleton" />
+      <main className="mx-auto max-w-[1080px] px-8 pt-7 pb-24 max-md:px-4 max-md:pt-5 max-md:pb-28">
+        <div className="mb-6 flex items-center gap-4 max-md:mb-5">
+          <div className="h-12 w-12 rounded-2xl skeleton max-md:h-11 max-md:w-11" />
+          <div className="space-y-2">
+            <div className="h-6 w-40 rounded-lg skeleton" />
+            <div className="h-4 w-48 rounded skeleton" />
+          </div>
         </div>
 
-        <div className="grid grid-cols-[1fr_340px] gap-6 max-lg:grid-cols-1 max-md:gap-4">
-          {/* Left column */}
-          <div className="flex flex-col gap-6 max-md:gap-4">
-            <div className={`${CARD} p-6 max-md:p-4`}>
-              <div className="mb-4 flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-xl skeleton" />
-                <div className="h-5 w-24 rounded skeleton" />
+        <div className="grid grid-cols-[1fr_320px] gap-5 max-lg:grid-cols-1 max-md:gap-4">
+          <div className="flex flex-col gap-5 max-md:gap-4">
+            <div className={`${CARD} p-5 max-md:p-4`}>
+              <div className="mb-3.5 flex items-center gap-2.5 border-b border-border/40 pb-3.5">
+                <div className="h-8 w-8 rounded-lg skeleton" />
+                <div className="h-4 w-20 rounded skeleton" />
               </div>
               {[1, 2, 3, 4, 5].map((i) => (
                 <div key={i} className="border-b border-border/50 py-3.5 last:border-0">
@@ -32,8 +32,8 @@ export default function ProfileLoading() {
                 </div>
               ))}
             </div>
-            <div className={`${CARD} p-6 max-md:p-4`}>
-              <div className="mb-4 h-5 w-24 rounded skeleton" />
+            <div className={`${CARD} p-5 max-md:p-4`}>
+              <div className="mb-3.5 h-4 w-28 rounded skeleton" />
               {[1, 2, 3].map((i) => (
                 <div key={i} className="flex items-center gap-3 border-b border-border/50 py-3.5 last:border-0">
                   <div className="h-9 w-9 rounded-xl skeleton" />
@@ -43,19 +43,19 @@ export default function ProfileLoading() {
             </div>
           </div>
 
-          {/* Right column */}
-          <div className="flex flex-col gap-6 max-md:gap-4">
-            <div className={`${CARD} p-6 max-md:p-4`}>
-              <div className="mb-4 h-5 w-28 rounded skeleton" />
+          <div className="flex flex-col gap-5 max-md:gap-4">
+            <div className={`${CARD} p-5 max-md:p-4`}>
+              <div className="mb-3.5 h-4 w-28 rounded skeleton" />
               <div className="space-y-3">
-                {[1, 2, 3].map((i) => <div key={i} className="h-4 w-full rounded skeleton" />)}
+                {[1, 2].map((i) => (
+                  <div key={i} className="h-4 w-full rounded skeleton" />
+                ))}
               </div>
-              <div className="mt-4 h-10 w-full rounded-xl skeleton" />
+              <div className="mt-4 h-12 w-full rounded-xl skeleton" />
             </div>
-            <div className={`${CARD} p-6 max-md:p-4`}>
-              <div className="mb-4 h-5 w-28 rounded skeleton" />
+            <div className={`${CARD} p-5 max-md:p-4`}>
+              <div className="mb-3.5 h-4 w-24 rounded skeleton" />
               <div className="space-y-4">
-                <div className="h-9 w-full rounded-xl skeleton" />
                 <div className="h-9 w-full rounded-xl skeleton" />
                 <div className="h-6 w-full rounded skeleton" />
               </div>
