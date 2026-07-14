@@ -109,7 +109,12 @@ export async function POST(req: Request) {
       { merge: true },
     );
 
-    return NextResponse.json({ config, tasks, weakSkills: weak });
+    return NextResponse.json({
+      config,
+      tasks,
+      weakSkills: weak,
+      profile: { targetBand, examDate },
+    });
   } catch (error) {
     return NextResponse.json({ error: (error as Error).message }, { status: 500 });
   }

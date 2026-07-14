@@ -134,6 +134,32 @@ interface PlannerData {
   profile: { targetBand: number | null; examDate: string | null };
 }
 
+function emptyPlanner(): PlannerData {
+  return {
+    config: null,
+    tasks: {},
+    weakSkills: [],
+    profile: { targetBand: null, examDate: null },
+  };
+}
+
+/** Normalize partial cache seeds (e.g. from /home) into a full PlannerData. */
+function normalizePlanner(raw: Partial<PlannerData> | null | undefined): PlannerData {
+  const base = emptyPlanner();
+  if (!raw || typeof raw !== "object") return base;
+  return {
+    config: (raw.config as PlanConfig | null) ?? null,
+    tasks: (raw.tasks as TaskMap) ?? {},
+    weakSkills: Array.isArray(raw.weakSkills) ? (raw.weakSkills as Skill[]) : [],
+    profile: {
+      targetBand:
+        typeof raw.profile?.targetBand === "number" ? raw.profile.targetBand : null,
+      examDate:
+        typeof raw.profile?.examDate === "string" ? raw.profile.examDate : null,
+    },
+  };
+}
+
 // ── Main Component ────────────────────────────────────────────────────────────
 export default function CalendarPlanner() {
   const qc = useQueryClient();
@@ -141,11 +167,13 @@ export default function CalendarPlanner() {
     queryKey: ["planner"],
     queryFn: async () => {
       const res = await fetch("/api/planner");
-      if (!res.ok) return { config: null, tasks: {}, weakSkills: [], profile: { targetBand: null, examDate: null } };
-      return res.json();
+      if (!res.ok) return emptyPlanner();
+      return normalizePlanner(await res.json());
     },
     staleTime: 30_000,
   });
+  // Defensive: home may have seeded a partial payload missing `profile`.
+  const planner = normalizePlanner(data);
 
   // Local working copy of tasks (mirrors server; edits persist via debounced PUT).
   const [tasks, setTasks] = useState<TaskMap>({});
@@ -153,11 +181,11 @@ export default function CalendarPlanner() {
   // Seed the working copy once, when server data first arrives. State is
   // adjusted during render (with previous-value tracking) instead of in an
   // effect — see react.dev "You Might Not Need an Effect".
-  const [seededFrom, setSeededFrom] = useState<PlannerData | null>(null);
-  if (data && seededFrom === null) {
-    setSeededFrom(data);
-    setTasks(data.tasks ?? {});
-    setConfig(data.config ?? null);
+  const [seeded, setSeeded] = useState(false);
+  if (data && !seeded) {
+    setSeeded(true);
+    setTasks(planner.tasks);
+    setConfig(planner.config);
   }
 
   const [activeTab, setActiveTab] = useState<"week" | "roadmap">("week");
@@ -205,12 +233,17 @@ export default function CalendarPlanner() {
       return res.json() as Promise<PlannerData>;
     },
     onSuccess: (res) => {
-      setTasks(res.tasks ?? {});
-      setConfig(res.config ?? null);
-      qc.setQueryData(["planner"], (old: PlannerData | undefined) => ({ ...(old ?? {} as PlannerData), ...res }));
+      const next = normalizePlanner({
+        ...(qc.getQueryData<PlannerData>(["planner"]) ?? emptyPlanner()),
+        ...res,
+      });
+      setTasks(next.tasks);
+      setConfig(next.config);
+      setSeeded(true);
+      qc.setQueryData(["planner"], next);
       setWeekStart(DateTime.now().startOf("week"));
       setActiveTab("week");
-      const n = Object.values(res.tasks ?? {}).reduce((a, t) => a + t.length, 0);
+      const n = Object.values(next.tasks).reduce((a, t) => a + t.length, 0);
       toast.success(`Your plan is ready — ${n} tasks lined up. Let's go! 🚀`);
     },
     onError: () => toast.error("Couldn't build your plan. Try again."),
@@ -249,8 +282,9 @@ export default function CalendarPlanner() {
   const hasPlan = Object.values(tasks).some((t) => t.length > 0);
   const totalTasks = Object.values(tasks).reduce((a, t) => a + t.length, 0);
   const skillLoad = SKILL_ORDER.map((s) => ({ skill: s, n: Object.values(tasks).flat().filter((t) => t.type === s).length }));
-  const examDate = data?.profile.examDate ?? config?.examDate ?? null;
-  const targetBand = data?.profile.targetBand ?? config?.targetBand ?? null;
+  // Optional-chain profile: home may seed a partial ["planner"] cache without it.
+  const examDate = planner.profile?.examDate ?? config?.examDate ?? null;
+  const targetBand = planner.profile?.targetBand ?? config?.targetBand ?? null;
   const daysToExam = examDate ? Math.max(0, Math.ceil((new Date(examDate).getTime() - today.toMillis()) / 86_400_000)) : null;
 
   if (isLoading) {
@@ -323,7 +357,7 @@ export default function CalendarPlanner() {
                               <div className="flex flex-1 items-center justify-center py-4"><span className="text-[10px] font-semibold text-muted/50">{isWeekend ? "Rest day" : "No tasks"}</span></div>
                             )}
                             {dayTasks.map((task, index) => {
-                              const s = TASK_STYLES[task.type];
+                              const s = TASK_STYLES[task.type] ?? TASK_STYLES.reading;
                               return (
                                 <Draggable key={task.id} draggableId={task.id} index={index}>
                                   {(provided, snapshot) => (
@@ -371,7 +405,7 @@ export default function CalendarPlanner() {
             hasPlan={hasPlan}
             totalTasks={totalTasks}
             skillLoad={skillLoad}
-            weakSkills={data?.weakSkills ?? []}
+            weakSkills={planner.weakSkills ?? []}
             targetBand={targetBand}
             daysToExam={daysToExam}
             includeWeekends={includeWeekends}
@@ -520,11 +554,14 @@ function RoadmapSetup({
                       <p className="text-sm font-black text-foreground">{d.toFormat("d")}</p>
                     </div>
                     <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-                      {(tasks[k] ?? []).map((t) => (
-                        <Link key={t.id} href={t.href} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-transform hover:scale-105 ${TASK_STYLES[t.type].card} ${TASK_STYLES[t.type].title}`}>
-                          <span className={`h-1.5 w-1.5 rounded-full ${TASK_STYLES[t.type].dot}`} />{t.title}
+                      {(tasks[k] ?? []).map((t) => {
+                        const s = TASK_STYLES[t.type] ?? TASK_STYLES.reading;
+                        return (
+                        <Link key={t.id} href={t.href || "/tests"} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-transform hover:scale-105 ${s.card} ${s.title}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />{t.title}
                         </Link>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 );
