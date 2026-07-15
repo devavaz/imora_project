@@ -2,7 +2,7 @@
 
 import React, { useCallback, useState } from "react";
 import Image from "next/image";
-import { AlertCircle, ArrowDown, Bookmark, CheckCircle2, Minus, Plus } from "lucide-react";
+import { AlertCircle, Bookmark, CheckCircle2, Minus, Plus } from "lucide-react";
 import type { QuestionGroup, QuestionItem } from "@/data/cambridge/types";
 
 /**
@@ -569,21 +569,36 @@ function parseFlowChartSteps(ctx: string): { title?: string; steps: string[] } {
   const raw = ctx.replace(/\r\n/g, "\n").trim();
   if (!raw) return { steps: [] };
 
+  // Pre-extract a title separated from the body by a blank line (\n\n).
+  // This handles contexts like "My Title\n\nStep A\n↓\nStep B" where filtering
+  // empty lines would otherwise merge the title into the first step.
+  let body = raw;
+  let blankSepTitle: string | undefined;
+  const blankSepIdx = raw.indexOf("\n\n");
+  if (blankSepIdx !== -1) {
+    const candidate = raw.slice(0, blankSepIdx).trim();
+    const candidateHasBlank = /(?:_{3,}|\.{3,}|…+|\d+\s*_{2,})/.test(candidate);
+    if (!candidate.includes("\n") && !candidateHasBlank && candidate.length <= 80) {
+      blankSepTitle = candidate;
+      body = raw.slice(blankSepIdx).trim();
+    }
+  }
+
   // 1) Bracketed-node syntax (legacy Cambridge extracts)
   const nodeRe = /^\s*\[([\s\S]+?)\]\s*$/;
-  const bracketed = raw
+  const bracketed = body
     .split("\n")
     .map((line) => {
       const m = line.match(nodeRe);
       return m ? m[1].trim() : null;
     })
     .filter((n): n is string => n !== null && n.length > 0);
-  if (bracketed.length >= 2) return { steps: bracketed };
+  if (bracketed.length >= 2) return { title: blankSepTitle, steps: bracketed };
 
   // 2) Normalise vertical arrow lines into a splitter token, then split
-  const hasVerticalArrow = /(?:^|\n)\s*(?:↓|▼|⬇|v)\s*(?:\n|$)/i.test(raw) || raw.includes("↓");
+  const hasVerticalArrow = /(?:^|\n)\s*(?:↓|▼|⬇|v)\s*(?:\n|$)/i.test(body) || body.includes("↓");
   if (hasVerticalArrow) {
-    const normalised = raw
+    const normalised = body
       .split("\n")
       .map((l) => l.trim())
       .filter((l) => l.length > 0)
@@ -596,6 +611,7 @@ function parseFlowChartSteps(ctx: string): { title?: string; steps: string[] } {
       .filter((c) => c.length > 0);
 
     if (chunks.length >= 2) {
+      if (blankSepTitle) return { title: blankSepTitle, steps: chunks };
       // First chunk is a title when it has no blank and is short
       const firstHasBlank = /(?:_{3,}|\.{3,}|…+|\d+\s*_{2,})/.test(chunks[0]);
       if (!firstHasBlank && chunks[0].length <= 48 && chunks.length >= 3) {
@@ -606,12 +622,13 @@ function parseFlowChartSteps(ctx: string): { title?: string; steps: string[] } {
   }
 
   // 3) Multi-line skeleton without explicit arrows — each non-empty line is a step
-  const lines = raw
+  const lines = body
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l.length > 0 && !/^(?:↓|▼|⬇|->|→|⇒)$/i.test(l));
 
   if (lines.length >= 2) {
+    if (blankSepTitle) return { title: blankSepTitle, steps: lines };
     const firstHasBlank = /(?:_{3,}|\.{3,}|…+|\d+\s*_{2,})/.test(lines[0]);
     if (!firstHasBlank && lines[0].length <= 48) {
       return { title: lines[0], steps: lines.slice(1) };
@@ -620,15 +637,15 @@ function parseFlowChartSteps(ctx: string): { title?: string; steps: string[] } {
   }
 
   // 4) Single-line horizontal chain
-  if (/→|->|⇒/.test(raw)) {
-    const parts = raw
+  if (/→|->|⇒/.test(body)) {
+    const parts = body
       .split(/\s*(?:→|->|⇒)\s*/)
       .map((p) => p.trim())
       .filter(Boolean);
-    if (parts.length >= 2) return { steps: parts };
+    if (parts.length >= 2) return { title: blankSepTitle, steps: parts };
   }
 
-  return { steps: raw ? [raw] : [] };
+  return { steps: body ? [body] : [] };
 }
 
 function FlowChartBlock({
@@ -722,75 +739,63 @@ function FlowChartBlock({
 
   if (isHorizontal) {
     return (
-      <div className="rounded-xl border border-slate-300/90 bg-gradient-to-b from-slate-50 to-white shadow-sm dark:border-slate-600 dark:from-slate-900 dark:to-slate-950 overflow-hidden">
+      <div className="border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 overflow-hidden">
         {title && (
-          <div className="border-b border-slate-200 bg-slate-100/80 px-4 py-2.5 dark:border-slate-700 dark:bg-slate-800/80">
-            <p className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">
+          <div className="border-b-2 border-slate-800 dark:border-slate-300 bg-slate-50 dark:bg-slate-800 px-3 py-2">
+            <p className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-900 dark:text-slate-100">
               {title}
             </p>
           </div>
         )}
         <div className="flex flex-wrap items-stretch justify-center gap-2 p-4">
-          {steps.map((step, idx) => (
-            <React.Fragment key={idx}>
-              <div className="min-w-[140px] max-w-[220px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm leading-relaxed text-slate-900 shadow-[0_1px_0_rgba(15,23,42,0.04)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100">
-                <div className="mb-2 flex justify-center">
-                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-800 px-1.5 text-[10px] font-bold tabular-nums text-white dark:bg-slate-200 dark:text-slate-900">
-                    {idx + 1}
-                  </span>
+          {steps.map((step, idx) => {
+            const stepHasBlank = /(?:_{3,}|\.{3,}|…+|\d+\s*_{2,})/.test(step);
+            return (
+              <React.Fragment key={idx}>
+                <div className={`min-w-[140px] max-w-[220px] flex-1 border px-3 py-2.5 text-sm leading-[2.2] text-slate-800 dark:text-slate-200 ${stepHasBlank ? "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" : "border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40"}`}>
+                  <div className="flex min-h-[2.5rem] items-center justify-center">
+                    {renderStepBody(step)}
+                  </div>
                 </div>
-                <div className="flex min-h-[2.5rem] items-center justify-center">
-                  {renderStepBody(step)}
-                </div>
-              </div>
-              {idx < steps.length - 1 && (
-                <div className="flex items-center self-center text-slate-400 dark:text-slate-500" aria-hidden>
-                  <span className="text-lg font-semibold leading-none">→</span>
-                </div>
-              )}
-            </React.Fragment>
-          ))}
+                {idx < steps.length - 1 && (
+                  <div className="flex items-center self-center text-slate-500 dark:text-slate-400" aria-hidden>
+                    <span className="text-lg font-semibold leading-none">→</span>
+                  </div>
+                )}
+              </React.Fragment>
+            );
+          })}
         </div>
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border border-slate-300/90 bg-gradient-to-b from-slate-50 via-white to-slate-50/80 shadow-sm dark:border-slate-600 dark:from-slate-900 dark:via-slate-950 dark:to-slate-900 overflow-hidden">
+    <div className="border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 overflow-hidden">
       {title && (
-        <div className="border-b border-slate-200 bg-slate-100/80 px-4 py-2.5 dark:border-slate-700 dark:bg-slate-800/80">
-          <p className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">
+        <div className="border-b-2 border-slate-800 dark:border-slate-300 bg-slate-50 dark:bg-slate-800 px-3 py-2">
+          <p className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-900 dark:text-slate-100">
             {title}
           </p>
         </div>
       )}
-      <div className="flex flex-col items-stretch gap-0 px-3 py-4 sm:px-5">
+      <div className="flex flex-col items-stretch gap-0 py-3 px-4">
         {steps.map((step, idx) => {
           const isLast = idx === steps.length - 1;
+          const stepHasBlank = /(?:_{3,}|\.{3,}|…+|\d+\s*_{2,})/.test(step);
           return (
-            <div key={idx} className="relative flex flex-col items-center">
-              {/* Vertical rail behind the stack */}
-              {!isLast && (
-                <div
-                  className="pointer-events-none absolute left-1/2 top-[calc(100%-2px)] z-0 h-[22px] w-px -translate-x-1/2 bg-gradient-to-b from-slate-300 to-slate-200 dark:from-slate-600 dark:to-slate-700"
-                  aria-hidden
-                />
-              )}
-              <div className="relative z-10 w-full max-w-xl rounded-xl border border-slate-300/90 bg-white px-4 py-3.5 text-sm leading-relaxed text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:shadow-none">
-                <div className="flex items-start gap-3">
-                  <span className="mt-0.5 inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-slate-50 text-[11px] font-bold tabular-nums text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
-                    {idx + 1}
-                  </span>
-                  <div className="min-w-0 flex-1 pt-0.5">
+            <div key={idx} className="flex flex-col items-center">
+              <div className={`w-full border px-3 py-2.5 text-sm leading-[2.2] text-slate-800 dark:text-slate-200 ${stepHasBlank ? "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" : "border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40"}`}>
+                <div className="flex items-center justify-center">
+                  <div className="min-w-0 flex-1 text-center">
                     {renderStepBody(step)}
                   </div>
                 </div>
               </div>
               {!isLast && (
-                <div className="relative z-10 my-0.5 flex h-[22px] items-center justify-center" aria-hidden>
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-500 shadow-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">
-                    <ArrowDown className="h-3 w-3" strokeWidth={2.5} />
-                  </span>
+                <div className="flex flex-col items-center" aria-hidden>
+                  <div className="w-0.5 h-3 bg-slate-400 dark:bg-slate-500" />
+                  <div className="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[7px] border-t-slate-400 dark:border-t-slate-500" />
                 </div>
               )}
             </div>

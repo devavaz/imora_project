@@ -145,22 +145,18 @@ export function ListeningExam(props: ListeningExamProps) {
       {/* SECTION BANNER */}
       <div className="shrink-0 px-3 pt-3 bg-white space-y-2">
         <div className="rounded-md bg-[#f4efe6] border border-[#e7dfce] px-5 py-3">
-          <div className="flex flex-col gap-1">
-            <h3 className="text-base font-semibold tracking-tight text-slate-900">
+          <div className="flex flex-col gap-0.5">
+            <h3 className="text-[11px] font-bold uppercase tracking-widest text-slate-500">
               Questions {from}–{to}
             </h3>
-            <p className="text-sm text-slate-700 leading-snug">
-              Listen and answer questions {from}–{to}.
-              {listening.context && (
-                <span className="text-slate-500 font-normal">
-                  {" "}
-                  {(() => {
-                    const cleaned = listening.context.replace(/^Section\s+\d+\s+[-—]\s*/i, "");
-                    return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
-                  })()}
-                </span>
-              )}
-            </p>
+            {listening.context && (
+              <p className="text-sm text-slate-700 leading-snug">
+                {(() => {
+                  const cleaned = listening.context.replace(/^Section\s+\d+\s+[-—]\s*/i, "");
+                  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+                })()}
+              </p>
+            )}
           </div>
         </div>
         <AdminMapImagePrompt

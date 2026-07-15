@@ -143,14 +143,20 @@ inline next to the box.
 "context": "Transport survey\n\nName: 1_____\nDate of journey: 2_____\nBus route number: 3_____\nReason for using bus: 4_____\nDestination: 5_____"
 ```
 
-**`table_completion` context example (use spaces/pipes to suggest columns):**
+**`table_completion` context — MUST use pipe `|` separators** (the renderer only shows a real table when `|` chars are present; without them it falls back to flat prose):
 ```
-"context": "Photography competitions\n\nTitle: 6_____\nScene must show: 7_____\nDeadline: 8_____\nMaximum entries: 9_____\nEntry fee: £10_____"
+"context": "Office Furniture Rental Options\n\nItem Type | Model Name | Monthly Rent\nChair | Ergo-Comfort | £1_____\nDesk | 2_____ | £45\nBookcase | Tall-Stack | £3_____\nFiling cabinet | 4_____ | £25\nLamp | Desk-Lite | £5_____"
 ```
 
-For a true two-column table feel, structure context with aligned labels:
+Rules:
+- Title line (no `|`) on line 1, blank line, then **header row with `|`**, then **data rows with `|`**
+- Blanks as `N_____` inline within a cell — never on a separate line
+- **Never** use space/tab column alignment — it will NOT render as a table
+
+❌ These formats are broken (will render as flat prose, not a table):
 ```
-"context": "Location: Wivenhoe Street\nJob title: Breakfast supervisor\n\nTime        Responsibility\n7.00–9.00   Making sure 6_____ is clean\n9.00–11.00  7_____\n11.00–12.30 8_____"
+"context": "Photography competitions\n\nTitle: 6_____\nScene: 7_____"  ← note_completion style, no pipes
+"context": "Time        Responsibility\n7.00   6_____\n9.00   7_____"  ← space alignment, no pipes
 ```
 
 **JSON structure:**
