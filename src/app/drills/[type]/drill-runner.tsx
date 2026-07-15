@@ -9,7 +9,10 @@ import {
   ArrowRight,
   RefreshCcw,
   Sparkles,
+  StickyNote,
   Target,
+  Trash2,
+  X,
 } from "lucide-react";
 
 import { CARD_CHIP } from "@/components/ProPaywall";
@@ -36,6 +39,14 @@ import { markDrillDone } from "@/lib/completed-drills";
 
 // Non-text answers that can't be highlighted in the passage
 const NON_HIGHLIGHTABLE = new Set(["TRUE", "FALSE", "NOT GIVEN", "YES", "NO"]);
+
+interface Highlight {
+  id: string;
+  text: string;
+  color: "yellow" | "crimson" | "teal";
+  paragraphId: string;
+  note?: string;
+}
 
 function highlightPassageText(text: string, term: string): React.ReactNode {
   const lower = text.toLowerCase();
@@ -118,6 +129,19 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   const [passageHighlight, setPassageHighlight] = useState<string | null>(null);
   const passagePaneRef = useRef<HTMLElement | null>(null);
 
+  // User-driven highlights (multi-color, with optional notes)
+  const [highlights, setHighlights] = useState<Highlight[]>([]);
+  const [selectedText, setSelectedText] = useState("");
+  const [selectedParagraphId, setSelectedParagraphId] = useState("");
+  const [selectionCoordinates, setSelectionCoordinates] = useState<{ x: number; y: number } | null>(null);
+  const [noteMode, setNoteMode] = useState(false);
+  const [noteInput, setNoteInput] = useState("");
+  const [clickedHighlight, setClickedHighlight] = useState<{
+    highlight: Highlight;
+    x: number;
+    y: number;
+  } | null>(null);
+
   const current = drills[currentIndex];
 
   const handleExplainRequest = useCallback((qNum: number | null) => {
@@ -131,6 +155,126 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     }
     setPassageHighlight(term.trim());
   }, [currentIndex, reviewKeys]);
+  const handleMouseUp = (e: React.MouseEvent, paragraphId: string) => {
+    if (e.detail >= 2) {
+      window.getSelection()?.removeAllRanges();
+      setSelectionCoordinates(null);
+      setSelectedText("");
+      setSelectedParagraphId("");
+      setClickedHighlight(null);
+      return;
+    }
+    const selection = window.getSelection();
+    if (selection && selection.toString().trim().length > 0) {
+      const text = selection.toString();
+      const range = selection.getRangeAt(0);
+      const rect = range.getBoundingClientRect();
+      const container = passagePaneRef.current;
+      if (container) {
+        const containerRect = container.getBoundingClientRect();
+        setSelectedText(text);
+        setSelectedParagraphId(paragraphId);
+        setNoteMode(false);
+        setNoteInput("");
+        setClickedHighlight(null);
+        setSelectionCoordinates({
+          x: Math.max(10, rect.left - containerRect.left + rect.width / 2 - 80),
+          y: rect.top - containerRect.top + container.scrollTop - 48,
+        });
+      }
+    } else {
+      setSelectionCoordinates(null);
+    }
+  };
+
+  const addHighlight = (color: "yellow" | "crimson" | "teal", noteText?: string) => {
+    if (!selectedText.trim() || !selectedParagraphId) return;
+    const newHl: Highlight = {
+      id: Math.random().toString(36).substring(2, 9),
+      text: selectedText,
+      color,
+      paragraphId: selectedParagraphId,
+      note: noteText || undefined,
+    };
+    setHighlights((prev) => [...prev, newHl]);
+    setSelectionCoordinates(null);
+    setSelectedText("");
+    setNoteMode(false);
+    setNoteInput("");
+    toast.success(noteText ? "Note saved." : "Highlighted.");
+  };
+
+  const clearHighlight = (id: string) => {
+    setHighlights((prev) => prev.filter((h) => h.id !== id));
+  };
+
+  const renderTextWithHighlights = (text: string, paragraphId: string) => {
+    const pHighlights = highlights.filter((h) => h.paragraphId === paragraphId);
+    if (pHighlights.length === 0) return <>{text}</>;
+
+    interface Segment { start: number; end: number; highlight: Highlight }
+    const segments: Segment[] = [];
+    pHighlights.forEach((hl) => {
+      let index = text.indexOf(hl.text);
+      while (index !== -1) {
+        segments.push({ start: index, end: index + hl.text.length, highlight: hl });
+        index = text.indexOf(hl.text, index + 1);
+      }
+    });
+    segments.sort((a, b) => a.start - b.start);
+    const nonOverlapping: Segment[] = [];
+    let lastEnd = 0;
+    for (const seg of segments) {
+      if (seg.start >= lastEnd) {
+        nonOverlapping.push(seg);
+        lastEnd = seg.end;
+      }
+    }
+
+    const nodes: React.ReactNode[] = [];
+    let cursor = 0;
+    let pushed = 0;
+    const push = (node: React.ReactNode) => {
+      nodes.push(<React.Fragment key={`hl-frag-${pushed++}`}>{node}</React.Fragment>);
+    };
+    nonOverlapping.forEach((seg, idx) => {
+      if (seg.start > cursor) push(text.slice(cursor, seg.start));
+      let cls = "bg-amber-100 border-b-2 border-amber-400 cursor-pointer";
+      if (seg.highlight.color === "crimson") cls = "bg-rose-100 border-b-2 border-rose-400 cursor-pointer";
+      else if (seg.highlight.color === "teal") cls = "bg-emerald-100 border-b-2 border-emerald-400 cursor-pointer";
+      push(
+        <span
+          key={`hl-${seg.highlight.id}-${idx}`}
+          className={cls}
+          onClick={(e) => {
+            e.stopPropagation();
+            const spanRect = e.currentTarget.getBoundingClientRect();
+            const container = passagePaneRef.current;
+            if (container) {
+              const containerRect = container.getBoundingClientRect();
+              setSelectionCoordinates(null);
+              setClickedHighlight({
+                highlight: seg.highlight,
+                x: Math.max(10, spanRect.left - containerRect.left + spanRect.width / 2 - 100),
+                y: spanRect.top - containerRect.top + container.scrollTop - 8,
+              });
+            }
+          }}
+        >
+          {text.slice(seg.start, seg.end)}
+          {seg.highlight.note && (
+            <span className="ml-0.5 inline-flex items-center">
+              <StickyNote className="w-3 h-3 text-slate-600" />
+            </span>
+          )}
+        </span>,
+      );
+      cursor = seg.end;
+    });
+    if (cursor < text.length) push(text.slice(cursor));
+    return <>{nodes}</>;
+  };
+
   const backHref =
     backHrefProp ??
     (current?.skill === "listening" ? "/drills/listening" : "/drills/reading");
@@ -144,9 +288,14 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     if (done) setShowCompletionModal(true);
   }, [done]);
 
-  // Clear passage highlight when the user moves to a different drill.
+  // Clear passage highlight and user highlights when moving to a different drill.
   useEffect(() => {
     setPassageHighlight(null);
+    setHighlights([]);
+    setSelectionCoordinates(null);
+    setClickedHighlight(null);
+    setSelectedText("");
+    setSelectedParagraphId("");
   }, [currentIndex]);
 
   // Scroll the first highlighted mark into view after highlight renders.
@@ -484,7 +633,87 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
         <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
           {/* Context (left, 60% on desktop, scrollable) */}
           {current.passage ? (
-            <article ref={passagePaneRef} className="md:basis-3/5 md:max-w-[760px] overflow-y-auto px-5 md:px-8 py-6 md:py-8 md:border-r border-b md:border-b-0 border-border/45">
+            <article ref={passagePaneRef} className="relative md:basis-3/5 md:max-w-[760px] overflow-y-auto px-5 md:px-8 py-6 md:py-8 md:border-r border-b md:border-b-0 border-border/45">
+              {/* Selection menu */}
+              {selectionCoordinates && (
+                <div
+                  className="absolute bg-white border border-slate-200 shadow-lg rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 z-40"
+                  style={{ top: `${selectionCoordinates.y}px`, left: `${selectionCoordinates.x}px` }}
+                  onMouseDown={(e) => e.preventDefault()}
+                >
+                  {noteMode ? (
+                    <>
+                      <StickyNote className="w-3 h-3 text-slate-500 shrink-0" />
+                      <input
+                        autoFocus
+                        value={noteInput}
+                        onChange={(e) => setNoteInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") addHighlight("yellow", noteInput || undefined);
+                          if (e.key === "Escape") { setNoteMode(false); setNoteInput(""); }
+                        }}
+                        placeholder="Type a note…"
+                        className="text-[11px] w-40 border border-slate-200 rounded px-1.5 py-0.5 outline-none focus:border-slate-400 bg-white"
+                      />
+                      <span className="w-px h-4 bg-slate-200 shrink-0" />
+                      <button onClick={() => addHighlight("yellow", noteInput || undefined)} className="w-4 h-4 rounded-full bg-amber-400 border border-amber-500 hover:scale-125 transition-transform shrink-0" title="Save as yellow" />
+                      <button onClick={() => addHighlight("crimson", noteInput || undefined)} className="w-4 h-4 rounded-full bg-rose-400 border border-rose-500 hover:scale-125 transition-transform shrink-0" title="Save as red" />
+                      <button onClick={() => addHighlight("teal", noteInput || undefined)} className="w-4 h-4 rounded-full bg-emerald-400 border border-emerald-500 hover:scale-125 transition-transform shrink-0" title="Save as teal" />
+                      <button onClick={() => { setNoteMode(false); setNoteInput(""); }} className="ml-0.5 text-slate-400 hover:text-slate-700 transition-colors" title="Cancel">
+                        <X className="w-3 h-3" />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button onClick={() => addHighlight("yellow")} className="w-4 h-4 rounded-full bg-amber-400 border border-amber-500 hover:scale-125 transition-transform" title="Yellow highlight" />
+                      <button onClick={() => addHighlight("crimson")} className="w-4 h-4 rounded-full bg-rose-400 border border-rose-500 hover:scale-125 transition-transform" title="Red highlight" />
+                      <button onClick={() => addHighlight("teal")} className="w-4 h-4 rounded-full bg-emerald-400 border border-emerald-500 hover:scale-125 transition-transform" title="Teal highlight" />
+                      <span className="w-px h-4 bg-slate-200" />
+                      <button
+                        onClick={() => setNoteMode(true)}
+                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600 hover:text-slate-900 transition-colors"
+                      >
+                        <StickyNote className="w-3 h-3" />
+                        Note
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Clicked-highlight popover */}
+              {clickedHighlight && (
+                <div
+                  className="absolute bg-white border border-slate-200 shadow-lg rounded-lg z-40 min-w-[160px] max-w-[240px]"
+                  style={{ top: `${clickedHighlight.y}px`, left: `${clickedHighlight.x}px` }}
+                  onMouseDown={(e) => e.preventDefault()}
+                >
+                  {clickedHighlight.highlight.note && (
+                    <div className="px-3 pt-2.5 pb-2 border-b border-slate-100">
+                      <p className="text-[11px] text-slate-500 font-medium uppercase tracking-wider mb-1">Note</p>
+                      <p className="text-xs text-slate-800 leading-snug">{clickedHighlight.highlight.note}</p>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-1 px-2 py-1.5">
+                    <button
+                      onClick={() => { clearHighlight(clickedHighlight.highlight.id); setClickedHighlight(null); }}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 text-[11px] font-medium text-rose-600 hover:bg-rose-50 rounded-md px-2 py-1 transition-colors"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      Remove
+                    </button>
+                    <span className="w-px h-4 bg-slate-200 shrink-0" />
+                    <button
+                      onClick={() => setClickedHighlight(null)}
+                      className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-50 rounded-md transition-colors"
+                      title="Close"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <header className="space-y-1.5 mb-6">
                 <h2 className="font-serif text-2xl md:text-[26px] font-bold tracking-tight text-foreground leading-tight">
                   {current.passage.title}
@@ -500,7 +729,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                 {current.passage.paragraphs.map((para, idx) => {
                   const paraId = `drill-${currentIndex}-p-${idx}`;
                   return (
-                    <div key={paraId} className="flex gap-3">
+                    <div key={paraId} className="flex gap-3" onMouseUp={(e) => handleMouseUp(e, paraId)}>
                       {para.label && (
                         <span className="shrink-0 w-6 h-6 flex items-center justify-center font-serif font-bold text-foreground text-sm">
                           {para.label}
@@ -509,7 +738,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                       <p className="flex-1 leading-[1.85] text-justify text-foreground/95 text-[15px]">
                         {passageHighlight
                           ? highlightPassageText(para.text, passageHighlight)
-                          : para.text}
+                          : renderTextWithHighlights(para.text, paraId)}
                       </p>
                     </div>
                   );

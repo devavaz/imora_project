@@ -257,9 +257,18 @@ function seedRelatedCaches(
     });
   }
   if (data.planner) {
+    // Full PlannerData shape — CalendarPlanner crashes if `profile` is missing
+    // (data?.profile.examDate does not short-circuit when profile is undefined).
     queryClient.setQueryData(["planner"], {
       tasks: data.planner.tasks ?? {},
       config: data.planner.config ?? null,
+      weakSkills: [],
+      profile: {
+        targetBand:
+          typeof data.profile?.targetBand === "number" ? data.profile.targetBand : null,
+        examDate:
+          typeof data.profile?.satTestDate === "string" ? data.profile.satTestDate : null,
+      },
     });
   }
 }

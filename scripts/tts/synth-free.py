@@ -391,9 +391,24 @@ async def render(script_id: str, provider: str, wire: bool):
         entry_id = script_id
         credit = "Get9 · original IELTS listening practice"
         type_aliases = {"form_completion": "note_completion", "matching": "matching_features"}
-        raw_type = script["drill"]["group"]["type"]
-        qtype = type_aliases.get(raw_type, raw_type)
-        group = {**script["drill"]["group"], "type": qtype}
+        type_aliases = {"form_completion": "note_completion", "matching": "matching_features"}
+        
+        if "group" in script["drill"]:
+            raw_type = script["drill"]["group"]["type"]
+            qtype = type_aliases.get(raw_type, raw_type)
+            group = {**script["drill"]["group"], "type": qtype}
+            drill_payload = {"group": group}
+        elif "groups" in script["drill"]:
+            groups = []
+            for g in script["drill"]["groups"]:
+                raw_type = g["type"]
+                qtype = type_aliases.get(raw_type, raw_type)
+                groups.append({**g, "type": qtype})
+            qtype = groups[0]["type"]
+            drill_payload = {"groups": groups}
+        else:
+            raise KeyError("Drill script must contain 'group' or 'groups'")
+
         entry = {
             "id": entry_id,
             "title": script["title"],
@@ -422,8 +437,8 @@ async def render(script_id: str, provider: str, wire: bool):
                         else {}
                     ),
                 },
-                "group": group,
                 "answers": script["drill"]["answers"],
+                **drill_payload,
             },
         }
         manifest = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else []
