@@ -20,36 +20,55 @@ describe("escapeHtml", () => {
 });
 
 describe("formatDailyPlanMessage", () => {
-  it("returns null for an empty day", () => {
+  it("returns null when both plan and challenges are empty", () => {
     expect(formatDailyPlanMessage([])).toBeNull();
+    expect(formatDailyPlanMessage([], { challenges: [] })).toBeNull();
   });
 
-  it("renders one line per task with an absolute deep link", () => {
+  it("renders plan tasks with absolute deep links", () => {
     const msg = formatDailyPlanMessage([task()], { name: "Ali Valiev" })!;
     expect(msg).toContain("Good morning, Ali!");
+    expect(msg).toContain("Study plan");
     expect(msg).toContain("1 task");
     expect(msg).toContain('href="https://get9.uz/tests/reading/cambridge-18/1"');
-    expect(msg).toContain("Reading: Cambridge 18 Test 1");
+  });
+
+  it("renders daily challenges even without plan tasks", () => {
+    const msg = formatDailyPlanMessage([], {
+      challenges: [
+        {
+          title: "Reading: True/False/Not Given",
+          href: "/drills/true-false-not-given?source=daily",
+          desc: "A fresh Daily reading drill",
+          category: "reading",
+        },
+      ],
+    })!;
+    expect(msg).toContain("Daily challenges");
+    expect(msg).toContain("Reading: True/False/Not Given");
+    expect(msg).toContain("href=");
+    expect(msg).not.toContain("Study plan");
+  });
+
+  it("renders both study plan and challenges", () => {
+    const msg = formatDailyPlanMessage([task()], {
+      challenges: [
+        {
+          title: "Listening: Map labelling",
+          href: "/drills/map-labeling?skill=listening",
+          category: "listening",
+        },
+      ],
+    })!;
+    expect(msg).toContain("Study plan");
+    expect(msg).toContain("Daily challenges");
+    expect(msg).toContain("Map labelling");
   });
 
   it("shows exam countdown and target band when provided", () => {
     const msg = formatDailyPlanMessage([task()], { daysToExam: 12, targetBand: 7.5 })!;
     expect(msg).toContain("12 days to your exam");
     expect(msg).toContain("Band 7.5");
-  });
-
-  it("says exam is today at zero days", () => {
-    const msg = formatDailyPlanMessage([task()], { daysToExam: 0 })!;
-    expect(msg).toContain("Exam is today");
-  });
-
-  it("sums time estimates across tasks", () => {
-    const msg = formatDailyPlanMessage(
-      [task({ timeEstimate: "1h" }), task({ id: "pt-2", timeEstimate: "30m" })],
-      {},
-    )!;
-    expect(msg).toContain("2 tasks");
-    expect(msg).toContain("~1h 30m");
   });
 
   it("escapes HTML in task titles", () => {

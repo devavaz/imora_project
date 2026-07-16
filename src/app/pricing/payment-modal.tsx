@@ -1,12 +1,23 @@
 "use client";
 
-import { useState } from "react";
-import { X, CreditCard, CircleNotch, Copy, CheckCircle } from "@phosphor-icons/react";
+import { useEffect, useId, useState } from "react";
+import {
+  ArrowLeft,
+  Check,
+  CircleNotch,
+  Copy,
+  CreditCard,
+  PaperPlaneTilt,
+  ShieldCheck,
+  X,
+} from "@phosphor-icons/react";
 
+import { useAuth } from "@/context/AuthContext";
 import { type ModalPlan, calculatePlanMetrics } from "./config";
 import {
   TELEGRAM_SUPPORT_HANDLE,
-  TELEGRAM_SUPPORT_URL,
+  proPaymentTelegramMessage,
+  telegramChatUrl,
 } from "@/lib/telegram";
 
 interface Props {
@@ -14,25 +25,27 @@ interface Props {
   onClose: () => void;
 }
 
-const PLAN_LABEL: Record<ModalPlan, { title: string; desc: string }> = {
-  "1month": { title: "1 Month Pro", desc: "Full Pro — train like the real exam for 30 days" },
-  "3month": {
-    title: "3 Months Pro",
-    desc: "Full Pro + university shortlist, SOP checklist & priority support",
-  },
-  "6month": {
-    title: "6 Months Pro",
-    desc: "Best value — full Pro + free 1-on-1 agency consultation & study-abroad pack",
-  },
+const PLAN_LABEL: Record<ModalPlan, { title: string; blurb: string }> = {
+  "1month": { title: "1 month Pro", blurb: "Full access · 30 days" },
+  "3month": { title: "3 months Pro", blurb: "Full access + study-abroad pack" },
+  "6month": { title: "6 months Pro", blurb: "Best value · agency consult included" },
 };
 
-const UZCARD_NUMBER = "8600 0000 0000 0000"; // TODO: replace with real card number
+/** Prefer env overrides in production if the card ever changes. */
+const UZCARD_NUMBER =
+  (typeof process !== "undefined" && process.env.NEXT_PUBLIC_UZCARD_NUMBER) ||
+  "5614 6835 1021 6450";
+const UZCARD_NAME =
+  (typeof process !== "undefined" && process.env.NEXT_PUBLIC_UZCARD_NAME) ||
+  "SOBIRJONOV AVAZBEK";
 
-type Provider = "uzcard" | "lemonsqueezy";
+type Step = "methods" | "uzcard";
 
 export function PaymentModal({ plan, onClose }: Props) {
-  const [selected, setSelected] = useState<Provider | null>(null);
-  const [copied, setCopied] = useState(false);
+  const titleId = useId();
+  const { user } = useAuth();
+  const [step, setStep] = useState<Step>("methods");
+  const [copied, setCopied] = useState<"card" | "name" | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,11 +53,38 @@ export function PaymentModal({ plan, onClose }: Props) {
   const metrics = calculatePlanMetrics(plan);
   const uzAmount = `${metrics.formattedPrice} so'm`;
   const usdAmount = `~$${metrics.usdAmount}`;
+  // Google / email sign-in → Firebase User.email. Telegram login → usually null.
+  const userEmail = user?.email?.trim() || null;
 
-  async function copyCard() {
-    await navigator.clipboard.writeText(UZCARD_NUMBER.replace(/\s/g, ""));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  /** Opens @askget9 with a ready-to-send receipt message (Telegram ?text=). */
+  const telegramReceiptUrl = telegramChatUrl(
+    undefined,
+    proPaymentTelegramMessage({
+      planTitle: p.title,
+      amount: uzAmount,
+      email: userEmail,
+    }),
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (step === "uzcard") setStep("methods");
+        else onClose();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [step, onClose]);
+
+  async function copyText(text: string, kind: "card" | "name") {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(kind);
+      setTimeout(() => setCopied(null), 2000);
+    } catch {
+      /* ignore */
+    }
   }
 
   async function handleLemonSqueezy() {
@@ -57,143 +97,246 @@ export function PaymentModal({ plan, onClose }: Props) {
         body: JSON.stringify({ plan }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Something went wrong");
+      if (!res.ok) throw new Error(data.error ?? "Checkout failed. Try again.");
       window.location.href = data.url;
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : "Something went wrong");
       setLoading(false);
     }
   }
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center"
-      onClick={onClose}
+      className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
     >
+      <button
+        type="button"
+        className="absolute inset-0 bg-slate-900/45 backdrop-blur-[2px] animate-in fade-in duration-150"
+        aria-label="Close"
+        onClick={onClose}
+      />
+
       <div
-        className="relative w-full max-w-md rounded-t-3xl bg-background p-6 pb-8 shadow-2xl sm:rounded-3xl"
+        className="relative z-10 w-full max-w-[420px] rounded-t-2xl sm:rounded-2xl bg-white shadow-[0_24px_64px_rgba(0,0,0,0.18)] border border-slate-200/80 animate-in fade-in zoom-in-95 slide-in-from-bottom-4 sm:slide-in-from-bottom-0 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          onClick={onClose}
-          className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <X size={15} weight="bold" />
-        </button>
-
-        <div className="mb-6">
-          <p className="text-[11px] font-black uppercase tracking-widest text-brand-primary">Choose payment method</p>
-          <h2 className="mt-1 text-xl font-black tracking-tight">{p.title}</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">{p.desc}</p>
+        {/* Header */}
+        <div className="flex items-start gap-3 px-5 pt-5 pb-4 border-b border-slate-100">
+          {step === "uzcard" ? (
+            <button
+              type="button"
+              onClick={() => setStep("methods")}
+              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+              aria-label="Back"
+            >
+              <ArrowLeft size={16} weight="bold" />
+            </button>
+          ) : (
+            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <ShieldCheck size={16} weight="fill" />
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              {step === "methods" ? "Checkout" : "UzCard / Humo"}
+            </p>
+            <h2 id={titleId} className="text-lg font-black tracking-tight text-slate-900">
+              {step === "methods" ? p.title : "Transfer payment"}
+            </h2>
+            {step === "methods" && (
+              <p className="mt-0.5 text-sm text-slate-500">{p.blurb}</p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+            aria-label="Close"
+          >
+            <X size={16} weight="bold" />
+          </button>
         </div>
 
-        {error && (
-          <p className="mb-4 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-500">{error}</p>
-        )}
+        <div className="px-5 py-5">
+          {/* Plan price chip */}
+          <div className="mb-4 flex items-center justify-between rounded-xl bg-slate-50 border border-slate-100 px-3.5 py-2.5">
+            <span className="text-sm font-medium text-slate-600">Total</span>
+            <div className="text-right">
+              <p className="text-base font-black tabular-nums text-slate-900">{uzAmount}</p>
+              <p className="text-[11px] text-slate-400">{usdAmount} USD</p>
+            </div>
+          </div>
 
-        <div className="space-y-3">
-          <div
-            className={`rounded-2xl border-2 transition-all ${
-              selected === "uzcard"
-                ? "border-brand-primary bg-brand-primary/5"
-                : "border-brand-primary/30 bg-brand-primary/5 cursor-pointer hover:border-brand-primary"
-            }`}
-          >
-            <button
-              onClick={() => setSelected(selected === "uzcard" ? null : "uzcard")}
-              className="flex w-full items-center gap-4 px-5 py-4 text-left"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-primary/15">
-                <CreditCard size={18} weight="fill" className="text-brand-primary" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-black text-foreground">UzCard transfer</p>
-                  <p className="text-sm font-black text-foreground">{uzAmount}</p>
+          {error && (
+            <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+              {error}
+            </div>
+          )}
+
+          {step === "methods" && (
+            <div className="space-y-2.5">
+              {/* Local transfer */}
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setStep("uzcard");
+                }}
+                className="group flex w-full items-center gap-3.5 rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-left transition-all hover:border-primary/40 hover:bg-primary/[0.03] active:scale-[0.99]"
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <CreditCard size={20} weight="fill" />
                 </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">Humo · UzCard</p>
-              </div>
-            </button>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-slate-900">Pay with UzCard</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Humo · UzCard · ~5 min activation</p>
+                </div>
+                <span className="text-xs font-bold text-primary opacity-0 group-hover:opacity-100 transition-opacity">
+                  Next
+                </span>
+              </button>
 
-            {selected === "uzcard" && (
-              <div className="border-t border-brand-primary/20 px-5 pb-5 pt-4 space-y-4">
+              {/* International */}
+              <button
+                type="button"
+                onClick={handleLemonSqueezy}
+                disabled={loading}
+                className="group flex w-full items-center gap-3.5 rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-left transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.99] disabled:opacity-60"
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+                  {loading ? (
+                    <CircleNotch size={20} className="animate-spin" />
+                  ) : (
+                    <CreditCard size={20} weight="bold" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-slate-900">
+                    {loading ? "Opening checkout…" : "International card"}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-0.5">Visa · Mastercard · instant</p>
+                </div>
+                {!loading && (
+                  <span className="text-xs font-semibold text-slate-400">{usdAmount}</span>
+                )}
+              </button>
+            </div>
+          )}
+
+          {step === "uzcard" && (
+            <div className="space-y-4">
+              <p className="text-sm text-slate-600 leading-snug">
+                Transfer exactly{" "}
+                <strong className="text-slate-900">{uzAmount}</strong> to:
+              </p>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
                 <div>
-                  <p className="mb-1.5 text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                     Card number
                   </p>
-                  <div className="flex items-center justify-between gap-3 rounded-xl bg-secondary px-4 py-3">
-                    <span className="font-mono text-base font-bold tracking-widest text-foreground">
+                  <div className="flex items-center justify-between gap-2">
+                    <code className="font-mono text-[15px] font-bold tracking-wider text-slate-900">
                       {UZCARD_NUMBER}
-                    </span>
+                    </code>
                     <button
-                      onClick={copyCard}
-                      className="shrink-0 flex items-center gap-1.5 text-xs font-semibold text-brand-primary hover:text-brand-wine transition-colors"
+                      type="button"
+                      onClick={() => copyText(UZCARD_NUMBER.replace(/\s/g, ""), "card")}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:border-primary/40 hover:text-primary transition-colors"
                     >
-                      {copied ? (
-                        <><CheckCircle size={14} weight="fill" /> Copied</>
+                      {copied === "card" ? (
+                        <>
+                          <Check size={14} weight="bold" className="text-primary" />
+                          Copied
+                        </>
                       ) : (
-                        <><Copy size={14} weight="bold" /> Copy</>
+                        <>
+                          <Copy size={14} weight="bold" />
+                          Copy
+                        </>
                       )}
                     </button>
                   </div>
                 </div>
-
-                <div>
-                  <p className="mb-1.5 text-[11px] font-black uppercase tracking-wider text-muted-foreground">
-                    Amount to send
+                <div className="border-t border-slate-200/80 pt-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                    Cardholder name
                   </p>
-                  <div className="rounded-xl bg-secondary px-4 py-3">
-                    <span className="text-base font-black text-foreground">{uzAmount}</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-bold tracking-wide text-slate-900">
+                      {UZCARD_NAME}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => copyText(UZCARD_NAME, "name")}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:border-primary/40 hover:text-primary transition-colors"
+                    >
+                      {copied === "name" ? (
+                        <>
+                          <Check size={14} weight="bold" className="text-primary" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={14} weight="bold" />
+                          Copy
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
-
-                <div className="rounded-xl border border-brand-primary/20 bg-brand-primary/5 px-4 py-3 text-xs text-foreground/80 leading-relaxed space-y-1">
-                  <p>1. Transfer the exact amount to the card above.</p>
-                  <p>2. Screenshot your receipt.</p>
-                  <p>
-                    3. Send it to{" "}
-                    <span className="font-bold text-foreground">{TELEGRAM_SUPPORT_HANDLE}</span> on
-                    Telegram — we&apos;ll activate your account within 5 minutes.
-                  </p>
-                </div>
-
-                <a
-                  href={TELEGRAM_SUPPORT_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-sm font-black text-white hover:bg-brand-wine transition-colors active:scale-[0.98]"
-                >
-                  Send receipt to {TELEGRAM_SUPPORT_HANDLE}
-                </a>
               </div>
-            )}
-          </div>
 
-          <button
-            onClick={handleLemonSqueezy}
-            disabled={loading}
-            className="group flex w-full items-center gap-4 rounded-2xl border border-border bg-card px-5 py-4 text-left transition-all hover:border-foreground/20 hover:bg-secondary/50 disabled:opacity-60"
-          >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary">
-              {loading ? (
-                <CircleNotch size={18} className="animate-spin text-muted-foreground" />
-              ) : (
-                <CreditCard size={18} weight="bold" className="text-muted-foreground" />
-              )}
+              <ol className="space-y-2.5 text-sm text-slate-600">
+                <li className="flex gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-black text-primary">
+                    1
+                  </span>
+                  <span className="pt-0.5 leading-snug">Send the transfer (exact amount)</span>
+                </li>
+                <li className="flex gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-black text-primary">
+                    2
+                  </span>
+                  <span className="pt-0.5 leading-snug">Screenshot the receipt</span>
+                </li>
+                <li className="flex gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-black text-primary">
+                    3
+                  </span>
+                  <span className="pt-0.5 leading-snug">
+                    Tap below — Telegram opens with a ready message to{" "}
+                    <strong className="text-slate-900">{TELEGRAM_SUPPORT_HANDLE}</strong>. Attach
+                    the screenshot and send.
+                  </span>
+                </li>
+              </ol>
+
+              <a
+                href={telegramReceiptUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2AABEE] py-3.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#1c9ce0] active:scale-[0.99]"
+              >
+                <PaperPlaneTilt size={18} weight="fill" />
+                Open Telegram with message
+              </a>
+              <p className="text-center text-[11px] text-slate-400 leading-relaxed">
+                Message is pre-filled · attach your receipt · Pro activates in ~5 min
+              </p>
             </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-black text-foreground">International card</p>
-                <p className="text-sm font-black text-foreground">{usdAmount}</p>
-              </div>
-              <p className="mt-0.5 text-xs text-muted-foreground">Visa · Mastercard · via LemonSqueezy</p>
-            </div>
-          </button>
+          )}
+
+          {step === "methods" && (
+            <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
+              <ShieldCheck size={12} weight="fill" className="text-primary" />
+              Secure · 30-day money-back
+            </p>
+          )}
         </div>
-
-        <p className="mt-4 text-center text-xs text-muted-foreground">
-          Secure checkout · cancel anytime
-        </p>
       </div>
     </div>
   );

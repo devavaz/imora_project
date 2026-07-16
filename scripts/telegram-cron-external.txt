@@ -1,0 +1,18 @@
+# Telegram daily reminders — scheduled on FREE cron-job.org (not Vercel Cron)
+#
+# Job ID:  8103831
+# Title:   Get9 Telegram daily reminders
+# URL:     https://www.get9.uz/api/telegram/daily
+# Method:  GET
+# When:    every hour at :00 UTC
+# Header:  Authorization: Bearer <CRON_SECRET from Vercel env>
+# Console: https://console.cron-job.org/jobs
+#
+# Manual test:
+#   curl -H "Authorization: Bearer $CRON_SECRET" \
+#     "https://www.get9.uz/api/telegram/daily?force=1"
+#
+# Requirements on Vercel Production env:
+#   TELEGRAM_BOT_TOKEN
+#   TELEGRAM_WEBHOOK_SEC   (must match setWebhook secret_token)
+#   CRON_SECRET            (must match the Bearer value on this cron job)
