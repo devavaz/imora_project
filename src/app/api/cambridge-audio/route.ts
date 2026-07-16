@@ -1,4 +1,6 @@
 import { Readable } from "node:stream";
+import { createReadStream, existsSync, statSync } from "node:fs";
+import { resolve } from "node:path";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getUser } from "@/lib/auth-server";
@@ -96,11 +98,61 @@ export async function GET(request: Request) {
   } catch (err) {
     const e = err as { name?: string; $metadata?: { httpStatusCode?: number } };
     if (e?.name === "NoSuchKey" || e?.$metadata?.httpStatusCode === 404) {
+      // Dev fallback: serve from local public/ when the file isn't in R2 yet.
+      if (process.env.NODE_ENV !== "production") {
+        const localPath = resolve(process.cwd(), "public", key);
+        if (existsSync(localPath)) {
+          return serveLocalFile(localPath, range);
+        }
+      }
       return new Response("Not found", { status: 404 });
     }
     if (e?.name === "InvalidRange" || e?.$metadata?.httpStatusCode === 416) {
       return new Response("Range Not Satisfiable", { status: 416 });
     }
+    // R2 not configured — fall back to local public/ in dev.
+    if (process.env.NODE_ENV !== "production") {
+      const localPath = resolve(process.cwd(), "public", key);
+      if (existsSync(localPath)) {
+        return serveLocalFile(localPath, range);
+      }
+    }
     return new Response((err as Error).message, { status: 500 });
   }
+}
+
+function serveLocalFile(localPath: string, range: string | undefined): Response {
+  const stat = statSync(localPath);
+  const total = stat.size;
+
+  if (range) {
+    const parts = range.replace(/bytes=/, "").split("-");
+    const start = parseInt(parts[0], 10);
+    const end = parts[1] ? parseInt(parts[1], 10) : total - 1;
+    const chunkSize = end - start + 1;
+    const stream = createReadStream(localPath, { start, end });
+    const webStream = Readable.toWeb(stream) as unknown as ReadableStream;
+    return new Response(webStream, {
+      status: 206,
+      headers: {
+        "Content-Type": "audio/mpeg",
+        "Accept-Ranges": "bytes",
+        "Content-Range": `bytes ${start}-${end}/${total}`,
+        "Content-Length": String(chunkSize),
+        "Cache-Control": "private, max-age=3600",
+      },
+    });
+  }
+
+  const stream = createReadStream(localPath);
+  const webStream = Readable.toWeb(stream) as unknown as ReadableStream;
+  return new Response(webStream, {
+    status: 200,
+    headers: {
+      "Content-Type": "audio/mpeg",
+      "Accept-Ranges": "bytes",
+      "Content-Length": String(total),
+      "Cache-Control": "private, max-age=3600",
+    },
+  });
 }

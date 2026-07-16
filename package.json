@@ -42,6 +42,9 @@
     "cambridge:structure-all": "node scripts/cambridge/cli.mjs structure-all",
     "cambridge:patch-reading": "node scripts/cambridge/cli.mjs patch-reading",
     "cambridge:seed": "node scripts/cambridge/cli.mjs seed",
+    "cambridge:gen-reading": "node scripts/cambridge/gen-reading-drill.mjs",
+    "cambridge:validate-reading": "node scripts/cambridge/validate-reading-drill.mjs",
+    "cambridge:seed-reading": "node scripts/cambridge/seed-reading-drill.mjs",
     "cambridge:tools": "node scripts/cambridge/cli.mjs check-tools"
   },
   "dependencies": {

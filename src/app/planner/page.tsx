@@ -6,9 +6,6 @@ import Footer from "@/components/Footer";
 
 const CalendarPlanner = dynamic(() => import("@/components/CalendarPlanner"), {
   ssr: false,
-  loading: () => (
-    <div className="h-[480px] w-full animate-pulse rounded-xl bg-muted/40" />
-  ),
 });
 
 export default function PlannerPage() {

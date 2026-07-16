@@ -15,34 +15,25 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { ProPaywall } from "@/components/ProPaywall";
 import { usePro } from "@/hooks/usePro";
+import { useSavedWords } from "@/hooks/useSavedWords";
+import { speakWord, useVocabProgress } from "@/hooks/useVocabProgress";
 import { FREE_VOCAB_CARDS, canAccess } from "@/lib/pro/access";
 import { cn } from "@/lib/utils";
-import { DECKS, getDeck, getDeckWords, type Word } from "../../data";
+import { MY_WORDS_DECK_ID } from "@/lib/vocab/saved";
+import {
+  intervalLabelForBox,
+  isDue,
+  type VocabRating,
+} from "@/lib/vocab/srs";
+import {
+  FREE_VOCAB_DECK_ID,
+  getDeck,
+  getDeckWords,
+  type Word,
+} from "../../data";
 
-/** First deck in the hub is the free sample for non-Pro users. */
-const FREE_DECK_ID = DECKS[0]?.id ?? "saved";
-
-/* ─────────────────────────────────────────────────────────────────────────
- * Flashcard spaced-repetition session (Leitner). Interface mock — SRS state
- * lives in memory for this session only. Persist box/dueAt to Firestore later.
- * ──────────────────────────────────────────────────────────────────────── */
-
-type Rating = "again" | "hard" | "good" | "easy";
-
+type Rating = VocabRating;
 type SessionCard = { w: Word; box: number; lapses: number };
-
-/** Leitner box → human interval, shown on the rating buttons. */
-const BOX_INTERVAL: Record<number, string> = {
-  1: "1 day",
-  2: "3 days",
-  3: "1 week",
-  4: "2 weeks",
-  5: "1 month",
-  6: "3 months",
-};
-function intervalFor(box: number) {
-  return BOX_INTERVAL[Math.max(1, Math.min(6, box))];
-}
 
 const RATINGS: Array<{
   id: Rating;
@@ -51,27 +42,76 @@ const RATINGS: Array<{
   sub: (box: number) => string;
   cls: string;
 }> = [
-  { id: "again", label: "Again", key: "1", sub: () => "<1 min", cls: "border-coral/30 text-coral hover:bg-coral/10" },
-  { id: "hard", label: "Hard", key: "2", sub: (b) => intervalFor(Math.max(1, b)), cls: "border-amber-400/40 text-amber-600 hover:bg-amber-400/10" },
-  { id: "good", label: "Good", key: "3", sub: (b) => intervalFor(b + 1), cls: "border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/10" },
-  { id: "easy", label: "Easy", key: "4", sub: (b) => intervalFor(b + 2), cls: "border-blue/40 text-blue hover:bg-blue/10" },
+  {
+    id: "again",
+    label: "Again",
+    key: "1",
+    sub: () => "<1 min",
+    cls: "border-coral/30 text-coral hover:bg-coral/10",
+  },
+  {
+    id: "hard",
+    label: "Hard",
+    key: "2",
+    sub: (b) => intervalLabelForBox(Math.max(1, b)),
+    cls: "border-amber-400/40 text-amber-600 hover:bg-amber-400/10",
+  },
+  {
+    id: "good",
+    label: "Good",
+    key: "3",
+    sub: (b) => intervalLabelForBox(Math.min(5, Math.max(1, b) + 1)),
+    cls: "border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/10",
+  },
+  {
+    id: "easy",
+    label: "Easy",
+    key: "4",
+    sub: (b) => intervalLabelForBox(Math.min(5, Math.max(1, b) + 2)),
+    cls: "border-blue/40 text-blue hover:bg-blue/10",
+  },
 ];
 
 export function ReviewClient({ deckId }: { deckId: string }) {
   const deck = getDeck(deckId)!;
   const { isPro, loading: proLoading } = usePro();
+  const { entries, loading: progressLoading, rateWord, getEntry } =
+    useVocabProgress();
+  const { asFlashcards, loading: savedLoading } = useSavedWords();
 
-  // Free: 1 card from the first deck only. Pro: full deck.
-  const isFreeDeck = deckId === FREE_DECK_ID;
-  const deckAllowed = canAccess(isPro, isFreeDeck);
+  const isMine = deckId === MY_WORDS_DECK_ID;
+  const isFreeDeck = deckId === FREE_VOCAB_DECK_ID;
+  // My words + free sample deck are open; other decks need Pro.
+  const deckAllowed = canAccess(isPro, isFreeDeck || isMine);
+
+  const baseWords = useMemo(() => {
+    if (isMine) return asFlashcards as Word[];
+    return getDeckWords(deckId);
+  }, [deckId, isMine, asFlashcards]);
 
   const initial = useMemo<SessionCard[]>(() => {
-    const words = getDeckWords(deckId);
-    const limited = isPro ? words : words.slice(0, FREE_VOCAB_CARDS);
-    return limited.map((w) => ({ w, box: w.box, lapses: 0 }));
-  }, [deckId, isPro]);
+    let words = baseWords;
+    // Free limit only on the Essential sample deck — not on My words.
+    if (!isPro && isFreeDeck) words = words.slice(0, FREE_VOCAB_CARDS);
+
+    const now = Date.now();
+    const withProg = words.map((w) => {
+      const e = getEntry(deckId, w.word);
+      return {
+        w,
+        box: e?.box ?? 0,
+        lapses: e?.lapses ?? 0,
+        due: isDue(e, now),
+      };
+    });
+    withProg.sort((a, b) => Number(b.due) - Number(a.due));
+    return withProg.map(({ w, box, lapses }) => ({ w, box, lapses }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [baseWords, deckId, isPro, isFreeDeck, progressLoading, entries]);
+
   const total = initial.length;
   const freeSampleSession = !isPro && isFreeDeck;
+  const emptyMine = isMine && baseWords.length === 0;
 
   const [queue, setQueue] = useState<SessionCard[]>(initial);
   const [flipped, setFlipped] = useState(false);
@@ -79,21 +119,22 @@ export function ReviewClient({ deckId }: { deckId: string }) {
   const [reviews, setReviews] = useState(0);
   const [lapses, setLapses] = useState(0);
   const [showFreeUpsell, setShowFreeUpsell] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
 
-  // When Pro status resolves, rebuild the queue if the free limit no longer applies.
-  const [prevInitial, setPrevInitial] = useState(initial);
-  if (prevInitial !== initial) {
-    setPrevInitial(initial);
+  // Seed queue once progress has loaded so boxes are real.
+  useEffect(() => {
+    if (proLoading || progressLoading) return;
     setQueue(initial);
     setFlipped(false);
     setGraduated(0);
     setReviews(0);
     setLapses(0);
     setShowFreeUpsell(false);
-  }
+    setSessionReady(true);
+  }, [initial, proLoading, progressLoading]);
 
   const current = queue[0];
-  const done = queue.length === 0 && !showFreeUpsell;
+  const done = sessionReady && queue.length === 0 && !showFreeUpsell;
 
   const restart = useCallback(() => {
     setQueue(initial);
@@ -109,10 +150,12 @@ export function ReviewClient({ deckId }: { deckId: string }) {
 
   const rate = useCallback(
     (rating: Rating) => {
+      if (!current) return;
       setFlipped(false);
       setReviews((r) => r + 1);
 
-      // Free sample: after rating the one free card, show the Pro upsell.
+      void rateWord(deckId, current.w.word, rating);
+
       if (freeSampleSession) {
         if (rating === "good" || rating === "easy") setGraduated((g) => g + 1);
         else if (rating === "again") setLapses((l) => l + 1);
@@ -124,13 +167,13 @@ export function ReviewClient({ deckId }: { deckId: string }) {
       setQueue((q) => {
         if (q.length === 0) return q;
         const [card, ...rest] = q;
-        const graduate = rating === "good" || rating === "easy";
-        if (graduate) {
+        if (rating === "good" || rating === "easy") {
           setGraduated((g) => g + 1);
           return rest;
         }
         if (rating === "again") setLapses((l) => l + 1);
-        const newBox = rating === "again" ? 1 : Math.max(1, card.box);
+        const newBox =
+          rating === "again" ? 1 : Math.max(1, card.box);
         const updated: SessionCard = {
           ...card,
           box: newBox,
@@ -140,13 +183,12 @@ export function ReviewClient({ deckId }: { deckId: string }) {
         return [...rest.slice(0, offset), updated, ...rest.slice(offset)];
       });
     },
-    [freeSampleSession],
+    [current, deckId, freeSampleSession, rateWord],
   );
 
-  // Keyboard: Space/Enter to flip, 1–4 to rate.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (done) return;
+      if (done || !sessionReady) return;
       if (!flipped && (e.code === "Space" || e.key === "Enter")) {
         e.preventDefault();
         flip();
@@ -162,9 +204,8 @@ export function ReviewClient({ deckId }: { deckId: string }) {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [flipped, done, flip, rate]);
+  }, [flipped, done, flip, rate, sessionReady]);
 
-  // Celebrate on completion.
   useEffect(() => {
     if (!done) return;
     if (typeof window === "undefined") return;
@@ -184,10 +225,30 @@ export function ReviewClient({ deckId }: { deckId: string }) {
 
   const progress = total ? Math.round((graduated / total) * 100) : 0;
 
-  if (proLoading) {
+  if (proLoading || progressLoading || savedLoading || !sessionReady) {
     return (
       <div className="min-h-screen w-full bg-background flex items-center justify-center min-[901px]:-ml-[180px] min-[901px]:w-screen">
-        <div className="h-8 w-8 rounded-full border-2 border-brand-primary/30 border-t-brand-primary animate-spin" />
+        <div className="h-8 w-8 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+      </div>
+    );
+  }
+
+  if (emptyMine) {
+    return (
+      <div className="min-h-screen w-full bg-background text-foreground flex flex-col items-center justify-center px-6 min-[901px]:-ml-[180px] min-[901px]:w-screen">
+        <div className="max-w-sm text-center space-y-4">
+          <h1 className="text-xl font-black tracking-tight">My words is empty</h1>
+          <p className="text-sm text-muted-foreground">
+            Open any deck and tap the bookmark on a word to save it here for personal review.
+          </p>
+          <Link
+            href="/vocabulary"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white hover:bg-primary-hover"
+          >
+            Browse decks
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
       </div>
     );
   }
@@ -207,8 +268,8 @@ export function ReviewClient({ deckId }: { deckId: string }) {
         <ProPaywall
           variant="page"
           title="Unlock full vocabulary"
-          description="Free includes one sample flashcard. Pro unlocks every deck and unlimited review."
-          freeHint="Free: 1 vocab card · Pro: all decks"
+          description="Free includes one sample flashcard. Pro unlocks every deck and spaced-repetition review that remembers what you know."
+          freeHint="Free: 1 vocab card · Pro: all decks + progress"
         />
       </div>
     );
@@ -229,7 +290,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
         <ProPaywall
           variant="page"
           title="Nice work — that's your free card"
-          description="You've used today's free vocabulary sample. Upgrade to Pro for every deck and spaced-repetition review."
+          description="Upgrade to Pro for every deck, saved progress, and due-today reviews that stick."
           freeHint="Free: 1 vocab card · Pro: unlimited cards & decks"
         />
       </div>
@@ -237,12 +298,8 @@ export function ReviewClient({ deckId }: { deckId: string }) {
   }
 
   return (
-    // Full-screen shell: this route has no sidebar, so cancel the body's
-    // min-[901px]:pl-[180px] (reserved for the nav) — otherwise the whole shell,
-    // and the top-left X, sits 180px in from the viewport edge on desktop.
     <div className="min-h-screen w-full bg-background text-foreground flex flex-col min-[901px]:-ml-[180px] min-[901px]:w-screen">
-      {/* ─── TOP BAR ─── */}
-      <div className="flex items-center gap-3 px-4 sm:px-6 h-14 border-b border-border/50">
+      <div className="flex items-center gap-3 px-4 sm:px-6 h-14 border-b border-border/50 shrink-0">
         <Link
           href="/vocabulary"
           className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
@@ -254,7 +311,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
         <div className="flex-1 max-w-md mx-auto">
           <div className="h-1.5 rounded-full bg-secondary/60 overflow-hidden">
             <div
-              className="h-full rounded-full bg-brand-primary transition-all duration-500"
+              className="h-full rounded-full bg-primary transition-all duration-500"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -274,84 +331,82 @@ export function ReviewClient({ deckId }: { deckId: string }) {
         </div>
       </div>
 
-      {/* ─── CARD ─── */}
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-6">
         {current && (
-        <div className="w-full max-w-lg">
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <span
-              className="text-[11px] font-semibold uppercase tracking-wider"
-              style={{ color: deck.tint.accent }}
-            >
-              {deck.title}
-            </span>
-          </div>
+          <div className="w-full max-w-lg">
+            <div className="flex items-center justify-center gap-2 mb-4">
+              <span
+                className="text-[11px] font-semibold uppercase tracking-wider"
+                style={{ color: deck.tint.accent }}
+              >
+                {deck.title}
+              </span>
+            </div>
 
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={toggleFlip}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.code === "Space") {
-                e.preventDefault();
-                toggleFlip();
-              }
-            }}
-            className="group/card w-full cursor-pointer outline-none [perspective:1600px]"
-            aria-label={flipped ? "Show word" : "Reveal answer"}
-          >
             <div
-              className="relative w-full min-h-[340px] transition-transform duration-500 ease-out [transform-style:preserve-3d]"
-              style={{ transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)" }}
+              role="button"
+              tabIndex={0}
+              onClick={toggleFlip}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.code === "Space") {
+                  e.preventDefault();
+                  toggleFlip();
+                }
+              }}
+              className="group/card w-full cursor-pointer outline-none [perspective:1600px]"
+              aria-label={flipped ? "Show word" : "Reveal answer"}
             >
-              {/* Front */}
-              <div className="absolute inset-0 rounded-2xl bg-card ring-1 ring-foreground/10 shadow-sm p-6 sm:p-8 flex flex-col [backface-visibility:hidden] [-webkit-backface-visibility:hidden] transition-shadow group-hover/card:shadow-md">
-                <FrontFace word={current.w} />
-              </div>
-              {/* Back */}
-              <div className="absolute inset-0 rounded-2xl bg-card ring-1 ring-foreground/10 shadow-sm p-6 sm:p-8 flex flex-col overflow-y-auto [backface-visibility:hidden] [-webkit-backface-visibility:hidden] [transform:rotateY(180deg)]">
-                <BackFace word={current.w} accent={deck.tint.accent} />
+              <div
+                className="relative w-full min-h-[340px] transition-transform duration-500 ease-out [transform-style:preserve-3d]"
+                style={{ transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)" }}
+              >
+                <div className="absolute inset-0 rounded-2xl bg-white ring-1 ring-border shadow-sm p-6 sm:p-8 flex flex-col [backface-visibility:hidden] [-webkit-backface-visibility:hidden] transition-shadow group-hover/card:shadow-md">
+                  <FrontFace word={current.w} />
+                </div>
+                <div className="absolute inset-0 rounded-2xl bg-white ring-1 ring-border shadow-sm p-6 sm:p-8 flex flex-col overflow-y-auto [backface-visibility:hidden] [-webkit-backface-visibility:hidden] [transform:rotateY(180deg)]">
+                  <BackFace word={current.w} accent={deck.tint.accent} />
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* ─── ACTIONS ─── */}
-          <div className="mt-5">
-            {!flipped ? (
-              <button
-                type="button"
-                onClick={flip}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-primary px-5 py-3.5 text-sm font-semibold text-white shadow-sm shadow-brand-glow transition-all hover:bg-brand-wine hover:shadow-md active:scale-[0.99] cursor-pointer"
-              >
-                Show answer
-                <span className="text-[11px] font-normal text-white/60">Space</span>
-              </button>
-            ) : (
-              <div className="grid grid-cols-4 gap-2">
-                {RATINGS.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => rate(r.id)}
-                    className={cn(
-                      "flex flex-col items-center justify-center gap-0.5 rounded-xl border bg-card py-2.5 transition-all active:scale-[0.97] cursor-pointer",
-                      r.cls,
-                    )}
-                  >
-                    <span className="text-sm font-semibold">{r.label}</span>
-                    <span className="text-[10px] font-mono opacity-70">{r.sub(current.box)}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+            <div className="mt-5">
+              {!flipped ? (
+                <button
+                  type="button"
+                  onClick={flip}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-primary-hover active:scale-[0.99] cursor-pointer"
+                >
+                  Show answer
+                  <span className="text-[11px] font-normal text-white/60">Space</span>
+                </button>
+              ) : (
+                <div className="grid grid-cols-4 gap-2">
+                  {RATINGS.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => rate(r.id)}
+                      className={cn(
+                        "flex flex-col items-center justify-center gap-0.5 rounded-xl border bg-white py-2.5 transition-all active:scale-[0.97] cursor-pointer",
+                        r.cls,
+                      )}
+                    >
+                      <span className="text-sm font-semibold">{r.label}</span>
+                      <span className="text-[10px] font-mono opacity-70">
+                        {r.sub(current.box)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
-          <p className="text-center text-[11px] text-muted-foreground/55 mt-4">
-            {flipped
-              ? "How well did you recall it? Be honest — it tunes your next review."
-              : "Recall the meaning, then reveal."}
-          </p>
-        </div>
+            <p className="text-center text-[11px] text-muted-foreground/55 mt-4">
+              {flipped
+                ? "How well did you recall it? Be honest — it schedules your next review."
+                : "Recall the meaning, then reveal."}
+            </p>
+          </div>
         )}
       </div>
 
@@ -375,15 +430,17 @@ function FrontFace({ word }: { word: Word }) {
         <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
           {word.word}
         </h2>
-        <span
-          role="button"
-          tabIndex={-1}
-          onClick={(e) => e.stopPropagation()}
-          className="inline-flex items-center justify-center h-8 w-8 rounded-full text-muted-foreground hover:text-brand-primary hover:bg-brand-surface transition-colors"
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            speakWord(word.word);
+          }}
+          className="inline-flex items-center justify-center h-8 w-8 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
           aria-label="Play pronunciation"
         >
           <Volume2 className="h-4.5 w-4.5" />
-        </span>
+        </button>
       </div>
       <div className="flex items-center gap-2 text-sm text-muted-foreground/70">
         <span className="font-mono">{word.ipa}</span>
@@ -398,18 +455,22 @@ function BackFace({ word, accent }: { word: Word; accent: string }) {
     <div className="flex-1 flex flex-col gap-4">
       <div className="flex items-center gap-2 flex-wrap">
         <h3 className="text-lg font-semibold tracking-tight text-foreground">{word.word}</h3>
-        <span
-          role="button"
-          tabIndex={-1}
-          onClick={(e) => e.stopPropagation()}
-          className="inline-flex items-center justify-center h-7 w-7 rounded-full text-muted-foreground hover:text-brand-primary hover:bg-brand-surface transition-colors"
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            speakWord(word.word);
+          }}
+          className="inline-flex items-center justify-center h-7 w-7 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
           aria-label="Play pronunciation"
         >
           <Volume2 className="h-4 w-4" />
-        </span>
+        </button>
         <span className="text-[11px] text-muted-foreground/60 font-mono">{word.ipa}</span>
         <span className="text-[11px] italic text-muted-foreground/55">{word.pos}</span>
-        <Badge variant="outline" className="border-border/70 ml-auto">{word.band}</Badge>
+        <Badge variant="outline" className="border-border/70 ml-auto">
+          {word.band}
+        </Badge>
       </div>
 
       <p className="text-base text-foreground/90 leading-snug">{word.definition}</p>
@@ -452,39 +513,34 @@ function CompletionModal({
   const accuracy = reviews ? Math.round((recalled / reviews) * 100) : 100;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center px-4"
-    >
-      {/* backdrop */}
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center px-4">
       <div className="absolute inset-0 bg-foreground/40 backdrop-blur-sm animate-in fade-in duration-200" />
-
-      {/* dialog */}
-      <div className="relative max-w-sm w-full text-center rounded-2xl bg-card ring-1 ring-foreground/10 shadow-xl p-6 sm:p-7 animate-in fade-in-50 zoom-in-95 duration-300">
-        <div className="mx-auto h-16 w-16 rounded-2xl bg-brand-surface text-brand-primary flex items-center justify-center mb-5">
+      <div className="relative max-w-sm w-full text-center rounded-2xl bg-white ring-1 ring-border shadow-xl p-6 sm:p-7 animate-in fade-in-50 zoom-in-95 duration-300">
+        <div className="mx-auto h-16 w-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-5">
           <Check className="h-8 w-8" strokeWidth={2.5} />
         </div>
 
-        <div className="flex items-center justify-center gap-1.5 text-brand-primary mb-1">
+        <div className="flex items-center justify-center gap-1.5 text-primary mb-1">
           <Sparkles className="h-3.5 w-3.5" />
-          <span className="text-xsmall uppercase tracking-widest font-semibold">Session complete</span>
+          <span className="text-[10px] uppercase tracking-widest font-semibold">
+            Session complete
+          </span>
         </div>
         <h1 className="text-2xl font-semibold tracking-tight">{deckTitle} cleared</h1>
         <p className="text-xs text-muted-foreground mt-1">
-          All {total} cards reviewed. Each one is rescheduled — you&apos;ll see them again right before you&apos;d forget.
+          Progress saved. Cards are scheduled for when you&apos;re most likely to forget them.
         </p>
 
         <div className="grid grid-cols-3 gap-2.5 mt-6">
           <Stat value={String(reviews)} label="Reviews" />
           <Stat value={`${accuracy}%`} label="Recall" />
-          <Stat value={`+${total * 4}`} label="XP earned" />
+          <Stat value={String(total)} label="Cards" />
         </div>
 
         <div className="flex flex-col gap-2.5 mt-7">
           <Link
             href="/vocabulary"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-primary px-5 py-3 text-sm font-semibold text-white shadow-sm shadow-brand-glow transition-all hover:bg-brand-wine hover:shadow-md cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:bg-primary-hover cursor-pointer"
           >
             Back to vocabulary
             <ArrowRight className="h-4 w-4" />
@@ -492,7 +548,7 @@ function CompletionModal({
           <button
             type="button"
             onClick={onRestart}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:border-brand-primary/30 hover:text-brand-primary cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-white px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:border-primary/30 hover:text-primary cursor-pointer"
           >
             <RotateCcw className="h-4 w-4" />
             Review again
@@ -505,7 +561,7 @@ function CompletionModal({
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
-    <div className="rounded-xl bg-card ring-1 ring-foreground/10 shadow-sm py-3">
+    <div className="rounded-xl bg-white ring-1 ring-border shadow-sm py-3">
       <div className="text-lg font-bold font-mono text-foreground leading-none">{value}</div>
       <div className="text-[11px] text-muted-foreground/70 mt-1">{label}</div>
     </div>

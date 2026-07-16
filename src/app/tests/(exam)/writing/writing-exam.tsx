@@ -15,15 +15,9 @@ import { Dialog } from "@base-ui/react/dialog";
 import { toast } from "@/lib/toast";
 import {
   AlertTriangle,
-  ChevronLeft,
-  Clock,
-  GripVertical,
+  ArrowLeft,
+  ArrowLeftRight,
   Loader2,
-  Maximize2,
-  Minimize2,
-  Pause,
-  Play,
-  Settings,
   X,
 } from "lucide-react";
 
@@ -39,6 +33,7 @@ import type { CambridgeTest, WritingTask } from "@/data/cambridge/types";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
 import { slotId } from "@/data/cambridge/asset-slots";
 import { AdminImageSlot } from "@/components/AdminImageSlot";
+import { ExamChrome, ExamPartBanner, ExamPauseOverlay } from "@/components/exam";
 import type { TipTapEditorHandle } from "./tiptap-editor";
 
 // TipTap + GradePanel are heavy — only needed once the user opens rich text / results.
@@ -110,73 +105,27 @@ function formatTime(seconds: number): string {
 
 function TaskImage({ src }: { src: string }) {
   const [errored, setErrored] = useState(false);
-  const [zoomed, setZoomed] = useState(false);
 
   if (errored) {
     return (
-      <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-[11px] text-slate-500">
-        [Task 1 image not available — please refresh or check your connection]
+      <div className="bg-surface px-4 py-10 text-center text-[11px] text-muted">
+        [Task 1 figure not available]
       </div>
     );
   }
 
   return (
-    <>
-      <figure className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <figcaption className="flex items-center justify-between px-3 py-2 bg-slate-50 border-b border-slate-200">
-          <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-            Task 1 visual
-          </span>
-          <button
-            type="button"
-            onClick={() => setZoomed(true)}
-            className="text-[10px] font-semibold text-blue-600 hover:underline cursor-pointer"
-          >
-            Click to enlarge
-          </button>
-        </figcaption>
-        <Image
-          src={src}
-          alt="Task 1 visual"
-          width={1400}
-          height={900}
-          sizes="(max-width: 768px) 100vw, 50vw"
-          priority
-          onClick={() => setZoomed(true)}
-          onError={() => setErrored(true)}
-          className="w-full h-auto block cursor-zoom-in bg-white"
-          unoptimized
-        />
-      </figure>
-
-      {zoomed && (
-        <div
-          onClick={() => setZoomed(false)}
-          className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-6 cursor-zoom-out"
-          role="dialog"
-          aria-label="Enlarged Task 1 visual"
-        >
-          <Image
-            src={src}
-            alt="Task 1 visual — enlarged"
-            width={1800}
-            height={1200}
-            sizes="100vw"
-            className="max-w-full max-h-full object-contain rounded-lg shadow-2xl bg-white w-auto h-auto"
-            onClick={(e) => e.stopPropagation()}
-            unoptimized
-          />
-          <button
-            type="button"
-            onClick={() => setZoomed(false)}
-            className="absolute top-4 right-4 rounded-full p-2 bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
-            aria-label="Close enlarged view"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-    </>
+    <Image
+      src={src}
+      alt="Task 1 visual"
+      width={1600}
+      height={1100}
+      sizes="(max-width: 768px) 100vw, 48vw"
+      priority
+      onError={() => setErrored(true)}
+      className="block h-auto max-h-[min(52vh,480px)] w-full object-contain bg-white"
+      unoptimized
+    />
   );
 }
 
@@ -236,7 +185,7 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
   const [fontFamily, setFontFamily] = useState<"sans" | "serif">("sans");
   const [fontSize, setFontSize] = useState<"sm" | "base" | "lg">("base");
   const [editorMode, updateEditorMode] = useEditorMode();
-  const [leftPercent, setLeftPercent] = useState(50);
+  const [leftPercent, setLeftPercent] = useState(48);
   const [isDragging, setIsDragging] = useState(false);
   const panesContainerRef = useRef<HTMLDivElement>(null);
 
@@ -270,10 +219,12 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
     const update = (clientX: number) => {
       const rect = container.getBoundingClientRect();
       const raw = ((clientX - rect.left) / rect.width) * 100;
-      setLeftPercent(Math.min(75, Math.max(25, raw)));
+      setLeftPercent(Math.min(70, Math.max(30, raw)));
     };
     const onMove = (e: MouseEvent) => update(e.clientX);
-    const onTouchMove = (e: TouchEvent) => { if (e.touches[0]) update(e.touches[0].clientX); };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches[0]) update(e.touches[0].clientX);
+    };
     const stop = () => setIsDragging(false);
     document.addEventListener("mousemove", onMove);
     document.addEventListener("mouseup", stop);
@@ -437,146 +388,65 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
     );
   }
 
+  const taskSpend =
+    currentTask.number === 1
+      ? "You should spend about 20 minutes on this task. Write at least 150 words."
+      : "You should spend about 40 minutes on this task. Write at least 250 words.";
+
   return (
-    <div className="flex flex-col h-screen overflow-hidden font-sans bg-white text-slate-900">
+    <ExamChrome
+      backHref={testsHubHref}
+      moduleLabel="IELTS Academic Writing"
+      title={`${bookTitle} · Test ${test.testNumber}`}
+      titleSuffix={
+        restrictToTask ? (
+          <span className="ml-1.5 font-mono font-normal text-[10px] uppercase tracking-widest text-slate-600">
+            · Task {restrictToTask}
+          </span>
+        ) : undefined
+      }
+      timeLeft={timeLeft}
+      isPaused={isPaused}
+      onTogglePause={() => setIsPaused((p) => !p)}
+      pauseDisabled={submitted}
+      onSettings={() => setSettingsOpen(true)}
+      isFullscreen={isFullscreen}
+      onToggleFullscreen={toggleFullscreen}
+      primaryAction={
+        !submitted
+          ? { label: "Submit", onClick: () => setConfirmOpen(true) }
+          : { label: "Report", onClick: () => setReportOpen(true), variant: "dark" }
+      }
+    >
+      <ExamPartBanner title={`Task ${currentTask.number}`} description={taskSpend} />
 
-      {/* TOP BAR */}
-      <header className="border-b border-slate-200 bg-white/95 backdrop-blur px-4 py-2 flex items-center justify-between shrink-0 z-30">
-        <div className="flex items-center gap-3">
-          <Link
-            href={testsHubHref}
-            className="text-slate-600 hover:text-slate-900 text-xs font-medium flex items-center gap-1 transition-colors"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" /> Exit
-          </Link>
-          <span className="h-4 w-px bg-slate-200" />
-          <div className="flex flex-col leading-tight">
-            <span className="text-[10px] uppercase tracking-widest font-semibold text-slate-500">
-              IELTS Academic Writing
-            </span>
-            <h2 className="text-xs font-semibold tracking-tight text-slate-900">
-              {bookTitle} · Test {test.testNumber}
-              {restrictToTask && (
-                <span className="ml-1.5 font-mono font-normal text-[10px] uppercase tracking-widest text-slate-600">
-                  · Task {restrictToTask}
-                </span>
-              )}
-            </h2>
-          </div>
-        </div>
-
-        {/* TIMER */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setIsPaused((p) => !p)}
-            disabled={submitted}
-            className="p-1.5 rounded-md hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors disabled:opacity-40"
-            title={isPaused ? "Resume" : "Pause"}
-          >
-            {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-          </button>
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-300 px-4 py-1.5 rounded-md font-mono font-semibold tracking-wider text-slate-900">
-            <Clock className="h-3.5 w-3.5 text-slate-500" />
-            <span className="text-sm">{formatTime(timeLeft)}</span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon-sm"
-            onClick={() => setSettingsOpen(true)}
-            className="h-7 w-7"
-            title="Display settings"
-          >
-            <Settings className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            onClick={toggleFullscreen}
-            className="h-7 w-7"
-            title="Toggle fullscreen"
-          >
-            {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-          </Button>
-        </div>
-      </header>
-
-      {/* TASK TABS */}
-      {!restrictToTask && (
-        <div className="border-b border-slate-200 bg-slate-50 px-4 py-2 flex items-center gap-2 shrink-0">
-          {tasks.map((t) => {
-            const isActive = t.number === activeTask;
-            const wc = countWords(responses[t.number]);
-            const target = WORD_TARGET[t.number];
-            return (
-              <button
-                key={t.number}
-                onClick={() => setActiveTask(t.number)}
-                className={`px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all whitespace-nowrap flex items-center gap-2 ${
-                  isActive
-                    ? "bg-slate-800 text-white"
-                    : "bg-white border border-slate-300 text-slate-500 hover:border-slate-400 hover:text-slate-900"
-                }`}
-              >
-                <span>Task {t.number}</span>
-                <span className={`font-mono text-[10px] font-medium ${isActive ? "opacity-80" : "opacity-70"}`}>
-                  {target} words · {t.recommendedTime}
-                </span>
-                {!isActive && wc > 0 && (
-                  <span className="font-mono text-[10px] font-semibold text-emerald-600">
-                    · {wc}w
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* MAIN — two panes with draggable divider */}
-      <div ref={panesContainerRef} className="flex-1 flex overflow-hidden relative">
-
-        {/* PROMPT PANE */}
+      {/* Split: question | response (CDI-style) */}
+      <div ref={panesContainerRef} className="relative flex min-h-0 flex-1 overflow-hidden">
+        {/* LEFT — prompt */}
         <div
           style={{ width: `${leftPercent}%` }}
           className={cn(
-            "flex flex-col h-full relative overflow-y-auto bg-slate-50 border-r border-slate-200",
+            "flex h-full min-w-0 flex-col overflow-y-auto bg-white",
             !isDragging && "transition-[width] duration-150",
           )}
         >
-          <div className="px-6 md:px-10 py-6 space-y-5 max-w-2xl mx-auto w-full">
-            <header className="border-b border-slate-200 pb-3 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-                  Task {currentTask.number}
-                </span>
-                <span className="font-mono text-[10px] text-slate-500 uppercase tracking-wider">
-                  {currentTask.recommendedTime} · {currentTask.wordCount}
-                </span>
-              </div>
-              <h1 className="text-lg font-semibold tracking-tight text-slate-900">
-                {currentTask.number === 1 ? "Academic Writing Task 1" : "Academic Writing Task 2"}
-              </h1>
-              <p className="text-[11px] text-slate-500 leading-relaxed">
-                {currentTask.number === 1
-                  ? "Summarise the information by selecting and reporting the main features, and make comparisons where relevant."
-                  : "Write at least 250 words. Give reasons for your answer and include any relevant examples from your own knowledge or experience."}
-              </p>
-            </header>
+          <div className="space-y-5 px-5 py-5 sm:px-8 sm:py-6">
+            {/*
+              Prompt text from the book already includes the standard IELTS
+              rubric lines ("Summarise…", "Write about the following topic…").
+              Render it once — no extra boilerplate.
+            */}
+            <p className="text-[15px] font-normal leading-[1.75] text-foreground whitespace-pre-wrap">
+              {currentTask.prompt.trim()}
+            </p>
 
             {currentTask.number === 1 && currentTask.imageUrl && (
-              <AdminImageSlot slotId={slotId(test.bookId, test.testNumber, "writing", currentTask.number)}>
+              <AdminImageSlot
+                slotId={slotId(test.bookId, test.testNumber, "writing", currentTask.number)}
+              >
                 <TaskImage src={resolveCambridgeAsset(currentTask.imageUrl)} />
               </AdminImageSlot>
             )}
-
-            <div className="space-y-3">
-              <p className="font-serif text-base leading-[1.85] text-slate-900 whitespace-pre-wrap">
-                {currentTask.prompt}
-              </p>
-            </div>
 
             {submitted && currentTask.sampleAnswer && (
               <SampleAnswerBlock answer={currentTask.sampleAnswer} />
@@ -584,144 +454,149 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
           </div>
         </div>
 
-        {/* DIVIDER */}
+        {/* Divider */}
         <div
           role="separator"
           aria-orientation="vertical"
           aria-valuenow={Math.round(leftPercent)}
-          aria-valuemin={25}
-          aria-valuemax={75}
           tabIndex={0}
-          onMouseDown={(e) => { e.preventDefault(); setIsDragging(true); }}
-          onTouchStart={(e) => { e.preventDefault(); setIsDragging(true); }}
-          onDoubleClick={() => setLeftPercent(50)}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowLeft") setLeftPercent((p) => Math.max(25, p - 2));
-            else if (e.key === "ArrowRight") setLeftPercent((p) => Math.min(75, p + 2));
-            else if (e.key === "Home") setLeftPercent(25);
-            else if (e.key === "End") setLeftPercent(75);
+          onMouseDown={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
           }}
+          onTouchStart={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDoubleClick={() => setLeftPercent(48)}
           className={cn(
-            "relative w-px bg-slate-200 group cursor-col-resize select-none shrink-0 focus:outline-none focus:bg-rose-400",
-            isDragging && "bg-rose-400",
+            "relative w-px shrink-0 cursor-col-resize select-none bg-border focus:outline-none",
+            isDragging && "bg-primary",
           )}
-          title="Drag to resize · double-click to reset · arrow keys to nudge"
         >
-          <div className="absolute inset-y-0 -left-1.5 -right-1.5" />
+          <div className="absolute inset-y-0 -left-2 -right-2" />
           <span
             className={cn(
-              "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 inline-flex items-center justify-center w-4 h-8 rounded-sm bg-white border text-slate-400 transition-colors",
-              isDragging
-                ? "border-rose-400 text-rose-500"
-                : "border-slate-300 group-hover:text-slate-700 group-hover:border-slate-400",
+              "absolute top-1/2 left-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md border border-border bg-white text-muted shadow-sm",
+              isDragging && "border-primary text-primary",
             )}
           >
-            <GripVertical className="w-3 h-3" />
+            <ArrowLeftRight className="h-3.5 w-3.5" />
           </span>
         </div>
 
-        {/* RESPONSE PANE */}
+        {/* RIGHT — answer box */}
         <div
           style={{ width: `${100 - leftPercent}%` }}
           className={cn(
-            "flex flex-col h-full bg-white",
+            "flex h-full min-w-0 flex-col bg-white",
             !isDragging && "transition-[width] duration-150",
           )}
         >
-          <div className="flex-1 flex flex-col overflow-hidden">
-            <div className="px-6 py-3 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-                Your response
-              </span>
-              <span className="font-mono text-[10px] text-slate-500">
-                Task {currentTask.number}
-              </span>
-            </div>
-
-            {editorMode === "rich" ? (
-              <TipTapEditor
-                ref={tiptapRef}
-                value={currentResponse}
-                onChange={setCurrentResponse}
-                disabled={submitted}
-                placeholder={
-                  currentTask.number === 1
-                    ? "Begin writing your Task 1 report here…"
-                    : "Begin writing your Task 2 essay here…"
-                }
-                className={`text-slate-900 ${fontFamilyClass} ${fontSizeClass}`}
-              />
-            ) : (
-              <textarea
-                ref={textareaRef}
-                value={currentResponse}
-                onChange={handleResponseChange}
-                disabled={submitted}
-                placeholder={
-                  currentTask.number === 1
-                    ? "Begin writing your Task 1 report here…"
-                    : "Begin writing your Task 2 essay here…"
-                }
-                className={`flex-1 w-full px-6 py-5 bg-white resize-none border-0 outline-none text-slate-900 leading-[1.85] placeholder:text-slate-400 focus:outline-none focus:ring-0 ${fontFamilyClass} ${fontSizeClass} disabled:opacity-80 disabled:cursor-not-allowed`}
-                spellCheck={false}
-              />
-            )}
-
-            {/* WORD COUNT BAR */}
-            <div className="px-6 py-2.5 border-t border-slate-200 bg-white flex items-center justify-between shrink-0">
-              <div className="font-mono flex items-center gap-2 text-[11px]">
-                <span className={currentWords >= currentTarget ? "text-emerald-600 font-semibold" : "text-slate-500"}>
-                  {currentWords} / {currentTarget} words
-                </span>
-                <span className="text-slate-300">·</span>
-                <span className="text-slate-500">{currentChars} chars</span>
-                {currentWords < currentTarget && currentWords > 0 && (
-                  <span className="text-slate-500">
-                    · {currentTarget - currentWords} to target
-                  </span>
-                )}
-              </div>
-              {!submitted ? (
-                <button
-                  onClick={() => setConfirmOpen(true)}
-                  className="h-8 px-4 text-xs font-semibold rounded-lg bg-rose-500 text-white hover:bg-rose-600 transition-colors"
-                >
-                  Submit
-                </button>
+          <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-6">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-foreground/25 bg-white focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/20">
+              {editorMode === "rich" ? (
+                <TipTapEditor
+                  ref={tiptapRef}
+                  value={currentResponse}
+                  onChange={setCurrentResponse}
+                  disabled={submitted}
+                  placeholder=""
+                  className={`min-h-0 flex-1 text-foreground ${fontFamilyClass} ${fontSizeClass}`}
+                />
               ) : (
-                <span className="font-mono text-[11px] font-semibold text-emerald-600">
-                  Submitted
-                </span>
+                <textarea
+                  ref={textareaRef}
+                  value={currentResponse}
+                  onChange={handleResponseChange}
+                  disabled={submitted}
+                  placeholder=""
+                  className={`min-h-0 flex-1 w-full resize-none border-0 bg-transparent px-4 py-3 text-foreground leading-[1.75] outline-none focus:ring-0 disabled:opacity-80 ${fontFamilyClass} ${
+                    fontSizeClass === "text-sm"
+                      ? "text-sm"
+                      : fontSizeClass === "text-base"
+                        ? "text-[15px]"
+                        : "text-lg"
+                  }`}
+                  spellCheck={false}
+                />
               )}
             </div>
+            <p className="mt-2 text-right font-mono text-[12px] text-muted">
+              Words:{" "}
+              <span
+                className={
+                  currentWords >= currentTarget ? "font-semibold text-primary" : "text-foreground"
+                }
+              >
+                {currentWords}
+              </span>
+            </p>
           </div>
         </div>
       </div>
 
-      {/* PAUSE OVERLAY */}
-      {isPaused && !submitted && (
-        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl z-40 flex flex-col justify-center items-center p-6 text-center">
-          <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-8 shadow-2xl space-y-5">
-            <div className="flex justify-center">
-              <div className="w-12 h-12 bg-slate-100 border border-slate-300 rounded-full flex items-center justify-center text-slate-700">
-                <Pause className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-xl font-semibold tracking-tight">Writing paused</h3>
-              <p className="text-xs text-slate-600 font-mono">
-                Timer paused: {formatTime(timeLeft)} remaining
-              </p>
-            </div>
-            <Button
-              className="w-full bg-slate-800 text-white hover:bg-slate-900"
-              onClick={() => setIsPaused(false)}
-            >
-              Resume
-            </Button>
+      {/* Bottom task nav — CDI style */}
+      {!restrictToTask && tasks.length > 1 && (
+        <footer className="flex shrink-0 items-center justify-between border-t border-border bg-white px-4 py-2.5 sm:px-6">
+          <div className="flex items-center gap-4">
+            {tasks.map((t) => {
+              const active = t.number === activeTask;
+              const wc = countWords(responses[t.number]);
+              return (
+                <button
+                  key={t.number}
+                  type="button"
+                  onClick={() => setActiveTask(t.number)}
+                  className="flex items-center gap-2 text-xs font-semibold text-muted hover:text-foreground"
+                >
+                  <span>Task {t.number}</span>
+                  <span
+                    className={cn(
+                      "flex h-7 min-w-7 items-center justify-center rounded-md border px-1.5 font-mono text-[12px]",
+                      active
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-surface text-muted",
+                    )}
+                  >
+                    {t.number}
+                  </span>
+                  {wc > 0 && (
+                    <span className="font-mono text-[10px] font-medium text-primary/80">{wc}w</span>
+                  )}
+                </button>
+              );
+            })}
           </div>
-        </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={activeTask <= 1}
+              onClick={() => setActiveTask(1)}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted hover:bg-surface disabled:opacity-30"
+              aria-label="Task 1"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={activeTask >= 2}
+              onClick={() => setActiveTask(2)}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted hover:bg-surface disabled:opacity-30"
+              aria-label="Task 2"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 rotate-180" />
+            </button>
+          </div>
+        </footer>
       )}
+
+      <ExamPauseOverlay
+        open={isPaused && !submitted}
+        timeLeft={timeLeft}
+        title="Writing paused"
+        onResume={() => setIsPaused(false)}
+      />
 
       {/* SETTINGS DIALOG */}
       <Dialog.Root open={settingsOpen} onOpenChange={setSettingsOpen}>
@@ -776,41 +651,6 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
                     </button>
                   ))}
                 </div>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-baseline justify-between">
-                  <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                    Pane split
-                  </label>
-                  <span className="text-[10px] font-mono text-slate-400">
-                    {Math.round(leftPercent)} / {Math.round(100 - leftPercent)}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-                  {(
-                    [
-                      ["40-60", 40],
-                      ["50-50", 50],
-                      ["60-40", 60],
-                    ] as const
-                  ).map(([label, value]) => (
-                    <button
-                      key={label}
-                      onClick={() => setLeftPercent(value)}
-                      className={`flex-1 py-1 text-xs font-mono rounded-md transition-all ${
-                        Math.round(leftPercent) === value
-                          ? "bg-white shadow-xs text-slate-900"
-                          : "text-slate-500 hover:text-slate-900"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-[10px] text-slate-400 leading-relaxed">
-                  Or drag the vertical handle between the panes. Double-click to reset.
-                </p>
               </div>
 
               <div className="space-y-2">
@@ -910,7 +750,7 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
               </button>
               <button
                 onClick={handleSubmit}
-                className="flex-1 h-10 rounded-lg bg-rose-500 text-sm font-semibold text-white hover:bg-rose-600 transition-colors"
+                className="flex-1 h-10 rounded-lg bg-primary text-sm font-semibold text-white hover:bg-primary-hover transition-colors"
               >
                 Submit anyway
               </button>
@@ -991,6 +831,6 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
-    </div>
+    </ExamChrome>
   );
 }

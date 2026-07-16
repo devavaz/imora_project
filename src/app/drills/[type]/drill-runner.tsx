@@ -7,6 +7,8 @@ import { toast } from "@/lib/toast";
 import {
   ArrowLeft,
   ArrowRight,
+  Eye,
+  EyeOff,
   RefreshCcw,
   Sparkles,
   StickyNote,
@@ -37,8 +39,15 @@ import { typeImproveNudge } from "@/data/drills/type-coaching";
 import { drillRemark } from "@/lib/drill-remark";
 import { markDrillDone } from "@/lib/completed-drills";
 
-// Non-text answers that can't be highlighted in the passage
-const NON_HIGHLIGHTABLE = new Set(["TRUE", "FALSE", "NOT GIVEN", "YES", "NO"]);
+// Answers that are labels, not passage text — can't be searched in the passage.
+// Single letters (A/B/C) = MC; roman numerals (i/ii/iii) = matching_headings.
+function isLabelAnswer(term: string): boolean {
+  const t = term.trim().toUpperCase();
+  if (["TRUE", "FALSE", "NOT GIVEN", "YES", "NO"].includes(t)) return true;
+  if (/^[A-Z]$/.test(t)) return true;          // A B C D (MC / matching)
+  if (/^[IVX]+$/.test(t)) return true;          // i ii iii iv v vi ... (headings)
+  return false;
+}
 
 interface Highlight {
   id: string;
@@ -48,18 +57,24 @@ interface Highlight {
   note?: string;
 }
 
-function highlightPassageText(text: string, term: string): React.ReactNode {
+function highlightPassageText(text: string, terms: string | string[]): React.ReactNode {
+  const termList = (Array.isArray(terms) ? terms : [terms]).filter(Boolean);
+  if (!termList.length) return text;
   const lower = text.toLowerCase();
-  const termLower = term.toLowerCase();
-  const idx = lower.indexOf(termLower);
-  if (idx === -1) return text;
+  // Find the earliest match of any term
+  let best: { idx: number; term: string } | null = null;
+  for (const t of termList) {
+    const idx = lower.indexOf(t.toLowerCase());
+    if (idx !== -1 && (!best || idx < best.idx)) best = { idx, term: t };
+  }
+  if (!best) return text;
   return (
     <>
-      {text.slice(0, idx)}
+      {text.slice(0, best.idx)}
       <mark className="bg-amber-300/70 dark:bg-amber-500/40 text-inherit rounded-sm px-0.5 not-italic">
-        {text.slice(idx, idx + term.length)}
+        {text.slice(best.idx, best.idx + best.term.length)}
       </mark>
-      {highlightPassageText(text.slice(idx + term.length), term)}
+      {highlightPassageText(text.slice(best.idx + best.term.length), termList)}
     </>
   );
 }
@@ -126,7 +141,9 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   // Guards the one-time session log on completion (see effect below).
   const hasRecordedRef = useRef(false);
   // Passage term to highlight when user opens an answer explanation.
-  const [passageHighlight, setPassageHighlight] = useState<string | null>(null);
+  const [passageHighlight, setPassageHighlight] = useState<string | string[] | null>(null);
+  // Auto-evidence terms computed on submission (stored so user can re-show after hiding).
+  const [autoEvidenceTerms, setAutoEvidenceTerms] = useState<string[] | null>(null);
   const passagePaneRef = useRef<HTMLElement | null>(null);
 
   // User-driven highlights (multi-color, with optional notes)
@@ -146,15 +163,23 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
 
   const handleExplainRequest = useCallback((qNum: number | null) => {
     if (qNum === null) { setPassageHighlight(null); return; }
+    const item = current?.group?.items?.find((i) => i.number === qNum);
+    // 1. Authored evidence — best for MC, TFNG, YNGN, matching types.
+    if (item?.evidence) { setPassageHighlight(item.evidence); return; }
     const correct = reviewKeys[currentIndex]?.[qNum];
     if (!correct) { setPassageHighlight(null); return; }
-    const term = Array.isArray(correct) ? correct[0] : correct;
-    if (!term || NON_HIGHLIGHTABLE.has(term.trim().toUpperCase())) {
-      setPassageHighlight(null);
-      return;
+    const label = Array.isArray(correct) ? correct[0] : correct;
+    // 2. matching_sentence_endings: the correct choice text IS verbatim from the
+    //    passage, so auto-derive it from group.choices without needing authored evidence.
+    if (current?.group?.type === "matching_sentence_endings") {
+      const choiceText = current.group.choices?.find((c) => c.label === String(label))?.text;
+      if (choiceText) { setPassageHighlight(choiceText); return; }
     }
-    setPassageHighlight(term.trim());
-  }, [currentIndex, reviewKeys]);
+    // 3. Verbatim-answer types (sentence_completion, short_answer, etc.) — the
+    //    answer itself is the passage text to highlight.
+    if (!label || isLabelAnswer(String(label))) { setPassageHighlight(null); return; }
+    setPassageHighlight(String(label).trim());
+  }, [currentIndex, reviewKeys, current]);
   const handleMouseUp = (e: React.MouseEvent, paragraphId: string) => {
     if (e.detail >= 2) {
       window.getSelection()?.removeAllRanges();
@@ -291,6 +316,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   // Clear passage highlight and user highlights when moving to a different drill.
   useEffect(() => {
     setPassageHighlight(null);
+    setAutoEvidenceTerms(null);
     setHighlights([]);
     setSelectionCoordinates(null);
     setClickedHighlight(null);
@@ -383,6 +409,37 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
         return next;
       });
       markDrillDone(current.id);
+
+      // Auto-highlight evidence for wrong answers so the user sees justification
+      // immediately without having to click each red icon.
+      const userAnswers = answers[currentIndex] ?? {};
+      const autoEvidence: string[] = [];
+      for (const item of current.group.items) {
+        const correctAns = keyMap[item.number];
+        const userAns = userAnswers[item.number];
+        const wrongAnswer =
+          userAns === undefined ||
+          (Array.isArray(correctAns) && Array.isArray(userAns)
+            ? JSON.stringify([...correctAns].sort()) !== JSON.stringify([...userAns].sort())
+            : String(userAns ?? "").trim().toUpperCase() !== String(correctAns ?? "").trim().toUpperCase());
+        if (!wrongAnswer) continue;
+        if (item.evidence) {
+          const evArr = Array.isArray(item.evidence) ? item.evidence : [item.evidence];
+          autoEvidence.push(...evArr);
+        } else {
+          const label = Array.isArray(correctAns) ? correctAns[0] : correctAns;
+          if (current.group.type === "matching_sentence_endings") {
+            const choiceText = current.group.choices?.find((c) => c.label === String(label))?.text;
+            if (choiceText) autoEvidence.push(choiceText);
+          } else if (label && !isLabelAnswer(String(label))) {
+            autoEvidence.push(String(label).trim());
+          }
+        }
+      }
+      const evidenceToShow = autoEvidence.length > 0 ? autoEvidence : null;
+      setAutoEvidenceTerms(evidenceToShow);
+      setPassageHighlight(null);
+
       const correct = typeof data.correct === "number" ? data.correct : 0;
       const total =
         typeof data.total === "number"
@@ -714,12 +771,28 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                 </div>
               )}
 
-              <header className="space-y-1.5 mb-6">
-                <h2 className="font-serif text-2xl md:text-[26px] font-bold tracking-tight text-foreground leading-tight">
-                  {current.passage.title}
-                </h2>
+              <header className="mb-6">
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="font-serif text-2xl md:text-[26px] font-bold tracking-tight text-foreground leading-tight">
+                    {current.passage.title}
+                  </h2>
+                  {autoEvidenceTerms && autoEvidenceTerms.length > 0 && (
+                    <button
+                      onClick={() =>
+                        setPassageHighlight(passageHighlight ? null : autoEvidenceTerms)
+                      }
+                      className="shrink-0 mt-1 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      {passageHighlight ? (
+                        <><EyeOff className="w-3.5 h-3.5" /> Hide evidence</>
+                      ) : (
+                        <><Eye className="w-3.5 h-3.5" /> Show evidence</>
+                      )}
+                    </button>
+                  )}
+                </div>
                 {current.passage.subtitle && (
-                  <p className="text-sm italic text-muted-foreground leading-relaxed">
+                  <p className="mt-1.5 text-sm italic text-muted-foreground leading-relaxed">
                     {current.passage.subtitle}
                   </p>
                 )}

@@ -1,18 +1,16 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/lib/toast";
 import {
-  ChevronLeft,
   Mic,
   Square,
-  Clock,
   Sparkles,
-  History,
-  PenTool,
-  Maximize2,
-  Minimize2,
+  PenLine,
+  RotateCcw,
+  Shuffle,
+  Check,
+  Timer,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
@@ -20,146 +18,116 @@ import { useTestsHubHref } from "@/lib/tests-hub";
 import { recordPracticeSession } from "@/lib/activity/record";
 import { useGrade } from "@/hooks/useGrade";
 import GradePanel from "@/components/GradePanel";
+import { ExamChrome } from "@/components/exam";
+import { CUE_CARDS, cuePrompt, pickCueFrom, type CueCard } from "@/lib/speaking/cues";
+import { useMediaRecorder } from "@/lib/speaking/use-media-recorder";
 
-const CUE_CARD_TOPIC = "Describe a book that had a major influence on you.";
-const CUE_CARD_PROMPT = `${CUE_CARD_TOPIC}\nYou should say: what book it is and who wrote it; when you read it; what it is about; and explain why it had a major influence on you.`;
+type Step = "prompt" | "prep" | "record" | "review";
 
-const SpeechSpectrogram = ({ isActive }: { isActive: boolean }) => {
-  const [phase, setPhase] = useState(0);
-
-  useEffect(() => {
-    if (!isActive) return;
-    let animationId: number;
-    const update = () => {
-      setPhase((prev) => (prev + 0.18) % (Math.PI * 2));
-      animationId = requestAnimationFrame(update);
-    };
-    animationId = requestAnimationFrame(update);
-    return () => cancelAnimationFrame(animationId);
-  }, [isActive]);
-
-  if (!isActive) return null;
-
-  const width = 320;
-  const height = 48;
-
-  const getPath = (amplitude: number, freq: number, phaseShift: number) => {
-    const points = [];
-    for (let x = 0; x <= width; x += 4) {
-      const envelope = Math.sin((x / width) * Math.PI);
-      const y = height / 2 + Math.sin(x * freq + phase + phaseShift) * amplitude * envelope;
-      points.push(`${x},${y}`);
-    }
-    return `M 0,${height / 2} L ${points.join(" L ")} L ${width},${height / 2}`;
-  };
-
-  const path1 = getPath(16, 0.04, 0);
-  const path2 = getPath(10, 0.07, Math.PI / 2);
-  const path3 = getPath(6, 0.11, Math.PI);
-
-  return (
-    <div className="relative flex h-16 w-full max-w-xs items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white px-4">
-      <svg width="100%" height="100%" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="overflow-visible">
-        <defs>
-          <linearGradient id="waveGrad1" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#38d97f" stopOpacity="0.85" />
-            <stop offset="50%" stopColor="#2ecc71" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="#0a7a3a" stopOpacity="0.85" />
-          </linearGradient>
-          <linearGradient id="waveGrad2" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#78deac" stopOpacity="0.4" />
-            <stop offset="50%" stopColor="#2ecc71" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="#38d97f" stopOpacity="0.45" />
-          </linearGradient>
-        </defs>
-        <path d={path2} fill="none" stroke="url(#waveGrad2)" strokeWidth="2" className="transition-all duration-75" />
-        <path d={path3} fill="none" stroke="#2ecc71" strokeWidth="1" strokeDasharray="3,3" opacity="0.35" className="transition-all duration-75" />
-        <path d={path1} fill="none" stroke="url(#waveGrad1)" strokeWidth="3" className="transition-all duration-75" />
-      </svg>
-    </div>
-  );
-};
+function formatTime(sec: number) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
 
 export default function SpeakingExamPage() {
   const testsHubHref = useTestsHubHref();
-  const [prepTimeLeft, setPrepTimeLeft] = useState(60);
-  const [isPrepping, setIsPrepping] = useState(false);
-  const [isRecording, setIsRecording] = useState(false);
-  const [recordingSeconds, setRecordingSeconds] = useState(0);
-  const [hasRecorded, setHasRecorded] = useState(false);
-  const [isPlayingBack, setIsPlayingBack] = useState(false);
-  const [scratchpadText, setScratchpadText] = useState("");
+  const [bank, setBank] = useState<CueCard[]>(CUE_CARDS);
+  const [cue, setCue] = useState<CueCard>(() => pickCueFrom(CUE_CARDS));
+  const [bankSource, setBankSource] = useState<string>("fallback");
+  const [bankReady, setBankReady] = useState(false);
+  const [step, setStep] = useState<Step>("prompt");
+  const [prepLeft, setPrepLeft] = useState(60);
+  const [notes, setNotes] = useState("");
   const [transcript, setTranscript] = useState("");
+  const [attempt, setAttempt] = useState(1);
+
   const { status: gradeStatus, grade, error: gradeError, run: runGrade } = useGrade();
+  const recorder = useMediaRecorder();
   const { isFullscreen, toggleFullscreen } = useExamFocus({
-    active: isPrepping || isRecording,
+    active: step === "prep" || step === "record",
   });
 
-  const prepTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const recordTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const prepRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recognitionRef = useRef<{ stop: () => void } | null>(null);
+  const autoStartRecord = useRef(false);
 
-  const insertTemplate = () => {
-    setScratchpadText(
-      `- Key points to cover:\n  1. What book and author:\n  2. When I first read it:\n  3. Main plot / themes:\n  4. Why it influenced me:`
-    );
-    toast.success("Outline template inserted!");
-  };
-
-  const insertKeywords = () => {
-    setScratchpadText((prev) =>
-      prev + (prev ? "\n" : "") + "Boosters: profoundly resonated, literary masterpiece, paradigm shift, thought-provoking"
-    );
-    toast.success("Vocabulary boosters inserted!");
-  };
-
+  // Live Part 2 bank from Cambridge (Firestore)
   useEffect(() => {
-    if (isPrepping && prepTimeLeft > 0) {
-      prepTimerRef.current = setInterval(() => {
-        setPrepTimeLeft((prev) => {
-          if (prev <= 1) {
-            setIsPrepping(false);
-            clearInterval(prepTimerRef.current!);
-            toast.success("Preparation time over! Please start speaking now.");
-            handleStartRecording();
-            return 0;
-          }
-          return prev - 1;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/speaking/cues", { credentials: "same-origin" });
+        if (!res.ok) throw new Error("cues fetch failed");
+        const json = (await res.json()) as {
+          cues?: CueCard[];
+          source?: string;
+        };
+        if (cancelled) return;
+        const cues = Array.isArray(json.cues) && json.cues.length > 0 ? json.cues : CUE_CARDS;
+        setBank(cues);
+        setBankSource(json.source ?? "catalog");
+        setCue((prev) => {
+          // Keep current if still in bank; else pick fresh from live set
+          if (cues.some((c) => c.id === prev.id)) return prev;
+          return pickCueFrom(cues);
         });
-      }, 1000);
-    } else {
-      if (prepTimerRef.current) clearInterval(prepTimerRef.current);
-    }
+      } catch {
+        if (!cancelled) setBankSource("fallback");
+      } finally {
+        if (!cancelled) setBankReady(true);
+      }
+    })();
     return () => {
-      if (prepTimerRef.current) clearInterval(prepTimerRef.current);
+      cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPrepping, prepTimeLeft]);
+  }, []);
 
   useEffect(() => {
-    if (isRecording) {
-      recordTimerRef.current = setInterval(() => {
-        setRecordingSeconds((prev) => prev + 1);
-      }, 1000);
-    } else {
-      if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+    if (step !== "prep") {
+      if (prepRef.current) clearInterval(prepRef.current);
+      return;
     }
+    prepRef.current = setInterval(() => {
+      setPrepLeft((t) => {
+        if (t <= 1) {
+          if (prepRef.current) clearInterval(prepRef.current);
+          autoStartRecord.current = true;
+          setStep("record");
+          return 0;
+        }
+        return t - 1;
+      });
+    }, 1000);
     return () => {
-      if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+      if (prepRef.current) clearInterval(prepRef.current);
     };
-  }, [isRecording]);
+  }, [step]);
 
-  const handleStartPrep = () => {
-    setIsPrepping(true);
-    toast.info("Preparation timer started. Outlining your notes.");
+  useEffect(() => {
+    if (step === "record" && autoStartRecord.current) {
+      autoStartRecord.current = false;
+      void beginRecording();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
+  const stopRecognition = () => {
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      /* ignore */
+    }
+    recognitionRef.current = null;
   };
 
-  const startSpeechRecognition = () => {
+  const startRecognition = () => {
     if (typeof window === "undefined") return;
-    const SR =
-      (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
-        .SpeechRecognition ||
-      (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
+    const W = window as unknown as {
+      SpeechRecognition?: new () => unknown;
+      webkitSpeechRecognition?: new () => unknown;
+    };
+    const SR = W.SpeechRecognition || W.webkitSpeechRecognition;
     if (!SR) return;
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -173,337 +141,329 @@ export default function SpeakingExamPage() {
         for (let i = e.resultIndex; i < e.results.length; i++) {
           if (e.results[i].isFinal) chunk += e.results[i][0].transcript;
         }
-        if (chunk) setTranscript((prev) => (prev ? `${prev} ${chunk.trim()}` : chunk.trim()));
+        if (chunk) {
+          setTranscript((prev) => (prev ? `${prev} ${chunk.trim()}` : chunk.trim()));
+        }
       };
       rec.start();
       recognitionRef.current = rec;
     } catch {
-      /* recognition unavailable — manual transcript */
+      /* optional */
     }
   };
 
-  const handleStartRecording = () => {
-    setIsPrepping(false);
-    setRecordingSeconds(0);
-    setIsRecording(true);
-    setHasRecorded(false);
-    startSpeechRecognition();
-    toast.info("Recording started. Speak clearly into your mic.");
-  };
-
-  const handleStopRecording = () => {
-    setIsRecording(false);
-    setHasRecorded(true);
-    try {
-      recognitionRef.current?.stop();
-    } catch {
-      /* ignore */
+  const beginRecording = useCallback(async () => {
+    stopRecognition();
+    setTranscript("");
+    const ok = await recorder.start();
+    if (!ok) {
+      toast.error("Could not open microphone");
+      return;
     }
-    recognitionRef.current = null;
-    toast.success("Response captured. Add/edit your transcript, then grade it.");
+    startRecognition();
+  }, [recorder]);
+
+  const handleNewCard = () => {
+    recorder.reset();
+    stopRecognition();
+    setCue(pickCueFrom(bank, cue.id));
+    setStep("prompt");
+    setPrepLeft(60);
+    setNotes("");
+    setTranscript("");
+    setAttempt(1);
   };
 
-  const gradeSpeaking = async () => {
+  const handleStartPrep = () => {
+    setPrepLeft(60);
+    setStep("prep");
+  };
+
+  const handleSkipToRecord = () => {
+    setStep("record");
+    void beginRecording();
+  };
+
+  const handleStop = () => {
+    recorder.stop();
+    stopRecognition();
+    setStep("review");
+    toast.success("Saved. Listen, fix transcript if needed, then grade.");
+  };
+
+  const handleRespeak = () => {
+    recorder.reset();
+    stopRecognition();
+    setTranscript("");
+    setAttempt((a) => a + 1);
+    setStep("record");
+    setTimeout(() => {
+      void beginRecording();
+    }, 50);
+  };
+
+  const handleGrade = async () => {
     const text = transcript.trim();
     if (text.length < 20) {
-      toast.error("Add a transcript of your answer (type or dictate) to grade it.");
+      toast.error("Add a short transcript of what you said (type or auto).");
       return;
     }
     const g = await runGrade({
       module: "speaking",
       taskType: "Speaking Part 2 (long turn)",
-      prompt: CUE_CARD_PROMPT,
+      prompt: cuePrompt(cue),
       text,
     });
     if (g) {
       void recordPracticeSession({
         module: "speaking",
         activityType: "part-2",
-        label: "Speaking · Part 2",
+        label: `Speaking · Part 2 · ${cue.topic.slice(0, 40)}`,
         bandEstimate: g.band,
-        durationSeconds: recordingSeconds,
+        durationSeconds: recorder.durationSec,
         criteria: g.criteria?.map((c) => ({ name: c.name, band: c.band })),
-        details: { topic: CUE_CARD_TOPIC, transcript: text },
+        details: { topic: cue.topic, cueId: cue.id, attempt, transcript: text },
       });
     }
   };
 
-  const handlePlayback = () => {
-    setIsPlayingBack(!isPlayingBack);
-    toast.info(isPlayingBack ? "Playback paused" : "Playing back your speech...");
-  };
+  const words = transcript.split(/\s+/).filter(Boolean).length;
+  const stepOrder: Step[] = ["prompt", "prep", "record", "review"];
 
-  const formatSeconds = (total: number) => {
-    const mins = Math.floor(total / 60);
-    const secs = total % 60;
-    return `${mins}:${secs.toString().padStart(2, "0")}`;
-  };
+  const stepLabel =
+    step === "prompt"
+      ? "Cue card"
+      : step === "prep"
+        ? "Prepare"
+        : step === "record"
+          ? "Speak"
+          : attempt > 1
+            ? `Review · attempt ${attempt}`
+            : "Review";
 
   return (
-    <div className="flex h-screen min-h-screen flex-col overflow-hidden font-sans bg-white text-slate-900">
-
-      {/* HEADER */}
-      <header className="border-b border-slate-200 bg-white/95 backdrop-blur px-4 py-2 flex shrink-0 items-center justify-between z-30">
-        <div className="flex items-center gap-3">
-          <Link
-            href={testsHubHref}
-            className="flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" /> Back to Tests
-          </Link>
-          <span className="h-4 w-px bg-slate-200" />
-          <div className="flex flex-col leading-tight">
-            <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-              IELTS Speaking
-            </span>
-            <h2 className="text-xs font-semibold tracking-tight text-slate-900">
-              Simulation room · Part 2
-            </h2>
+    <ExamChrome
+      backHref={testsHubHref}
+      moduleLabel="IELTS Speaking · Part 2"
+      title={stepLabel}
+      isFullscreen={isFullscreen}
+      onToggleFullscreen={toggleFullscreen}
+    >
+      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-lg flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
+          <div className="mb-6 flex items-center justify-center gap-2" aria-hidden>
+            {stepOrder.map((s, i) => {
+              const cur = stepOrder.indexOf(step);
+              const done = i < cur;
+              const active = s === step;
+              return (
+                <span
+                  key={s}
+                  className={`h-1.5 rounded-full transition-all ${
+                    active ? "w-6 bg-primary" : done ? "w-1.5 bg-primary/40" : "w-1.5 bg-slate-200"
+                  }`}
+                />
+              );
+            })}
           </div>
-        </div>
 
-        <div className="flex items-center gap-2">
-          <span className="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
-            Practice mode
-          </span>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            onClick={toggleFullscreen}
-            className="h-7 w-7"
-            title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-          >
-            {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-          </Button>
-        </div>
-      </header>
-
-      {/* MAIN LAYOUT */}
-      <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
-
-        {/* LEFT — Examiner card, Cue card, Scratchpad, Prep timer */}
-        <div className="flex w-full flex-col justify-between space-y-5 overflow-y-auto border-b border-slate-200 bg-slate-50 p-5 md:w-1/2 md:border-b-0 md:border-r md:p-8">
-          <div className="space-y-5">
-
-            {/* Examiner card */}
-            <div className="rounded-xl border border-slate-200 bg-white flex gap-4 p-5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-800 text-sm font-bold text-white">
-                SP
-              </div>
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-3 text-[10px] font-semibold text-slate-500">
-                  <span>Examiner · Sarah Parker</span>
-                  <span className="flex items-center gap-1.5 text-emerald-600">
-                    <span className="relative flex h-1.5 w-1.5">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
-                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    </span>
-                    Listening live
-                  </span>
-                </div>
-                <p className="font-serif text-[13px] italic leading-relaxed text-slate-600">
-                  &quot;Hello. Welcome to Part 2 of the IELTS Speaking exam. I will give you a card
-                  with a topic, and you will have one minute to prepare your response. Afterwards,
-                  you will speak for one to two minutes on the topic. Let&apos;s begin.&quot;
+          {/* Cue card */}
+          {step === "prompt" && (
+            <div className="flex flex-1 flex-col animate-[fadeIn_0.2s_ease-out]">
+              <p className="mb-3 text-center text-[11px] font-semibold uppercase tracking-widest text-slate-500">
+                You will speak for 1–2 minutes
+              </p>
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                {cue.source && (
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    {cue.source}
+                    {bankReady && bankSource !== "fallback" ? (
+                      <span className="ml-1.5 font-normal normal-case text-slate-400">
+                        · {bank.length} cards
+                      </span>
+                    ) : null}
+                  </p>
+                )}
+                <h1 className="text-xl font-semibold leading-snug tracking-tight text-slate-900">
+                  {cue.topic}
+                </h1>
+                <p className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  You should say
                 </p>
-              </div>
-            </div>
-
-            {/* Cue card */}
-            <div className="rounded-xl border border-slate-200 bg-white relative space-y-4 overflow-hidden p-5">
-              <div className="absolute right-0 top-0 rounded-bl-xl border-b border-l border-slate-200 bg-slate-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
-                Part 2 cue card
-              </div>
-
-              <div className="space-y-1 pt-1">
-                <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-                  Prompt topic
-                </span>
-                <h3 className="text-[1.05rem] font-semibold leading-snug tracking-tight text-slate-900">
-                  {CUE_CARD_TOPIC}
-                </h3>
-              </div>
-
-              <div className="space-y-2 border-t border-slate-200 pt-3">
-                <span className="text-[10px] font-semibold text-slate-500">You should say:</span>
-                <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-slate-600">
-                  <li>What book it is and who wrote it</li>
-                  <li>When you read it for the first time</li>
-                  <li>What it is about</li>
-                  <li>And explain why it had a major influence on your life.</li>
+                <ul className="mt-2 space-y-2.5">
+                  {cue.bullets.map((b) => (
+                    <li key={b} className="flex gap-2.5 text-sm leading-snug text-slate-700">
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+                      <span className="first-letter:uppercase">{b}</span>
+                    </li>
+                  ))}
                 </ul>
               </div>
-            </div>
-
-            {/* Scratchpad */}
-            <div className="rounded-xl border border-slate-200 bg-white space-y-2.5 p-4">
-              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                  <PenTool className="h-3.5 w-3.5" /> Scratchpad · Prep notes
-                </span>
-                <span className="font-mono text-[10px] font-semibold text-slate-500">Drafting mode</span>
-              </div>
-
-              <div className="flex gap-1.5 pt-0.5">
-                <button
-                  onClick={insertTemplate}
-                  className="rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-slate-600 transition-colors hover:border-slate-400 hover:text-slate-900"
-                >
-                  + Outline template
-                </button>
-                <button
-                  onClick={insertKeywords}
-                  className="rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
-                >
-                  ⚡ Lexical boosters
-                </button>
-              </div>
-
-              <textarea
-                value={scratchpadText}
-                onChange={(e) => setScratchpadText(e.target.value)}
-                placeholder="Jot down keywords and outline your ideas here during preparation time..."
-                className="h-24 w-full resize-none border-0 bg-transparent p-0 text-xs leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0"
-              />
-
-              <div className="flex items-center justify-between border-t border-slate-200 pt-1.5 text-[10px] text-slate-500">
-                <span>Notepad is local &amp; confidential</span>
-                <span className="font-mono">{scratchpadText.split(/\s+/).filter(Boolean).length} words</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Prep timer */}
-          <div className="rounded-xl border border-slate-200 bg-white flex items-center justify-between p-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100">
-                <Clock className="h-5 w-5 text-slate-600" />
-              </div>
-              <div>
-                <div className="text-xs font-semibold text-slate-900">Preparation time</div>
-                <div className="text-[10px] text-slate-500">Take notes before speaking</div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-xl font-semibold text-slate-900">{prepTimeLeft}s</span>
-              <Button
-                onClick={handleStartPrep}
-                disabled={isPrepping || prepTimeLeft === 0}
-                className="h-8 px-4 text-xs"
-              >
-                {isPrepping ? "Preparing…" : "Start prep"}
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        {/* RIGHT — Recording UI & AI grading */}
-        <div className="flex w-full flex-col justify-between overflow-y-auto bg-white p-5 md:w-1/2 md:p-8">
-
-          {/* Mic capture stage */}
-          <div className="rounded-xl border border-slate-200 bg-white relative flex flex-col items-center justify-center gap-5 overflow-hidden p-6 text-center">
-            {isRecording ? (
-              <button
-                onClick={handleStopRecording}
-                aria-label="Stop recording"
-                className="relative flex h-16 w-16 cursor-pointer items-center justify-center rounded-full bg-rose-500 text-white shadow-[0_10px_26px_-10px_rgba(239,68,68,0.45)]"
-              >
-                <span className="absolute inset-0 animate-ping rounded-full bg-rose-500 opacity-30" />
-                <Square className="relative h-6 w-6" />
-              </button>
-            ) : (
-              <button
-                onClick={handleStartRecording}
-                aria-label="Start recording"
-                className="flex h-16 w-16 cursor-pointer items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 shadow-sm transition-all hover:border-slate-400 hover:bg-slate-50"
-              >
-                <Mic className="h-6 w-6" />
-              </button>
-            )}
-
-            <div className="relative space-y-1">
-              <h3 className="text-[1rem] font-semibold tracking-tight text-slate-900">
-                {isRecording ? "Capturing your response…" : hasRecorded ? "Speech captured" : "Ready to record"}
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                {isRecording
-                  ? "Speak clearly. Try to maintain fluent pacing."
-                  : "Click the microphone button to start recording your answer."}
-              </p>
-            </div>
-
-            <div className="relative flex items-center gap-2.5">
-              <span className="font-mono text-[15px] font-semibold text-slate-900">
-                {isRecording ? formatSeconds(recordingSeconds) : hasRecorded ? formatSeconds(recordingSeconds) : "0:00"}
-              </span>
-              {hasRecorded && (
-                <button
-                  onClick={handlePlayback}
-                  className="h-7 px-3 text-[11px] font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
-                >
-                  {isPlayingBack ? "Pause playback" : "Listen back"}
-                </button>
-              )}
-            </div>
-
-            <SpeechSpectrogram isActive={isRecording} />
-          </div>
-
-          {/* Transcript + AI grading */}
-          {hasRecorded ? (
-            <div className="space-y-4 border-t border-slate-200 pt-6">
-              <div>
-                <div className="mb-1.5 flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                    <PenTool className="h-3.5 w-3.5" /> Your response transcript
-                  </span>
-                  <span className="font-mono text-[10px] text-slate-500">
-                    {transcript.split(/\s+/).filter(Boolean).length} words
-                  </span>
-                </div>
-                <textarea
-                  value={transcript}
-                  onChange={(e) => setTranscript(e.target.value)}
-                  placeholder="Your speech is transcribed here automatically (Chrome/Edge). If nothing appears, type or paste what you said, then grade it."
-                  className="h-28 w-full resize-none rounded-xl border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500/40"
-                />
-              </div>
-
-              {gradeStatus === "idle" ? (
-                <Button onClick={gradeSpeaking} className="h-10 w-full text-[13px] gap-2">
-                  <Sparkles className="h-4 w-4" /> Get AI band &amp; feedback
+              <div className="mt-auto space-y-2 pt-8">
+                <Button onClick={handleStartPrep} className="h-12 w-full gap-2 text-sm">
+                  <Timer className="h-4 w-4" />
+                  Prepare (1 min)
                 </Button>
-              ) : (
-                <GradePanel status={gradeStatus} grade={grade} error={gradeError} title="AI Speaking Report" />
-              )}
-              {gradeStatus === "error" && (
                 <button
-                  onClick={gradeSpeaking}
-                  className="h-10 w-full text-[13px] font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
+                  type="button"
+                  onClick={handleSkipToRecord}
+                  className="h-11 w-full rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50"
                 >
-                  Try again
+                  Skip prep — record now
                 </button>
-              )}
-            </div>
-          ) : (
-            <div className="py-6 text-center text-xs text-slate-500">
-              Record (or type) your answer, then get an AI examiner band with feedback on fluency,
-              lexical resource, grammar, and pronunciation.
+              </div>
             </div>
           )}
 
-          {/* History row */}
-          <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-4 text-xs text-slate-500">
-            <span className="flex items-center gap-1.5">
-              <History className="h-3.5 w-3.5" /> Recent speaking mock
-            </span>
-            <span className="font-mono font-semibold text-slate-900">
-              Band <span className="text-emerald-600">7.0</span>
-            </span>
-          </div>
+          {step === "prep" && (
+            <div className="flex flex-1 flex-col animate-[fadeIn_0.2s_ease-out]">
+              <div className="mb-6 text-center">
+                <p className="font-mono text-4xl font-bold tabular-nums text-slate-900">{prepLeft}s</p>
+                <p className="mt-1 text-xs text-slate-500">Keywords only — not full sentences</p>
+              </div>
+              <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                <p className="text-sm font-semibold text-slate-900">{cue.topic}</p>
+              </div>
+              <div className="flex min-h-[140px] flex-1 flex-col rounded-xl border border-slate-200 bg-white p-4">
+                <span className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  <PenLine className="h-3.5 w-3.5" /> Notes
+                </span>
+                <textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  autoFocus
+                  placeholder="Bullet words… who / when / why"
+                  className="min-h-[100px] flex-1 resize-none border-0 bg-transparent text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                />
+              </div>
+              <div className="mt-6">
+                <Button onClick={handleSkipToRecord} className="h-12 w-full gap-2 text-sm">
+                  <Mic className="h-4 w-4" />
+                  Start speaking
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {step === "record" && (
+            <div className="flex flex-1 flex-col items-center animate-[fadeIn_0.2s_ease-out]">
+              <p className="mb-2 max-w-sm text-center text-sm font-semibold leading-snug text-slate-900">
+                {cue.topic}
+              </p>
+              <p className="mb-10 text-center text-[11px] text-slate-500">Aim for 1–2 minutes</p>
+
+              <p className="mb-8 font-mono text-5xl font-bold tabular-nums tracking-tight text-slate-900">
+                {formatTime(recorder.durationSec)}
+              </p>
+
+              {recorder.isRecording ? (
+                <button
+                  type="button"
+                  onClick={handleStop}
+                  aria-label="Stop recording"
+                  className="relative flex h-20 w-20 items-center justify-center rounded-full bg-rose-500 text-white shadow-lg transition active:scale-95"
+                >
+                  <span className="absolute inset-0 animate-ping rounded-full bg-rose-400/40" />
+                  <Square className="relative h-7 w-7 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void beginRecording()}
+                  aria-label="Start recording"
+                  className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-primary hover:text-primary active:scale-95"
+                >
+                  <Mic className="h-8 w-8" />
+                </button>
+              )}
+
+              <p className="mt-6 text-xs font-medium text-slate-500">
+                {recorder.isRecording ? "Recording… tap to stop" : "Tap mic to start"}
+              </p>
+              {recorder.error && (
+                <p className="mt-3 max-w-xs text-center text-xs text-rose-600">{recorder.error}</p>
+              )}
+
+              <ul className="mt-10 w-full space-y-1.5 rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-3">
+                {cue.bullets.map((b) => (
+                  <li key={b} className="text-[12px] text-slate-600 first-letter:uppercase">
+                    · {b}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {step === "review" && (
+            <div className="flex flex-1 flex-col animate-[fadeIn_0.2s_ease-out]">
+              <div className="mb-4 flex items-center justify-center gap-2 text-sm text-slate-600">
+                <Check className="h-4 w-4 text-primary" />
+                <span className="font-semibold text-slate-900">{formatTime(recorder.durationSec)}</span>
+                <span className="text-slate-400">·</span>
+                <span>attempt {attempt}</span>
+              </div>
+
+              {recorder.audioUrl ? (
+                <audio controls src={recorder.audioUrl} className="mb-5 w-full" preload="metadata" />
+              ) : (
+                <p className="mb-5 rounded-xl border border-dashed border-slate-200 px-4 py-3 text-center text-xs text-slate-500">
+                  No audio saved — you can still paste a transcript and grade.
+                </p>
+              )}
+
+              <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Transcript <span className="font-normal normal-case text-slate-400">({words} words)</span>
+              </label>
+              <textarea
+                value={transcript}
+                onChange={(e) => setTranscript(e.target.value)}
+                placeholder="What you said (auto in Chrome/Edge, or type here)…"
+                className="mb-5 h-28 w-full resize-none rounded-xl border border-slate-200 p-3 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/20"
+              />
+
+              {gradeStatus === "idle" || gradeStatus === "error" ? (
+                <div className="space-y-2">
+                  <Button onClick={handleGrade} className="h-12 w-full gap-2 text-sm">
+                    <Sparkles className="h-4 w-4" />
+                    Get band &amp; feedback
+                  </Button>
+                  {gradeStatus === "error" && (
+                    <p className="text-center text-xs text-rose-600">{gradeError}</p>
+                  )}
+                </div>
+              ) : (
+                <div className="mb-4">
+                  <GradePanel
+                    status={gradeStatus}
+                    grade={grade}
+                    error={gradeError}
+                    title="Feedback"
+                  />
+                </div>
+              )}
+
+              <div className="mt-auto space-y-2 pt-6">
+                <Button
+                  onClick={handleRespeak}
+                  variant="outline"
+                  className="h-12 w-full gap-2 border-slate-300 text-sm"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Re-speak this card
+                </Button>
+                <button
+                  type="button"
+                  onClick={handleNewCard}
+                  className="flex h-11 w-full items-center justify-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900"
+                >
+                  <Shuffle className="h-3.5 w-3.5" />
+                  New cue card
+                </button>
+              </div>
+            </div>
+          )}
         </div>
-      </div>
-    </div>
+      </main>
+    </ExamChrome>
   );
 }

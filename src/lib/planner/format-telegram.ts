@@ -47,6 +47,8 @@ export interface DailyMessageOptions {
   daysToExam?: number | null;
   /** Target band, e.g. 7.5 — shown next to the countdown when present. */
   targetBand?: number | null;
+  /** Optional band-gap path headline, e.g. "Band 6.0 → 7.0 · Writing is the lever". */
+  pathHeadline?: string | null;
 }
 
 /**
@@ -70,6 +72,9 @@ export function formatDailyPlanMessage(
   }
   if (opts.targetBand) meta.push(`Band ${opts.targetBand.toFixed(1)}`);
   if (meta.length) lines.push(`<i>${meta.join(" · ")}</i>`);
+  if (opts.pathHeadline) {
+    lines.push(`🎯 <i>${escapeHtml(opts.pathHeadline)}</i>`);
+  }
 
   const totalMins = tasks.reduce((sum, t) => sum + parseMinutes(t.timeEstimate), 0);
   lines.push("");
@@ -80,6 +85,7 @@ export function formatDailyPlanMessage(
     const emoji = TYPE_EMOJI[t.type] ?? "•";
     const time = t.timeEstimate ? ` <i>(${escapeHtml(t.timeEstimate)})</i>` : "";
     lines.push(`${i + 1}. ${emoji} <a href="${absolute(t.href)}">${escapeHtml(t.title)}</a>${time}`);
+    if (t.reason) lines.push(`    <i>${escapeHtml(t.reason)}</i>`);
   });
 
   lines.push("");

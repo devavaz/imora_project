@@ -12,7 +12,9 @@ export const metadata = { title: "Synthesized Listening Drills (TTS)" };
 export default function TtsPage() {
   const drills = (episodes as unknown as Array<{ drill: Drill | null }>)
     .map((e) => e.drill)
-    .filter((d): d is Drill => Boolean(d));
+    // Require a well-formed question group — a drill missing `group.range`
+    // would crash DrillRunner's per-drill scoring during prerender.
+    .filter((d): d is Drill => Boolean(d?.group?.range));
 
   return <DrillRunner drills={drills} type="note_completion" label="Synthesized (British)" />;
 }

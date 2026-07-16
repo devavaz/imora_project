@@ -171,7 +171,9 @@ export async function POST(request: Request) {
 
     const msg = update.message;
 
-    // ── /start — welcome, or /start link_<token> to bind reminders ──
+    // ── /start — welcome, /start login → mint code, /start link_<token> → bind ──
+    // Deep links can only pass a payload to /start (not arbitrary commands), so
+    // the site uses t.me/<bot>?start=login for the auth button.
     if (msg?.text && /^\/start\b/.test(msg.text.trim())) {
       const param = msg.text.trim().split(/\s+/)[1] ?? "";
       if (param.startsWith("link_")) {
@@ -181,6 +183,17 @@ export async function POST(request: Request) {
           text: ok
             ? LINKED_OK
             : "⚠️ Bu havola muddati tugagan yoki ishlatilgan. Saytdan qaytadan urinib ko'ring.\n\nThat link expired or was already used. Please try again from the website.",
+        });
+        return NextResponse.json({ ok: true });
+      }
+      // Site "Open bot" button: t.me/get9uzbot?start=login
+      if (param === "login" || param === "code") {
+        const result = await getOrCreateCode(msg.from);
+        await callTelegram("sendMessage", {
+          chat_id: msg.chat.id,
+          text: codeMessage(result),
+          parse_mode: "Markdown",
+          reply_markup: result.reused ? undefined : RENEW_KEYBOARD,
         });
         return NextResponse.json({ ok: true });
       }

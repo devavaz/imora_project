@@ -26,7 +26,7 @@ describe("buildTestsHubPath", () => {
   it("omits defaults for a clean bare path", () => {
     expect(
       buildTestsHubPath({
-        category: "Cambridge",
+        category: "cambridge",
         skill: "Reading",
         part: "Full Test",
         page: 1,
@@ -37,12 +37,12 @@ describe("buildTestsHubPath", () => {
   it("includes page, skill, category, and part when non-default", () => {
     expect(
       buildTestsHubPath({
-        category: "ZIM",
+        category: "trainer",
         skill: "Listening",
         part: "Part 2",
         page: 3,
       }),
-    ).toBe("/tests?category=ZIM&skill=Listening&part=2&page=3");
+    ).toBe("/tests?category=trainer&skill=Listening&part=2&page=3");
   });
 });
 

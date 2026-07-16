@@ -34,8 +34,12 @@ induction, course booking, equipment hire, visiting a site.
 | 1 | Q1–5 or Q1–6 | `note_completion` / `form_completion` | `ONE WORD AND/OR A NUMBER` |
 | 2 | Q6–10 or Q7–10 | `table_completion` | `ONE WORD AND/OR A NUMBER` or `ONE WORD ONLY` |
 
-Use a `groups` array (not a single `group`). Single-group S1 is acceptable only
-when the entire form is homogeneous (e.g. a transport survey with no table).
+Use `"group": {...}` (singular) — one question type per drill. The app's `Drill`
+type does not support `"groups": [...]` (plural array); writing it causes a
+prerender crash (`Cannot read properties of undefined (reading 'range')`).
+To cover both note_completion and table_completion for one audio, author two
+separate script files sharing the same `audioUrl` (e.g. `s1-<topic>-form` +
+`s1-<topic>-table`). See the full JSON schema below for the single-group format.
 
 **Drill `title` (card list — must be unique and specific):**
 - Short topic name students will recognise in the drill list.
@@ -423,7 +427,13 @@ short phrase; blanks use `N_____` format.
 
 ## Full JSON schema
 
-### Two-group S1 (standard)
+### S1 note_completion (single group — the only safe format)
+
+> **WARNING:** Never use `"groups": [...]` (plural). It writes `drill.groups` into
+> `episodes.json` and the app crashes at build time with:
+> `TypeError: Cannot read properties of undefined (reading 'range')`.
+> Always use `"group": {...}` (singular). For a two-part S1 (form + table), author
+> two separate scripts (`s1-<topic>-form` + `s1-<topic>-table`) sharing the same audio.
 
 ```json
 {
@@ -444,54 +454,33 @@ short phrase; blanks use `N_____` format.
   "turns": [
     {
       "speaker": "Narrator",
-      "text": "Get9 note completion and table completion practice. You will hear a conversation between a man and a coordinator at the Wayside Camera Club. The man wants to join the club. First, you have some time to look at questions one to five.",
+      "text": "Get9 note completion practice. You will hear a conversation between a man and a coordinator at the Wayside Camera Club. The man wants to join the club. First, you have some time to look at questions one to five.",
       "gapAfterMs": 900
     },
     { "speaker": "Coordinator", "text": "Good afternoon, Wayside Camera Club." },
     { "speaker": "Caller", "text": "Oh hello — I saw your leaflet and I'm keen to join." }
   ],
   "drill": {
-    "groups": [
-      {
-        "range": [1, 5],
-        "type": "note_completion",
-        "instructions": "Complete the form below.\nWrite ONE WORD AND/OR A NUMBER for each answer.",
-        "wordLimit": "ONE WORD AND/OR A NUMBER",
-        "context": "Wayside Camera Club membership form\n\nSurname: 1_____\nHow heard about club: from a 2_____\nExperience level: 3_____\nCamera type: 4_____\nPhone number: 5_____",
-        "items": [
-          { "number": 1, "prompt": "Surname" },
-          { "number": 2, "prompt": "How they heard about the club" },
-          { "number": 3, "prompt": "Experience level" },
-          { "number": 4, "prompt": "Camera type" },
-          { "number": 5, "prompt": "Phone number" }
-        ]
-      },
-      {
-        "range": [6, 10],
-        "type": "table_completion",
-        "instructions": "Complete the table below.\nWrite ONE WORD AND/OR A NUMBER for each answer.",
-        "wordLimit": "ONE WORD AND/OR A NUMBER",
-        "context": "Photography competitions\n\nTitle: 6_____\nScene must show some: 7_____\nPhotos per entry: 8_____\nDeadline: 9_____\nEntry fee: £10_____",
-        "items": [
-          { "number": 6, "prompt": "Competition title" },
-          { "number": 7, "prompt": "Required scene element" },
-          { "number": 8, "prompt": "Photos per entry" },
-          { "number": 9, "prompt": "Submission deadline" },
-          { "number": 10, "prompt": "Entry fee (£)" }
-        ]
-      }
-    ],
+    "group": {
+      "range": [1, 5],
+      "type": "note_completion",
+      "instructions": "Complete the form below.\nWrite ONE WORD AND/OR A NUMBER for each answer.",
+      "wordLimit": "ONE WORD AND/OR A NUMBER",
+      "context": "Wayside Camera Club membership form\n\nSurname: 1_____\nHow heard about club: from a 2_____\nExperience level: 3_____\nCamera type: 4_____\nPhone number: 5_____",
+      "items": [
+        { "number": 1, "prompt": "Surname" },
+        { "number": 2, "prompt": "How they heard about the club" },
+        { "number": 3, "prompt": "Experience level" },
+        { "number": 4, "prompt": "Camera type" },
+        { "number": 5, "prompt": "Phone number" }
+      ]
+    },
     "answers": {
       "1": "Hargreaves",
       "2": "friend",
       "3": "beginner",
       "4": "digital",
-      "5": "07700 900421",
-      "6": "Seasons",
-      "7": "colour",
-      "8": ["3", "three"],
-      "9": "Friday",
-      "10": ["5", "five"]
+      "5": "07700 900421"
     }
   }
 }
@@ -668,19 +657,101 @@ Numbers *should* be confirmed — this is different from letter spelling.
 
 ---
 
+## Question quality rules — follow these for every drill
+
+### multiple_choice
+
+**Options structure (mandatory):**
+- All three options must have the **same grammatical form** (all noun phrases, all infinitive phrases, all that-clauses — whatever fits the question). Mixing forms (“A noun phrase / B a verb phrase / C because-clause”) is wrong.
+- Each option: **8–15 words**, similar length, parallel phrasing.
+- Do NOT start all options with the same word — vary the openings.
+
+**Option content (mandatory):**
+- **All three options must reference real audio content** — never invent an option out of thin air. Each distractor is either something explicitly said but belonging to a different question, something said then corrected/rejected, or a plausible exaggeration of what was said.
+- **Correct option: must paraphrase** — change at least 2 key words from the audio phrase. Never copy exact words from the relevant passage of the transcript.
+- **Distractor types** (pick 2 from this list per question):
+  - *Reversed fact* — correct concept, wrong detail (day/amount/direction flipped)
+  - *Rejected option* — speaker floats this then explicitly dismisses it (“No, actually…”)
+  - *Premature conclusion* — what it seemed like before the full explanation
+  - *Misattributed* — correct fact but assigned to the wrong person, place, or time
+  - *Overstatement* — exaggerates something that WAS said (“all” instead of “some”)
+
+**Trap recipe for easy MC (default):**
+1. Speaker A raises option A → Speaker B rejects it or qualifies it away
+2. Speaker B raises option B → speaker A says “not quite, because…”
+3. Together they land on option C → confirmed with a clear signal (“exactly”, “that's right”, “yes, precisely”)
+4. Answer = C. Student must listen through the arc, not just grab the first thing said.
+
+**Question prompt rules:**
+- Begin with “According to the speakers, …” / “What does the speaker say about …” / “Why did …” — avoid vague stems like “What is true about…?”
+- Question targets ONE specific fact, not a vague overall impression.
+- The question word determines option form: “Why did X?” → all options are reasons; “What was the main problem?” → all options are problems.
+
+---
+
+### multiple_choice_multi
+
+**All five options must be grounded in the audio:**
+- 2 correct: confirmed clearly, ideally spoken by different people or at different points in the conversation
+- 1 distractor: explicitly dismissed by a speaker (“I don't think that's right”, “No, that's not the case”)
+- 1 distractor: mentioned in passing but for a different context (easy to misattribute)
+- 1 distractor: plausible but never mentioned — student can rule it out by absence
+
+**Do not** confirm both correct options back-to-back. Spread them across the dialogue so students can't grab the first two things mentioned.
+
+**Instructions template (mandatory):** “Which TWO [things/opinions/reasons/problems] does the speaker mention?” — always “TWO”, always the same shared prompt across both items.
+
+---
+
+### matching_features
+
+**Choices must paraphrase the audio** — never lift a phrase verbatim from the transcript into a choice. Change at least one content word per choice.
+
+**All choices must be plausible** for at least two of the items — if one choice is obviously only possible for one item, it gives the answer away. Good choices describe qualities that COULD apply to more than one item but only match one.
+
+**1–2 unused choices (distractors):** pick content that sounds relevant to the topic but contradicts the audio or is simply absent. Don't leave distractors so obvious that students can eliminate them without listening.
+
+**Items should be specific named entities:** a person, a place, a time period, an activity — not vague labels like “Item 1”.
+
+---
+
+### S3 conversation dynamics (mandatory for every S3 script)
+
+Real IELTS Section 3 is NOT a progress report. It is an academic discussion where **ideas develop, positions shift, and the tutor probes gaps in thinking**.
+
+**Required elements in every S3 script:**
+1. **At least one position change** — a student says “I thought X, but actually Y” or “We assumed X would be the main factor, but the data suggested Y”. The MC question targets the FINAL revised position.
+2. **At least one genuine disagreement** — students differ on interpretation or approach before one is convinced. Disagreement is where distractors live.
+3. **Tutor probing, not confirming** — tutor should ask “How do you know that?” / “What makes you say…?” / “Is there another explanation?” — not just validate every student statement.
+4. **Academic hedging language** — “It seems to suggest…”, “We think it might be…”, “I'm not entirely sure, but…” — students should sound like they're working things out, not reporting facts.
+
+**What S3 must NOT be:**
+- A status update (who did what, what comes next) — that's a project meeting, not academic discussion
+- Both students agreeing throughout — agreement without intellectual tension produces no useful MC distractors
+- The tutor summarising every point the students just said — it sounds like a narrator
+
+**MC question stem for S3 — targets the resolved position:**
+- “What do the students agree is the main reason for…?”
+- “What does Callum/Yasmin conclude about…?”
+- “Why do the students decide to change their approach to…?”
+- NOT: “What did the students find out?” (too vague, invites guessing)
+
+---
+
 ## Traps — 4–6 spread across the section
 
 **Completion traps (S1, S2, S4) — keep gentle for easier drills:**
-- Self-correction: "It starts at seven — sorry, half past seven." (answer = 7.30)
-- Rejected distractor: "Tuesdays? No, that's full — it's Thursdays now."
+- Self-correction: “It starts at seven — sorry, half past seven.” (answer = 7.30)
+- Rejected distractor: “Tuesdays? No, that's full — it's Thursdays now.”
 - Name: say clearly + spoken echo (letter-spell once only if uncommon — no re-spell)
-- Confirmed number: "a hundred and eighty… so one, eight, zero pounds."
+- Confirmed number: “a hundred and eighty… so one, eight, zero pounds.”
 - Prefer **2–4** traps. Skip word-limit hide-and-seek unless `difficulty=hard`.
 
 **MC / matching traps (S2, S3) — easier bias:**
-- Correct option is a near-verbatim match to what is said.
-- Wrong options absent or clearly dismissed (“no”, “actually…”).
+- Correct option is a paraphrase of what is finally confirmed (not the first thing mentioned).
+- Both distractors reference real audio content — never invent.
 - Avoid “all options equally mentioned” puzzles unless user asked for hard.
+- Easy default: one distractor explicitly dismissed, one distractor premature/corrected.
 
 ---
 
@@ -830,9 +901,10 @@ The word "Section" must not appear in any Narrator turn.
 
 ## Self-check before saving
 
+**Structure:**
 1. Section profile: correct speaker count, register, and group structure.
 2. S1: uses `groups` array; two groups with different types.
-3. S4: `wordLimit` = `"ONE WORD ONLY"` — never `ONE WORD AND/OR A NUMBER`.
+3. S4: `wordLimit` = `”ONE WORD ONLY”` — never `ONE WORD AND/OR A NUMBER`.
 4. S3: at least 2 groups of different types.
 5. Context titles: short and document-like (not a full sentence).
 6. Every `N_____` placeholder in context uses the exact format (digit + 5 underscores).
@@ -848,8 +920,18 @@ The word "Section" must not appear in any Narrator turn.
 16. Letter spelling is optional (uncommon names only): comma-space letters, **once**, no “last three again” re-spell; default = spoken name + spoken echo.
 17. Digit-by-digit number turns: comma-space digits, `gapAfterMs: 500`, and read-back confirmation is encouraged.
 18. Opening narrator turn has `gapAfterMs: 4000` (prep pause).
-19. Multi-group drills have a "Now look at questions X to Y." narrator turn with `gapAfterMs: 2500` between groups.
-20. Final narrator turn is "That is the end of this practice drill." with `gapAfterMs: 800`.
+19. Multi-group drills have a “Now look at questions X to Y.” narrator turn with `gapAfterMs: 2500` between groups.
+20. Final narrator turn is “That is the end of this practice drill.” with `gapAfterMs: 800`.
+
+**Question quality (MC / matching):**
+21. Every MC option references real audio content — no invented distractors.
+22. Correct MC option paraphrases the audio — does NOT copy exact keywords.
+23. Both MC distractors are grounded: one rejected/corrected in audio, one premature/misattributed.
+24. All MC options same grammatical form (all noun phrases, all verb phrases, etc.).
+25. `multiple_choice_multi`: all 5 choices grounded in audio; 2 confirmed, 1 explicitly dismissed, 2 traps.
+26. `matching_features` choices paraphrase audio — no verbatim lifts.
+27. S3 scripts: at least one position change (“I thought X, but actually Y”) and one genuine disagreement.
+28. S3 MC question stems target the final resolved position, not intermediate views.
 
 ---
 

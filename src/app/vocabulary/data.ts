@@ -65,12 +65,29 @@ export type Deck = {
   pinned?: boolean;
 };
 
+/** Free sample deck id (Essential IELTS Words). Not the personal "My words" deck. */
+export const FREE_VOCAB_DECK_ID = "saved";
+
+/** Personal deck — words the user saved. Content comes from /api/vocab/saved. */
+export const MY_WORDS_DECK_ID = "mine";
+
 export const DECKS: Deck[] = [
+  {
+    id: MY_WORDS_DECK_ID,
+    title: "My words",
+    blurb: "Words you save from any deck — your personal review list.",
+    icon: Bookmark,
+    tint: TINTS.green,
+    total: 0,
+    mastered: 0,
+    learning: 0,
+    pinned: true,
+  },
   {
     id: "saved",
     title: "Essential IELTS Words",
     blurb: "A hand-picked starter set of high-frequency band 7+ vocabulary.",
-    icon: Bookmark,
+    icon: BookText,
     tint: TINTS.green,
     total: 38,
     mastered: 0,
@@ -3378,10 +3395,12 @@ const TOPIC_POOLS: Record<string, Omit<Word, "box" | "state" | "due">[]> = {
 };
 
 /**
- * Build a deck's word list. Spaced-repetition state is not persisted yet, so
- * every word starts fresh ("new", box 0) — no fabricated mastery/due data.
+ * Build a deck's static word list. Progress (box / due / state) is merged at
+ * runtime via useVocabProgress + mergeWordProgress — every word starts new.
+ * Personal "mine" deck is empty here — load via useSavedWords.
  */
 export function getDeckWords(deckId: string): Word[] {
+  if (deckId === MY_WORDS_DECK_ID) return [];
   const pool = TOPIC_POOLS[deckId] ?? ACADEMIC_POOL;
   return pool.map((w) => ({ ...w, box: 0, state: "new" as const, due: "New" }));
 }

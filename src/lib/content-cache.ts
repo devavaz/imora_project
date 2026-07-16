@@ -23,8 +23,17 @@ const store = new Map<string, { at: number; value: unknown }>();
 
 const DEFAULT_TTL_MS = 5 * 60 * 1000;
 
-/** True when running `next dev` — content must always hit Firestore live. */
+/** True when running `next dev`. */
 const IS_DEV = process.env.NODE_ENV === "development";
+
+/**
+ * Force live Firestore on every content read (old behaviour). Default OFF so
+ * local dev doesn't burn free-tier quota with 16× count() on every /home load.
+ * Set CONTENT_CACHE_BYPASS=1 when seeding and you need instant re-reads.
+ */
+const BYPASS =
+  process.env.CONTENT_CACHE_BYPASS === "1" ||
+  process.env.CONTENT_CACHE_BYPASS === "true";
 
 /** Shared tag for all content cached through this module. */
 export const CONTENT_CACHE_TAG = "content";
@@ -35,18 +44,25 @@ export async function cached<T>(
   ttlMs: number = DEFAULT_TTL_MS,
   tags: string[] = [],
 ): Promise<T> {
-  // Dev: always recompute — seeds, answer-key edits, and new books show
-  // up on the next request without waiting for TTL or revalidateTag.
-  if (IS_DEV) return fn();
+  if (BYPASS) return fn();
 
+  // Process-local Map (works in dev + prod). Stops one browser refresh storm
+  // from re-running drill type counts / catalog reads dozens of times.
   const hit = store.get(key);
   const now = Date.now();
   if (hit && now - hit.at < ttlMs) return hit.value as T;
 
+  // Dev: only use the in-process Map — skip Next Data Cache so cold starts
+  // still re-fetch, but warm reloads stay free. Prod: dual-layer as before.
+  if (IS_DEV) {
+    const value = await fn();
+    store.set(key, { at: now, value });
+    return value;
+  }
+
   const revalidate = Math.max(1, Math.ceil(ttlMs / 1000));
   const allTags = [CONTENT_CACHE_TAG, ...tags];
 
-  // Next Data Cache key = keyParts. Tag list enables bulk invalidation.
   const value = await unstable_cache(fn, [key], {
     revalidate,
     tags: allTags,

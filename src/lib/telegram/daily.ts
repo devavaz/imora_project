@@ -44,7 +44,13 @@ export async function sendTodaysPlan(
   const now = DateTime.now().setZone(tz);
   const key = now.toISODate() as string;
 
-  const tasks = ((planSnap.data()?.tasks ?? {}) as TaskMap)[key] ?? [];
+  const planData = (planSnap.data() ?? {}) as {
+    tasks?: TaskMap;
+    path?: { headline?: string };
+  };
+  const tasks = (planData.tasks ?? {})[key] ?? [];
+  const pathHeadline =
+    typeof planData.path?.headline === "string" ? planData.path.headline : null;
 
   const examDate = typeof profile.satTestDate === "string" && profile.satTestDate ? profile.satTestDate : null;
   const daysToExam = examDate
@@ -56,6 +62,7 @@ export async function sendTodaysPlan(
     dateLabel: now.toFormat("cccc, d LLL"),
     daysToExam,
     targetBand: typeof profile.targetBand === "number" ? profile.targetBand : null,
+    pathHeadline,
   });
 
   if (!msg) {

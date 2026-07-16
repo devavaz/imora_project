@@ -20,20 +20,36 @@ const RECOMMENDED: ModalPlan = "6month";
 
 // ─── Plans ────────────────────────────────────────────────────────────────────
 
-/** Outcome-first benefits — same Pro on every plan */
+/** Same full Pro on every plan — long hooks, density-tuned to fit one screen */
 const FEATURES = [
-  "Real Cambridge tests for all 4 skills",
-  "AI scores your Writing in seconds",
-  "AI evaluates your Speaking answers",
-  "See your predicted band after every session",
-  "Daily drills that take ~10 minutes",
-  "A study plan built around your exam date",
+  "Every Cambridge & real mock unlocked — no free-pack walls",
+  "AI Writing: band score, all 4 criteria + line-by-line fixes",
+  "Speaking gym: Part 2 cue cards + AI examiner notes",
+  "Full Listening & Reading CBT — timer, sections, real flow",
+  "Daily drills that hit your weakest question types first",
+  "Skill courses + vocab bank for Band 7+ words that stick",
+  "Personal study plan built around your exam date",
+  "Band tracker, streaks & XP so you always know you’re on track",
+  "Telegram daily reminders that push today’s plan to your phone",
+  "Unlimited practice — no daily caps once you’re on Pro",
+] as const;
+
+/** 3-month bonuses (no live consultation) */
+const MONTH3_EXTRAS = [
+  "University shortlist matched to your band",
+  "SOP & application timeline checklist",
+  "Priority support on Telegram",
+] as const;
+
+/** 6-month = 3-month pack + live consult (exclusive) */
+const MONTH6_EXTRAS = [
+  "Free 1-on-1 agency consultation",
+  ...MONTH3_EXTRAS,
 ] as const;
 
 type PlanDef = {
   id: ModalPlan;
   name: string;
-  blurb: string;
   cta: string;
   /** Plan-only extras shown above shared features */
   extras: string[];
@@ -43,41 +59,31 @@ const PLANS: PlanDef[] = [
   {
     id: "1month",
     name: "1 month",
-    blurb: "Try Pro. Cancel or upgrade anytime.",
-    cta: "Get 1 month",
+    cta: "Start Pro now",
     extras: [],
   },
   {
     id: "3month",
     name: "3 months",
-    blurb: "The exam sprint most students need.",
-    cta: "Get 3 months",
-    extras: ["Study Abroad private channel"],
+    cta: "Lock in 3 months",
+    extras: [...MONTH3_EXTRAS],
   },
   {
     id: "6month",
     name: "6 months",
-    blurb: "Score first. Then apply with support.",
-    cta: "Get 6 months",
-    extras: [
-      "Study Abroad private channel",
-      "Free 1-on-1 agency consultation",
-    ],
+    cta: "Get best value",
+    extras: [...MONTH6_EXTRAS],
   },
 ];
 
 const FAQ_ITEMS = [
   {
     q: "Is everything included in every plan?",
-    a: "Yes. Every plan unlocks full Pro: Cambridge tests, AI Writing & Speaking, band predictor, drills, vocab, and your study plan. 3- and 6-month plans also include study-abroad extras.",
+    a: "Yes. Every plan unlocks full Pro: every mock test pack, AI Writing & Speaking, Listening & Reading exams, drills, courses, vocabulary, band tracker, and your personal study plan. Longer plans add study-abroad extras; the free 1-on-1 agency consultation is exclusive to 6 months.",
   },
   {
-    q: "What’s the Study Abroad channel?",
-    a: "A private Telegram group with practical guides on scholarships, SOPs, recommendation letters, and visas for Uzbek students. Included with 3 and 6 months.",
-  },
-  {
-    q: "What’s the free consultation?",
-    a: "A 1-on-1 with our partner agency: profile review, university shortlist for your score and budget, and an application timeline. Only on the 6-month plan.",
+    q: "What’s different on 3 vs 6 months?",
+    a: "Both include a university shortlist, SOP & application timeline checklist, and priority Telegram support. Only the 6-month plan includes a free 1-on-1 agency consultation.",
   },
   {
     q: "How do I pay?",
@@ -124,31 +130,37 @@ function PricingContent() {
   );
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-dvh bg-background text-foreground">
       <Navbar />
       {modal && <PaymentModal plan={modal} onClose={() => setModal(null)} />}
 
-      <main className="relative mx-auto max-w-5xl px-4 pt-6 pb-20 sm:pt-10">
+      {/*
+        Above-the-fold block: desktop fits Back + title + 3 cards + trust row
+        in one viewport (no scroll to compare plans). FAQ stays below.
+      */}
+      <div className="relative mx-auto flex w-full max-w-5xl flex-col px-4 pt-2 pb-3 max-md:pt-3 max-md:pb-6 min-[901px]:h-dvh min-[901px]:max-h-dvh min-[901px]:overflow-hidden min-[901px]:pt-2.5 min-[901px]:pb-3">
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 -top-4 h-[320px] -z-10"
+          className="pointer-events-none absolute inset-x-0 -top-4 h-[240px] -z-10"
           style={{
             background:
               "radial-gradient(ellipse 70% 50% at 50% 0%, rgba(46,204,113,0.1), transparent 70%)",
           }}
         />
 
-        <button
-          type="button"
-          onClick={goBack}
-          className="mb-8 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-        >
-          <ArrowLeft size={13} weight="bold" /> Back
-        </button>
+        <div className="flex shrink-0 items-center gap-2 mb-2 min-[901px]:mb-2.5">
+          <button
+            type="button"
+            onClick={goBack}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+          >
+            <ArrowLeft size={13} weight="bold" /> Back
+          </button>
+        </div>
 
         {paid && (
-          <div className="mb-6 flex items-start gap-3 rounded-2xl border border-primary/25 bg-primary/8 px-4 py-3.5">
-            <CheckCircle size={18} weight="fill" className="mt-0.5 shrink-0 text-primary" />
+          <div className="mb-2 flex shrink-0 items-start gap-3 rounded-2xl border border-primary/25 bg-primary/8 px-3 py-2.5">
+            <CheckCircle size={16} weight="fill" className="mt-0.5 shrink-0 text-primary" />
             <div>
               <p className="text-sm font-black">Payment received</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
@@ -158,20 +170,18 @@ function PricingContent() {
           </div>
         )}
 
-        {/* Header */}
-        <header className="mx-auto max-w-lg text-center mb-10">
-          <h1 className="text-[clamp(1.85rem,4.5vw,2.4rem)] font-black tracking-tight leading-[1.12]">
-            Simple pricing.
-            <br />
-            <span className="text-primary">Full Pro access.</span>
+        {/* Compact title — same hook, less vertical space so cards fill the screen */}
+        <header className="mx-auto max-w-3xl shrink-0 text-center mb-2.5 min-[901px]:mb-3">
+          <h1 className="text-[clamp(1.2rem,2.6vw,1.55rem)] font-black tracking-tight leading-tight">
+            Practice like the real exam.{" "}
+            <span className="text-primary">Walk in ready for your band.</span>
           </h1>
-          <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
-            Same features on every plan. Pick how long you need.
+          <p className="mt-1 text-[12px] text-muted-foreground leading-snug">
+            Full Pro on every plan — pick how long you train.
           </p>
         </header>
 
-        {/* Cards */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4 mb-8">
+        <section className="grid min-h-0 flex-1 grid-cols-1 gap-3 max-md:gap-4 md:grid-cols-3 md:items-stretch min-[901px]:gap-3.5 pt-2">
           {PLANS.map((plan) => {
             const m = planMetrics[plan.id];
             const isRec = plan.id === RECOMMENDED;
@@ -181,34 +191,33 @@ function PricingContent() {
             return (
               <article
                 key={plan.id}
-                className={`relative flex flex-col rounded-2xl p-5 transition-all duration-300 ${
+                className={`relative flex h-full min-h-0 flex-col rounded-2xl p-4 transition-all duration-300 sm:p-5 ${
                   isRec
-                    ? "border-2 border-primary bg-white shadow-[0_12px_36px_rgba(46,204,113,0.14)] ring-4 ring-primary/8"
+                    ? "border-2 border-primary bg-white pt-6 shadow-[0_12px_36px_rgba(46,204,113,0.14)] ring-4 ring-primary/8 min-[901px]:pt-6"
                     : "border border-border bg-white shadow-sm"
                 }`}
               >
                 {isRec && (
-                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-primary px-3 py-0.5 text-[10px] font-black uppercase tracking-widest text-white">
-                    Recommended
+                  <span className="absolute -top-3 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-3 py-0.5 text-[10px] font-black uppercase tracking-widest text-white shadow-md">
+                    Best value
                   </span>
                 )}
 
-                <h2 className="text-lg font-black tracking-tight">{plan.name}</h2>
-                <p className="mt-0.5 text-[12px] text-muted-foreground leading-snug">
-                  {plan.blurb}
-                </p>
+                <h2 className="text-base font-black tracking-tight min-[901px]:text-[15px]">
+                  {plan.name}
+                </h2>
 
-                <div className="mt-4 mb-4">
+                <div className="mt-1.5 mb-2.5 min-[901px]:mb-3">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-[1.75rem] font-black tracking-tight tabular-nums leading-none">
+                    <span className="text-[1.55rem] font-black tracking-tight tabular-nums leading-none min-[901px]:text-[1.65rem]">
                       {m.formattedPrice}
                     </span>
                     <span className="text-xs text-muted-foreground">so&apos;m</span>
                   </div>
                   {plan.id === "1month" ? (
-                    <p className="mt-1 text-[12px] text-muted-foreground">one month of Pro</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">full Pro · 30 days</p>
                   ) : (
-                    <p className="mt-1 text-[12px] text-muted-foreground">
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
                       ≈ {m.formattedMonthly}/mo
                       {m.savings > 0 && (
                         <span className="text-primary font-semibold">
@@ -221,25 +230,27 @@ function PricingContent() {
                 </div>
 
                 {plan.extras.length > 0 && (
-                  <ul className="mb-3 space-y-1.5 rounded-xl bg-primary/6 border border-primary/12 px-3 py-2.5">
+                  <ul className="mb-2 space-y-1 rounded-xl bg-primary/6 border border-primary/12 px-2.5 py-2 min-[901px]:mb-2.5">
                     {plan.extras.map((text) => (
-                      <li key={text} className="flex items-start gap-2">
-                        <Check size={12} weight="bold" className="mt-0.5 shrink-0 text-primary" />
-                        <span className="text-[12px] font-semibold leading-snug">{text}</span>
+                      <li key={text} className="flex items-start gap-1.5">
+                        <Check size={11} weight="bold" className="mt-0.5 shrink-0 text-primary" />
+                        <span className="text-[11px] font-semibold leading-snug">{text}</span>
                       </li>
                     ))}
                   </ul>
                 )}
 
-                <ul className="mb-5 space-y-2 flex-1">
+                <ul className="mb-3 min-h-0 flex-1 space-y-1 min-[901px]:space-y-[5px]">
                   {FEATURES.map((f) => (
-                    <li key={f} className="flex items-start gap-2">
+                    <li key={f} className="flex items-start gap-1.5">
                       <Check
-                        size={13}
+                        size={11}
                         weight="bold"
                         className={`mt-0.5 shrink-0 ${isRec ? "text-primary" : "text-muted-foreground"}`}
                       />
-                      <span className="text-[12.5px] text-foreground/80 leading-snug">{f}</span>
+                      <span className="text-[11px] leading-snug text-foreground/85 min-[901px]:text-[11.5px]">
+                        {f}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -247,7 +258,7 @@ function PricingContent() {
                 <button
                   type="button"
                   onClick={() => setModal(plan.id)}
-                  className={`mt-auto flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-black transition-all active:scale-[0.98] ${
+                  className={`mt-auto flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-black transition-all active:scale-[0.98] min-[901px]:py-3 ${
                     isRec
                       ? "bg-primary text-white hover:bg-primary-hover shadow-[0_4px_14px_rgba(46,204,113,0.28)]"
                       : "border border-border text-foreground hover:bg-secondary"
@@ -261,7 +272,7 @@ function PricingContent() {
           })}
         </section>
 
-        <p className="text-center text-[11px] text-muted-foreground mb-14 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+        <p className="mt-2.5 flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-[11px] text-muted-foreground min-[901px]:mt-3">
           <span className="inline-flex items-center gap-1">
             <ShieldCheck size={12} weight="fill" className="text-primary" />
             30-day money-back
@@ -273,8 +284,10 @@ function PricingContent() {
             Continue free
           </Link>
         </p>
+      </div>
 
-        {/* FAQ */}
+      {/* FAQ is below the fold — scroll only if you want details */}
+      <main className="relative mx-auto max-w-5xl px-4 pb-16 pt-6">
         <section id="faq" className="mx-auto max-w-xl">
           <h2 className="mb-4 text-center text-sm font-black uppercase tracking-wider text-muted-foreground">
             FAQ
