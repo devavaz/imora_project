@@ -14,12 +14,16 @@ import {
 export const dynamic = "force-dynamic";
 
 const RATINGS = new Set<VocabRating>(["again", "hard", "good", "easy"]);
+/** Max entries per batch flush — keeps payload + transaction small. */
+const MAX_BATCH = 80;
 
 function isEntry(v: unknown): v is VocabProgressEntry {
   if (!v || typeof v !== "object") return false;
   const e = v as Record<string, unknown>;
   return (
     typeof e.box === "number" &&
+    e.box >= 0 &&
+    e.box <= 5 &&
     typeof e.dueAt === "number" &&
     typeof e.lapses === "number" &&
     (e.state === "new" || e.state === "learning" || e.state === "mastered") &&
@@ -27,7 +31,7 @@ function isEntry(v: unknown): v is VocabProgressEntry {
   );
 }
 
-/** GET — full progress map (or filter by ?deckId=). Auth required. */
+/** GET — full progress map (or filter by ?deckId=). Soft-fails on quota. */
 export async function GET(req: Request) {
   const user = await getUser();
   if (!user) return NextResponse.json({ entries: {} });
@@ -45,8 +49,6 @@ export async function GET(req: Request) {
     }
     return NextResponse.json({ entries });
   } catch (e) {
-    // Never 500 this optional read — client falls back to localStorage.
-    // Quota (code 8) is the usual cause in free-tier / exhausted projects.
     const quota = isFirestoreQuotaError(e);
     const soft = quota || isFirestoreTransientError(e);
     if (soft) {
@@ -62,8 +64,13 @@ export async function GET(req: Request) {
 }
 
 /**
- * POST — rate one card.
- * Body: { deckId, word, rating }
+ * POST — sync progress (cost-efficient).
+ *
+ * Preferred batch body (one Firestore read+write for many cards):
+ *   { entries: { "deckId:word": { box, dueAt, lapses, state, updatedAt }, ... } }
+ *
+ * Legacy single-rating body (still supported):
+ *   { deckId, word, rating }
  */
 export async function POST(req: Request) {
   const user = await getUser();
@@ -71,25 +78,75 @@ export async function POST(req: Request) {
 
   const limited = await checkRateLimit(callerKey(req, user.uid), {
     scope: "vocab.progress",
-    limit: 120,
+    limit: 60,
     windowMs: 60_000,
   });
   if (limited) return limited;
 
   try {
     const body = (await req.json().catch(() => ({}))) as {
+      entries?: Record<string, unknown>;
       deckId?: string;
       word?: string;
       rating?: string;
     };
 
+    // ── Batch merge (client-computed SRS state) ──
+    if (body.entries && typeof body.entries === "object") {
+      const incoming: Record<string, VocabProgressEntry> = {};
+      for (const [k, v] of Object.entries(body.entries)) {
+        if (typeof k !== "string" || k.length > 120 || !k.includes(":")) continue;
+        if (!isEntry(v)) continue;
+        incoming[k] = {
+          box: Math.max(0, Math.min(5, Math.floor(v.box))),
+          dueAt: v.dueAt,
+          lapses: Math.max(0, Math.floor(v.lapses)),
+          state: v.state,
+          updatedAt: v.updatedAt,
+        };
+        if (Object.keys(incoming).length >= MAX_BATCH) break;
+      }
+
+      if (Object.keys(incoming).length === 0) {
+        return NextResponse.json({ ok: true, merged: 0 });
+      }
+
+      const ref = adminDb.collection("vocab_progress").doc(user.uid);
+      const mergedCount = await adminDb.runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        const existing = (snap.data()?.entries ?? {}) as Record<string, VocabProgressEntry>;
+        const next = { ...existing };
+        let n = 0;
+        for (const [k, v] of Object.entries(incoming)) {
+          const cur = isEntry(next[k]) ? next[k] : null;
+          // Last-write-wins by updatedAt (client clock; good enough for single-user primary)
+          if (!cur || (v.updatedAt ?? 0) >= (cur.updatedAt ?? 0)) {
+            next[k] = v;
+            n++;
+          }
+        }
+        tx.set(
+          ref,
+          { entries: next, updatedAt: FieldValue.serverTimestamp() },
+          { merge: true },
+        );
+        return n;
+      });
+
+      return NextResponse.json({ ok: true, merged: mergedCount });
+    }
+
+    // ── Legacy single rating ──
     const deckId = typeof body.deckId === "string" ? body.deckId.trim() : "";
     const word = typeof body.word === "string" ? body.word.trim() : "";
     const rating = body.rating as VocabRating;
 
     if (!deckId || !word || !RATINGS.has(rating)) {
       return NextResponse.json(
-        { error: "deckId, word, and rating (again|hard|good|easy) required" },
+        {
+          error:
+            "Send { entries: { key: entry } } batch or { deckId, word, rating }",
+        },
         { status: 400 },
       );
     }
@@ -115,7 +172,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ ok: true, key, entry });
   } catch (e) {
-    // Client already wrote optimistically to localStorage — always ok to soft-succeed.
     if (isFirestoreQuotaError(e) || isFirestoreTransientError(e)) {
       console.warn(
         "[vocab/progress POST] degraded — local progress kept:",
@@ -124,7 +180,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, degraded: true });
     }
     console.error("[vocab/progress POST]", e);
-    // Still soft-succeed so the review session doesn't break mid-rating.
     return NextResponse.json({ ok: true, degraded: true });
   }
 }

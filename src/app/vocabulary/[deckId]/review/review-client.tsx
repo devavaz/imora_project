@@ -75,7 +75,7 @@ const RATINGS: Array<{
 export function ReviewClient({ deckId }: { deckId: string }) {
   const deck = getDeck(deckId)!;
   const { isPro, loading: proLoading } = usePro();
-  const { entries, loading: progressLoading, rateWord, getEntry } =
+  const { entries, loading: progressLoading, rateWord, flushProgress, getEntry } =
     useVocabProgress();
   const { asFlashcards, loading: savedLoading } = useSavedWords();
 
@@ -154,13 +154,15 @@ export function ReviewClient({ deckId }: { deckId: string }) {
       setFlipped(false);
       setReviews((r) => r + 1);
 
-      void rateWord(deckId, current.w.word, rating);
+      // Local-first + batched server flush (not 1 Firebase write per click)
+      rateWord(deckId, current.w.word, rating);
 
       if (freeSampleSession) {
         if (rating === "good" || rating === "easy") setGraduated((g) => g + 1);
         else if (rating === "again") setLapses((l) => l + 1);
         setQueue([]);
         setShowFreeUpsell(true);
+        void flushProgress();
         return;
       }
 
@@ -169,6 +171,8 @@ export function ReviewClient({ deckId }: { deckId: string }) {
         const [card, ...rest] = q;
         if (rating === "good" || rating === "easy") {
           setGraduated((g) => g + 1);
+          // Session emptied after this rating → flush soon
+          if (rest.length === 0) void flushProgress();
           return rest;
         }
         if (rating === "again") setLapses((l) => l + 1);
@@ -183,8 +187,13 @@ export function ReviewClient({ deckId }: { deckId: string }) {
         return [...rest.slice(0, offset), updated, ...rest.slice(offset)];
       });
     },
-    [current, deckId, freeSampleSession, rateWord],
+    [current, deckId, freeSampleSession, rateWord, flushProgress],
   );
+
+  // Flush when session completes (completion modal)
+  useEffect(() => {
+    if (done) void flushProgress();
+  }, [done, flushProgress]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {

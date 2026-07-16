@@ -80,7 +80,6 @@ export interface PlanContext {
 // ── Content pools ────────────────────────────────────────────────────────────
 const testHref = (skill: Skill, book: string, n: number, part?: number) =>
   `/tests/${skill}/${book}/${n}${part ? `?part=${part}` : ""}`;
-const course = (skill: Skill) => `/courses/${skill}`;
 
 const readingDrillHref = (slug: string, id: string) =>
   `/drills/${slug}?id=${encodeURIComponent(id)}&source=daily`;
@@ -247,51 +246,6 @@ export function poolsFromCatalog(catalog: PlanContentCatalog | undefined | null)
   };
 }
 
-function lessonTask(skill: Skill): Tmpl {
-  const label: Record<Skill, string> = {
-    listening: "Listening",
-    reading: "Reading",
-    writing: "Writing",
-    speaking: "Speaking",
-  };
-  return {
-    title: `${label[skill]} strategy lesson`,
-    type: skill,
-    count: 1,
-    unit: "tasks",
-    timeEstimate: "15m",
-    minutes: 15,
-    href: course(skill),
-  };
-}
-
-function mockTask(
-  skill: "reading" | "listening",
-  dayIdx: number,
-  k: number,
-  pools: Record<Skill, Tmpl[]>,
-): Tmpl {
-  // Prefer full tests (longer minutes) from the pool.
-  const full = pools[skill].filter((t) => (t.minutes ?? 0) >= 40);
-  const list = full.length > 0 ? full : pools[skill];
-  if (list.length === 0) {
-    return {
-      title: `MOCK — ${skill === "reading" ? "Reading" : "Listening"} full test`,
-      type: skill,
-      count: 40,
-      unit: "questions",
-      timeEstimate: skill === "reading" ? "1h" : "40m",
-      minutes: skill === "reading" ? 60 : 40,
-      href: testHref(skill, "cambridge-18", 1),
-    };
-  }
-  const t = list[(dayIdx + k) % list.length];
-  return {
-    ...t,
-    title: t.title.startsWith("MOCK") ? t.title : `MOCK — ${t.title}`,
-  };
-}
-
 const VOCAB_TASK: Tmpl = {
   title: "Vocabulary review",
   type: "vocab",
@@ -408,35 +362,6 @@ function reasonFor(
   if (phase === "taper") return "Keep sharp without burning out";
   if (phase === "diagnose") return "Baseline so we know where you stand";
   return `${skillLabel} maintenance — stay above target`;
-}
-
-function parseMinutesFromEstimate(estimate: string): number {
-  let mins = 0;
-  const h = estimate.match(/(\d+)\s*h/i);
-  const m = estimate.match(/(\d+)\s*m/i);
-  if (h) mins += parseInt(h[1], 10) * 60;
-  if (m) mins += parseInt(m[1], 10);
-  return mins || 20;
-}
-
-function preferWeakType(
-  skill: Skill,
-  weakTypes: string[],
-  pools: Record<Skill, Tmpl[]>,
-  cursor: Record<Skill, number>,
-): Tmpl | null {
-  if (skill !== "reading" && skill !== "listening") return null;
-  if (weakTypes.length === 0) return null;
-  const pool = pools[skill];
-  for (const wt of weakTypes) {
-    const slug = wt.replace(/_/g, "-");
-    const idx = pool.findIndex((t) => t.href.includes(slug));
-    if (idx >= 0) {
-      cursor[skill] = idx + 1;
-      return pool[idx];
-    }
-  }
-  return null;
 }
 
 // ── Mock day weekdays (1=Mon, 3=Wed, 5=Fri) ─────────────────────────────────
