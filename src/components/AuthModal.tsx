@@ -18,13 +18,12 @@ import TelegramCodeEntry from "./TelegramCodeEntry";
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  signInWithPopup,
-  GoogleAuthProvider,
   updateProfile,
   sendEmailVerification,
   sendPasswordResetEmail,
 } from "firebase/auth";
 import { auth } from "@/lib/firebase/client";
+import { signInWithGoogle } from "@/lib/firebase/google-auth";
 
 type View = "signin" | "signup" | "forgot" | "telegram";
 
@@ -121,18 +120,24 @@ export default function AuthModal({ isOpen, onClose, initialView = "signin" }: A
   };
 
   const handleGoogleSignIn = async () => {
+    setError(null);
+    setLoading(true);
     try {
-      const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
+      // Firebase still uses auth.get9.uz/__/auth/handler (not a custom OAuth
+      // callback). We request prompt=select_account so Google shows the same
+      // account chooser other sites use. Popup blocked → full-page redirect.
+      const cred = await signInWithGoogle();
+      if (!cred) {
+        // User cancelled, or browser started a redirect sign-in.
+        setLoading(false);
+        return;
+      }
       router.push("/home");
       onClose();
     } catch (err) {
-      // User dismissing the popup isn't a failure worth surfacing as red text.
-      const code = (err as { code?: string }).code;
-      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
-        return;
-      }
       setError((err as Error).message);
+    } finally {
+      setLoading(false);
     }
   };
 

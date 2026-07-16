@@ -10,6 +10,7 @@ import {
   hasFreshSessionStamp,
   mintSessionCookie,
 } from "@/lib/session-client";
+import { completeGoogleRedirect } from "@/lib/firebase/google-auth";
 import { localDateString } from "@/lib/local-day";
 
 interface AuthContextValue {
@@ -65,6 +66,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         })
         .catch(console.error);
     };
+
+    // Finish Google signInWithRedirect (if popup was blocked last visit).
+    void completeGoogleRedirect().catch(() => {});
 
     const unsubscribe = onIdTokenChanged(auth, async (currentUser) => {
       setUser(currentUser);

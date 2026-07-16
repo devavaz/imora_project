@@ -1,11 +1,12 @@
 /**
  * Client-side progress cache: localStorage for guests + offline resilience.
- * Server is source of truth when signed in.
+ * Dirty keys track entries not yet flushed to the server (batch sync).
  */
 
 import type { VocabProgressEntry } from "./srs";
 
 const LS_KEY = "get9:vocab_progress_v1";
+const DIRTY_KEY = "get9:vocab_progress_dirty_v1";
 
 export type VocabProgressMap = Record<string, VocabProgressEntry>;
 
@@ -48,6 +49,54 @@ export function mergeProgressMaps(
     if (!cur || (v.updatedAt ?? 0) >= (cur.updatedAt ?? 0)) {
       out[k] = v;
     }
+  }
+  return out;
+}
+
+/** Keys awaiting server sync. */
+export function readDirtyKeys(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(DIRTY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeDirtyKeys(keys: string[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (keys.length === 0) localStorage.removeItem(DIRTY_KEY);
+    else localStorage.setItem(DIRTY_KEY, JSON.stringify([...new Set(keys)]));
+  } catch {
+    // ignore
+  }
+}
+
+export function markDirty(key: string): void {
+  const keys = readDirtyKeys();
+  if (!keys.includes(key)) {
+    keys.push(key);
+    writeDirtyKeys(keys);
+  }
+}
+
+export function clearDirty(keys: string[]): void {
+  if (keys.length === 0) return;
+  const drop = new Set(keys);
+  writeDirtyKeys(readDirtyKeys().filter((k) => !drop.has(k)));
+}
+
+/** Slice of local map for keys still dirty (for batch POST). */
+export function readDirtyEntries(): VocabProgressMap {
+  const all = readLocalProgress();
+  const dirty = readDirtyKeys();
+  const out: VocabProgressMap = {};
+  for (const k of dirty) {
+    if (all[k]) out[k] = all[k];
   }
   return out;
 }
