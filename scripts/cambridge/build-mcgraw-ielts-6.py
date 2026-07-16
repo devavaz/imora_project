@@ -329,7 +329,7 @@ def extract_passages(ocr: str) -> dict[int, str]:
     for i in range(1, len(parts) - 1, 2):
         n = int(parts[i])
         body = parts[i + 1]
-        body = re.split(r"(?i)WRITING\s+TASK|SPEAKING\b|READING\s+PASSAGE\s+[123]\b", body)[0]
+        body = re.split(r"(?im)^WRITING\s+TASK|^SPEAKING\b|^READING\s+PASSAGE\s+[123]\b", body)[0]
         by[n].append(body)
     return {n: max(lst, key=len) if lst else "" for n, lst in by.items()}
 
@@ -393,7 +393,7 @@ def extract_paragraphs(body: str) -> tuple[str, list[dict]]:
         if not s:
             continue
         if re.match(
-            r"^(Questions?|TRUE|FALSE|NOT GIVEN|YES|NO|In boxes|Write |Choose |Test \d|READING\s*$)",
+            r"^(Questions?\b|TRUE\b|FALSE\b|NOT\s+GIVEN\b|YES\b|NO\b|In\s+boxes\b|Write\b|Choose\b|Test\s+\d|READING\s*$)",
             s,
             re.I,
         ):

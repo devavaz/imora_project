@@ -5,77 +5,123 @@ import {
   AGGREGATES_COLLECTION,
   RECENT_DOC,
   SKILLS_DOC,
+  type SessionFingerprint,
 } from "@/lib/aggregates";
-import { generatePlan, type PlanConfig, type Skill } from "@/lib/planner/plan";
+import {
+  generatePlan,
+  pathHeadline,
+  skillGaps,
+  weeksUntilExam,
+  type PlanConfig,
+  type PlanContext,
+  type Skill,
+} from "@/lib/planner/plan";
+import { loadPlanContentCatalog } from "@/lib/planner/content";
+import { computePracticeAccuracy, computeSkillStats } from "@/lib/skill-stats";
 
 export const dynamic = "force-dynamic";
 
 const SKILLS: Skill[] = ["listening", "reading", "writing", "speaking"];
 
+function asSkill(s: unknown): s is Skill {
+  return typeof s === "string" && (SKILLS as string[]).includes(s);
+}
+
 /**
- * Lowest-accuracy skills for plan weighting.
- * Prefer materialised aggregates/skills (1 doc) over scanning 300 practice_sessions.
+ * Lowest-band skills + question types for plan weighting.
+ * Prefer materialised aggregates/skills; fall back to recent sessions.
  */
-async function weakSkillsFor(uid: string): Promise<Skill[]> {
+async function loadSignals(uid: string): Promise<{
+  weakSkills: Skill[];
+  skillBands: Partial<Record<Skill, number | null>>;
+  weakTypes: string[];
+  overallBand: number | null;
+}> {
+  const empty = {
+    weakSkills: [] as Skill[],
+    skillBands: {} as Partial<Record<Skill, number | null>>,
+    weakTypes: [] as string[],
+    overallBand: null as number | null,
+  };
+
   try {
-    const skillsSnap = await adminDb
-      .collection("profiles")
-      .doc(uid)
-      .collection(AGGREGATES_COLLECTION)
-      .doc(SKILLS_DOC)
-      .get();
+    const [skillsSnap, recentSnap] = await Promise.all([
+      adminDb.collection("profiles").doc(uid).collection(AGGREGATES_COLLECTION).doc(SKILLS_DOC).get(),
+      adminDb.collection("profiles").doc(uid).collection(AGGREGATES_COLLECTION).doc(RECENT_DOC).get(),
+    ]);
+
+    let skillBands: Partial<Record<Skill, number | null>> = {};
+    let overallBand: number | null = null;
+    let weakSkills: Skill[] = [];
+
     if (skillsSnap.exists) {
       const data = skillsSnap.data() as {
         weakestSkill?: string | null;
         skillBands?: Partial<Record<Skill, number | null>>;
+        overallBand?: number | null;
       };
-      const bands = data.skillBands ?? {};
-      const hasAnyBand = SKILLS.some((s) => typeof bands[s] === "number");
-      if (hasAnyBand || (data.weakestSkill && SKILLS.includes(data.weakestSkill as Skill))) {
+      skillBands = data.skillBands ?? {};
+      overallBand = typeof data.overallBand === "number" ? data.overallBand : null;
+      const hasAnyBand = SKILLS.some((s) => typeof skillBands[s] === "number");
+      if (hasAnyBand) {
         const ranked = SKILLS.map((s) => ({
           skill: s,
-          band: typeof bands[s] === "number" ? (bands[s] as number) : 99,
+          band: typeof skillBands[s] === "number" ? (skillBands[s] as number) : 99,
         })).sort((a, b) => a.band - b.band);
-        return ranked.slice(0, 2).map((r) => r.skill);
+        weakSkills = ranked.slice(0, 2).map((r) => r.skill);
+      } else if (data.weakestSkill && asSkill(data.weakestSkill)) {
+        weakSkills = [data.weakestSkill];
       }
     }
 
-    // Fallback: recent fingerprints only (not full history).
-    const recentSnap = await adminDb
-      .collection("profiles")
-      .doc(uid)
-      .collection(AGGREGATES_COLLECTION)
-      .doc(RECENT_DOC)
-      .get();
     const sessions = (
       recentSnap.exists
-        ? ((recentSnap.data()?.sessions as Array<Record<string, unknown>>) ?? [])
+        ? ((recentSnap.data()?.sessions as SessionFingerprint[]) ?? [])
         : []
     );
-    const agg: Record<string, { correct: number; total: number }> = {};
-    for (const x of sessions) {
-      const m = (x.module ?? x.mode) as string | undefined;
-      if (!m || !SKILLS.includes(m as Skill)) continue;
-      const total = typeof x.total_questions === "number" ? x.total_questions : 0;
-      const correct = typeof x.correct_count === "number" ? x.correct_count : 0;
-      if (total <= 0) continue;
-      agg[m] = agg[m] ?? { correct: 0, total: 0 };
-      agg[m].correct += correct;
-      agg[m].total += total;
+
+    if (weakSkills.length === 0 && sessions.length > 0) {
+      const stats = computeSkillStats(sessions);
+      skillBands = stats.skillBands;
+      overallBand = stats.overallBand;
+      if (stats.weakestSkill) weakSkills = [stats.weakestSkill as Skill];
     }
-    const scored = Object.entries(agg).map(([s, v]) => ({
-      skill: s as Skill,
-      acc: v.correct / v.total,
-    }));
-    if (scored.length === 0) return [];
-    scored.sort((a, b) => a.acc - b.acc);
-    return scored.slice(0, 2).map((s) => s.skill);
+
+    const { weakestType, questionTypes } = computePracticeAccuracy(sessions);
+    const weakTypes: string[] = [];
+    if (weakestType) weakTypes.push(weakestType);
+    const ranked = [...questionTypes]
+      .filter((q) => q.attempts >= 3 && q.type !== weakestType)
+      .sort((a, b) => a.accuracy - b.accuracy);
+    if (ranked[0]) weakTypes.push(ranked[0].type);
+
+    if (weakSkills.length === 0 && sessions.length > 0) {
+      const agg: Record<string, { correct: number; total: number }> = {};
+      for (const x of sessions) {
+        const m = (x.module ?? x.mode) as string | undefined;
+        if (!m || !asSkill(m)) continue;
+        const total = typeof x.total_questions === "number" ? x.total_questions : 0;
+        const correct = typeof x.correct_count === "number" ? x.correct_count : 0;
+        if (total <= 0) continue;
+        agg[m] = agg[m] ?? { correct: 0, total: 0 };
+        agg[m].correct += correct;
+        agg[m].total += total;
+      }
+      const scored = Object.entries(agg).map(([s, v]) => ({
+        skill: s as Skill,
+        acc: v.correct / v.total,
+      }));
+      scored.sort((a, b) => a.acc - b.acc);
+      weakSkills = scored.slice(0, 2).map((s) => s.skill);
+    }
+
+    return { weakSkills, skillBands, weakTypes, overallBand };
   } catch {
-    return [];
+    return empty;
   }
 }
 
-// POST /api/planner/generate — build a personalised 2-week plan, save it, return it.
+// POST /api/planner/generate — exam-horizon band-gap plan.
 export async function POST(req: Request) {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -90,29 +136,100 @@ export async function POST(req: Request) {
     const profile = profileSnap.exists ? (profileSnap.data() as Record<string, unknown>) : {};
     const targetBand = typeof profile.targetBand === "number" ? profile.targetBand : null;
     const examDate = typeof profile.satTestDate === "string" ? profile.satTestDate : null;
+    const currentBand = typeof profile.currentBand === "number" ? profile.currentBand : null;
+    const dailyMinutes = typeof profile.dailyMinGoal === "number" ? profile.dailyMinGoal : 30;
+    const focusSkills = Array.isArray(profile.focusSkills)
+      ? (profile.focusSkills as unknown[]).filter(asSkill)
+      : [];
 
-    const weak = await weakSkillsFor(user.uid);
+    const [signals, catalog] = await Promise.all([
+      loadSignals(user.uid),
+      loadPlanContentCatalog(),
+    ]);
+    const startDate = body.startDate ?? new Date().toISOString().slice(0, 10);
+    const weeks = weeksUntilExam(startDate, examDate);
 
     const config: PlanConfig = {
       targetBand,
       examDate,
       includeWeekends: body.includeWeekends ?? false,
       intensity: body.intensity ?? "standard",
-      startDate: body.startDate ?? new Date().toISOString().slice(0, 10),
-      weeks: 2,
+      startDate,
+      weeks,
+      dailyMinutes,
+      version: 2,
     };
 
-    const tasks = generatePlan(config, weak);
+    const ctx: PlanContext = {
+      skillBands: signals.skillBands,
+      focusSkills,
+      weakTypes: signals.weakTypes,
+      currentBand,
+      dailyMinutes,
+      catalog,
+    };
+
+    const tasks = generatePlan(config, signals.weakSkills, ctx);
+
+    const gaps = skillGaps(targetBand, signals.skillBands, currentBand, focusSkills);
+    const topSkill = ([...SKILLS] as Skill[]).sort((a, b) => gaps[b] - gaps[a])[0] ?? null;
+    const daysToExam =
+      examDate != null
+        ? Math.max(
+            0,
+            Math.floor(
+              (new Date(examDate).setHours(0, 0, 0, 0) - new Date(startDate).setHours(0, 0, 0, 0)) /
+                86_400_000,
+            ),
+          )
+        : null;
+
+    let overall = signals.overallBand;
+    if (overall == null && currentBand != null) overall = currentBand;
+    if (overall == null) {
+      const vals = SKILLS.map((s) => signals.skillBands[s]).filter(
+        (n): n is number => typeof n === "number",
+      );
+      if (vals.length > 0) {
+        overall = Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10;
+      }
+    }
+
+    const headline = pathHeadline(overall, targetBand, topSkill, daysToExam);
+    const path = {
+      overallCurrent: overall,
+      target: targetBand,
+      gaps,
+      focusSkills,
+      weakTypes: signals.weakTypes,
+      headline,
+      topSkill,
+    };
+
+    const contentMeta = {
+      books: catalog.tests.length,
+      readingDrills: catalog.readingDrills.length,
+      listeningDrills: catalog.listeningDrills.length,
+    };
 
     await adminDb.collection("study_plans").doc(user.uid).set(
-      { config, tasks, weakSkills: weak, generated_at: new Date().toISOString() },
+      {
+        config,
+        tasks,
+        weakSkills: signals.weakSkills,
+        path,
+        contentMeta,
+        generated_at: new Date().toISOString(),
+      },
       { merge: true },
     );
 
     return NextResponse.json({
       config,
       tasks,
-      weakSkills: weak,
+      weakSkills: signals.weakSkills,
+      path,
+      contentMeta,
       profile: { targetBand, examDate },
     });
   } catch (error) {

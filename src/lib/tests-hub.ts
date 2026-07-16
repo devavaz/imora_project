@@ -35,7 +35,7 @@ export function buildTestsHubPath(state: {
   };
 }): string {
   const defaults = {
-    category: "Cambridge",
+    category: "cambridge",
     skill: "Reading",
     part: "Full Test",
     ...state.defaults,

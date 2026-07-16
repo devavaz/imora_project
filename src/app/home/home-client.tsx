@@ -36,6 +36,7 @@ import { levelFromXp } from "@/lib/levels";
 import { useXpPill } from "@/context/XpPillContext";
 import { useAuth } from "@/context/AuthContext";
 import { fetchWithSessionRetry } from "@/lib/session-client";
+import { localDateString } from "@/lib/local-day";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 // Vocabulary library summary (real deck word counts; SRS progress not tracked
 // yet) — from deck-stats, not ./data, to keep word lists out of this bundle.
@@ -235,6 +236,9 @@ type HomeQueryData = {
   weeklyXp?: number;
   dailyMinutes?: number;
   dailyStudy?: { date: string; label: string; minutes: number }[];
+  /** Server's tz-aware calendar day + zone — authoritative for streak/claim state. */
+  localDate?: string;
+  timezone?: string;
   /** Embedded so Today's Route doesn't wait on a second /api/planner fetch. */
   planner?: { tasks?: TaskMap; config?: unknown };
 };
@@ -347,6 +351,10 @@ export default function HomeClient({
   }, [homeData?.planner?.tasks, plannerData?.tasks]);
 
   const profile = homeData?.profile ?? null;
+  // Server's tz-aware calendar day (Asia/Tashkent by default) — must match how
+  // the API stores claimedRewards / lastLoginDate, or claim state desyncs near
+  // local midnight. Never derive "today" from UTC here.
+  const todayStr = homeData?.localDate ?? localDateString(homeData?.timezone);
   const skillBands = useMemo<Record<SkillKey, number | null>>(() => {
     return (
       homeData?.skillBands ?? {
@@ -534,12 +542,16 @@ export default function HomeClient({
       const data = await res.json();
       if (res.ok) {
         const xpGranted: number = data.xp_claimed ?? 0;
-        const todayStr = new Date().toISOString().split("T")[0];
         queryClient.setQueryData<HomeQueryData>(["home", user?.uid ?? null], (old) => !old ? old : {
           ...old,
           profile: {
             ...old.profile,
             xp: (old.profile?.xp || 0) + xpGranted,
+            // Claiming now also advances the streak server-side — reflect it.
+            streak: typeof data.streak === "number" ? data.streak : old.profile?.streak,
+            streakFreezes: data.freeze_granted
+              ? (old.profile?.streakFreezes || 0) + 1
+              : old.profile?.streakFreezes,
             claimedRewards: [...(old.profile?.claimedRewards || []), todayStr],
           },
         });
@@ -549,7 +561,6 @@ export default function HomeClient({
           showXp(xpGranted, "Daily reward!");
         }
       } else if (data.error === "Already claimed today") {
-        const todayStr = new Date().toISOString().split("T")[0];
         queryClient.setQueryData<HomeQueryData>(["home", user?.uid ?? null], (old) => {
           if (!old) return old;
           const rewards = old.profile?.claimedRewards || [];
@@ -567,7 +578,6 @@ export default function HomeClient({
     }
   };
 
-  const todayStr = new Date().toISOString().split("T")[0];
   const claimedRewards = profile?.claimedRewards || [];
   const hasClaimedToday = claimedRewards.includes(todayStr);
   const currentStreak = profile?.streak || 1;

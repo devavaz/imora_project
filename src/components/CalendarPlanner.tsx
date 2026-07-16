@@ -5,9 +5,9 @@ import { DateTime } from "luxon";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
 import {
-  CaretLeft, CaretRight, Clock, SquaresFour, Circle,
+  CaretLeft, CaretRight, Clock, SquaresFour, Circle, CheckCircle,
   Plus, X, PencilSimple, Trash, Check, Sparkle, Target, CalendarBlank,
-  Lightning, ArrowRight, Confetti,
+  Lightning, ArrowRight, Confetti, Path as PathIcon,
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import { toast } from "@/lib/toast";
@@ -127,10 +127,19 @@ function TaskModal({ initial, onSave, onDelete, onClose }: {
 }
 
 // ── Data hooks ────────────────────────────────────────────────────────────────
+interface PlanPath {
+  headline?: string;
+  topSkill?: Skill | null;
+  overallCurrent?: number | null;
+  target?: number | null;
+  gaps?: Partial<Record<Skill, number>>;
+}
+
 interface PlannerData {
   config: PlanConfig | null;
   tasks: TaskMap;
   weakSkills: Skill[];
+  path?: PlanPath | null;
   profile: { targetBand: number | null; examDate: string | null };
 }
 
@@ -139,6 +148,7 @@ function emptyPlanner(): PlannerData {
     config: null,
     tasks: {},
     weakSkills: [],
+    path: null,
     profile: { targetBand: null, examDate: null },
   };
 }
@@ -151,6 +161,7 @@ function normalizePlanner(raw: Partial<PlannerData> | null | undefined): Planner
     config: (raw.config as PlanConfig | null) ?? null,
     tasks: (raw.tasks as TaskMap) ?? {},
     weakSkills: Array.isArray(raw.weakSkills) ? (raw.weakSkills as Skill[]) : [],
+    path: raw.path && typeof raw.path === "object" ? (raw.path as PlanPath) : null,
     profile: {
       targetBand:
         typeof raw.profile?.targetBand === "number" ? raw.profile.targetBand : null,
@@ -244,7 +255,13 @@ export default function CalendarPlanner() {
       setWeekStart(DateTime.now().startOf("week"));
       setActiveTab("week");
       const n = Object.values(next.tasks).reduce((a, t) => a + t.length, 0);
-      toast.success(`Your plan is ready — ${n} tasks lined up. Let's go! 🚀`);
+      const w = next.config?.weeks;
+      const head = next.path?.headline;
+      toast.success(
+        head
+          ? `${head} · ${n} tasks ready`
+          : `Your ${w != null ? `${w}-week ` : ""}path is ready — ${n} tasks. Let's go! 🚀`,
+      );
     },
     onError: () => toast.error("Couldn't build your plan. Try again."),
   });
@@ -270,6 +287,9 @@ export default function CalendarPlanner() {
   const deleteTask = (dateKey: string, id: string) => {
     commit({ ...tasks, [dateKey]: (tasks[dateKey] ?? []).filter(t => t.id !== id) });
     setModal(null);
+  };
+  const toggleDone = (dateKey: string, id: string) => {
+    commit({ ...tasks, [dateKey]: (tasks[dateKey] ?? []).map(t => t.id === id ? { ...t, done: !t.done } : t) });
   };
 
   // ── Derived ────────────────────────────────────────────────────────────────
@@ -301,12 +321,14 @@ export default function CalendarPlanner() {
       <div className="w-full flex flex-col gap-5 select-none">
         {/* ── HEADER ── */}
         <div>
-          <div className="mb-1 flex items-center gap-2 text-violet-500">
-            <CalendarBlank size={15} weight="duotone" />
+          <div className="mb-1 flex items-center gap-2 text-primary">
+            <PathIcon size={15} weight="duotone" />
             <span className="text-[10px] font-semibold uppercase tracking-widest">Study Planner</span>
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your IELTS plan</h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">A personalised 2-week roadmap — built around your target band and weak skills.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your path to target</h1>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            A band-gap roadmap — Diagnose → Build → Peak → Taper until exam day.
+          </p>
         </div>
 
         {/* ── TAB BAR + WEEK NAV ── */}
@@ -341,6 +363,8 @@ export default function CalendarPlanner() {
                 {days.map((day) => {
                   const dateKey = day.toISODate() as string;
                   const dayTasks = tasks[dateKey] ?? [];
+                  const doneCount = dayTasks.filter((t) => t.done).length;
+                  const allDone = dayTasks.length > 0 && doneCount === dayTasks.length;
                   const isToday = dateKey === todayISO;
                   const isWeekend = day.weekday >= 6;
                   return (
@@ -348,6 +372,11 @@ export default function CalendarPlanner() {
                       <div className={`flex flex-col items-center gap-0.5 pb-2 border-b max-md:flex-row max-md:gap-2 ${isToday ? "border-primary/40" : "border-border/60"}`}>
                         <span className={`text-[10px] font-bold uppercase tracking-wider ${isToday ? "text-primary" : "text-muted"}`}>{day.toFormat("ccc")}</span>
                         <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-black ${isToday ? "bg-primary text-white shadow-[0_0_12px_rgba(46,204,113,0.35)]" : isWeekend ? "text-muted/60" : "text-foreground"}`}>{day.toFormat("d")}</span>
+                        {dayTasks.length > 0 && (
+                          <span className={`inline-flex items-center gap-0.5 text-[9px] font-bold tabular-nums max-md:ml-auto ${allDone ? "text-primary" : "text-muted/70"}`}>
+                            {allDone ? <><CheckCircle size={10} weight="fill" /> Done</> : `${doneCount}/${dayTasks.length}`}
+                          </span>
+                        )}
                       </div>
                       <Droppable droppableId={dateKey}>
                         {(provided, snapshot) => (
@@ -362,14 +391,32 @@ export default function CalendarPlanner() {
                                 <Draggable key={task.id} draggableId={task.id} index={index}>
                                   {(provided, snapshot) => (
                                     <div ref={provided.innerRef} {...provided.draggableProps} {...provided.dragHandleProps} style={provided.draggableProps.style}
-                                      className={`group relative rounded-xl border p-2.5 flex flex-col gap-2 transition-all duration-150 ${s.card} ${snapshot.isDragging ? "shadow-xl rotate-1 opacity-95 scale-[1.03] z-50 cursor-grabbing ring-2 ring-primary/20" : "shadow-sm hover:shadow-md cursor-grab"}`}>
+                                      className={`group relative rounded-xl border p-2.5 flex flex-col gap-2 transition-all duration-150 ${s.card} ${task.isMock ? "ring-2 ring-amber-400/70 ring-offset-1" : ""} ${task.done ? "opacity-60 saturate-50" : ""} ${snapshot.isDragging ? "shadow-xl rotate-1 opacity-95 scale-[1.03] z-50 cursor-grabbing ring-2 ring-primary/20" : "shadow-sm hover:shadow-md cursor-grab"}`}>
                                       <button onClick={(e) => { e.stopPropagation(); setModal({ mode: "edit", dateKey, task }); }}
                                         className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-md bg-white/70 opacity-0 group-hover:opacity-100 transition-opacity text-muted hover:text-foreground shadow-sm" title="Edit task"><PencilSimple size={11} weight="bold" /></button>
                                       <div className="flex items-start gap-1.5 pr-5">
-                                        <Circle size={7} weight="fill" className={`${s.time} shrink-0 mt-1.5`} />
-                                        <p className={`text-[11px] font-bold leading-tight ${s.title}`}>{task.title}</p>
+                                        <button onClick={(e) => { e.stopPropagation(); toggleDone(dateKey, task.id); }}
+                                          className="shrink-0 -mt-0.5 -ml-0.5 flex h-4 w-4 items-center justify-center transition-transform hover:scale-110 active:scale-95"
+                                          title={task.done ? "Mark as not done" : "Mark as done"}>
+                                          {task.done
+                                            ? <CheckCircle size={16} weight="fill" className="text-primary" />
+                                            : <Circle size={14} weight="bold" className={`${s.time} opacity-40 hover:opacity-90`} />}
+                                        </button>
+                                        <div className="min-w-0">
+                                          <p className={`text-[11px] font-bold leading-tight ${s.title} ${task.done ? "line-through decoration-1" : ""}`}>{task.title}</p>
+                                          {task.reason && (
+                                            <p className="mt-0.5 text-[9px] leading-snug text-muted-foreground/90 line-clamp-2">{task.reason}</p>
+                                          )}
+                                        </div>
                                       </div>
-                                      <span className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${s.badge}`}>{unitWord(task)}</span>
+                                      <div className="flex flex-wrap items-center gap-1">
+                                        {task.isMock && (
+                                          <span className="inline-flex w-fit items-center gap-0.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-white shadow-sm">
+                                            <Target size={9} weight="fill" /> Full Mock
+                                          </span>
+                                        )}
+                                        <span className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${s.badge}`}>{unitWord(task)}</span>
+                                      </div>
                                       <div className="flex items-center justify-between mt-0.5">
                                         <div className={`flex items-center gap-1 text-[10px] font-semibold ${s.time}`}><Clock size={10} weight="duotone" />{task.timeEstimate}</div>
                                         <Link href={task.href ?? "/tests"} onClick={e => e.stopPropagation()} className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold bg-white/80 transition-all hover:scale-105 active:scale-95 ${s.btn}`}>Start</Link>
@@ -408,6 +455,9 @@ export default function CalendarPlanner() {
             weakSkills={planner.weakSkills ?? []}
             targetBand={targetBand}
             daysToExam={daysToExam}
+            weeks={config?.weeks ?? null}
+            headline={planner.path?.headline ?? null}
+            overallCurrent={planner.path?.overallCurrent ?? null}
             includeWeekends={includeWeekends}
             setIncludeWeekends={setIncludeWeekends}
             intensity={intensity}
@@ -428,21 +478,42 @@ export default function CalendarPlanner() {
 // ── Empty state for Week View when no plan exists ────────────────────────────
 function EmptyState({ onGo }: { onGo: () => void }) {
   return (
-    <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Sparkle size={22} weight="fill" /></div>
-      <p className="mt-3 text-sm font-bold text-foreground">No plan yet</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">Build a personalised 2-week study plan in a couple of taps.</p>
-      <button onClick={onGo} className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white transition-all hover:bg-primary-hover hover:scale-[1.02] active:scale-95">
+    <div className="rounded-2xl bg-white px-6 py-14 text-center ring-1 ring-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_10px_28px_-14px_rgba(0,0,0,0.12)]">
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        <PathIcon size={22} weight="duotone" />
+      </div>
+      <p className="mt-4 text-sm font-bold text-foreground">No plan yet</p>
+      <p className="mx-auto mt-1 max-w-xs text-xs text-muted-foreground">
+        Generate a path weighted to your target band and weak skills.
+      </p>
+      <button
+        onClick={onGo}
+        className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white transition-all hover:bg-primary-hover active:scale-[0.98]"
+      >
         Build my plan <ArrowRight size={14} weight="bold" />
       </button>
     </div>
   );
 }
 
-// ── Roadmap & Setup tab ──────────────────────────────────────────────────────
+// ── Roadmap & Setup — simple premium layout ──────────────────────────────────
 function RoadmapSetup({
-  hasPlan, totalTasks, skillLoad, weakSkills, targetBand, daysToExam,
-  includeWeekends, setIncludeWeekends, intensity, setIntensity, generating, onGenerate, tasks,
+  hasPlan,
+  totalTasks,
+  skillLoad,
+  weakSkills,
+  targetBand,
+  daysToExam,
+  weeks,
+  headline,
+  overallCurrent,
+  includeWeekends,
+  setIncludeWeekends,
+  intensity,
+  setIntensity,
+  generating,
+  onGenerate,
+  tasks,
 }: {
   hasPlan: boolean;
   totalTasks: number;
@@ -450,6 +521,9 @@ function RoadmapSetup({
   weakSkills: Skill[];
   targetBand: number | null;
   daysToExam: number | null;
+  weeks: number | null;
+  headline: string | null;
+  overallCurrent: number | null;
   includeWeekends: boolean;
   setIncludeWeekends: (v: boolean) => void;
   intensity: PlanConfig["intensity"];
@@ -459,107 +533,221 @@ function RoadmapSetup({
   tasks: TaskMap;
 }) {
   const maxLoad = Math.max(1, ...skillLoad.map((s) => s.n));
-  const agendaDays = Object.keys(tasks).filter((k) => (tasks[k] ?? []).length > 0).sort();
+  const doneTotal = Object.values(tasks).flat().filter((t) => t.done).length;
+  const donePct = totalTasks > 0 ? Math.round((doneTotal / totalTasks) * 100) : 0;
+  const agendaDays = Object.keys(tasks)
+    .filter((k) => (tasks[k] ?? []).length > 0)
+    .sort();
+  const weeksLabel = weeks != null ? `${weeks}-week` : "personalised";
+  const from = overallCurrent;
+  const to = targetBand;
 
   return (
-    <div className="flex flex-col gap-6 animate-[fadeIn_0.3s_ease-out]">
-      {/* Setup / hero */}
-      <div className="rounded-2xl border border-primary/20 bg-emerald-50/30 p-6 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-xl space-y-1">
-            <h2 className="flex items-center gap-2 text-sm font-black text-foreground"><Sparkle size={18} weight="fill" className="text-primary" />Personalised 2-week roadmap</h2>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              We&apos;ll pack your calendar with drills, Cambridge tests and a final mock —
-              weighted toward your weaker skills. {hasPlan ? "Tweak the settings and regenerate any time." : "Set it up below."}
+    <div className="flex flex-col gap-4 animate-[fadeIn_0.25s_ease-out]">
+      {/* Hero + controls */}
+      <section className="rounded-2xl bg-white p-5 ring-1 ring-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_12px_32px_-16px_rgba(0,0,0,0.14)] sm:p-6">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary">Study path</p>
+            <h2 className="mt-1 text-xl font-semibold tracking-tight text-foreground">
+              {to != null ? (
+                <>
+                  Band{" "}
+                  <span className="tabular-nums text-muted-foreground">
+                    {from != null ? from.toFixed(1) : "—"}
+                  </span>
+                  <span className="mx-1.5 text-primary/50">→</span>
+                  <span className="tabular-nums text-primary">{to.toFixed(1)}</span>
+                </>
+              ) : (
+                "Your personalised plan"
+              )}
+            </h2>
+            <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-muted-foreground">
+              {headline ??
+                "Drills and Cambridge practice weighted to close your biggest skill gaps."}
             </p>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              {hasPlan && totalTasks > 0 && (
+                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ${donePct === 100 ? "bg-primary/10 text-primary ring-primary/30" : "bg-surface text-foreground ring-border"}`}>
+                  <CheckCircle size={12} weight="fill" className="text-primary" />
+                  {doneTotal}/{totalTasks} done · {donePct}%
+                </span>
+              )}
+              {daysToExam != null && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-[11px] font-semibold text-foreground ring-1 ring-border">
+                  <CalendarBlank size={12} weight="duotone" className="text-coral" />
+                  {daysToExam === 0 ? "Exam today" : `${daysToExam} days left`}
+                </span>
+              )}
+              {weeks != null && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-[11px] font-semibold text-foreground ring-1 ring-border">
+                  {weeks} week{weeks === 1 ? "" : "s"}
+                </span>
+              )}
+              {weakSkills.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200/70">
+                  Boosting {weakSkills.map((s) => TYPE_LABELS[s]).join(" · ")}
+                </span>
+              )}
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-3 py-1.5 text-[11px] font-bold text-foreground"><Target size={13} weight="duotone" className="text-primary" />Target {targetBand != null ? `Band ${targetBand.toFixed(1)}` : "— set on profile"}</span>
-            {daysToExam != null && <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-3 py-1.5 text-[11px] font-bold text-foreground"><CalendarBlank size={13} weight="duotone" className="text-coral" />{daysToExam} days to exam</span>}
-          </div>
+
+          <button
+            onClick={onGenerate}
+            disabled={generating}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-xs font-bold text-white shadow-[0_4px_16px_rgba(46,204,113,0.28)] transition-all hover:bg-primary-hover active:scale-[0.98] disabled:opacity-60 lg:self-center"
+          >
+            {generating ? (
+              "Building…"
+            ) : hasPlan ? (
+              <>
+                <Confetti size={15} weight="fill" />
+                Regenerate
+              </>
+            ) : (
+              <>
+                <Sparkle size={15} weight="fill" />
+                Generate plan
+              </>
+            )}
+          </button>
         </div>
 
-        {/* Controls */}
-        <div className="mt-5 grid gap-4 lg:grid-cols-3">
-          {/* Intensity */}
-          <div className="rounded-xl border border-border bg-white p-3">
-            <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted"><Lightning size={12} weight="duotone" className="text-amber-500" />Daily intensity</p>
-            <div className="flex gap-1.5">
-              {(["light","standard","intense"] as const).map((v) => (
-                <button key={v} onClick={() => setIntensity(v)}
-                  className={`flex-1 rounded-lg border px-2 py-2 text-center transition-all ${intensity === v ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-surface text-muted hover:text-foreground"}`}>
+        {/* Settings row */}
+        <div className="mt-5 grid gap-3 border-t border-border/60 pt-5 sm:grid-cols-2">
+          <div>
+            <p className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">
+              <Lightning size={12} weight="duotone" className="text-amber-500" />
+              Intensity
+            </p>
+            <div className="flex gap-1 rounded-xl bg-surface p-1 ring-1 ring-border/80">
+              {(["light", "standard", "intense"] as const).map((v) => (
+                <button
+                  key={v}
+                  onClick={() => setIntensity(v)}
+                  className={`flex-1 rounded-lg px-2 py-2 text-center transition-all ${
+                    intensity === v
+                      ? "bg-white text-primary shadow-sm ring-1 ring-black/[0.04]"
+                      : "text-muted hover:text-foreground"
+                  }`}
+                >
                   <span className="block text-[11px] font-bold">{INTENSITY_LABELS[v].label}</span>
                   <span className="block text-[9px] opacity-70">{INTENSITY_LABELS[v].sub}</span>
                 </button>
               ))}
             </div>
           </div>
-          {/* Weekend question */}
-          <div className="rounded-xl border border-border bg-white p-3">
-            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted">Study on weekends too?</p>
-            <div className="flex gap-1.5">
-              <button onClick={() => setIncludeWeekends(false)} className={`flex-1 rounded-lg border px-2 py-2 text-[11px] font-bold transition-all ${!includeWeekends ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-surface text-muted hover:text-foreground"}`}>Weekdays only</button>
-              <button onClick={() => setIncludeWeekends(true)} className={`flex-1 rounded-lg border px-2 py-2 text-[11px] font-bold transition-all ${includeWeekends ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-surface text-muted hover:text-foreground"}`}>Include weekends</button>
+
+          <div>
+            <p className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">
+              <CalendarBlank size={12} weight="duotone" className="text-coral" />
+              Schedule
+            </p>
+            <div className="flex gap-1 rounded-xl bg-surface p-1 ring-1 ring-border/80">
+              <button
+                onClick={() => setIncludeWeekends(false)}
+                className={`flex-1 rounded-lg px-2 py-2 text-center transition-all ${
+                  !includeWeekends
+                    ? "bg-white text-primary shadow-sm ring-1 ring-black/[0.04]"
+                    : "text-muted hover:text-foreground"
+                }`}
+              >
+                <span className="block text-[11px] font-bold">Weekdays</span>
+                <span className="block text-[9px] opacity-70">Mon–Fri</span>
+              </button>
+              <button
+                onClick={() => setIncludeWeekends(true)}
+                className={`flex-1 rounded-lg px-2 py-2 text-center transition-all ${
+                  includeWeekends
+                    ? "bg-white text-primary shadow-sm ring-1 ring-black/[0.04]"
+                    : "text-muted hover:text-foreground"
+                }`}
+              >
+                <span className="block text-[11px] font-bold">+ Weekends</span>
+                <span className="block text-[9px] opacity-70">All 7 days</span>
+              </button>
             </div>
-            <p className="mt-2 text-[10px] text-muted-foreground">{includeWeekends ? "All 14 days will be scheduled." : "Saturdays & Sundays kept free."}</p>
-          </div>
-          {/* Generate */}
-          <div className="flex flex-col justify-center rounded-xl border border-primary/20 bg-primary/5 p-3">
-            <button onClick={onGenerate} disabled={generating}
-              className="flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-xs font-bold text-white shadow-sm transition-all hover:bg-primary-hover hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60">
-              {generating ? "Building…" : <>{hasPlan ? <><Confetti size={15} weight="fill" />Regenerate plan</> : <><Sparkle size={15} weight="fill" />Generate my plan</>}</>}
-            </button>
-            <p className="mt-2 text-center text-[10px] text-muted-foreground">{hasPlan ? "Overwrites the current 2 weeks." : "Fills the next 2 weeks."}</p>
+            <p className="mt-2 text-[10px] text-muted-foreground">
+              {hasPlan
+                ? `Current path: ${weeksLabel} · ${totalTasks} tasks · ${agendaDays.length} days`
+                : daysToExam != null
+                  ? `Will plan through your exam (${weeksLabel}).`
+                  : "Set an exam date on your profile for a custom horizon."}
+            </p>
           </div>
         </div>
-      </div>
+      </section>
 
       {hasPlan && (
         <>
-          {/* Summary */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-border bg-card p-3 text-center"><p className="text-xl font-bold tabular-nums text-foreground">{totalTasks}</p><p className="text-[10px] text-muted-foreground">tasks scheduled</p></div>
-            <div className="rounded-xl border border-border bg-card p-3 text-center"><p className="text-xl font-bold tabular-nums text-foreground">{agendaDays.length}</p><p className="text-[10px] text-muted-foreground">study days</p></div>
-            <div className="rounded-xl border border-border bg-card p-3 text-center"><p className="text-xl font-bold tabular-nums text-foreground">{targetBand != null ? targetBand.toFixed(1) : "—"}</p><p className="text-[10px] text-muted-foreground">target band</p></div>
-            <div className="rounded-xl border border-border bg-card p-3 text-center"><p className="text-xl font-bold tabular-nums text-foreground">{daysToExam ?? "—"}</p><p className="text-[10px] text-muted-foreground">days to exam</p></div>
-          </div>
-
-          {/* Skill load + weak-skill callout */}
-          <div className="rounded-2xl border border-border bg-card p-5">
+          {/* Skill mix — compact */}
+          <section className="rounded-2xl bg-white p-5 ring-1 ring-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_8px_24px_-14px_rgba(0,0,0,0.1)]">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-foreground">Focus this fortnight</h3>
-              {weakSkills.length > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">Boosting: {weakSkills.map((s) => TYPE_LABELS[s]).join(" · ")}</span>}
+              <h3 className="text-sm font-bold text-foreground">Skill focus</h3>
+              <span className="text-[10px] font-medium text-muted-foreground">tasks scheduled</span>
             </div>
-            <div className="space-y-2.5">
+            <div className="grid gap-3 sm:grid-cols-2">
               {skillLoad.map(({ skill, n }) => (
                 <div key={skill} className="flex items-center gap-3">
-                  <span className="w-16 text-[11px] font-bold capitalize text-foreground">{skill}</span>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary"><div className={`h-full rounded-full ${TASK_STYLES[skill].bar}`} style={{ width: `${(n / maxLoad) * 100}%` }} /></div>
-                  <span className="w-8 text-right font-mono text-[11px] text-muted-foreground">{n}</span>
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${TASK_STYLES[skill].dot}`} />
+                  <span className="w-16 text-[12px] font-semibold capitalize text-foreground">{skill}</span>
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-border/70">
+                    <div
+                      className={`h-full rounded-full ${TASK_STYLES[skill].bar} transition-all duration-500`}
+                      style={{ width: `${(n / maxLoad) * 100}%` }}
+                    />
+                  </div>
+                  <span className="w-6 text-right font-mono text-[11px] tabular-nums text-muted-foreground">{n}</span>
                 </div>
               ))}
             </div>
-          </div>
+          </section>
 
-          {/* Agenda */}
-          <div className="overflow-hidden rounded-2xl border border-border bg-card">
-            <div className="border-b border-border/50 px-5 py-3"><span className="text-sm font-bold text-foreground">2-week agenda</span></div>
-            <div className="divide-y divide-border/50">
+          {/* Agenda — clean list */}
+          <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_8px_24px_-14px_rgba(0,0,0,0.1)]">
+            <div className="flex items-center justify-between border-b border-border/50 px-5 py-3.5">
+              <div>
+                <h3 className="text-sm font-bold text-foreground">Agenda</h3>
+                <p className="text-[10px] text-muted-foreground">{agendaDays.length} study days</p>
+              </div>
+              <span className="text-[10px] font-medium text-muted-foreground">
+                Reschedule in Week View
+              </span>
+            </div>
+            <div className="max-h-[min(480px,55vh)] divide-y divide-border/40 overflow-y-auto">
               {agendaDays.map((k) => {
                 const d = DateTime.fromISO(k);
+                const dayTasks = tasks[k] ?? [];
                 return (
                   <div key={k} className="flex items-start gap-3 px-5 py-3">
-                    <div className="w-12 shrink-0 text-center">
-                      <p className="text-[10px] font-bold uppercase text-muted">{d.toFormat("ccc")}</p>
-                      <p className="text-sm font-black text-foreground">{d.toFormat("d")}</p>
+                    <div className="w-10 shrink-0 pt-0.5 text-center">
+                      <p className="text-[9px] font-bold uppercase tracking-wide text-muted">{d.toFormat("ccc")}</p>
+                      <p className="text-sm font-bold tabular-nums text-foreground">{d.toFormat("d")}</p>
                     </div>
                     <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-                      {(tasks[k] ?? []).map((t) => {
+                      {dayTasks.map((t) => {
                         const s = TASK_STYLES[t.type] ?? TASK_STYLES.reading;
                         return (
-                        <Link key={t.id} href={t.href || "/tests"} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-transform hover:scale-105 ${s.card} ${s.title}`}>
-                          <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />{t.title}
-                        </Link>
+                          <Link
+                            key={t.id}
+                            href={t.href || "/tests"}
+                            title={t.reason ?? t.title}
+                            className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-transform hover:scale-[1.02] ${s.card} ${s.title} ${t.done ? "opacity-55 saturate-50" : ""}`}
+                          >
+                            {t.done ? (
+                              <CheckCircle size={11} weight="fill" className="shrink-0 text-primary" />
+                            ) : t.isMock ? (
+                              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-1.5 py-px text-[8px] font-black uppercase leading-none tracking-wide text-white">
+                                <Target size={8} weight="fill" /> Mock
+                              </span>
+                            ) : (
+                              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${s.dot}`} />
+                            )}
+                            <span className={`truncate ${t.done ? "line-through decoration-1" : ""}`}>{t.title}</span>
+                            <span className={`shrink-0 opacity-60 ${s.time}`}>{t.timeEstimate}</span>
+                          </Link>
                         );
                       })}
                     </div>
@@ -567,7 +755,7 @@ function RoadmapSetup({
                 );
               })}
             </div>
-          </div>
+          </section>
         </>
       )}
     </div>

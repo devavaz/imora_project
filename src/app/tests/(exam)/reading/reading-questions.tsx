@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useState } from "react";
-import Image from "next/image";
 import { AlertCircle, Bookmark, CheckCircle2, Minus, Plus } from "lucide-react";
 import type { QuestionGroup, QuestionItem } from "@/data/cambridge/types";
 
@@ -454,9 +453,23 @@ function renderContextWithBlanks(
   let pushedCount = 0;
 
   const push = (node: React.ReactNode) => {
-    nodes.push(
-      <React.Fragment key={`ctx-${pushedCount++}`}>{node}</React.Fragment>,
-    );
+    if (typeof node === "string") {
+      const parts = node.split(/<br\s*\/?>/i);
+      parts.forEach((part, i) => {
+        if (i > 0) {
+          nodes.push(<br key={`br-${pushedCount++}`} />);
+        }
+        if (part.length > 0) {
+          nodes.push(
+            <React.Fragment key={`ctx-${pushedCount++}`}>{part}</React.Fragment>,
+          );
+        }
+      });
+    } else {
+      nodes.push(
+        <React.Fragment key={`ctx-${pushedCount++}`}>{node}</React.Fragment>,
+      );
+    }
   };
 
   while ((match = placeholderRe.exec(context)) !== null) {
@@ -1239,10 +1252,11 @@ function MapLabelingBlock({ url, label = "Map / Plan", emptyText = "[Map image n
     setZoom((z) => Math.min(MAP_ZOOM_MAX, Math.round((z + MAP_ZOOM_STEP) * 100) / 100));
 
   // Base size * zoom; hard caps so + never fills the whole viewport
-  const maxH = `min(${Math.round(58 * zoom)}vh, ${Math.round(560 * zoom)}px)`;
+  const maxH = `min(${Math.round(62 * zoom)}vh, ${Math.round(640 * zoom)}px)`;
+  const maxW = `${Math.round(100 * zoom)}%`;
 
   return wrap(
-    <figure className="rounded-xl border border-border bg-card/40 overflow-hidden w-full max-w-[560px] mx-auto">
+    <figure className="rounded-xl border border-border bg-card/40 w-full max-w-full mx-auto">
       <figcaption className="flex items-center justify-between gap-2 px-3 py-2 bg-secondary/30 border-b border-border">
         <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground font-mono">
           {label}
@@ -1273,17 +1287,21 @@ function MapLabelingBlock({ url, label = "Map / Plan", emptyText = "[Map image n
           </button>
         </div>
       </figcaption>
-      <div className="overflow-auto bg-transparent p-3 flex items-center justify-center min-h-[280px] max-h-[min(64vh,600px)]">
-        <Image
+      {/* Scroll, don't clip — reading diagrams often have fine labels at the edges */}
+      <div className="overflow-auto bg-white p-3 flex items-start justify-center min-h-[200px] max-h-[min(70vh,720px)]">
+        {/* eslint-disable-next-line @next/next/no-img-element -- external diagram URLs (Wikimedia/R2); intrinsic sizing avoids Next/Image aspect-box cropping */}
+        <img
           src={url}
-          alt="Map for labelling"
-          width={1400}
-          height={900}
-          sizes="(max-width: 768px) 100vw, 560px"
-          unoptimized={/^https?:\/\//i.test(url)}
+          alt="Diagram for labelling"
           onError={() => setErrored(true)}
-          style={{ maxHeight: maxH, width: "auto", height: "auto", maxWidth: "100%" }}
-          className="object-contain object-center block bg-transparent mx-auto select-none"
+          style={{
+            maxHeight: maxH,
+            maxWidth: maxW,
+            width: "auto",
+            height: "auto",
+          }}
+          className="block bg-transparent mx-auto select-none"
+          draggable={false}
         />
       </div>
     </figure>,
@@ -2117,37 +2135,29 @@ export function QuestionRenderer({
     }
 
     case "diagram_labeling": {
-      // Centered map + questions panel (not full-bleed left/right with empty middle).
-      const diagramUrl = group.imageUrl || mapImageUrl;
-      const questions = (
-        <div className="space-y-2.5 min-w-0 w-full max-w-sm">
-          {group.items.map((item) => (
-            <QuestionShell {...shellProps(item.number)} key={item.number}>
-              <p className="text-sm text-foreground leading-relaxed">
-                {renderItemPrompt(item.prompt, item.number, answers, onAnswer, submitted, correctAnswers)}
-              </p>
-            </QuestionShell>
-          ))}
-        </div>
-      );
+      // Prefer caller-resolved mapImageUrl (R2 / absolute). Raw group.imageUrl is
+      // a fallback for exam pages that pass neither pre-resolved.
+      const diagramUrl = mapImageUrl || group.imageUrl;
+      // Always stack diagram → questions. Reading drills nest this inside a
+      // ~40% questions column; side-by-side there crushed the image. Listening
+      // still looks good with a full-width diagram on top.
       return (
-        <div className="space-y-5 max-w-5xl mx-auto w-full">
-          <div className="text-center sm:text-left">{Heading}</div>
-          {/* items-stretch: map column grows with questions so sticky can travel to last Q */}
-          <div className="flex flex-col md:flex-row gap-6 md:gap-8 md:items-stretch md:justify-center">
-            <div className="w-full md:w-[min(100%,560px)] shrink-0 flex justify-center md:self-stretch">
-              <div className="w-full md:sticky md:top-2 md:self-start z-[1]">
-                <MapLabelingBlock
-                  url={diagramUrl}
-                  label="Diagram"
-                  emptyText="[Diagram image not available — hover to upload]"
-                  slotId={adminSlotId}
-                />
-              </div>
-            </div>
-            <div className="w-full md:w-[min(100%,360px)] shrink-0 flex justify-center md:justify-start">
-              {questions}
-            </div>
+        <div className="space-y-5 w-full max-w-3xl mx-auto">
+          <div className="text-left">{Heading}</div>
+          <MapLabelingBlock
+            url={diagramUrl}
+            label="Diagram"
+            emptyText="[Diagram image not available — hover to upload]"
+            slotId={adminSlotId}
+          />
+          <div className="space-y-2.5 min-w-0 w-full">
+            {group.items.map((item) => (
+              <QuestionShell {...shellProps(item.number)} key={item.number}>
+                <p className="text-sm text-foreground leading-relaxed">
+                  {renderItemPrompt(item.prompt, item.number, answers, onAnswer, submitted, correctAnswers)}
+                </p>
+              </QuestionShell>
+            ))}
           </div>
         </div>
       );

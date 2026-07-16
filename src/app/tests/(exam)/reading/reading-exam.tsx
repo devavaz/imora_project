@@ -8,17 +8,10 @@ import { readingRawToBand as rawToBand } from "@/lib/ielts-bands";
 import {
   Activity,
   AlertTriangle,
-  Check,
   ChevronLeft,
   ChevronRight,
-  Clock,
   FileText,
   GripVertical,
-  Maximize2,
-  Minimize2,
-  Pause,
-  Play,
-  Settings,
   StickyNote,
   Trash2,
   X,
@@ -29,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { useTestsHubHref } from "@/lib/tests-hub";
 import { markTestDone } from "@/lib/completed-tests";
+import { ExamChrome, ExamPartBanner, ExamPauseOverlay } from "@/components/exam";
 import type {
   CambridgeTest,
   ReadingPassage,
@@ -460,86 +454,41 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
   const activePartLabel = `Part ${currentPassage.number}`;
 
   return (
-    <div className={`flex flex-col h-screen overflow-hidden font-sans ${getThemeClasses()}`}>
-      {/* TOP BAR — slate-only chrome */}
-      <header className="border-b border-slate-200 bg-white/95 backdrop-blur px-4 py-2 flex items-center justify-between shrink-0 z-30">
-        <div className="flex items-center gap-3">
-          <Link
-            href={testsHubHref}
-            className="text-slate-600 hover:text-slate-900 text-xs font-medium flex items-center gap-1 transition-colors"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" /> Exit
-          </Link>
-          <span className="h-4 w-px bg-slate-200" />
-          <div className="flex flex-col leading-tight">
-            <span className="text-[10px] uppercase tracking-widest font-semibold text-slate-500">
-              IELTS Academic Reading
-            </span>
-            <h2 className="text-xs font-semibold tracking-tight text-slate-900">
-              {test.bookId.replace("-", " ").replace(/\b\w/g, (c) => c.toUpperCase())} · Test {test.testNumber}
-              {restrictedPassage && (
-                <span className="ml-1.5 font-mono font-normal text-[10px] uppercase tracking-widest text-slate-600">
-                  · Passage {restrictedPassage.number}
-                </span>
-              )}
-            </h2>
-          </div>
-        </div>
-
-        {/* TIMER — center */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setIsPaused((p) => !p)}
-            disabled={submitted}
-            className="p-1.5 rounded-md hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors disabled:opacity-40"
-            title={isPaused ? "Resume" : "Pause"}
-          >
-            {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-          </button>
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-300 px-4 py-1.5 rounded-md font-mono font-semibold tracking-wider text-slate-900">
-            <Clock className="h-3.5 w-3.5" />
-            <span className="text-sm">{formatTime(timeLeft)}</span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono text-slate-500">
-            {answeredCount}/{inRangeCount} answered
+    <ExamChrome
+      className={getThemeClasses()}
+      backHref={testsHubHref}
+      moduleLabel="IELTS Academic Reading"
+      title={`${test.bookId.replace("-", " ").replace(/\b\w/g, (c) => c.toUpperCase())} · Test ${test.testNumber}`}
+      titleSuffix={
+        restrictedPassage ? (
+          <span className="ml-1.5 font-mono font-normal text-[10px] uppercase tracking-widest text-slate-600">
+            · Passage {restrictedPassage.number}
           </span>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            onClick={() => setSettingsOpen(true)}
-            className="h-7 w-7"
-            title="Display settings"
-          >
-            <Settings className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            onClick={toggleFullscreen}
-            className="h-7 w-7"
-            title="Toggle fullscreen"
-          >
-            {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-          </Button>
-        </div>
-      </header>
-
-      {/* PART BANNER — soft cream/gray panel above the two panes */}
-      <div className="shrink-0 px-3 pt-3 bg-white">
-        <div className="rounded-md bg-[#f4efe6] border border-[#e7dfce] px-5 py-3">
-          <div className="flex items-baseline gap-3 flex-wrap">
-            <h3 className="text-base font-semibold tracking-tight text-slate-900">
-              Part {currentPassage.number}
-            </h3>
-            <p className="text-sm text-slate-700 leading-snug">
-              Read the text and answer questions {currentPassage.questionRange[0]}&ndash;{currentPassage.questionRange[1]}.
-            </p>
-          </div>
-        </div>
-      </div>
+        ) : undefined
+      }
+      timeLeft={timeLeft}
+      isPaused={isPaused}
+      onTogglePause={() => setIsPaused((p) => !p)}
+      pauseDisabled={submitted}
+      meta={`${answeredCount}/${inRangeCount} answered`}
+      onSettings={() => setSettingsOpen(true)}
+      isFullscreen={isFullscreen}
+      onToggleFullscreen={toggleFullscreen}
+      primaryAction={
+        !submitted
+          ? { label: "Submit", onClick: () => setSubmitConfirmOpen(true) }
+          : { label: "Results", onClick: () => setResultsOpen(true), variant: "dark" }
+      }
+    >
+      <ExamPartBanner
+        title={`Part ${currentPassage.number}`}
+        description={
+          <>
+            Read the text and answer questions {currentPassage.questionRange[0]}
+            &ndash;{currentPassage.questionRange[1]}.
+          </>
+        }
+      />
 
       {/* Time warning banner */}
       {activeWarning && (
@@ -809,161 +758,141 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
         </div>
       </div>
 
-      {/* BOTTOM NAV STRIP — Part tabs · current part's number strip · prev/next · submit */}
+      {/* BOTTOM NAV — left: part tabs · center: current part Qs · right: prev/next/submit */}
       <footer className="border-t border-slate-200 bg-white shrink-0 z-20">
-        <div className="flex items-center gap-3 px-4 py-2.5 min-h-[44px]">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-4 py-2.5 min-h-[44px]">
           {/* Part tabs — only render in unrestricted mode; restricted mode is locked */}
-          {!restrictedPassage && (
-            <div className="flex items-stretch h-7 shrink-0 rounded-md border border-slate-200 overflow-hidden bg-slate-50">
-              {test.reading.map((p) => {
-                const isActive = currentPassage.number === p.number;
+          <div className="flex min-w-0 items-center">
+            {!restrictedPassage && (
+              <div className="flex items-stretch h-7 shrink-0 rounded-md border border-slate-200 overflow-hidden bg-slate-50">
+                {test.reading.map((p) => {
+                  const isActive = currentPassage.number === p.number;
+                  return (
+                    <button
+                      key={p.number}
+                      onClick={() => scrollToQuestion(p.questionRange[0])}
+                      className={cn(
+                        "px-2.5 inline-flex items-center text-[11px] font-semibold transition-colors",
+                        isActive
+                          ? "bg-white text-slate-900 shadow-xs"
+                          : "text-slate-500 hover:text-slate-900 hover:bg-white/50",
+                      )}
+                      title={`Part ${p.number} · Q${p.questionRange[0]}–${p.questionRange[1]}`}
+                    >
+                      Part {p.number}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {restrictedPassage && (
+              <span className="text-xs font-semibold text-slate-700 shrink-0">
+                {activePartLabel}
+              </span>
+            )}
+          </div>
+
+          {/* Question numbers — only the active passage, centered */}
+          <div className="overflow-x-auto max-w-[min(100vw-14rem,28rem)]">
+            <div className="flex items-stretch h-7 justify-center">
+              {Array.from(
+                {
+                  length:
+                    currentPassage.questionRange[1] - currentPassage.questionRange[0] + 1,
+                },
+                (_, i) => currentPassage.questionRange[0] + i,
+              ).map((qNum, idx) => {
+                const v = answers[qNum];
+                const hasAnswer =
+                  v !== undefined &&
+                  ((typeof v === "string" && v.trim().length > 0) ||
+                    (Array.isArray(v) && v.length > 0));
+                const isMarked = !!markedQuestions[qNum];
+                const isCurrent = activeQuestion === qNum;
+                const isWrong =
+                  submitted && !isAnswerCorrect(answers[qNum], correctAnswers[qNum]);
+
+                let textCls = "text-slate-400";
+                if (isCurrent) {
+                  textCls = "text-primary font-semibold";
+                } else if (submitted) {
+                  textCls = isWrong ? "text-rose-600" : "text-slate-700";
+                } else if (hasAnswer) {
+                  textCls = "text-slate-900 font-medium";
+                }
+
                 return (
-                  <button
-                    key={p.number}
-                    onClick={() => scrollToQuestion(p.questionRange[0])}
-                    className={cn(
-                      "px-2.5 inline-flex items-center text-[11px] font-semibold transition-colors",
-                      isActive
-                        ? "bg-white text-slate-900 shadow-xs"
-                        : "text-slate-500 hover:text-slate-900 hover:bg-white/50",
-                    )}
-                    title={`Part ${p.number} · Q${p.questionRange[0]}–${p.questionRange[1]}`}
-                  >
-                    Part {p.number}
-                  </button>
+                  <React.Fragment key={qNum}>
+                    {idx > 0 && <span className="w-px bg-slate-200 my-1" aria-hidden />}
+                    <button
+                      onClick={() => scrollToQuestion(qNum)}
+                      className={`relative px-2 inline-flex items-center justify-center text-[11px] font-mono shrink-0 hover:bg-slate-50 transition-colors ${textCls}`}
+                      title={`Question ${qNum}${isMarked ? " (flagged for review)" : ""}`}
+                    >
+                      {qNum}
+                      {isMarked && (
+                        <span className="absolute top-0.5 right-0 w-1.5 h-1.5 rounded-full bg-amber-400 border border-white" />
+                      )}
+                    </button>
+                  </React.Fragment>
                 );
               })}
             </div>
-          )}
-          {restrictedPassage && (
-            <span className="text-xs font-semibold text-slate-700 shrink-0">
-              {activePartLabel}
-            </span>
-          )}
-
-          {/* Question number strip — all parts in full mode, current part only in restricted mode */}
-          <div className="flex-1 overflow-x-auto">
-            <div className="flex items-stretch h-7">
-              {(restrictedPassage ? [currentPassage] : test.reading).map((passage, passageIdx) => (
-                <React.Fragment key={passage.number}>
-                  {passageIdx > 0 && (
-                    <span className="flex items-center px-1">
-                      <span className="w-px h-4 bg-slate-300" aria-hidden />
-                    </span>
-                  )}
-                  {!restrictedPassage && (
-                    <span className="inline-flex items-center px-1 text-[9px] font-bold uppercase tracking-wider text-slate-400 font-mono shrink-0 select-none">
-                      P{passage.number}
-                    </span>
-                  )}
-                  {Array.from(
-                    { length: passage.questionRange[1] - passage.questionRange[0] + 1 },
-                    (_, i) => passage.questionRange[0] + i,
-                  ).map((qNum, idx) => {
-                    const v = answers[qNum];
-                    const hasAnswer =
-                      v !== undefined &&
-                      ((typeof v === "string" && v.trim().length > 0) ||
-                        (Array.isArray(v) && v.length > 0));
-                    const isMarked = !!markedQuestions[qNum];
-                    const isCurrent = activeQuestion === qNum;
-                    const isWrong = submitted && !isAnswerCorrect(answers[qNum], correctAnswers[qNum]);
-
-                    let textCls = "text-slate-400";
-                    if (isCurrent) {
-                      textCls = "text-rose-600 font-semibold";
-                    } else if (submitted) {
-                      textCls = isWrong ? "text-rose-600" : "text-slate-700";
-                    } else if (hasAnswer) {
-                      textCls = "text-slate-900 font-medium";
-                    }
-
-                    return (
-                      <React.Fragment key={qNum}>
-                        {idx > 0 && <span className="w-px bg-slate-200 my-1" aria-hidden />}
-                        <button
-                          onClick={() => scrollToQuestion(qNum)}
-                          className={`relative px-2 inline-flex items-center justify-center text-[11px] font-mono shrink-0 hover:bg-slate-50 transition-colors ${textCls}`}
-                          title={`Question ${qNum}${isMarked ? " (flagged for review)" : ""}`}
-                        >
-                          {qNum}
-                          {isMarked && (
-                            <span className="absolute top-0.5 right-0 w-1.5 h-1.5 rounded-full bg-amber-400 border border-white" />
-                          )}
-                        </button>
-                      </React.Fragment>
-                    );
-                  })}
-                </React.Fragment>
-              ))}
-            </div>
           </div>
 
-          {/* Prev / Next */}
-          <div className="flex items-center gap-1 shrink-0">
+          {/* Prev / Next / Submit — within current part, then adjacent part */}
+          <div className="flex items-center justify-end gap-1 min-w-0">
             <button
-              onClick={() => scrollToQuestion(Math.max(inRangeStart, activeQuestion - 1))}
-              disabled={activeQuestion === inRangeStart}
+              onClick={() => {
+                const [lo] = currentPassage.questionRange;
+                if (activeQuestion > lo) {
+                  scrollToQuestion(activeQuestion - 1);
+                  return;
+                }
+                const prev = test.reading.find((p) => p.number === currentPassage.number - 1);
+                if (prev && !restrictedPassage) scrollToQuestion(prev.questionRange[1]);
+              }}
+              disabled={
+                restrictedPassage
+                  ? activeQuestion === currentPassage.questionRange[0]
+                  : currentPassage.number === 1 &&
+                    activeQuestion === currentPassage.questionRange[0]
+              }
               className="h-8 w-8 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors"
               title="Previous question"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <button
-              onClick={() => scrollToQuestion(Math.min(inRangeEnd, activeQuestion + 1))}
-              disabled={activeQuestion === inRangeEnd}
+              onClick={() => {
+                const [, hi] = currentPassage.questionRange;
+                if (activeQuestion < hi) {
+                  scrollToQuestion(activeQuestion + 1);
+                  return;
+                }
+                const next = test.reading.find((p) => p.number === currentPassage.number + 1);
+                if (next && !restrictedPassage) scrollToQuestion(next.questionRange[0]);
+              }}
+              disabled={
+                restrictedPassage
+                  ? activeQuestion === currentPassage.questionRange[1]
+                  : currentPassage.number === test.reading.length &&
+                    activeQuestion === currentPassage.questionRange[1]
+              }
               className="h-8 w-8 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors"
               title="Next question"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
-
-            {/* SUBMIT — red checkmark (one of two reds on screen) */}
-            {submitted ? (
-              <button
-                onClick={() => setResultsOpen(true)}
-                className="h-8 w-8 ml-1 rounded-md border border-rose-500 bg-white text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center transition-colors"
-                title="View results"
-              >
-                <Check className="h-4 w-4" strokeWidth={2.5} />
-              </button>
-            ) : (
-              <button
-                onClick={() => setSubmitConfirmOpen(true)}
-                className="h-8 w-8 ml-1 rounded-md bg-rose-500 text-white hover:bg-rose-600 inline-flex items-center justify-center transition-colors"
-                title="Submit exam"
-              >
-                <Check className="h-4 w-4" strokeWidth={2.5} />
-              </button>
-            )}
           </div>
         </div>
       </footer>
 
-      {/* Pause overlay */}
-      {isPaused && !submitted && (
-        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl z-40 flex flex-col justify-center items-center p-6 text-center">
-          <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-8 shadow-2xl space-y-5">
-            <div className="flex justify-center">
-              <div className="w-12 h-12 bg-slate-100 border border-slate-300 rounded-full flex items-center justify-center text-slate-700">
-                <Pause className="w-5 h-5" />
-              </div>
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-xl font-medium tracking-tight">Exam paused</h3>
-              <p className="text-xs text-slate-600 font-mono">
-                Timer paused: {formatTime(timeLeft)} remaining
-              </p>
-            </div>
-            <Button
-              className="w-full bg-slate-800 text-white hover:bg-slate-900"
-              onClick={() => setIsPaused(false)}
-            >
-              Resume
-            </Button>
-          </div>
-        </div>
-      )}
+      <ExamPauseOverlay
+        open={isPaused && !submitted}
+        timeLeft={timeLeft}
+        onResume={() => setIsPaused(false)}
+      />
 
       {/* Settings dialog */}
       <Dialog.Root open={settingsOpen} onOpenChange={setSettingsOpen}>
@@ -1117,7 +1046,7 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
                 Go back
               </Button>
               <Button
-                className="flex-1 bg-rose-500 hover:bg-rose-600 text-white border-0"
+                className="flex-1"
                 onClick={() => {
                   setSubmitConfirmOpen(false);
                   submitExam();
@@ -1221,6 +1150,6 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
-    </div>
+    </ExamChrome>
   );
 }

@@ -15,9 +15,15 @@ interface Props {
 }
 
 const PLAN_LABEL: Record<ModalPlan, { title: string; desc: string }> = {
-  "1month": { title: "1 Month",  desc: "Full Pro access for 30 days" },
-  "3month": { title: "3 Months", desc: "Full Pro + Study Abroad channel" },
-  "6month": { title: "6 Months", desc: "Full Pro + channel + free consultation" },
+  "1month": { title: "1 Month Pro", desc: "Full Pro — train like the real exam for 30 days" },
+  "3month": {
+    title: "3 Months Pro",
+    desc: "Full Pro + university shortlist, SOP checklist & priority support",
+  },
+  "6month": {
+    title: "6 Months Pro",
+    desc: "Best value — full Pro + free 1-on-1 agency consultation & study-abroad pack",
+  },
 };
 
 const UZCARD_NUMBER = "8600 0000 0000 0000"; // TODO: replace with real card number

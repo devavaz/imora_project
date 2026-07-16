@@ -128,11 +128,19 @@ function summariseTest(data) {
           ? { instruction: truncate(t.instruction, 160) }
           : {}),
     })),
+    // Full enough for the speaking gym (Part 2 cue + Part 1/3 Qs) without
+    // shipping the entire test payload on the books index doc.
     speaking: (data.speaking ?? []).map((p) => ({
-      topic: p.topic ?? "",
-      ...(p.cueCard ? { cueCard: truncate(p.cueCard.split("\n")[0], 160) } : {}),
+      number: p.number ?? p.part ?? undefined,
+      topic: truncate(p.topic ?? "", 240) || "",
+      ...(p.cueCard ? { cueCard: truncate(String(p.cueCard), 900) } : {}),
       ...(Array.isArray(p.questions) && p.questions.length
-        ? { questions: [truncate(p.questions[0], 160)] }
+        ? {
+            questions: p.questions
+              .slice(0, 8)
+              .map((q) => truncate(typeof q === "string" ? q : String(q ?? ""), 220))
+              .filter(Boolean),
+          }
         : {}),
     })),
   };

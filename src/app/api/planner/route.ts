@@ -19,9 +19,20 @@ export async function GET() {
       targetBand: typeof p.targetBand === "number" ? p.targetBand : null,
       examDate: typeof p.satTestDate === "string" ? p.satTestDate : null,
     };
-    if (!doc.exists) return NextResponse.json({ config: null, tasks: {}, weakSkills: [], profile });
-    const x = doc.data() as { config?: PlanConfig; tasks?: TaskMap; weakSkills?: string[] };
-    return NextResponse.json({ config: x.config ?? null, tasks: x.tasks ?? {}, weakSkills: x.weakSkills ?? [], profile });
+    if (!doc.exists) return NextResponse.json({ config: null, tasks: {}, weakSkills: [], path: null, profile });
+    const x = doc.data() as {
+      config?: PlanConfig;
+      tasks?: TaskMap;
+      weakSkills?: string[];
+      path?: Record<string, unknown>;
+    };
+    return NextResponse.json({
+      config: x.config ?? null,
+      tasks: x.tasks ?? {},
+      weakSkills: x.weakSkills ?? [],
+      path: x.path ?? null,
+      profile,
+    });
   } catch (error) {
     return NextResponse.json({ error: (error as Error).message }, { status: 500 });
   }

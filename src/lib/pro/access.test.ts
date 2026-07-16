@@ -16,10 +16,10 @@ import {
 
 describe("bookCategory", () => {
   it("maps book ids to catalog tabs", () => {
-    expect(bookCategory("cambridge-18")).toBe("Cambridge");
-    expect(bookCategory("zim-1")).toBe("ZIM");
-    expect(bookCategory("gold-1")).toBe("Gold");
-    expect(bookCategory("real-ielts-trainer")).toBe("Real-Exam");
+    expect(bookCategory("cambridge-18")).toBe("cambridge");
+    expect(bookCategory("zim-1")).toBe("trainer");
+    expect(bookCategory("gold-1")).toBe("extra");
+    expect(bookCategory("real-ielts-trainer")).toBe("past-papers");
     expect(bookCategory("101")).toBe("101");
   });
 });

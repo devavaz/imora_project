@@ -16,13 +16,12 @@ export { isProActive };
 
 /** Catalog tabs on /tests — Mock/Speaking may be empty but stay in the set. */
 export type TestCategory =
-  | "Cambridge"
-  | "ZIM"
-  | "Real-Exam"
-  | "Gold"
+  | "cambridge"
+  | "trainer"
+  | "past-papers"
+  | "extra"
   | "101"
-  | "Mock"
-  | "Speaking";
+  | "mock";
 
 export const FREE_TESTS_PER_CATEGORY = 1;
 export const FREE_DRILLS_PER_TYPE = 1;
@@ -32,10 +31,11 @@ export const FREE_COURSES_PER_SKILL = 1;
 /** Map a Cambridge book id → tests category tab. */
 export function bookCategory(bookId: string): TestCategory {
   if (bookId === "101") return "101";
-  if (bookId.startsWith("real-ielts-")) return "Real-Exam";
-  if (bookId.startsWith("zim-")) return "ZIM";
-  if (bookId.startsWith("gold-")) return "Gold";
-  return "Cambridge";
+  if (bookId.startsWith("real-ielts-")) return "past-papers";
+  if (bookId.startsWith("zim-")) return "trainer";
+  if (bookId.startsWith("gold-")) return "extra";
+  if (bookId === "kaplan-premier" || bookId === "mcgraw-ielts-6" || bookId === "succeed-ielts-9") return "extra";
+  return "cambridge";
 }
 
 /** Stable pack key used everywhere: `"cambridge-18/test-1"`. */

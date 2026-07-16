@@ -5,6 +5,8 @@
 // drift apart.
 export const TELEGRAM_BOT_USERNAME = "get9uzbot";
 export const TELEGRAM_BOT_URL = `https://t.me/${TELEGRAM_BOT_USERNAME}`;
+/** Opens the bot and auto-sends `/start login` so the webhook mints a code. */
+export const TELEGRAM_LOGIN_URL = `https://t.me/${TELEGRAM_BOT_USERNAME}?start=login`;
 
 // Human support chat (billing receipts, account help). Not the bot.
 export const TELEGRAM_SUPPORT_USERNAME = "askget9";

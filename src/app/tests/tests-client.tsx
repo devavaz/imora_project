@@ -21,7 +21,6 @@ import {
   Trophy,
   Hash,
   Bot,
-  MessageSquare,
   type LucideIcon,
 } from "lucide-react";
 import { Pagination } from "@/components/ui/pagination";
@@ -46,7 +45,7 @@ import {
 import { syncCompletedTests, useCompletedTests } from "@/lib/completed-tests";
 
 export type Skill = "Reading" | "Listening" | "Writing" | "Speaking";
-export type Category = "Real-Exam" | "Cambridge" | "ZIM" | "Gold" | "101" | "Mock" | "Speaking";
+export type Category = "cambridge" | "trainer" | "past-papers" | "extra" | "101" | "mock";
 export type Part = "Full Test" | "Part 1" | "Part 2" | "Part 3" | "Part 4";
 export type Difficulty = "Easy" | "Medium" | "Hard";
 
@@ -77,13 +76,12 @@ interface TestsClientProps {
 }
 
 const CATEGORY_TABS: Array<{ id: Category; label: string; icon: LucideIcon }> = [
-  { id: "Cambridge", label: "Cambridge", icon: GraduationCap },
-  { id: "ZIM", label: "ZIM Practice", icon: FlaskConical },
-  { id: "Real-Exam", label: "Real Exam", icon: FileCheck },
-  { id: "Gold", label: "Gold", icon: Trophy },
+  { id: "cambridge", label: "Cambridge", icon: GraduationCap },
+  { id: "trainer", label: "Trainer", icon: FlaskConical },
+  { id: "past-papers", label: "Past Papers", icon: FileCheck },
+  { id: "extra", label: "Extra", icon: Trophy },
   { id: "101", label: "101", icon: Hash },
-  { id: "Mock", label: "AI Mocks", icon: Bot },
-  { id: "Speaking", label: "Speaking Rooms", icon: MessageSquare },
+  { id: "mock", label: "AI Mocks", icon: Bot },
 ];
 
 const SKILL_TABS: Array<{ id: Skill; icon: LucideIcon }> = [
@@ -165,7 +163,7 @@ const SKILL_THEME: Record<
 
 
 const VALID_SKILLS: Skill[] = ["Reading", "Listening", "Writing", "Speaking"];
-const VALID_CATEGORIES: Category[] = ["Real-Exam", "Cambridge", "ZIM", "Gold", "101", "Mock", "Speaking"];
+const VALID_CATEGORIES: Category[] = ["cambridge", "trainer", "past-papers", "extra", "101", "mock"];
 const VALID_PARTS: Part[] = ["Full Test", "Part 1", "Part 2", "Part 3", "Part 4"];
 const PER_PAGE = 12;
 
@@ -192,7 +190,7 @@ export function TestsClient({ tests }: TestsClientProps) {
 
   const [activeCategory, setActiveCategoryState] = useState<Category>(() => {
     const v = searchParams.get("category") as Category | null;
-    return v && VALID_CATEGORIES.includes(v) ? v : "Cambridge";
+    return v && VALID_CATEGORIES.includes(v) ? v : "cambridge";
   });
   const [activeSkill, setActiveSkillState] = useState<Skill>(() => {
     const v = searchParams.get("skill") as Skill | null;
@@ -334,13 +332,13 @@ export function TestsClient({ tests }: TestsClientProps) {
                   setActivePart("Full Test");
                 }}
                 className={cn(
-                  "text-xs font-semibold tracking-tight transition-all px-3 py-1.5 rounded-md cursor-pointer outline-none flex items-center gap-1.5",
+                  "text-sm font-semibold tracking-tight transition-all px-4 py-2 rounded-md cursor-pointer outline-none flex items-center gap-2",
                   isActive
                     ? "bg-card text-brand-primary shadow-2xs ring-1 ring-black/[0.03]"
                     : "text-muted-foreground/60 hover:text-foreground hover:bg-secondary/20",
                 )}
               >
-                <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                 <span>{tab.label}</span>
                 {isEmpty && (
                   <span className="text-xsmall font-bold tracking-wider uppercase text-muted-foreground/45 bg-secondary/40 px-1 py-0.5 rounded-sm leading-none">
@@ -642,9 +640,9 @@ function EmptyState({
     heading = "No tests yet";
     body =
       "Import a Cambridge book via the Gemini CLI workflow, then run `npm run cambridge:seed` to populate this hub.";
-  } else if (activeCategory !== "Cambridge" && activeCategory !== "ZIM" && activeCategory !== "Gold") {
-    heading = `${activeCategory} content coming soon`;
-    body = `Switch to the Cambridge tab to see imported tests.`;
+  } else if (activeCategory === "mock") {
+    heading = "AI Mocks coming soon";
+    body = "Switch to the Cambridge tab to see imported tests.";
   } else if (!filtersActive) {
     heading = `No ${activeSkill} tests yet`;
     body = `Tests exist for this category but not for the ${activeSkill} skill yet.`;

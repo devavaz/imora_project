@@ -10,6 +10,7 @@ import {
   hasFreshSessionStamp,
   mintSessionCookie,
 } from "@/lib/session-client";
+import { localDateString } from "@/lib/local-day";
 
 interface AuthContextValue {
   user: User | null;
@@ -36,7 +37,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // so guard with a localStorage stamp to avoid re-hitting Firestore
     // (a read + occasional write) on every refresh.
     const runDailyLogin = (uid: string) => {
-      const today = new Date().toISOString().slice(0, 10);
+      // Roll the once-per-day guard at the user's local midnight, not UTC, so
+      // the streak/login ping fires on the same calendar day the server counts.
+      let browserTz: string | undefined;
+      try {
+        browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      } catch {}
+      const today = localDateString(browserTz);
       const stampKey = `get9.dailyLogin.${uid}`;
       try {
         if (localStorage.getItem(stampKey) === today) return;

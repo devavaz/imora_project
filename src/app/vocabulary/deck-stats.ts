@@ -11,6 +11,7 @@ export interface DeckStat {
 }
 
 export const DECK_STATS: DeckStat[] = [
+  { id: "mine", title: "My words", total: 0 },
   { id: "saved", title: "Essential IELTS Words", total: 38 },
   { id: "awl-1", title: "Academic Word List · 1", total: 60 },
   { id: "environment", title: "Environment & Nature", total: 22 },
