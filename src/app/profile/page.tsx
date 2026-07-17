@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/lib/toast";
 import { pricingHref } from "@/lib/pro/return-path";
 import { isSoundEnabled, setSoundEnabled, getClickTone, setClickTone, CLICK_TONES } from "@/lib/sound";
+import Link from "next/link";
 import {
   UserCircle,
   Crown,
@@ -22,6 +23,7 @@ import {
   SignOut,
   Lightning,
   PaperPlaneTilt,
+  Info,
 } from "@phosphor-icons/react";
 import { TELEGRAM_SUPPORT_HANDLE, TELEGRAM_SUPPORT_URL } from "@/lib/telegram";
 
@@ -191,6 +193,7 @@ export default function ProfilePage() {
                   href={TELEGRAM_SUPPORT_URL}
                 />
                 <LinkRow icon={EnvelopeSimple} label="Email" hint="support@get9.uz" href="mailto:support@get9.uz" />
+                <LinkRow icon={Info} label="About" hint="Learn more about Get9" href="/profile/about" />
                 <LinkRow icon={Sparkle} label="Changelog" hint="View updates" href="#" />
                 <LinkRow icon={BookOpen} label="Help Center" hint="Browse articles" href="#" />
                 <LinkRow icon={FileText} label="Privacy Policy" href="#" />
@@ -413,11 +416,11 @@ function LinkRow({
   href: string;
   last?: boolean;
 }) {
-  return (
-    <a
-      href={href}
-      className={`group flex items-center gap-3 py-3.5 ${last ? "" : "border-b border-border/50"}`}
-    >
+  const isInternal = href.startsWith("/");
+  const className = `group flex items-center gap-3 py-3.5 ${last ? "" : "border-b border-border/50"}`;
+
+  const content = (
+    <>
       {Icon && (
         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10">
           <Icon size={17} weight="duotone" className="text-primary" />
@@ -428,6 +431,20 @@ function LinkRow({
         {hint && <p className="mt-0.5 truncate text-xs text-muted">{hint}</p>}
       </div>
       <CaretRight size={15} weight="bold" className="text-muted/50 transition-colors group-hover:text-primary" />
+    </>
+  );
+
+  if (isInternal) {
+    return (
+      <Link href={href} className={className}>
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <a href={href} className={className}>
+      {content}
     </a>
   );
 }

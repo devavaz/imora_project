@@ -23,7 +23,6 @@ export type TestCategory =
   | "trainer"
   | "past-papers"
   | "extra"
-  | "101"
   | "mock";
 
 export const FREE_TESTS_PER_CATEGORY = 1;
@@ -33,7 +32,6 @@ export const FREE_COURSES_PER_SKILL = 1;
 
 /** Map a Cambridge book id → tests category tab. */
 export function bookCategory(bookId: string): TestCategory {
-  if (bookId === "101") return "101";
   if (bookId.startsWith("real-ielts-")) return "past-papers";
   if (bookId.startsWith("zim-")) return "trainer";
   if (bookId.startsWith("gold-")) return "extra";

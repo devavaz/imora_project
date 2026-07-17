@@ -23,7 +23,18 @@ describe("isSafeTestsHubPath", () => {
 });
 
 describe("buildTestsHubPath", () => {
-  it("omits defaults for a clean bare path", () => {
+  it("omits defaults for a clean bare path (All · Reading · Full Test)", () => {
+    expect(
+      buildTestsHubPath({
+        category: "all",
+        skill: "Reading",
+        part: "Full Test",
+        page: 1,
+      }),
+    ).toBe("/tests");
+  });
+
+  it("includes category when not All", () => {
     expect(
       buildTestsHubPath({
         category: "cambridge",
@@ -31,7 +42,7 @@ describe("buildTestsHubPath", () => {
         part: "Full Test",
         page: 1,
       }),
-    ).toBe("/tests");
+    ).toBe("/tests?category=cambridge");
   });
 
   it("includes page, skill, category, and part when non-default", () => {

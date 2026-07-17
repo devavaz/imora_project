@@ -25,6 +25,7 @@ import {
   toFingerprint,
   type SessionFingerprint,
 } from "@/lib/aggregates";
+import { isRetiredPlanTaskHref } from "@/data/cambridge/retired";
 import {
   computePracticeAccuracy,
   computeSkillStats,
@@ -66,6 +67,25 @@ export type HomePayload = {
 /** JSON-safe clone for RSC props (strips Firestore Timestamps etc.). */
 export function toPlainHomePayload(payload: HomePayload): HomePayload {
   return JSON.parse(JSON.stringify(payload)) as HomePayload;
+}
+
+/** Drop planner tasks that deep-link to retired books (e.g. removed "101"). */
+function scrubRetiredPlanTasks(
+  tasks: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [day, list] of Object.entries(tasks ?? {})) {
+    if (!Array.isArray(list)) continue;
+    const kept = list.filter((t) => {
+      const href =
+        t && typeof t === "object" && "href" in t
+          ? String((t as { href?: unknown }).href ?? "")
+          : "";
+      return !isRetiredPlanTaskHref(href);
+    });
+    if (kept.length > 0) out[day] = kept;
+  }
+  return out;
 }
 
 export async function getHomePayload(user: SessionUserLike): Promise<HomePayload> {
@@ -121,7 +141,7 @@ export async function getHomePayload(user: SessionUserLike): Promise<HomePayload
     ? (planDoc.data() as { tasks?: Record<string, unknown>; config?: unknown })
     : null;
   const planner = {
-    tasks: (planData?.tasks ?? {}) as Record<string, unknown>,
+    tasks: scrubRetiredPlanTasks((planData?.tasks ?? {}) as Record<string, unknown>),
     config: planData?.config ?? null,
   };
 

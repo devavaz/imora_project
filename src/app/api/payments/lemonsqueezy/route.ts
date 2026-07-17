@@ -119,9 +119,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, expiresAt });
     }
 
-    // No order_id (legacy checkout links) — still activate with plan validation.
-    const expiresAt = await activateSubscription(uid, plan, "lemonsqueezy");
-    return NextResponse.json({ ok: true, expiresAt });
+    // Fail closed without our create-order record — prevents spoofed custom_data
+    // activations that never hit the pending payment_orders collection.
+    console.error("LS webhook: missing order_id in custom_data", { uid, plan, eventName });
+    return NextResponse.json({ error: "Missing order_id" }, { status: 400 });
   } catch (e) {
     return apiError(e, "Activation failed");
   }

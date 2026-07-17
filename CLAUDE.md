@@ -40,9 +40,11 @@ npm run voa:gen -- --show=science-technology       # transcribe + gen drills
 
 BBC content sync:
 ```bash
-npm run bbc:sync     # fetch new BBC episodes
-npm run bbc:align    # align word-level timings
+npm run bbc:sync              # fetch new BBC episodes → R2 audio + episodes.json
+npm run bbc:align             # local Whisper karaoke timings (+ upload to R2 if env set)
+npm run bbc:upload-timings    # upload src/data/bbc/timings/*.json → R2 bbc/timings/
 ```
+Karaoke timings production source of truth is R2 (`bbc/timings/<id>.json`). Local files are an authoring cache for `next dev`.
 
 TTS synthesis for listening drills:
 ```bash
@@ -128,7 +130,7 @@ Admin image overrides (per-slot URL replacements) live in Firestore (`cambridge_
 
 Firebase Auth on the client (`src/lib/firebase/client.ts`). `AuthContext` (`src/context/AuthContext.tsx`) listens to `onIdTokenChanged`, POSTs the ID token to `/api/auth/session` to set an HttpOnly `__session` cookie, and stamps `localStorage` to avoid re-hitting Firestore on every token refresh. Server components use `getUser()` from `src/lib/auth-server.ts` — pass `{ checkRevoked: true }` only on sensitive routes (payments, admin) to avoid double-latency on routine reads.
 
-Telegram login is supported alongside Firebase. Telegram reminders are sent via bot (`src/lib/telegram.ts`), triggered by the `/api/telegram/reminders` cron endpoint secured with `Authorization: Bearer <CRON_SECRET>`.
+Telegram login is supported alongside Firebase. Telegram messages are sent via bot (`src/lib/telegram-server.ts`, reads `TELEGRAM_BOT_TOKEN`). Daily reminders are dispatched by the `/api/telegram/daily` cron endpoint (GET or POST) secured with `Authorization: Bearer <CRON_SECRET>` — run it **hourly** (each user is gated to their local reminder hour; idempotent per local day via `telegramLastSentDate`). We schedule it from **cron-job.org** (there are no `vercel.json` crons). `/api/telegram/reminders` is the *user-facing* link/settings endpoint (session-auth), **not** the cron.
 
 ### Session recording
 
@@ -177,7 +179,8 @@ FIREBASE_PRIVATE_KEY
 NEXT_PUBLIC_R2_PUBLIC_URL          # Cloudflare R2 public domain for images
 R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_BUCKET_NAME
 UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN   # rate limiting (prod)
-CRON_SECRET                        # Bearer token for /api/telegram/reminders
+CRON_SECRET                        # Bearer token for /api/telegram/daily (hourly cron)
+TELEGRAM_BOT_TOKEN                 # bot token for sending reminder messages
 ```
 
 ### Firestore collections

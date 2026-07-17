@@ -40,6 +40,8 @@ export default function LessonShell({
   prev,
   next,
   quiz,
+  /** Server already gated; free sample skips client paywall flash. */
+  isFreeContent = false,
   children,
 }: {
   skill: SkillKey;
@@ -55,6 +57,7 @@ export default function LessonShell({
   prev: NavLesson | null;
   next: NavLesson | null;
   quiz?: LessonQuizQuestion[];
+  isFreeContent?: boolean;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -68,7 +71,8 @@ export default function LessonShell({
   const done = progress[lessonKey(skill, courseId, lessonId)] === true;
   const isLast = !next;
   const coursePath = `/courses/${skill}/${courseId}`;
-  const courseAllowed = canOpenCourse(skill, courseId);
+  // Server page already refuses locked MDX; this is a secondary client check.
+  const courseAllowed = isFreeContent || canOpenCourse(skill, courseId);
 
   const quizQuestions = quiz ?? [];
   const hasQuiz = quizQuestions.length > 0;

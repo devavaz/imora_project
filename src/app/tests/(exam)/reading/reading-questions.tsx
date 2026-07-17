@@ -1796,10 +1796,15 @@ export function QuestionRenderer({
               // never renders empty. Mirrors the multiple_choice_multi case.
               const opts = (item.options?.length ? item.options : group.choices) ?? [];
 
-              // When the prompt is essentially just a blank marker (e.g. "30_____"),
-              // the item is a word-bank completion — render inline with a letter
-              // dropdown instead of showing the blank text as a question stem.
-              if (hasAnswerBlank(item.prompt) && opts.length > 0) {
+              // Word-bank path only when the prompt is blank-dominated
+              // (e.g. "30_____" or bare "_____"). Incomplete MCQ stems like
+              // "The human brain has _____ / ..." must keep A–D radios — not a
+              // fill-in. (Ellipsis-normalized stems used to trigger this bug.)
+              const wordBankStyle =
+                hasAnswerBlank(item.prompt) &&
+                opts.length > 0 &&
+                item.prompt.replace(makePlaceholderRe(), "").replace(/\d+/g, "").trim().length < 12;
+              if (wordBankStyle) {
                 return (
                   <QuestionShell {...shellProps(item.number)} key={item.number}>
                     <div className="py-0.5">

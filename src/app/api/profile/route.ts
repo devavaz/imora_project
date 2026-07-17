@@ -33,7 +33,8 @@ export async function GET(req: Request) {
     const profileData = await resolveProfile(user, profileDoc);
     return NextResponse.json({ ...profileData, dailyActivity });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    console.error("[profile.get] failed:", error);
+    return NextResponse.json({ error: "Could not load profile" }, { status: 500 });
   }
 }
 
@@ -116,11 +117,13 @@ export async function PATCH(request: Request) {
     }
 
     if (Object.keys(updates).length > 0) {
-      await adminDb.collection("profiles").doc(user.uid).update(updates);
+      // merge: true so first-time patches don't fail when the profile doc is missing
+      await adminDb.collection("profiles").doc(user.uid).set(updates, { merge: true });
     }
-    
+
     return NextResponse.json({ ok: true, updates });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    console.error("[profile.patch] failed:", error);
+    return NextResponse.json({ error: "Could not update profile" }, { status: 500 });
   }
 }

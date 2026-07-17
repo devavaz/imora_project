@@ -46,6 +46,8 @@ export const TYPE_ALIASES = {
   flow_chart: "flow_chart_completion",
   diagram: "diagram_labeling",
   map: "map_labeling",
+  plan: "map_labeling",
+  plan_labeling: "map_labeling", // IELTS "plan" = building floor plan → map_labeling UI
   short: "short_answer",
 };
 

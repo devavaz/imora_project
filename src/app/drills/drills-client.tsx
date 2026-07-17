@@ -11,13 +11,11 @@ import {
   CircleHelp,
   FileText,
   GitBranch,
-  Headphones,
   Image as ImageIcon,
   Link2,
   ListChecks,
   ListOrdered,
   ListTree,
-  Mic,
   MessageSquare,
   StickyNote,
   Table as TableIcon,
@@ -27,6 +25,7 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader, PageShell } from "@/components/PageShell";
 import { cn } from "@/lib/utils";
 import type { QuestionType } from "@/data/cambridge/types";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
@@ -53,8 +52,6 @@ const ICON_BY_TYPE: Record<QuestionType, LucideIcon> = {
   short_answer: MessageSquare,
   map_labeling: ImageIcon,
 };
-
-type ListeningTab = "drills" | "dictation";
 
 interface DrillsClientProps {
   listeningCounts: Record<QuestionType, number>;
@@ -87,7 +84,6 @@ export function DrillsClient({
   }
 
   const [selectedLevel, setSelectedLevel] = useState<LevelFilter>("All");
-  const [listeningTab, setListeningTab] = useState<ListeningTab>("drills");
 
   const dailyFilteredCounts =
     selectedLevel === "All"
@@ -111,100 +107,14 @@ export function DrillsClient({
   const filtersActive = !isListening && selectedLevel !== "All";
 
   return (
-    <div className="flex-1 p-6 md:p-8 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full">
-      {/* ─── HEADER ─── */}
-      <div>
-
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          Drills
-        </h1>
-        <p className="text-xs text-muted-foreground mt-0.5 max-w-xl">
-          Short, focused practice on one question type at a time. Drills are how
-          you close the gap between 6.5 and 7.5.
-        </p>
-      </div>
-
-      {/* ─── SKILL TOGGLE (removed as per request) ─── */}
-
-      {/* ─── LISTENING SUB-TABS (Drills vs Dictation) ─── */}
-      {isListening && (
-        <div className="flex flex-wrap gap-1 bg-secondary/40 p-0.5 rounded-lg border border-border/45 w-fit">
-          {(
-            [
-              { id: "drills" as ListeningTab, label: "Question Types", icon: Headphones },
-              { id: "dictation" as ListeningTab, label: "Dictation", icon: Mic },
-            ] as const
-          ).map((tab) => {
-            const active = listeningTab === tab.id;
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setListeningTab(tab.id)}
-                className={cn(
-                  "text-xs font-semibold tracking-tight transition-all px-3.5 py-1.5 rounded-md cursor-pointer outline-none flex items-center gap-1.5",
-                  active
-                    ? "bg-card text-brand-primary shadow-2xs ring-1 ring-black/[0.03] dark:ring-white/[0.03]"
-                    : "text-muted-foreground/60 hover:text-foreground hover:bg-secondary/20",
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* ─── DICTATION PANEL ─── */}
-      {isListening && listeningTab === "dictation" && (
-        <div className="space-y-4">
-          <div className="bg-brand-surface ring-1 ring-brand-primary/10 rounded-xl p-4 flex items-start gap-3">
-            <div className="h-8 w-8 rounded-lg bg-card border border-brand-primary/15 text-brand-primary flex items-center justify-center shrink-0">
-              <Mic className="h-4 w-4" />
-            </div>
-            <div className="space-y-0.5 flex-1">
-              <h2 className="text-sm font-semibold text-foreground">
-                Listen and fill in the missing words
-              </h2>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Topics from the Perfect IELTS Listening Dictation book. Each section has 20 topics with 10 sentences — listen, type, then check your answers.
-              </p>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {([
-              { section: 1, label: "Section 1", range: "Topics 1–20" },
-              { section: 2, label: "Section 2", range: "Topics 21–40" },
-              { section: 3, label: "Section 3", range: "Topics 41–60" },
-              { section: 4, label: "Section 4", range: "Topics 61–80" },
-              { section: 5, label: "Section 5", range: "S2 Topics 1–20" },
-            ] as const).map(({ section, label, range }) => (
-              <Link
-                key={section}
-                href={`/drills/listening/dictation/${section}`}
-                className="group flex items-center justify-between border border-border/60 rounded-xl p-4 bg-card hover:border-brand-primary/30 hover:shadow-sm transition-all"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-lg bg-brand-surface border border-brand-primary/15 text-brand-primary flex items-center justify-center group-hover:border-brand-primary/30 transition-colors text-sm font-bold font-mono">
-                    {section}
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-foreground group-hover:text-brand-primary transition-colors">
-                      {label}
-                    </p>
-                    <p className="text-xs text-muted-foreground/70">{range} · 10 sentences each</p>
-                  </div>
-                </div>
-                <ArrowRight className="h-4 w-4 text-muted-foreground/50 group-hover:text-brand-primary group-hover:translate-x-0.5 transition-all shrink-0" />
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
+    <PageShell>
+      <PageHeader
+        title="Drills"
+        description="Short, focused practice on one question type at a time. Drills are how you close the gap between 6.5 and 7.5."
+      />
 
       {/* ─── BODY ─── */}
-      {(!isListening || listeningTab === "drills") && (isActiveCategoryEmpty ? (
+      {isActiveCategoryEmpty ? (
         <EmptyState />
       ) : (
         <>
@@ -390,8 +300,8 @@ export function DrillsClient({
             </div>
           </div>
         </>
-      ))}
-    </div>
+      )}
+    </PageShell>
   );
 }
 

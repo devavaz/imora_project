@@ -110,7 +110,18 @@ async function assertDailyQuota(
     }
     return { ok: true, limit };
   } catch (e) {
+    // Fail closed for free tier (Gemini cost control). Pro may continue if
+    // Firestore is briefly unavailable after burst rate-limit already applied.
     if (isFirestoreQuotaError(e) || isFirestoreTransientError(e)) {
+      if (!isPro) {
+        return {
+          ok: false,
+          response: NextResponse.json(
+            { error: "Grading temporarily unavailable. Try again shortly." },
+            { status: 503 },
+          ),
+        };
+      }
       console.warn("[grade] daily quota check skipped (Firestore issue)");
       return { ok: true, limit };
     }
@@ -205,8 +216,11 @@ export async function POST(request: Request) {
       remainingToday,
     });
   } catch (error) {
-    const msg = (error as Error).message;
-    const status = msg.includes("not configured") ? 503 : 500;
-    return NextResponse.json({ error: msg }, { status });
+    const msg = (error as Error).message ?? "";
+    if (msg.includes("not configured")) {
+      return NextResponse.json({ error: "Grading is not configured" }, { status: 503 });
+    }
+    console.error("[grade] failed:", error);
+    return NextResponse.json({ error: "Could not grade response" }, { status: 500 });
   }
 }

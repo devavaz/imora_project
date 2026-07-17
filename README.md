@@ -21,14 +21,16 @@ See `CLAUDE.md` for architecture, Firestore collections, env vars, and content p
 
 | Concern | Requirement |
 |---------|-------------|
-| Rate limits in prod | Set `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` |
+| Rate limits in prod | **Required:** `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` |
 | Telegram cron | `Authorization: Bearer <CRON_SECRET>` only (no query `?key=`) |
 | Firestore rules | Deploy after changes: `firebase deploy --only firestore:rules` |
-| Cambridge audio | Private R2 + `/api/cambridge-audio`; do not ship MP3s under `public/` in prod |
+| Cambridge media | Private R2 audio + public R2 images; do not ship media under `public/` in prod (see `.vercelignore`) |
 | Admin Pro | `node scripts/set-admin.mjs <email-or-uid>` for `admin` custom claim |
+| Content re-seed | After stripping legacy `item.answer` fields: `npm run seed:firestore -- --only=cambridge` |
 
 ## Freemium
 
 - Free: 1 full test pack per catalog category, limited drills/courses/vocab
-- Pro: full library; enforced **server-side** on exam pages, audio, and `/api/exams/submit`
+- Pro: full library; enforced **server-side** on exam pages, audio, `/api/exams/submit`, drills item/submit, and lesson pages
 - Exam answer keys + listening transcripts are stripped from page payloads and returned only after submit
+- AI chat + writing/speaking grade have daily budgets (env-tunable)

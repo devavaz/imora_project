@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import Navbar from "@/components/Navbar";
+import { PageShell, PAGE_DESCRIPTION_CLASS, PAGE_TITLE_CLASS } from "@/components/PageShell";
 import { getListenEpisode } from "@/data/bbc/queries";
+import { getEpisodeTimings } from "@/data/bbc/timings-server";
 import { readListReturnPath } from "@/lib/list-return";
 
 import { ListeningShell } from "./listening-shell";
@@ -38,6 +40,7 @@ export default async function ListenEpisodePage({ params, searchParams }: Props)
   const sp = await searchParams;
   const episode = getListenEpisode(id);
   if (!episode) redirect("/podcast");
+  const timings = await getEpisodeTimings(id);
   const backHref = readListReturnPath(sp, "/podcast") ?? "/podcast";
 
   const url = `${SITE}/podcast/${id}`;
@@ -67,7 +70,7 @@ export default async function ListenEpisodePage({ params, searchParams }: Props)
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }} />
       <Navbar />
-      <div className="flex-1 p-6 md:p-8 overflow-y-auto max-w-3xl mx-auto w-full space-y-6">
+      <PageShell narrow>
         <Link
           href={backHref}
           className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors"
@@ -76,14 +79,14 @@ export default async function ListenEpisodePage({ params, searchParams }: Props)
           Podcast Room
         </Link>
 
-        <div className="space-y-1">
-          <h1 className="text-lg font-bold text-foreground">{episode.title}</h1>
-          <p className="text-xs text-muted-foreground leading-relaxed">{episode.summary}</p>
-          <p className="text-[11px] text-muted-foreground/70">{episode.source}</p>
+        <div>
+          <h1 className={PAGE_TITLE_CLASS}>{episode.title}</h1>
+          <p className={PAGE_DESCRIPTION_CLASS}>{episode.summary}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground/70">{episode.source}</p>
         </div>
 
-        <ListeningShell episode={episode} />
-      </div>
+        <ListeningShell episode={episode} timings={timings} />
+      </PageShell>
     </div>
   );
 }

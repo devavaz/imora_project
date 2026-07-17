@@ -119,4 +119,25 @@ describe("forClientExam", () => {
     expect(client.writing[0].sampleAnswer).toBe("Model answer kept for practice");
     expect(client.bookId).toBe("cambridge-18");
   });
+
+  it("strips embedded per-item answer fields (legacy seed data)", () => {
+    const src = minimalTest();
+    (src.reading[0].groups[0].items[0] as { answer?: string }).answer = "SECRET";
+    src.listening[0].groups = [
+      {
+        range: [1, 1],
+        type: "short_answer",
+        instructions: "Write",
+        items: [{ number: 1, prompt: "Q", answer: "leaked" } as never],
+      },
+    ];
+    const client = forClientExam(src);
+    expect(
+      (client.reading[0].groups[0].items[0] as { answer?: string }).answer,
+    ).toBeUndefined();
+    expect(
+      (client.listening[0].groups[0].items[0] as { answer?: string }).answer,
+    ).toBeUndefined();
+    expect(client.reading[0].groups[0].items[0].prompt).toBe("Q1");
+  });
 });

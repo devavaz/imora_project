@@ -2,8 +2,20 @@ import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase/admin";
 import { getUser } from "@/lib/auth-server";
 import type { PlanConfig, TaskMap } from "@/lib/planner/plan";
+import { isRetiredPlanTaskHref } from "@/data/cambridge/retired";
 
 export const dynamic = "force-dynamic";
+
+/** Drop tasks that deep-link to retired books (e.g. removed "101" packs). */
+function scrubRetiredTasks(tasks: TaskMap): TaskMap {
+  const out: TaskMap = {};
+  for (const [day, list] of Object.entries(tasks ?? {})) {
+    if (!Array.isArray(list)) continue;
+    const kept = list.filter((t) => !isRetiredPlanTaskHref(t?.href));
+    if (kept.length > 0) out[day] = kept;
+  }
+  return out;
+}
 
 // GET /api/planner — the signed-in user's saved plan (tasks + config), or empty.
 export async function GET() {
@@ -28,7 +40,7 @@ export async function GET() {
     };
     return NextResponse.json({
       config: x.config ?? null,
-      tasks: x.tasks ?? {},
+      tasks: scrubRetiredTasks(x.tasks ?? {}),
       weakSkills: x.weakSkills ?? [],
       path: x.path ?? null,
       profile,

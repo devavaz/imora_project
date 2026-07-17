@@ -1,20 +1,22 @@
 #!/usr/bin/env node
 /**
- * TTS listening-script validator — gates a Section-1 script before `tts:synth`.
+ * TTS listening-script validator — gates a script before `tts:synth`.
  *
  * Mirrors the app's grader (reading-questions.tsx `normalize`: trim + lowercase +
  * collapse whitespace — NO number-word normalization) so a script that passes
- * here is actually answerable in the app, AND enforces the IELTS-authenticity
- * rules in scripts/tts/AGENT.md that the author can't eyeball reliably:
- *   - 10 questions, range/items/answers aligned, no empty answers
+ * here is actually answerable in the app, AND enforces the rules in
+ * scripts/tts/AGENT.md that the author can't eyeball reliably:
+ *   - range/items/answers aligned, no empty answers
  *   - completion/short-answer answers SPOKEN verbatim in the transcript
  *     (text answers are hard-failed; numeric answers like times/prices are
  *      resolved through a small word→digit pass and only warned if unconfirmed)
  *   - answers revealed in ascending spoken order (the hard IELTS rule)
  *   - answers obey the stated word limit
- *   - voices resolve; turns reference declared speakers; transcript long enough
+ *   - voices resolve; turns reference declared speakers
  *   - spelling uses comma-space letters (never A-B-C hyphens) with gapAfterMs ≥ 600
  *   - digit-by-digit dictation turns have gapAfterMs ≥ 500
+ *   - difficulty=easy hard limits: ≤5 questions, ≤420 non-narrator words,
+ *     completion answers spoken twice (short-but-fun practice drills)
  *
  * Usage:
  *   node scripts/tts/validate.mjs <id|file.json> [more ...]
@@ -481,11 +483,30 @@ function validate(file) {
   // Answers are heard in the dialogue, never in the Narrator's "questions 1 to 10"
   // boilerplate — exclude Narrator turns so that intro text can't false-match
   // (e.g. answer "ten" colliding with "questions one to ten") or skew ordering.
-  const answerText = turns.filter((t) => t.speaker !== "Narrator").map((t) => t.text || "").join(" ");
+  const nonNarrTurns = turns.filter((t) => t.speaker !== "Narrator");
+  const answerText = nonNarrTurns.map((t) => t.text || "").join(" ");
   const words = transcript.split(/\s+/).filter(Boolean).length;
-  if (words && words < 450) warns.push(`transcript is ${words} words — thin (target 500–650 for a full Section)`);
-  if (words > 800) warns.push(`transcript is ${words} words — long`);
-  if (turns.length && turns.length < 20) warns.push(`only ${turns.length} turns — thin (target ~28–36)`);
+  const nonNarrWords = answerText.split(/\s+/).filter(Boolean).length;
+  const difficulty = ["easy", "medium", "hard"].includes(s.difficulty) ? s.difficulty : "easy";
+
+  // Length targets are difficulty-aware. Easy drills are short-but-fun mini practice.
+  if (difficulty === "easy") {
+    if (nonNarrWords > 420) {
+      errs.push(
+        `easy: non-narrator transcript is ${nonNarrWords} words (max 420) — shorten the scene or tag medium`,
+      );
+    } else if (nonNarrWords > 390) {
+      warns.push(`easy: non-narrator ${nonNarrWords} words — target 320–390 for a short fun drill`);
+    } else if (nonNarrWords && nonNarrWords < 300) {
+      warns.push(`easy: non-narrator only ${nonNarrWords} words — may feel thin (target 320–390 to achieve > 2:50 duration)`);
+    }
+  } else if (difficulty === "medium") {
+    if (words && words < 320) warns.push(`medium: transcript is ${words} words — thin (target ~350–500)`);
+    if (words > 650) warns.push(`medium: transcript is ${words} words — long (consider hard or trim)`);
+  } else {
+    if (words && words < 400) warns.push(`hard: transcript is ${words} words — thin (target ~450–650)`);
+    if (words > 800) warns.push(`hard: transcript is ${words} words — long`);
+  }
 
   // Spelling / digit dictation pacing (hyphen letter-chains fail; comma form needs write gaps)
   checkSpellingPacing(turns, errs, warns);
@@ -526,12 +547,21 @@ function validate(file) {
 
     for (let n = range[0]; n <= range[1]; n++) expected.push(n);
 
+    const rangeSize = range[1] - range[0] + 1;
+
+    // Easy hard limit: mini-drills stay short (multi "Which TWO" is range size 2 — fine).
+    if (difficulty === "easy" && rangeSize > 5) {
+      errs.push(
+        `easy: ${rangeSize} questions in range [${range[0]},${range[1]}] — max 5 (or retag difficulty medium)`,
+      );
+    }
+
     if (!isMulti) {
       for (const n of expected.filter(num => num >= range[0] && num <= range[1])) {
         if (!(String(n) in answers)) errs.push(`answer ${n} missing`);
       }
-      if (items.length && items.length !== (range[1] - range[0] + 1)) {
-        errs.push(`items(${items.length}) != range size(${range[1] - range[0] + 1})`);
+      if (items.length && items.length !== rangeSize) {
+        errs.push(`items(${items.length}) != range size(${rangeSize})`);
       }
     }
 
@@ -542,6 +572,17 @@ function validate(file) {
         const a = answers[it.number];
         if (a != null && !labels.has(norm(a))) {
           errs.push(`answer ${it.number} ("${a}") not in item options ${[...labels].join("/").toUpperCase()}`);
+        }
+        // Easy: keep options short and scannable
+        if (difficulty === "easy") {
+          for (const o of it.options || []) {
+            const ow = wordCount(o.text || "");
+            if (ow > 14) {
+              warns.push(
+                `easy MC Q${it.number} option ${o.label} is ${ow} words — target 6–12 for short fun drills`,
+              );
+            }
+          }
         }
       }
     } else if (isMulti) {
@@ -581,6 +622,38 @@ function validate(file) {
         if (max != null && !vals.some((one) => wordCount(one) <= max)) {
           errs.push(`answer ${n} ("${vals.join('" / "')}") exceeds the word limit (${g.wordLimit})`);
         }
+
+        // Easy: each completion answer should be heard twice (state + echo/confirm).
+        // Skip pure letter answers (maps) and multi-word phrases longer than 3 words
+        // (hard to double-echo cleanly). Numeric-only uses digit / word forms.
+        if (difficulty === "easy" && type !== "map_labeling" && type !== "diagram_labeling") {
+          const letterOnly = vals.every((one) => /^[A-Ha-h]$/.test(String(one).trim()));
+          if (!letterOnly) {
+            let bestHits = 0;
+            for (const one of vals) {
+              const raw = String(one).trim();
+              if (!raw || wordCount(raw) > 3) continue;
+              // Count whole-token occurrences in non-narrator text (case-insensitive).
+              const escaped = raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+              const re = new RegExp(`\\b${escaped}\\b`, "gi");
+              const hits = (answerText.match(re) || []).length;
+              if (hits > bestHits) bestHits = hits;
+              // Numeric: also count digit form occurrences
+              if (hasDigit(raw)) {
+                const d = digitsOf(raw);
+                if (d) {
+                  const digitHits = (answerText.match(new RegExp(d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) || []).length;
+                  if (digitHits > bestHits) bestHits = digitHits;
+                }
+              }
+            }
+            if (bestHits === 1) {
+              errs.push(
+                `easy: answer ${n} ("${vals.join('" / "')}") is spoken only once — say it twice (state + echo) or retag medium`,
+              );
+            }
+          }
+        }
       }
 
       // ── answers revealed in ascending spoken order (hard IELTS rule) ──
@@ -604,7 +677,7 @@ function validate(file) {
     if (empty) errs.push(`answer ${k} is empty`);
   }
 
-  // ── traps heuristic (Section-1 authenticity) ──
+  // ── traps heuristic ──
   // Spelled-out trap must be comma-space form only — hyphen chains are ERRORs above,
   // not a successful trap signal.
   const trapSignals = [
@@ -615,7 +688,15 @@ function validate(file) {
   const hasTranscriptTarget = groups.some(g => FROM_TRANSCRIPT.has(g.type) || g.type === "multiple_choice");
   if (hasTranscriptTarget) {
     const trapCount = trapSignals.filter((re) => re.test(transcript)).length;
-    if (trapCount === 0) warns.push("no listening traps detected (self-correction / spelled-out / rejected option) — IELTS Section 1 has 4–6");
+    if (trapCount === 0) {
+      warns.push(
+        difficulty === "easy"
+          ? "no listening traps detected — easy drills still want 1–2 fun ones (self-correction / rejected option)"
+          : "no listening traps detected (self-correction / spelled-out / rejected option)",
+      );
+    } else if (difficulty === "easy" && trapCount > 3) {
+      warns.push(`easy: ${trapCount} trap signals — keep to 1–2 fun traps so the drill stays light`);
+    }
   }
 
   return { errs, warns };

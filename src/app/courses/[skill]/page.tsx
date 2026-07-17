@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import Navbar from "@/components/Navbar";
+import { PageHeader, PageShell } from "@/components/PageShell";
 import {
   Headphones,
   BookOpen,
@@ -41,10 +41,9 @@ export default function SkillCoursesPage() {
   const { progress } = useCourseProgress();
   const { isPro } = usePro();
 
-  const freeCourseKeys = useMemo(
-    () => selectFreeCourseKeys(sections),
-    [sections],
-  );
+  // Compute free keys inline — React Compiler cannot preserve useMemo when
+  // `sections` from react-query is treated as a mutable dependency.
+  const freeCourseKeys = selectFreeCourseKeys(sections);
   const unlockHref = pricingHref(pathname || "/courses/all");
 
   // Flattened course list: all sections in order, or just the active section.
@@ -60,18 +59,15 @@ export default function SkillCoursesPage() {
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-5xl space-y-6 p-6 pb-24 md:p-8 max-md:p-4 max-md:pb-28">
-        {/* Header */}
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            {allMode ? "All Courses" : section?.title ?? "Courses"}
-          </h1>
-          <p className="mt-0.5 max-w-xl text-xs text-muted-foreground">
-            {allMode
+      <PageShell as="main">
+        <PageHeader
+          title={allMode ? "All Courses" : section?.title ?? "Courses"}
+          description={
+            allMode
               ? "Every course across all four skills, in order. Free includes 1 course per skill."
-              : section?.blurb}
-          </p>
-        </div>
+              : section?.blurb
+          }
+        />
 
         {/* Tabs: All + each skill */}
         <div className="flex items-center gap-6 overflow-x-auto border-b border-border/50 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -178,7 +174,7 @@ export default function SkillCoursesPage() {
             })}
           </div>
         )}
-      </main>
+      </PageShell>
     </div>
   );
 }

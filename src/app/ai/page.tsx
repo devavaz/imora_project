@@ -57,19 +57,32 @@ export default function AskAiPage() {
     scrollToBottom();
   }, [messages, loading]);
 
-  // Load conversations from LocalStorage on mount
+  // Load conversations from LocalStorage once after mount (defer setState
+  // out of the synchronous effect body to satisfy react-hooks rules).
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled || typeof window === "undefined") return;
       try {
-        const stored = localStorage.getItem("get9.ai.conversations") || localStorage.getItem("imora.ai.conversations");
-        if (stored) {
-          const parsed = JSON.parse(stored) as Conversation[];
-          setConversations(parsed.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()));
-        }
+        const stored =
+          localStorage.getItem("get9.ai.conversations") ||
+          localStorage.getItem("imora.ai.conversations");
+        if (!stored) return;
+        const parsed = JSON.parse(stored) as Conversation[];
+        if (cancelled) return;
+        setConversations(
+          parsed.sort(
+            (a, b) =>
+              new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+          ),
+        );
       } catch (e) {
         console.error("Failed to load conversations from localStorage:", e);
       }
-    }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const saveConversation = (id: string, updatedMessages: Message[]) => {
@@ -100,51 +113,8 @@ export default function AskAiPage() {
       console.error("Failed to save conversation to localStorage:", e);
     }
   };
-
   const handleSend = async (textToSend?: string) => {
-    const messageText = textToSend || input;
-    if (!messageText.trim() || loading) return;
-
-    if (!textToSend) setInput("");
-
-    let currentId = conversationId;
-    if (!currentId) {
-      currentId = "conv_" + Date.now();
-      setConversationId(currentId);
-    }
-
-    const updatedMessages = [...messages, { role: "user", content: messageText.trim() } as Message];
-    setMessages(updatedMessages);
-    saveConversation(currentId, updatedMessages);
-    setLoading(true);
-
-    try {
-      const res = await fetch("/api/ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: updatedMessages }),
-      });
-
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to get AI response.");
-      }
-
-      const data = await res.json();
-      const newMessages = [...updatedMessages, { role: "ai", content: data.text } as Message];
-      setMessages(newMessages);
-      saveConversation(currentId, newMessages);
-    } catch (e) {
-      const msg = (e as Error).message;
-      const newMessages = [
-        ...updatedMessages,
-        { role: "ai", content: `Sorry, I ran into an error: ${msg}. Please try again.` } as Message
-      ];
-      setMessages(newMessages);
-      saveConversation(currentId, newMessages);
-    } finally {
-      setLoading(false);
-    }
+    return; // AI Tutor is coming soon
   };
 
   const handleSelectConversation = (conv: Conversation) => {
@@ -217,7 +187,9 @@ export default function AskAiPage() {
           <div>
 
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">Ask Get9 AI</h1>
-            <p className="mt-0.5 text-xs text-muted-foreground">Chat with an expert IELTS tutor trained on writing, speaking, and test structures.</p>
+            <p className="mt-0.5 max-w-xl text-xs text-muted-foreground leading-relaxed">
+              Chat with an expert IELTS tutor trained on writing, speaking, and test structures.
+            </p>
           </div>
           <div className="flex items-center gap-2">
             {/* History Toggle Button */}
@@ -318,16 +290,16 @@ export default function AskAiPage() {
                       <button
                         key={s.text}
                         type="button"
-                        onClick={() => handleSend(s.text)}
-                        className="flex items-start gap-3 rounded-xl border border-border bg-white p-3 text-left transition-all hover:border-foreground/20 hover:shadow-[0_2px_8px_rgba(0,0,0,0.03)] active:scale-[0.99]"
+                        disabled={true}
+                        className="flex items-start gap-3 rounded-xl border border-border bg-slate-50/50 p-3 text-left transition-all cursor-not-allowed opacity-60 w-full"
                       >
                         <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${s.bg} ${s.tint}`}>
                           <Icon size={14} weight="duotone" />
                         </div>
                         <div className="flex-1 min-w-0 pr-1">
-                          <p className="text-xs font-semibold text-foreground leading-normal line-clamp-2">{s.text}</p>
+                          <p className="text-xs font-semibold text-foreground/75 leading-normal line-clamp-2">{s.text}</p>
                         </div>
-                        <ArrowRight size={12} className="text-muted-foreground/50 shrink-0 self-center" />
+                        <ArrowRight size={12} className="text-muted-foreground/30 shrink-0 self-center" />
                       </button>
                     );
                   })}
@@ -340,22 +312,21 @@ export default function AskAiPage() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  handleSend();
                 }}
                 className="flex items-center gap-2"
               >
                 <input
                   type="text"
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder="Ask a question or explain what you're stuck on..."
-                  disabled={loading}
-                  className="flex-1 rounded-xl border border-border bg-slate-50/50 px-4 py-3 text-sm focus:border-primary/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/10 transition-all placeholder:text-muted-foreground/60"
+                  value=""
+                  readOnly
+                  placeholder="AI Tutor is coming soon..."
+                  disabled={true}
+                  className="flex-1 rounded-xl border border-border bg-slate-50/50 px-4 py-3 text-sm focus:outline-none transition-all placeholder:text-muted-foreground/60 cursor-not-allowed"
                 />
                 <button
-                  type="submit"
-                  disabled={!input.trim() || loading}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-white transition-all hover:bg-primary-hover disabled:opacity-40 disabled:cursor-not-allowed"
+                  type="button"
+                  disabled={true}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/40 text-white cursor-not-allowed"
                   aria-label="Send message"
                 >
                   <PaperPlaneTilt size={16} weight="fill" />

@@ -41,7 +41,8 @@ export async function GET() {
     slots.sort((a, b) => a.bookId.localeCompare(b.bookId) || a.testNumber - b.testNumber || a.kind.localeCompare(b.kind) || a.index - b.index);
     return NextResponse.json({ slots });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    console.error("[admin.cambridge-assets] GET failed:", error);
+    return NextResponse.json({ error: "Could not load assets" }, { status: 500 });
   }
 }
 
@@ -69,7 +70,8 @@ export async function POST(req: Request) {
     const override = await uploadAssetOverride(slot, buffer, file.type);
     return NextResponse.json({ ok: true, ...override });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    console.error("[admin.cambridge-assets] POST failed:", error);
+    return NextResponse.json({ error: "Could not upload asset" }, { status: 500 });
   }
 }
 
@@ -84,6 +86,7 @@ export async function DELETE(req: Request) {
     await deleteAssetOverride(slot);
     return NextResponse.json({ ok: true });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    console.error("[admin.cambridge-assets] DELETE failed:", error);
+    return NextResponse.json({ error: "Could not delete asset" }, { status: 500 });
   }
 }

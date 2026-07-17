@@ -125,7 +125,21 @@ function normalizeGroup(g, changes, path) {
         changes.push(`${ip}: question → prompt`);
       }
       if (item.prompt && typeof item.prompt === "string") {
-        const next = normalizeBlanks(item.prompt);
+        let next = normalizeBlanks(item.prompt);
+        // Choice-based types: trailing unnumbered blanks are stem ellipses, not
+        // fill-ins. Restore "has _____" → "has ..." so MCQ keeps A–D radios.
+        const choiceTypes = new Set([
+          "multiple_choice",
+          "multiple_choice_multi",
+          "matching_sentence_endings",
+          "matching_features",
+          "matching_headings",
+          "yes_no_not_given",
+          "true_false_not_given",
+        ]);
+        if (choiceTypes.has(g.type) && /_____\s*$/.test(next) && !/\d+_____\s*$/.test(next)) {
+          next = next.replace(/\s*_____\s*$/u, " ...").replace(/\s{2,}/g, " ").trim();
+        }
         if (next !== item.prompt) {
           item.prompt = next;
           changes.push(`${ip}.prompt: blanks normalized`);

@@ -83,7 +83,7 @@ export async function loadPart2Cues(): Promise<{
 }> {
   try {
     const index = await getCambridgeBookIndex();
-    let cues = fromSummaries(index).filter((c) => c.topic.length >= 8);
+    const cues = fromSummaries(index).filter((c) => c.topic.length >= 8);
 
     // Summaries may still be old (first-line cue only) — if too few real cards, full catalog.
     if (cues.length < 15) {

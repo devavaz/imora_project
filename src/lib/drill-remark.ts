@@ -1,6 +1,6 @@
 // Performance-based remark shown when a practice drill is finished. Turns a
 // raw score into a short, encouraging line tuned to accuracy — mirrors the
-// completion feedback used across the practice UX (drills + dictation).
+// completion feedback used across the practice UX.
 
 export interface DrillRemark {
   /** Short headline, e.g. "Excellent work". */

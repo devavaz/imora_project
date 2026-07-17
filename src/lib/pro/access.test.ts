@@ -20,7 +20,8 @@ describe("bookCategory", () => {
     expect(bookCategory("zim-1")).toBe("trainer");
     expect(bookCategory("gold-1")).toBe("extra");
     expect(bookCategory("real-ielts-trainer")).toBe("past-papers");
-    expect(bookCategory("101")).toBe("101");
+    expect(bookCategory("road-to-ielts-reading")).toBe("extra");
+    expect(bookCategory("lee-actual-rw")).toBe("extra");
   });
 });
 
@@ -34,7 +35,6 @@ describe("selectFreeTestPacks", () => {
       { bookId: "zim-1", testNumber: 2 },
       { bookId: "gold-1", testNumber: 1 },
       { bookId: "real-ielts-trainer", testNumber: 1 },
-      { bookId: "101", testNumber: 1 },
     ]);
 
     expect(free).toEqual(
@@ -43,7 +43,6 @@ describe("selectFreeTestPacks", () => {
         "zim-1/test-1",
         "gold-1/test-1",
         "real-ielts-trainer/test-1",
-        "101/test-1",
       ]),
     );
     expect(isFreeTestPack(free, "cambridge-1", 1)).toBe(true);

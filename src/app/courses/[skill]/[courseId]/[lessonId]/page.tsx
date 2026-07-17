@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import { type SkillKey, SKILL_META } from "@/data/courses/ielts-curriculum";
 import { getLesson, getLessonBody } from "@/data/courses/ielts-curriculum.server";
+import { canAccessCourse } from "@/lib/pro/server";
+import { ProExamGate } from "@/components/ProExamGate";
 import LessonShell from "./LessonShell";
 import { Callout, Flow, Steps, Step, Compare, Do, Dont, BandScale, KeyTerm, Figure, type CalloutType } from "@/components/lesson/blocks";
 
@@ -30,12 +32,11 @@ export async function generateMetadata({ params }: LessonPageProps): Promise<Met
   };
 }
 
-// Lesson content (MDX in Firestore) is static between content-generation runs.
-// ISR-cache the rendered page for an hour instead of re-reading Firestore and
-// re-compiling MDX on every request; freshly generated lessons still appear
-// within the revalidation window without a rebuild. This route has dynamic
-// params and no generateStaticParams, so pages are built on-demand then cached.
-export const revalidate = 3600;
+// Auth-aware freemium: paid courses call cookies() via canAccessCourse.
+// Must be force-dynamic — with `revalidate` (ISR) Next 16 throws
+// DYNAMIC_SERVER_USAGE when cookies() runs during static generation, and
+// caching locked lesson HTML would also leak Pro content via CDN.
+export const dynamic = "force-dynamic";
 
 // Only these JSX components are allowed through; any other "<Tag" (or stray "<")
 // is escaped so generated content can never break MDX compilation.
@@ -174,6 +175,17 @@ export default async function LessonPage({ params }: Params) {
   const found = await getLesson(skill, courseId, lessonId);
   if (!found) notFound();
 
+  // Gate before loading MDX body — locked courses never pay for lesson fetch
+  // and never ship Pro content in the HTML payload.
+  const access = await canAccessCourse(skill, courseId);
+  if (!access.allowed) {
+    return (
+      <ProExamGate isFreeContent={false} skillLabel="course lesson">
+        {null}
+      </ProExamGate>
+    );
+  }
+
   const { skill: section, course, lesson, index, prev, next } = found;
 
   const body = await getLessonBody(skill, courseId, lessonId);
@@ -211,6 +223,7 @@ export default async function LessonPage({ params }: Params) {
         prev={prev ? { slug: prev.slug, title: prev.title } : null}
         next={next ? { slug: next.slug, title: next.title } : null}
         quiz={lesson.quiz ?? TEST_QUIZ}
+        isFreeContent={access.isFree}
       >
         <MDXRemote source={mdx} components={mdxComponents} />
       </LessonShell>

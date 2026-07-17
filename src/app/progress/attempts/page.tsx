@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import Navbar from "@/components/Navbar";
+import { PageHeader, PageShell } from "@/components/PageShell";
 import { useAuth } from "@/context/AuthContext";
 import {
   BookOpen,
@@ -178,12 +179,11 @@ export default function AttemptsPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
-      <main className="mx-auto w-full max-w-5xl space-y-5 p-6 pb-24 md:p-8 max-md:p-4 max-md:pb-28">
-        {/* Header */}
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your attempts</h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">Review your completed tests, skill by skill.</p>
-        </div>
+      <PageShell as="main">
+        <PageHeader
+          title="Your attempts"
+          description="Review your completed tests, skill by skill."
+        />
 
         {/* Skill tabs */}
         <div className="flex items-center gap-1 overflow-x-auto border-b border-border">
@@ -328,7 +328,7 @@ export default function AttemptsPage() {
             })}
           </div>
         )}
-      </main>
+      </PageShell>
     </div>
   );
 }

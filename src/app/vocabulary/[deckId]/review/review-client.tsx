@@ -26,14 +26,33 @@ import {
   type VocabRating,
 } from "@/lib/vocab/srs";
 import {
+  DECKS,
+  DUE_REVIEW_ID,
   FREE_VOCAB_DECK_ID,
+  TINTS,
   getDeck,
   getDeckWords,
+  type Deck,
   type Word,
 } from "../../data";
 
 type Rating = VocabRating;
-type SessionCard = { w: Word; box: number; lapses: number };
+/** A card in a review session. `deckId` is per-card so the cross-deck "Due
+ *  today" queue can mix words from many decks and still rate against the right
+ *  progress key. */
+type SessionCard = { w: Word; deckId: string; box: number; lapses: number };
+
+/** Synthetic deck used to theme the cross-deck "Due today" review. */
+const DUE_REVIEW_DECK: Deck = {
+  id: DUE_REVIEW_ID,
+  title: "Due today",
+  blurb: "Every word spaced repetition scheduled for now, across all decks.",
+  icon: Sparkles,
+  tint: TINTS.green,
+  total: 0,
+  mastered: 0,
+  learning: 0,
+};
 
 const RATINGS: Array<{
   id: Rating;
@@ -73,7 +92,8 @@ const RATINGS: Array<{
 ];
 
 export function ReviewClient({ deckId }: { deckId: string }) {
-  const deck = getDeck(deckId)!;
+  const isDueMode = deckId === DUE_REVIEW_ID;
+  const deck = isDueMode ? DUE_REVIEW_DECK : getDeck(deckId)!;
   const { isPro, loading: proLoading } = usePro();
   const { entries, loading: progressLoading, rateWord, flushProgress, getEntry } =
     useVocabProgress();
@@ -81,33 +101,53 @@ export function ReviewClient({ deckId }: { deckId: string }) {
 
   const isMine = deckId === MY_WORDS_DECK_ID;
   const isFreeDeck = deckId === FREE_VOCAB_DECK_ID;
-  // My words + free sample deck are open; other decks need Pro.
-  const deckAllowed = canAccess(isPro, isFreeDeck || isMine);
+  // My words + free sample deck are open; single locked decks and the
+  // cross-deck "Due today" queue need Pro.
+  const deckAllowed = isDueMode ? isPro : canAccess(isPro, isFreeDeck || isMine);
 
   const baseWords = useMemo(() => {
     if (isMine) return asFlashcards as Word[];
+    if (isDueMode) return [];
     return getDeckWords(deckId);
-  }, [deckId, isMine, asFlashcards]);
+  }, [deckId, isMine, isDueMode, asFlashcards]);
+
+  // Candidate cards tagged with their source deck. For "Due today" this spans
+  // every deck (Pro-gated); otherwise it's just the current deck.
+  const sourceCards = useMemo<Array<{ deckId: string; w: Word }>>(() => {
+    if (isMine) return (asFlashcards as Word[]).map((w) => ({ deckId, w }));
+    if (isDueMode) {
+      const out: Array<{ deckId: string; w: Word }> = [];
+      for (const d of DECKS) {
+        const words =
+          d.id === MY_WORDS_DECK_ID ? (asFlashcards as Word[]) : getDeckWords(d.id);
+        for (const w of words) out.push({ deckId: d.id, w });
+      }
+      return out;
+    }
+    return baseWords.map((w) => ({ deckId, w }));
+  }, [deckId, isMine, isDueMode, asFlashcards, baseWords]);
 
   const initial = useMemo<SessionCard[]>(() => {
-    let words = baseWords;
-    // Free limit only on the Essential sample deck — not on My words.
-    if (!isPro && isFreeDeck) words = words.slice(0, FREE_VOCAB_CARDS);
-
     const now = Date.now();
-    const withProg = words.map((w) => {
-      const e = getEntry(deckId, w.word);
+    let cards = sourceCards.map(({ deckId: dId, w }) => {
+      const e = getEntry(dId, w.word);
       return {
         w,
+        deckId: dId,
         box: e?.box ?? 0,
         lapses: e?.lapses ?? 0,
         due: isDue(e, now),
       };
     });
-    withProg.sort((a, b) => Number(b.due) - Number(a.due));
-    return withProg.map(({ w, box, lapses }) => ({ w, box, lapses }));
+    // "Due today" only surfaces cards that are actually due right now.
+    if (isDueMode) cards = cards.filter((c) => c.due);
+    // Free limit only on the Essential sample deck — not on My words.
+    else if (!isPro && isFreeDeck) cards = cards.slice(0, FREE_VOCAB_CARDS);
+
+    cards.sort((a, b) => Number(b.due) - Number(a.due));
+    return cards.map(({ w, deckId: dId, box, lapses }) => ({ w, deckId: dId, box, lapses }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baseWords, deckId, isPro, isFreeDeck, progressLoading, entries]);
+  }, [sourceCards, isDueMode, isPro, isFreeDeck, progressLoading, entries]);
 
   const total = initial.length;
   const freeSampleSession = !isPro && isFreeDeck;
@@ -135,6 +175,11 @@ export function ReviewClient({ deckId }: { deckId: string }) {
 
   const current = queue[0];
   const done = sessionReady && queue.length === 0 && !showFreeUpsell;
+  // Nothing scheduled → show an "all caught up" screen instead of a 0-card
+  // completion modal with confetti.
+  const emptyDue = isDueMode && sessionReady && total === 0;
+  // The word's source deck themes the card (title + accent) in the mixed queue.
+  const currentDeck = current ? getDeck(current.deckId) ?? deck : deck;
 
   const restart = useCallback(() => {
     setQueue(initial);
@@ -154,8 +199,11 @@ export function ReviewClient({ deckId }: { deckId: string }) {
       setFlipped(false);
       setReviews((r) => r + 1);
 
-      // Local-first + batched server flush (not 1 Firebase write per click)
-      rateWord(deckId, current.w.word, rating);
+      // Local-first + batched server flush (not 1 Firebase write per click).
+      // Rate against the card's own deck so the cross-deck queue writes the
+      // right progress key. Reuse the returned SRS entry for the in-session
+      // requeue so the box/lapse math lives only in applyRating.
+      const nextEntry = rateWord(current.deckId, current.w.word, rating);
 
       if (freeSampleSession) {
         if (rating === "good" || rating === "easy") setGraduated((g) => g + 1);
@@ -176,18 +224,16 @@ export function ReviewClient({ deckId }: { deckId: string }) {
           return rest;
         }
         if (rating === "again") setLapses((l) => l + 1);
-        const newBox =
-          rating === "again" ? 1 : Math.max(1, card.box);
         const updated: SessionCard = {
           ...card,
-          box: newBox,
-          lapses: card.lapses + (rating === "again" ? 1 : 0),
+          box: nextEntry.box,
+          lapses: nextEntry.lapses,
         };
         const offset = Math.min(rating === "again" ? 2 : 4, rest.length);
         return [...rest.slice(0, offset), updated, ...rest.slice(offset)];
       });
     },
-    [current, deckId, freeSampleSession, rateWord, flushProgress],
+    [current, freeSampleSession, rateWord, flushProgress],
   );
 
   // Flush when session completes (completion modal)
@@ -216,7 +262,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
   }, [flipped, done, flip, rate, sessionReady]);
 
   useEffect(() => {
-    if (!done) return;
+    if (!done || total === 0) return;
     if (typeof window === "undefined") return;
     import("canvas-confetti")
       .then(({ default: confetti }) =>
@@ -230,7 +276,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
         }),
       )
       .catch(() => {});
-  }, [done]);
+  }, [done, total]);
 
   const progress = total ? Math.round((graduated / total) * 100) : 0;
 
@@ -249,6 +295,29 @@ export function ReviewClient({ deckId }: { deckId: string }) {
           <h1 className="text-xl font-black tracking-tight">My words is empty</h1>
           <p className="text-sm text-muted-foreground">
             Open any deck and tap the bookmark on a word to save it here for personal review.
+          </p>
+          <Link
+            href="/vocabulary"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white hover:bg-primary-hover"
+          >
+            Browse decks
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (emptyDue && deckAllowed) {
+    return (
+      <div className="min-h-screen w-full bg-background text-foreground flex flex-col items-center justify-center px-6 min-[901px]:-ml-[180px] min-[901px]:w-screen">
+        <div className="max-w-sm text-center space-y-4">
+          <div className="mx-auto h-16 w-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
+            <Check className="h-8 w-8" strokeWidth={2.5} />
+          </div>
+          <h1 className="text-xl font-black tracking-tight">All caught up</h1>
+          <p className="text-sm text-muted-foreground">
+            Nothing is due for review right now. Learn new words from any deck, or check back later.
           </p>
           <Link
             href="/vocabulary"
@@ -331,7 +400,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
             {graduated}/{total}
           </span>
           <Link
-            href={`/vocabulary/${deckId}`}
+            href={isDueMode ? "/vocabulary" : `/vocabulary/${deckId}`}
             className="hidden sm:inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
             aria-label="Browse all words"
           >
@@ -346,9 +415,9 @@ export function ReviewClient({ deckId }: { deckId: string }) {
             <div className="flex items-center justify-center gap-2 mb-4">
               <span
                 className="text-[11px] font-semibold uppercase tracking-wider"
-                style={{ color: deck.tint.accent }}
+                style={{ color: currentDeck.tint.accent }}
               >
-                {deck.title}
+                {currentDeck.title}
               </span>
             </div>
 
@@ -373,7 +442,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
                   <FrontFace word={current.w} />
                 </div>
                 <div className="absolute inset-0 rounded-2xl bg-white ring-1 ring-border shadow-sm p-6 sm:p-8 flex flex-col overflow-y-auto [backface-visibility:hidden] [-webkit-backface-visibility:hidden] [transform:rotateY(180deg)]">
-                  <BackFace word={current.w} accent={deck.tint.accent} />
+                  <BackFace word={current.w} accent={currentDeck.tint.accent} />
                 </div>
               </div>
             </div>

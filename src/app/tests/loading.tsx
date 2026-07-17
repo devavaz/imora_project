@@ -9,16 +9,16 @@ export default function TestsLoading() {
     <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
       <Navbar />
 
-      <div className="flex-1 p-6 md:p-8 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full">
+      <div className="flex-1 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full p-6 pb-24 md:p-8 max-md:p-4 max-md:pb-28">
         {/* Page header */}
-        <div className="space-y-2">
+        <div className="space-y-1">
           <Bar className="h-7 w-44" />
-          <Bar className="h-3 w-56" />
+          <Bar className="h-3 w-72 max-w-full" />
         </div>
 
-        {/* Category tabs */}
+        {/* Category tabs (All + sources) */}
         <div className="flex gap-1 w-fit bg-secondary/30 p-0.5 rounded-lg border border-border/30">
-          {Array.from({ length: 5 }).map((_, i) => (
+          {Array.from({ length: 7 }).map((_, i) => (
             <Bar key={i} className="h-7 w-20" />
           ))}
         </div>
