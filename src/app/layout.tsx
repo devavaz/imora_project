@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { AuthProvider } from "@/context/AuthContext";
 import { XpPillProvider } from "@/context/XpPillContext";
 import QueryProvider from "@/components/QueryProvider";
+import AuthGate from "@/components/AuthGate";
 import DeferredFeedback from "@/components/DeferredFeedback";
 import ClickSound from "@/components/ClickSound";
 import { ToastHub } from "@/lib/toast";
@@ -144,8 +145,10 @@ export default function RootLayout({
         />
         <QueryProvider>
           <AuthProvider>
-            <XpPillProvider>{children}</XpPillProvider>
-            <DeferredFeedback />
+            <AuthGate>
+              <XpPillProvider>{children}</XpPillProvider>
+              <DeferredFeedback />
+            </AuthGate>
           </AuthProvider>
           <ToastHub />
           <ClickSound />

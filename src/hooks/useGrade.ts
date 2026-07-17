@@ -13,6 +13,14 @@ export function useGrade() {
   const lastRef = useRef<{ key: string; grade: GradeResult } | null>(null);
   const inFlight = useRef(false);
 
+  const reset = useCallback(() => {
+    inFlight.current = false;
+    lastRef.current = null;
+    setStatus("idle");
+    setGrade(null);
+    setError(null);
+  }, []);
+
   const run = useCallback(async (body: GradeInput): Promise<GradeResult | null> => {
     if (inFlight.current) return null;
     const key = JSON.stringify(body);
@@ -46,5 +54,5 @@ export function useGrade() {
     }
   }, []);
 
-  return { status, grade, error, run };
+  return { status, grade, error, run, reset };
 }

@@ -155,11 +155,13 @@ function speakingItem(personalized = false): DailyChallengeItem {
     questionType: null,
     title: "Speaking: a cue card",
     desc: personalized ? "Your weakest skill — record a long turn" : "Record a Part 2 long turn",
-    href: "/tests?skill=Speaking",
+    // Direct Part 2 gym (not the tests hub filter) so the tile opens the cue card.
+    href: "/tests/speaking",
     icon: "Microphone",
     color: "text-emerald-500",
     bg: "bg-emerald-500/10",
     xp: 50,
+    // Any speaking practice session counts (Part 2 gym records module: "speaking").
     match: { module: "speaking" },
     personalized,
   };

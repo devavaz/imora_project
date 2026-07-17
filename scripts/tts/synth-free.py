@@ -390,8 +390,8 @@ async def render(script_id: str, provider: str, wire: bool):
         # Clean product ids: never prefix tts- or suffix -kokoro/-edge
         entry_id = script_id
         credit = "Get9 · original IELTS listening practice"
-        type_aliases = {"form_completion": "note_completion", "matching": "matching_features"}
-        type_aliases = {"form_completion": "note_completion", "matching": "matching_features"}
+        # Product "Matching" = matching_information; "Matching Features" = matching_features
+        type_aliases = {"form_completion": "note_completion", "matching": "matching_information"}
         
         if "group" in script["drill"]:
             raw_type = script["drill"]["group"]["type"]

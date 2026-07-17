@@ -31,9 +31,19 @@ interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialView?: View;
+  /**
+   * Required sign-in: no dismiss via X / backdrop / Escape.
+   * Used by AuthGate when the page is locked for guests.
+   */
+  required?: boolean;
 }
 
-export default function AuthModal({ isOpen, onClose, initialView = "signin" }: AuthModalProps) {
+export default function AuthModal({
+  isOpen,
+  onClose,
+  initialView = "signin",
+  required = false,
+}: AuthModalProps) {
   const [view, setView] = useState<View>(initialView);
   const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState("");
@@ -61,9 +71,9 @@ export default function AuthModal({ isOpen, onClose, initialView = "signin" }: A
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !required) onClose();
     },
-    [onClose],
+    [onClose, required],
   );
 
   useEffect(() => {
@@ -166,27 +176,44 @@ export default function AuthModal({ isOpen, onClose, initialView = "signin" }: A
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      {/* Backdrop */}
+      {/* Frosted backdrop — same treatment as landing “Get started” modal */}
       <div
-        className="absolute inset-0 bg-foreground/30 backdrop-blur-[2px] animate-[fadeIn_0.2s_ease-out]"
-        onClick={onClose}
+        className={`absolute inset-0 animate-[fadeIn_0.2s_ease-out] ${
+          required
+            ? "bg-foreground/40 backdrop-blur-md"
+            : "bg-foreground/30 backdrop-blur-[2px]"
+        }`}
+        onClick={required ? undefined : onClose}
+        aria-hidden
       />
 
       {/* Modal */}
-      <div className="relative z-10 w-full max-w-[420px] animate-[slideUp_0.3s_ease-out]">
+      <div
+        className="relative z-10 w-full max-w-[420px] animate-[slideUp_0.3s_ease-out]"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
+      >
         <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-[0_24px_80px_rgba(0,0,0,0.12)]">
 
           {/* Header */}
           <div className="relative px-8 pt-8 pb-2">
-            <button
-              onClick={onClose}
-              className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-foreground"
-            >
-              <X size={18} weight="bold" />
-            </button>
+            {!required && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-foreground"
+                aria-label="Close"
+              >
+                <X size={18} weight="bold" />
+              </button>
+            )}
 
             <div className="text-center">
-              <h2 className="text-2xl font-black tracking-tight text-foreground">
+              <h2
+                id="auth-modal-title"
+                className="text-2xl font-black tracking-tight text-foreground"
+              >
                 {headerTitle}
               </h2>
               <p className="mt-1.5 text-sm text-muted">

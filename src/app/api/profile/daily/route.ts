@@ -2,8 +2,17 @@ import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase/admin";
 import { getUser } from "@/lib/auth-server";
 import { FieldValue } from "firebase-admin/firestore";
-import { localDateString, localYesterday, profileTimeZone } from "@/lib/local-day";
+import { localDateString, profileTimeZone } from "@/lib/local-day";
 import { apiError, apiUnauthorized } from "@/lib/api-error";
+import {
+  computeStreakAdvance,
+  normalizeLoginDay,
+  type StreakData,
+} from "@/lib/streak";
+import {
+  rewardForDay,
+  rewardPhaseForStreak,
+} from "@/lib/daily-rewards";
 
 // ─── GET — returns daily activity + challenge state in one read ───────────────
 export async function GET() {
@@ -33,36 +42,6 @@ export async function GET() {
   }
 }
 
-// Reward schedule — must match client-side display in home/page.tsx
-const DAILY_REWARDS: Record<number, { xp?: number; freeze?: boolean }> = {
-  1: { xp: 10 },
-  2: { xp: 15 },
-  3: { xp: 20 },
-  4: { freeze: true },
-  5: { xp: 30 },
-  6: { xp: 40 },
-  7: { xp: 100 },
-};
-
-type StreakData = {
-  streak?: number;
-  longest_streak?: number;
-  streakFreezes?: number;
-  lastLoginDate?: unknown;
-};
-
-type StreakOutcome = {
-  /** Streak was already advanced for `today` — no writes needed. */
-  alreadyTracked: boolean;
-  streak: number;
-  /** Profile fields to write (streak/longest_streak/lastLoginDate); excludes streakFreezes. */
-  updates: Record<string, unknown>;
-  /** Net change to apply to streakFreezes (−1 when a freeze rescued the streak). */
-  freezeDelta: number;
-  usedFreeze: boolean;
-  streakBrokenReason: string | null;
-};
-
 /**
  * Advance the daily streak once per local day. Shared by the `login` and
  * `claim` actions so that either "showing up" signal keeps the streak alive.
@@ -74,65 +53,18 @@ async function advanceStreak(
   data: StreakData,
   tz: string,
   today: string,
-): Promise<StreakOutcome> {
-  const lastLogin = data.lastLoginDate ? String(data.lastLoginDate).slice(0, 10) : null;
-  if (lastLogin === today) {
-    return {
-      alreadyTracked: true,
-      streak: data.streak || 0,
-      updates: {},
-      freezeDelta: 0,
-      usedFreeze: false,
-      streakBrokenReason: null,
-    };
-  }
+) {
+  const lastLogin = normalizeLoginDay(data.lastLoginDate, tz);
 
-  const yesterday = localYesterday(tz);
-
+  // Whether the previous tracked day met the practice goal (≥3 problems).
   let lastActiveDayMet = true;
-  if (lastLogin) {
+  if (lastLogin && lastLogin !== today) {
     const activityDoc = await profileRef.collection("dailyActivity").doc(lastLogin).get();
     const ps = activityDoc.exists ? activityDoc.data()?.problemsSolved || 0 : 0;
     lastActiveDayMet = ps >= 3;
   }
 
-  let newStreak = data.streak || 0;
-  let freezeDelta = 0;
-  let usedFreeze = false;
-  let streakBrokenReason: string | null = null;
-
-  if (lastLogin === yesterday && lastActiveDayMet) {
-    newStreak += 1;
-  } else if (lastLogin === yesterday && !lastActiveDayMet) {
-    if ((data.streakFreezes || 0) > 0) {
-      newStreak += 1;
-      usedFreeze = true;
-      freezeDelta = -1;
-    } else {
-      newStreak = 1;
-      streakBrokenReason = "fewer than 3 problems solved";
-    }
-  } else if (lastLogin && lastLogin < yesterday && (data.streakFreezes || 0) > 0) {
-    newStreak += 1;
-    usedFreeze = true;
-    freezeDelta = -1;
-  } else {
-    newStreak = 1;
-    if (lastLogin && lastLogin < yesterday) streakBrokenReason = "missed a day";
-  }
-
-  return {
-    alreadyTracked: false,
-    streak: newStreak,
-    updates: {
-      streak: newStreak,
-      longest_streak: Math.max(newStreak, data.longest_streak || 0),
-      lastLoginDate: new Date().toISOString(),
-    },
-    freezeDelta,
-    usedFreeze,
-    streakBrokenReason,
-  };
+  return computeStreakAdvance(data, tz, today, lastActiveDayMet);
 }
 
 // ─── POST — streak login tracking + daily reward claim ───────────────────────
@@ -179,8 +111,14 @@ export async function POST(request: Request) {
     }
 
     if (action === "claim") {
-      const claimedRewards = data.claimedRewards || [];
-      if (claimedRewards.includes(today)) {
+      const claimedRewards: string[] = data.claimedRewards || [];
+      // claimedRewards store local YYYY-MM-DD; also accept legacy ISO prefixes.
+      const alreadyClaimed = claimedRewards.some((d) => {
+        if (d === today) return true;
+        // legacy: full ISO stored by mistake
+        return normalizeLoginDay(d, tz) === today;
+      });
+      if (alreadyClaimed) {
         return NextResponse.json({ error: "Already claimed today" }, { status: 400 });
       }
 
@@ -190,8 +128,8 @@ export async function POST(request: Request) {
       const outcome = await advanceStreak(profileRef, data, tz, today);
 
       const streak = outcome.streak || 1;
-      const dayOfCycle = ((streak - 1) % 7) + 1;
-      const reward = DAILY_REWARDS[dayOfCycle] ?? { xp: 10 };
+      const phase = rewardPhaseForStreak(streak);
+      const reward = rewardForDay(phase.rewardDay);
 
       const updates: Record<string, unknown> = {
         ...outcome.updates,
@@ -210,6 +148,9 @@ export async function POST(request: Request) {
         xp_claimed: reward.xp ?? 0,
         freeze_granted: reward.freeze ?? false,
         streak,
+        dayOfCycle: phase.rewardDay,
+        phaseLength: phase.length,
+        phaseDay: phase.day,
         usedFreeze: outcome.usedFreeze,
         streakBrokenReason: outcome.streakBrokenReason,
         message: reward.freeze ? "Streak freeze granted!" : `Claimed ${reward.xp} XP!`,

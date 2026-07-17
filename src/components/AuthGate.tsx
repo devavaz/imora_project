@@ -1,0 +1,102 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";
+
+const AuthModal = dynamic(() => import("./AuthModal"), { ssr: false });
+
+/**
+ * Routes guests may open without signing in.
+ * Everything else shows a required AuthModal and hides page content.
+ */
+const PUBLIC_EXACT = new Set([
+  "/",
+  "/login",
+  "/pricing",
+  // Marketing / legal surfaces that should stay crawlable
+  "/profile/about",
+]);
+
+const SESSION_STAMP_PREFIX = "get9.sessionMint.";
+const SESSION_STAMP_MAX_AGE_MS = 20 * 60 * 60 * 1000;
+
+function isPublicPath(pathname: string | null): boolean {
+  if (!pathname) return false;
+  if (PUBLIC_EXACT.has(pathname)) return true;
+  if (pathname.startsWith("/pricing/")) return true;
+  return false;
+}
+
+/** True if this browser recently minted a session (returning signed-in user). */
+function hasRecentSessionStamp(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(SESSION_STAMP_PREFIX)) continue;
+      const at = Number(localStorage.getItem(key));
+      if (at > 0 && Date.now() - at < SESSION_STAMP_MAX_AGE_MS) return true;
+    }
+  } catch {
+    /* private mode */
+  }
+  return false;
+}
+
+/**
+ * App-wide sign-in gate. Renders children only for authenticated users
+ * (or on public routes). Guests see a non-dismissible auth modal.
+ */
+export default function AuthGate({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const { user, loading } = useAuth();
+  const publicRoute = isPublicPath(pathname);
+
+  if (publicRoute) {
+    return <>{children}</>;
+  }
+
+  // Returning users: show the page while Firebase finishes hydrating so /home
+  // doesn't flash a spinner on every navigation.
+  if (loading) {
+    if (hasRecentSessionStamp()) {
+      return <>{children}</>;
+    }
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div
+          className="h-8 w-8 animate-spin rounded-full border-2 border-brand-primary border-t-transparent"
+          aria-label="Loading"
+        />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <>
+        {/* Keep page content under the modal so backdrop-blur has something to
+            frost (same look as Get Started on the landing). Block interaction. */}
+        <div
+          aria-hidden
+          // @ts-expect-error React 19 supports inert; types may lag in some setups
+          inert=""
+          className="pointer-events-none min-h-screen select-none"
+        >
+          {children}
+        </div>
+        <AuthModal
+          isOpen
+          required
+          initialView="signin"
+          onClose={() => {
+            /* required: modal stays open until sign-in */
+          }}
+        />
+      </>
+    );
+  }
+
+  return <>{children}</>;
+}
