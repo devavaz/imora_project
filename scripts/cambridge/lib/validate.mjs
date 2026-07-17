@@ -100,20 +100,36 @@ function collectItemNumbers(sections) {
   return nums;
 }
 
+/**
+ * Modern IELTS is 40/40. Early Cambridge Practice Tests (book 1 era) sometimes
+ * print 38–42 items. Accept a continuous 1..N block when N is in 38–42;
+ * otherwise require exactly expectedMax (usually 40).
+ */
+function resolveExpectedCount(nums, expectedMax) {
+  if (!nums.length) return expectedMax;
+  const max = Math.max(...nums);
+  const min = Math.min(...nums);
+  if (min === 1 && max >= 38 && max <= 42 && nums.length === max) {
+    return max;
+  }
+  return expectedMax;
+}
+
 function checkNumbering(skill, sections, expectedMax, issues, basePath) {
   const nums = collectItemNumbers(sections);
   const set = new Set(nums);
-  if (nums.length !== expectedMax) {
+  const expected = resolveExpectedCount(nums, expectedMax);
+  if (nums.length !== expected) {
     issues.push(
       issue(
         "error",
         "q_count",
         basePath,
-        `${skill} has ${nums.length} item(s); expected ${expectedMax}`,
+        `${skill} has ${nums.length} item(s); expected ${expected}`,
       ),
     );
   }
-  for (let n = 1; n <= expectedMax; n++) {
+  for (let n = 1; n <= expected; n++) {
     if (!set.has(n)) {
       issues.push(
         issue("error", "q_missing", basePath, `${skill} missing question number ${n}`),
@@ -593,11 +609,20 @@ function validateListeningSection(section, index, issues) {
   }
 }
 
-function validateAnswerKey(test, issues) {
-  for (const skill of ["reading", "listening"]) {
+function validateAnswerKey(test, issues, opts = {}) {
+  const skills = opts.listeningOnly
+    ? ["listening"]
+    : opts.readingOnly
+      ? ["reading"]
+      : ["reading", "listening"];
+  for (const skill of skills) {
     const key = test.answerKey?.[skill] || {};
     const path = `answerKey.${skill}`;
-    for (let n = 1; n <= 40; n++) {
+    const keyNums = Object.keys(key)
+      .map((k) => Number(k))
+      .filter((n) => Number.isFinite(n) && n >= 1 && n <= 42);
+    const expected = resolveExpectedCount(keyNums, 40);
+    for (let n = 1; n <= expected; n++) {
       const v = key[String(n)] ?? key[n];
       if (v == null || v === "" || v === "MISSING") {
         issues.push(issue("error", "answer_missing", path, `missing answer for Q${n}`));
@@ -630,6 +655,31 @@ function isReadingOnly(test, opts = {}) {
 }
 
 /**
+ * Listening-only packs (e.g. `road-to-ielts-listening`) have no reading paper.
+ * Symmetric to isReadingOnly: detect via explicit flag, skills excluding
+ * reading, or empty/scaffold reading paired with a real listening paper.
+ * @param {object} test
+ * @param {{ listeningOnly?: boolean }} [opts]
+ */
+function isListeningOnly(test, opts = {}) {
+  if (opts.listeningOnly === true) return true;
+  if (test.listeningOnly === true) return true;
+  if (Array.isArray(test.skills) && test.skills.length && !test.skills.includes("reading")) {
+    return true;
+  }
+  const R = test.reading;
+  const hasReadingBody =
+    Array.isArray(R) &&
+    R.some((p) => (p?.paragraphs || []).some((x) => (x?.text || "").trim().length > 50));
+  const L = test.listening;
+  const hasListening =
+    Array.isArray(L) && L.some((s) => (s?.audioUrl || "").trim());
+  // Empty/scaffold reading alongside a real listening paper → listening-only.
+  if (!hasReadingBody && hasListening) return true;
+  return false;
+}
+
+/**
  * @param {object} test - CambridgeTest JSON
  * @param {{ strictAnswers?: boolean, requireAudio?: boolean, readingOnly?: boolean }} [opts]
  */
@@ -637,6 +687,7 @@ export function validateTest(test, opts = {}) {
   const issues = [];
   const strictAnswers = opts.strictAnswers !== false;
   const readingOnly = isReadingOnly(test, opts);
+  const listeningOnly = !readingOnly && isListeningOnly(test, opts);
 
   if (!test || typeof test !== "object") {
     return {
@@ -657,7 +708,9 @@ export function validateTest(test, opts = {}) {
     );
   }
 
-  if (!Array.isArray(test.reading) || test.reading.length !== 3) {
+  if (listeningOnly) {
+    // Listening-only packs have no reading paper — skip reading requirements.
+  } else if (!Array.isArray(test.reading) || test.reading.length !== 3) {
     issues.push(
       issue(
         "error",
@@ -675,7 +728,11 @@ export function validateTest(test, opts = {}) {
     // Skip listening section / answer-key requirements for reading-only books.
     if (strictAnswers) {
       const key = test.answerKey?.reading || {};
-      for (let n = 1; n <= 40; n++) {
+      const keyNums = Object.keys(key)
+        .map((k) => Number(k))
+        .filter((n) => Number.isFinite(n) && n >= 1 && n <= 42);
+      const expected = resolveExpectedCount(keyNums, 40);
+      for (let n = 1; n <= expected; n++) {
         const v = key[String(n)] ?? key[n];
         if (v == null || v === "" || v === "MISSING") {
           issues.push(
@@ -728,7 +785,7 @@ export function validateTest(test, opts = {}) {
     );
   }
 
-  if (strictAnswers && !readingOnly) validateAnswerKey(test, issues);
+  if (strictAnswers && !readingOnly) validateAnswerKey(test, issues, { listeningOnly });
 
   // MISSING / UNCLEAR placeholders
   const blob = JSON.stringify(test);

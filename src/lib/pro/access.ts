@@ -14,7 +14,10 @@ import { isProActive } from "@/lib/plans";
 
 export { isProActive };
 
-/** Catalog tabs on /tests — Mock/Speaking may be empty but stay in the set. */
+/**
+ * Catalog *sources* on /tests (book-level freemium buckets).
+ * The hub also has an "All" filter tab that is not a source category.
+ */
 export type TestCategory =
   | "cambridge"
   | "trainer"
@@ -34,7 +37,19 @@ export function bookCategory(bookId: string): TestCategory {
   if (bookId.startsWith("real-ielts-")) return "past-papers";
   if (bookId.startsWith("zim-")) return "trainer";
   if (bookId.startsWith("gold-")) return "extra";
-  if (bookId === "kaplan-premier" || bookId === "mcgraw-ielts-6" || bookId === "succeed-ielts-9") return "extra";
+  if (
+    bookId === "kaplan-premier" ||
+    bookId === "mcgraw-ielts-6" ||
+    bookId === "succeed-ielts-9" ||
+    bookId === "lee-actual-rw" ||
+    bookId === "actual-tests-reading" ||
+    bookId === "road-to-ielts-reading" ||
+    bookId === "road-to-ielts-listening" ||
+    bookId.startsWith("barrons-") ||
+    bookId.startsWith("practical-strategies")
+  ) {
+    return "extra";
+  }
   return "cambridge";
 }
 

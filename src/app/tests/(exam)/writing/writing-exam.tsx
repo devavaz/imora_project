@@ -33,6 +33,8 @@ import type { CambridgeTest, WritingTask } from "@/data/cambridge/types";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
 import { slotId } from "@/data/cambridge/asset-slots";
 import { AdminImageSlot } from "@/components/AdminImageSlot";
+import { useAuth } from "@/context/AuthContext";
+import { isOwner } from "@/lib/admin";
 import { ExamChrome, ExamPartBanner, ExamPauseOverlay } from "@/components/exam";
 import type { TipTapEditorHandle } from "./tiptap-editor";
 
@@ -126,6 +128,42 @@ function TaskImage({ src }: { src: string }) {
       className="block h-auto max-h-[min(52vh,480px)] w-full object-contain bg-white"
       unoptimized
     />
+  );
+}
+
+// Task 1 chart. Learners see the image (or nothing if a test has none). The
+// owner also gets Replace/Delete on an existing chart, and an "upload" drop
+// zone when the task has no chart yet — so charts can be added and removed
+// in place without touching the seed JSON.
+function WritingTaskImage({
+  task,
+  bookId,
+  testNumber,
+}: {
+  task: WritingTask;
+  bookId: string;
+  testNumber: number;
+}) {
+  const { user } = useAuth();
+  const slot = slotId(bookId, testNumber, "writing", task.number);
+
+  if (task.imageUrl) {
+    return (
+      <AdminImageSlot slotId={slot}>
+        <TaskImage src={resolveCambridgeAsset(task.imageUrl)} />
+      </AdminImageSlot>
+    );
+  }
+
+  // No chart yet — only the owner gets an affordance to add one.
+  if (!isOwner(user?.email)) return null;
+
+  return (
+    <AdminImageSlot slotId={slot}>
+      <div className="flex min-h-[160px] items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 text-center text-[11px] text-slate-400">
+        No Task 1 chart yet — hover and use Replace to upload one.
+      </div>
+    </AdminImageSlot>
   );
 }
 
@@ -440,12 +478,12 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
               {currentTask.prompt.trim()}
             </p>
 
-            {currentTask.number === 1 && currentTask.imageUrl && (
-              <AdminImageSlot
-                slotId={slotId(test.bookId, test.testNumber, "writing", currentTask.number)}
-              >
-                <TaskImage src={resolveCambridgeAsset(currentTask.imageUrl)} />
-              </AdminImageSlot>
+            {currentTask.number === 1 && (
+              <WritingTaskImage
+                task={currentTask}
+                bookId={test.bookId}
+                testNumber={test.testNumber}
+              />
             )}
 
             {submitted && currentTask.sampleAnswer && (
