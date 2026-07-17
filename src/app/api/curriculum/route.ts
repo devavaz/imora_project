@@ -10,6 +10,7 @@ export async function GET() {
     const skills = await getSections();
     return NextResponse.json({ skills });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    console.error("[curriculum] failed:", error);
+    return NextResponse.json({ error: "Could not load curriculum" }, { status: 500 });
   }
 }

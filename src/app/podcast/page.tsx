@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Headphones } from "@phosphor-icons/react/dist/ssr";
 
 import Navbar from "@/components/Navbar";
+import { PageHeader, PageShell } from "@/components/PageShell";
 import { getListenEpisodes, SHOW_META, SHOW_KEYS, type ShowKey } from "@/data/bbc/queries";
 import { buildPodcastListPath } from "@/lib/list-return";
 import { EpisodeCard, PodcastPagination } from "./episode-card";
@@ -48,18 +48,11 @@ export default async function PodcastPage({ searchParams }: Props) {
   return (
     <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
       <Navbar />
-      <div className="flex-1 p-6 md:p-8 overflow-y-auto max-w-3xl mx-auto w-full space-y-6">
-
-        {/* Header */}
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 text-brand-primary">
-            <Headphones size={20} weight="duotone" />
-            <h1 className="text-lg font-bold">Podcast Room</h1>
-          </div>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Authentic BBC Learning English audio — listen, read the transcript, and pick up key vocabulary.
-          </p>
-        </div>
+      <PageShell narrow>
+        <PageHeader
+          title="Podcast Room"
+          description="Authentic BBC Learning English audio — listen, read the transcript, and pick up key vocabulary."
+        />
 
         {/* Show tabs */}
         <div className="flex flex-wrap gap-1 bg-secondary/40 p-0.5 rounded-lg border border-border/45 w-fit">
@@ -110,7 +103,7 @@ export default async function PodcastPage({ searchParams }: Props) {
         )}
 
         <PodcastPagination page={page} totalPages={totalPages} activeShow={activeShow} />
-      </div>
+      </PageShell>
     </div>
   );
 }

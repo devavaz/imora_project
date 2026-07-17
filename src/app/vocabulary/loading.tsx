@@ -16,12 +16,12 @@ export default function VocabularyLoading() {
     <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
       <Navbar />
 
-      <div className="flex-1 p-5 md:p-8 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full">
+      <div className="flex-1 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full p-6 pb-24 md:p-8 max-md:p-4 max-md:pb-28">
         {/* Header */}
-        <div className="space-y-2">
+        <div className="space-y-1">
           <Bar className="h-7 w-40" />
-          <Bar className="h-3.5 w-full max-w-xl" />
-          <Bar className="h-3.5 w-4/5 max-w-lg" />
+          <Bar className="h-3 w-full max-w-xl" />
+          <Bar className="h-3 w-4/5 max-w-lg" />
         </div>
 
         {/* Stat cards — Due today · Mastered · My words */}

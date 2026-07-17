@@ -5,6 +5,7 @@ function baseTest(overrides = {}) {
   const reading = [1, 2, 3].map((n) => ({
     number: n,
     title: `Real Title ${n}`,
+    questionRange: n === 1 ? [1, 13] : n === 2 ? [14, 26] : [27, 40],
     paragraphs: [
       {
         text:

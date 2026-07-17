@@ -15,8 +15,8 @@ export default function Error({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Logged so it surfaces in the browser console and server logs. Once an
-    // error-tracking service (e.g. Sentry) is wired up, report it here too.
+    // Surfaces in browser console + server logs. Hook for Sentry/PostHog later:
+    // if (typeof window !== "undefined" && window.Sentry) window.Sentry.captureException(error);
     console.error("Route error boundary:", error);
   }, [error]);
 

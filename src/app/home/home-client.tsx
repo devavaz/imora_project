@@ -29,6 +29,7 @@ import { useState, useEffect, useMemo, Fragment } from "react";
 import dynamic from "next/dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PlanTask, TaskMap, TaskType } from "@/lib/planner/plan";
+import { isRetiredPlanTaskHref } from "@/data/cambridge/retired";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import LevelUpWatcher from "@/components/LevelUpWatcher";
 import type { OnboardingValues } from "@/components/OnboardingModal";
@@ -467,12 +468,14 @@ export default function HomeClient({
     return null;
   }, [testDate]);
 
-  // Today's Route — the first task from the study plan for today, if any.
+  // Today's Route — first usable task from the study plan for today.
+  // Skip retired catalog links (e.g. removed "101" books still in old plans).
   const todayTask = useMemo<PlanTask | null>(() => {
     const tasks = plannerTasks ?? {};
     const now = new Date();
     const todayISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    return tasks[todayISO]?.[0] ?? null;
+    const day = tasks[todayISO] ?? [];
+    return day.find((t) => !isRetiredPlanTaskHref(t.href)) ?? null;
   }, [plannerTasks]);
 
   // Fallback when there's no plan for today — nudge the weakest / unassessed skill.

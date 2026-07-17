@@ -117,7 +117,8 @@ export async function GET(request: Request) {
         return serveLocalFile(localPath, range);
       }
     }
-    return new Response((err as Error).message, { status: 500 });
+    console.error("[cambridge-audio] stream failed:", err);
+    return new Response("Audio unavailable", { status: 500 });
   }
 }
 

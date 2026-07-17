@@ -45,6 +45,10 @@ loadEnv(".env.local");
 const dryRun = process.argv.includes("--dry-run");
 const skipExisting = process.argv.includes("--skip-existing");
 const only = (process.argv.find((a) => a.startsWith("--only=")) || "").split("=")[1] || "";
+// Optional key-prefix filter (relative to public/), e.g.
+//   --prefix=cambridge/road-to-ielts-listening/test-7
+// Restricts the upload to matching files — handy for re-pushing a few changed assets.
+const prefix = (process.argv.find((a) => a.startsWith("--prefix=")) || "").split("=")[1] || "";
 
 // ── R2 client ───────────────────────────────────────────────────────────────
 const accountId = process.env.R2_ACCOUNT_ID;
@@ -101,7 +105,12 @@ function walk(dir) {
   return out;
 }
 
-const files = walk(ASSET_ROOT);
+let files = walk(ASSET_ROOT);
+if (prefix) {
+  files = files.filter((full) =>
+    relative(PUBLIC, full).split("\\").join("/").startsWith(prefix),
+  );
+}
 if (files.length === 0) {
   console.error(`✗ No matching files found under ${ASSET_ROOT}`);
   process.exit(1);

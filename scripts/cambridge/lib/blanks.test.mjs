@@ -17,6 +17,27 @@ describe("normalizeBlanks", () => {
     expect(normalizeBlanks("_____ (4)")).toBe("4_____");
     expect(normalizeBlanks("1 O _____")).toBe("10_____");
   });
+
+  it("preserves stem ellipses (not MCQ fill-in blanks)", () => {
+    // Incomplete MCQ / matching stems use "..." — must NOT become _____
+    // or the reading UI swaps A–D radios for a word-bank fill-in.
+    expect(normalizeBlanks("the human brain has ...")).toBe("the human brain has ...");
+    expect(normalizeBlanks("the purpose of the author is …")).toBe(
+      "the purpose of the author is …",
+    );
+    expect(normalizeBlanks("is becoming ...")).toBe("is becoming ...");
+  });
+
+  it("does not treat years as question-number blanks", () => {
+    // "In 2006 _____" must stay year + unnumbered blank (answer is a law name),
+    // not "In 2006_____" which the UI binds as question 2006.
+    expect(normalizeBlanks("In 2006 _____ has set a hard target")).toBe(
+      "In 2006 _____ has set a hard target",
+    );
+    expect(normalizeBlanks("In 2006_____ has set a hard target")).toBe(
+      "In 2006 _____ has set a hard target",
+    );
+  });
 });
 
 describe("coverageReport", () => {

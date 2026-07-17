@@ -15,7 +15,7 @@ export const MAX_TOTAL_BY_MODULE: Record<string, number> = {
 const XP_PER_CORRECT_SERVER = 10;
 export const MAX_XP_PER_SESSION = 200;
 /**
- * Client-reported scores (drills until fully receipt-bound, dictation, …).
+ * Client-reported scores (drills until fully receipt-bound, …).
  * Lower rate + hard cap limits leaderboard farming.
  */
 const XP_PER_CORRECT_CLIENT = 5;
@@ -56,8 +56,8 @@ export function computeSessionXp(input: {
     );
   }
 
-  const module = input.module || "drill";
-  if (module === "writing" || module === "speaking") {
+  const activityModule = input.module || "drill";
+  if (activityModule === "writing" || activityModule === "speaking") {
     const band = input.band_estimate;
     if (typeof band === "number" && Number.isFinite(band) && band > 0) {
       return Math.min(Math.round(band * 4), MAX_XP_WRITING_SPEAKING);
@@ -65,7 +65,7 @@ export function computeSessionXp(input: {
     return XP_WRITING_SPEAKING_PARTICIPATION;
   }
 
-  const maxTotal = maxTotalFor(module);
+  const maxTotal = maxTotalFor(activityModule);
   const cappedCorrect = Math.min(
     Math.max(0, input.correct_count),
     Math.max(0, input.total_questions),

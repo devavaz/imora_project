@@ -2,26 +2,57 @@
 /**
  * Generate word-level karaoke timings for BBC podcast episodes via Whisper.
  *
- * Downloads MP3 → whisper --word_timestamps → aligns to our speaker transcript
- * → writes src/data/bbc/timings/<id>.json
+ * Downloads MP3 → whisper --word_timestamps → tries to align to our published
+ * speaker transcript → writes src/data/bbc/timings/<id>.json
+ *
+ * BBC 6 Minute English pages are often "not a word-for-word transcript".
+ * When published-script match rate is below --min-match (default 0.75), we
+ * fall back to Whisper ASR text so karaoke highlights what was actually said.
  *
  * Usage:
+ *   npm run bbc:align -- --show=6min --latest=20
  *   npm run bbc:align -- --only=p0nvwqb1
- *   npm run bbc:align -- --latest=3
- *   npm run bbc:align -- --show=conversations --latest=5
- *   npm run bbc:align -- --force --only=p0nvwqb1
- *   npm run bbc:align -- --model=small --only=p0nvwqb1
+ *   npm run bbc:align -- --show=6min --force --model=base
+ *   npm run bbc:align -- --prefer-whisper --only=p0nsp28m
+ *   npm run bbc:align -- --min-match=0.6 --model=small --only=p0ntzwl0
+ *
+ * Writes local authoring cache + uploads to R2 (`bbc/timings/<id>.json`) when
+ * R2 env vars are set (production source of truth). Skip upload with --no-upload.
+ *
+ * Requires the `whisper` CLI (openai-whisper). Default model: base.
  */
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync, unlinkSync } from "node:fs";
 import { resolve, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
+import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 
 const ROOT = resolve(dirname(new URL(import.meta.url).pathname), "../..");
 const EPISODES_JSON = join(ROOT, "src/data/bbc/episodes.json");
 const TIMINGS_DIR = join(ROOT, "src/data/bbc/timings");
 const CACHE_DIR = join(tmpdir(), "get9-bbc-mp3");
+
+function loadEnv(file) {
+  try {
+    for (const line of readFileSync(resolve(ROOT, file), "utf-8").split("\n")) {
+      const t = line.trim();
+      if (!t || t.startsWith("#")) continue;
+      const i = t.indexOf("=");
+      if (i === -1) continue;
+      const k = t.slice(0, i).trim();
+      let v = t.slice(i + 1).trim();
+      if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+        v = v.slice(1, -1);
+      }
+      if (process.env[k] === undefined) process.env[k] = v;
+    }
+  } catch {
+    /* optional */
+  }
+}
+loadEnv(".env");
+loadEnv(".env.local");
 
 // Known speakers (keep in sync with src/data/bbc/transcript.ts)
 const SPEAKERS = [
@@ -43,16 +74,91 @@ const dry = args.includes("--dry");
 const only = (args.find((a) => a.startsWith("--only=")) || "").split("=")[1] || "";
 const latestArg = (args.find((a) => a.startsWith("--latest=")) || "").split("=")[1];
 const showArg = (args.find((a) => a.startsWith("--show=")) || "").split("=")[1] || "";
-const model = (args.find((a) => a.startsWith("--model=")) || "").split("=")[1] || "small";
+const model = (args.find((a) => a.startsWith("--model=")) || "").split("=")[1] || "base";
+// Prefer audio-true Whisper text whenever published-script match is below this.
+// BBC 6 Minute English pages are explicitly "not a word-for-word transcript",
+// so a low threshold leaves karaoke highlighting words that were never spoken.
+const minMatch = parseFloat(
+  (args.find((a) => a.startsWith("--min-match=")) || "").split("=")[1] || "0.75",
+);
+// Always use Whisper ASR text for karaoke (ignore published script alignment).
+const preferWhisper = args.includes("--prefer-whisper");
+const noUpload = args.includes("--no-upload");
+
+/** Optional R2 client for production timings upload. */
+function getR2() {
+  const {
+    R2_ACCOUNT_ID,
+    R2_ACCESS_KEY_ID,
+    R2_SECRET_ACCESS_KEY,
+    R2_BUCKET,
+    NEXT_PUBLIC_R2_PUBLIC_URL,
+  } = process.env;
+  if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET) {
+    return null;
+  }
+  return {
+    bucket: R2_BUCKET,
+    publicBase: (NEXT_PUBLIC_R2_PUBLIC_URL || "").replace(/\/+$/, ""),
+    client: new S3Client({
+      region: "auto",
+      endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+      credentials: {
+        accessKeyId: R2_ACCESS_KEY_ID,
+        secretAccessKey: R2_SECRET_ACCESS_KEY,
+      },
+    }),
+  };
+}
+
+async function uploadTimingsToR2(id, filePath) {
+  if (noUpload) return;
+  const r2 = getR2();
+  if (!r2) {
+    console.log(`  ⚠ R2 env not set — timings only local (run npm run bbc:upload-timings later)`);
+    return;
+  }
+  const key = `bbc/timings/${id}.json`;
+  const body = readFileSync(filePath);
+  await r2.client.send(
+    new PutObjectCommand({
+      Bucket: r2.bucket,
+      Key: key,
+      Body: body,
+      ContentType: "application/json; charset=utf-8",
+      CacheControl: "public, max-age=3600",
+      ContentLength: body.length,
+    }),
+  );
+  const url = r2.publicBase ? `${r2.publicBase}/${key}` : key;
+  console.log(`  ↑ R2 ${url}`);
+}
 
 mkdirSync(TIMINGS_DIR, { recursive: true });
 mkdirSync(CACHE_DIR, { recursive: true });
+
+/** Decode common HTML entities left in scraped BBC transcripts. */
+function decodeEntities(s) {
+  return String(s || "")
+    .replace(/&hellip;|&#8230;/g, "…")
+    .replace(/&lsquo;|&#8216;/g, "'")
+    .replace(/&rsquo;|&#8217;|&#39;/g, "'")
+    .replace(/&ldquo;|&#8220;/g, '"')
+    .replace(/&rdquo;|&#8221;/g, '"')
+    .replace(/&ndash;|&#8211;/g, "–")
+    .replace(/&mdash;|&#8212;/g, "—")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">");
+}
 
 // ── transcript turn parser (mirrors src/data/bbc/transcript.ts) ──────────────
 function parseTurns(transcript) {
   const names = SPEAKERS.slice().sort((a, b) => b.length - a.length);
   const turns = [];
-  for (const raw of transcript.split("\n")) {
+  for (const raw of decodeEntities(transcript).split("\n")) {
     const line = raw.trim();
     if (!line) continue;
     const hit = names.find((n) => line.startsWith(n + ":") || line.startsWith(n + " "));
@@ -73,11 +179,55 @@ function parseTurns(transcript) {
   return turns;
 }
 
+const NUMBER_WORDS = {
+  zero: "0",
+  one: "1",
+  two: "2",
+  three: "3",
+  four: "4",
+  five: "5",
+  six: "6",
+  seven: "7",
+  eight: "8",
+  nine: "9",
+  ten: "10",
+  eleven: "11",
+  twelve: "12",
+  thirteen: "13",
+  fourteen: "14",
+  fifteen: "15",
+  sixteen: "16",
+  seventeen: "17",
+  eighteen: "18",
+  nineteen: "19",
+  twenty: "20",
+  thirty: "30",
+  forty: "40",
+  fifty: "50",
+  sixty: "60",
+  seventy: "70",
+  eighty: "80",
+  ninety: "90",
+  hundred: "100",
+};
+
 function normalizeToken(w) {
-  return String(w)
+  let t = String(w)
     .toLowerCase()
     .replace(/['']/g, "'")
     .replace(/[^a-z0-9']/g, "");
+  // Collapse "six-minute" style leftovers after stripping hyphens already handled
+  if (NUMBER_WORDS[t]) t = NUMBER_WORDS[t];
+  // Common ASR/script variants
+  if (t === "ok" || t === "okay" || t === "okey") t = "ok";
+  if (t === "cos" || t === "cause") t = "because";
+  if (t === "gonna") t = "going";
+  if (t === "wanna") t = "want";
+  if (t === "im") t = "i'm";
+  if (t === "dont") t = "don't";
+  if (t === "didnt") t = "didn't";
+  if (t === "its") t = "it's"; // imperfect but helps match rate
+  return t;
 }
 
 function tokenizeText(text) {
@@ -119,16 +269,56 @@ function alignWords(turns, whisperWords) {
 
   // Sliding window with expansion so audio promos/intros before the
   // written transcript don't permanently desync the pointer.
-  const BASE_WINDOW = 24;
-  const MAX_WINDOW = 120;
+  const BASE_WINDOW = 32;
+  const MAX_WINDOW = 200;
   const aligned = new Array(ref.length);
   let j = 0;
   let matched = 0;
   let consecutiveMiss = 0;
+  let locked = false; // true once we've matched a few words after the cold open
+
+  // Find where the published script first appears in the ASR stream (skip promos).
+  // Use a longer 5-gram from the *start* of the script only (no r0 offset),
+  // so we never lock onto a false mid-promo match while still aligning ref[0].
+  function findAnchor() {
+    const anchorLen = 5;
+    if (ref.length < anchorLen || hyp.length < anchorLen) return 0;
+    const needle = ref.slice(0, anchorLen).map((w) => w.norm);
+    // Allow 1-char norms like "6" (from "six-minute" / "6 Minute English").
+    // Only bail if a token is empty after normalisation.
+    if (needle.some((n) => !n)) return 0;
+    for (let k = 0; k <= hyp.length - anchorLen; k++) {
+      let ok = true;
+      for (let t = 0; t < anchorLen; t++) {
+        if (hyp[k + t].norm !== needle[t]) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) return k;
+    }
+    return 0;
+  }
+  j = findAnchor();
+  if (j > 0) {
+    locked = true;
+    console.log(`  ⊙ locked ASR stream at word ${j} (skipped promo)`);
+  }
 
   for (let i = 0; i < ref.length; i++) {
+    if (!ref[i].norm) {
+      aligned[i] = {
+        word: ref[i].word,
+        start: null,
+        end: null,
+        speaker: ref[i].speaker,
+        turnIndex: ref[i].turnIndex,
+      };
+      continue;
+    }
+
     let found = -1;
-    const window = Math.min(MAX_WINDOW, BASE_WINDOW + consecutiveMiss * 8);
+    const window = Math.min(MAX_WINDOW, BASE_WINDOW + consecutiveMiss * 10);
     const limit = Math.min(j + window, hyp.length);
 
     // exact norm match (prefer earliest in window)
@@ -138,26 +328,26 @@ function alignWords(turns, whisperWords) {
         break;
       }
     }
-    // soft prefix/suffix match (contractions, plurals)
-    if (found === -1) {
+    // Soft prefix match only AFTER we're locked onto the script, and only for
+    // longer tokens (avoids "minute"↔"minutes" matching the cold-open promo).
+    if (found === -1 && locked) {
       for (let k = j; k < limit; k++) {
         const a = hyp[k].norm;
         const b = ref[i].norm;
-        if (
-          (a.length >= 3 && b.length >= 3 && (a.startsWith(b) || b.startsWith(a))) ||
-          (a.length >= 4 && b.length >= 4 && (a.includes(b) || b.includes(a)))
-        ) {
+        if (!a || !b || a.length < 5 || b.length < 5) continue;
+        if (a.startsWith(b) || b.startsWith(a)) {
           found = k;
           break;
         }
       }
     }
 
-    // First few ref words: scan the whole hyp stream once to lock onto content
-    // after a long cold-open / promo (common on BBC podcasts).
-    if (found === -1 && i < 12) {
-      for (let k = j; k < hyp.length; k++) {
-        if (hyp[k].norm === ref[i].norm) {
+    // Recovery: after many misses, rescan ahead for an exact match
+    // (handles long paraphrased stretches in BBC "not word-for-word" scripts).
+    if (found === -1 && consecutiveMiss >= 6) {
+      const rescanLimit = Math.min(hyp.length, j + 300);
+      for (let k = j; k < rescanLimit; k++) {
+        if (hyp[k].norm === ref[i].norm && ref[i].norm.length >= 3) {
           found = k;
           break;
         }
@@ -175,6 +365,7 @@ function alignWords(turns, whisperWords) {
       j = found + 1;
       matched++;
       consecutiveMiss = 0;
+      if (matched >= 5) locked = true;
     } else {
       aligned[i] = {
         word: ref[i].word,
@@ -294,6 +485,60 @@ function segmentsFromWhisper(whisperJson) {
   return segments;
 }
 
+/**
+ * Published BBC scripts start at "Hello, this is 6 Minute English…" and omit the
+ * podcast cold-open / cross-promo (~20–40s). When we align to that script, karaoke
+ * would skip the opening. Prepend Whisper words that play *before* the first
+ * aligned word so the UI covers the full audio from t=0.
+ */
+function prependColdOpen(whisperJson, alignedSegments) {
+  if (!alignedSegments?.length) return alignedSegments || [];
+  const firstStart = alignedSegments[0].words?.[0]?.start ?? alignedSegments[0].start;
+  // Anything starting after ~1s likely omitted a cold-open/promo.
+  if (!Number.isFinite(firstStart) || firstStart < 1.0) return alignedSegments;
+
+  const coldWords = [];
+  for (const seg of whisperJson.segments || []) {
+    for (const w of seg.words || []) {
+      const start = Number(w.start);
+      const end = Number(w.end);
+      const word = String(w.word ?? "").trim();
+      if (!word || !Number.isFinite(start)) continue;
+      // leave a tiny cushion so we don't duplicate the first aligned word
+      if (start < firstStart - 0.05) coldWords.push({ word, start, end: Number.isFinite(end) ? end : start + 0.2 });
+    }
+  }
+  if (coldWords.length < 3) return alignedSegments;
+
+  // Group cold-open into ~sentence-sized chunks (reuse whisper segment boundaries when possible)
+  const coldSegs = [];
+  let cur = null;
+  for (const w of coldWords) {
+    if (!cur || cur.words.length >= 28) {
+      if (cur) {
+        cur.text = cur.words.map((x) => x.word).join(" ");
+        cur.start = cur.words[0].start;
+        cur.end = cur.words[cur.words.length - 1].end;
+        coldSegs.push(cur);
+      }
+      cur = { speaker: null, start: w.start, end: w.end, text: "", words: [w] };
+    } else {
+      cur.words.push(w);
+    }
+  }
+  if (cur) {
+    cur.text = cur.words.map((x) => x.word).join(" ");
+    cur.start = cur.words[0].start;
+    cur.end = cur.words[cur.words.length - 1].end;
+    coldSegs.push(cur);
+  }
+
+  console.log(
+    `  ⊕ prepended cold-open (${coldWords.length} words, 0–${firstStart.toFixed(1)}s)`,
+  );
+  return [...coldSegs, ...alignedSegments];
+}
+
 function extractWhisperWords(whisperJson) {
   const words = [];
   for (const seg of whisperJson.segments || []) {
@@ -380,7 +625,10 @@ if (!list.length) {
   process.exit(1);
 }
 
-console.log(`Aligning ${list.length} episode(s) with whisper model="${model}"`);
+console.log(
+  `Aligning ${list.length} episode(s) with whisper model="${model}" minMatch=${minMatch}` +
+    (preferWhisper ? " prefer-whisper" : ""),
+);
 const whisperCache = join(CACHE_DIR, "whisper-out");
 mkdirSync(whisperCache, { recursive: true });
 
@@ -389,9 +637,22 @@ let skipped = 0;
 let failed = 0;
 
 for (const ep of list) {
+  // Skip demo / slug-id duplicates (real episodes use BBC programme ids like p0nsp28m)
+  if (!/^p[0-9a-z]+$/i.test(ep.id)) {
+    console.log(`  ⏭  ${ep.id} (non-programme id — skip)`);
+    skipped++;
+    continue;
+  }
+
   const outPath = join(TIMINGS_DIR, `${ep.id}.json`);
   if (existsSync(outPath) && !force) {
     console.log(`  ⏭  ${ep.id} already has timings`);
+    skipped++;
+    continue;
+  }
+
+  if (!ep.audioUrl || ep.audioUrl.startsWith("/")) {
+    console.log(`  ⏭  ${ep.id} missing remote audioUrl`);
     skipped++;
     continue;
   }
@@ -412,20 +673,31 @@ for (const ep of list) {
 
     let segments;
     let matchRate = 0;
+    let source = "whisper";
 
-    if (turns.length && whisperWords.length) {
+    if (!preferWhisper && turns.length && whisperWords.length) {
       const { aligned, matchRate: rate } = alignWords(turns, whisperWords);
       matchRate = rate;
       console.log(`  ✓ aligned ${(rate * 100).toFixed(1)}% of ${aligned.length} words`);
 
-      if (rate >= 0.45) {
-        segments = groupIntoSegments(aligned);
+      if (rate >= minMatch) {
+        // Keep speaker labels from the published script, but never drop the
+        // podcast cold-open that BBC pages omit (starts ~20–40s before "Hello…").
+        segments = prependColdOpen(whisperJson, groupIntoSegments(aligned));
+        source = "aligned";
       } else {
-        console.log(`  ⚠ low match rate — falling back to whisper-only segments`);
+        // Published BBC scripts are often paraphrased — karaoke must follow audio.
+        console.log(
+          `  ⚠ match ${(rate * 100).toFixed(1)}% < ${minMatch * 100}% — using whisper ASR text (audio-true)`,
+        );
         segments = segmentsFromWhisper(whisperJson);
+        source = "whisper";
       }
     } else {
+      if (preferWhisper) console.log(`  → prefer-whisper: using ASR text`);
+      else if (!turns.length) console.log(`  → no published transcript — using whisper ASR text`);
       segments = segmentsFromWhisper(whisperJson);
+      source = "whisper";
     }
 
     if (!segments.length) throw new Error("no segments produced");
@@ -434,11 +706,15 @@ for (const ep of list) {
       id: ep.id,
       model,
       matchRate: Math.round(matchRate * 1000) / 1000,
+      source,
       segments,
     };
 
     writeFileSync(outPath, JSON.stringify(payload, null, 2) + "\n");
-    console.log(`  ✓ wrote ${outPath} (${segments.length} segments, ${segments.reduce((n, s) => n + s.words.length, 0)} words)`);
+    console.log(
+      `  ✓ wrote ${outPath} (${segments.length} segments, ${segments.reduce((n, s) => n + s.words.length, 0)} words, source=${source})`,
+    );
+    await uploadTimingsToR2(ep.id, outPath);
     done++;
   } catch (err) {
     console.error(`  ✗ ${ep.id}: ${err.message || err}`);

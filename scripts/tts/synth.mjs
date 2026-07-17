@@ -20,7 +20,7 @@
  *   GEMINI_TTS_MODEL=gemini-2.5-pro-preview-tts node scripts/tts/synth.mjs --script=<id>
  */
 
-import { readFileSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, mkdirSync, writeFileSync, existsSync, copyFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
@@ -43,6 +43,13 @@ const scriptId = arg("script", "");
 if (!scriptId) { console.error("✗ --script=<id> required (file in src/data/tts/scripts/)"); process.exit(1); }
 const PROVIDER = (arg("provider", process.env.TTS_PROVIDER || "gemini")).toLowerCase();
 if (!["gemini", "elevenlabs"].includes(PROVIDER)) { console.error(`✗ unknown --provider "${PROVIDER}" (gemini|elevenlabs)`); process.exit(1); }
+// --wire = product mode: write the render to public/drills/audio/<id>.mp3 and a
+// CLEAN episodes.json entry (drill.id=<id>, source=listening/<id>, no "tts" /
+// no provider name), then leave the R2 upload to scripts/tts/upload-r2.mjs.
+// Mirrors synth-free.py --wire so the Gemini path produces the same product
+// branding as the Kokoro path. Without --wire, legacy self-upload behaviour
+// (key tts/<id>.mp3) is preserved.
+const WIRE = process.argv.includes("--wire");
 
 // Gemini's prebuilt voices (accent-flexible — the British accent comes from the
 // per-turn style prompt). Scripts may name these directly or use a legacy alias.
@@ -218,26 +225,6 @@ execFileSync("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", listFile, "-ar
 const durSec = Math.round(Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", finalMp3]).toString().trim()));
 console.log(`\nStitched → ${finalMp3} (${Math.floor(durSec / 60)}:${String(durSec % 60).padStart(2, "0")})`);
 
-// ── upload to R2 (public — owned content) ───────────────────────────────────
-const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, NEXT_PUBLIC_R2_PUBLIC_URL } = process.env;
-const key = `tts/${scriptId}.mp3`;
-let audioUrl = `/${key}`;
-if (R2_ACCOUNT_ID && R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY && R2_BUCKET) {
-  const client = new S3Client({ region: "auto", endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-    credentials: { accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY } });
-  const buf = readFileSync(finalMp3);
-  await client.send(new PutObjectCommand({ Bucket: R2_BUCKET, Key: key, Body: buf, ContentLength: buf.length,
-    ContentType: "audio/mpeg", CacheControl: "public, max-age=31536000, immutable" }));
-  audioUrl = `${(NEXT_PUBLIC_R2_PUBLIC_URL || "").replace(/\/+$/, "")}/${key}`;
-  console.log(`Uploaded → ${audioUrl}`);
-} else {
-  console.log("R2 not configured — skipped upload (audio stays local).");
-}
-
-// ── write/refresh the episode manifest entry (audio + drill) ────────────────
-const manifestPath = join(process.cwd(), "src/data/tts", "episodes.json");
-const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")) : [];
-const credit = PROVIDER === "elevenlabs" ? "Synthesized (ElevenLabs) — original script" : "Synthesized (Gemini TTS) — original script";
 // Normalize legacy / loose types to the app's QuestionType union so badges & filters work.
 const TYPE_ALIASES = {
   form_completion: "note_completion",
@@ -246,22 +233,74 @@ const TYPE_ALIASES = {
 const rawType = script.drill.group.type;
 const questionType = TYPE_ALIASES[rawType] || rawType;
 const group = { ...script.drill.group, type: questionType };
-const entry = {
-  id: scriptId, title: script.title, section: script.section, durationSec: durSec, audioUrl, credit,
-  drill: {
-    id: `tts-${scriptId}`, skill: "listening", questionType,
-    source: `tts/${scriptId}`, difficulty: script.difficulty || "medium",
-    listening: {
-      audioUrl,
-      transcript: script.turns.map((t) => `${t.speaker}: ${t.text}`).join("\n"),
-      context: script.context,
-      ...(script.mapImageUrl ? { mapImageUrl: script.mapImageUrl } : {}),
-      ...(script.imagePrompt ? { imagePrompt: script.imagePrompt } : {}),
+const transcript = script.turns.map((t) => `${t.speaker}: ${t.text}`).join("\n");
+const manifestPath = join(process.cwd(), "src/data/tts", "episodes.json");
+const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")) : [];
+
+if (WIRE) {
+  // ── product mode: clean local render + clean manifest; upload via upload-r2.mjs ──
+  const publicDir = join(process.cwd(), "public", "drills", "audio");
+  mkdirSync(publicDir, { recursive: true });
+  const publicMp3 = join(publicDir, `${scriptId}.mp3`);
+  copyFileSync(finalMp3, publicMp3);
+  const audioUrl = `/drills/audio/${scriptId}.mp3`;
+  console.log(`Public → ${publicMp3}`);
+
+  const entry = {
+    id: scriptId, title: script.title, section: script.section, durationSec: durSec, audioUrl,
+    credit: "Get9 · original IELTS listening practice",
+    drill: {
+      id: scriptId, skill: "listening", questionType,
+      source: `listening/${scriptId}`, difficulty: script.difficulty || "medium",
+      listening: {
+        audioUrl,
+        transcript,
+        context: script.context,
+        ...(script.mapImageUrl ? { mapImageUrl: script.mapImageUrl } : {}),
+        ...(script.imagePrompt ? { imagePrompt: script.imagePrompt } : {}),
+      },
+      group, answers: script.drill.answers,
     },
-    group, answers: script.drill.answers,
-  },
-};
-const idx = manifest.findIndex((e) => e.id === scriptId);
-if (idx >= 0) manifest[idx] = entry; else manifest.push(entry);
-writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
-console.log(`Wrote manifest entry → src/data/tts/episodes.json`);
+  };
+  // Replace clean row or any legacy tts-… rows for this script.
+  const legacyIds = new Set([scriptId, `tts-${scriptId}`]);
+  const idx = manifest.findIndex((e) => legacyIds.has(e?.id) || legacyIds.has(e?.drill?.id));
+  if (idx >= 0) manifest[idx] = entry; else manifest.push(entry);
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+  console.log(`Wrote clean manifest entry → src/data/tts/episodes.json (drill id / source without tts)`);
+  console.log(`Next: node scripts/tts/upload-r2.mjs ${scriptId}`);
+} else {
+  // ── legacy mode: self-upload to R2 (key tts/<id>.mp3) + tts-prefixed drill id ──
+  const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, NEXT_PUBLIC_R2_PUBLIC_URL } = process.env;
+  const key = `tts/${scriptId}.mp3`;
+  let audioUrl = `/${key}`;
+  if (R2_ACCOUNT_ID && R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY && R2_BUCKET) {
+    const client = new S3Client({ region: "auto", endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+      credentials: { accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY } });
+    const buf = readFileSync(finalMp3);
+    await client.send(new PutObjectCommand({ Bucket: R2_BUCKET, Key: key, Body: buf, ContentLength: buf.length,
+      ContentType: "audio/mpeg", CacheControl: "public, max-age=31536000, immutable" }));
+    audioUrl = `${(NEXT_PUBLIC_R2_PUBLIC_URL || "").replace(/\/+$/, "")}/${key}`;
+    console.log(`Uploaded → ${audioUrl}`);
+  } else {
+    console.log("R2 not configured — skipped upload (audio stays local).");
+  }
+  const credit = PROVIDER === "elevenlabs" ? "Synthesized (ElevenLabs) — original script" : "Synthesized (Gemini TTS) — original script";
+  const entry = {
+    id: scriptId, title: script.title, section: script.section, durationSec: durSec, audioUrl, credit,
+    drill: {
+      id: `tts-${scriptId}`, skill: "listening", questionType,
+      source: `tts/${scriptId}`, difficulty: script.difficulty || "medium",
+      listening: {
+        audioUrl, transcript, context: script.context,
+        ...(script.mapImageUrl ? { mapImageUrl: script.mapImageUrl } : {}),
+        ...(script.imagePrompt ? { imagePrompt: script.imagePrompt } : {}),
+      },
+      group, answers: script.drill.answers,
+    },
+  };
+  const idx = manifest.findIndex((e) => e.id === scriptId);
+  if (idx >= 0) manifest[idx] = entry; else manifest.push(entry);
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+  console.log(`Wrote manifest entry → src/data/tts/episodes.json`);
+}

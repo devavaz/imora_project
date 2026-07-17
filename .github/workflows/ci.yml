@@ -19,13 +19,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Non-blocking for now: the repo has pre-existing lint debt (mostly
-      # `no-explicit-any`). CI still surfaces it, but doesn't fail the run.
-      # Once the backlog is cleared, drop `continue-on-error` to make lint a
-      # hard gate.
+      # Fail the PR if eslint reports errors (warnings are still allowed).
       - name: Lint
-        run: npm run lint
-        continue-on-error: true
+        run: npm run lint -- --max-warnings 9999
 
       - name: Typecheck
         run: npm run typecheck

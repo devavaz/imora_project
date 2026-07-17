@@ -142,13 +142,18 @@ function stripHtml(html) {
     .replace(/<style[\s\S]*?<\/style>/gi, "")
     .replace(/<\/(p|div|h[1-6]|li|br)>/gi, "\n")
     .replace(/<[^>]+>/g, " ")
+    .replace(/&hellip;|&#8230;/g, "…")
+    .replace(/&lsquo;|&#8216;/g, "'")
     .replace(/&#39;|&rsquo;|&#8217;/g, "'")
     .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
     .replace(/&nbsp;/g, " ")
     .replace(/&ndash;|&#8211;/g, "–")
+    .replace(/&mdash;|&#8212;/g, "—")
     .replace(/&ldquo;|&#8220;/g, '"')
     .replace(/&rdquo;|&#8221;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
     .replace(/[ \t]+/g, " ");
 }
 
@@ -201,12 +206,22 @@ function parseRss(xml) {
       ? `${dateMatch[3]}-${MONTHS[dateMatch[2]] || "01"}-${dateMatch[1].padStart(2,"0")}`
       : "";
 
-    // Prefer the URL embedded in the RSS description CDATA (more reliable than date-based construction)
-    // URLs appear as plain text; strip trailing sentence punctuation that gets swept in
-    const urlInDesc = ((descRaw.match(
-      /https?:\/\/www\.bbc\.co\.uk\/learningenglish\/(?!newsletters|english\/features\/beating)[^\s<"]+/i
-    ) || [])[0] || "").replace(/[.,!)]+$/, "");
-    let transcriptUrl = urlInDesc;
+    // Prefer the episode page URL embedded in the RSS description.
+    // Descriptions often also link promo pages (Listening Room, Real Easy English…)
+    // — those must not win over the real 6-minute-english_YYYY/ep-… URL.
+    const allDescUrls = [
+      ...(descRaw.match(
+        /https?:\/\/www\.bbc\.co\.uk\/learningenglish\/[^\s<"']+/gi,
+      ) || []),
+    ].map((u) => u.replace(/[.,!)]+$/, ""));
+    const PROMO_URL_RE =
+      /\/(newsletters|english\/features\/(beating|the_listening_room|real-easy-english|the-english-we-speak)|english\/features\/?$)/i;
+    const preferredUrl =
+      allDescUrls.find((u) => /6-minute-english_\d{4}\/ep-\d+/i.test(u)) ||
+      allDescUrls.find((u) => /6-minute-english/i.test(u) && !PROMO_URL_RE.test(u)) ||
+      allDescUrls.find((u) => !PROMO_URL_RE.test(u)) ||
+      "";
+    let transcriptUrl = preferredUrl;
     if (!transcriptUrl && date && SHOW.transcriptUrlFromDate) {
       const [yyyy, mm, dd] = date.split("-");
       transcriptUrl = SHOW.transcriptUrlFromDate(yyyy, mm, dd);

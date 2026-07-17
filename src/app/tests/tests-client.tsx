@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
+import { PageHeader, PageShell } from "@/components/PageShell";
 import {
   Search,
   Clock,
@@ -15,11 +16,11 @@ import {
   PenLine,
   Mic,
   CheckCircle2,
+  LayoutGrid,
   GraduationCap,
   FlaskConical,
   FileCheck,
   Trophy,
-  Hash,
   Bot,
   type LucideIcon,
 } from "lucide-react";
@@ -45,7 +46,10 @@ import {
 import { syncCompletedTests, useCompletedTests } from "@/lib/completed-tests";
 
 export type Skill = "Reading" | "Listening" | "Writing" | "Speaking";
-export type Category = "cambridge" | "trainer" | "past-papers" | "extra" | "101" | "mock";
+/** Catalog source for a test card (never "all" — that is a hub filter only). */
+export type Category = "cambridge" | "trainer" | "past-papers" | "extra" | "mock";
+/** Hub tab filter: "all" shows every catalog source. */
+export type HubCategory = "all" | Category;
 export type Part = "Full Test" | "Part 1" | "Part 2" | "Part 3" | "Part 4";
 export type Difficulty = "Easy" | "Medium" | "Hard";
 
@@ -75,14 +79,22 @@ interface TestsClientProps {
   tests: TestItem[];
 }
 
-const CATEGORY_TABS: Array<{ id: Category; label: string; icon: LucideIcon }> = [
+const CATEGORY_TABS: Array<{ id: HubCategory; label: string; icon: LucideIcon }> = [
+  { id: "all", label: "All", icon: LayoutGrid },
   { id: "cambridge", label: "Cambridge", icon: GraduationCap },
   { id: "trainer", label: "Trainer", icon: FlaskConical },
   { id: "past-papers", label: "Past Papers", icon: FileCheck },
   { id: "extra", label: "Extra", icon: Trophy },
-  { id: "101", label: "101", icon: Hash },
   { id: "mock", label: "AI Mocks", icon: Bot },
 ];
+
+const CATEGORY_LABEL: Record<Category, string> = {
+  cambridge: "Cambridge",
+  trainer: "Trainer",
+  "past-papers": "Past Papers",
+  extra: "Extra",
+  mock: "AI Mocks",
+};
 
 const SKILL_TABS: Array<{ id: Skill; icon: LucideIcon }> = [
   { id: "Reading", icon: BookOpen },
@@ -163,7 +175,14 @@ const SKILL_THEME: Record<
 
 
 const VALID_SKILLS: Skill[] = ["Reading", "Listening", "Writing", "Speaking"];
-const VALID_CATEGORIES: Category[] = ["cambridge", "trainer", "past-papers", "extra", "101", "mock"];
+const VALID_HUB_CATEGORIES: HubCategory[] = [
+  "all",
+  "cambridge",
+  "trainer",
+  "past-papers",
+  "extra",
+  "mock",
+];
 const VALID_PARTS: Part[] = ["Full Test", "Part 1", "Part 2", "Part 3", "Part 4"];
 const PER_PAGE = 12;
 
@@ -188,9 +207,9 @@ export function TestsClient({ tests }: TestsClientProps) {
   const isDone = (t: TestItem) => !!t.sessionKey && completedTests.has(t.sessionKey);
   const isLocked = (t: TestItem) => !canAccess(isPro, !t.isPremium);
 
-  const [activeCategory, setActiveCategoryState] = useState<Category>(() => {
-    const v = searchParams.get("category") as Category | null;
-    return v && VALID_CATEGORIES.includes(v) ? v : "cambridge";
+  const [activeCategory, setActiveCategoryState] = useState<HubCategory>(() => {
+    const v = searchParams.get("category") as HubCategory | null;
+    return v && VALID_HUB_CATEGORIES.includes(v) ? v : "all";
   });
   const [activeSkill, setActiveSkillState] = useState<Skill>(() => {
     const v = searchParams.get("skill") as Skill | null;
@@ -239,7 +258,7 @@ export function TestsClient({ tests }: TestsClientProps) {
     setPageState(1);
   };
 
-  const setActiveCategory = (cat: Category) => {
+  const setActiveCategory = (cat: HubCategory) => {
     setActiveCategoryState(cat);
     setPageState(1);
   };
@@ -250,15 +269,19 @@ export function TestsClient({ tests }: TestsClientProps) {
   };
 
   // Which categories have any data → others get a "SOON" badge.
+  // "All" is active whenever any test exists.
   const categoriesWithContent = useMemo(() => {
-    const s = new Set<Category>();
+    const s = new Set<HubCategory>();
     for (const t of tests) s.add(t.category);
+    if (s.size > 0) s.add("all");
     return s;
   }, [tests]);
 
+  const showCategoryBadge = activeCategory === "all";
+
   const filteredTests = useMemo(() => {
     return tests.filter((t) => {
-      if (t.category !== activeCategory) return false;
+      if (activeCategory !== "all" && t.category !== activeCategory) return false;
       if (t.type !== activeSkill) return false;
       if (t.part !== activePart) return false;
       if (selectedDifficulty !== "All" && t.difficulty !== selectedDifficulty) return false;
@@ -266,7 +289,8 @@ export function TestsClient({ tests }: TestsClientProps) {
         const q = searchQuery.toLowerCase();
         const hit =
           t.title.toLowerCase().includes(q) ||
-          t.description.toLowerCase().includes(q);
+          t.description.toLowerCase().includes(q) ||
+          CATEGORY_LABEL[t.category].toLowerCase().includes(q);
         if (!hit) return false;
       }
       return true;
@@ -312,13 +336,13 @@ export function TestsClient({ tests }: TestsClientProps) {
     <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
       <Navbar />
 
-      <div className="flex-1 p-6 md:p-8 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full">
-        {/* Page Header */}
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Practice Exams</h1>
-        </div>
+      <PageShell>
+        <PageHeader
+          title="Practice Exams"
+          description="Full Cambridge-style mocks and part practice — pick a source, skill, and start."
+        />
 
-        {/* Category Tabs */}
+        {/* Category Tabs — All first (default); source filters after */}
         <div className="flex flex-wrap gap-1 bg-secondary/40 p-0.5 rounded-lg border border-border/45 w-fit">
           {CATEGORY_TABS.map((tab) => {
             const isActive = activeCategory === tab.id;
@@ -340,7 +364,7 @@ export function TestsClient({ tests }: TestsClientProps) {
               >
                 <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                 <span>{tab.label}</span>
-                {isEmpty && (
+                {isEmpty && tab.id !== "all" && (
                   <span className="text-xsmall font-bold tracking-wider uppercase text-muted-foreground/45 bg-secondary/40 px-1 py-0.5 rounded-sm leading-none">
                     soon
                   </span>
@@ -463,7 +487,7 @@ export function TestsClient({ tests }: TestsClientProps) {
           </h2>
           {filteredTests.length > 0 && (
             <span className="text-xsmall text-muted-foreground/55 font-medium">
-              {filteredTests.length} item{filteredTests.length === 1 ? "" : "s"}
+              {filteredTests.length} test{filteredTests.length === 1 ? "" : "s"}
             </span>
           )}
         </div>
@@ -490,7 +514,12 @@ export function TestsClient({ tests }: TestsClientProps) {
                       )}>
                         <CardHeader className="pb-2">
                           <div className="flex items-center justify-between text-xsmall text-muted-foreground/65">
-                            <div className="flex items-center gap-1">
+                            <div className="flex items-center gap-1 flex-wrap">
+                              {showCategoryBadge && (
+                                <Badge variant="outline" className="text-xsmall px-1.5 py-0 border-brand-primary/25 bg-brand-primary/5 text-brand-primary font-medium">
+                                  {CATEGORY_LABEL[test.category]}
+                                </Badge>
+                              )}
                               <Badge variant="outline" className="text-xsmall px-1.5 py-0 border-border/70 bg-background/50 font-medium">
                                 {test.part}
                               </Badge>
@@ -562,11 +591,18 @@ export function TestsClient({ tests }: TestsClientProps) {
                         locked && "opacity-90",
                       )}>
                         <div className="px-3 py-2.5 space-y-1.5">
-                          <div className="flex items-center justify-between text-xsmall text-muted-foreground/65">
-                            <span className="font-semibold text-brand-primary/85 font-mono uppercase tracking-wider">
-                              {test.part}
-                            </span>
-                            <div className="flex items-center gap-1">
+                          <div className="flex items-center justify-between text-xsmall text-muted-foreground/65 gap-1">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              {showCategoryBadge && (
+                                <span className="font-semibold text-brand-primary/80 truncate">
+                                  {CATEGORY_LABEL[test.category]}
+                                </span>
+                              )}
+                              <span className="font-semibold text-brand-primary/85 font-mono uppercase tracking-wider shrink-0">
+                                {test.part}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
                               {locked ? <ProBadge /> : !test.isPremium ? <FreeBadge /> : null}
                               <div className="flex items-center gap-1">
                                 <Clock className="h-2.5 w-2.5 opacity-50" strokeWidth={1.5} />
@@ -615,7 +651,7 @@ export function TestsClient({ tests }: TestsClientProps) {
         )}
 
         <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
-      </div>
+      </PageShell>
     </div>
   );
 }
@@ -628,7 +664,7 @@ function EmptyState({
   onReset,
 }: {
   totalTests: number;
-  activeCategory: Category;
+  activeCategory: HubCategory;
   activeSkill: Skill;
   filtersActive: boolean;
   onReset: () => void;
@@ -642,10 +678,13 @@ function EmptyState({
       "Import a Cambridge book via the Gemini CLI workflow, then run `npm run cambridge:seed` to populate this hub.";
   } else if (activeCategory === "mock") {
     heading = "AI Mocks coming soon";
-    body = "Switch to the Cambridge tab to see imported tests.";
+    body = "Switch to All or Cambridge to see imported tests.";
   } else if (!filtersActive) {
     heading = `No ${activeSkill} tests yet`;
-    body = `Tests exist for this category but not for the ${activeSkill} skill yet.`;
+    body =
+      activeCategory === "all"
+        ? `No ${activeSkill} tests in the library yet.`
+        : `Tests exist for this category but not for the ${activeSkill} skill yet.`;
   }
 
   return (

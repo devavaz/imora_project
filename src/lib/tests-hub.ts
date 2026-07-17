@@ -4,6 +4,8 @@
  * Exit links on exam pages used to hardcode `/tests`, which always dropped
  * users on Cambridge · Reading · page 1. The hub writes its full path here
  * whenever filters change; Exit reads it back.
+ *
+ * Default hub tab is **All** (every catalog source in one list).
  */
 
 import { useSyncExternalStore } from "react";
@@ -35,7 +37,7 @@ export function buildTestsHubPath(state: {
   };
 }): string {
   const defaults = {
-    category: "cambridge",
+    category: "all",
     skill: "Reading",
     part: "Full Test",
     ...state.defaults,

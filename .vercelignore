@@ -1,11 +1,20 @@
 # ── Large media: production serves these from Cloudflare R2 ─────────────────
 # Keep local copies under public/ for offline/dev. Shipping them in the
 # serverless/static artifact (~3GB+) slows every deploy and cold start.
-# Audio delivery: /api/cambridge-audio (private R2). Dictation: NEXT_PUBLIC_R2_PUBLIC_URL.
+# Audio delivery: /api/cambridge-audio (private R2). Images: NEXT_PUBLIC_R2_PUBLIC_URL.
 
 public/cambridge/**/*.mp3
-public/dictation/**/*.mp3
+public/cambridge/**/*.png
+public/cambridge/**/*.jpg
+public/cambridge/**/*.jpeg
+public/cambridge/**/*.webp
 
-# Generated TTS scratch audio (uploaded to R2 by scripts/tts/upload-r2.mjs)
+# BBC / TTS / drill scratch audio (R2 in production)
+public/bbc/**
+public/bbc-6min/**
 public/tts-free/**
 public/drills/audio/**
+
+# Karaoke timings are served from R2 (bbc/timings/*.json) — keep local copies
+# for authoring but do not ship multi-MB JSON into the deploy artifact.
+src/data/bbc/timings/**

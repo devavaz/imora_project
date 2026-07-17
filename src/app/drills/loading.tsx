@@ -9,12 +9,11 @@ export default function DrillsLoading() {
     <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
       <Navbar />
 
-      <div className="flex-1 p-6 md:p-8 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full">
+      <div className="flex-1 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full p-6 pb-24 md:p-8 max-md:p-4 max-md:pb-28">
         {/* Header */}
-        <div className="space-y-2">
-          <Bar className="h-3 w-32" />
-          <Bar className="h-7 w-32" />
-          <Bar className="h-3 w-80" />
+        <div className="space-y-1">
+          <Bar className="h-7 w-28" />
+          <Bar className="h-3 w-80 max-w-full" />
         </div>
 
         {/* Category tabs (Cambridge / Daily) */}

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { FreeBadge, ProBadge } from "@/components/ProPaywall";
+import { PageHeader, PageShell } from "@/components/PageShell";
 import { usePro } from "@/hooks/usePro";
 import { useSavedWords } from "@/hooks/useSavedWords";
 import { useVocabProgress } from "@/hooks/useVocabProgress";
@@ -69,22 +70,27 @@ export function VocabularyClient() {
     ) ??
     deckSummaries.find((d) => canAccess(isPro, deckIsFree(d.deck.id)));
 
-  const ctaHref = firstOpen
-    ? `/vocabulary/${firstOpen.deck.id}/review`
-    : `/vocabulary/${FREE_VOCAB_DECK_ID}/review`;
+  // Pro users with due cards get the cross-deck "Due today" queue; free users
+  // (or when nothing is due) fall back to a single deck.
+  const ctaHref =
+    isPro && totalDue > 0
+      ? "/vocabulary/review"
+      : firstOpen
+        ? `/vocabulary/${firstOpen.deck.id}/review`
+        : `/vocabulary/${FREE_VOCAB_DECK_ID}/review`;
 
   return (
-    <div className="flex-1 p-5 md:p-8 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full">
-      <div>
-        <h1 className="text-2xl font-black tracking-tight text-foreground">
-          Vocabulary
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1 max-w-xl">
-          High-band IELTS words with spaced repetition. Save any word to{" "}
-          <span className="font-semibold text-foreground">My words</span> and
-          review it later. Free: 1 sample card · Pro: every deck.
-        </p>
-      </div>
+    <PageShell>
+      <PageHeader
+        title="Vocabulary"
+        description={
+          <>
+            High-band IELTS words with spaced repetition. Save any word to{" "}
+            <span className="font-semibold text-foreground">My words</span> and
+            review it later. Free: 1 sample card · Pro: every deck.
+          </>
+        }
+      />
 
       <div className="grid grid-cols-3 gap-2.5">
         <StatCard
@@ -165,7 +171,7 @@ export function VocabularyClient() {
           })}
         </div>
       </div>
-    </div>
+    </PageShell>
   );
 }
 

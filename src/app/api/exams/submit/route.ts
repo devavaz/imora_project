@@ -39,11 +39,11 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    const module = body?.module;
+    const examModule = body?.module;
     const bookId = body?.bookId;
     const testNumber = Number(body?.testNumber);
 
-    if (module !== "reading" && module !== "listening") {
+    if (examModule !== "reading" && examModule !== "listening") {
       return NextResponse.json({ error: "Invalid module" }, { status: 400 });
     }
     if (typeof bookId !== "string" || !bookId || !Number.isFinite(testNumber) || testNumber < 1) {
@@ -73,7 +73,7 @@ export async function POST(req: Request) {
         : 0;
 
     let scored;
-    if (module === "reading") {
+    if (examModule === "reading") {
       const part = body?.restrictToPart;
       const restrictToPart =
         part === 1 || part === 2 || part === 3 ? (part as 1 | 2 | 3) : undefined;
@@ -95,7 +95,7 @@ export async function POST(req: Request) {
 
     const source = `${bookId}/test-${testNumber}`;
     const label =
-      module === "reading"
+      examModule === "reading"
         ? scored.activityType.startsWith("passage-")
           ? `Reading · Passage ${scored.activityType.split("-")[1]}`
           : "Reading test"
@@ -105,7 +105,7 @@ export async function POST(req: Request) {
 
     const result = await writePracticeSession({
       uid: user.uid,
-      module,
+      module: examModule,
       topic: label,
       total_questions: scored.total,
       correct_count: scored.correct,
@@ -113,7 +113,7 @@ export async function POST(req: Request) {
       band_estimate: scored.band,
       source,
       activity_type: scored.activityType,
-      submit_id: `${module}:${source}:${scored.activityType}`,
+      submit_id: `${examModule}:${source}:${scored.activityType}`,
       details: {
         answers,
         // Keep a compact review payload; full answers already returned to client.
@@ -123,7 +123,7 @@ export async function POST(req: Request) {
 
     // Client also calls markTestDone; server can't touch localStorage.
     // Return sessionKey so client can mark completion optimistically.
-    const sessionKey = `${module}:${source}:${scored.activityType}`;
+    const sessionKey = `${examModule}:${source}:${scored.activityType}`;
 
     return NextResponse.json({
       ok: true,

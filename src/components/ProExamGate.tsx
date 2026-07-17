@@ -45,9 +45,21 @@ export function ProExamGate({
       <div className="flex-1">
         <ProPaywall
           variant="page"
-          title="Unlock the full exam library"
-          description={`This ${skillLabel} is included with Get9 Pro. Free accounts get one full test from every category — upgrade for unlimited practice.`}
-          freeHint="Free: 1 full test per category · Pro: every paper, every skill"
+          title={
+            skillLabel.includes("course") || skillLabel.includes("lesson")
+              ? "Unlock this course"
+              : "Unlock the full exam library"
+          }
+          description={
+            skillLabel.includes("course") || skillLabel.includes("lesson")
+              ? "This course is included with Get9 Pro. Free accounts get one course from each skill — upgrade for the full curriculum."
+              : `This ${skillLabel} is included with Get9 Pro. Free accounts get one full test from every category — upgrade for unlimited practice.`
+          }
+          freeHint={
+            skillLabel.includes("course") || skillLabel.includes("lesson")
+              ? "Free: 1 course per skill · Pro: full curriculum"
+              : "Free: 1 full test per category · Pro: every paper, every skill"
+          }
         />
       </div>
     </div>

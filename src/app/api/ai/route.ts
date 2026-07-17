@@ -1,5 +1,16 @@
 import { NextResponse } from "next/server";
+import { FieldValue } from "firebase-admin/firestore";
+import { adminDb } from "@/lib/firebase/admin";
 import { getUser } from "@/lib/auth-server";
+import {
+  aiDailyLimit,
+  aiDayKey,
+  canAiToday,
+  nextAiUsage,
+  type AiUsageDoc,
+} from "@/lib/ai-quota";
+import { isFirestoreQuotaError, isFirestoreTransientError } from "@/lib/firestore-errors";
+import { getUserIsPro } from "@/lib/pro/server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { apiError, apiUnauthorized } from "@/lib/api-error";
 
@@ -51,18 +62,88 @@ const MAX_MESSAGES = 24;
 const MAX_CHARS_PER_MESSAGE = 4_000;
 const MAX_TOTAL_CHARS = 24_000;
 
+async function assertDailyQuota(
+  uid: string,
+  isPro: boolean,
+): Promise<{ ok: true; limit: number } | { ok: false; response: NextResponse }> {
+  const limit = aiDailyLimit(isPro);
+  const today = aiDayKey();
+  const ref = adminDb.collection("ai_usage").doc(uid);
+
+  try {
+    const snap = await ref.get();
+    const raw = snap.data() as AiUsageDoc | undefined;
+    const check = canAiToday(raw, limit, today);
+    if (!check.allowed) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          {
+            error: isPro
+              ? `Daily AI chat limit reached (${limit}/day). Try again tomorrow.`
+              : `Free plan: ${limit} AI messages per day. Upgrade to Pro for more.`,
+            code: "AI_DAILY_LIMIT",
+            limit,
+            used: check.used,
+            remaining: 0,
+          },
+          { status: 429 },
+        ),
+      };
+    }
+    return { ok: true, limit };
+  } catch (e) {
+    // Fail closed for free tier (cost control). Pro can continue if Firestore is flaky.
+    if (isFirestoreQuotaError(e) || isFirestoreTransientError(e)) {
+      if (!isPro) {
+        return {
+          ok: false,
+          response: NextResponse.json(
+            { error: "AI temporarily unavailable. Try again shortly." },
+            { status: 503 },
+          ),
+        };
+      }
+      console.warn("[ai] daily quota check skipped (Firestore issue)");
+      return { ok: true, limit };
+    }
+    throw e;
+  }
+}
+
+async function incrementDailyQuota(uid: string): Promise<number> {
+  const today = aiDayKey();
+  const ref = adminDb.collection("ai_usage").doc(uid);
+  try {
+    return await adminDb.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const raw = snap.data() as AiUsageDoc | undefined;
+      const next = nextAiUsage(raw, today);
+      tx.set(ref, { ...next, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      return next.count;
+    });
+  } catch {
+    return -1;
+  }
+}
+
 export async function POST(request: Request) {
   const user = await getUser();
   if (!user) return apiUnauthorized();
 
+  const isPro = await getUserIsPro(user.uid);
+
   const limited = await checkRateLimit(callerKey(request, user.uid), {
     scope: "ai.chat",
-    limit: 30,
+    limit: isPro ? 30 : 12,
     windowMs: 1 * 60_000,
   });
   if (limited) return limited;
 
   try {
+    const quota = await assertDailyQuota(user.uid, isPro);
+    if (!quota.ok) return quota.response;
+
     const body = await request.json();
     const messages = body?.messages;
     if (!Array.isArray(messages) || messages.length === 0) {
@@ -135,7 +216,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Empty AI response" }, { status: 502 });
     }
 
-    return NextResponse.json({ text });
+    const used = await incrementDailyQuota(user.uid);
+    const remainingToday = used < 0 ? -1 : Math.max(0, quota.limit - used);
+
+    return NextResponse.json({ text, remainingToday });
   } catch (error) {
     return apiError(error, "AI request failed");
   }

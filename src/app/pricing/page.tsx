@@ -15,33 +15,30 @@ import {
 import { PaymentModal } from "./payment-modal";
 import { type ModalPlan, calculatePlanMetrics } from "./config";
 import { readReturnPath } from "@/lib/pro/return-path";
+import { cn } from "@/lib/utils";
 
 const RECOMMENDED: ModalPlan = "6month";
 
 // ─── Plans ────────────────────────────────────────────────────────────────────
 
-/** Same full Pro on every plan — long hooks, density-tuned to fit one screen */
+/** Punchy one-liners — fit a card without wrapping into sparse towers */
 const FEATURES = [
-  "Every Cambridge & real mock unlocked — no free-pack walls",
-  "AI Writing: band score, all 4 criteria + line-by-line fixes",
-  "Speaking gym: Part 2 cue cards + AI examiner notes",
-  "Full Listening & Reading CBT — timer, sections, real flow",
-  "Daily drills that hit your weakest question types first",
-  "Skill courses + vocab bank for Band 7+ words that stick",
-  "Personal study plan built around your exam date",
-  "Band tracker, streaks & XP so you always know you’re on track",
-  "Telegram daily reminders that push today’s plan to your phone",
-  "Unlimited practice — no daily caps once you’re on Pro",
+  "All Cambridge & real mocks unlocked",
+  "AI Writing band + line-by-line fixes",
+  "Speaking gym with AI examiner notes",
+  "Full Listening & Reading CBT exams",
+  "Daily drills on your weakest types",
+  "Skill courses + Band 7+ vocab bank",
+  "Study plan tied to your exam date",
+  "Band tracker, streaks & Telegram nudges",
 ] as const;
 
-/** 3-month bonuses (no live consultation) */
 const MONTH3_EXTRAS = [
-  "University shortlist matched to your band",
+  "University shortlist for your band",
   "SOP & application timeline checklist",
   "Priority support on Telegram",
 ] as const;
 
-/** 6-month = 3-month pack + live consult (exclusive) */
 const MONTH6_EXTRAS = [
   "Free 1-on-1 agency consultation",
   ...MONTH3_EXTRAS,
@@ -51,7 +48,6 @@ type PlanDef = {
   id: ModalPlan;
   name: string;
   cta: string;
-  /** Plan-only extras shown above shared features */
   extras: string[];
 };
 
@@ -106,7 +102,6 @@ function PricingContent() {
   const [modal, setModal] = useState<ModalPlan | null>(null);
   const searchParams = useSearchParams();
   const paid = searchParams.get("paid") === "1";
-  // Prefer explicit ?from= (Pro card lock), then browser history, then home.
   const fromPath = readReturnPath(searchParams);
 
   const goBack = () => {
@@ -124,9 +119,9 @@ function PricingContent() {
   const planMetrics = useMemo(
     () =>
       Object.fromEntries(
-        PLANS.map((p) => [p.id, calculatePlanMetrics(p.id)])
+        PLANS.map((p) => [p.id, calculatePlanMetrics(p.id)]),
       ) as Record<ModalPlan, ReturnType<typeof calculatePlanMetrics>>,
-    []
+    [],
   );
 
   return (
@@ -134,33 +129,34 @@ function PricingContent() {
       <Navbar />
       {modal && <PaymentModal plan={modal} onClose={() => setModal(null)} />}
 
-      {/*
-        Above-the-fold block: desktop fits Back + title + 3 cards + trust row
-        in one viewport (no scroll to compare plans). FAQ stays below.
-      */}
-      <div className="relative mx-auto flex w-full max-w-5xl flex-col px-4 pt-2 pb-3 max-md:pt-3 max-md:pb-6 min-[901px]:h-dvh min-[901px]:max-h-dvh min-[901px]:overflow-hidden min-[901px]:pt-2.5 min-[901px]:pb-3">
+      <div className="relative mx-auto w-full max-w-5xl px-4 pb-10 pt-3 md:px-6 md:pb-14 md:pt-5">
+        {/* Soft brand wash */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 -top-4 h-[240px] -z-10"
+          className="pointer-events-none absolute inset-x-0 -top-6 h-[280px] -z-10"
           style={{
             background:
-              "radial-gradient(ellipse 70% 50% at 50% 0%, rgba(46,204,113,0.1), transparent 70%)",
+              "radial-gradient(ellipse 65% 55% at 50% 0%, rgba(46,204,113,0.11), transparent 72%)",
           }}
         />
 
-        <div className="flex shrink-0 items-center gap-2 mb-2 min-[901px]:mb-2.5">
+        <div className="mb-4 flex items-center gap-2 md:mb-5">
           <button
             type="button"
             onClick={goBack}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
           >
             <ArrowLeft size={13} weight="bold" /> Back
           </button>
         </div>
 
         {paid && (
-          <div className="mb-2 flex shrink-0 items-start gap-3 rounded-2xl border border-primary/25 bg-primary/8 px-3 py-2.5">
-            <CheckCircle size={16} weight="fill" className="mt-0.5 shrink-0 text-primary" />
+          <div className="mb-5 flex items-start gap-3 rounded-2xl border border-primary/25 bg-primary/8 px-4 py-3">
+            <CheckCircle
+              size={18}
+              weight="fill"
+              className="mt-0.5 shrink-0 text-primary"
+            />
             <div>
               <p className="text-sm font-black">Payment received</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
@@ -170,57 +166,74 @@ function PricingContent() {
           </div>
         )}
 
-        {/* Compact title — same hook, less vertical space so cards fill the screen */}
-        <header className="mx-auto max-w-3xl shrink-0 text-center mb-2.5 min-[901px]:mb-3">
-          <h1 className="text-[clamp(1.2rem,2.6vw,1.55rem)] font-black tracking-tight leading-tight">
+        <header className="mx-auto mb-7 max-w-2xl text-center md:mb-9">
+          <h1 className="text-balance text-[1.65rem] font-black tracking-tight leading-[1.15] text-foreground sm:text-3xl md:text-[2rem]">
             Practice like the real exam.{" "}
             <span className="text-primary">Walk in ready for your band.</span>
           </h1>
-          <p className="mt-1 text-[12px] text-muted-foreground leading-snug">
+          <p className="mt-2.5 text-sm text-muted-foreground leading-relaxed">
             Full Pro on every plan — pick how long you train.
           </p>
         </header>
 
-        <section className="grid min-h-0 flex-1 grid-cols-1 gap-3 max-md:gap-4 md:grid-cols-3 md:items-stretch min-[901px]:gap-3.5 pt-2">
+        {/*
+          Content-height cards (not viewport-stretched). Same feature set on
+          every plan → equal heights naturally. Tight even gaps, no justify-between.
+        */}
+        <section className="grid grid-cols-1 items-stretch gap-4 sm:gap-5 md:grid-cols-3">
           {PLANS.map((plan) => {
             const m = planMetrics[plan.id];
             const isRec = plan.id === RECOMMENDED;
             const savingsPct =
-              m.savings > 0 ? Math.round((m.savings / m.regularPrice) * 100) : 0;
+              m.savings > 0
+                ? Math.round((m.savings / m.regularPrice) * 100)
+                : 0;
 
             return (
               <article
                 key={plan.id}
-                className={`relative flex h-full min-h-0 flex-col rounded-2xl p-4 transition-all duration-300 sm:p-5 ${
+                className={cn(
+                  "relative flex flex-col rounded-2xl bg-white transition-shadow duration-300",
                   isRec
-                    ? "border-2 border-primary bg-white pt-6 shadow-[0_12px_36px_rgba(46,204,113,0.14)] ring-4 ring-primary/8 min-[901px]:pt-6"
-                    : "border border-border bg-white shadow-sm"
-                }`}
+                    ? "z-[1] border-2 border-primary px-5 pb-5 pt-7 shadow-[0_16px_40px_-12px_rgba(46,204,113,0.28)] ring-4 ring-primary/[0.07] md:scale-[1.02]"
+                    : "border border-border/80 px-5 py-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-border hover:shadow-md",
+                )}
               >
                 {isRec && (
-                  <span className="absolute -top-3 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-3 py-0.5 text-[10px] font-black uppercase tracking-widest text-white shadow-md">
+                  <span className="absolute -top-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-primary px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-white shadow-md">
                     Best value
                   </span>
                 )}
 
-                <h2 className="text-base font-black tracking-tight min-[901px]:text-[15px]">
+                {/* Plan label */}
+                <p
+                  className={cn(
+                    "text-[11px] font-bold uppercase tracking-[0.12em]",
+                    isRec ? "text-primary" : "text-muted-foreground",
+                  )}
+                >
                   {plan.name}
-                </h2>
+                </p>
 
-                <div className="mt-1.5 mb-2.5 min-[901px]:mb-3">
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-[1.55rem] font-black tracking-tight tabular-nums leading-none min-[901px]:text-[1.65rem]">
+                {/* Price */}
+                <div className="mt-2">
+                  <div className="flex flex-wrap items-end gap-x-1.5 gap-y-0">
+                    <span className="text-[1.85rem] font-black tracking-tight tabular-nums leading-none text-foreground sm:text-[2rem]">
                       {m.formattedPrice}
                     </span>
-                    <span className="text-xs text-muted-foreground">so&apos;m</span>
+                    <span className="mb-0.5 text-xs font-medium text-muted-foreground">
+                      so&apos;m
+                    </span>
                   </div>
                   {plan.id === "1month" ? (
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">full Pro · 30 days</p>
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      Full Pro · 30 days
+                    </p>
                   ) : (
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    <p className="mt-1.5 text-xs text-muted-foreground">
                       ≈ {m.formattedMonthly}/mo
                       {m.savings > 0 && (
-                        <span className="text-primary font-semibold">
+                        <span className="font-semibold text-primary">
                           {" "}
                           · save {savingsPct}%
                         </span>
@@ -229,26 +242,43 @@ function PricingContent() {
                   )}
                 </div>
 
-                {plan.extras.length > 0 && (
-                  <ul className="mb-2 space-y-1 rounded-xl bg-primary/6 border border-primary/12 px-2.5 py-2 min-[901px]:mb-2.5">
+                {/* Plan-only bonuses */}
+                {plan.extras.length > 0 ? (
+                  <ul className="mt-4 space-y-1.5 rounded-xl border border-primary/15 bg-gradient-to-b from-primary/[0.07] to-primary/[0.03] px-3 py-2.5">
                     {plan.extras.map((text) => (
-                      <li key={text} className="flex items-start gap-1.5">
-                        <Check size={11} weight="bold" className="mt-0.5 shrink-0 text-primary" />
-                        <span className="text-[11px] font-semibold leading-snug">{text}</span>
+                      <li key={text} className="flex items-start gap-2">
+                        <Check
+                          size={13}
+                          weight="bold"
+                          className="mt-0.5 shrink-0 text-primary"
+                        />
+                        <span className="text-[12.5px] font-semibold leading-snug text-foreground">
+                          {text}
+                        </span>
                       </li>
                     ))}
                   </ul>
+                ) : (
+                  <div className="mt-4 rounded-xl border border-dashed border-border/80 bg-secondary/30 px-3 py-2.5">
+                    <p className="text-[12.5px] leading-snug text-muted-foreground">
+                      Full Pro access — every mock, drill, course & AI tool.
+                    </p>
+                  </div>
                 )}
 
-                <ul className="mb-3 min-h-0 flex-1 space-y-1 min-[901px]:space-y-[5px]">
+                {/* Shared features — compact, even rhythm */}
+                <ul className="mt-4 flex flex-1 flex-col gap-2 border-t border-border/60 pt-4">
                   {FEATURES.map((f) => (
-                    <li key={f} className="flex items-start gap-1.5">
-                      <Check
-                        size={11}
-                        weight="bold"
-                        className={`mt-0.5 shrink-0 ${isRec ? "text-primary" : "text-muted-foreground"}`}
-                      />
-                      <span className="text-[11px] leading-snug text-foreground/85 min-[901px]:text-[11.5px]">
+                    <li key={f} className="flex items-start gap-2">
+                      <span
+                        className={cn(
+                          "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full",
+                          isRec ? "bg-primary/12 text-primary" : "bg-secondary text-muted-foreground",
+                        )}
+                      >
+                        <Check size={10} weight="bold" />
+                      </span>
+                      <span className="text-[13px] leading-snug text-foreground/80">
                         {f}
                       </span>
                     </li>
@@ -258,13 +288,14 @@ function PricingContent() {
                 <button
                   type="button"
                   onClick={() => setModal(plan.id)}
-                  className={`mt-auto flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-black transition-all active:scale-[0.98] min-[901px]:py-3 ${
+                  className={cn(
+                    "mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-black transition-all active:scale-[0.98]",
                     isRec
-                      ? "bg-primary text-white hover:bg-primary-hover shadow-[0_4px_14px_rgba(46,204,113,0.28)]"
-                      : "border border-border text-foreground hover:bg-secondary"
-                  }`}
+                      ? "bg-primary text-white shadow-[0_6px_18px_rgba(46,204,113,0.32)] hover:bg-primary-hover hover:shadow-[0_8px_22px_rgba(46,204,113,0.38)]"
+                      : "border border-border bg-white text-foreground hover:border-foreground/25 hover:bg-secondary/50",
+                  )}
                 >
-                  <Lightning size={14} weight={isRec ? "fill" : "bold"} />
+                  <Lightning size={15} weight={isRec ? "fill" : "bold"} />
                   {plan.cta}
                 </button>
               </article>
@@ -272,22 +303,24 @@ function PricingContent() {
           })}
         </section>
 
-        <p className="mt-2.5 flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-[11px] text-muted-foreground min-[901px]:mt-3">
-          <span className="inline-flex items-center gap-1">
-            <ShieldCheck size={12} weight="fill" className="text-primary" />
+        <p className="mt-7 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-center text-xs text-muted-foreground md:mt-8">
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck size={14} weight="fill" className="text-primary" />
             30-day money-back
           </span>
-          <span>·</span>
+          <span className="text-border">·</span>
           <span>Instant activation</span>
-          <span>·</span>
-          <Link href="/home" className="font-semibold text-foreground underline underline-offset-2 hover:text-primary">
+          <span className="text-border">·</span>
+          <Link
+            href="/home"
+            className="font-semibold text-foreground underline underline-offset-2 transition-colors hover:text-primary"
+          >
             Continue free
           </Link>
         </p>
       </div>
 
-      {/* FAQ is below the fold — scroll only if you want details */}
-      <main className="relative mx-auto max-w-5xl px-4 pb-16 pt-6">
+      <main className="relative mx-auto max-w-5xl px-4 pb-16 pt-2 md:px-6 md:pt-4">
         <section id="faq" className="mx-auto max-w-xl">
           <h2 className="mb-4 text-center text-sm font-black uppercase tracking-wider text-muted-foreground">
             FAQ
@@ -296,7 +329,7 @@ function PricingContent() {
             {FAQ_ITEMS.map(({ q, a }) => (
               <details
                 key={q}
-                className="group rounded-xl border border-border bg-white open:border-primary/20 transition-all"
+                className="group rounded-xl border border-border bg-white transition-all open:border-primary/20"
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
                   {q}
@@ -306,7 +339,7 @@ function PricingContent() {
                     className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180 group-open:text-primary"
                   />
                 </summary>
-                <p className="px-4 pb-3.5 text-sm text-muted-foreground leading-relaxed border-t border-border/60 pt-2.5">
+                <p className="border-t border-border/60 px-4 pb-3.5 pt-2.5 text-sm leading-relaxed text-muted-foreground">
                   {a}
                 </p>
               </details>
@@ -320,7 +353,9 @@ function PricingContent() {
 
 export default function PricingPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-background text-foreground" />}>
+    <Suspense
+      fallback={<div className="min-h-screen bg-background text-foreground" />}
+    >
       <PricingContent />
     </Suspense>
   );

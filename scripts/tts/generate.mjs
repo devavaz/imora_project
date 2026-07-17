@@ -63,7 +63,8 @@ if (!topic) { console.error('✗ --topic="..." required'); process.exit(1); }
 const section = Number(arg("section", "1"));
 if (![1, 2, 3, 4].includes(section)) { console.error("✗ --section must be 1, 2, 3 or 4"); process.exit(1); }
 const forceType = arg("type", "");
-const difficulty = arg("difficulty", section >= 3 ? "hard" : "medium");
+// Default easy (short-but-fun mini drills) — matches AGENT.md / gen-drill product bias.
+const difficulty = arg("difficulty", "easy");
 const provider = arg("provider", "");
 const dry = flag("dry");
 const force = flag("force");

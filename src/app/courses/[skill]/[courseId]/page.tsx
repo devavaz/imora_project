@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
+import { PageShell, PAGE_DESCRIPTION_CLASS, PAGE_TITLE_CLASS } from "@/components/PageShell";
 import {
   Check,
   Clock,
@@ -35,13 +36,13 @@ export default function CourseLessonsPage() {
     return (
       <div className="min-h-screen bg-background text-foreground">
         <Navbar />
-        <main className="mx-auto w-full max-w-5xl space-y-6 p-6 md:p-8">
+        <PageShell as="main">
           <div className="h-6 w-40 rounded skeleton" />
           <div className="h-16 w-full rounded skeleton" />
           <div className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border/50">
             {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-16 rounded skeleton" />)}
           </div>
-        </main>
+        </PageShell>
       </div>
     );
   }
@@ -50,10 +51,10 @@ export default function CourseLessonsPage() {
     return (
       <div className="min-h-screen bg-background text-foreground">
         <Navbar />
-        <main className="mx-auto w-full max-w-5xl p-8 pt-16 text-center">
+        <PageShell as="main" className="pt-16 text-center">
           <p className="text-sm font-semibold text-foreground">Course not found</p>
           <Link href="/courses" className="mt-2 inline-block text-xs font-semibold text-brand-primary hover:underline">Back to Courses</Link>
-        </main>
+        </PageShell>
       </div>
     );
   }
@@ -71,7 +72,7 @@ export default function CourseLessonsPage() {
     return (
       <div className="min-h-screen bg-background text-foreground">
         <Navbar />
-        <main className="mx-auto w-full max-w-5xl space-y-4 p-6 pb-24 md:p-8">
+        <PageShell as="main">
           <Link
             href="/courses/all"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
@@ -84,7 +85,7 @@ export default function CourseLessonsPage() {
             description={`${course.title} is included with Get9 Pro. Free accounts get one course from each skill.`}
             freeHint="Free: 1 course per skill · Pro: full curriculum"
           />
-        </main>
+        </PageShell>
       </div>
     );
   }
@@ -93,7 +94,7 @@ export default function CourseLessonsPage() {
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-5xl space-y-6 p-6 pb-24 md:p-8 max-md:p-4 max-md:pb-28">
+      <PageShell as="main">
         {/* Breadcrumb */}
         <Link href={`/courses/${skillKey}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground">
           <ArrowLeft size={13} weight="bold" /> {skill.title}
@@ -105,8 +106,8 @@ export default function CourseLessonsPage() {
             <span className={`text-xsmall font-semibold uppercase tracking-widest ${meta.tint}`}>{skill.title}</span>
             {freeSample ? <FreeBadge /> : <ProBadge />}
           </div>
-          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-foreground">{course.title}</h1>
-          <p className="mt-0.5 max-w-xl text-xs text-muted-foreground">{course.blurb}</p>
+          <h1 className={`${PAGE_TITLE_CLASS} mt-0.5`}>{course.title}</h1>
+          <p className={PAGE_DESCRIPTION_CLASS}>{course.blurb}</p>
           <div className="mt-3 flex items-center gap-3">
             <div className="h-1.5 w-48 overflow-hidden rounded-full bg-secondary max-md:w-36">
               <div className={`h-full rounded-full ${meta.bar} transition-all duration-700`} style={{ width: `${pct}%` }} />
@@ -162,7 +163,7 @@ export default function CourseLessonsPage() {
             );
           })}
         </div>
-      </main>
+      </PageShell>
     </div>
   );
 }

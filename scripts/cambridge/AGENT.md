@@ -236,6 +236,11 @@ Validate: `context_bare_blanks` (seed-blocking). Same rule for **listening and r
 ### Single MCQ completeness
 - Every `multiple_choice` item needs the full printed option set (usually A–D).
 - Missing letters (A, C, D only) are a ship blocker — re-OCR that stem.
+- **Incomplete stems:** paper often ends with `...` (“the brain has …”). Keep
+  **`...` in `item.prompt`** — never convert to `_____`. A trailing unnumbered
+  blank makes the UI render a fill-in / word-bank instead of A–D radios
+  (`actual-tests-reading` T1 Q7 / Q40 failure class). Same for
+  `matching_sentence_endings` stems.
 
 ### Speaking
 - Part 1: 4-6 questions across 2-3 topics. `questions: []` for each part of Part 1.
@@ -466,6 +471,42 @@ Before seed, for every listening group:
 2. Every `items[].prompt` is a real stem or blank label from the book.
 3. MCQ/matching options/choices match the printed list.
 4. `npm run cambridge:validate` reports 0 errors on those codes.
+
+### Official Cambridge Academic books 1–19 (Desktop/tests)
+
+Source: `/Users/avazbek/Desktop/tests/{1..19}/` (PDF + 16 MP3s).  
+**One book at a time.** Known failure classes (see skill SKILL.md “Cambridge Academic 1–6”):
+
+| Class | Fix |
+|-------|-----|
+| Incomplete R items / dups | Rebuild groups → continuous 1–40 (or authentic 38–42) |
+| Bare L `1_____` + `Question N` | Labeled `context` + real stems + MCQ options |
+| Image PDF (`pdftotext` empty) | `pdftoppm` + tesseract; page PNGs for labels |
+| Dual-column / guide in paragraphs | Continuous prose only; strip task text |
+| Early C1 41–42 L questions | Map to 1–40 or allow N∈38–42 in validate |
+
+Reference rebuilt shapes: `cambridge-6/test-2.json`, `test-4.json`. Clean baselines: C6 T1/T3.
+
+### Scanned multi-test reading packs (Lee Actual Tests class)
+
+`lee-actual-rw` shipped with **wrong articles**, thin mid-book passages, incomplete
+questions, and OCR that dropped section labels — while some tests still **passed
+validate** on char count. Full rules live in
+`.grok/skills/cambridge-import/SKILL.md` → **Production failures learned from
+lee-actual-rw**. Hard rules:
+
+| Rule | Why |
+|------|-----|
+| Title + first sentences must match **this** test’s PDF | Wrong-article exam looks “fine” but is unusable |
+| OCR **every** test’s reading pages; rebuild T1…TN before seed | Early tests polished, last tests wrong |
+| Confirm A–H / Section labels on **page PNGs** | Tesseract drops “Section B” / margin letters |
+| Answer keys: upscale crop + **vision**, not raw key OCR | Tiny grids garble into nonsense |
+| `paragraph.label` only short (`A`–`I`) | Longer labels render as bold UI headers |
+| Years ≠ blanks (`2006_____` → fake Q2006) | `blanks.mjs` only numbers 1–40 |
+| MCQ incomplete stems: `...` not `_____` | Radios become fill-ins |
+
+User report “passages not matching / questions incomplete” → **full rebuild** of
+that test’s passages + groups from OCR/PNGs + key vision; not a one-line patch.
 
 ---
 

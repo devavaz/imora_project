@@ -71,6 +71,9 @@ export const FREE_VOCAB_DECK_ID = "saved";
 /** Personal deck — words the user saved. Content comes from /api/vocab/saved. */
 export const MY_WORDS_DECK_ID = "mine";
 
+/** Sentinel deck id for the cross-deck "Due today" review queue (not a real deck). */
+export const DUE_REVIEW_ID = "due";
+
 export const DECKS: Deck[] = [
   {
     id: MY_WORDS_DECK_ID,

@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   // Don't leak framework fingerprint; tiny response-size win.
   poweredByHeader: false,
 
+  // Karaoke timings live on R2 (`bbc/timings/<id>.json`) and are fetched at
+  // request time — do not bundle src/data/bbc/timings into the serverless
+  // function (see src/data/bbc/timings-server.ts).
+
   // Per-page tree-shaking for icon and SDK barrel imports.
   // Cuts ~30-80KB per icon-heavy route and prunes unused Firebase modules.
   experimental: {

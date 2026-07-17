@@ -85,9 +85,9 @@ Never a single completion type for all 10 S2 questions — that is S4.
 **Register:** Students (uncertain, building ideas) + tutor (guiding, probing).  
 **Topics:** Assignment feedback, experiment design, a talk they attended, a
 research project, a reading, documentary analysis.  
-**Difficulty:** Prefer **easy**. Students may disagree, but the correct answer is
-stated clearly and usually confirmed. Avoid position-tracking puzzles unless the
-user asked for medium/hard.
+**Difficulty:** Prefer **easy**. Correct answer is stated clearly and confirmed.
+Easy S3 stays short and cooperative (see Difficulty contract). Full position-tracking
+and multi-hop disagreement are **medium/hard only**.
 
 **Structure — always 2–3 mixed groups. Never 10 plain MC questions.**
 
@@ -104,11 +104,13 @@ Common real-exam patterns:
 **Topics:** Niche and specific. "Pockets in European clothing", "tardigrades",
 "Céide Fields", "space traffic management", "elephant translocation". Avoid
 obvious topics (climate change, social media). The more surprising, the better.  
-**Difficulty:** Prefer **easy / easy-medium**. Clear signposting, accessible
-vocabulary, answers follow the note structure and are easy to catch. Niche
-topics are fine — difficulty comes from attention, not dense academic lexis.
+**Difficulty:** Prefer **easy**. Clear signposting, everyday academic vocabulary,
+answers follow the note structure and are easy to catch. Niche topics are fine —
+difficulty comes from attention, not dense lexis. Easy S4: **5 blanks max**, short
+lecture body (see Difficulty contract).
 
-**Structure:** Always a single `note_completion` group. Range is Q1–N where N is 5, 6, or 7.
+**Structure:** Always a single `note_completion` group. Range is Q1–N where N is
+**4–5 for easy**, 5–6 for medium, 6–7 for hard.
 
 **Word limit: ALWAYS `ONE WORD ONLY`** — all 8 Cambridge 18+19 S4 tests.
 Never `ONE WORD AND/OR A NUMBER` in Section 4.
@@ -659,45 +661,54 @@ Numbers *should* be confirmed — this is different from letter spelling.
 
 ## Question quality rules — follow these for every drill
 
+Difficulty **overrides** the medium defaults below. When `difficulty` is `easy`
+(or unset), use the **Easy** column in the Difficulty contract — do **not** apply
+full Cambridge MC craft to easy drills.
+
 ### multiple_choice
 
-**Options structure (mandatory):**
-- All three options must have the **same grammatical form** (all noun phrases, all infinitive phrases, all that-clauses — whatever fits the question). Mixing forms (“A noun phrase / B a verb phrase / C because-clause”) is wrong.
-- Each option: **8–15 words**, similar length, parallel phrasing.
-- Do NOT start all options with the same word — vary the openings.
+**Options structure (all difficulties):**
+- All three options must have the **same grammatical form** (all noun phrases, all infinitive phrases, all that-clauses — whatever fits the question). Mixing forms is wrong.
+- Similar length, parallel phrasing. Do NOT start all options with the same word.
 
-**Option content (mandatory):**
-- **All three options must reference real audio content** — never invent an option out of thin air. Each distractor is either something explicitly said but belonging to a different question, something said then corrected/rejected, or a plausible exaggeration of what was said.
-- **Correct option: must paraphrase** — change at least 2 key words from the audio phrase. Never copy exact words from the relevant passage of the transcript.
-- **Distractor types** (pick 2 from this list per question):
-  - *Reversed fact* — correct concept, wrong detail (day/amount/direction flipped)
-  - *Rejected option* — speaker floats this then explicitly dismisses it (“No, actually…”)
-  - *Premature conclusion* — what it seemed like before the full explanation
-  - *Misattributed* — correct fact but assigned to the wrong person, place, or time
-  - *Overstatement* — exaggerates something that WAS said (“all” instead of “some”)
+**Medium / hard option content:**
+- Each option: **8–15 words**.
+- **All three options reference real audio content** — never invent a distractor out of thin air.
+- **Correct option: paraphrase** — change at least 2 key words from the audio. Never a verbatim lift.
+- **Distractor types** (pick 2): reversed fact · rejected option · premature conclusion · misattributed · overstatement.
 
-**Trap recipe for easy MC (default):**
-1. Speaker A raises option A → Speaker B rejects it or qualifies it away
-2. Speaker B raises option B → speaker A says “not quite, because…”
-3. Together they land on option C → confirmed with a clear signal (“exactly”, “that's right”, “yes, precisely”)
-4. Answer = C. Student must listen through the arc, not just grab the first thing said.
+**Easy MC (default) — short arc, high hit-rate, still fun:**
+- Each option: **6–12 words**, plain language.
+- Correct option: **near-speech** (one synonym OK). Student who caught the line should lock it.
+- Distractor 1: **explicitly rejected** (“No, actually…”) or clearly wrong.
+- Distractor 2: **never said**, or a soft premature idea killed in the same breath.
+- **Do not** require a full A→B→C debate. One wrong idea → clear correct → brief confirm is enough.
+- Avoid “all three options equally tempting until the last second.”
+
+**Medium MC trap arc:**
+1. Speaker raises a wrong option → rejected or qualified away
+2. Another wrong or premature idea floats
+3. Speakers land on the correct option → clear signal (“exactly”, “that's right”)
 
 **Question prompt rules:**
 - Begin with “According to the speakers, …” / “What does the speaker say about …” / “Why did …” — avoid vague stems like “What is true about…?”
-- Question targets ONE specific fact, not a vague overall impression.
-- The question word determines option form: “Why did X?” → all options are reasons; “What was the main problem?” → all options are problems.
+- Question targets ONE specific fact.
+- The question word determines option form: “Why did X?” → all options are reasons.
 
 ---
 
 ### multiple_choice_multi
 
-**All five options must be grounded in the audio:**
-- 2 correct: confirmed clearly, ideally spoken by different people or at different points in the conversation
-- 1 distractor: explicitly dismissed by a speaker (“I don't think that's right”, “No, that's not the case”)
-- 1 distractor: mentioned in passing but for a different context (easy to misattribute)
-- 1 distractor: plausible but never mentioned — student can rule it out by absence
+**Medium / hard:**
+- All five options grounded in the audio.
+- 2 correct: confirmed clearly, ideally at different points (not back-to-back).
+- 1 distractor dismissed; 1 misattributed; 1 plausible-but-absent.
 
-**Do not** confirm both correct options back-to-back. Spread them across the dialogue so students can't grab the first two things mentioned.
+**Easy:**
+- Both correct options **explicitly confirmed** with a clear phrase.
+- 1 distractor briefly dismissed; the other two can be absent (student rules out by absence).
+- Confirmations may sit a few turns apart — no multi-hop inference.
+- Keep the dialogue short; two clean “yes, that” moments beat five debated options.
 
 **Instructions template (mandatory):** “Which TWO [things/opinions/reasons/problems] does the speaker mention?” — always “TWO”, always the same shared prompt across both items.
 
@@ -705,60 +716,66 @@ Numbers *should* be confirmed — this is different from letter spelling.
 
 ### matching_features
 
-**Choices must paraphrase the audio** — never lift a phrase verbatim from the transcript into a choice. Change at least one content word per choice.
+**Medium / hard:** choices paraphrase the audio (change ≥1 content word); all choices plausible for ≥2 items; 1–2 unused distractors.
 
-**All choices must be plausible** for at least two of the items — if one choice is obviously only possible for one item, it gives the answer away. Good choices describe qualities that COULD apply to more than one item but only match one.
+**Easy:** choice text **close to** the spoken keyword (light paraphrase OK); distinctive clue per item; 1 unused distractor is enough; no near-identical clues.
 
-**1–2 unused choices (distractors):** pick content that sounds relevant to the topic but contradicts the audio or is simply absent. Don't leave distractors so obvious that students can eliminate them without listening.
-
-**Items should be specific named entities:** a person, a place, a time period, an activity — not vague labels like “Item 1”.
+**Items:** specific named entities (person, place, activity) — not “Item 1”.
 
 ---
 
-### S3 conversation dynamics (mandatory for every S3 script)
+### S3 conversation dynamics
 
-Real IELTS Section 3 is NOT a progress report. It is an academic discussion where **ideas develop, positions shift, and the tutor probes gaps in thinking**.
+Real IELTS Section 3 is academic discussion — but **Get9 easy drills are short practice**, not full tutorial simulations.
 
-**Required elements in every S3 script:**
-1. **At least one position change** — a student says “I thought X, but actually Y” or “We assumed X would be the main factor, but the data suggested Y”. The MC question targets the FINAL revised position.
-2. **At least one genuine disagreement** — students differ on interpretation or approach before one is convinced. Disagreement is where distractors live.
-3. **Tutor probing, not confirming** — tutor should ask “How do you know that?” / “What makes you say…?” / “Is there another explanation?” — not just validate every student statement.
-4. **Academic hedging language** — “It seems to suggest…”, “We think it might be…”, “I'm not entirely sure, but…” — students should sound like they're working things out, not reporting facts.
+**Easy S3 (default):**
+- Warm, cooperative students + helpful tutor.
+- One light “I thought X, but it’s Y” **optional** (max one).
+- Final answers stated **clearly**, preferably **twice**.
+- Topics: poster layout, survey logistics, lab booking, presentation slides — concrete campus life.
+- **Not** multi-hop “who believes what now” tracking.
 
-**What S3 must NOT be:**
-- A status update (who did what, what comes next) — that's a project meeting, not academic discussion
-- Both students agreeing throughout — agreement without intellectual tension produces no useful MC distractors
-- The tutor summarising every point the students just said — it sounds like a narrator
+**Medium / hard S3 (only if requested):**
+1. **Position change** — “I thought X, but actually Y”; MC targets the FINAL position.
+2. **Genuine disagreement** that resolves.
+3. **Tutor probes** — “How do you know that?” / “Is there another explanation?”
+4. Academic hedging — “It seems to suggest…”, “I'm not entirely sure, but…”
 
-**MC question stem for S3 — targets the resolved position:**
-- “What do the students agree is the main reason for…?”
-- “What does Callum/Yasmin conclude about…?”
-- “Why do the students decide to change their approach to…?”
-- NOT: “What did the students find out?” (too vague, invites guessing)
+**What S3 must NOT be (any difficulty):**
+- Pure status update with zero content facts
+- Tutor only repeating students as a narrator
+
+**MC stems (medium/hard):** target the resolved position.  
+**MC stems (easy):** target one concrete fact just confirmed.
 
 ---
 
-## Traps — 4–6 spread across the section
+## Traps — by difficulty
 
-**Completion traps (S1, S2, S4) — keep gentle for easier drills:**
+| Difficulty | Trap count | Style |
+|---|---|---|
+| **easy** | **1–2** | Fun, obvious — self-correction or rejected day. Signal words: “sorry”, “no, actually”, “I mean”. |
+| **medium** | 2–4 | Mix of reject + confirm + one soft misdirect. |
+| **hard** | 4–6 | Buried inference, word-limit traps, late corrections OK. |
+
+**Completion trap recipes (all levels — scale count by difficulty):**
 - Self-correction: “It starts at seven — sorry, half past seven.” (answer = 7.30)
 - Rejected distractor: “Tuesdays? No, that's full — it's Thursdays now.”
-- Name: say clearly + spoken echo (letter-spell once only if uncommon — no re-spell)
+- Name: say clearly + spoken echo (letter-spell once only if uncommon)
 - Confirmed number: “a hundred and eighty… so one, eight, zero pounds.”
-- Prefer **2–4** traps. Skip word-limit hide-and-seek unless `difficulty=hard`.
 
-**MC / matching traps (S2, S3) — easier bias:**
-- Correct option is a paraphrase of what is finally confirmed (not the first thing mentioned).
-- Both distractors reference real audio content — never invent.
-- Avoid “all options equally mentioned” puzzles unless user asked for hard.
-- Easy default: one distractor explicitly dismissed, one distractor premature/corrected.
+**Easy MC traps:** one reject, correct near-speech, no triple-threat options.  
+**Medium+ MC traps:** paraphrase key; both distractors grounded in audio.
 
 ---
 
 ## Answers — validator rules
 
-- **5–7 keys** in `answers`, numbered 1–N matching the group range. Never 10.
+- Keys in `answers` numbered 1–N matching the group range.
+  - **easy:** 4–5 keys (2 for `multiple_choice_multi` “Which TWO”)
+  - **medium:** 5–6 · **hard:** 6–8 · never 10 in a single drill
 - Completion: every answer spoken **verbatim** in a non-Narrator turn; obeys word limit.
+- **easy completion:** each answer spoken **twice** (direct + echo / confirm).
 - Use arrays for variants: `["7.30", "7:30"]`, `["50", "fifty"]`, `["Thursday", "Thursdays"]`.
 - `multiple_choice` answers: a single letter (`"A"`, `"B"`, `"C"`).
 - `multiple_choice_multi` answers: one letter per slot; two slots together select the pair.
@@ -766,52 +783,100 @@ Real IELTS Section 3 is NOT a progress report. It is an academic discussion wher
 
 ---
 
-## Difficulty — **a bit easier for every type** (Get9 product default)
+## Difficulty contract — real IELTS categories (Get9 product default)
 
-Drills are **practice tools**, slightly easier than Cambridge. Prefer **easy /
-easy-medium** for **every** question type. Never write `hard` unless the user
-explicitly requests it. Never auto-fill inventory with hard drills.
+Drills are **mini practice**, not full mocks — but language and task craft must feel like
+**real Cambridge IELTS Listening**, not graded ESL readers. Default **easy** ≈ clearer
+S1–S2 style. **Medium** ≈ full authentic craft. Never write `hard` unless the user asks.
 
-### Product bias (always apply)
+### Product bias (always)
 
-1. Default `difficulty` field: **`"easy"`** when the user does not pass `difficulty=`.
-2. Every answer spoken **clearly**, ideally **twice** (direct + echo / confirmation).
-3. Labels, gaps, and chart words use **the same wording as the audio** (minimal paraphrase).
-4. Everyday vocabulary; short turns; one idea per turn.
-5. Traps: **2–4**, obvious self-corrections / rejected days — not buried inference.
-6. Avoid by default: word-limit hide-and-seek, all-options-mentioned MC, near-identical matching clues, relative-only maps.
+1. Default `difficulty`: **`"easy"`** when unset.
+2. **Never write `hard`** unless the user explicitly asks.
+3. Medium only when the user asks (or after easy inventory is healthy *and* they want variety).
+4. Easy = **short but fun** — not sterile. Keep UK detail, names, a flustered moment, one gentle joke — just don’t bury the answers.
+5. **Register = real IELTS** for every question type — never baby-talk or oversimplified A2 text.
 
-### Per-type “make it easier” checklist
+### Language & IELTS level (mandatory — every question type)
 
-| Type | Easy (default for new drills) | Medium (only if requested) | Hard (only if user asks) |
+**Always write real IELTS English** (natural British speech, correct register for the section).
+Difficulty changes *how hard the task is* (paraphrase, traps, inference, how clearly answers land) —
+**not** whether speakers sound like a children’s coursebook.
+
+| Get9 level | Real IELTS analogue | Register / lexis | How answers land |
 |---|---|---|---|
-| `note_completion` / `form_completion` | Everyday vocab; answer twice; label = speech; obvious self-correction | Mild paraphrase; one soft distractor; answer once clearly | Dense lexis; word-limit trap; hold two facts |
-| `table_completion` | Headers ≈ speech; wrong values dismissed; answers twice | Moderate inference; similar rejected options | Multiple plausible slots; different register |
-| `sentence_completion` | Gap = exact word heard (or very close) | One small inference | Nominalisation / reformulation |
-| `summary_completion` | Order follows talk; clear content words | Light paraphrase | Dense lecture paraphrase |
-| `multiple_choice` | Correct near-verbatim; wrong options absent or killed fast | Two options mentioned; one rejection | All options; paraphrase-only key |
-| `multiple_choice_multi` | Both correct confirmed; distractors dismissed briefly | One indirect correct | All five debated |
-| `matching_features` | Keyword ≈ choice text; 1–2 choices unused | Moderate inference | Near-identical clues for 2+ items |
-| `matching_information` | Distinctive detail per item | Some overlap | Highly similar clues |
-| `map_labeling` / `diagram_labeling` | Cardinals; each place **twice**; clear start | Mix relative + cardinal | Relative only; once each |
-| `flow_chart_completion` | First/then/finally; verbatim answer | One soft synonym step | Implicit signposting |
-| `short_answer` | Clear question word; short answer repeated | Mild paraphrase | Dense paraphrase + limit trap |
+| **easy** (default) | **Section 1–2** style | Natural IELTS S1–S2 English — everyday but authentic (*membership, enrolment, reception, booking reference, exhibition*). | Near-speech; often repeated; labels match audio; 1–2 obvious traps |
+| **medium** | **Section 2–3** style | Same real IELTS range; more paraphrase; campus/academic talk when S3 | Grounded distractors; answer once OK; moderate inference |
+| **hard** | **Section 3–4** pressure | Denser academic turns, nominalisation — **only if user asks** | Buried cues, multi-hop, harder paraphrase |
 
-### Section baseline (easier than full exam)
+**What “easy” is (real IELTS):**
+- Sounds like a **real Cambridge S1 booking** or **S2 tour** — not simplified for A2 learners.
+- Normal IELTS vocabulary is fine: *appointment, membership, deposit, exhibition, volunteer, campus, seminar, available, enquire*.
+- Challenge = **attention + note-taking + light traps**, not decoding unknown words.
+- Answers are words candidates can reasonably spell from the audio (as in real S1).
 
-| Section | Default | Without explicit user ask |
+**What “easy” is not:**
+- ✗ Childish / A2 rewriting for every line
+- ✗ Banning ordinary IELTS words like *purchase, enquire, reception, available*
+- ✗ Fake-simple options no real paper would print
+- ✗ Research-paper density on S1 (save denser academic for S3–S4 / medium+)
+
+**Section still sets topic register** (as in the real test): S1 transactional · S2 social monologue · S3 campus academic · S4 lecture.
+
+### Easy hard limits (mandatory — validator enforces)
+
+When `difficulty` is `"easy"` or unset:
+
+| Rule | Limit |
+|---|---|
+| Questions | **4–5** (maps 5; multi-select “Which TWO” = range size 2) |
+| Non-narrator words | **200–320** target · **ERROR if > 360** |
+| Completion answers | Spoken **verbatim twice** each |
+| Traps | **1–2** max, signalled clearly |
+| Turns (non-narrator) | Short — **one idea per turn**, ~≤20 words |
+| Vocab / language | **Real IELTS S1–S2 register** (authentic, not dumbed down) |
+| Fun factor | Specific venue or proper name; warm register; one light self-correction or rejected option — not a dry answer dump |
+
+### What “fun” means (easy)
+
+- A real mini-scene students enjoy (boat hire, sandwich history, craft market) — not a blank form read-aloud.
+- Characters with a little personality (nervous caller, cheerful guide).
+- One small twist (“Tuesday? No — Thursday”) that is **easy to catch**, not mean.
+- Skip: dense lectures, 6+ blanks, multi-hop academic debate, 500+ word monologues.
+
+### Per-type checklist
+
+All levels use **real IELTS English**. Easy = clearer answer landing (S1–S2 craft), not simpler fake English.
+
+| Type | Easy (default) | Medium | Hard |
+|---|---|---|---|
+| `note_completion` / `form_completion` | Real form English; label ≈ speech; answer twice; 1 fun self-correction | Mild paraphrase; answer once OK | Dense lexis; word-limit trap |
+| `table_completion` | Headers ≈ speech; wrong value dismissed; answers twice | Moderate inference | Multiple plausible slots |
+| `sentence_completion` | Gap = exact word heard (S1-style) | Small inference | Nominalisation |
+| `summary_completion` | Order follows talk; clear content words | Light paraphrase | Dense paraphrase |
+| `multiple_choice` | Near-speech correct; 1 reject; 1 absent/weak; 6–12 words; real option phrasing | Full grounded distractors; paraphrase key | All options debated; late resolve |
+| `multiple_choice_multi` | Both confirmed clearly; short dialogue; authentic “Which TWO…?” | Spread confirmations; grounded distractors | All five debated |
+| `matching_features` | Keyword-close choices; distinctive clues | Moderate inference | Near-identical clues |
+| `map_labeling` / `diagram_labeling` | Real venue place names; cardinals; each place **twice** | Mix relative + cardinal | Relative only; once each |
+| `flow_chart_completion` | First/then/finally; verbatim step word | Soft synonym | Implicit signposting |
+| `short_answer` | Short answer repeated | Mild paraphrase | Dense + limit trap |
+
+### Section baseline
+
+| Section | Default | Without explicit ask |
 |---|---|---|
-| 1 | easy | easy only |
-| 2 | easy | easy (medium only if requested) |
-| 3 | easy | easy → easy-medium |
-| 4 | easy / easy-medium | medium only if requested; hard only if asked |
+| 1 | **easy** | easy only |
+| 2 | **easy** | easy (medium if requested) |
+| 3 | **easy** | easy (medium if requested) |
+| 4 | **easy** | easy (medium if requested; hard only if asked) |
 
 ### Inventory note
 
-You may still grow easy → medium coverage over time, but **new gen-drill runs
-default to easy**. Do not pick hard to “balance the set.”
+New gen-drill runs **default to easy** under the hard limits above. Do not pick
+hard to “balance the set.” Longer authentic scripts should be tagged **medium**.
 
 ---
+
 
 
 ## IELTS audio structure — follow this exactly
