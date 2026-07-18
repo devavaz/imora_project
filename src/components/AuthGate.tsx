@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { needsEmailVerification } from "@/lib/email-verification";
 
 const AuthModal = dynamic(() => import("./AuthModal"), { ssr: false });
 
@@ -14,6 +15,8 @@ const PUBLIC_EXACT = new Set([
   "/",
   "/login",
   "/pricing",
+  // Email verification / password reset handler (Firebase action links)
+  "/auth/action",
   // Marketing / legal surfaces that should stay crawlable
   "/profile/about",
 ]);
@@ -44,9 +47,34 @@ function hasRecentSessionStamp(): boolean {
   return false;
 }
 
+function LockedShell({
+  children,
+  modal,
+}: {
+  children: React.ReactNode;
+  modal: React.ReactNode;
+}) {
+  return (
+    <>
+      {/* Keep page content under the modal so backdrop-blur has something to
+          frost (same look as Get Started on the landing). Block interaction. */}
+      <div
+        aria-hidden
+        // @ts-expect-error React 19 supports inert; types may lag in some setups
+        inert=""
+        className="pointer-events-none min-h-screen select-none"
+      >
+        {children}
+      </div>
+      {modal}
+    </>
+  );
+}
+
 /**
  * App-wide sign-in gate. Renders children only for authenticated users
- * (or on public routes). Guests see a non-dismissible auth modal.
+ * (or on public routes). Guests and unverified email/password accounts see
+ * a non-dismissible auth modal.
  */
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -75,26 +103,39 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (!user) {
     return (
-      <>
-        {/* Keep page content under the modal so backdrop-blur has something to
-            frost (same look as Get Started on the landing). Block interaction. */}
-        <div
-          aria-hidden
-          // @ts-expect-error React 19 supports inert; types may lag in some setups
-          inert=""
-          className="pointer-events-none min-h-screen select-none"
-        >
-          {children}
-        </div>
-        <AuthModal
-          isOpen
-          required
-          initialView="signin"
-          onClose={() => {
-            /* required: modal stays open until sign-in */
-          }}
-        />
-      </>
+      <LockedShell
+        modal={
+          <AuthModal
+            isOpen
+            required
+            initialView="signin"
+            onClose={() => {
+              /* required: modal stays open until sign-in */
+            }}
+          />
+        }
+      >
+        {children}
+      </LockedShell>
+    );
+  }
+
+  if (needsEmailVerification(user)) {
+    return (
+      <LockedShell
+        modal={
+          <AuthModal
+            isOpen
+            required
+            initialView="verify"
+            onClose={() => {
+              /* required: modal stays open until email is verified */
+            }}
+          />
+        }
+      >
+        {children}
+      </LockedShell>
     );
   }
 

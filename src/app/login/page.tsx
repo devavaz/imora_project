@@ -5,14 +5,17 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import TelegramCodeEntry from "@/components/TelegramCodeEntry";
 import { PaperPlaneTilt } from "@phosphor-icons/react";
+import { needsEmailVerification } from "@/lib/email-verification";
 
 export default function LoginPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
 
-  // Already signed in (e.g. valid session cookie) — bounce to the app.
+  // Already signed in and verified — bounce to the app.
   useEffect(() => {
-    if (!loading && user) router.replace("/home");
+    if (!loading && user && !needsEmailVerification(user)) {
+      router.replace("/home");
+    }
   }, [loading, user, router]);
 
   return (

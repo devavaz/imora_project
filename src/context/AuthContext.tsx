@@ -12,6 +12,7 @@ import {
 } from "@/lib/session-client";
 import { completeGoogleRedirect } from "@/lib/firebase/google-auth";
 import { localDateString } from "@/lib/local-day";
+import { needsEmailVerification } from "@/lib/email-verification";
 
 interface AuthContextValue {
   user: User | null;
@@ -79,6 +80,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       try {
         if (currentUser) {
+          // Email/password users must verify before they get a server session.
+          if (needsEmailVerification(currentUser)) {
+            clearSessionStamps();
+            try {
+              await fetch("/api/auth/session", { method: "DELETE" });
+            } catch {
+              /* ignore */
+            }
+            return;
+          }
+
           // The HttpOnly cookie lives 5 days; only re-mint when the stamp has
           // gone stale. Skipping the mint removes two serial network calls
           // (getIdToken refresh + createSessionCookie) from every page load,
