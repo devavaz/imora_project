@@ -1,5 +1,6 @@
 import { adminDb } from "@/lib/firebase/admin";
 import { PLANS, isPlanId, type PlanId } from "@/lib/plans";
+import { markReferralConvertedToPro } from "@/lib/referrals/server";
 
 export { PLANS, isPlanId, isProActive, type PlanId } from "@/lib/plans";
 
@@ -31,7 +32,7 @@ export async function activateSubscription(
   const grantedBy: ProGrantSource =
     plan === "lifetime" ? "admin" : source;
 
-  return adminDb.runTransaction(async (tx) => {
+  const expiresAt = await adminDb.runTransaction(async (tx) => {
     const snap = await tx.get(profileRef);
     const existing = snap.exists ? snap.data() : null;
     const now = new Date();
@@ -57,13 +58,15 @@ export async function activateSubscription(
         ? new Date(existing.proExpiresAt)
         : now;
 
-    const expiresAt = new Date(base.getTime() + durationDays * 86_400_000).toISOString();
+    const nextExpiry = new Date(
+      base.getTime() + durationDays * 86_400_000,
+    ).toISOString();
 
     tx.set(
       profileRef,
       {
         isPro: true,
-        proExpiresAt: expiresAt,
+        proExpiresAt: nextExpiry,
         proPlan: plan,
         proActivatedAt: now.toISOString(),
         proGrantedBy: grantedBy,
@@ -71,8 +74,15 @@ export async function activateSubscription(
       { merge: true },
     );
 
-    return expiresAt;
+    return nextExpiry;
   });
+
+  // Best-effort: stamp teacher referral conversion (never block Pro grant).
+  void markReferralConvertedToPro(uid).catch((e) =>
+    console.error("referral conversion stamp failed:", e),
+  );
+
+  return expiresAt;
 }
 
 /** Immediately revoke Pro (free tier). */

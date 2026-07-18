@@ -19,10 +19,13 @@ import {
   proPaymentTelegramMessage,
   telegramChatUrl,
 } from "@/lib/telegram";
+import type { AppliedReferral } from "./referral-code-box";
 
 interface Props {
   plan: ModalPlan;
   onClose: () => void;
+  /** Active teacher referral for discounted UzCard amount + message. */
+  referral?: AppliedReferral | null;
 }
 
 const PLAN_LABEL: Record<ModalPlan, { title: string; blurb: string }> = {
@@ -41,7 +44,7 @@ const UZCARD_NAME =
 
 type Step = "methods" | "uzcard";
 
-export function PaymentModal({ plan, onClose }: Props) {
+export function PaymentModal({ plan, onClose, referral = null }: Props) {
   const titleId = useId();
   const { user } = useAuth();
   const [step, setStep] = useState<Step>("methods");
@@ -50,7 +53,8 @@ export function PaymentModal({ plan, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const p = PLAN_LABEL[plan];
-  const metrics = calculatePlanMetrics(plan);
+  const metrics = calculatePlanMetrics(plan, referral?.discountPct ?? 0);
+  const catalogMetrics = calculatePlanMetrics(plan, 0);
   const uzAmount = `${metrics.formattedPrice} so'm`;
   const usdAmount = `~$${metrics.usdAmount}`;
   // Google / email sign-in → Firebase User.email. Telegram login → usually null.
@@ -63,6 +67,7 @@ export function PaymentModal({ plan, onClose }: Props) {
       planTitle: p.title,
       amount: uzAmount,
       email: userEmail,
+      promoCode: referral?.code,
     }),
   );
 
@@ -166,7 +171,14 @@ export function PaymentModal({ plan, onClose }: Props) {
             <span className="text-sm font-medium text-slate-600">Total</span>
             <div className="text-right">
               <p className="text-base font-black tabular-nums text-slate-900">{uzAmount}</p>
-              <p className="text-[11px] text-slate-400">{usdAmount} USD</p>
+              {referral && metrics.referralDiscountAmount > 0 ? (
+                <p className="text-[11px] text-primary font-semibold">
+                  {referral.code} · −{referral.discountPct}% (was{" "}
+                  {catalogMetrics.formattedPrice})
+                </p>
+              ) : (
+                <p className="text-[11px] text-slate-400">{usdAmount} USD</p>
+              )}
             </div>
           </div>
 
@@ -217,10 +229,17 @@ export function PaymentModal({ plan, onClose }: Props) {
                   <p className="text-sm font-bold text-slate-900">
                     {loading ? "Opening checkout…" : "International card"}
                   </p>
-                  <p className="text-xs text-slate-500 mt-0.5">Visa · Mastercard · instant</p>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Visa · Mastercard · instant
+                    {referral
+                      ? " · teacher price via UzCard (card is full list price)"
+                      : ""}
+                  </p>
                 </div>
                 {!loading && (
-                  <span className="text-xs font-semibold text-slate-400">{usdAmount}</span>
+                  <span className="text-xs font-semibold text-slate-400">
+                    ~${catalogMetrics.usdAmount}
+                  </span>
                 )}
               </button>
             </div>

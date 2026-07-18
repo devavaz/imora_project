@@ -11,6 +11,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "set-admin": "node scripts/set-admin.mjs",
+    "partner:create": "node scripts/create-teacher-partner.mjs",
     "seed:content": "tsx scripts/seed-content.ts",
     "seed:firestore": "node scripts/seed-firestore.mjs",
     "seed:firestore:dry": "node scripts/seed-firestore.mjs --dry-run",

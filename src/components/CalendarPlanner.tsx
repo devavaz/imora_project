@@ -321,14 +321,7 @@ export default function CalendarPlanner() {
       <div className="w-full flex flex-col gap-5 select-none">
         {/* ── HEADER ── */}
         <div>
-          <div className="mb-1 flex items-center gap-2 text-primary">
-            <PathIcon size={15} weight="duotone" />
-            <span className="text-[10px] font-semibold uppercase tracking-widest">Study Planner</span>
-          </div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your path to target</h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            A band-gap roadmap — Diagnose → Build → Peak → Taper until exam day.
-          </p>
         </div>
 
         {/* ── TAB BAR + WEEK NAV ── */}

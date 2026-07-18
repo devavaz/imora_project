@@ -67,10 +67,10 @@ const navSections: NavSection[] = [
     header: "Learn",
     items: [
       { href: "/courses", label: "Lessons", icon: GraduationCap, tint: "text-emerald-500", match: (p) => p.startsWith("/courses") },
-      { href: "/videos", label: "Study Videos", icon: YoutubeLogo, tint: "text-red-500", match: (p) => p.startsWith("/videos") },
-      { href: "/ai", label: "AI Tutor", icon: ChatTeardropText, tint: "text-blue" },
       { href: "/vocabulary", label: "Vocabulary", icon: Cards, tint: "text-amber-500", match: (p) => p.startsWith("/vocabulary") },
       { href: "/podcast", label: "Podcast Room", icon: MicrophoneStage, tint: "text-cyan-500", match: (p) => p.startsWith("/podcast") },
+      { href: "/videos", label: "Study Videos", icon: YoutubeLogo, tint: "text-red-500", match: (p) => p.startsWith("/videos") },
+      { href: "/ai", label: "AI Tutor", icon: ChatTeardropText, tint: "text-blue" },
     ],
   },
   {
@@ -97,7 +97,21 @@ function NavbarContent() {
   const { user } = useAuth();
   const adminUrl = process.env.NEXT_PUBLIC_ADMIN_URL || "http://localhost:3001";
   const navSectionsForUser: NavSection[] = isOwner(user?.email)
-    ? [...navSections, { header: "Admin", items: [{ href: adminUrl, label: "Admin", icon: ShieldCheck, tint: "text-foreground", match: () => false }] }]
+    ? [
+        ...navSections,
+        {
+          header: "Admin",
+          items: [
+            {
+              href: adminUrl,
+              label: "Admin",
+              icon: ShieldCheck,
+              tint: "text-foreground",
+              match: () => false,
+            },
+          ],
+        },
+      ]
     : navSections;
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"signin" | "signup">("signin");

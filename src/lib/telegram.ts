@@ -28,21 +28,80 @@ export function telegramChatUrl(
   return `${base}?text=${encodeURIComponent(text.trim())}`;
 }
 
+/** Prefill for teacher referral-partner sign-ups. */
+export function teacherPartnerTelegramMessage(opts: {
+  tierName: string;
+  /** Cohort size label, e.g. "Up to 10 active students" or "12". */
+  activeStudents?: string;
+  /** Teacher's display name. */
+  name?: string;
+  /** Telegram @handle or phone. */
+  contact?: string;
+  /** City / region. */
+  city?: string;
+}): string {
+  const lines = [
+    `Assalomu alaykum! Get9 teacher partner bo'lmoqchiman.`,
+    ``,
+    `Daraja: ${opts.tierName}`,
+  ];
+  if (opts.activeStudents?.trim()) {
+    lines.push(`O'quvchilar soni: ${opts.activeStudents.trim()}`);
+  }
+  if (opts.name?.trim()) {
+    lines.push(`Ism: ${opts.name.trim()}`);
+  }
+  if (opts.contact?.trim()) {
+    lines.push(`Aloqa: ${opts.contact.trim()}`);
+  }
+  if (opts.city?.trim()) {
+    lines.push(`Shahar: ${opts.city.trim()}`);
+  }
+  lines.push(
+    ``,
+    `Men o'qituvchiman va o'quvchilarimni Get9 ga ulamoqchiman.`,
+    ``,
+    `Referral kod va dashboard olish bo'yicha yordam bering.`,
+  );
+  return lines.join("\n");
+}
+
+/** Prefill for academy / business partnership inquiries. */
+export function businessInquiryTelegramMessage(opts: {
+  tierName: string;
+  seats?: string;
+}): string {
+  const seatsLine = opts.seats ? `Talabalar soni: ${opts.seats}\n` : "";
+  return (
+    `Assalomu alaykum! Get9 Business bo'yicha bog'lanmoqchiman.\n\n` +
+    `Tarif: ${opts.tierName}\n` +
+    seatsLine +
+    `Tashkilot (o'quv markazi / akademiya): \n\n` +
+    `Get9 ni o'quvchilarim uchun ulash bo'yicha taklif oling.`
+  );
+}
+
 /** Prefill for Pro payment receipt messages after UzCard transfer. */
 export function proPaymentTelegramMessage(opts: {
   planTitle: string;
   amount: string;
   /** Firebase / Google email when known (Telegram-only accounts may not have one). */
   email?: string | null;
+  /** Teacher referral code when student paid with a partner discount. */
+  promoCode?: string | null;
 }): string {
   const emailLine =
     opts.email && opts.email.includes("@")
       ? `Email: ${opts.email.trim()}\n`
       : "";
+  const promoLine = opts.promoCode?.trim()
+    ? `Promo: ${opts.promoCode.trim().toUpperCase()}\n`
+    : "";
   return (
     `Assalomu alaykum! Get9 Pro to'lov qildim.\n\n` +
     `Plan: ${opts.planTitle}\n` +
     `Summa: ${opts.amount}\n` +
+    promoLine +
     emailLine +
     `\nChekni (screenshot) shu yerga yuboraman — Pro aktivatsiya uchun.`
   );

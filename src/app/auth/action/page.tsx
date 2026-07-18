@@ -61,11 +61,25 @@ function AuthActionInner() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  /** Relative path on get9, or absolute URL for partner console / localhost. */
   const safeContinue = useMemo(() => {
     try {
       if (continueUrl.startsWith("/")) return continueUrl;
       const u = new URL(continueUrl);
-      if (u.origin === window.location.origin) {
+      const host = u.hostname;
+      // Partner console (same Firebase project) — full redirect after verify.
+      if (host === "partner.get9.uz" || host === "www.partner.get9.uz") {
+        return u.toString();
+      }
+      // Local partner / student dev servers.
+      if (host === "localhost" || host === "127.0.0.1") {
+        return u.toString();
+      }
+      if (
+        u.origin === window.location.origin ||
+        host === "get9.uz" ||
+        host === "www.get9.uz"
+      ) {
         return `${u.pathname}${u.search}${u.hash}` || "/home";
       }
     } catch {
@@ -84,7 +98,6 @@ function AuthActionInner() {
     try {
       if (mode === "verifyEmail") {
         await applyActionCode(auth, oobCode);
-        // Refresh current user claims if signed in
         if (auth.currentUser) {
           await auth.currentUser.reload();
           await auth.currentUser.getIdToken(true);
@@ -169,7 +182,7 @@ function AuthActionInner() {
           ? status === "success"
             ? "Email restored"
             : "Restoring email"
-          : "Account action";
+          : "Account";
 
   const subtitle =
     status === "loading"
@@ -178,60 +191,88 @@ function AuthActionInner() {
         ? "We couldn’t complete this action"
         : mode === "resetPassword" && status === "form"
           ? email
-            ? `For ${email}`
+            ? email
             : "Choose a strong password"
           : mode === "resetPassword" && status === "success"
             ? "You can sign in with your new password."
             : mode === "verifyEmail" && status === "success"
-              ? "Your email is confirmed. Welcome to Get9."
+              ? "You’re all set. Welcome to Get9."
               : mode === "recoverEmail" && status === "success"
                 ? email
                   ? `Restored to ${email}`
                   : "Your previous email has been restored."
                 : "";
 
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
-      <div className="w-full max-w-[420px]">
-        <div className="mb-6 flex items-center justify-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-black text-white">
-            9
-          </span>
-          <span className="text-lg font-black tracking-tight text-foreground">Get9</span>
-        </div>
+  const icon =
+    status === "loading" ? (
+      <SpinnerGap size={26} className="animate-spin text-primary" />
+    ) : status === "error" ? (
+      <WarningCircle size={26} weight="duotone" className="text-coral" />
+    ) : status === "success" ? (
+      <CheckCircle size={26} weight="duotone" className="text-primary" />
+    ) : mode === "resetPassword" ? (
+      <Lock size={26} weight="duotone" className="text-primary" />
+    ) : (
+      <EnvelopeSimple size={26} weight="duotone" className="text-primary" />
+    );
 
-        <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-[0_24px_80px_rgba(0,0,0,0.08)]">
-          <div className="px-8 pt-8 pb-2 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
-              {status === "loading" ? (
-                <SpinnerGap size={28} className="animate-spin text-primary" />
-              ) : status === "error" ? (
-                <WarningCircle size={28} weight="duotone" className="text-coral" />
-              ) : status === "success" ? (
-                <CheckCircle size={28} weight="duotone" className="text-primary" />
-              ) : mode === "resetPassword" ? (
-                <Lock size={28} weight="duotone" className="text-primary" />
-              ) : (
-                <EnvelopeSimple size={28} weight="duotone" className="text-primary" />
-              )}
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      {/* Frosted backdrop — same language as AuthModal */}
+      <div
+        className="absolute inset-0 bg-foreground/35 backdrop-blur-md animate-[fadeIn_0.2s_ease-out]"
+        aria-hidden
+      />
+
+      {/* Centered modal */}
+      <div
+        className="relative z-10 w-full max-w-[400px] animate-[slideUp_0.3s_ease-out]"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-action-title"
+      >
+        <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-[0_24px_80px_rgba(0,0,0,0.14)]">
+          {/* Header */}
+          <div className="px-8 pt-8 pb-1 text-center">
+            <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
+              {icon}
             </div>
-            <h1 className="text-2xl font-black tracking-tight text-foreground">{title}</h1>
-            {subtitle && <p className="mt-1.5 text-sm text-muted">{subtitle}</p>}
+            <h1
+              id="auth-action-title"
+              className="text-2xl font-black tracking-tight text-foreground"
+            >
+              {title}
+            </h1>
+            {subtitle && (
+              <p
+                className={`mt-1.5 text-sm text-muted ${
+                  status === "form" && email ? "font-semibold text-foreground/80" : ""
+                }`}
+              >
+                {subtitle}
+              </p>
+            )}
           </div>
 
+          {/* Body */}
           <div className="px-8 pt-5 pb-8">
             {status === "loading" && (
-              <p className="text-center text-sm text-muted">Securing your account…</p>
+              <div className="flex flex-col items-center gap-3 py-2">
+                <div className="h-1 w-full overflow-hidden rounded-full bg-surface">
+                  <div className="h-full w-1/2 animate-pulse rounded-full bg-primary/50" />
+                </div>
+                <p className="text-xs text-muted">Securing your account…</p>
+              </div>
             )}
 
             {status === "error" && (
               <div className="space-y-4">
-                <p className="rounded-xl bg-coral/10 px-3 py-2.5 text-center text-sm font-medium text-coral">
+                <p className="rounded-xl border border-coral/20 bg-coral/5 px-3.5 py-3 text-center text-sm font-medium leading-relaxed text-coral">
                   {error}
                 </p>
                 <Link
                   href="/"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98]"
                 >
                   Back to Get9
                   <ArrowRight size={16} weight="bold" />
@@ -253,6 +294,7 @@ function AuthActionInner() {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="New password"
                     autoComplete="new-password"
+                    autoFocus
                     className="w-full rounded-xl border-[1.5px] border-border bg-white py-3 pl-10 pr-11 text-sm text-foreground placeholder:text-muted/60 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
                   />
                   <button
@@ -300,42 +342,84 @@ function AuthActionInner() {
               <div className="space-y-3">
                 <button
                   type="button"
-                  onClick={() => router.push(mode === "resetPassword" ? "/" : safeContinue)}
+                  onClick={() => {
+                    if (mode === "resetPassword") {
+                      router.push("/");
+                      return;
+                    }
+                    // Absolute partner / localhost continue URLs leave this host.
+                    if (
+                      safeContinue.startsWith("http://") ||
+                      safeContinue.startsWith("https://")
+                    ) {
+                      window.location.assign(safeContinue);
+                      return;
+                    }
+                    router.push(safeContinue);
+                  }}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98]"
                 >
-                  {mode === "resetPassword" ? "Sign in" : "Continue to Get9"}
+                  {mode === "resetPassword"
+                    ? "Sign in"
+                    : safeContinue.includes("partner.get9.uz") ||
+                        safeContinue.includes("localhost")
+                      ? "Continue to Partner"
+                      : "Continue to Get9"}
                   <ArrowRight size={16} weight="bold" />
                 </button>
                 {mode === "verifyEmail" && (
-                  <p className="text-center text-xs text-muted">
-                    If the app is still open, return to it — it will unlock automatically.
+                  <p className="text-center text-xs leading-relaxed text-muted">
+                    If Get9 is open in another tab, switch back — it unlocks automatically.
                   </p>
                 )}
               </div>
             )}
+
+            {/* Footer link */}
+            {status !== "loading" && (
+              <p className="mt-6 text-center text-xs leading-relaxed text-muted">
+                Having trouble? Email{" "}
+                <a
+                  href="mailto:support@get9.uz"
+                  className="font-semibold text-primary transition-colors hover:text-primary-hover"
+                >
+                  support@get9.uz
+                </a>{" "}
+                or Telegram{" "}
+                <a
+                  href="https://t.me/askget9"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-primary transition-colors hover:text-primary-hover"
+                >
+                  @askget9
+                </a>
+              </p>
+            )}
           </div>
         </div>
-
-        <p className="mt-6 text-center text-xs text-muted">
-          Having trouble? Email{" "}
-          <a href="mailto:support@get9.uz" className="font-semibold text-primary hover:text-primary-hover">
-            support@get9.uz
-          </a>
-        </p>
       </div>
-    </main>
+    </div>
+  );
+}
+
+function ModalShellFallback() {
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-foreground/35 backdrop-blur-md" aria-hidden />
+      <div className="relative z-10 w-full max-w-[400px]">
+        <div className="flex flex-col items-center rounded-2xl border border-border bg-white px-8 py-12 shadow-[0_24px_80px_rgba(0,0,0,0.14)]">
+          <SpinnerGap size={26} className="animate-spin text-primary" />
+          <p className="mt-4 text-sm text-muted">Loading…</p>
+        </div>
+      </div>
+    </div>
   );
 }
 
 export default function AuthActionPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="flex min-h-screen items-center justify-center bg-background">
-          <SpinnerGap size={28} className="animate-spin text-primary" />
-        </main>
-      }
-    >
+    <Suspense fallback={<ModalShellFallback />}>
       <AuthActionInner />
     </Suspense>
   );

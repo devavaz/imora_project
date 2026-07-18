@@ -123,6 +123,17 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Teacher referral partners — Admin SDK only (API routes).
+    match /teacher_partners/{doc} {
+      allow read, write: if false;
+    }
+    match /referral_codes/{doc} {
+      allow read, write: if false;
+    }
+    match /referrals/{doc} {
+      allow read, write: if false;
+    }
+
     match /feedback/{doc} {
       allow read, write: if false;
     }

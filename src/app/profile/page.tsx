@@ -26,6 +26,7 @@ import {
   Info,
 } from "@phosphor-icons/react";
 import { TELEGRAM_SUPPORT_HANDLE, TELEGRAM_SUPPORT_URL } from "@/lib/telegram";
+import { RoleBadge } from "@/components/RoleBadge";
 
 interface Profile {
   displayName?: string;
@@ -34,6 +35,7 @@ interface Profile {
   dailyMinGoal?: number;
   satTestDate?: string;
   joined_date?: string;
+  isPro?: boolean;
 }
 
 const CARD =
@@ -135,11 +137,7 @@ export default function ProfilePage() {
               <h1 className="truncate text-2xl font-black tracking-tight text-foreground max-md:text-xl">
                 {loading ? "My profile" : displayName}
               </h1>
-              {!loading && isPro && (
-                <span className="inline-flex items-center rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white select-none shadow-[0_2px_8px_rgba(245,158,11,0.25)]">
-                  PRO
-                </span>
-              )}
+              {!loading && <RoleBadge isPro={isPro} />}
             </div>
             <p className="mt-0.5 truncate text-sm text-muted">
               {loading ? "Manage your profile & account settings" : email || "Account settings"}
@@ -211,9 +209,7 @@ export default function ProfilePage() {
                       v={
                         <div className="flex items-center gap-1.5">
                           <span className="font-bold text-foreground">Active</span>
-                          <span className="inline-flex items-center rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white select-none shadow-[0_2px_8px_rgba(245,158,11,0.25)]">
-                            PRO
-                          </span>
+                          <RoleBadge isPro size="sm" />
                         </div>
                       }
                     />
