@@ -35,6 +35,8 @@ jobs:
           # Placeholder client config so `next build` can initialise the Firebase
           # client SDK. These are NOT secrets — the real values are public anyway
           # (Firebase web keys) and the build does no live network calls.
+          # Admin secrets are intentionally omitted: `src/lib/firebase/admin.ts`
+          # defers init during `next build` so API-route imports do not crash CI.
           NEXT_PUBLIC_FIREBASE_API_KEY: ci-placeholder
           NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ci-placeholder.firebaseapp.com
           NEXT_PUBLIC_FIREBASE_PROJECT_ID: ci-placeholder

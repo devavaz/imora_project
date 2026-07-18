@@ -31,6 +31,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PlanTask, TaskMap, TaskType } from "@/lib/planner/plan";
 import { isRetiredPlanTaskHref } from "@/data/cambridge/retired";
 import AnimatedNumber from "@/components/AnimatedNumber";
+import { RoleBadge } from "@/components/RoleBadge";
 import LevelUpWatcher from "@/components/LevelUpWatcher";
 import type { OnboardingValues } from "@/components/OnboardingModal";
 import { levelFromXp } from "@/lib/levels";
@@ -660,11 +661,7 @@ export default function HomeClient({
                   <h1 className="text-2xl font-black tracking-tight text-foreground max-md:text-lg">
                     Hello, {profile?.displayName?.split(" ")[0] || "Student"}
                   </h1>
-                  {profile?.isPro && (
-                    <span className="inline-flex items-center rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white select-none shadow-[0_2px_8px_rgba(245,158,11,0.25)]">
-                      PRO
-                    </span>
-                  )}
+                  <RoleBadge isPro={!!profile?.isPro} />
                 </div>
                 <p className="mt-1 text-sm text-muted max-md:hidden">
                   {daysUntilTest != null

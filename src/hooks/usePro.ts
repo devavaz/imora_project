@@ -8,6 +8,8 @@ import { profileIsPro } from "@/lib/pro/access";
  * Client Pro status from the shared profile query.
  * While auth/profile is resolving → `loading: true` (don't flash paywalls).
  * Logged out → not Pro, not loading.
+ *
+ * Teacher partners are a separate product (get9partner) — not Pro access here.
  */
 export function usePro(): {
   isPro: boolean;

@@ -15,6 +15,8 @@ const PUBLIC_EXACT = new Set([
   "/",
   "/login",
   "/pricing",
+  // Teacher & academy partner sales page — must be reachable by logged-out visitors
+  "/partners",
   // Email verification / password reset handler (Firebase action links)
   "/auth/action",
   // Marketing / legal surfaces that should stay crawlable

@@ -22,14 +22,12 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   updateProfile,
-  sendEmailVerification,
-  sendPasswordResetEmail,
   signOut as firebaseSignOut,
 } from "firebase/auth";
 import { auth } from "@/lib/firebase/client";
 import { signInWithGoogle } from "@/lib/firebase/google-auth";
 import { needsEmailVerification } from "@/lib/email-verification";
-import { authEmailActionSettings } from "@/lib/auth-action";
+import { sendPasswordReset, sendVerification } from "@/lib/auth-action";
 import {
   clearSessionStamps,
   mintSessionCookie,
@@ -197,21 +195,14 @@ export default function AuthModal({
         // Force token refresh so the session cookie includes the displayName
         await userCred.user.getIdToken(true);
         try {
-          await sendEmailVerification(
-            userCred.user,
-            authEmailActionSettings("/home"),
-          );
+          await sendVerification(userCred.user, "/home");
         } catch (err) {
           console.error("Failed to send verification email:", err);
           // Still show verify UI so the user can resend.
         }
         enterVerify(userCred.user.email ?? email);
       } else {
-        await sendPasswordResetEmail(
-          auth,
-          email,
-          authEmailActionSettings("/"),
-        );
+        await sendPasswordReset(auth, email, "/");
         setInfo("Check your inbox for a password reset link.");
       }
     } catch (err) {
@@ -249,7 +240,7 @@ export default function AuthModal({
     setInfo(null);
     setLoading(true);
     try {
-      await sendEmailVerification(user, authEmailActionSettings("/home"));
+      await sendVerification(user, "/home");
       setInfo("Verification email sent. Check your inbox.");
       setResendCooldown(RESEND_COOLDOWN_SEC);
     } catch (err) {
@@ -662,6 +653,8 @@ function friendlyAuthError(err: unknown): string {
       return "Too many attempts. Please wait a moment and try again.";
     case "auth/network-request-failed":
       return "Network error. Check your connection and try again.";
+    case "auth/unauthorized-continue-uri":
+      return "This domain is not allowed for password reset. Add get9.uz in Firebase Authorized domains.";
     default:
       return err instanceof Error ? err.message : "Something went wrong.";
   }

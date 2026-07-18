@@ -47,6 +47,12 @@ export async function POST(req: Request) {
       );
     }
 
+    // Snapshot any teacher referral already on the profile (for ops / future coupons).
+    const profileSnap = await adminDb.collection("profiles").doc(user.uid).get();
+    const profile = profileSnap.exists ? profileSnap.data() : null;
+    const promoCode =
+      typeof profile?.promoCode === "string" ? profile.promoCode : null;
+
     const orderRef = adminDb.collection("payment_orders").doc();
     await orderRef.set({
       uid: user.uid,
@@ -54,6 +60,7 @@ export async function POST(req: Request) {
       amount,
       provider: "lemonsqueezy",
       status: "pending",
+      promoCode,
       createdAt: new Date().toISOString(),
     });
 

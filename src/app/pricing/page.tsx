@@ -11,9 +11,15 @@ import {
   CheckCircle,
   ShieldCheck,
   CaretDown,
+  Buildings,
+  ArrowRight,
 } from "@phosphor-icons/react";
 import { PaymentModal } from "./payment-modal";
 import { type ModalPlan, calculatePlanMetrics } from "./config";
+import {
+  ReferralCodeBox,
+  type AppliedReferral,
+} from "./referral-code-box";
 import { readReturnPath } from "@/lib/pro/return-path";
 import { cn } from "@/lib/utils";
 
@@ -23,11 +29,11 @@ const RECOMMENDED: ModalPlan = "6month";
 
 /** Punchy one-liners — fit a card without wrapping into sparse towers */
 const FEATURES = [
-  "All Cambridge & real mocks unlocked",
+  "200+ full tests unlocked",
+  "2,000+ drills on every question type",
   "AI Writing band + line-by-line fixes",
   "Speaking gym with AI examiner notes",
   "Full Listening & Reading CBT exams",
-  "Daily drills on your weakest types",
   "Skill courses + Band 7+ vocab bank",
   "Study plan tied to your exam date",
   "Band tracker, streaks & Telegram nudges",
@@ -100,8 +106,10 @@ const FAQ_ITEMS = [
 function PricingContent() {
   const router = useRouter();
   const [modal, setModal] = useState<ModalPlan | null>(null);
+  const [referral, setReferral] = useState<AppliedReferral | null>(null);
   const searchParams = useSearchParams();
   const paid = searchParams.get("paid") === "1";
+  const refParam = searchParams.get("ref");
   const fromPath = readReturnPath(searchParams);
 
   const goBack = () => {
@@ -116,18 +124,25 @@ function PricingContent() {
     router.push("/home");
   };
 
+  const discountPct = referral?.discountPct ?? 0;
   const planMetrics = useMemo(
     () =>
       Object.fromEntries(
-        PLANS.map((p) => [p.id, calculatePlanMetrics(p.id)]),
+        PLANS.map((p) => [p.id, calculatePlanMetrics(p.id, discountPct)]),
       ) as Record<ModalPlan, ReturnType<typeof calculatePlanMetrics>>,
-    [],
+    [discountPct],
   );
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
       <Navbar />
-      {modal && <PaymentModal plan={modal} onClose={() => setModal(null)} />}
+      {modal && (
+        <PaymentModal
+          plan={modal}
+          referral={referral}
+          onClose={() => setModal(null)}
+        />
+      )}
 
       <div className="relative mx-auto w-full max-w-5xl px-4 pb-10 pt-3 md:px-6 md:pb-14 md:pt-5">
         {/* Soft brand wash */}
@@ -166,15 +181,24 @@ function PricingContent() {
           </div>
         )}
 
-        <header className="mx-auto mb-7 max-w-2xl text-center md:mb-9">
+        <header className="mx-auto mb-5 max-w-2xl text-center md:mb-6">
           <h1 className="text-balance text-[1.65rem] font-black tracking-tight leading-[1.15] text-foreground sm:text-3xl md:text-[2rem]">
             Practice like the real exam.{" "}
             <span className="text-primary">Walk in ready for your band.</span>
           </h1>
-          <p className="mt-2.5 text-sm text-muted-foreground leading-relaxed">
+          <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
             Full Pro on every plan — pick how long you train.
           </p>
         </header>
+
+        {/* Compact promo row — spacing aligned with /partners content rhythm */}
+        <div className="mx-auto mb-0 max-w-md md:max-w-lg">
+          <ReferralCodeBox
+            initialCode={refParam}
+            value={referral}
+            onChange={setReferral}
+          />
+        </div>
 
         {/*
           Content-height cards (not viewport-stretched). Same feature set on
@@ -225,6 +249,12 @@ function PricingContent() {
                       so&apos;m
                     </span>
                   </div>
+                  {referral && m.referralDiscountAmount > 0 && (
+                    <p className="mt-1 text-[11px] font-semibold text-primary">
+                      Teacher discount · was{" "}
+                      {calculatePlanMetrics(plan.id, 0).formattedPrice}
+                    </p>
+                  )}
                   {plan.id === "1month" ? (
                     <p className="mt-1.5 text-xs text-muted-foreground">
                       Full Pro · 30 days
@@ -261,7 +291,7 @@ function PricingContent() {
                 ) : (
                   <div className="mt-4 rounded-xl border border-dashed border-border/80 bg-secondary/30 px-3 py-2.5">
                     <p className="text-[12.5px] leading-snug text-muted-foreground">
-                      Full Pro access — every mock, drill, course & AI tool.
+                      Full Pro — 200+ tests, 2,000+ drills, courses & AI tools.
                     </p>
                   </div>
                 )}
@@ -303,7 +333,7 @@ function PricingContent() {
           })}
         </section>
 
-        <p className="mt-7 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-center text-xs text-muted-foreground md:mt-8">
+        <p className="mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-center text-xs text-muted-foreground md:mt-7">
           <span className="inline-flex items-center gap-1.5">
             <ShieldCheck size={14} weight="fill" className="text-primary" />
             30-day money-back
@@ -318,6 +348,31 @@ function PricingContent() {
             Continue free
           </Link>
         </p>
+
+        {/* Teacher / academy cross-sell */}
+        <Link
+          href="/partners"
+          className="group mt-6 flex flex-col items-start justify-between gap-3 rounded-xl border border-border/80 bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all hover:border-primary/40 hover:shadow-md sm:flex-row sm:items-center md:mt-7"
+        >
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Buildings size={20} weight="fill" />
+            </span>
+            <div>
+              <p className="text-sm font-black text-foreground">
+                Teach or run an academy?
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Earn recurring commission as a teacher, or get volume seat rates
+                for your school.
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border bg-white px-3.5 py-2 text-sm font-black text-foreground transition-colors group-hover:border-primary/40 group-hover:text-primary">
+            Partner with Get9
+            <ArrowRight size={15} weight="bold" />
+          </span>
+        </Link>
       </div>
 
       <main className="relative mx-auto max-w-5xl px-4 pb-16 pt-2 md:px-6 md:pt-4">
