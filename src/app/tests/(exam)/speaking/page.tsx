@@ -42,7 +42,13 @@ export default function SpeakingExamPage() {
   const [transcript, setTranscript] = useState("");
   const [attempt, setAttempt] = useState(1);
 
-  const { status: gradeStatus, grade, error: gradeError, run: runGrade } = useGrade();
+  const {
+    status: gradeStatus,
+    grade,
+    error: gradeError,
+    run: runGrade,
+    reset: resetGrade,
+  } = useGrade();
   const recorder = useMediaRecorder();
   const { isFullscreen, toggleFullscreen } = useExamFocus({
     active: step === "prep" || step === "record",
@@ -166,6 +172,7 @@ export default function SpeakingExamPage() {
   const handleNewCard = () => {
     recorder.reset();
     stopRecognition();
+    resetGrade();
     setCue(pickCueFrom(bank, cue.id));
     setStep("prompt");
     setPrepLeft(60);
@@ -194,6 +201,7 @@ export default function SpeakingExamPage() {
   const handleRespeak = () => {
     recorder.reset();
     stopRecognition();
+    resetGrade();
     setTranscript("");
     setAttempt((a) => a + 1);
     setStep("record");
@@ -202,7 +210,7 @@ export default function SpeakingExamPage() {
     }, 50);
   };
 
-  const handleGrade = async () => {
+  const handleSubmit = async () => {
     const text = transcript.trim();
     if (text.length < 20) {
       toast.error("Add a short transcript of what you said (type or auto).");
@@ -214,21 +222,43 @@ export default function SpeakingExamPage() {
       prompt: cuePrompt(cue),
       text,
     });
-    if (g) {
-      void recordPracticeSession({
-        module: "speaking",
-        activityType: "part-2",
-        label: `Speaking · Part 2 · ${cue.topic.slice(0, 40)}`,
-        bandEstimate: g.band,
-        durationSeconds: recorder.durationSec,
-        criteria: g.criteria?.map((c) => ({ name: c.name, band: c.band })),
-        details: { topic: cue.topic, cueId: cue.id, attempt, transcript: text },
-      });
+    if (!g) return;
+
+    // Persist so Daily Challenge (`match.module === "speaking"`) marks the cue-card
+    // tile done. Omit correct/total so the progress strip shows Band (not 0/0).
+    const saved = await recordPracticeSession({
+      module: "speaking",
+      activityType: "part-2",
+      source: `speaking/part-2/${cue.id}`,
+      label: `Speaking · Part 2 · ${cue.topic.slice(0, 40)}`,
+      bandEstimate: g.band,
+      durationSeconds: recorder.durationSec,
+      criteria: g.criteria?.map((c) => ({ name: c.name, band: c.band })),
+      submitId: `speaking:part-2:${cue.id}`,
+      details: {
+        topic: cue.topic,
+        cueId: cue.id,
+        attempt,
+        // Cap transcript so large pastes never fail the session write.
+        transcript: text.slice(0, 4000),
+      },
+    });
+    if (saved.ok) {
+      toast.success(`Submitted — Band ${g.band.toFixed(1)} · Daily Challenge updated`);
+    } else {
+      toast.error(
+        `Band ${g.band.toFixed(1)} graded, but progress wasn't saved. Sign in and submit again for Daily Challenge.`,
+      );
     }
   };
 
   const words = transcript.split(/\s+/).filter(Boolean).length;
   const stepOrder: Step[] = ["prompt", "prep", "record", "review"];
+  const canSubmit =
+    step === "review" &&
+    gradeStatus !== "done" &&
+    gradeStatus !== "loading" &&
+    transcript.trim().length >= 20;
 
   const stepLabel =
     step === "prompt"
@@ -248,7 +278,38 @@ export default function SpeakingExamPage() {
       title={stepLabel}
       isFullscreen={isFullscreen}
       onToggleFullscreen={toggleFullscreen}
+      primaryAction={
+        step === "review" && gradeStatus !== "done"
+          ? {
+              label: gradeStatus === "loading" ? "Submitting…" : "Submit",
+              onClick: () => void handleSubmit(),
+              disabled: gradeStatus === "loading" || transcript.trim().length < 20,
+            }
+          : step === "prompt"
+            ? { label: "Prepare", onClick: handleStartPrep }
+            : step === "prep"
+              ? { label: "Start speaking", onClick: handleSkipToRecord }
+              : step === "record" && recorder.isRecording
+                ? { label: "Stop", onClick: handleStop, variant: "dark" }
+                : undefined
+      }
     >
+      {/* Centered overlay while AI grades / session saves */}
+      {gradeStatus === "loading" && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 backdrop-blur-md"
+          role="status"
+          aria-live="polite"
+          aria-label="Submitting"
+        >
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-white/95 px-8 py-7 shadow-2xl">
+            <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-primary/25 border-t-primary" />
+            <p className="text-sm font-bold text-slate-900">Submitting…</p>
+            <p className="text-xs text-slate-500">AI examiner is scoring your long turn</p>
+          </div>
+        </div>
+      )}
+
       <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <div className="mx-auto flex w-full max-w-lg flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
           <div className="mb-6 flex items-center justify-center gap-2" aria-hidden>
@@ -395,7 +456,7 @@ export default function SpeakingExamPage() {
           )}
 
           {step === "review" && (
-            <div className="flex flex-1 flex-col animate-[fadeIn_0.2s_ease-out]">
+            <div className="flex flex-1 flex-col animate-[fadeIn_0.2s_ease-out] pb-28">
               <div className="mb-4 flex items-center justify-center gap-2 text-sm text-slate-600">
                 <Check className="h-4 w-4 text-primary" />
                 <span className="font-semibold text-slate-900">{formatTime(recorder.durationSec)}</span>
@@ -407,31 +468,28 @@ export default function SpeakingExamPage() {
                 <audio controls src={recorder.audioUrl} className="mb-5 w-full" preload="metadata" />
               ) : (
                 <p className="mb-5 rounded-xl border border-dashed border-slate-200 px-4 py-3 text-center text-xs text-slate-500">
-                  No audio saved — you can still paste a transcript and grade.
+                  No audio saved — you can still paste a transcript and submit.
                 </p>
               )}
 
               <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                Transcript <span className="font-normal normal-case text-slate-400">({words} words)</span>
+                Transcript{" "}
+                <span className="font-normal normal-case text-slate-400">
+                  ({words} words
+                  {transcript.trim().length < 20 ? " · min ~20 characters to submit" : ""})
+                </span>
               </label>
               <textarea
                 value={transcript}
                 onChange={(e) => setTranscript(e.target.value)}
+                disabled={gradeStatus === "loading" || gradeStatus === "done"}
                 placeholder="What you said (auto in Chrome/Edge, or type here)…"
-                className="mb-5 h-28 w-full resize-none rounded-xl border border-slate-200 p-3 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/20"
+                className="mb-5 h-28 w-full resize-none rounded-xl border border-slate-200 p-3 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/20 disabled:bg-slate-50 disabled:text-slate-600"
               />
 
-              {gradeStatus === "idle" || gradeStatus === "error" ? (
-                <div className="space-y-2">
-                  <Button onClick={handleGrade} className="h-12 w-full gap-2 text-sm">
-                    <Sparkles className="h-4 w-4" />
-                    Get band &amp; feedback
-                  </Button>
-                  {gradeStatus === "error" && (
-                    <p className="text-center text-xs text-rose-600">{gradeError}</p>
-                  )}
-                </div>
-              ) : (
+              {(gradeStatus === "loading" ||
+                gradeStatus === "done" ||
+                gradeStatus === "error") && (
                 <div className="mb-4">
                   <GradePanel
                     status={gradeStatus}
@@ -442,10 +500,17 @@ export default function SpeakingExamPage() {
                 </div>
               )}
 
-              <div className="mt-auto space-y-2 pt-6">
+              {gradeStatus === "done" && (
+                <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-semibold text-emerald-800">
+                  Submitted
+                </div>
+              )}
+
+              <div className="mt-auto space-y-2 pt-4">
                 <Button
                   onClick={handleRespeak}
                   variant="outline"
+                  disabled={gradeStatus === "loading"}
                   className="h-12 w-full gap-2 border-slate-300 text-sm"
                 >
                   <RotateCcw className="h-4 w-4" />
@@ -454,7 +519,8 @@ export default function SpeakingExamPage() {
                 <button
                   type="button"
                   onClick={handleNewCard}
-                  className="flex h-11 w-full items-center justify-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900"
+                  disabled={gradeStatus === "loading"}
+                  className="flex h-11 w-full items-center justify-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-50"
                 >
                   <Shuffle className="h-3.5 w-3.5" />
                   New cue card
@@ -463,6 +529,31 @@ export default function SpeakingExamPage() {
             </div>
           )}
         </div>
+
+        {/* Sticky submit bar — last stage only (mirrors R/L/W exam Submit) */}
+        {step === "review" && gradeStatus !== "done" && (
+          <div className="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-white/90">
+            <div className="mx-auto w-full max-w-lg space-y-1.5">
+              <Button
+                onClick={() => void handleSubmit()}
+                disabled={gradeStatus === "loading" || transcript.trim().length < 20}
+                className="h-12 w-full gap-2 text-sm font-semibold"
+              >
+                <Sparkles className="h-4 w-4" />
+                {gradeStatus === "loading"
+                  ? "Submitting…"
+                  : gradeStatus === "error"
+                    ? "Try submit again"
+                    : "Submit for band score"}
+              </Button>
+              {!canSubmit && gradeStatus !== "loading" && (
+                <p className="text-center text-[11px] text-slate-500">
+                  Type or auto-fill a transcript (at least 20 characters) to submit.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
       </main>
     </ExamChrome>
   );

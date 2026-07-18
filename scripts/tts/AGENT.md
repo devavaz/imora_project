@@ -85,9 +85,9 @@ Never a single completion type for all 10 S2 questions — that is S4.
 **Register:** Students (uncertain, building ideas) + tutor (guiding, probing).  
 **Topics:** Assignment feedback, experiment design, a talk they attended, a
 research project, a reading, documentary analysis.  
-**Difficulty:** Prefer **easy**. Correct answer is stated clearly and confirmed.
-Easy S3 stays short and cooperative (see Difficulty contract). Full position-tracking
-and multi-hop disagreement are **medium/hard only**.
+**Difficulty:** easy or medium (per the mix). On easy the correct answer is stated
+clearly and confirmed; easy S3 stays short and cooperative (see Difficulty contract).
+Full position-tracking and multi-hop disagreement are **medium/hard only**.
 
 **Structure — always 2–3 mixed groups. Never 10 plain MC questions.**
 
@@ -104,10 +104,10 @@ Common real-exam patterns:
 **Topics:** Niche and specific. "Pockets in European clothing", "tardigrades",
 "Céide Fields", "space traffic management", "elephant translocation". Avoid
 obvious topics (climate change, social media). The more surprising, the better.  
-**Difficulty:** Prefer **easy**. Clear signposting, everyday academic vocabulary,
-answers follow the note structure and are easy to catch. Niche topics are fine —
-difficulty comes from attention, not dense lexis. Easy S4: **5 blanks max**, short
-lecture body (see Difficulty contract).
+**Difficulty:** easy or medium (per the mix). Clear signposting, everyday academic
+vocabulary, answers follow the note structure. Niche topics are fine — difficulty
+comes from attention, not dense lexis. Easy S4: **5 blanks max**, short lecture
+body (see Difficulty contract).
 
 **Structure:** Always a single `note_completion` group. Range is Q1–N where N is
 **4–5 for easy**, 5–6 for medium, 6–7 for hard.
@@ -333,10 +333,57 @@ All choices should be plausible; 1–2 are distractors not used as answers.
 
 ---
 
-### `matching_information` (reading-only — avoid in listening drills)
+### `matching_information` (listening product label: **Matching**)
 
-Selects a paragraph letter (A, B, C…) per item. Only used in reading passages.
-Omit from listening drill scripts.
+In the app’s listening hub this is the type labelled **“Matching”** (slug
+`matching-information`). **Do generate these** for listening — they are distinct
+from `matching_features` (“Matching Features”).
+
+**What the student sees:** same table UI as matching_features (option pool +
+letter columns). Difference is **content shape**:
+
+| | **Matching** (`matching_information`) | **Matching Features** (`matching_features`) |
+|---|---|---|
+| **Items (rows)** | Full **statements / details** heard in the talk | Short **names** (person, place, role, area) |
+| **Choices (pool)** | Short **labels** for what is being matched (events, facilities, speakers, topics) | Longer **descriptors / opinions / requirements** |
+| **Typical section** | S2 monologue (tour, announcement, facility talk) | S2/S3 (roles, people, project parts) |
+| **Example item** | “Must be booked online; limited to sixteen places” | “Fundraising” |
+| **Example choice** | “Teen coding club” | “good organisational skills” |
+
+**JSON structure (S2 Matching, Q1–6):**
+```json
+{
+  "range": [1, 6],
+  "type": "matching_information",
+  "instructions": "Which facility or service is described in each statement?\nWrite the correct letter, A–H, next to Questions 1–6.\nNB You may use any letter only once.",
+  "choices": [
+    { "label": "A", "text": "Story time for under-fives" },
+    { "label": "B", "text": "Teen coding club" },
+    { "label": "C", "text": "Adult book group" },
+    { "label": "D", "text": "Local history talks" },
+    { "label": "E", "text": "Silent study zone" },
+    { "label": "F", "text": "Printing desk" },
+    { "label": "G", "text": "Exhibition space" },
+    { "label": "H", "text": "Café" }
+  ],
+  "items": [
+    { "number": 1, "prompt": "Held every Tuesday morning for a limited age group" },
+    { "number": 2, "prompt": "Must be booked online; limited to sixteen places" },
+    { "number": 3, "prompt": "Meets on the first Wednesday of each month" },
+    { "number": 4, "prompt": "Saturday afternoons; free with optional tea donations" },
+    { "number": 5, "prompt": "On the second floor; phone calls are not allowed" },
+    { "number": 6, "prompt": "Colour copies now cost sixty pence per page" }
+  ]
+}
+```
+`answers[1]` = `"A"` (single letter from the choices pool).
+
+**Authoring rules:**
+- `group.choices` **required** (same as matching_features).
+- Items = distinctive **heard details** (paraphrase OK on medium); each maps to one choice.
+- Pool usually larger than item count (A–H for 5–6 questions) so 1–2 letters unused.
+- Do **not** use this type for reading-style “which paragraph” without a choice pool.
+- Narrator label: **“matching”** (see branding table) — not “matching features”.
 
 ---
 
@@ -786,14 +833,14 @@ Real IELTS Section 3 is academic discussion — but **Get9 easy drills are short
 ## Difficulty contract — real IELTS categories (Get9 product default)
 
 Drills are **mini practice**, not full mocks — but language and task craft must feel like
-**real Cambridge IELTS Listening**, not graded ESL readers. Default **easy** ≈ clearer
+**real Cambridge IELTS Listening**, not graded ESL readers. **Easy** ≈ clearer
 S1–S2 style. **Medium** ≈ full authentic craft. Never write `hard` unless the user asks.
 
 ### Product bias (always)
 
-1. Default `difficulty`: **`"easy"`** when unset.
+1. Default `difficulty` when unset: **easy/medium mix** (~50/50 — see gen-drill SKILL.md “Difficulty mix”).
 2. **Never write `hard`** unless the user explicitly asks.
-3. Medium only when the user asks (or after easy inventory is healthy *and* they want variety).
+3. Medium is a first-class default — apply the full medium craft, not easy-plus-words.
 4. Easy = **short but fun** — not sterile. Keep UK detail, names, a flustered moment, one gentle joke — just don’t bury the answers.
 5. **Register = real IELTS** for every question type — never baby-talk or oversimplified A2 text.
 
@@ -830,7 +877,7 @@ When `difficulty` is `"easy"` or unset:
 | Rule | Limit |
 |---|---|
 | Questions | **4–5** (maps 5; multi-select “Which TWO” = range size 2) |
-| Non-narrator words | **200–320** target · **ERROR if > 360** |
+| Non-narrator words | **320–390** target · **ERROR if > 420** (validator) |
 | Completion answers | Spoken **verbatim twice** each |
 | Traps | **1–2** max, signalled clearly |
 | Turns (non-narrator) | Short — **one idea per turn**, ~≤20 words |
@@ -865,15 +912,15 @@ All levels use **real IELTS English**. Easy = clearer answer landing (S1–S2 cr
 
 | Section | Default | Without explicit ask |
 |---|---|---|
-| 1 | **easy** | easy only |
-| 2 | **easy** | easy (medium if requested) |
-| 3 | **easy** | easy (medium if requested) |
-| 4 | **easy** | easy (medium if requested; hard only if asked) |
+| 1 | **easy/medium mix** | easy or medium |
+| 2 | **easy/medium mix** | easy or medium |
+| 3 | **easy/medium mix** | easy or medium |
+| 4 | **easy/medium mix** | easy or medium (hard only if asked) |
 
 ### Inventory note
 
-New gen-drill runs **default to easy** under the hard limits above. Do not pick
-hard to “balance the set.” Longer authentic scripts should be tagged **medium**.
+New gen-drill runs default to an **easy/medium mix** (alternating in batch mode). Do not
+pick hard to “balance the set.” Longer authentic scripts should be tagged **medium**.
 
 ---
 
@@ -935,6 +982,7 @@ The narrator must open with **"Get9 [type label] practice."** where `[type label
 | `multiple_choice` | multiple choice |
 | `multiple_choice_multi` | multiple choice |
 | `matching_features` | matching features |
+| `matching_information` | matching |
 | `map_labeling` | map labelling |
 | `flow_chart_completion` | flow chart completion |
 
@@ -974,7 +1022,8 @@ The word "Section" must not appear in any Narrator turn.
 5. Context titles: short and document-like (not a full sentence).
 6. Every `N_____` placeholder in context uses the exact format (digit + 5 underscores).
 7. `multiple_choice_multi`: `group.choices` (not item options); all items same prompt.
-8. `matching_features`: `group.choices` required; items are short names.
+8. `matching_features`: `group.choices` required; items are short names → descriptors.
+8b. `matching_information` (product **Matching**): `group.choices` required; items are **statements**; choices are short labels — never skip this type in a batch in favour of only matching_features.
 9. `sentence_completion`: blank (`_____`) is inside the item `prompt` text.
 10. 5–7 questions total; range is [1, N] where N ∈ {5,6,7}; answers has exactly N keys.
 11. Every completion answer spoken verbatim in a non-Narrator turn.

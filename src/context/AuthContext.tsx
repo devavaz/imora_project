@@ -12,6 +12,7 @@ import {
 } from "@/lib/session-client";
 import { completeGoogleRedirect } from "@/lib/firebase/google-auth";
 import { localDateString } from "@/lib/local-day";
+import { needsEmailVerification } from "@/lib/email-verification";
 
 interface AuthContextValue {
   user: User | null;
@@ -48,9 +49,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const stampKey = `get9.dailyLogin.${uid}`;
       try {
         if (localStorage.getItem(stampKey) === today) return;
-        localStorage.setItem(stampKey, today);
       } catch {}
-      // Trigger background streak and login validation
+      // Trigger background streak tracking. Server is idempotent within a local
+      // day; stamp is set only after a successful response so a failed ping retries.
       fetch("/api/profile/daily", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -58,9 +59,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
-          if (data?.usedFreeze) {
+          if (!data) return;
+          try {
+            localStorage.setItem(stampKey, today);
+          } catch {}
+          if (data.usedFreeze) {
             toast.info("Streak freeze used! Your streak is safe.", { duration: 4000 });
-          } else if (data?.streakBrokenReason) {
+          } else if (data.streakBrokenReason) {
             toast.warning(`Streak reset: ${data.streakBrokenReason}. Solve 3 problems daily to keep it!`, { duration: 5000 });
           }
         })
@@ -75,6 +80,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       try {
         if (currentUser) {
+          // Email/password users must verify before they get a server session.
+          if (needsEmailVerification(currentUser)) {
+            clearSessionStamps();
+            try {
+              await fetch("/api/auth/session", { method: "DELETE" });
+            } catch {
+              /* ignore */
+            }
+            return;
+          }
+
           // The HttpOnly cookie lives 5 days; only re-mint when the stamp has
           // gone stale. Skipping the mint removes two serial network calls
           // (getIdToken refresh + createSessionCookie) from every page load,

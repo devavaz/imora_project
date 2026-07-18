@@ -89,7 +89,7 @@ export function formatDailyPlanMessage(
   if (opts.targetBand) meta.push(`Band ${opts.targetBand.toFixed(1)}`);
   if (meta.length) lines.push(`<i>${meta.join(" · ")}</i>`);
   if (opts.pathHeadline) {
-    lines.push(`🎯 <i>${escapeHtml(opts.pathHeadline)}</i>`);
+    lines.push(`🧭 <i>${escapeHtml(opts.pathHeadline)}</i>`);
   }
 
   if (planTasks.length > 0) {
@@ -99,38 +99,35 @@ export function formatDailyPlanMessage(
     );
     lines.push("");
     lines.push(
-      `📋 <b>Study plan</b> — ${planTasks.length} task${planTasks.length === 1 ? "" : "s"}${
+      `📋 <b>Study plan · ${planTasks.length} task${planTasks.length === 1 ? "" : "s"}${
         totalMins ? ` · ~${formatMinutes(totalMins)}` : ""
-      }:`,
+      }</b>`,
     );
-    lines.push("");
 
     planTasks.forEach((t, i) => {
       const emoji = TYPE_EMOJI[t.type] ?? "•";
-      const time = t.timeEstimate ? ` <i>(${escapeHtml(t.timeEstimate)})</i>` : "";
+      const time = t.timeEstimate ? ` <i>· ${escapeHtml(t.timeEstimate)}</i>` : "";
       lines.push(
         `${i + 1}. ${emoji} <a href="${absolute(t.href)}">${escapeHtml(t.title)}</a>${time}`,
       );
-      if (t.reason) lines.push(`    <i>${escapeHtml(t.reason)}</i>`);
+      if (t.reason) lines.push(`   <i>${escapeHtml(t.reason)}</i>`);
     });
   }
 
   if (challenges.length > 0) {
     lines.push("");
-    lines.push(`⚡ <b>Daily challenges</b> — ${challenges.length}:`);
-    lines.push("");
+    lines.push(`⚡ <b>Daily challenges · ${challenges.length}</b>`);
     challenges.forEach((c, i) => {
       const emoji = CHALLENGE_EMOJI[c.category ?? ""] ?? "•";
       lines.push(
         `${i + 1}. ${emoji} <a href="${absolute(c.href)}">${escapeHtml(c.title)}</a>`,
       );
-      if (c.desc) lines.push(`    <i>${escapeHtml(c.desc)}</i>`);
+      if (c.desc) lines.push(`   <i>${escapeHtml(c.desc)}</i>`);
     });
   }
 
   lines.push("");
-  lines.push(`👉 <a href="${absolute("/home")}">Open Get9 home</a>`);
-  lines.push("<i>You've got this. One task at a time.</i>");
+  lines.push("<i>You've got this — one task at a time.</i>");
 
   return lines.join("\n");
 }

@@ -17,6 +17,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "No ID token provided" }, { status: 401 });
     }
 
+    // Block email/password accounts that have not verified their address.
+    // Google / other providers ship email_verified=true (or no email).
+    const decoded = await adminAuth.verifyIdToken(idToken);
+    if (
+      decoded.firebase?.sign_in_provider === "password" &&
+      !decoded.email_verified
+    ) {
+      return NextResponse.json(
+        { error: "Email not verified" },
+        { status: 403 },
+      );
+    }
+
     // Set session cookie expiration to 5 days
     const expiresIn = 60 * 60 * 24 * 5 * 1000;
 

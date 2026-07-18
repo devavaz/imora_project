@@ -1563,74 +1563,84 @@ export function QuestionRenderer({
     }
 
     case "matching_information": {
-      // Build the list of paragraph labels for the dropdown.
-      // Prefer the labels from the actual passage (passed as prop); fall back to
-      // parsing the instruction text (e.g. "paragraphs A–G"), then default A–D.
-      let paraLabels: string[] = paragraphLabels ?? [];
-      if (paraLabels.length === 0) {
-        const paraMatch = group.instructions?.match(/([A-Z])\s*[–—-]\s*([A-Z])/);
-        if (paraMatch) {
-          const start = paraMatch[1].charCodeAt(0);
-          const end = paraMatch[2].charCodeAt(0);
-          for (let c = start; c <= end; c++) paraLabels.push(String.fromCharCode(c));
-        } else {
-          paraLabels = ["A", "B", "C", "D"];
+      // Listening "Matching" (LISTENING_DRILL_TYPES label): statements → option
+      // list via group.choices. Same table UI as matching_features.
+      // Reading: match statements to paragraph letters (no choice texts).
+      const hasChoicePool = (group.choices?.length ?? 0) > 0;
+      const hasPassageParas = (paragraphLabels?.length ?? 0) > 0;
+      // Listening product type "Matching": statements → option pool (choices).
+      // Reading: statements → paragraph letters only.
+      if (!(hasChoicePool && !hasPassageParas)) {
+        // Build the list of paragraph labels for the dropdown.
+        // Prefer the labels from the actual passage (passed as prop); fall back to
+        // parsing the instruction text (e.g. "paragraphs A–G"), then default A–D.
+        let paraLabels: string[] = paragraphLabels ?? [];
+        if (paraLabels.length === 0) {
+          const paraMatch = group.instructions?.match(/([A-Z])\s*[–—-]\s*([A-Z])/);
+          if (paraMatch) {
+            const start = paraMatch[1].charCodeAt(0);
+            const end = paraMatch[2].charCodeAt(0);
+            for (let c = start; c <= end; c++) paraLabels.push(String.fromCharCode(c));
+          } else {
+            paraLabels = ["A", "B", "C", "D"];
+          }
         }
-      }
-      return (
-        <div className="space-y-4">
-          {Heading}
-          <div className="space-y-2.5">
-            {group.items.map((item) => {
-              const val = getAnswerString(answers, item.number);
-              // Graceful fallback: if the item prompt is just a blank marker and
-              // the group has explicit word-bank choices, render as word-bank
-              // completion (handles mis-typed question groups in source data).
-              if (hasAnswerBlank(item.prompt) && group.choices && group.choices.length > 0) {
+        return (
+          <div className="space-y-4">
+            {Heading}
+            <div className="space-y-2.5">
+              {group.items.map((item) => {
+                const val = getAnswerString(answers, item.number);
+                // Graceful fallback: if the item prompt is just a blank marker and
+                // the group has explicit word-bank choices, render as word-bank
+                // completion (handles mis-typed question groups in source data).
+                if (hasAnswerBlank(item.prompt) && group.choices && group.choices.length > 0) {
+                  return (
+                    <QuestionShell {...shellProps(item.number)} key={item.number}>
+                      <div className="py-0.5">
+                        {renderContextWithBlanks(
+                          item.prompt,
+                          [item.number, item.number],
+                          answers,
+                          onAnswer,
+                          submitted,
+                          undefined,
+                          { correctAnswers, choices: group.choices },
+                        )}
+                      </div>
+                    </QuestionShell>
+                  );
+                }
                 return (
                   <QuestionShell {...shellProps(item.number)} key={item.number}>
-                    <div className="py-0.5">
-                      {renderContextWithBlanks(
-                        item.prompt,
-                        [item.number, item.number],
-                        answers,
-                        onAnswer,
-                        submitted,
-                        undefined,
-                        { correctAnswers, choices: group.choices },
-                      )}
-                    </div>
+                    <>
+                      <p className="text-sm text-foreground leading-relaxed mb-2">
+                        {item.prompt}
+                      </p>
+                      <select
+                        value={val}
+                        disabled={submitted}
+                        onChange={(e) => onAnswer(item.number, e.target.value)}
+                        className="w-full bg-white border border-slate-400 text-sm px-2 py-1.5 text-slate-800 focus:border-slate-700 outline-none"
+                      >
+                        <option value="">— Select paragraph —</option>
+                        {paraLabels.map((label) => (
+                          <option key={label} value={label}>
+                            Paragraph {label}
+                          </option>
+                        ))}
+                      </select>
+                    </>
                   </QuestionShell>
                 );
-              }
-              return (
-                <QuestionShell {...shellProps(item.number)} key={item.number}>
-                  <>
-                    <p className="text-sm text-foreground leading-relaxed mb-2">
-                      {item.prompt}
-                    </p>
-                    <select
-                      value={val}
-                      disabled={submitted}
-                      onChange={(e) => onAnswer(item.number, e.target.value)}
-                      className="w-full bg-white border border-slate-400 text-sm px-2 py-1.5 text-slate-800 focus:border-slate-700 outline-none"
-                    >
-                      <option value="">— Select paragraph —</option>
-                      {paraLabels.map((label) => (
-                        <option key={label} value={label}>
-                          Paragraph {label}
-                        </option>
-                      ))}
-                    </select>
-                  </>
-                </QuestionShell>
-              );
-            })}
+              })}
+            </div>
           </div>
-        </div>
-      );
+        );
+      }
+      // Listening Matching with choices — share matching_features table UI.
     }
-
+    // falls through
 
     case "matching_features": {
       const choices = group.choices ?? [];

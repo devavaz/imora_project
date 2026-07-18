@@ -15,6 +15,8 @@ export interface SessionUserLike {
 /** Superset of the defaults the old per-route copies used. */
 function defaultProfile(displayName: string, email: string) {
   const now = new Date().toISOString();
+  // lastLoginDate is a local calendar day (YYYY-MM-DD), not an ISO timestamp —
+  // leave unset so the first real login/claim advances the streak cleanly.
   return {
     displayName,
     email,
@@ -24,7 +26,7 @@ function defaultProfile(displayName: string, email: string) {
     longest_streak: 0,
     level: 1,
     joined_date: now,
-    lastLoginDate: now,
+    lastLoginDate: null as string | null,
     completedLessons: 0,
     claimedRewards: [] as string[],
     bookmarks: [] as unknown[],

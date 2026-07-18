@@ -23,7 +23,8 @@ export async function GET(req: Request) {
     const payload = toPlainHomePayload(await getHomePayload(user));
     return NextResponse.json(payload, {
       headers: {
-        "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+        // Must not cache — Daily Challenge progress is session-fresh after each submit.
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (error) {

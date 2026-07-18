@@ -38,6 +38,10 @@ import { useXpPill } from "@/context/XpPillContext";
 import { useAuth } from "@/context/AuthContext";
 import { fetchWithSessionRetry } from "@/lib/session-client";
 import { localDateString } from "@/lib/local-day";
+import {
+  rewardPhaseForStreak,
+  rewardSlotsForPhase,
+} from "@/lib/daily-rewards";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 // Vocabulary library summary (real deck word counts; SRS progress not tracked
 // yet) — from deck-stats, not ./data, to keep word lists out of this bundle.
@@ -301,7 +305,10 @@ export default function HomeClient({
       // Session-retrying fetch: if the localStorage mint stamp is fresh but
       // the cookie is gone (cleared cookies, early expiry), one 401 triggers a
       // re-mint + retry instead of stranding the dashboard.
-      const res = await fetchWithSessionRetry("/api/home");
+      const res = await fetchWithSessionRetry("/api/home", {
+        cache: "no-store",
+        headers: { "Cache-Control": "no-cache" },
+      });
       if (!res.ok) return null;
       const data = (await res.json()) as HomeQueryData;
       seedRelatedCaches(queryClient, data);
@@ -318,11 +325,14 @@ export default function HomeClient({
   });
 
   // Keep Skill shape / Daily Challenge / accuracy live after every practice
-  // write (exams, drills). Fired from recordPracticeSession on success.
+  // write (exams, drills, speaking cue card). Fired from recordPracticeSession.
   useEffect(() => {
     if (!user) return;
     const onSession = () => {
-      void queryClient.invalidateQueries({ queryKey: ["home", user.uid] });
+      void queryClient.invalidateQueries({
+        queryKey: ["home", user.uid],
+        refetchType: "active",
+      });
       void queryClient.invalidateQueries({ queryKey: ["profile"] });
       void queryClient.invalidateQueries({ queryKey: ["planner"] });
     };
@@ -582,23 +592,46 @@ export default function HomeClient({
   };
 
   const claimedRewards = profile?.claimedRewards || [];
-  const hasClaimedToday = claimedRewards.includes(todayStr);
+  // claimedRewards are local YYYY-MM-DD; tolerate legacy ISO entries.
+  const hasClaimedToday = claimedRewards.some(
+    (d) => d === todayStr || (typeof d === "string" && d.startsWith(todayStr)),
+  );
   const currentStreak = profile?.streak || 1;
-  const currentDayOfWeek = currentStreak % 7 === 0 ? 7 : currentStreak % 7;
+  // Progressive track: 1–7 → /7, 8–14 → /14, 15–28 → /28 (then cycles on 28).
+  const rewardPhase = rewardPhaseForStreak(currentStreak);
+  const currentDayOfWeek = rewardPhase.day;
 
-  const dynamicLoginRewards = [
-    { day: 1, reward: "+10 XP", icon: Star, color: "text-amber-500", bg: "bg-amber-500/10" },
-    { day: 2, reward: "+15 XP", icon: Star, color: "text-amber-500", bg: "bg-amber-500/10" },
-    { day: 3, reward: "+20 XP", icon: Star, color: "text-primary", bg: "bg-primary/10" },
-    { day: 4, reward: "Freeze", icon: Shield, color: "text-blue-500", bg: "bg-blue-500/10" },
-    { day: 5, reward: "+30 XP", icon: Lightning, color: "text-amber-500", bg: "bg-amber-500/10" },
-    { day: 6, reward: "+40 XP", icon: Lightning, color: "text-violet-500", bg: "bg-violet-500/10" },
-    { day: 7, reward: "Gift", icon: Gift, color: "text-coral", bg: "bg-coral/10", special: true },
-  ].map((r) => {
-    const isToday = r.day === currentDayOfWeek;
-    const isPast = r.day < currentDayOfWeek;
+  const dynamicLoginRewards = rewardSlotsForPhase(rewardPhase.length).map((slot) => {
+    const isToday = slot.day === currentDayOfWeek;
+    const isPast = slot.day < currentDayOfWeek;
     const isClaimed = isPast || (isToday && hasClaimedToday);
-    return { ...r, claimed: isClaimed, today: isToday };
+    const special = slot.def.special === true;
+    const isFreeze = slot.def.freeze === true;
+    const icon = isFreeze ? Shield : special ? Gift : slot.day >= 5 ? Lightning : Star;
+    const color = isFreeze
+      ? "text-blue-500"
+      : special
+        ? "text-coral"
+        : slot.day >= 6
+          ? "text-violet-500"
+          : slot.day >= 3
+            ? "text-primary"
+            : "text-amber-500";
+    const bg = isFreeze
+      ? "bg-blue-500/10"
+      : special
+        ? "bg-coral/10"
+        : "bg-amber-500/10";
+    return {
+      day: slot.day,
+      reward: slot.label,
+      icon,
+      color,
+      bg,
+      special,
+      claimed: isClaimed,
+      today: isToday,
+    };
   });
 
   return (
@@ -1113,13 +1146,19 @@ export default function HomeClient({
                     </div>
                   </div>
 
-                  {/* 7-day reward track */}
+                  {/* Progressive reward track: 7 → 14 → 28 days */}
                   <div className="border-t border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-3">
                     <div className="mb-3 flex items-center justify-between max-md:mb-2">
                       <span className="text-xs font-bold text-foreground max-md:text-[11px]">Daily Rewards</span>
-                      <span className="text-[10px] font-bold text-muted">Day {currentDayOfWeek}/7</span>
+                      <span className="text-[10px] font-bold text-muted">
+                        Day {currentDayOfWeek}/{rewardPhase.length}
+                      </span>
                     </div>
-                    <div className="grid grid-cols-7 gap-2 max-md:gap-1.5">
+                    <div
+                      className={`grid grid-cols-7 gap-2 max-md:gap-1.5 ${
+                        rewardPhase.length > 7 ? "max-h-[220px] overflow-y-auto pr-0.5" : ""
+                      }`}
+                    >
                       {dynamicLoginRewards.map((day) => (
                         <div key={day.day} className="flex flex-col items-center">
                           <div className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-all max-md:h-8 max-md:w-8 ${

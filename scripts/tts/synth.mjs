@@ -228,7 +228,8 @@ console.log(`\nStitched → ${finalMp3} (${Math.floor(durSec / 60)}:${String(dur
 // Normalize legacy / loose types to the app's QuestionType union so badges & filters work.
 const TYPE_ALIASES = {
   form_completion: "note_completion",
-  matching: "matching_features",
+  // Product label "Matching" = matching_information (not matching_features).
+  matching: "matching_information",
 };
 const rawType = script.drill.group.type;
 const questionType = TYPE_ALIASES[rawType] || rawType;
