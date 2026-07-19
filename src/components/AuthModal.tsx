@@ -655,6 +655,12 @@ function friendlyAuthError(err: unknown): string {
       return "Network error. Check your connection and try again.";
     case "auth/unauthorized-continue-uri":
       return "This domain is not allowed for password reset. Add get9.uz in Firebase Authorized domains.";
+    case "auth/unauthorized-domain":
+      return "This domain is not authorized for Google sign-in. Add it under Firebase → Authentication → Settings → Authorized domains.";
+    case "auth/internal-error":
+      return "Google sign-in failed to start. Try again, disable strict tracking blockers for this site, or use email sign-in.";
+    case "auth/popup-blocked":
+      return "Pop-up was blocked. Allow pop-ups for this site, or try again.";
     default:
       return err instanceof Error ? err.message : "Something went wrong.";
   }

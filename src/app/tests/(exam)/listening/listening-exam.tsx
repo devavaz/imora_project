@@ -175,6 +175,14 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
   const questionsScrollRef = useRef<HTMLDivElement>(null);
   const questionRefs = useRef<Record<number, HTMLElement | null>>({});
 
+  const currentSection: ListeningSection = useMemo(() => {
+    return test.listening.find((s) => s.number === activeSection) ?? test.listening[0];
+  }, [activeSection, test.listening]);
+
+  // Skip publisher copyright blurb at the start of some source MP3s.
+  // Real IELTS intro + dialogue are after this offset — questions are unaffected.
+  const audioStartOffsetSec = Math.max(0, currentSection.audioStartOffsetSec ?? 0);
+
   // Timer — freeze while paused, submitting, or already submitted (no pause UI during submit)
   useEffect(() => {
     if (isPaused || submitted || submitting) return;
@@ -184,22 +192,32 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
     return () => clearInterval(timer);
   }, [isPaused, submitted, submitting]);
 
-  // When section changes, reset audio
+  // When section changes, reset audio to the section start (after any copyright skip).
   useEffect(() => {
     const el = audioRef.current;
     if (!el) return;
+    const start = audioStartOffsetSec;
     try {
       el.pause();
-      el.currentTime = 0;
       el.load();
+      const apply = () => {
+        try {
+          el.currentTime = start;
+        } catch {
+          // ignore
+        }
+      };
+      if (el.readyState >= 1) apply();
+      else el.addEventListener("loadedmetadata", apply, { once: true });
     } catch {
       // ignore
     }
-  }, [activeSection]);
+  }, [activeSection, audioStartOffsetSec, currentSection.audioUrl]);
 
   // Drive playback from state: gated until the user clicks Play, then play
   // unless paused/submitting/submitted. Also re-plays on section change (the
   // gesture from the initial Play keeps later sections unblocked).
+  // Important: do NOT re-seek here on unpause — that would rewind mid-section.
   useEffect(() => {
     const el = audioRef.current;
     if (!el || !audioStarted) return;
@@ -241,10 +259,6 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
   // (stripped from the exam page payload).
   const [correctAnswers, setCorrectAnswers] = useState<Record<number, AnswerValue>>({});
   const [reviewTranscripts, setReviewTranscripts] = useState<Record<number, string>>({});
-
-  const currentSection: ListeningSection = useMemo(() => {
-    return test.listening.find((s) => s.number === activeSection) ?? test.listening[0];
-  }, [activeSection, test.listening]);
 
   const handleAnswer = useCallback((qNum: number, value: AnswerValue) => {
     setAnswers((prev) => ({ ...prev, [qNum]: value }));
@@ -507,6 +521,17 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
         preload="auto"
         controlsList="nodownload noplaybackrate"
         onContextMenu={(e) => e.preventDefault()}
+        onLoadedMetadata={(e) => {
+          // Guard against races where play starts before the copyright skip is applied.
+          const el = e.currentTarget;
+          if (audioStartOffsetSec > 0 && el.currentTime < audioStartOffsetSec - 0.25) {
+            try {
+              el.currentTime = audioStartOffsetSec;
+            } catch {
+              // ignore
+            }
+          }
+        }}
         onError={() =>
           setAudioErrored((prev) => ({ ...prev, [currentSection.number]: true }))
         }
@@ -805,8 +830,17 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
             </p>
             <button
               onClick={() => {
+                const el = audioRef.current;
+                if (el) {
+                  try {
+                    // Ensure we start after any publisher copyright blurb.
+                    el.currentTime = audioStartOffsetSec;
+                  } catch {
+                    // ignore
+                  }
+                }
                 setAudioStarted(true);
-                void audioRef.current?.play().catch(() => {});
+                void el?.play().catch(() => {});
               }}
               className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-primary text-sm font-bold text-white transition-colors hover:bg-brand-wine"
             >
