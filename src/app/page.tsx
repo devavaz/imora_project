@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Get9Landing from "@/components/Get9Landing";
+import { jsonLdString } from "@/lib/json-ld";
 
 const siteUrl = "https://get9.uz";
 
@@ -112,11 +113,11 @@ export default function Home() {
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdString(faqSchema) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(courseSchema) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdString(courseSchema) }}
       />
       <Get9Landing />
     </>

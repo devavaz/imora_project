@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { ListChecks, Text, FileText } from "lucide-react";
+import { ListChecks, Text, FileText, Keyboard } from "lucide-react";
 
-import type { ListenEpisode } from "@/data/bbc/queries";
+import type { ListenEpisode } from "@/data/bbc/meta";
 import { buildPracticeQuestions } from "@/data/bbc/transcript";
 import type { QuestionType } from "@/data/bbc/transcript";
 import type { TimedTranscript } from "@/data/bbc/timings";
@@ -11,8 +11,9 @@ import type { TimedTranscript } from "@/data/bbc/timings";
 import { TranscriptView } from "./transcript-view";
 import { SyncedTranscript } from "./synced-transcript";
 import { ClozePractice } from "./cloze-practice";
+import { DictationPractice } from "./dictation-practice";
 
-type Tab = "transcript" | "practice" | "listen";
+type Tab = "transcript" | "practice" | "dictation" | "listen";
 
 const QTYPES: QuestionType[] = ["gap_fill", "multiple_choice", "true_false"];
 
@@ -69,6 +70,11 @@ export function ListeningShell({
         <TabButton active={tab === "practice"} onClick={() => setTab("practice")} icon={<ListChecks className="h-3.5 w-3.5" />}>
           Practice
         </TabButton>
+        {hasTimings && (
+          <TabButton active={tab === "dictation"} onClick={() => setTab("dictation")} icon={<Keyboard className="h-3.5 w-3.5" />}>
+            Dictation
+          </TabButton>
+        )}
         <TabButton active={tab === "listen"} onClick={() => setTab("listen")} icon={<Text className="h-3.5 w-3.5" />}>
           Vocabulary
         </TabButton>
@@ -97,6 +103,15 @@ export function ListeningShell({
                 <TranscriptView transcript={episode.transcript} vocab={episode.vocab} />
               </div>
             )}
+          </section>
+        </div>
+      )}
+
+      {tab === "dictation" && hasTimings && timings && (
+        <div className="space-y-6">
+          <section className="space-y-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Dictation</h2>
+            <DictationPractice timings={timings} episodeId={episode.id} audioRef={audioRef} />
           </section>
         </div>
       )}

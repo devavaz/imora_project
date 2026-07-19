@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Clock, CheckCircle } from "@phosphor-icons/react";
 
 import { useCompletedEpisodes } from "@/lib/completed-episodes";
-import { SHOW_META, type ListenEpisode, type ShowKey } from "@/data/bbc/queries";
+import { SHOW_META, type ListenEpisodeSummary, type ShowKey } from "@/data/bbc/meta";
 import { Badge } from "@/components/ui/badge";
 import { CARD_CHIP } from "@/components/ProPaywall";
 import { Pagination } from "@/components/ui/pagination";
@@ -44,7 +44,7 @@ export function EpisodeCard({
   listHref,
   showBadge = false,
 }: {
-  ep: ListenEpisode;
+  ep: ListenEpisodeSummary;
   /** Hub URL (show + page) so Back restores list position. */
   listHref: string;
   /** Show the color-coded show badge (only useful in the mixed "All" feed). */
@@ -57,7 +57,7 @@ export function EpisodeCard({
     <Link
       href={withListReturn(`/podcast/${ep.id}`, listHref)}
       className={`block rounded-xl border bg-card hover:border-brand-primary/40 hover:shadow-sm transition-all p-4 ${
-        isDone ? "border-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/20" : "border-border"
+        isDone ? "border-emerald-300 bg-emerald-50/40" : "border-border"
       }`}
     >
       <div className={`flex items-center gap-2 ${showBadge ? "justify-between" : "justify-end"}`}>

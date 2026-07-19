@@ -1,3 +1,4 @@
+import { jsonLdString } from "@/lib/json-ld";
 import type { Metadata } from "next";
 import { isValidElement, type ReactNode } from "react";
 import { notFound } from "next/navigation";
@@ -208,7 +209,7 @@ export default async function LessonPage({ params }: Params) {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbSchema) }} />
       <LessonShell
         skill={skill as SkillKey}
         courseId={courseId}
