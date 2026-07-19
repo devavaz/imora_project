@@ -10,7 +10,6 @@ import {
   Clock,
   ArrowRight,
   X,
-  ChevronDown,
   BookOpen,
   Headphones,
   PenLine,
@@ -57,6 +56,10 @@ export interface TestItem {
   id: string;
   /** Book + test name, without skill suffix. Skill is shown via sub-tab. */
   title: string;
+  /** Book display name (without "· Test N"). */
+  bookTitle: string;
+  /** Display test number within the book (1-based). */
+  testNumber: number;
   type: Skill;
   category: Category;
   part: Part;
@@ -79,12 +82,13 @@ interface TestsClientProps {
   tests: TestItem[];
 }
 
+// Extra sits next to Cambridge (not merged into it).
 const CATEGORY_TABS: Array<{ id: HubCategory; label: string; icon: LucideIcon }> = [
   { id: "all", label: "All", icon: LayoutGrid },
   { id: "cambridge", label: "Cambridge", icon: GraduationCap },
+  { id: "extra", label: "Extra", icon: Trophy },
   { id: "trainer", label: "Trainer", icon: FlaskConical },
   { id: "past-papers", label: "Past Papers", icon: FileCheck },
-  { id: "extra", label: "Extra", icon: Trophy },
   { id: "mock", label: "AI Mocks", icon: Bot },
 ];
 
@@ -94,6 +98,17 @@ const CATEGORY_LABEL: Record<Category, string> = {
   "past-papers": "Past Papers",
   extra: "Extra",
   mock: "AI Mocks",
+};
+
+/** Per-category badge tint — mirrors the podcast card show badges so the
+ *  mixed "All" feed reads as color-coded categories at a glance. */
+const CARD_CHIP = "text-xsmall px-1.5 py-0 font-medium";
+const CATEGORY_BADGE: Record<Category, string> = {
+  cambridge: "border-sky-500/30 bg-sky-500/10 text-sky-700",
+  trainer: "border-violet-500/30 bg-violet-500/10 text-violet-700",
+  "past-papers": "border-amber-500/30 bg-amber-500/10 text-amber-700",
+  extra: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700",
+  mock: "border-rose-500/30 bg-rose-500/10 text-rose-700",
 };
 
 const SKILL_TABS: Array<{ id: Skill; icon: LucideIcon }> = [
@@ -178,9 +193,9 @@ const VALID_SKILLS: Skill[] = ["Reading", "Listening", "Writing", "Speaking"];
 const VALID_HUB_CATEGORIES: HubCategory[] = [
   "all",
   "cambridge",
+  "extra",
   "trainer",
   "past-papers",
-  "extra",
   "mock",
 ];
 const VALID_PARTS: Part[] = ["Full Test", "Part 1", "Part 2", "Part 3", "Part 4"];
@@ -219,7 +234,6 @@ export function TestsClient({ tests }: TestsClientProps) {
     partFromSearchParam(searchParams.get("part")),
   );
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedDifficulty, setSelectedDifficulty] = useState<"All" | Difficulty>("All");
   const [page, setPageState] = useState(() => {
     const v = parseInt(searchParams.get("page") ?? "1", 10);
     return Math.max(1, isNaN(v) ? 1 : v);
@@ -280,32 +294,52 @@ export function TestsClient({ tests }: TestsClientProps) {
   const showCategoryBadge = activeCategory === "all";
 
   const filteredTests = useMemo(() => {
-    return tests.filter((t) => {
+    const matched = tests.filter((t) => {
       if (activeCategory !== "all" && t.category !== activeCategory) return false;
       if (t.type !== activeSkill) return false;
       if (t.part !== activePart) return false;
-      if (selectedDifficulty !== "All" && t.difficulty !== selectedDifficulty) return false;
       if (searchQuery.trim() !== "") {
         const q = searchQuery.toLowerCase();
         const hit =
           t.title.toLowerCase().includes(q) ||
           t.description.toLowerCase().includes(q) ||
-          CATEGORY_LABEL[t.category].toLowerCase().includes(q);
+          t.bookTitle?.toLowerCase().includes(q) ||
+          CATEGORY_LABEL[t.category].toLowerCase().includes(q) ||
+          `test ${t.testNumber}`.includes(q);
         if (!hit) return false;
       }
       return true;
     });
-  }, [tests, activeCategory, activeSkill, activePart, searchQuery, selectedDifficulty]);
+
+    // On the "All" tab, interleave categories round-robin so each page shows a
+    // genuine mix (source order groups Cambridge first, which otherwise fills
+    // the first pages entirely). Non-"all" tabs keep their natural order.
+    if (activeCategory !== "all") return matched;
+
+    const byCategory = new Map<Category, TestItem[]>();
+    for (const t of matched) {
+      const bucket = byCategory.get(t.category);
+      if (bucket) bucket.push(t);
+      else byCategory.set(t.category, [t]);
+    }
+    const buckets = [...byCategory.values()];
+    const mixed: TestItem[] = [];
+    for (let i = 0; mixed.length < matched.length; i++) {
+      for (const bucket of buckets) {
+        if (i < bucket.length) mixed.push(bucket[i]);
+      }
+    }
+    return mixed;
+  }, [tests, activeCategory, activeSkill, activePart, searchQuery]);
 
   const filtersActive =
     !!searchQuery ||
-    selectedDifficulty !== "All" ||
     activePart !== "Full Test";
 
   // Reset to page 1 whenever any filter changes. Adjusting state during
   // render (with previous-value tracking) avoids the extra paint an effect
   // would cause — see react.dev "You Might Not Need an Effect".
-  const filterKey = [activeCategory, activeSkill, activePart, searchQuery, selectedDifficulty].join("\u001f");
+  const filterKey = [activeCategory, activeSkill, activePart, searchQuery].join("\u001f");
   const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
   if (prevFilterKey !== filterKey) {
     setPrevFilterKey(filterKey);
@@ -313,20 +347,25 @@ export function TestsClient({ tests }: TestsClientProps) {
   }
 
   const totalPages = Math.max(1, Math.ceil(filteredTests.length / PER_PAGE));
-  const pagedTests = filteredTests.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  // Clamp for display so Part 1–4 views never land on an empty page after a
+  // filter change (page state is also reset via filterKey above).
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const pagedTests = filteredTests.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE);
 
+  // When a part chip is active, every card is a part card — render the compact
+  // grid for the whole page. Splitting full/part only matters on Full Test.
+  const isPartView = activePart !== "Full Test";
   const fullTests = useMemo(
-    () => pagedTests.filter((t) => t.part === "Full Test"),
-    [pagedTests],
+    () => (isPartView ? [] : pagedTests.filter((t) => t.part === "Full Test")),
+    [pagedTests, isPartView],
   );
   const partTests = useMemo(
-    () => pagedTests.filter((t) => t.part !== "Full Test"),
-    [pagedTests],
+    () => (isPartView ? pagedTests : pagedTests.filter((t) => t.part !== "Full Test")),
+    [pagedTests, isPartView],
   );
 
   const handleResetFilters = () => {
     setSearchQuery("");
-    setSelectedDifficulty("All");
     setActivePartState("Full Test");
     setPageState(1);
     toast.info("Filters cleared.");
@@ -343,7 +382,7 @@ export function TestsClient({ tests }: TestsClientProps) {
         />
 
         {/* Category Tabs — All first (default); source filters after */}
-        <div className="flex flex-wrap gap-1 bg-secondary/40 p-0.5 rounded-lg border border-border/45 w-fit">
+        <div className="flex flex-wrap gap-1 rounded-lg border border-border p-1 w-fit">
           {CATEGORY_TABS.map((tab) => {
             const isActive = activeCategory === tab.id;
             const isEmpty = !categoriesWithContent.has(tab.id);
@@ -358,8 +397,8 @@ export function TestsClient({ tests }: TestsClientProps) {
                 className={cn(
                   "text-sm font-semibold tracking-tight transition-all px-4 py-2 rounded-md cursor-pointer outline-none flex items-center gap-2",
                   isActive
-                    ? "bg-card text-brand-primary shadow-2xs ring-1 ring-black/[0.03]"
-                    : "text-muted-foreground/60 hover:text-foreground hover:bg-secondary/20",
+                    ? "bg-card text-foreground shadow-2xs ring-1 ring-black/[0.03]"
+                    : "text-foreground hover:bg-surface",
                 )}
               >
                 <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
@@ -407,7 +446,7 @@ export function TestsClient({ tests }: TestsClientProps) {
           })}
         </div>
 
-        {/* Search + Difficulty + Part chips */}
+        {/* Search + Part chips */}
         <div className="space-y-3">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <div className="relative flex-1 max-w-md bg-card ring-1 ring-foreground/10 rounded-lg px-2.5 py-1.5 shadow-3xs flex items-center gap-2">
@@ -429,45 +468,29 @@ export function TestsClient({ tests }: TestsClientProps) {
               )}
             </div>
 
-            <div className="flex items-center gap-3 text-xs text-muted-foreground/55">
-              <div className="flex items-center gap-1.5">
-                <span>Level</span>
-                <div className="relative flex items-center">
-                  <select
-                    value={selectedDifficulty}
-                    onChange={(e) => setSelectedDifficulty(e.target.value as "All" | Difficulty)}
-                    className="appearance-none bg-card text-foreground hover:text-brand-primary hover:border-brand-primary/25 transition-colors py-1 pl-2.5 pr-7 outline-none cursor-pointer border border-border/80 rounded-lg text-[11px] font-semibold shadow-3xs focus:ring-1 focus:ring-brand-primary/30"
-                  >
-                    <option value="All">All Levels</option>
-                    <option value="Easy">Easy</option>
-                    <option value="Medium">Medium</option>
-                    <option value="Hard">Hard</option>
-                  </select>
-                  <ChevronDown className="absolute right-2.5 h-3 w-3 text-muted-foreground/55 pointer-events-none" />
-                </div>
-              </div>
-
-              {filtersActive && (
+            {filtersActive && (
+              <div className="flex items-center gap-3 text-xs text-muted-foreground/55">
                 <button
                   onClick={handleResetFilters}
                   className="text-brand-primary hover:underline font-semibold text-[11px] cursor-pointer transition-colors"
                 >
                   Reset
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
-          {/* Part chips — labels differ by skill */}
+          {/* Part chips — labels differ by skill; larger type for Part/Section numbers */}
           <div className="flex flex-wrap gap-1.5">
             {PART_CHIPS_BY_SKILL[activeSkill].map(({ label, value }) => {
               const isActive = activePart === value;
               return (
                 <button
                   key={value}
+                  type="button"
                   onClick={() => setActivePart(value)}
                   className={cn(
-                    "text-[11px] font-semibold transition-all px-3 py-1 rounded-full border cursor-pointer",
+                    "text-xs font-bold transition-all px-3.5 py-1.5 rounded-full border cursor-pointer",
                     isActive
                       ? SKILL_THEME[activeSkill].chipActive
                       : "border-border/70 bg-card text-muted-foreground/70 hover:text-foreground hover:border-foreground/20",
@@ -486,7 +509,7 @@ export function TestsClient({ tests }: TestsClientProps) {
             {SECTION_HEADING[activeSkill]}
           </h2>
           {filteredTests.length > 0 && (
-            <span className="text-xsmall text-muted-foreground/55 font-medium">
+            <span className="text-sm font-bold tabular-nums text-muted-foreground/70">
               {filteredTests.length} test{filteredTests.length === 1 ? "" : "s"}
             </span>
           )}
@@ -516,15 +539,12 @@ export function TestsClient({ tests }: TestsClientProps) {
                           <div className="flex items-center justify-between text-xsmall text-muted-foreground/65">
                             <div className="flex items-center gap-1 flex-wrap">
                               {showCategoryBadge && (
-                                <Badge variant="outline" className="text-xsmall px-1.5 py-0 border-brand-primary/25 bg-brand-primary/5 text-brand-primary font-medium">
+                                <Badge variant="outline" className={cn(CARD_CHIP, CATEGORY_BADGE[test.category])}>
                                   {CATEGORY_LABEL[test.category]}
                                 </Badge>
                               )}
                               <Badge variant="outline" className="text-xsmall px-1.5 py-0 border-border/70 bg-background/50 font-medium">
                                 {test.part}
-                              </Badge>
-                              <Badge variant="outline" className="text-xsmall px-1.5 py-0 border-border/70 bg-background/50 font-medium">
-                                {test.difficulty}
                               </Badge>
                             </div>
                             <div className="flex items-center gap-1">
@@ -573,7 +593,7 @@ export function TestsClient({ tests }: TestsClientProps) {
               </div>
             )}
 
-            {/* Part / Section / Task cards — compact */}
+            {/* Part / Section / Task cards — compact (also used for Part 1–4 filters) */}
             {partTests.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
                   {partTests.map((test) => {
@@ -594,13 +614,10 @@ export function TestsClient({ tests }: TestsClientProps) {
                           <div className="flex items-center justify-between text-xsmall text-muted-foreground/65 gap-1">
                             <div className="flex items-center gap-1.5 min-w-0">
                               {showCategoryBadge && (
-                                <span className="font-semibold text-brand-primary/80 truncate">
+                                <Badge variant="outline" className={cn(CARD_CHIP, CATEGORY_BADGE[test.category], "shrink-0")}>
                                   {CATEGORY_LABEL[test.category]}
-                                </span>
+                                </Badge>
                               )}
-                              <span className="font-semibold text-brand-primary/85 font-mono uppercase tracking-wider shrink-0">
-                                {test.part}
-                              </span>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
                               {locked ? <ProBadge /> : !test.isPremium ? <FreeBadge /> : null}
@@ -625,7 +642,7 @@ export function TestsClient({ tests }: TestsClientProps) {
                             </span>
                           ) : (
                             <span className="text-muted-foreground/50 font-medium">
-                              {test.difficulty}
+                              {test.part}
                             </span>
                           )}
                           <span className="font-semibold text-muted-foreground group-hover:text-brand-primary flex items-center gap-0.5 transition-colors">
@@ -650,7 +667,7 @@ export function TestsClient({ tests }: TestsClientProps) {
           />
         )}
 
-        <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+        <Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />
       </PageShell>
     </div>
   );

@@ -63,15 +63,48 @@ export async function POST(req: Request) {
       );
     }
     if (!(file instanceof File)) return NextResponse.json({ error: "No file" }, { status: 400 });
-    if (!file.type.startsWith("image/")) return NextResponse.json({ error: "File must be an image" }, { status: 400 });
-    if (file.size > 8 * 1024 * 1024) return NextResponse.json({ error: "Image too large (max 8MB)" }, { status: 400 });
+    const mime = (file.type || "").toLowerCase();
+    if (!mime.startsWith("image/")) {
+      return NextResponse.json(
+        { error: "File must be an image (PNG, JPG, or WebP)" },
+        { status: 400 },
+      );
+    }
+    if (mime.includes("heic") || mime.includes("heif")) {
+      return NextResponse.json(
+        {
+          error:
+            "HEIC/HEIF is not supported — export as JPG or PNG first",
+        },
+        { status: 400 },
+      );
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      return NextResponse.json(
+        { error: "Image too large (max 8MB) — try a smaller PNG/JPG" },
+        { status: 400 },
+      );
+    }
+    if (file.size === 0) {
+      return NextResponse.json({ error: "Empty file" }, { status: 400 });
+    }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const override = await uploadAssetOverride(slot, buffer, file.type);
+    const override = await uploadAssetOverride(slot, buffer, file.type || "image/png");
     return NextResponse.json({ ok: true, ...override });
   } catch (error) {
     console.error("[admin.cambridge-assets] POST failed:", error);
-    return NextResponse.json({ error: "Could not upload asset" }, { status: 500 });
+    const message =
+      error instanceof Error && error.message
+        ? error.message
+        : "Could not upload asset";
+    // Surface config errors (missing R2, etc.) so the admin can act on them.
+    const isConfig =
+      /R2_|NEXT_PUBLIC_R2|not set|credentials/i.test(message);
+    return NextResponse.json(
+      { error: isConfig ? message : "Could not upload asset" },
+      { status: 500 },
+    );
   }
 }
 

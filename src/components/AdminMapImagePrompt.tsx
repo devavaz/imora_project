@@ -60,7 +60,7 @@ export function AdminMapImagePrompt({
           <p className="text-[11px] text-amber-800/80 mt-0.5 leading-snug">
             {mapImageUrl
               ? "Image is attached. Prompt kept for re-generation if you need a new version."
-              : "Copy this into your image AI, generate the figure, then set mapImageUrl on the script."}
+              : "Copy this into your image AI, generate the figure, then Upload it on the map area below."}
           </p>
         </div>
         <button

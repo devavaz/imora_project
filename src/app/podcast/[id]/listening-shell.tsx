@@ -82,7 +82,7 @@ export function ListeningShell({
 
           {/* Transcript toggle */}
           <section className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Transcript</h2>
               <button
                 type="button"
@@ -120,10 +120,12 @@ export function ListeningShell({
       {tab === "transcript" && (
         <div className="space-y-6">
           <section className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Transcript</h2>
               {hasTimings && (
-                <span className="text-[11px] text-muted-foreground/70">Tap any word to jump there</span>
+                <span className="hidden sm:inline text-[11px] text-muted-foreground/70">
+                  Tap any word to jump there
+                </span>
               )}
             </div>
             <div className="rounded-xl border border-border bg-card p-4">

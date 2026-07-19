@@ -6,3 +6,8 @@ export {
   formatExamTime,
   type ExamChromeProps,
 } from "./ExamChrome";
+
+export {
+  ExamResultsDialog,
+  type ExamResultsDialogProps,
+} from "./ExamResultsDialog";

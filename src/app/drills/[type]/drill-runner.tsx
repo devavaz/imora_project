@@ -614,8 +614,6 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
           onAnswer={handleAnswer}
           submitted={isSubmitted}
           allAnswered={allAnswered}
-          answeredCount={answeredCount}
-          drillTotal={drillTotal}
           score={currentScore}
           onSubmit={() => void submitCurrent()}
           onNext={goNext}
@@ -858,6 +856,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                 }
                 submitted={isSubmitted}
                 correctAnswers={reviewKeys[currentIndex] ?? {}}
+                inlineMatching
                 onExplainRequest={isSubmitted ? handleExplainRequest : undefined}
                 mapImageUrl={
                   current.skill === "listening" && current.listening?.mapImageUrl
@@ -960,7 +959,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                       {totals.correct}/{totals.total}
                     </span>
                   </div>
-                  <div className="flex flex-col items-center justify-center w-24 h-24 rounded-xl bg-slate-900 text-white">
+                  <div className="flex flex-col items-center justify-center w-24 h-24 rounded-xl bg-brand-primary text-white">
                     <span className="text-xsmall font-mono uppercase opacity-80">
                       Accuracy
                     </span>
@@ -1012,12 +1011,15 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
               <Button
                 variant="outline"
                 onClick={() => setShowCompletionModal(false)}
-                className="text-xs font-semibold px-4 py-2"
+                className="text-xs font-semibold px-4 py-2 hover:border-brand-primary/40 hover:bg-brand-surface hover:text-brand-wine"
               >
                 Review answers
               </Button>
               <Link href={backHref}>
-                <Button variant="outline" className="text-xs font-semibold px-4 py-2">
+                <Button
+                  variant="outline"
+                  className="text-xs font-semibold px-4 py-2 hover:border-brand-primary/40 hover:bg-brand-surface hover:text-brand-wine"
+                >
                   All drills
                 </Button>
               </Link>
@@ -1026,7 +1028,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                   setShowCompletionModal(false);
                   reset();
                 }}
-                className="text-xs font-semibold px-4 py-2"
+                className="text-xs font-semibold px-4 py-2 bg-brand-primary text-white hover:bg-brand-wine"
               >
                 <RefreshCcw className="h-3.5 w-3.5 mr-1" />
                 Try again

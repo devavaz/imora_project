@@ -6,12 +6,12 @@ import { Dialog } from "@base-ui/react/dialog";
 import { toast } from "@/lib/toast";
 import { readingRawToBand as rawToBand } from "@/lib/ielts-bands";
 import {
-  Activity,
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
   FileText,
   GripVertical,
+  Loader2,
   StickyNote,
   Trash2,
   X,
@@ -22,7 +22,12 @@ import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { useTestsHubHref } from "@/lib/tests-hub";
 import { markTestDone } from "@/lib/completed-tests";
-import { ExamChrome, ExamPartBanner, ExamPauseOverlay } from "@/components/exam";
+import {
+  ExamChrome,
+  ExamPartBanner,
+  ExamPauseOverlay,
+  ExamResultsDialog,
+} from "@/components/exam";
 import type {
   CambridgeTest,
   ReadingPassage,
@@ -46,12 +51,6 @@ interface Highlight {
   color: "yellow" | "crimson" | "teal";
   paragraphId: string;
   note?: string;
-}
-
-function formatTime(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
 }
 
 export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
@@ -96,6 +95,7 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
   }, [inRangeStart]);
 
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [score, setScore] = useState<number | null>(null);
   const [resultsOpen, setResultsOpen] = useState(false);
 
@@ -108,7 +108,6 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
   const [leftPercent, setLeftPercent] = useState(50);
   const [isDragging, setIsDragging] = useState(false);
   const panesContainerRef = useRef<HTMLDivElement>(null);
-  const [contrastMode, setContrastMode] = useState<"normal" | "cream" | "contrast">("normal");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [submitConfirmOpen, setSubmitConfirmOpen] = useState(false);
   const [shownWarnings, setShownWarnings] = useState<Set<string>>(new Set());
@@ -131,14 +130,14 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
   const questionRefs = useRef<Record<number, HTMLElement | null>>({});
   const passageRefs = useRef<Record<number, HTMLElement | null>>({});
 
-  // Timer
+  // Timer — freeze while paused, submitting, or already submitted (no pause UI during submit)
   useEffect(() => {
-    if (isPaused || submitted) return;
+    if (isPaused || submitted || submitting) return;
     const timer = setInterval(() => {
       setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
-  }, [isPaused, submitted]);
+  }, [isPaused, submitted, submitting]);
 
   // Answer key is empty during the exam (stripped server-side) and filled from
   // POST /api/exams/submit after the server scores the paper.
@@ -315,8 +314,9 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
   }, [answers, inRangeStart, inRangeEnd]);
 
   const submitExam = async () => {
-    // Server-side scoring against the answer key (keys never ship with the exam payload).
-    setIsPaused(true);
+    // Freeze the timer via `submitting` — never flip `isPaused` or the pause
+    // overlay flashes before the results dialog opens.
+    setSubmitting(true);
     try {
       const res = await fetch("/api/exams/submit", {
         method: "POST",
@@ -369,8 +369,9 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
         toast.success(`Submitted — ${correct}/${total} correct (Band ${band.toFixed(1)})`);
       }
     } catch (e) {
-      setIsPaused(false);
       toast.error((e as Error).message || "Could not submit exam");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -425,18 +426,11 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
     }
   }, [timeLeft, shownWarnings, submitted, isPaused]);
 
-  const getThemeClasses = () => {
-    if (contrastMode === "cream") {
-      return "bg-[#faf6ee] text-[#2e2520]";
-    }
-    if (contrastMode === "contrast") {
-      return "bg-[#0b0b0b] text-[#f0f0f0]";
-    }
-    return "bg-background text-foreground";
-  };
 
-  const fontSizeClass =
-    fontSize === "sm" ? "text-sm" : fontSize === "lg" ? "text-base" : "text-base";
+  // Scale the whole reading pane with `zoom` — the question/passage renderers
+  // set their own explicit text-* sizes, so a container text-* class wouldn't
+  // cascade. `zoom` scales those fixed sizes (and spacing) uniformly.
+  const fontZoom = fontSize === "sm" ? 0.9 : fontSize === "lg" ? 1.2 : 1;
 
   const rightPercent = 100 - leftPercent;
 
@@ -455,7 +449,7 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
 
   return (
     <ExamChrome
-      className={getThemeClasses()}
+      className="bg-background text-foreground"
       backHref={testsHubHref}
       moduleLabel="IELTS Academic Reading"
       title={`${test.bookId.replace("-", " ").replace(/\b\w/g, (c) => c.toUpperCase())} · Test ${test.testNumber}`}
@@ -470,15 +464,9 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
       isPaused={isPaused}
       onTogglePause={() => setIsPaused((p) => !p)}
       pauseDisabled={submitted}
-      meta={`${answeredCount}/${inRangeCount} answered`}
       onSettings={() => setSettingsOpen(true)}
       isFullscreen={isFullscreen}
       onToggleFullscreen={toggleFullscreen}
-      primaryAction={
-        !submitted
-          ? { label: "Submit", onClick: () => setSubmitConfirmOpen(true) }
-          : { label: "Results", onClick: () => setResultsOpen(true), variant: "dark" }
-      }
     >
       <ExamPartBanner
         title={`Part ${currentPassage.number}`}
@@ -610,7 +598,7 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
             </div>
           )}
 
-          <div className={`px-8 md:px-12 py-6 ${fontSizeClass} ${fontFamily === "serif" ? "font-serif" : "font-sans"}`}>
+          <div style={{ zoom: fontZoom }} className={`px-8 md:px-12 py-6 ${fontFamily === "serif" ? "font-serif" : "font-sans"}`}>
             {visiblePassages.map((passage) => (
               <section
                 key={passage.number}
@@ -726,7 +714,7 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
             !isDragging && "transition-[width] duration-150",
           )}
         >
-          <div className="flex-1 overflow-y-auto px-8 md:px-10 py-6 space-y-8 pb-24">
+          <div style={{ zoom: fontZoom }} className="flex-1 overflow-y-auto px-8 md:px-10 py-6 space-y-8 pb-24">
             {/* Question groups per passage */}
             {visiblePassages.map((passage) => {
               const paraLabels = passage.paragraphs
@@ -884,15 +872,60 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
             >
               <ChevronRight className="h-4 w-4" />
             </button>
+
+            {!submitted ? (
+              <button
+                onClick={() => setSubmitConfirmOpen(true)}
+                disabled={submitting}
+                className="h-8 ml-1 rounded-md bg-brand-primary text-white text-xs font-semibold px-3.5 hover:bg-brand-wine transition-colors shrink-0 disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
+                title="Submit test"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Scoring…
+                  </>
+                ) : (
+                  "Submit"
+                )}
+              </button>
+            ) : (
+              <button
+                onClick={() => setResultsOpen(true)}
+                className="h-8 ml-1 rounded-md bg-slate-900 text-white text-xs font-semibold px-3.5 hover:bg-slate-800 transition-colors shrink-0"
+                title="View results"
+              >
+                Results
+              </button>
+            )}
           </div>
         </div>
       </footer>
 
       <ExamPauseOverlay
-        open={isPaused && !submitted}
+        open={isPaused && !submitted && !submitting}
         timeLeft={timeLeft}
         onResume={() => setIsPaused(false)}
       />
+
+      {/* Lightweight scoring veil — never the pause modal */}
+      {submitting && (
+        <div
+          className="absolute inset-0 z-40 flex items-center justify-center p-6 animate-in fade-in duration-150"
+          role="status"
+          aria-live="polite"
+          aria-label="Scoring your answers"
+        >
+          <div className="absolute inset-0 bg-foreground/25 backdrop-blur-[2px]" />
+          <div className="relative flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-[0_16px_48px_rgba(0,0,0,0.12)]">
+            <Loader2 className="h-5 w-5 animate-spin text-brand-primary" />
+            <div>
+              <p className="text-sm font-semibold text-slate-900">Scoring your answers…</p>
+              <p className="text-xs text-slate-500">This only takes a moment</p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Settings dialog */}
       <Dialog.Root open={settingsOpen} onOpenChange={setSettingsOpen}>
@@ -944,23 +977,6 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
                       } ${f === "serif" ? "font-serif" : "font-sans"}`}
                     >
                       {f === "serif" ? "Serif" : "Sans-serif"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Theme</label>
-                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-                  {(["normal", "cream", "contrast"] as const).map((c) => (
-                    <button
-                      key={c}
-                      onClick={() => setContrastMode(c)}
-                      className={`flex-1 py-1 text-xs font-semibold rounded-md transition-all ${
-                        contrastMode === c ? "bg-white shadow-xs text-slate-900" : "text-slate-500 hover:text-slate-900"
-                      }`}
-                    >
-                      {c === "normal" ? "Default" : c === "cream" ? "Sepia" : "Dark"}
                     </button>
                   ))}
                 </div>
@@ -1059,97 +1075,27 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
         </Dialog.Portal>
       </Dialog.Root>
 
-      {/* Results dialog */}
-      <Dialog.Root open={resultsOpen} onOpenChange={setResultsOpen}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
-          <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl outline-none max-h-[85vh] overflow-y-auto">
-            <button
-              type="button"
-              onClick={() => setResultsOpen(false)}
-              className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              aria-label="Close"
-            >
-              <X className="h-4 w-4" />
-            </button>
-
-            <Dialog.Title className="text-base font-semibold tracking-tight">
-              Reading results
-            </Dialog.Title>
-            <Dialog.Description className="mt-1 text-[11px] text-slate-500">
-              {restrictedPassage
-                ? `Single-passage practice (Passage ${restrictedPassage.number}) — band conversion requires the full test.`
-                : "Academic Reading scoring (raw correct → IELTS band)."}
-            </Dialog.Description>
-
-            {score !== null && (
-              <div className="mt-5 space-y-4">
-                <div className="flex items-center gap-4 p-4 rounded-xl border border-slate-300 bg-slate-50">
-                  <div className="flex flex-col items-center justify-center w-20 h-20 rounded-xl bg-white border border-slate-200">
-                    <span className="text-[10px] font-mono uppercase text-slate-500">Raw</span>
-                    <span className="text-2xl font-bold text-slate-900 font-mono">
-                      {score}/{restrictedPassage ? inRangeCount : 40}
-                    </span>
-                  </div>
-                  {restrictedPassage ? (
-                    <div className="flex flex-col items-center justify-center w-20 h-20 rounded-xl bg-slate-800 text-white">
-                      <span className="text-[10px] font-mono uppercase opacity-80">Acc.</span>
-                      <span className="text-2xl font-bold font-mono">
-                        {Math.round((score / inRangeCount) * 100)}%
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center w-20 h-20 rounded-xl bg-slate-800 text-white">
-                      <span className="text-[10px] font-mono uppercase opacity-80">Band</span>
-                      <span className="text-2xl font-bold font-mono">{rawToBand(score).toFixed(1)}</span>
-                    </div>
-                  )}
-                  <div className="flex-1 space-y-1 text-[11px] text-slate-700">
-                    <p className="font-medium">
-                      <Activity className="inline w-3 h-3 mr-1 text-slate-700" />
-                      Time used: {formatTime(totalTime - timeLeft)}
-                    </p>
-                    <p>Marked for review: {Object.values(markedQuestions).filter(Boolean).length}</p>
-                    <p>Unanswered: {inRangeCount - answeredCount}</p>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <h4 className="text-[10px] uppercase font-bold tracking-widest text-slate-500">
-                    Per-question breakdown
-                  </h4>
-                  <div className="grid grid-cols-8 gap-1.5">
-                    {Array.from({ length: inRangeCount }, (_, i) => inRangeStart + i).map((qNum) => {
-                      const ok = isAnswerCorrect(answers[qNum], correctAnswers[qNum]);
-                      return (
-                        <button
-                          key={qNum}
-                          onClick={() => {
-                            setResultsOpen(false);
-                            setTimeout(() => scrollToQuestion(qNum), 100);
-                          }}
-                          className={`h-7 rounded-md text-[11px] font-mono font-semibold border transition-all ${
-                            ok
-                              ? "border-slate-300 bg-slate-50 text-slate-700"
-                              : "border-rose-300 bg-rose-50 text-rose-700"
-                          }`}
-                          title={`Q${qNum}: ${ok ? "Correct" : "Incorrect"}`}
-                        >
-                          {qNum}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <Button onClick={() => setResultsOpen(false)} className="w-full">
-                  Close & review answers
-                </Button>
-              </div>
-            )}
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <ExamResultsDialog
+        open={resultsOpen}
+        onOpenChange={setResultsOpen}
+        title="Reading results"
+        description={
+          restrictedPassage
+            ? `Single-passage practice (Passage ${restrictedPassage.number}) — band conversion requires the full test.`
+            : "Academic Reading scoring — raw correct answers converted to an IELTS band."
+        }
+        score={score}
+        total={restrictedPassage ? inRangeCount : 40}
+        band={restrictedPassage || score === null ? null : rawToBand(score)}
+        timeUsedSeconds={totalTime - timeLeft}
+        markedCount={Object.values(markedQuestions).filter(Boolean).length}
+        unansweredCount={inRangeCount - answeredCount}
+        questionStart={inRangeStart}
+        questionCount={inRangeCount}
+        isCorrect={(qNum) => isAnswerCorrect(answers[qNum], correctAnswers[qNum])}
+        onJumpToQuestion={scrollToQuestion}
+        reviewLabel="Close & review answers"
+      />
     </ExamChrome>
   );
 }

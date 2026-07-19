@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { needsEmailVerification } from "@/lib/email-verification";
@@ -35,7 +36,6 @@ function isPublicPath(pathname: string | null): boolean {
 
 /** True if this browser recently minted a session (returning signed-in user). */
 function hasRecentSessionStamp(): boolean {
-  if (typeof window === "undefined") return false;
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
@@ -83,14 +83,24 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const publicRoute = isPublicPath(pathname);
 
+  // Server snapshot is always false so SSR HTML matches hydration. Client
+  // snapshot reads localStorage after hydrate (avoids React #418). Reading
+  // localStorage during render previously made returning users hydrate
+  // `children` while the server HTML was the loading spinner.
+  const hasSessionStamp = useSyncExternalStore(
+    () => () => {},
+    hasRecentSessionStamp,
+    () => false,
+  );
+
   if (publicRoute) {
     return <>{children}</>;
   }
 
   // Returning users: show the page while Firebase finishes hydrating so /home
-  // doesn't flash a spinner on every navigation.
+  // doesn't flash a spinner on every client navigation (stamp already known).
   if (loading) {
-    if (hasRecentSessionStamp()) {
+    if (hasSessionStamp) {
       return <>{children}</>;
     }
     return (

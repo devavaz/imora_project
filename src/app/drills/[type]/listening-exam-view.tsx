@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Dialog } from "@base-ui/react/dialog";
 import {
@@ -23,9 +23,9 @@ import {
   type AnswerValue,
 } from "@/app/tests/(exam)/reading/reading-questions";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
+import { TranscriptView } from "@/app/podcast/[id]/transcript-view";
 import { slotIdForDrill } from "@/data/cambridge/asset-slots";
 import { AdminMapImagePrompt } from "@/components/AdminMapImagePrompt";
-import { drillRemark } from "@/lib/drill-remark";
 import type { Drill } from "@/data/drills/types";
 
 function formatTime(s: number) {
@@ -42,8 +42,6 @@ export interface ListeningExamProps {
   onAnswer: (qNum: number, value: AnswerValue) => void;
   submitted: boolean;
   allAnswered: boolean;
-  answeredCount: number;
-  drillTotal: number;
   score: { correct: number; total: number; scored: boolean };
   onSubmit: () => void;
   onNext: () => void;
@@ -61,7 +59,7 @@ export interface ListeningExamProps {
 }
 
 export function ListeningExam(props: ListeningExamProps) {
-  const { drill, label, index, total, isLast, answers, submitted, score } = props;
+  const { drill, index, total, isLast, answers, submitted } = props;
   const backHref = props.backHref ?? "/drills/listening";
   const listening = drill.listening!;
   const correctAnswers = props.correctAnswers ?? {};
@@ -72,6 +70,7 @@ export function ListeningExam(props: ListeningExamProps) {
   const [isPaused, setIsPaused] = useState(false);
   const [activeQuestion, setActiveQuestion] = useState(from);
   const [audioErrored, setAudioErrored] = useState(false);
+  const [audioOpen, setAudioOpen] = useState(true);
 
   useEffect(() => {
     if (isPaused || submitted) return;
@@ -97,50 +96,95 @@ export function ListeningExam(props: ListeningExamProps) {
     <div className="h-screen w-screen flex flex-col bg-white text-slate-900 overflow-hidden min-[901px]:-ml-[180px]">
 
       {/* TOP BAR */}
-      <header className="border-b border-slate-200 bg-white/95 backdrop-blur px-4 py-2 flex items-center justify-between shrink-0 z-30 h-12">
-        <div className="flex items-center gap-3">
+      <header className="relative border-b border-slate-200 bg-white/95 backdrop-blur px-4 py-2 flex items-center justify-between gap-3 shrink-0 z-30 h-12">
+        <div className="flex items-center gap-3 min-w-0">
           <Link
             href={backHref}
-            className="text-slate-600 hover:text-slate-900 text-xs font-medium flex items-center gap-1 transition-colors"
+            className="text-slate-600 hover:text-slate-900 text-xs font-medium flex items-center gap-1 transition-colors shrink-0"
           >
             <ChevronLeft className="h-3.5 w-3.5" /> Exit
           </Link>
-          <span className="h-4 w-px bg-slate-200" />
-          <div className="flex flex-col leading-tight">
-            <span className="text-[10px] uppercase tracking-widest font-semibold text-slate-500">
-              IELTS Listening · Drill
-            </span>
-            <h2 className="text-xs font-semibold tracking-tight text-slate-900 truncate max-w-[200px] sm:max-w-xs">
-              {label}
-              {total > 1 && (
-                <span className="ml-1.5 font-mono font-normal text-[10px] text-slate-500">
-                  · {index + 1}/{total}
-                </span>
-              )}
-            </h2>
-          </div>
+          {total > 1 && (
+            <>
+              <span className="h-4 w-px bg-slate-200 shrink-0" />
+              <span className="font-mono text-[11px] text-slate-500 shrink-0">
+                {index + 1}/{total}
+              </span>
+            </>
+          )}
         </div>
 
-        {/* Timer */}
-        <div className="flex items-center gap-2">
+        {/* Timer + pause, dead-center regardless of side widths */}
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center gap-1.5">
           <button
             onClick={() => setIsPaused((p) => !p)}
             disabled={submitted}
-            className="p-1.5 rounded-md hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors disabled:opacity-40"
+            className="p-1.5 rounded-md hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors disabled:opacity-40 shrink-0"
             title={isPaused ? "Resume" : "Pause"}
           >
             {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
           </button>
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-300 px-4 py-1.5 rounded-md font-mono font-semibold tracking-wider text-slate-900">
+          <div className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1.5 rounded-md font-mono font-semibold tracking-wider text-slate-900 shrink-0">
             <Clock className="h-3.5 w-3.5" />
             <span className="text-sm">{formatTime(timeLeft)}</span>
           </div>
         </div>
 
-        <span className="text-[11px] font-mono text-slate-500">
-          {props.answeredCount}/{props.drillTotal} answered
-        </span>
+        {/* Clean header: audio lives in the collapsible bar below */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <button
+            onClick={() => setAudioOpen((o) => !o)}
+            aria-expanded={audioOpen}
+            className={cn(
+              "relative p-1.5 rounded-md transition-colors shrink-0",
+              audioOpen
+                ? "bg-emerald-50 text-brand-wine"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+            )}
+            title={audioOpen ? "Hide audio player" : "Show audio player"}
+          >
+            <Headphones className="w-4 h-4" />
+            {audioErrored && (
+              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-500 border border-white" />
+            )}
+          </button>
+        </div>
       </header>
+
+      {/* COLLAPSIBLE AUDIO BAR — kept mounted (toggled with `hidden`) so
+          playback position survives collapsing/expanding. */}
+      <div
+        className={cn(
+          "border-b border-slate-200 bg-white px-3 py-2 shrink-0 z-20",
+          !audioOpen && "hidden",
+        )}
+      >
+        <div className="max-w-3xl mx-auto flex items-center gap-3">
+          {audioErrored ? (
+            <div className="flex-1 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              <span>
+                Audio not available for this drill yet. You can still answer the questions
+                and review the transcript after submission.
+              </span>
+            </div>
+          ) : (
+            <audio
+              key={listening.audioUrl}
+              src={resolveCambridgeAsset(listening.audioUrl)}
+              controls
+              autoPlay
+              preload="auto"
+              controlsList="nodownload noplaybackrate"
+              onContextMenu={(e) => e.preventDefault()}
+              onError={() => setAudioErrored(true)}
+              className="flex-1 h-9 rounded-md"
+            >
+              Your browser does not support the audio element.
+            </audio>
+          )}
+        </div>
+      </div>
 
       {/* SECTION BANNER */}
       <div className="shrink-0 px-3 pt-3 bg-white space-y-2">
@@ -165,58 +209,9 @@ export function ListeningExam(props: ListeningExamProps) {
         />
       </div>
 
-      {/* AUDIO STRIP */}
-      <div className="border-b border-slate-200 bg-white px-3 py-3 shrink-0 z-20">
-        <div className="max-w-3xl mx-auto flex items-center gap-3">
-          <span className="inline-flex items-center justify-center w-8 h-8 rounded-md bg-slate-100 border border-slate-200 text-slate-700 shrink-0">
-            <Headphones className="w-4 h-4" />
-          </span>
-          {audioErrored ? (
-            <div className="flex-1 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-              <span>
-                Audio not available for this drill yet. You can still answer the questions
-                and review the transcript after submission.
-              </span>
-            </div>
-          ) : (
-            <audio
-              key={listening.audioUrl}
-              src={resolveCambridgeAsset(listening.audioUrl)}
-              controls
-              preload="metadata"
-              onError={() => setAudioErrored(true)}
-              className="flex-1 h-9 rounded-md"
-            >
-              Your browser does not support the audio element.
-            </audio>
-          )}
-        </div>
-      </div>
-
       {/* QUESTIONS */}
       <div className="flex-1 overflow-y-auto bg-white">
         <div className="px-4 md:px-6 lg:px-8 py-6 max-w-5xl mx-auto w-full pb-24">
-          {submitted && score.scored && (() => {
-            const remark = drillRemark(score.correct, score.total);
-            return (
-              <div className="mb-5 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 flex items-center gap-4">
-                <div className="flex flex-col items-center justify-center w-16 h-16 rounded-lg bg-white border border-emerald-200 shrink-0">
-                  <span className="text-lg font-bold font-mono text-emerald-700 leading-none">
-                    {remark.accuracy}%
-                  </span>
-                  <span className="text-[10px] font-mono text-emerald-600/70 mt-0.5">
-                    {score.correct}/{score.total}
-                  </span>
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-emerald-900">{remark.title}</p>
-                  <p className="text-xs text-emerald-800/80 leading-relaxed">{remark.message}</p>
-                </div>
-              </div>
-            );
-          })()}
-
           <div className="space-y-8">
             <QuestionRenderer
               key={`${index}-${props.questionType}`}
@@ -230,6 +225,7 @@ export function ListeningExam(props: ListeningExamProps) {
               registerQuestionRef={registerRef}
               submitted={submitted}
               correctAnswers={correctAnswers}
+              inlineMatching
               mapImageUrl={
                 listening.mapImageUrl
                   ? resolveCambridgeAsset(listening.mapImageUrl)
@@ -260,8 +256,8 @@ export function ListeningExam(props: ListeningExamProps) {
                   </span>
                 </button>
                 {props.transcriptOpen && (
-                  <div className="px-4 py-3 border-t border-slate-200 bg-slate-50/50 text-base leading-[1.85] whitespace-pre-line text-slate-800 font-serif">
-                    {reviewTranscript}
+                  <div className="px-4 py-4 border-t border-slate-200 bg-slate-50/50">
+                    <TranscriptView transcript={reviewTranscript} vocab={[]} />
                   </div>
                 )}
               </div>
@@ -274,10 +270,10 @@ export function ListeningExam(props: ListeningExamProps) {
       <footer className="border-t border-slate-200 bg-white shrink-0 z-20">
         <div className="flex items-center gap-3 px-4 py-2.5 min-h-[44px]">
 
-          {/* Question number strip */}
+          {/* Question number strip — centered; answered numbers use brand color */}
           <div className="flex-1 overflow-x-auto">
-            <div className="flex items-stretch h-7">
-              {qNums.map((qNum) => {
+            <div className="flex items-stretch h-7 justify-center">
+              {qNums.map((qNum, idx) => {
                 const v = answers[qNum];
                 const hasAnswer =
                   v !== undefined &&
@@ -290,19 +286,21 @@ export function ListeningExam(props: ListeningExamProps) {
                 let textCls = "text-slate-400";
                 if (isCurrent) textCls = "text-rose-600 font-semibold";
                 else if (submitted) textCls = isWrong ? "text-rose-600" : "text-slate-700";
-                else if (hasAnswer) textCls = "text-slate-900 font-medium";
+                else if (hasAnswer) textCls = "text-brand-wine font-semibold";
 
                 return (
-                  <button
-                    key={qNum}
-                    onClick={() => scrollToQuestion(qNum)}
-                    className={cn(
-                      "relative px-2.5 inline-flex items-center justify-center text-[11px] font-mono shrink-0 hover:bg-slate-50 transition-colors",
-                      textCls,
-                    )}
-                  >
-                    {qNum}
-                  </button>
+                  <Fragment key={qNum}>
+                    {idx > 0 && <span className="w-px bg-slate-200 my-1" aria-hidden />}
+                    <button
+                      onClick={() => scrollToQuestion(qNum)}
+                      className={cn(
+                        "relative px-2.5 inline-flex items-center justify-center text-[11px] font-mono shrink-0 hover:bg-slate-50 transition-colors",
+                        textCls,
+                      )}
+                    >
+                      {qNum}
+                    </button>
+                  </Fragment>
                 );
               })}
             </div>

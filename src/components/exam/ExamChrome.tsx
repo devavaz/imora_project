@@ -25,11 +25,11 @@ export function formatExamTime(seconds: number): string {
 export type ExamChromeProps = {
   /** Back navigation target (tests hub). */
   backHref: string;
-  /** Small uppercase line, e.g. "IELTS Academic Reading". */
-  moduleLabel: string;
-  /** Main title, e.g. "Cambridge 18 · Test 1". */
-  title: string;
-  /** Optional extra in title row. */
+  /** @deprecated No longer rendered — the header title was removed. */
+  moduleLabel?: string;
+  /** @deprecated No longer rendered — the header title was removed. */
+  title?: string;
+  /** @deprecated No longer rendered — the header title was removed. */
   titleSuffix?: React.ReactNode;
   /** Seconds remaining — omit timer when undefined (e.g. speaking). */
   timeLeft?: number;
@@ -60,9 +60,6 @@ export type ExamChromeProps = {
  */
 export function ExamChrome({
   backHref,
-  moduleLabel,
-  title,
-  titleSuffix,
   timeLeft,
   isPaused,
   onTogglePause,
@@ -90,16 +87,6 @@ export function ExamChrome({
             <ArrowLeft className="h-3.5 w-3.5" />
             Tests
           </Link>
-          <span className="h-4 w-px shrink-0 bg-slate-200" />
-          <div className="min-w-0 leading-tight">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-              {moduleLabel}
-            </p>
-            <h1 className="truncate text-xs font-semibold tracking-tight text-slate-900">
-              {title}
-              {titleSuffix}
-            </h1>
-          </div>
         </div>
 
         {/* Center timer */}

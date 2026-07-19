@@ -125,10 +125,16 @@ interface QuestionRendererProps {
   mapImageUrl?: string;
   /** Admin-only: slot id for the map/diagram image so the admin overlay can replace it. */
   adminSlotId?: string;
-  /** Called when the user opens (qNum) or closes (null) an answer explanation. */
+  /** Drills: highlight passage evidence when the incorrect status icon is tapped. */
   onExplainRequest?: (qNum: number | null) => void;
   /** Paragraph labels from the current passage (e.g. ["A","B","C","D","E"]) used by matching_information. */
   paragraphLabels?: string[];
+  /**
+   * Drill-only: lay Matching Features rows out as statement + selector side by
+   * side (compact, table-like) instead of stacked. The full exam stays stacked
+   * because its narrower passage-shared column suits vertical rows better.
+   */
+  inlineMatching?: boolean;
 }
 
 function getAnswerString(answers: Record<number, AnswerValue>, qNum: number): string {
@@ -173,7 +179,7 @@ function FlagButton({
   );
 }
 
-/** Tiny inline icon placed next to the flag button. */
+/** Status icon after submit — correct / incorrect. Optional click for drill evidence. */
 function ReviewIcon({
   qNum,
   submitted,
@@ -196,40 +202,52 @@ function ReviewIcon({
     return <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" />;
   }
 
+  // Correct answers are always shown in ExplainPanel after submit. When a
+  // handler is provided (drills), keep the icon clickable for passage evidence.
+  if (onToggleExplain) {
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleExplain(qNum);
+        }}
+        className={`inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 mt-0.5 transition-colors ${
+          explainOpen
+            ? "bg-rose-200 text-rose-600"
+            : "bg-rose-100 text-rose-500 hover:bg-rose-200"
+        }`}
+        title="Highlight evidence in passage"
+      >
+        <AlertCircle className="h-3 w-3" />
+      </button>
+    );
+  }
+
   return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onToggleExplain?.(qNum);
-      }}
-      className={`inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 mt-0.5 transition-colors ${
-        explainOpen
-          ? "bg-rose-200 text-rose-600"
-          : "bg-rose-100 text-rose-500 hover:bg-rose-200"
-      }`}
-      title="See correct answer"
+    <span
+      className="inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 mt-0.5 bg-rose-100 text-rose-500"
+      title="Incorrect"
+      aria-label="Incorrect"
     >
       <AlertCircle className="h-3 w-3" />
-    </button>
+    </span>
   );
 }
 
-/** Explanation panel that drops below the question row when the icon is tapped. */
+/** Correct answer revealed under wrong items immediately after submit. */
 function ExplainPanel({
   qNum,
   submitted,
   correctAnswers,
   userAnswer,
-  open,
 }: {
   qNum: number;
   submitted: boolean;
   correctAnswers: Record<number, AnswerValue>;
   userAnswer: AnswerValue | undefined;
-  open: boolean;
 }) {
-  if (!submitted || !open) return null;
+  if (!submitted) return null;
   const correct = correctAnswers[qNum];
   if (isAnswerCorrect(userAnswer, correct)) return null;
   const correctStr = Array.isArray(correct) ? correct.join(" / ") : (correct ?? "—");
@@ -335,7 +353,6 @@ function QuestionShell({
           submitted={submitted}
           correctAnswers={correctAnswers}
           userAnswer={userAnswer}
-          open={!!explainOpen}
         />
       </div>
     </div>
@@ -1232,14 +1249,26 @@ const MAP_ZOOM_DEFAULT = 1;
 function MapLabelingBlock({ url, label = "Map / Plan", emptyText = "[Map image not available — refer to the audio]", slotId }: { url?: string; label?: string; emptyText?: string; slotId?: string }) {
   const [errored, setErrored] = useState(false);
   const [zoom, setZoom] = useState(MAP_ZOOM_DEFAULT);
+  const isEmpty = !url || errored;
   // Only wrap with admin upload when we have a real slot (drills used to pass "").
+  // Empty drop-zones always show Upload so admins don't have to hunt for hover controls.
   const wrap = (node: React.ReactNode) =>
-    slotId ? <AdminImageSlot slotId={slotId}>{node}</AdminImageSlot> : <>{node}</>;
+    slotId ? (
+      <AdminImageSlot slotId={slotId} alwaysShowControls={isEmpty}>
+        {node}
+      </AdminImageSlot>
+    ) : (
+      <>{node}</>
+    );
 
-  if (!url || errored) {
+  if (isEmpty) {
+    const emptyLabel =
+      slotId && emptyText.includes("refer to the audio")
+        ? "[Map image not available — upload or refer to the audio]"
+        : emptyText;
     return wrap(
-      <div className="rounded-xl border border-dashed border-border bg-secondary/20 px-4 py-6 text-center text-[11px] text-muted-foreground">
-        {emptyText}
+      <div className="rounded-xl border border-dashed border-border bg-secondary/20 px-4 py-10 text-center text-[11px] text-muted-foreground min-h-[120px] flex items-center justify-center">
+        {emptyLabel}
       </div>,
     );
   }
@@ -1323,6 +1352,7 @@ export function QuestionRenderer({
   adminSlotId,
   onExplainRequest,
   paragraphLabels,
+  inlineMatching,
 }: QuestionRendererProps) {
   const [openExplain, setOpenExplain] = useState<number | null>(null);
 
@@ -1443,7 +1473,6 @@ export function QuestionRenderer({
                               submitted={submitted}
                               correctAnswers={correctAnswers}
                               userAnswer={answers[item.number]}
-                              open={openExplain === item.number}
                             />
                           </div>
                           <ReviewIcon
@@ -1552,7 +1581,6 @@ export function QuestionRenderer({
                     submitted={submitted}
                     correctAnswers={correctAnswers}
                     userAnswer={answers[item.number]}
-                    open={openExplain === item.number}
                   />
                 </div>
               );
@@ -1644,112 +1672,64 @@ export function QuestionRenderer({
 
     case "matching_features": {
       const choices = group.choices ?? [];
+      // Each row's selector shows the full option text, so the pool is a
+      // reference legend rather than a load-bearing letter lookup.
+      const optionsPool = <ChoicesPool choices={choices} title="List of Options" />;
+      const itemsList = (
+        <div className="space-y-2.5">
+          {group.items.map((item) => {
+            const val = getAnswerString(answers, item.number);
+            return (
+              <QuestionShell {...shellProps(item.number)} key={item.number}>
+                <>
+                  <p className="text-sm text-slate-900 leading-relaxed mb-2">
+                    {item.prompt}
+                  </p>
+                  <select
+                    value={val}
+                    disabled={submitted}
+                    onChange={(e) => onAnswer(item.number, e.target.value)}
+                    className="w-full bg-white border border-slate-400 text-sm px-2 py-1.5 text-slate-800 focus:border-slate-700 outline-none"
+                  >
+                    <option value="">— Select an option —</option>
+                    {choices.map((c) => {
+                      const same =
+                        !c.text ||
+                        String(c.label).trim().toLowerCase() ===
+                          String(c.text).trim().toLowerCase();
+                      return (
+                        <option key={c.label} value={c.label}>
+                          {same ? c.label : `${c.label}. ${c.text}`}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </>
+              </QuestionShell>
+            );
+          })}
+        </div>
+      );
+
+      // Drills: questions and the List of Options sit side by side (options as a
+      // sticky sidebar). Exam: stacked — options on top, questions below.
+      if (inlineMatching) {
+        return (
+          <div className="space-y-4">
+            {Heading}
+            <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+              <div className="lg:order-1 lg:sticky lg:top-2">{optionsPool}</div>
+              <div className="lg:order-2">{itemsList}</div>
+            </div>
+          </div>
+        );
+      }
+
       return (
         <div className="space-y-4">
           {Heading}
-          <ChoicesPool
-            choices={choices}
-            title="List of Options"
-          />
-          {/* IELTS paper-style table: items × option radio buttons */}
-          <div className="border border-slate-400 dark:border-slate-600 overflow-hidden">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b-2 border-slate-900">
-                  <th className="text-left px-4 py-3 font-semibold text-slate-900">
-                    Items
-                  </th>
-                  {choices.map((c) => (
-                    <th
-                      key={c.label}
-                      className="px-3 py-3 text-center font-semibold text-slate-900 border-l border-slate-300 w-12"
-                    >
-                      {c.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {group.items.map((item) => {
-                  const val = getAnswerString(answers, item.number);
-                  const isWrong = submitted && !isAnswerCorrect(answers[item.number], correctAnswers[item.number]);
-                  const isCorrect = submitted && isAnswerCorrect(answers[item.number], correctAnswers[item.number]);
-                  const rowBg = isWrong
-                    ? "bg-rose-50/50"
-                    : isCorrect
-                      ? "bg-emerald-50/40"
-                      : activeQuestion === item.number
-                        ? "bg-slate-50"
-                        : "bg-white";
-                  return (
-                    <tr
-                      key={item.number}
-                      ref={(el) => registerQuestionRef(item.number, el)}
-                      onClick={() => setActiveQuestion(item.number)}
-                      onContextMenu={(e) => {
-                        e.preventDefault();
-                        onToggleMark(item.number);
-                      }}
-                      className={`border-t border-slate-200 transition-colors ${rowBg}`}
-                    >
-                      <td className="px-4 py-3 align-middle">
-                        <div className="flex items-start gap-2.5">
-                          <span className="shrink-0 inline-flex items-center justify-center w-6 h-6 mt-0.5 border border-rose-500 text-slate-900 font-mono text-xs leading-none">
-                            {item.number}
-                          </span>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm text-slate-900 leading-snug">
-                              {item.prompt}
-                            </p>
-                            <ExplainPanel
-                              qNum={item.number}
-                              submitted={submitted}
-                              correctAnswers={correctAnswers}
-                              userAnswer={answers[item.number]}
-                              open={openExplain === item.number}
-                            />
-                          </div>
-                          <ReviewIcon
-                            qNum={item.number}
-                            submitted={submitted}
-                            correctAnswers={correctAnswers}
-                            userAnswer={answers[item.number]}
-                            explainOpen={openExplain === item.number}
-                            onToggleExplain={handleToggleExplain}
-                          />
-                          <FlagButton
-                            qNum={item.number}
-                            marked={!!markedQuestions[item.number]}
-                            onToggleMark={onToggleMark}
-                          />
-                        </div>
-                      </td>
-                      {choices.map((c) => {
-                        const selected = val === c.label;
-                        return (
-                          <td
-                            key={c.label}
-                            className="px-3 py-3 text-center align-middle border-l border-slate-200"
-                          >
-                            <label className="inline-flex items-center justify-center cursor-pointer">
-                              <input
-                                type="radio"
-                                name={`q-${item.number}`}
-                                checked={selected}
-                                onChange={() => onAnswer(item.number, c.label)}
-                                disabled={submitted}
-                                className="w-4 h-4 accent-slate-700"
-                              />
-                            </label>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          {optionsPool}
+          {itemsList}
         </div>
       );
     }
@@ -1979,7 +1959,6 @@ export function QuestionRenderer({
                             submitted={submitted}
                             correctAnswers={correctAnswers}
                             userAnswer={answers[qNum]}
-                            open={openExplain === qNum}
                           />
                         ),
                       )}

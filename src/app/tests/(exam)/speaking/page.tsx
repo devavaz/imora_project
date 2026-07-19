@@ -511,7 +511,7 @@ export default function SpeakingExamPage() {
                   onClick={handleRespeak}
                   variant="outline"
                   disabled={gradeStatus === "loading"}
-                  className="h-12 w-full gap-2 border-slate-300 text-sm"
+                  className="h-12 w-full gap-2 border-slate-300 text-sm hover:border-brand-primary/40 hover:bg-brand-surface hover:text-brand-wine"
                 >
                   <RotateCcw className="h-4 w-4" />
                   Re-speak this card

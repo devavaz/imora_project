@@ -165,12 +165,12 @@ export default function HomeLoading() {
               </div>
             </Card>
 
-            {/* Skill shape */}
+            {/* Skill balance */}
             <Card>
               <CardHeader
                 icon={<Polygon size={13} weight="duotone" className="text-primary" />}
                 iconBg="bg-primary/10"
-                label="Skill shape"
+                label="Skill balance"
               />
               <div className="px-5 pb-5 pt-3 max-md:px-3.5">
                 <div className="mx-auto aspect-square w-[78%] max-w-[220px] rounded-full skeleton" />

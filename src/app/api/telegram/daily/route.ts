@@ -47,12 +47,13 @@ async function run(req: Request) {
     considered++;
 
     const tz = (p.telegramTimezone as string) || DEFAULT_TZ;
-    const hour = typeof p.telegramReminderHour === "number" ? p.telegramReminderHour : DEFAULT_HOUR;
+    // Reminders always go out at a single fixed hour (per-user send-time was
+    // removed) — any stored telegramReminderHour is ignored.
     const now = DateTime.now().setZone(tz);
     const localDate = now.toISODate() as string;
 
     // Right hour in the user's timezone, and not already sent today.
-    if (!forceHour && now.hour !== hour) continue;
+    if (!forceHour && now.hour !== DEFAULT_HOUR) continue;
     if (p.telegramLastSentDate === localDate) continue;
 
     try {
