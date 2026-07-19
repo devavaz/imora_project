@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LayoutGrid, Timer, Newspaper, Briefcase, MessagesSquare, type LucideIcon } from "lucide-react";
 
 import Navbar from "@/components/Navbar";
 import { PageHeader, PageShell } from "@/components/PageShell";
@@ -21,6 +22,18 @@ export const metadata = {
 
 const PER_PAGE = 10;
 
+/** Tab keys — "all" mixes every show into one newest-first feed. */
+type TabKey = ShowKey | "all";
+const TAB_KEYS: TabKey[] = ["all", ...SHOW_KEYS];
+
+const SHOW_ICONS: Record<TabKey, LucideIcon> = {
+  all: LayoutGrid,
+  "6min": Timer,
+  news: Newspaper,
+  work: Briefcase,
+  conversations: MessagesSquare,
+};
+
 interface Props {
   searchParams: Promise<{ page?: string; show?: string }>;
 }
@@ -28,18 +41,22 @@ interface Props {
 export default async function PodcastPage({ searchParams }: Props) {
   const { page: pageParam, show: showParam } = await searchParams;
 
-  const activeShow: ShowKey = SHOW_KEYS.includes(showParam as ShowKey)
+  const activeShow: TabKey = SHOW_KEYS.includes(showParam as ShowKey)
     ? (showParam as ShowKey)
-    : "6min";
+    : "all";
 
-  const episodes = getListenEpisodes(activeShow);
+  const episodes = activeShow === "all"
+    ? getListenEpisodes()
+    : getListenEpisodes(activeShow);
   const totalPages = Math.max(1, Math.ceil(episodes.length / PER_PAGE));
   const page = Math.min(Math.max(1, parseInt(pageParam || "1", 10)), totalPages);
   const slice = episodes.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
-  const showMeta = SHOW_META[activeShow];
+  const description = activeShow === "all"
+    ? "Every BBC Learning English show in one feed — 6 Minute English, news, workplace English and everyday conversations, newest first."
+    : SHOW_META[activeShow].description;
 
-  function showHref(s: ShowKey) {
+  function showHref(s: TabKey) {
     return buildPodcastListPath(s, 1);
   }
 
@@ -48,27 +65,29 @@ export default async function PodcastPage({ searchParams }: Props) {
   return (
     <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
       <Navbar />
-      <PageShell narrow>
+      <PageShell>
         <PageHeader
           title="Podcast Room"
           description="Authentic BBC Learning English audio — listen, read the transcript, and pick up key vocabulary."
         />
 
-        {/* Show tabs */}
-        <div className="flex flex-wrap gap-1 bg-secondary/40 p-0.5 rounded-lg border border-border/45 w-fit">
-          {SHOW_KEYS.map((key) => {
+        {/* Show tabs — one bordered container, sidebar-style active color */}
+        <div className="flex flex-wrap gap-1 rounded-lg border border-border p-1 w-fit">
+          {TAB_KEYS.map((key) => {
             const isActive = key === activeShow;
+            const Icon = SHOW_ICONS[key];
             return (
               <Link
                 key={key}
                 href={showHref(key)}
-                className={`text-xs font-semibold tracking-tight transition-all px-3 py-1.5 rounded-md whitespace-nowrap ${
+                className={`text-sm font-semibold tracking-tight transition-all px-4 py-2 rounded-md whitespace-nowrap flex items-center gap-2 ${
                   isActive
-                    ? "bg-card text-brand-primary shadow-2xs ring-1 ring-black/[0.03] dark:ring-white/[0.03]"
-                    : "text-muted-foreground/60 hover:text-foreground hover:bg-secondary/20"
+                    ? "bg-card text-foreground shadow-2xs ring-1 ring-black/[0.03]"
+                    : "text-foreground hover:bg-surface"
                 }`}
               >
-                {SHOW_META[key].shortLabel}
+                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                <span>{key === "all" ? "All" : SHOW_META[key].shortLabel}</span>
               </Link>
             );
           })}
@@ -76,7 +95,7 @@ export default async function PodcastPage({ searchParams }: Props) {
 
         {/* Active show description + count */}
         <div className="space-y-0.5">
-          <p className="text-xs text-muted-foreground leading-relaxed">{showMeta.description}</p>
+          <p className="text-xs text-muted-foreground leading-relaxed">{description}</p>
           <p className="text-[11px] text-muted-foreground/60">
             {episodes.length} episode{episodes.length !== 1 ? "s" : ""}{totalPages > 1 ? ` · page ${page} of ${totalPages}` : ""}
           </p>
@@ -84,9 +103,9 @@ export default async function PodcastPage({ searchParams }: Props) {
 
         {/* Episode list */}
         {slice.length > 0 ? (
-          <div className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {slice.map((ep) => (
-              <EpisodeCard key={ep.id} ep={ep} listHref={listHref} />
+              <EpisodeCard key={ep.id} ep={ep} listHref={listHref} showBadge={activeShow === "all"} />
             ))}
           </div>
         ) : (
@@ -95,7 +114,7 @@ export default async function PodcastPage({ searchParams }: Props) {
             <p className="text-xs text-muted-foreground">
               Run{" "}
               <code className="bg-secondary px-1 py-0.5 rounded text-[11px]">
-                npm run bbc:sync -- --show={activeShow} --latest=5
+                npm run bbc:sync -- --show={activeShow === "all" ? "6min" : activeShow} --latest=5
               </code>{" "}
               to sync episodes.
             </p>

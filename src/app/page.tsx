@@ -48,7 +48,7 @@ const faqSchema = {
       name: "Does Get9 use real IELTS practice material?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Yes. Get9 includes authentic Cambridge IELTS practice tests covering all question types found in the real exam, plus 60+ BBC 6 Minute English episodes for Listening practice.",
+        text: "Yes. Get9 includes 200+ authentic Cambridge and partner IELTS practice tests covering all 16 question types found in the real exam, plus 280+ BBC 6 Minute English and VOA episodes with word-synced karaoke transcripts for Listening practice.",
       },
     },
     {

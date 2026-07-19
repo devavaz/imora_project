@@ -147,8 +147,9 @@ export default function RootLayout({
           <AuthProvider>
             <AuthGate>
               <XpPillProvider>{children}</XpPillProvider>
-              <DeferredFeedback />
             </AuthGate>
+            {/* Outside AuthGate so it can pop in on sign-in and never sits under the locked inert shell. */}
+            <DeferredFeedback />
           </AuthProvider>
           <ToastHub />
           <ClickSound />

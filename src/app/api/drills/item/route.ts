@@ -41,7 +41,9 @@ export async function GET(req: Request) {
       { drill: forClientDrill(drill) },
       {
         headers: {
-          "Cache-Control": "private, max-age=30, stale-while-revalidate=120",
+          // no-cache so admin map/diagram uploads show up on the next open/reload
+          // (overrides live in Firestore and are merged in getDrillById).
+          "Cache-Control": "private, no-cache",
         },
       },
     );

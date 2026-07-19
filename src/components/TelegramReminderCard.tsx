@@ -129,7 +129,9 @@ export default function TelegramReminderCard({ enabled }: { enabled: boolean }) 
         </div>
         <div className="min-w-0">
           <h2 className="text-base font-black tracking-tight text-foreground">Telegram reminders</h2>
-          <p className="text-xs text-muted">Daily study plan, sent every morning</p>
+          <p className="text-xs text-muted">
+            A morning message with today&apos;s study-plan tasks and daily challenges — tap to start each one
+          </p>
         </div>
       </div>
 
@@ -160,17 +162,7 @@ export default function TelegramReminderCard({ enabled }: { enabled: boolean }) 
           {status.enabled && (
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold text-foreground">Send at</p>
-              <select
-                value={status.hour}
-                onChange={(e) => patch.mutate({ hour: parseInt(e.target.value, 10) })}
-                className="rounded-lg border border-border/80 bg-white px-2.5 py-1.5 text-sm font-semibold text-foreground outline-none focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
-              >
-                {Array.from({ length: 24 }, (_, h) => (
-                  <option key={h} value={h}>
-                    {String(h).padStart(2, "0")}:00
-                  </option>
-                ))}
-              </select>
+              <span className="text-sm font-semibold text-muted-foreground">08:00</span>
             </div>
           )}
 

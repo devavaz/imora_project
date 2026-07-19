@@ -6,13 +6,12 @@ import { Dialog } from "@base-ui/react/dialog";
 import { toast } from "@/lib/toast";
 import { listeningRawToBand as rawToBand } from "@/lib/ielts-bands";
 import {
-  Activity,
   AlertTriangle,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Headphones,
+  Loader2,
+  Play,
   X,
 } from "lucide-react";
 
@@ -23,8 +22,15 @@ import { useTestsHubHref } from "@/lib/tests-hub";
 import { markTestDone } from "@/lib/completed-tests";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
 import { slotId } from "@/data/cambridge/asset-slots";
+import { TranscriptView } from "@/app/podcast/[id]/transcript-view";
+import { parseTurns } from "@/data/bbc/transcript";
 import { useAuth } from "@/context/AuthContext";
-import { ExamChrome, ExamPartBanner, ExamPauseOverlay } from "@/components/exam";
+import {
+  ExamChrome,
+  ExamPartBanner,
+  ExamPauseOverlay,
+  ExamResultsDialog,
+} from "@/components/exam";
 import type {
   CambridgeTest,
   ListeningSection,
@@ -39,12 +45,6 @@ import {
 interface ListeningExamProps {
   test: CambridgeTest;
   restrictToSection?: 1 | 2 | 3 | 4;
-}
-
-function formatTime(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
 }
 
 function sectionNumberFor(qNum: number, test: CambridgeTest): 1 | 2 | 3 | 4 {
@@ -62,6 +62,55 @@ function mapImageUrlFor(test: CambridgeTest, section: ListeningSection): string 
   const fromAudio = section.audioUrl?.replace(/\.mp3$/i, "-map.png");
   if (fromAudio) return fromAudio;
   return `/cambridge/${test.bookId}/test-${test.testNumber}/listening-section-${section.number}-map.png`;
+}
+
+/**
+ * Review transcript for one section.
+ * - Multi-speaker (Sections 1–3 conversations) → speaker chips via TranscriptView.
+ * - Monologue (Section 4 lecture, one/no speaker) → readable body paragraphs,
+ *   since chip/narration styling renders a whole lecture as tiny italic text.
+ */
+function SectionTranscript({ text }: { text: string }) {
+  const turns = parseTurns(text);
+  const speakers = new Set(
+    turns.map((t) => t.speaker).filter((s): s is string => !!s),
+  );
+
+  if (speakers.size >= 2) {
+    return <TranscriptView transcript={text} vocab={[]} />;
+  }
+
+  // Monologue: split into readable paragraphs (blank lines → single newlines →
+  // sentence groups for one unbroken wall of text) and strip any lone label.
+  const stripLabel = (s: string) =>
+    s.replace(/^[A-Z][A-Za-z .'-]{0,30}:\s*/, "").trim();
+
+  let blocks = text
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (blocks.length <= 1) {
+    blocks = text
+      .split(/\n/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+  }
+  if (blocks.length <= 1) {
+    // One long line — chunk into ~3-sentence paragraphs.
+    const sentences = text.match(/[^.!?]+[.!?]+(?:\s|$)/g) ?? [text];
+    blocks = [];
+    for (let i = 0; i < sentences.length; i += 3) {
+      blocks.push(sentences.slice(i, i + 3).join(" ").trim());
+    }
+  }
+
+  return (
+    <div className="space-y-3 text-[15px] leading-[1.85] text-slate-800">
+      {blocks.map((p, i) => (
+        <p key={i}>{i === 0 ? stripLabel(p) : p}</p>
+      ))}
+    </div>
+  );
 }
 
 export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
@@ -105,32 +154,35 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
   }, [inRangeStart]);
 
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [score, setScore] = useState<number | null>(null);
   const [resultsOpen, setResultsOpen] = useState(false);
 
   const [fontSize, setFontSize] = useState<"sm" | "base" | "lg">("base");
   const [fontFamily, setFontFamily] = useState<"serif" | "sans">("sans");
-  const [contrastMode, setContrastMode] = useState<"normal" | "cream" | "contrast">("normal");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [submitConfirmOpen, setSubmitConfirmOpen] = useState(false);
   const [shownWarnings, setShownWarnings] = useState<Set<string>>(new Set());
-  const [activeWarning, setActiveWarning] = useState<"yellow" | "red" | null>(null);
+  const [activeWarning, setActiveWarning] = useState<"red" | null>(null);
 
   const [audioErrored, setAudioErrored] = useState<Record<number, boolean>>({});
-  const [transcriptOpen, setTranscriptOpen] = useState<Record<number, boolean>>({});
+  // Start gate: the audio only begins on the user's Play click (a guaranteed
+  // gesture — browsers block silent autoplay). Once started, later sections
+  // auto-advance without re-gating.
+  const [audioStarted, setAudioStarted] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const questionsScrollRef = useRef<HTMLDivElement>(null);
   const questionRefs = useRef<Record<number, HTMLElement | null>>({});
 
-  // Timer
+  // Timer — freeze while paused, submitting, or already submitted (no pause UI during submit)
   useEffect(() => {
-    if (isPaused || submitted) return;
+    if (isPaused || submitted || submitting) return;
     const timer = setInterval(() => {
       setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
-  }, [isPaused, submitted]);
+  }, [isPaused, submitted, submitting]);
 
   // When section changes, reset audio
   useEffect(() => {
@@ -144,6 +196,19 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
       // ignore
     }
   }, [activeSection]);
+
+  // Drive playback from state: gated until the user clicks Play, then play
+  // unless paused/submitting/submitted. Also re-plays on section change (the
+  // gesture from the initial Play keeps later sections unblocked).
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el || !audioStarted) return;
+    if (isPaused || submitted || submitting) {
+      el.pause();
+    } else {
+      void el.play().catch(() => {});
+    }
+  }, [audioStarted, isPaused, submitted, submitting, activeSection]);
 
   // Stop audio when the page is no longer visible.
   //
@@ -257,15 +322,12 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
     };
   }, [activeSection, pendingScrollTo]);
 
-  // Time warnings — 15 min and 5 min remaining
+  // Time warning — 5 minutes remaining only.
   useEffect(() => {
     if (submitted || isPaused) return;
     if (timeLeft <= 300 && !shownWarnings.has("red")) {
       setActiveWarning("red");
       setShownWarnings((prev) => new Set([...prev, "red"]));
-    } else if (timeLeft <= 900 && !shownWarnings.has("yellow")) {
-      setActiveWarning("yellow");
-      setShownWarnings((prev) => new Set([...prev, "yellow"]));
     }
   }, [timeLeft, shownWarnings, submitted, isPaused]);
 
@@ -283,7 +345,9 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
   }, [answers, inRangeStart, inRangeEnd]);
 
   const submitExam = async () => {
-    setIsPaused(true);
+    // Freeze timer/audio via `submitting` — never flip `isPaused` or the pause
+    // overlay flashes before the results dialog opens.
+    setSubmitting(true);
     try {
       const res = await fetch("/api/exams/submit", {
         method: "POST",
@@ -345,23 +409,17 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
         toast.success(`Submitted — ${correct}/${total} correct (Band ${band.toFixed(1)})`);
       }
     } catch (e) {
-      setIsPaused(false);
       toast.error((e as Error).message || "Could not submit exam");
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const getThemeClasses = () => {
-    if (contrastMode === "cream") {
-      return "bg-[#faf6ee] text-[#2e2520]";
-    }
-    if (contrastMode === "contrast") {
-      return "bg-[#0b0b0b] text-[#f0f0f0]";
-    }
-    return "bg-background text-foreground";
-  };
-
-  const fontSizeClass =
-    fontSize === "sm" ? "text-sm" : fontSize === "lg" ? "text-base" : "text-base";
+  // Scale the whole question pane with `zoom` — the question renderer sets its
+  // own explicit text-* sizes on prompts/options, so a container text-* class
+  // wouldn't cascade. `zoom` scales those fixed sizes (and spacing) uniformly,
+  // like the real CBT's A / A+ controls.
+  const fontZoom = fontSize === "sm" ? 0.9 : fontSize === "lg" ? 1.2 : 1;
 
   const bookLabel = test.bookId
     .replace("-", " ")
@@ -371,7 +429,7 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
 
   return (
     <ExamChrome
-      className={getThemeClasses()}
+      className="bg-background text-foreground"
       backHref={testsHubHref}
       moduleLabel="IELTS Academic Listening"
       title={`${bookLabel} · Test ${test.testNumber}`}
@@ -386,15 +444,9 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
       isPaused={isPaused}
       onTogglePause={() => setIsPaused((p) => !p)}
       pauseDisabled={submitted}
-      meta={`${answeredCount}/${inRangeCount} answered`}
       onSettings={() => setSettingsOpen(true)}
       isFullscreen={isFullscreen}
       onToggleFullscreen={toggleFullscreen}
-      primaryAction={
-        !submitted
-          ? { label: "Submit", onClick: () => setSubmitConfirmOpen(true) }
-          : { label: "Results", onClick: () => setResultsOpen(true), variant: "dark" }
-      }
     >
       <ExamPartBanner
         title={`Section ${currentSection.number}`}
@@ -409,22 +461,11 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
         }
       />
 
-      {/* Time warning banner */}
-      {activeWarning && (
-        <div
-          className={cn(
-            "shrink-0 px-4 py-2 flex items-center gap-2 text-xs font-medium border-b",
-            activeWarning === "red"
-              ? "bg-rose-50 border-rose-200 text-rose-700"
-              : "bg-amber-50 border-amber-200 text-amber-700",
-          )}
-        >
+      {/* Time warning banner — 5 minutes remaining */}
+      {activeWarning === "red" && (
+        <div className="shrink-0 px-4 py-2 flex items-center gap-2 text-xs font-medium border-b bg-rose-50 border-rose-200 text-rose-700">
           <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-          <span>
-            {activeWarning === "red"
-              ? "Less than 5 minutes remaining — complete your answers now."
-              : "Less than 15 minutes remaining."}
-          </span>
+          <span>Less than 5 minutes remaining — complete your answers now.</span>
           <button
             onClick={() => setActiveWarning(null)}
             className="ml-auto opacity-60 hover:opacity-100"
@@ -435,13 +476,14 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
         </div>
       )}
 
-      {/* AUDIO STRIP — between banner and questions */}
-      <div className="border-b border-slate-200 bg-white px-3 py-3 shrink-0 z-20">
-        <div className="max-w-5xl mx-auto flex items-center gap-3">
-          <span className="inline-flex items-center justify-center w-8 h-8 rounded-md bg-slate-100 border border-slate-200 text-slate-700 shrink-0">
-            <Headphones className="w-4 h-4" />
-          </span>
-          {audioErrored[currentSection.number] ? (
+      {/* AUDIO — plays automatically like the real exam; no visible player.
+          Only surfaces UI when the audio fails to load. */}
+      {audioErrored[currentSection.number] && (
+        <div className="border-b border-slate-200 bg-white px-3 py-2.5 shrink-0 z-20">
+          <div className="max-w-5xl mx-auto flex items-center gap-3">
+            <span className="inline-flex items-center justify-center w-8 h-8 rounded-md bg-slate-100 border border-slate-200 text-slate-700 shrink-0">
+              <Headphones className="w-4 h-4" />
+            </span>
             <div className="flex-1 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               {user ? (
@@ -453,39 +495,49 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
                 </span>
               )}
             </div>
-          ) : (
-            <audio
-              ref={audioRef}
-              key={currentSection.audioUrl}
-              src={resolveCambridgeAsset(currentSection.audioUrl)}
-              controls
-              preload="metadata"
-              onError={() =>
-                setAudioErrored((prev) => ({ ...prev, [currentSection.number]: true }))
-              }
-              onEnded={() => {
-                if (!restrictedSection && activeSection < 4) {
-                  const next = (activeSection + 1) as 1 | 2 | 3 | 4;
-                  toast.success(`Moving to Section ${next}`);
-                  setTimeout(() => jumpToSection(next), 800);
-                }
-              }}
-              className="flex-1 h-9 rounded-md"
-            >
-              Your browser does not support the audio element.
-            </audio>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* MAIN — single pane for the active section */}
-      <div className="flex-1 flex overflow-hidden relative bg-white">
+      {/* Hidden player — you can't pause, replay, or download, just like the test. */}
+      <audio
+        ref={audioRef}
+        key={currentSection.audioUrl}
+        src={resolveCambridgeAsset(currentSection.audioUrl)}
+        preload="auto"
+        controlsList="nodownload noplaybackrate"
+        onContextMenu={(e) => e.preventDefault()}
+        onError={() =>
+          setAudioErrored((prev) => ({ ...prev, [currentSection.number]: true }))
+        }
+        onEnded={() => {
+          if (!restrictedSection && activeSection < 4) {
+            const next = (activeSection + 1) as 1 | 2 | 3 | 4;
+            toast.success(`Moving to Section ${next}`);
+            setTimeout(() => jumpToSection(next), 800);
+          }
+        }}
+        className="hidden"
+      >
+        Your browser does not support the audio element.
+      </audio>
+
+      {/* MAIN — questions; after submit, the transcript sits beside them
+          (side by side on desktop, stacked into scrollable halves on mobile). */}
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative bg-white min-h-0">
+        {/* Questions pane */}
         <div
           ref={questionsScrollRef}
-          className={`w-full flex flex-col h-full relative overflow-y-auto`}
+          className={cn(
+            "flex flex-col relative overflow-y-auto min-h-0",
+            submitted
+              ? "flex-1 lg:w-1/2 lg:flex-none lg:border-r lg:border-slate-200"
+              : "w-full h-full",
+          )}
         >
           <div
-            className={`px-4 md:px-6 lg:px-8 py-6 space-y-6 pb-24 max-w-5xl mx-auto w-full ${fontSizeClass} ${
+            style={{ zoom: fontZoom }}
+            className={`px-4 md:px-6 lg:px-8 py-6 space-y-6 pb-24 max-w-5xl mx-auto w-full ${
               fontFamily === "serif" ? "font-serif" : "font-sans"
             }`}
           >
@@ -509,57 +561,42 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
                 />
               ))}
             </div>
-
-            {/* Transcript (post-submit only) */}
-            {submitted && (
-              <div className="pt-4 border-t border-slate-200 space-y-3">
-                <h3 className="text-[11px] font-bold uppercase tracking-widest text-slate-500 font-mono">
-                  Transcripts (review)
-                </h3>
-                {visibleSections.map((section) => {
-                  const open = !!transcriptOpen[section.number];
-                  return (
-                    <div
-                      key={section.number}
-                      className="rounded-md border border-slate-200 bg-white overflow-hidden"
-                    >
-                      <button
-                        onClick={() =>
-                          setTranscriptOpen((prev) => ({
-                            ...prev,
-                            [section.number]: !prev[section.number],
-                          }))
-                        }
-                        className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50 transition-colors"
-                      >
-                        <span className="text-xs font-semibold">
-                          <span className="font-mono text-slate-700 mr-2">
-                            Section {section.number}
-                          </span>
-                          <span className="text-slate-500 font-normal">
-                            ({section.questionRange[0]}–{section.questionRange[1]}) · {section.context}
-                          </span>
-                        </span>
-                        {open ? (
-                          <ChevronUp className="w-3.5 h-3.5 text-slate-500" />
-                        ) : (
-                          <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
-                        )}
-                      </button>
-                      {open && (
-                        <div className="px-4 py-3 border-t border-slate-200 bg-slate-50/50 text-base leading-[1.85] whitespace-pre-line text-slate-800 font-serif">
-                          {reviewTranscripts[section.number] ||
-                            section.transcript ||
-                            "Transcript unavailable."}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
           </div>
         </div>
+
+        {/* Transcript pane (post-submit) — independent scroll column */}
+        {submitted && (
+          <div className="flex flex-1 flex-col overflow-y-auto min-h-0 border-t border-slate-200 bg-white lg:w-1/2 lg:flex-none lg:border-t-0">
+            <div
+              style={{ zoom: fontZoom }}
+              className={`px-4 md:px-6 py-6 space-y-6 pb-24 w-full ${
+                fontFamily === "serif" ? "font-serif" : "font-sans"
+              }`}
+            >
+              {visibleSections.map((section) => {
+                const text =
+                  reviewTranscripts[section.number] || section.transcript || "";
+                return (
+                  <div key={section.number} className="space-y-2.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      Section {section.number}
+                      <span className="ml-1.5 font-normal normal-case tracking-normal text-slate-400">
+                        ({section.questionRange[0]}–{section.questionRange[1]})
+                      </span>
+                    </p>
+                    {text ? (
+                      <SectionTranscript text={text} />
+                    ) : (
+                      <p className="text-sm text-slate-400 italic">
+                        Transcript unavailable.
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* BOTTOM NAV — left: section tabs · center: current section Qs · right: prev/next/submit */}
@@ -687,15 +724,97 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
             >
               <ChevronRight className="h-4 w-4" />
             </button>
+
+            {!submitted ? (
+              <button
+                onClick={() => setSubmitConfirmOpen(true)}
+                disabled={submitting}
+                className="h-8 ml-1 rounded-md bg-brand-primary text-white text-xs font-semibold px-3.5 hover:bg-brand-wine transition-colors shrink-0 disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
+                title="Submit test"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Scoring…
+                  </>
+                ) : (
+                  "Submit"
+                )}
+              </button>
+            ) : (
+              <button
+                onClick={() => setResultsOpen(true)}
+                className="h-8 ml-1 rounded-md bg-slate-900 text-white text-xs font-semibold px-3.5 hover:bg-slate-800 transition-colors shrink-0"
+                title="View results"
+              >
+                Results
+              </button>
+            )}
           </div>
         </div>
       </footer>
 
       <ExamPauseOverlay
-        open={isPaused && !submitted}
+        open={isPaused && !submitted && !submitting}
         timeLeft={timeLeft}
         onResume={() => setIsPaused(false)}
       />
+
+      {/* Lightweight scoring veil — never the pause modal */}
+      {submitting && (
+        <div
+          className="absolute inset-0 z-40 flex items-center justify-center p-6 animate-in fade-in duration-150"
+          role="status"
+          aria-live="polite"
+          aria-label="Scoring your answers"
+        >
+          <div className="absolute inset-0 bg-foreground/25 backdrop-blur-[2px]" />
+          <div className="relative flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-[0_16px_48px_rgba(0,0,0,0.12)]">
+            <Loader2 className="h-5 w-5 animate-spin text-brand-primary" />
+            <div>
+              <p className="text-sm font-semibold text-slate-900">Scoring your answers…</p>
+              <p className="text-xs text-slate-500">This only takes a moment</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Start gate — audio begins on this click (a guaranteed user gesture).
+          Matches the app's modal language (dim backdrop + white card). */}
+      {!audioStarted && !submitted && !audioErrored[currentSection.number] && (
+        <div
+          className="absolute inset-0 z-40 flex items-center justify-center p-6 animate-in fade-in duration-200"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="listening-start-title"
+        >
+          <div className="absolute inset-0 bg-foreground/40 backdrop-blur-[3px]" />
+          <div className="relative w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-[0_24px_80px_rgba(0,0,0,0.14)] animate-in zoom-in-95 duration-200">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-surface text-brand-wine ring-1 ring-brand-primary/20">
+              <Headphones className="h-6 w-6" />
+            </div>
+            <h3
+              id="listening-start-title"
+              className="mt-4 text-base font-semibold tracking-tight text-slate-900"
+            >
+              Ready to start?
+            </h3>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">
+              You&apos;ll hear the audio for this test once — you can&apos;t rewind it while
+              answering. Press Play when you&apos;re ready to begin.
+            </p>
+            <button
+              onClick={() => {
+                setAudioStarted(true);
+                void audioRef.current?.play().catch(() => {});
+              }}
+              className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-primary text-sm font-bold text-white transition-colors hover:bg-brand-wine"
+            >
+              <Play className="h-4 w-4" /> Play audio
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Settings dialog */}
       <Dialog.Root open={settingsOpen} onOpenChange={setSettingsOpen}>
@@ -759,27 +878,6 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
                   ))}
                 </div>
               </div>
-
-              <div className="space-y-2">
-                <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                  Theme
-                </label>
-                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-                  {(["normal", "cream", "contrast"] as const).map((c) => (
-                    <button
-                      key={c}
-                      onClick={() => setContrastMode(c)}
-                      className={`flex-1 py-1 text-xs font-semibold rounded-md transition-all ${
-                        contrastMode === c
-                          ? "bg-white shadow-xs text-slate-900"
-                          : "text-slate-500 hover:text-slate-900"
-                      }`}
-                    >
-                      {c === "normal" ? "Default" : c === "cream" ? "Sepia" : "Dark"}
-                    </button>
-                  ))}
-                </div>
-              </div>
             </div>
 
             <Button onClick={() => setSettingsOpen(false)} className="mt-5 w-full">
@@ -839,99 +937,27 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
         </Dialog.Portal>
       </Dialog.Root>
 
-      {/* Results dialog */}
-      <Dialog.Root open={resultsOpen} onOpenChange={setResultsOpen}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
-          <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl outline-none max-h-[85vh] overflow-y-auto">
-            <button
-              type="button"
-              onClick={() => setResultsOpen(false)}
-              className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              aria-label="Close"
-            >
-              <X className="h-4 w-4" />
-            </button>
-
-            <Dialog.Title className="text-base font-semibold tracking-tight">
-              Listening results
-            </Dialog.Title>
-            <Dialog.Description className="mt-1 text-[11px] text-slate-500">
-              {restrictedSection
-                ? `Single-section practice (Section ${restrictedSection.number}) — band conversion requires the full test.`
-                : "Academic Listening scoring (raw correct → IELTS band)."}
-            </Dialog.Description>
-
-            {score !== null && (
-              <div className="mt-5 space-y-4">
-                <div className="flex items-center gap-4 p-4 rounded-xl border border-slate-300 bg-slate-50">
-                  <div className="flex flex-col items-center justify-center w-20 h-20 rounded-xl bg-white border border-slate-200">
-                    <span className="text-[10px] font-mono uppercase text-slate-500">Raw</span>
-                    <span className="text-2xl font-bold text-slate-900 font-mono">
-                      {score}/{restrictedSection ? inRangeCount : 40}
-                    </span>
-                  </div>
-                  {restrictedSection ? (
-                    <div className="flex flex-col items-center justify-center w-20 h-20 rounded-xl bg-slate-800 text-white">
-                      <span className="text-[10px] font-mono uppercase opacity-80">Acc.</span>
-                      <span className="text-2xl font-bold font-mono">
-                        {Math.round((score / inRangeCount) * 100)}%
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center w-20 h-20 rounded-xl bg-slate-800 text-white">
-                      <span className="text-[10px] font-mono uppercase opacity-80">Band</span>
-                      <span className="text-2xl font-bold font-mono">
-                        {rawToBand(score).toFixed(1)}
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex-1 space-y-1 text-[11px] text-slate-700">
-                    <p className="font-medium">
-                      <Activity className="inline w-3 h-3 mr-1 text-slate-700" />
-                      Time used: {formatTime(totalTime - timeLeft)}
-                    </p>
-                    <p>Marked for review: {Object.values(markedQuestions).filter(Boolean).length}</p>
-                    <p>Unanswered: {inRangeCount - answeredCount}</p>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <h4 className="text-[10px] uppercase font-bold tracking-widest text-slate-500">
-                    Per-question breakdown
-                  </h4>
-                  <div className="grid grid-cols-8 gap-1.5">
-                    {Array.from({ length: inRangeCount }, (_, i) => inRangeStart + i).map((qNum) => {
-                      const ok = isAnswerCorrect(answers[qNum], correctAnswers[qNum]);
-                      return (
-                        <button
-                          key={qNum}
-                          onClick={() => {
-                            setResultsOpen(false);
-                            setTimeout(() => scrollToQuestion(qNum), 100);
-                          }}
-                          className={`h-7 rounded-md text-[11px] font-mono font-semibold border transition-all ${
-                            ok
-                              ? "border-slate-300 bg-slate-50 text-slate-700"
-                              : "border-rose-300 bg-rose-50 text-rose-700"
-                          }`}
-                          title={`Q${qNum}: ${ok ? "Correct" : "Incorrect"}`}
-                        >
-                          {qNum}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <Button onClick={() => setResultsOpen(false)} className="w-full">
-                  Close & review transcripts
-                </Button>
-              </div>
-            )}
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <ExamResultsDialog
+        open={resultsOpen}
+        onOpenChange={setResultsOpen}
+        title="Listening results"
+        description={
+          restrictedSection
+            ? `Single-section practice (Section ${restrictedSection.number}) — band conversion requires the full test.`
+            : "Academic Listening scoring — raw correct answers converted to an IELTS band."
+        }
+        score={score}
+        total={restrictedSection ? inRangeCount : 40}
+        band={restrictedSection || score === null ? null : rawToBand(score)}
+        timeUsedSeconds={totalTime - timeLeft}
+        markedCount={Object.values(markedQuestions).filter(Boolean).length}
+        unansweredCount={inRangeCount - answeredCount}
+        questionStart={inRangeStart}
+        questionCount={inRangeCount}
+        isCorrect={(qNum) => isAnswerCorrect(answers[qNum], correctAnswers[qNum])}
+        onJumpToQuestion={scrollToQuestion}
+        reviewLabel="Close & review transcripts"
+      />
     </ExamChrome>
   );
 }

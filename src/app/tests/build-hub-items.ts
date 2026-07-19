@@ -38,7 +38,8 @@ function buildTestItems(
   isPremium: boolean,
 ): TestItem[] {
   const data = test.data;
-  const baseTitle = `${book.title} · Test ${displayNumber ?? test.test_number}`;
+  const testNumber = displayNumber ?? test.test_number;
+  const baseTitle = `${book.title} · Test ${testNumber}`;
   const items: TestItem[] = [];
   const cat = bookCategory(book.id);
 
@@ -57,26 +58,36 @@ function buildTestItems(
   const keyFor = (module: string, activityType: string) =>
     `${module}:${source}:${activityType}`;
 
+  const withMeta = (
+    item: Omit<TestItem, "testNumber" | "bookTitle">,
+  ): TestItem => ({
+    ...item,
+    testNumber,
+    bookTitle: book.title,
+  });
+
   const hasReading = (data.reading ?? []).length > 0;
   if (hasReading) {
     const readingTitles = (data.reading ?? []).map((p) => `"${p.title}"`).join(", ");
-    items.push({
-      id: idFor("reading", "full"),
-      title: baseTitle,
-      type: "Reading",
-      category: cat,
-      part: "Full Test",
-      difficulty: "Hard",
-      bandRange: "Band 5.0 – 9.0",
-      isPremium,
-      duration: 60,
-      aiTag: "Official Cambridge passages",
-      description: readingTitles
-        ? `Passages: ${readingTitles}`
-        : "3 academic passages, 40 questions.",
-      href: hrefFull("reading"),
-      sessionKey: keyFor("reading", "full"),
-    });
+    items.push(
+      withMeta({
+        id: idFor("reading", "full"),
+        title: baseTitle,
+        type: "Reading",
+        category: cat,
+        part: "Full Test",
+        difficulty: "Hard",
+        bandRange: "Band 5.0 – 9.0",
+        isPremium,
+        duration: 60,
+        aiTag: "Official Cambridge passages",
+        description: readingTitles
+          ? `Passages: ${readingTitles}`
+          : "3 academic passages, 40 questions.",
+        href: hrefFull("reading"),
+        sessionKey: keyFor("reading", "full"),
+      }),
+    );
     (data.reading ?? []).forEach((passage, idx) => {
       const n = idx + 1;
       const qr = passage.questionRange ?? (() => {
@@ -84,21 +95,23 @@ function buildTestItems(
         return ids.length ? [ids[0], ids[ids.length - 1]] : [1, 13];
       })();
       const [from, to] = qr;
-      items.push({
-        id: idFor("reading", `part-${n}`),
-        title: `${baseTitle} · Passage ${n}`,
-        type: "Reading",
-        category: cat,
-        part: `Part ${n}` as TestItem["part"],
-        difficulty: n === 3 ? "Hard" : n === 2 ? "Medium" : "Easy",
-        bandRange: "Band 5.0 – 9.0",
-        isPremium,
-        duration: 20,
-        aiTag: `Passage ${n} only`,
-        description: `${passage.title} · Q${from}–${to}.`,
-        href: hrefPart("reading", n),
-        sessionKey: keyFor("reading", `passage-${n}`),
-      });
+      items.push(
+        withMeta({
+          id: idFor("reading", `part-${n}`),
+          title: `${baseTitle} · Passage ${n}`,
+          type: "Reading",
+          category: cat,
+          part: `Part ${n}` as TestItem["part"],
+          difficulty: n === 3 ? "Hard" : n === 2 ? "Medium" : "Easy",
+          bandRange: "Band 5.0 – 9.0",
+          isPremium,
+          duration: 20,
+          aiTag: `Passage ${n} only`,
+          description: `${passage.title} · Q${from}–${to}.`,
+          href: hrefPart("reading", n),
+          sessionKey: keyFor("reading", `passage-${n}`),
+        }),
+      );
     });
   }
 
@@ -106,23 +119,25 @@ function buildTestItems(
   if (!hasListening) return items;
 
   const listeningContext = data.listening?.[0]?.context ?? "";
-  items.push({
-    id: idFor("listening", "full"),
-    title: baseTitle,
-    type: "Listening",
-    category: cat,
-    part: "Full Test",
-    difficulty: "Medium",
-    bandRange: "Band 5.0 – 9.0",
-    isPremium,
-    duration: 40,
-    aiTag: "Official Cambridge audio",
-    description: listeningContext
-      ? `Section 1: ${truncate(listeningContext, 110)}`
-      : "4 sections, 40 questions.",
-    href: hrefFull("listening"),
-    sessionKey: keyFor("listening", "full"),
-  });
+  items.push(
+    withMeta({
+      id: idFor("listening", "full"),
+      title: baseTitle,
+      type: "Listening",
+      category: cat,
+      part: "Full Test",
+      difficulty: "Medium",
+      bandRange: "Band 5.0 – 9.0",
+      isPremium,
+      duration: 40,
+      aiTag: "Official Cambridge audio",
+      description: listeningContext
+        ? `Section 1: ${truncate(listeningContext, 110)}`
+        : "4 sections, 40 questions.",
+      href: hrefFull("listening"),
+      sessionKey: keyFor("listening", "full"),
+    }),
+  );
   (data.listening ?? []).forEach((section, idx) => {
     const n = idx + 1;
     const lqr = section.questionRange ?? (() => {
@@ -130,92 +145,102 @@ function buildTestItems(
       return ids.length ? [ids[0], ids[ids.length - 1]] : [(n - 1) * 10 + 1, n * 10];
     })();
     const [from, to] = lqr;
-    items.push({
-      id: idFor("listening", `part-${n}`),
-      title: `${baseTitle} · Section ${n}`,
-      type: "Listening",
-      category: cat,
-      part: `Part ${n}` as TestItem["part"],
-      difficulty: n >= 3 ? "Hard" : "Medium",
-      bandRange: "Band 5.0 – 9.0",
-      isPremium,
-      duration: 10,
-      aiTag: `Section ${n} only`,
-      description: `${truncate(section.context || `Section ${n}`, 90)} · Q${from}–${to}.`,
-      href: hrefPart("listening", n),
-      sessionKey: keyFor("listening", `section-${n}`),
-    });
+    items.push(
+      withMeta({
+        id: idFor("listening", `part-${n}`),
+        title: `${baseTitle} · Section ${n}`,
+        type: "Listening",
+        category: cat,
+        part: `Part ${n}` as TestItem["part"],
+        difficulty: n >= 3 ? "Hard" : "Medium",
+        bandRange: "Band 5.0 – 9.0",
+        isPremium,
+        duration: 10,
+        aiTag: `Section ${n} only`,
+        description: `${truncate(section.context || `Section ${n}`, 90)} · Q${from}–${to}.`,
+        href: hrefPart("listening", n),
+        sessionKey: keyFor("listening", `section-${n}`),
+      }),
+    );
   });
 
-  items.push({
-    id: idFor("writing", "full"),
-    title: baseTitle,
-    type: "Writing",
-    category: cat,
-    part: "Full Test",
-    difficulty: "Hard",
-    bandRange: "Band 5.0 – 9.0",
-    isPremium,
-    duration: 60,
-    aiTag: "Two writing tasks",
-    description: "Task 1 (150 words) + Task 2 (250 words). 60 minutes.",
-    href: hrefFull("writing"),
-    sessionKey: keyFor("writing", "full"),
-  });
+  items.push(
+    withMeta({
+      id: idFor("writing", "full"),
+      title: baseTitle,
+      type: "Writing",
+      category: cat,
+      part: "Full Test",
+      difficulty: "Hard",
+      bandRange: "Band 5.0 – 9.0",
+      isPremium,
+      duration: 60,
+      aiTag: "Two writing tasks",
+      description: "Task 1 (150 words) + Task 2 (250 words). 60 minutes.",
+      href: hrefFull("writing"),
+      sessionKey: keyFor("writing", "full"),
+    }),
+  );
   (Array.isArray(data.writing) ? data.writing : Object.values(data.writing ?? {})).forEach(
     (rawTask, idx) => {
       const task = rawTask as { prompt?: string; instruction?: string };
       const n = idx + 1;
-      items.push({
-        id: idFor("writing", `part-${n}`),
-        title: `${baseTitle} · Task ${n}`,
-        type: "Writing",
-        category: cat,
-        part: `Part ${n}` as TestItem["part"],
-        difficulty: n === 2 ? "Hard" : "Medium",
-        bandRange: "Band 5.0 – 9.0",
-        isPremium,
-        duration: n === 1 ? 20 : 40,
-        aiTag: `Task ${n} only`,
-        description: truncate(task.prompt ?? task.instruction ?? `Task ${n}`, 110),
-        href: hrefPart("writing", n),
-        sessionKey: keyFor("writing", `academic-task-${n}`),
-      });
+      items.push(
+        withMeta({
+          id: idFor("writing", `part-${n}`),
+          title: `${baseTitle} · Task ${n}`,
+          type: "Writing",
+          category: cat,
+          part: `Part ${n}` as TestItem["part"],
+          difficulty: n === 2 ? "Hard" : "Medium",
+          bandRange: "Band 5.0 – 9.0",
+          isPremium,
+          duration: n === 1 ? 20 : 40,
+          aiTag: `Task ${n} only`,
+          description: truncate(task.prompt ?? task.instruction ?? `Task ${n}`, 110),
+          href: hrefPart("writing", n),
+          sessionKey: keyFor("writing", `academic-task-${n}`),
+        }),
+      );
     },
   );
 
-  items.push({
-    id: idFor("speaking", "full"),
-    title: baseTitle,
-    type: "Speaking",
-    category: cat,
-    part: "Full Test",
-    difficulty: "Medium",
-    bandRange: "Band 5.0 – 9.0",
-    isPremium,
-    duration: 15,
-    aiTag: "Three speaking parts",
-    description: "Parts 1, 2, 3 — interviewer-led discussion. ~15 minutes.",
-    href: hrefFull("speaking"),
-  });
+  items.push(
+    withMeta({
+      id: idFor("speaking", "full"),
+      title: baseTitle,
+      type: "Speaking",
+      category: cat,
+      part: "Full Test",
+      difficulty: "Medium",
+      bandRange: "Band 5.0 – 9.0",
+      isPremium,
+      duration: 15,
+      aiTag: "Three speaking parts",
+      description: "Parts 1, 2, 3 — interviewer-led discussion. ~15 minutes.",
+      href: hrefFull("speaking"),
+    }),
+  );
   (data.speaking ?? []).forEach((part, idx) => {
     const n = idx + 1;
     const summary =
       part.cueCard?.split("\n")[0] ?? part.questions?.[0] ?? part.topic;
-    items.push({
-      id: idFor("speaking", `part-${n}`),
-      title: `${baseTitle} · Part ${n}`,
-      type: "Speaking",
-      category: cat,
-      part: `Part ${n}` as TestItem["part"],
-      difficulty: n === 3 ? "Hard" : "Medium",
-      bandRange: "Band 5.0 – 9.0",
-      isPremium,
-      duration: n === 1 ? 5 : n === 2 ? 4 : 6,
-      aiTag: `Part ${n} — ${part.topic}`,
-      description: truncate(summary ?? `Part ${n}`, 110),
-      href: hrefPart("speaking", n),
-    });
+    items.push(
+      withMeta({
+        id: idFor("speaking", `part-${n}`),
+        title: `${baseTitle} · Part ${n}`,
+        type: "Speaking",
+        category: cat,
+        part: `Part ${n}` as TestItem["part"],
+        difficulty: n === 3 ? "Hard" : "Medium",
+        bandRange: "Band 5.0 – 9.0",
+        isPremium,
+        duration: n === 1 ? 5 : n === 2 ? 4 : 6,
+        aiTag: `Part ${n} — ${part.topic}`,
+        description: truncate(summary ?? `Part ${n}`, 110),
+        href: hrefPart("speaking", n),
+      }),
+    );
   });
 
   return items;

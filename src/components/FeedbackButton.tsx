@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { toast } from "@/lib/toast";
 import {
-  ChatCircleDots,
+  ChatTeardropDots,
   X,
   Bug,
   Lightbulb,
@@ -12,20 +12,58 @@ import {
   DotsThree,
   PaperPlaneTilt,
   TelegramLogo,
+  Sparkle,
 } from "@phosphor-icons/react";
 import { FLAGS } from "@/lib/flags";
 import {
   TELEGRAM_SUPPORT_HANDLE,
   TELEGRAM_SUPPORT_URL,
 } from "@/lib/telegram";
+import { useAuth } from "@/context/AuthContext";
+import { cn } from "@/lib/utils";
 
 type Category = "bug" | "idea" | "praise" | "other";
 
-const categories: { id: Category; label: string; icon: typeof Bug }[] = [
-  { id: "bug", label: "Bug", icon: Bug },
-  { id: "idea", label: "Idea", icon: Lightbulb },
-  { id: "praise", label: "Praise", icon: Heart },
-  { id: "other", label: "Other", icon: DotsThree },
+const categories: {
+  id: Category;
+  label: string;
+  hint: string;
+  icon: typeof Bug;
+  tint: string;
+  active: string;
+}[] = [
+  {
+    id: "bug",
+    label: "Bug",
+    hint: "Something broken",
+    icon: Bug,
+    tint: "text-rose-500",
+    active: "border-rose-400/50 bg-rose-50 text-rose-700 ring-rose-400/20",
+  },
+  {
+    id: "idea",
+    label: "Idea",
+    hint: "Make it better",
+    icon: Lightbulb,
+    tint: "text-amber-500",
+    active: "border-amber-400/50 bg-amber-50 text-amber-800 ring-amber-400/20",
+  },
+  {
+    id: "praise",
+    label: "Praise",
+    hint: "What you love",
+    icon: Heart,
+    tint: "text-pink-500",
+    active: "border-pink-400/50 bg-pink-50 text-pink-700 ring-pink-400/20",
+  },
+  {
+    id: "other",
+    label: "Other",
+    hint: "Anything else",
+    icon: DotsThree,
+    tint: "text-sky-500",
+    active: "border-sky-400/50 bg-sky-50 text-sky-800 ring-sky-400/20",
+  },
 ];
 
 // Routes where the floating button would obstruct the UI (e.g. fullscreen exams).
@@ -37,25 +75,56 @@ const HIDDEN_ROUTES = [
   "/drills/",
 ];
 
+const PLACEHOLDER: Record<Category, string> = {
+  bug: "What happened? Steps to reproduce, what you expected…",
+  idea: "What would make Get9 better for you?",
+  praise: "What should we keep doing?",
+  other: "Tell us what's on your mind…",
+};
+
 export default function FeedbackButton() {
   const pathname = usePathname() ?? "";
+  const { user, loading } = useAuth();
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<Category>("bug");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  /** Soft entrance once the signed-in session is ready. */
+  const [entered, setEntered] = useState(false);
+  const titleId = useId();
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Esc to close
+  const hiddenOnRoute = HIDDEN_ROUTES.some((p) => pathname.startsWith(p));
+  const visible = FLAGS.feedbackWidget && !loading && !!user && !hiddenOnRoute;
+
+  // Pop in after sign-in (or first paint once auth resolves).
+  useEffect(() => {
+    if (!visible) {
+      setEntered(false);
+      return;
+    }
+    const t = window.setTimeout(() => setEntered(true), 40);
+    return () => window.clearTimeout(t);
+  }, [visible]);
+
+  // Esc to close + focus textarea when opened
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const focusT = window.setTimeout(() => textareaRef.current?.focus(), 80);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.clearTimeout(focusT);
+      document.body.style.overflow = prev;
+    };
   }, [open]);
 
-  if (!FLAGS.feedbackWidget) return null;
-  if (HIDDEN_ROUTES.some((p) => pathname.startsWith(p))) return null;
+  if (!visible) return null;
 
   const handleSubmit = async () => {
     if (!message.trim() || submitting) return;
@@ -75,7 +144,7 @@ export default function FeedbackButton() {
         toast.error(data.error || "Couldn't send feedback");
         return;
       }
-      toast.success("Thanks — got it.");
+      toast.success("Thanks — we got your feedback.");
       setMessage("");
       setCategory("bug");
       setOpen(false);
@@ -86,50 +155,114 @@ export default function FeedbackButton() {
     }
   };
 
+  const activeMeta = categories.find((c) => c.id === category) ?? categories[0];
+  const ActiveIcon = activeMeta.icon;
+
   return (
     <>
-      {/* Floating launcher */}
+      {/* Floating launcher — only for signed-in users */}
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Send feedback"
-        className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-foreground px-4 py-3 text-[13px] font-bold text-white shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(0,0,0,0.22)] active:translate-y-0 max-md:bottom-[calc(env(safe-area-inset-bottom)+76px)] max-md:right-4"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className={cn(
+          "group fixed bottom-5 right-5 z-40 flex items-center gap-0 overflow-hidden rounded-full",
+          "bg-foreground text-white shadow-[0_10px_28px_rgba(26,26,46,0.22),0_0_0_1px_rgba(255,255,255,0.08)_inset]",
+          "transition-all duration-300 ease-out",
+          "hover:-translate-y-0.5 hover:shadow-[0_14px_36px_rgba(26,26,46,0.28)]",
+          "active:translate-y-0 active:scale-[0.98]",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+          "max-md:bottom-[calc(env(safe-area-inset-bottom)+76px)] max-md:right-4",
+          entered
+            ? "translate-y-0 scale-100 opacity-100"
+            : "translate-y-3 scale-90 opacity-0 pointer-events-none",
+        )}
       >
-        <ChatCircleDots size={16} weight="duotone" />
-        Feedback
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_20%_0%,rgba(46,204,113,0.35),transparent_55%)]"
+        />
+        <span className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+          <ChatTeardropDots size={22} weight="fill" className="drop-shadow-sm" />
+          <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-primary ring-2 ring-foreground" />
+        </span>
+        <span className="relative max-w-0 overflow-hidden whitespace-nowrap pr-0 text-[13px] font-bold tracking-tight opacity-0 transition-all duration-300 ease-out group-hover:max-w-[7rem] group-hover:pr-4 group-hover:opacity-100 group-focus-visible:max-w-[7rem] group-focus-visible:pr-4 group-focus-visible:opacity-100">
+          Feedback
+        </span>
       </button>
 
       {/* Dialog */}
       {open && (
-        <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center">
+        <div
+          className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center"
+          role="presentation"
+        >
           <div
-            className="absolute inset-0 bg-foreground/40 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-[#0f1220]/45 backdrop-blur-[3px] animate-[fadeIn_0.2s_ease-out]"
             onClick={() => setOpen(false)}
+            aria-hidden
           />
-          <div className="relative z-10 w-full max-w-[420px] m-4 max-sm:m-0 max-sm:rounded-b-none animate-[slideUp_0.25s_ease-out]">
-            <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-[0_24px_60px_rgba(0,0,0,0.18)] max-sm:rounded-b-none max-sm:rounded-t-3xl">
-              <div className="flex items-center justify-between border-b border-border px-5 py-4">
-                <div>
-                  <h3 className="text-[15px] font-bold text-foreground">Send feedback</h3>
-                  <p className="text-[11px] text-muted">
-                    What you write goes straight to the team.
-                  </p>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            className="relative z-10 w-full max-w-[440px] m-4 max-sm:m-0 max-sm:max-w-none animate-[slideUp_0.28s_cubic-bezier(0.16,1,0.3,1)]"
+          >
+            <div className="overflow-hidden rounded-2xl border border-white/60 bg-white shadow-[0_28px_80px_rgba(15,18,32,0.28)] max-sm:rounded-b-none max-sm:rounded-t-[1.35rem]">
+              {/* Header band */}
+              <div className="relative border-b border-border/70 bg-gradient-to-br from-brand-surface via-white to-white px-5 pb-4 pt-5">
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute -right-6 -top-8 h-28 w-28 rounded-full bg-primary/15 blur-2xl"
+                />
+                <div className="relative flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-foreground text-white shadow-sm">
+                      <ChatTeardropDots size={20} weight="fill" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <h3
+                          id={titleId}
+                          className="text-[16px] font-bold tracking-tight text-foreground"
+                        >
+                          Send feedback
+                        </h3>
+                        <Sparkle
+                          size={14}
+                          weight="fill"
+                          className="text-primary shrink-0"
+                        />
+                      </div>
+                      <p className="mt-0.5 text-[12px] leading-snug text-muted">
+                        Signed in as{" "}
+                        <span className="font-semibold text-foreground/80">
+                          {user.displayName?.split(" ")[0] ||
+                            user.email?.split("@")[0] ||
+                            "you"}
+                        </span>
+                        . Goes straight to the team.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(false)}
+                    aria-label="Close"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-black/[0.04] hover:text-foreground"
+                  >
+                    <X size={16} weight="bold" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  aria-label="Close"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-foreground"
-                >
-                  <X size={16} weight="bold" />
-                </button>
               </div>
 
               <div className="p-5">
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted">
-                  Type
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
+                  What kind?
                 </p>
-                <div className="mb-4 flex flex-wrap gap-2">
+                <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {categories.map((c) => {
                     const active = category === c.id;
                     const Icon = c.icon;
@@ -138,42 +271,66 @@ export default function FeedbackButton() {
                         key={c.id}
                         type="button"
                         onClick={() => setCategory(c.id)}
-                        className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-all ${
+                        className={cn(
+                          "flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-left transition-all",
                           active
-                            ? "border-primary/40 bg-primary/8 text-primary"
-                            : "border-border bg-surface text-muted hover:border-foreground/20 hover:text-foreground"
-                        }`}
+                            ? cn("ring-2 shadow-sm", c.active)
+                            : "border-border/80 bg-surface/50 text-muted hover:border-foreground/15 hover:bg-white hover:text-foreground",
+                        )}
                       >
-                        <Icon size={12} weight={active ? "fill" : "duotone"} />
-                        {c.label}
+                        <Icon
+                          size={16}
+                          weight={active ? "fill" : "duotone"}
+                          className={active ? undefined : c.tint}
+                        />
+                        <span className="text-[12px] font-bold leading-none">
+                          {c.label}
+                        </span>
+                        <span
+                          className={cn(
+                            "text-[10px] leading-tight",
+                            active ? "opacity-80" : "text-muted/70",
+                          )}
+                        >
+                          {c.hint}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
 
+                <label className="sr-only" htmlFor="feedback-message">
+                  Feedback message
+                </label>
                 <textarea
+                  id="feedback-message"
+                  ref={textareaRef}
                   value={message}
                   onChange={(e) => setMessage(e.target.value.slice(0, 2000))}
-                  placeholder={
-                    category === "bug"
-                      ? "Steps to reproduce, what you expected, what happened…"
-                      : category === "idea"
-                        ? "What would make this better?"
-                        : "Tell us what's on your mind…"
-                  }
+                  placeholder={PLACEHOLDER[category]}
                   rows={5}
-                  className="w-full resize-none rounded-xl border border-border bg-surface/60 px-3 py-2.5 text-sm text-foreground placeholder:text-muted/50 transition-all focus:border-primary/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/10"
+                  className="w-full resize-none rounded-xl border border-border bg-surface/40 px-3.5 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted/45 transition-all focus:border-primary/45 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/15"
                 />
-                <div className="mt-1.5 flex items-center justify-between text-[10px] text-muted/70">
-                  <span>{message.length} / 2000</span>
-                  <span>Esc to close</span>
+                <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted/70">
+                  <span className="inline-flex items-center gap-1">
+                    <ActiveIcon
+                      size={11}
+                      weight="bold"
+                      className={activeMeta.tint}
+                    />
+                    {activeMeta.label}
+                  </span>
+                  <span className="tabular-nums">
+                    {message.length}
+                    <span className="text-muted/40"> / 2000</span>
+                  </span>
                 </div>
 
                 <button
                   type="button"
                   onClick={handleSubmit}
                   disabled={!message.trim() || submitting}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-[14px] font-bold text-white shadow-[0_8px_20px_rgba(46,204,113,0.28)] transition-all hover:bg-primary-hover hover:shadow-[0_10px_24px_rgba(46,204,113,0.34)] disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none"
                 >
                   {submitting ? (
                     <>
@@ -183,19 +340,18 @@ export default function FeedbackButton() {
                   ) : (
                     <>
                       Send feedback
-                      <PaperPlaneTilt size={14} weight="fill" />
+                      <PaperPlaneTilt size={15} weight="fill" />
                     </>
                   )}
                 </button>
 
-                {/* Human support chat — not the login bot */}
-                <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
-                  <span className="text-[11px] text-muted">Prefer Telegram?</span>
+                <div className="mt-4 flex items-center gap-3 border-t border-border/70 pt-4">
+                  <span className="text-[12px] text-muted">Prefer chat?</span>
                   <a
                     href={TELEGRAM_SUPPORT_URL}
                     target="_blank"
                     rel="noreferrer"
-                    className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[#2AABEE]/10 px-3 py-1.5 text-[12px] font-bold text-[#1c9ce0] transition-colors hover:bg-[#2AABEE]/20"
+                    className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[#2AABEE]/10 px-3 py-1.5 text-[12px] font-bold text-[#1c9ce0] transition-colors hover:bg-[#2AABEE]/18"
                   >
                     <TelegramLogo size={14} weight="fill" />
                     {TELEGRAM_SUPPORT_HANDLE}

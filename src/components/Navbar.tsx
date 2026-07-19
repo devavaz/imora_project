@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, Suspense } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, Suspense } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
@@ -89,6 +89,26 @@ const products = [
 
 type ProductKey = typeof products[number]["key"];
 
+const PRODUCT_STORAGE_KEY = "get9.product";
+
+function subscribeProduct(notify: () => void): () => void {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === PRODUCT_STORAGE_KEY) notify();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
+}
+
+function readProduct(): ProductKey {
+  try {
+    const stored = window.localStorage.getItem(PRODUCT_STORAGE_KEY);
+    if (stored === "sat" || stored === "ielts") return stored;
+  } catch {
+    /* private mode */
+  }
+  return "sat";
+}
+
 function NavbarContent() {
   const pathname = usePathname() ?? "";
   const router = useRouter();
@@ -115,14 +135,8 @@ function NavbarContent() {
     : navSections;
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"signin" | "signup">("signin");
-  const [product, setProduct] = useState<ProductKey>(() => {
-    if (typeof window === "undefined") return "sat";
-    try {
-      const stored = window.localStorage.getItem("get9.product");
-      if (stored === "sat" || stored === "ielts") return stored;
-    } catch {}
-    return "sat";
-  });
+  // Server snapshot "sat" matches SSR; client reads localStorage after hydrate.
+  const product = useSyncExternalStore(subscribeProduct, readProduct, () => "sat" as const);
   const [productOpenMobile, setProductOpenMobile] = useState(false);
   const mobileSwitcherRef = useRef<HTMLDivElement | null>(null);
 
@@ -195,10 +209,15 @@ function NavbarContent() {
 
   const selectProduct = (key: ProductKey, available: boolean) => {
     if (!available) return;
-    setProduct(key);
     try {
-      localStorage.setItem("get9.product", key);
-    } catch {}
+      localStorage.setItem(PRODUCT_STORAGE_KEY, key);
+    } catch {
+      /* private mode */
+    }
+    // Same-tab updates don't fire the storage event — notify subscribers manually.
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: PRODUCT_STORAGE_KEY, newValue: key }),
+    );
     setProductOpenMobile(false);
     if (key === "ielts") {
       router.push("/ielts");

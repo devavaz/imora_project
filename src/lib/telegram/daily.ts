@@ -22,7 +22,8 @@ import { AGGREGATES_COLLECTION, SKILLS_DOC } from "@/lib/aggregates";
 import { computeSkillStats } from "@/lib/skill-stats";
 
 export const DEFAULT_TZ = "Asia/Tashkent";
-export const DEFAULT_HOUR = 7;
+/** Fixed daily send hour (local). Per-user send-time selection was removed. */
+export const DEFAULT_HOUR = 8;
 
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://get9.uz").replace(/\/$/, "");
 

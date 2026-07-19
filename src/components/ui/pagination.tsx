@@ -39,7 +39,7 @@ function PageNum({
   onPageChange?: (n: number) => void;
 }) {
   const cls = cn(
-    "inline-flex h-7 w-7 items-center justify-center rounded-lg text-xs font-semibold transition-colors",
+    "inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm font-bold tabular-nums transition-colors",
     active
       ? "bg-primary text-white"
       : "border border-border text-foreground hover:bg-secondary",

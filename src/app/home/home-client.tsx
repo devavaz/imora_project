@@ -283,6 +283,21 @@ function seedRelatedCaches(
   }
 }
 
+// Short motivational tails — one is picked at random on every visit so the
+// greeting feels fresh. Written to read naturally after "… to test day —".
+const MOTIVATION_QUOTES = [
+  "make today count.",
+  "small steps every day add up.",
+  "consistency beats intensity.",
+  "progress, not perfection.",
+  "one session closer to your goal.",
+  "show up — future you is watching.",
+  "the band you want is built one day at a time.",
+  "discipline today, freedom tomorrow.",
+  "every question you practise pays off.",
+  "keep going — you're closer than you think.",
+] as const;
+
 export default function HomeClient({
   initialData = null,
   initialUid = null,
@@ -325,7 +340,7 @@ export default function HomeClient({
     refetchOnWindowFocus: false,
   });
 
-  // Keep Skill shape / Daily Challenge / accuracy live after every practice
+  // Keep Skill balance / Daily Challenge / accuracy live after every practice
   // write (exams, drills, speaking cue card). Fired from recordPracticeSession.
   useEffect(() => {
     if (!user) return;
@@ -421,6 +436,14 @@ export default function HomeClient({
   // level, exam date, focus skills, study commitment). `onboardDismissed` hides
   // it instantly on finish/skip while the profile refetch lands.
   const [onboardDismissed, setOnboardDismissed] = useState(false);
+
+  // Rotate the motivational tail once per visit. Start from a stable index for
+  // SSR/first paint (no hydration mismatch), then randomise on the client.
+  const [quoteIdx, setQuoteIdx] = useState(0);
+  useEffect(() => {
+    setQuoteIdx(Math.floor(Math.random() * MOTIVATION_QUOTES.length));
+  }, []);
+  const motivation = MOTIVATION_QUOTES[quoteIdx];
   const needsOnboarding =
     !!user &&
     !sessionSyncing &&
@@ -665,8 +688,8 @@ export default function HomeClient({
                 </div>
                 <p className="mt-1 text-sm text-muted max-md:hidden">
                   {daysUntilTest != null
-                    ? <>{daysUntilTest} day{daysUntilTest !== 1 ? "s" : ""} to test day — make today count.</>
-                    : "Let's build your IELTS band, one session at a time."}
+                    ? <>{daysUntilTest} day{daysUntilTest !== 1 ? "s" : ""} to test day — {motivation}</>
+                    : `Let's build your IELTS band — ${motivation}`}
                 </p>
               </div>
 
@@ -1206,14 +1229,14 @@ export default function HomeClient({
               )}
             </Card>
 
-            {/* Skill shape — progress radar */}
+            {/* Skill balance — progress radar */}
             <Card>
               <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
                 <div className="flex items-center gap-2.5 max-md:gap-2">
                   <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 max-md:h-5 max-md:w-5">
                     <Polygon size={13} weight="duotone" className="text-primary" />
                   </div>
-                  <span className="text-sm font-bold text-foreground max-md:text-xs">Skill shape</span>
+                  <span className="text-sm font-bold text-foreground max-md:text-xs">Skill balance</span>
                 </div>
                 <span className="rounded-full bg-primary/10 px-3 py-0.5 text-[10px] font-bold text-primary">
                   {overallBand != null
@@ -1439,7 +1462,7 @@ function SetLink({ children }: { children: React.ReactNode }) {
   );
 }
 
-// ── Skill shape radar — four-axis band radar with a dashed target ring ──
+// ── Skill balance radar — four-axis band radar with a dashed target ring ──
 function SkillRadar({
   bands,
   meta,
@@ -1492,7 +1515,7 @@ function SkillRadar({
         viewBox="0 0 300 232"
         className="w-full"
         role="img"
-        aria-label="Skill shape radar: Listening, Reading, Writing, Speaking"
+        aria-label="Skill balance radar: Listening, Reading, Writing, Speaking"
       >
         <defs>
           <linearGradient id="radarFill" x1="0" y1="0" x2="0" y2="1">
@@ -1634,7 +1657,7 @@ function SkillRadar({
       {attempted === 0 && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <p className="max-w-[180px] rounded-xl bg-white/85 px-3 py-2 text-center text-[11px] font-semibold leading-snug text-muted backdrop-blur-sm">
-            Finish a full Listening or Reading test — skill shape updates live from every session.
+            Finish a full Listening or Reading test — skill balance updates live from every session.
           </p>
         </div>
       )}

@@ -92,7 +92,10 @@ function Counter({
   return (
     <span ref={ref} className="nums">
       {prefix}
-      {val.toFixed(decimals)}
+      {Number(val.toFixed(decimals)).toLocaleString("en-US", {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      })}
       {suffix}
     </span>
   );
@@ -602,21 +605,21 @@ export default function Get9Landing() {
 
   const library = [
     {
-      num: "100+",
+      num: "200+",
       t: "Full mock tests",
-      d: "Cambridge and partner volumes rebuilt question-by-question inside the CBT engine — every passage, recording and answer key, exactly as the exam sets them.",
+      d: "33 Cambridge and partner volumes rebuilt question-by-question inside the CBT engine — every passage, recording and answer key, exactly as the exam sets them.",
       meta: "Authentic exam material",
     },
     {
-      num: "16",
-      t: "Question types",
-      d: "From True/False/Not Given to map labelling — every format the exam uses, sliced from real tests into adaptive drills that attack your weakest types first.",
-      meta: "Drilled daily · hardest first",
+      num: "2,700+",
+      t: "Adaptive drills",
+      d: "Every format the exam uses — from True/False/Not Given to map labelling — sliced from real tests into drills that attack your weakest question types first.",
+      meta: "16 question types · hardest first",
     },
     {
-      num: "60+",
-      t: "Listening episodes",
-      d: "BBC 6 Minute English and VOA episodes converted into IELTS-style listening drills with synced transcripts, so practice never runs dry between mocks.",
+      num: "280+",
+      t: "Karaoke episodes",
+      d: "BBC 6 Minute English and VOA episodes with word-synced transcripts — tap any word to jump straight to it, at real speed with real speakers and named voices.",
       meta: "Fresh episodes weekly",
     },
   ];
@@ -794,8 +797,8 @@ export default function Get9Landing() {
             </h1>
 
             <p className="rise rise-2 mt-6 max-w-2xl rounded-2xl bg-[rgba(3,80,150,0.18)] px-6 py-2.5 text-[16.5px] leading-relaxed text-white backdrop-blur-sm md:rounded-full [text-shadow:0_1px_12px_rgba(3,60,120,0.5)]">
-              100+ real Cambridge mocks, adaptive drills and AI marking for all
-              four skills.
+              200+ real Cambridge mocks, 2,700+ adaptive drills and AI that marks
+              all four skills against the official band descriptors.
             </p>
 
           </div>
@@ -832,9 +835,9 @@ export default function Get9Landing() {
         <section className="border-b border-line bg-white/50">
           <div className="container-wide grid grid-cols-2 md:grid-cols-4">
             {[
-              { e: 100, suffix: "+", l: "full mock tests, rebuilt to the pixel" },
-              { e: 16, l: "question types, every one drilled" },
-              { e: 1.4, decimals: 1, prefix: "+", l: "avg. band-score gain" },
+              { e: 200, suffix: "+", l: "full mock tests, rebuilt to the pixel" },
+              { e: 2700, suffix: "+", l: "adaptive drills across 16 question types" },
+              { e: 280, suffix: "+", l: "karaoke listening episodes" },
               { e: 94, suffix: "%", l: "hit their target band" },
             ].map((s, i) => (
               <div
@@ -842,7 +845,7 @@ export default function Get9Landing() {
                 className={`py-7 max-md:px-2 md:px-8 ${i > 0 ? "md:border-l md:border-line" : ""} ${i % 2 === 1 ? "max-md:border-l max-md:border-line max-md:pl-6" : ""} md:first:pl-0`}
               >
                 <div className="display text-[clamp(1.5rem,2.6vw,2.1rem)] t-ink">
-                  <Counter end={s.e} decimals={s.decimals} prefix={s.prefix} suffix={s.suffix} />
+                  <Counter end={s.e} suffix={s.suffix} />
                 </div>
                 <div className="mt-1 text-[12px] t-faint">{s.l}</div>
               </div>

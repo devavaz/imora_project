@@ -10,14 +10,15 @@ import React, {
 } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import Image from "next/image";
 import { Dialog } from "@base-ui/react/dialog";
 import { toast } from "@/lib/toast";
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowLeftRight,
+  ImagePlus,
   Loader2,
+  Maximize2,
   X,
 } from "lucide-react";
 
@@ -105,8 +106,15 @@ function formatTime(seconds: number): string {
   return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
 }
 
+/**
+ * Task 1 figure.
+ *
+ * Use the prompt column width so charts are readable; cap height so a short
+ * prompt + figure usually fits without a long scroll. Expand for full detail.
+ */
 function TaskImage({ src }: { src: string }) {
   const [errored, setErrored] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
 
   if (errored) {
     return (
@@ -117,17 +125,60 @@ function TaskImage({ src }: { src: string }) {
   }
 
   return (
-    <Image
-      src={src}
-      alt="Task 1 visual"
-      width={1600}
-      height={1100}
-      sizes="(max-width: 768px) 100vw, 48vw"
-      priority
-      onError={() => setErrored(true)}
-      className="block h-auto max-h-[min(52vh,480px)] w-full object-contain bg-white"
-      unoptimized
-    />
+    <>
+      <button
+        type="button"
+        onClick={() => setZoomed(true)}
+        className="group relative block w-full cursor-zoom-in overflow-hidden rounded-lg border border-border/60 bg-white p-2 text-left shadow-3xs transition-shadow hover:border-border hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        aria-label="Expand Task 1 figure"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- natural aspect ratio; avoid fixed-height letterbox */}
+        <img
+          src={src}
+          alt="Task 1 visual"
+          onError={() => setErrored(true)}
+          className="mx-auto block h-auto w-full max-h-[min(65vh,680px)] object-contain object-center bg-white"
+          draggable={false}
+        />
+        <span className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-md bg-foreground/80 px-2 py-1 text-[10px] font-semibold text-white opacity-0 shadow-sm backdrop-blur-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          <Maximize2 className="h-3 w-3" strokeWidth={2.25} />
+          Expand
+        </span>
+      </button>
+
+      <Dialog.Root open={zoomed} onOpenChange={setZoomed}>
+        <Dialog.Portal>
+          <Dialog.Backdrop className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-[2px]" />
+          <Dialog.Popup className="fixed inset-3 z-[81] flex outline-none sm:inset-6 md:inset-10">
+            <div className="relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-white/10 bg-white shadow-2xl">
+              <div className="flex shrink-0 items-center justify-between border-b border-border/70 px-4 py-2.5">
+                <Dialog.Title className="text-sm font-semibold text-foreground">
+                  Task 1 figure
+                </Dialog.Title>
+                <Dialog.Close
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-foreground"
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" strokeWidth={2} />
+                </Dialog.Close>
+              </div>
+              <div className="min-h-0 flex-1 overflow-auto bg-[#fafafa] p-3 sm:p-5">
+                {/* Fit in the dialog first; scroll only if still larger than viewport */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={src}
+                  alt="Task 1 visual (expanded)"
+                  className="mx-auto block h-auto w-auto max-h-full max-w-full object-contain"
+                />
+              </div>
+              <p className="shrink-0 border-t border-border/60 px-4 py-2 text-center text-[11px] text-muted">
+                Click image area to pan/scroll if needed · Esc to close
+              </p>
+            </div>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
   );
 }
 
@@ -159,9 +210,15 @@ function WritingTaskImage({
   if (!isOwner(user?.email)) return null;
 
   return (
-    <AdminImageSlot slotId={slot}>
-      <div className="flex min-h-[160px] items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 text-center text-[11px] text-slate-400">
-        No Task 1 chart yet — hover and use Replace to upload one.
+    <AdminImageSlot slotId={slot} alwaysShowControls>
+      <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
+        <ImagePlus className="h-6 w-6 text-slate-400" strokeWidth={1.75} />
+        <p className="text-[12px] font-medium text-slate-600">
+          No Task 1 chart yet
+        </p>
+        <p className="max-w-[240px] text-[11px] leading-relaxed text-slate-400">
+          Click Upload, or drag &amp; drop a PNG/JPG here
+        </p>
       </div>
     </AdminImageSlot>
   );
@@ -819,7 +876,7 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
           <div className="flex items-center gap-3 text-[11px]">
             <button
               onClick={() => setReportOpen(true)}
-              className="h-7 px-3 text-[11px] font-semibold rounded-lg bg-slate-800 text-white hover:bg-slate-900 transition-colors"
+              className="h-7 px-3 text-[11px] font-semibold rounded-lg bg-brand-primary text-white hover:bg-brand-wine transition-colors"
             >
               View AI report
             </button>

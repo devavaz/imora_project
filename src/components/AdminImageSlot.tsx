@@ -1,29 +1,112 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Pencil, Trash2, X } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
+import { ImagePlus, Pencil, Trash2, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { isOwner } from "@/lib/admin";
 import { isValidAssetSlotId } from "@/data/cambridge/asset-slots";
+import { prepareImageForUpload } from "@/lib/prepare-image-upload";
+import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 
 interface AdminImageSlotProps {
   slotId: string;
   children: React.ReactNode;
+  /**
+   * Always show Replace/Delete (not only on hover). Use for empty drop-zones
+   * so owners don't have to hunt a hidden toolbar.
+   */
+  alwaysShowControls?: boolean;
+  /** Extra class on the outer wrapper. */
+  className?: string;
 }
 
-export function AdminImageSlot({ slotId, children }: AdminImageSlotProps) {
+export function AdminImageSlot({
+  slotId,
+  children,
+  alwaysShowControls = false,
+  className,
+}: AdminImageSlotProps) {
   const { user } = useAuth();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState(false);
 
-  if (!isOwner(user?.email)) return <>{children}</>;
+  const isAdmin = isOwner(user?.email);
+  const slotOk = isValidAssetSlotId(slotId);
+
+  const handleUpload = useCallback(
+    async (file: File) => {
+      setUploading(true);
+      setError(null);
+      try {
+        const prepared = await prepareImageForUpload(file);
+        const form = new FormData();
+        form.append("slot", slotId);
+        form.append("file", prepared);
+        const res = await fetch("/api/admin/cambridge-assets", {
+          method: "POST",
+          body: form,
+          credentials: "same-origin",
+        });
+        if (!res.ok) {
+          const j = await res.json().catch(() => ({}));
+          const msg =
+            (j as { error?: string }).error ??
+            (res.status === 403
+              ? "Forbidden — sign in as admin and grant the admin claim"
+              : res.status === 413
+                ? "Image too large for the server"
+                : `Upload failed (${res.status})`);
+          throw new Error(msg);
+        }
+        toast.success("Image uploaded — refreshing…");
+        // Hard reload so Firestore override + content cache pick up the new URL.
+        window.location.reload();
+      } catch (e) {
+        const msg = (e as Error).message || "Upload failed";
+        setError(msg);
+        toast.error(msg);
+        setUploading(false);
+      }
+    },
+    [slotId],
+  );
+
+  const handleDelete = useCallback(async () => {
+    if (!confirm("Remove this image override and revert to the default?")) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `/api/admin/cambridge-assets?slot=${encodeURIComponent(slotId)}`,
+        {
+          method: "DELETE",
+          credentials: "same-origin",
+        },
+      );
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? "Delete failed");
+      }
+      toast.success("Override removed — refreshing…");
+      window.location.reload();
+    } catch (e) {
+      const msg = (e as Error).message || "Delete failed";
+      setError(msg);
+      toast.error(msg);
+      setDeleting(false);
+    }
+  }, [slotId]);
+
+  if (!isAdmin) return <>{children}</>;
 
   // Empty/malformed slots used to show Replace and fail with "Invalid slot id".
-  if (!isValidAssetSlotId(slotId)) {
+  if (!slotOk) {
     return (
-      <div className="relative group/adminslot">
+      <div className={cn("relative group/adminslot", className)}>
         {children}
         <div className="absolute top-2 right-2 z-20 opacity-0 group-hover/adminslot:opacity-100 transition-opacity pointer-events-none">
           <span className="px-2 py-1 rounded-md bg-amber-900/85 text-white text-[10px] font-medium backdrop-blur-sm">
@@ -34,77 +117,100 @@ export function AdminImageSlot({ slotId, children }: AdminImageSlotProps) {
     );
   }
 
-  const handleUpload = async (file: File) => {
-    setUploading(true);
-    setError(null);
-    try {
-      const form = new FormData();
-      form.append("slot", slotId);
-      form.append("file", file);
-      const res = await fetch("/api/admin/cambridge-assets", { method: "POST", body: form });
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        throw new Error((j as { error?: string }).error ?? "Upload failed");
-      }
-      window.location.reload();
-    } catch (e) {
-      setError((e as Error).message);
-      setUploading(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!confirm("Remove this image override and revert to the default?")) return;
-    setDeleting(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/admin/cambridge-assets?slot=${encodeURIComponent(slotId)}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        throw new Error((j as { error?: string }).error ?? "Delete failed");
-      }
-      window.location.reload();
-    } catch (e) {
-      setError((e as Error).message);
-      setDeleting(false);
-    }
-  };
-
   const busy = uploading || deleting;
+  const openPicker = () => {
+    if (busy) return;
+    fileRef.current?.click();
+  };
+
+  const onDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOver(false);
+    if (busy) return;
+    const f = e.dataTransfer.files?.[0];
+    if (f) void handleUpload(f);
+  };
 
   return (
-    <div className="relative group/adminslot">
+    <div
+      className={cn(
+        "relative group/adminslot",
+        alwaysShowControls && !busy && "cursor-pointer",
+        dragOver && "ring-2 ring-primary/50 ring-offset-2 rounded-lg",
+        className,
+      )}
+      onClick={(e) => {
+        // Empty drop-zones: click anywhere (except toolbar) to pick a file.
+        if (!alwaysShowControls || busy) return;
+        const t = e.target as HTMLElement;
+        if (t.closest("button, a, input, label")) return;
+        openPicker();
+      }}
+      onDragEnter={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!busy) setDragOver(true);
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!busy) setDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (
+          e.currentTarget === e.target ||
+          !e.currentTarget.contains(e.relatedTarget as Node)
+        ) {
+          setDragOver(false);
+        }
+      }}
+      onDrop={onDrop}
+    >
       {children}
 
-      {/* Hover toolbar — top-right corner */}
-      <div className="absolute top-2 right-2 z-20 flex items-center gap-1 opacity-0 group-hover/adminslot:opacity-100 focus-within:opacity-100 transition-opacity pointer-events-none group-hover/adminslot:pointer-events-auto focus-within:pointer-events-auto">
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          className="sr-only"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) void handleUpload(f);
-            e.target.value = "";
-          }}
-        />
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/png,image/jpeg,image/jpg,image/webp,image/gif,image/svg+xml,.png,.jpg,.jpeg,.webp,.gif,.svg"
+        className="sr-only"
+        disabled={busy}
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void handleUpload(f);
+          e.target.value = "";
+        }}
+      />
 
+      {/*
+        Toolbar stays interactive (no pointer-events-none dance). On hover mode
+        it fades in; alwaysShowControls keeps it solid for empty drop zones.
+      */}
+      <div
+        className={cn(
+          "absolute top-2 right-2 z-20 flex items-center gap-1 transition-opacity",
+          alwaysShowControls
+            ? "opacity-100"
+            : "opacity-0 group-hover/adminslot:opacity-100 focus-within:opacity-100",
+        )}
+      >
         <button
           type="button"
-          onClick={() => fileRef.current?.click()}
+          onClick={openPicker}
           disabled={busy}
-          title="Upload / replace image"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-900/85 text-white text-[11px] font-semibold backdrop-blur-sm hover:bg-slate-900 transition-colors disabled:opacity-50 cursor-pointer"
+          title="Upload or replace image (or drag & drop)"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-900/90 text-white text-[11px] font-semibold backdrop-blur-sm hover:bg-slate-900 transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
         >
           {uploading ? (
             <span className="h-3 w-3 rounded-full border border-white/30 border-t-white animate-spin shrink-0" />
+          ) : alwaysShowControls ? (
+            <ImagePlus className="h-3 w-3 shrink-0" />
           ) : (
             <Pencil className="h-3 w-3 shrink-0" />
           )}
-          {uploading ? "Uploading…" : "Replace"}
+          {uploading ? "Uploading…" : alwaysShowControls ? "Upload" : "Replace"}
         </button>
 
         <button
@@ -112,7 +218,7 @@ export function AdminImageSlot({ slotId, children }: AdminImageSlotProps) {
           onClick={() => void handleDelete()}
           disabled={busy}
           title="Delete image override"
-          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-rose-600/90 text-white text-[11px] font-semibold backdrop-blur-sm hover:bg-rose-700 transition-colors disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-rose-600/90 text-white text-[11px] font-semibold backdrop-blur-sm hover:bg-rose-700 transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
         >
           {deleting ? (
             <span className="h-3 w-3 rounded-full border border-white/30 border-t-white animate-spin shrink-0" />
@@ -122,22 +228,45 @@ export function AdminImageSlot({ slotId, children }: AdminImageSlotProps) {
         </button>
       </div>
 
-      {/* Error toast */}
+      {dragOver && !busy && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-primary/10 border-2 border-dashed border-primary/50">
+          <span className="rounded-md bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-foreground shadow-sm">
+            Drop image to upload
+          </span>
+        </div>
+      )}
+
+      {uploading && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-white/70 backdrop-blur-[1px]">
+          <span className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm">
+            <span className="h-3 w-3 rounded-full border border-white/30 border-t-white animate-spin" />
+            Uploading…
+          </span>
+        </div>
+      )}
+
       {error && (
-        <div className="absolute bottom-2 left-2 right-2 z-20 flex items-center gap-2 px-3 py-2 rounded-md bg-rose-900/90 text-white text-[11px] backdrop-blur-sm">
-          <span className="flex-1 min-w-0 truncate">{error}</span>
+        <div className="absolute bottom-2 left-2 right-2 z-20 flex items-start gap-2 px-3 py-2 rounded-md bg-rose-900/95 text-white text-[11px] leading-snug backdrop-blur-sm shadow-md">
+          <span className="flex-1 min-w-0 break-words">{error}</span>
           <button
             type="button"
             onClick={() => setError(null)}
-            className="shrink-0 opacity-70 hover:opacity-100"
+            className="shrink-0 opacity-70 hover:opacity-100 mt-0.5"
+            aria-label="Dismiss error"
           >
             <X className="h-3 w-3" />
           </button>
         </div>
       )}
 
-      {/* Slot ID label — very faint, for reference */}
-      <div className="absolute bottom-2 left-2 z-20 opacity-0 group-hover/adminslot:opacity-100 transition-opacity pointer-events-none">
+      <div
+        className={cn(
+          "absolute bottom-2 left-2 z-20 transition-opacity pointer-events-none",
+          alwaysShowControls
+            ? "opacity-70"
+            : "opacity-0 group-hover/adminslot:opacity-100",
+        )}
+      >
         <span className="px-1.5 py-0.5 rounded bg-black/60 text-white text-[9px] font-mono backdrop-blur-sm">
           {slotId}
         </span>
