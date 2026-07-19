@@ -78,10 +78,16 @@ const nextConfig: NextConfig = {
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https://*.r2.dev https://upload.wikimedia.org https://firebasestorage.googleapis.com https://storage.googleapis.com https://lh3.googleusercontent.com https://t.me https://*.google-analytics.com",
       "media-src 'self' blob: https://*.r2.dev https://*.r2.cloudflarestorage.com",
-      `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://*.r2.dev https://*.r2.cloudflarestorage.com https://*.google-analytics.com https://www.googletagmanager.com${isDev ? " ws:" : ""}`,
+      // Auth helpers: identitytoolkit + securetoken always; firebaseapp.com /
+      // auth.get9.uz when authDomain is the default project domain (local dev)
+      // or the custom auth host. Google OAuth popup also hits accounts.google.com.
+      `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://*.firebaseapp.com https://auth.get9.uz https://*.r2.dev https://*.r2.cloudflarestorage.com https://*.google-analytics.com https://www.googletagmanager.com${isDev ? " ws:" : ""}`,
       "font-src 'self' data:",
       "worker-src 'self' blob:",
-      "frame-src 'self'",
+      // Firebase Google sign-in embeds an auth helper iframe. Prefer same-origin
+      // via /__/auth rewrite (authDomain = page host); also allow the default
+      // project domain + custom auth host used in local / fallback configs.
+      "frame-src 'self' https://accounts.google.com https://*.firebaseapp.com https://auth.get9.uz",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",

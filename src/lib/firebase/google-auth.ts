@@ -36,13 +36,21 @@ export async function signInWithGoogle(): Promise<UserCredential | null> {
     if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
       return null;
     }
-    // Popup blocked or not supported → redirect flow (full Google page like other sites).
+    // Popup blocked / not supported / helper iframe failed under CSP → redirect.
+    // auth/internal-error is often a cross-origin authDomain + frame-src issue;
+    // full-page redirect is more reliable when the popup path is broken.
     if (
       code === "auth/popup-blocked" ||
-      code === "auth/operation-not-supported-in-this-environment"
+      code === "auth/operation-not-supported-in-this-environment" ||
+      code === "auth/internal-error"
     ) {
-      await signInWithRedirect(auth, provider);
-      return null; // page navigates away
+      try {
+        await signInWithRedirect(auth, provider);
+        return null; // page navigates away
+      } catch (redirectErr) {
+        // Prefer the original popup error if redirect also fails.
+        throw redirectErr ?? err;
+      }
     }
     throw err;
   }
