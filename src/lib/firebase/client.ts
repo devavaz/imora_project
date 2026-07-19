@@ -4,15 +4,16 @@ import { getAuth } from "firebase/auth";
 /**
  * Pick the authDomain Firebase Auth uses for Google popup/redirect helpers.
  *
- * Why this is not just the env var:
- * - next.config.ts proxies `/__/auth/*` → firebaseapp.com and sets
- *   `frame-src 'self'`. That only works when authDomain is the **same host**
- *   as the page (so the helper iframe is same-origin).
- * - `auth.get9.uz` is a valid Firebase Hosting auth domain, but embedding it
- *   from www.get9.uz is cross-origin and blocked by CSP → `auth/internal-error`
- *   on Google sign-in.
- * - Local `next dev` often does not proxy external rewrites cleanly, so we use
- *   the default `*.firebaseapp.com` auth domain there instead.
+ * Production uses the Firebase Hosting custom domain `auth.get9.uz`. That
+ * domain’s `/__/auth/handler` is registered on the Google OAuth client
+ * (…rpd52ihvevc01u7lgh7tmke9cuabqhnt). Using www.get9.uz as authDomain would
+ * send redirect_uri=https://www.get9.uz/__/auth/handler, which is not
+ * registered → Error 400 redirect_uri_mismatch.
+ *
+ * Local `next dev` uses the default `*.firebaseapp.com` domain (also
+ * registered) because external rewrites for /__/auth are unreliable in dev.
+ *
+ * CSP must allow framing the auth domain — see next.config.ts `frame-src`.
  */
 function resolveAuthDomain(): string {
   const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "ielts-fc87f";
@@ -21,28 +22,13 @@ function resolveAuthDomain(): string {
 
   if (typeof window !== "undefined") {
     const host = window.location.hostname;
-
     if (host === "localhost" || host === "127.0.0.1") {
       return projectAuthDomain;
     }
-
-    // Deployed app hosts that serve the /__/auth rewrite (see next.config.ts).
-    if (
-      host === "www.get9.uz" ||
-      host === "get9.uz" ||
-      host === "partner.get9.uz"
-    ) {
-      return host;
-    }
   }
 
-  // Prefer same-origin production host over a separate auth.* subdomain when
-  // env still points at auth.get9.uz (cross-origin iframes break under CSP).
-  if (envDomain === "auth.get9.uz" || envDomain === "www.auth.get9.uz") {
-    return "www.get9.uz";
-  }
-
-  return envDomain || projectAuthDomain;
+  // Custom Firebase auth host — OAuth redirect URIs already configured there.
+  return envDomain || "auth.get9.uz";
 }
 
 const firebaseConfig = {
