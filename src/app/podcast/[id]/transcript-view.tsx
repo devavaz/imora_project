@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 
-import type { ListenVocab } from "@/data/bbc/queries";
+import type { ListenVocab } from "@/data/bbc/meta";
 import { parseTurns, speakerColor, speakerOrder } from "@/data/bbc/transcript";
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

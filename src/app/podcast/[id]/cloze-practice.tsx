@@ -5,6 +5,7 @@ import { Check, X, Lightbulb, ArrowsClockwise } from "@phosphor-icons/react";
 
 import type { PracticeQuestion } from "@/data/bbc/transcript";
 import { normalizeAnswer } from "@/data/bbc/transcript";
+import { recordPracticeSession } from "@/lib/activity/record";
 import { markDone } from "@/lib/completed-episodes";
 
 const LABELS = ["A", "B", "C"];
@@ -159,17 +160,15 @@ export function ClozePractice({ items, episodeId }: { items: PracticeQuestion[];
     const correctCount = items.filter((q, i) => isCorrect(q, answers[i] ?? "")).length;
     setSubmitted(true);
     markDone(episodeId);
-    fetch("/api/sessions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        module: "podcast",
-        topic: episodeId,
-        total_questions: items.length,
-        correct_count: correctCount,
-        skill: "listening",
-      }),
-    }).catch(() => {});
+    void recordPracticeSession({
+      module: "podcast",
+      label: episodeId,
+      skill: "listening",
+      source: episodeId,
+      activityType: "quiz",
+      total: items.length,
+      correct: correctCount,
+    });
   }
 
   function reset() {

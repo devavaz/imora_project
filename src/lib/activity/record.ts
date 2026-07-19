@@ -3,7 +3,8 @@ export type PracticeModule =
   | "listening"
   | "writing"
   | "speaking"
-  | "drill";
+  | "drill"
+  | "podcast";
 
 export interface RecordSessionInput {
   module: PracticeModule;

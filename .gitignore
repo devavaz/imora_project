@@ -55,3 +55,7 @@ next-env.d.ts
 # Claude Code local-only settings
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
+
+# Personal local-only study pages — never deploy (2.7MB+ prerendered HTML each)
+/src/app/bbc/
+/src/app/tts/

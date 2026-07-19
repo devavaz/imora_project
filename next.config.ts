@@ -52,23 +52,74 @@ const nextConfig: NextConfig = {
   // Browser source maps in prod ship megabytes of map files. We don't need them.
   productionBrowserSourceMaps: false,
 
-  // Baseline security headers on every response. CSP is intentionally not set
-  // here — adding one needs an inventory of inline scripts/styles first, or it
-  // silently breaks the app. SAMEORIGIN (not DENY) because the Firebase auth
-  // helper proxied at /__/auth/* is embedded as a same-origin iframe during
-  // Google sign-in.
+  // Baseline security headers on every response. SAMEORIGIN (not DENY) because
+  // the Firebase auth helper proxied at /__/auth/* is embedded as a same-origin
+  // iframe during Google sign-in (authDomain is the custom domain).
+  //
+  // CSP origin inventory (update when adding an external service):
+  //  - Firebase Auth/Firestore client SDK → connect-src googleapis hosts
+  //  - Google Analytics (components/GoogleAnalytics.tsx) → googletagmanager
+  //    script + google-analytics beacons (connect + img fallback)
+  //  - Public R2 (*.r2.dev) → BBC audio, Cambridge images, karaoke timings
+  //  - Presigned R2 (*.r2.cloudflarestorage.com) → /api/cambridge-audio 302 target
+  //  - upload.wikimedia.org / firebasestorage / storage.googleapis → drill images
+  //  - lh3.googleusercontent.com → Google avatars; t.me → Telegram avatars
+  //    (photoURL minted in /api/auth/telegram/code)
+  //  - /__/auth/* (proxied Firebase auth helper) gets a looser scoped policy —
+  //    the helper page loads Google's own JS from apis.google.com / gstatic.
+  // script-src keeps 'unsafe-inline' for Next's bootstrap inline scripts; a
+  // nonce-based strict CSP needs per-request nonces in proxy.ts (future work).
   async headers() {
+    const isDev = process.env.NODE_ENV === "development";
+    const csp = [
+      "default-src 'self'",
+      // Dev: react-refresh needs eval; never shipped in production.
+      `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com${isDev ? " 'unsafe-eval'" : ""}`,
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https://*.r2.dev https://upload.wikimedia.org https://firebasestorage.googleapis.com https://storage.googleapis.com https://lh3.googleusercontent.com https://t.me https://*.google-analytics.com",
+      "media-src 'self' blob: https://*.r2.dev https://*.r2.cloudflarestorage.com",
+      `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://*.r2.dev https://*.r2.cloudflarestorage.com https://*.google-analytics.com https://www.googletagmanager.com${isDev ? " ws:" : ""}`,
+      "font-src 'self' data:",
+      "worker-src 'self' blob:",
+      "frame-src 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'self'",
+    ].join("; ");
+    // Firebase's proxied auth helper pages run Google-authored JS. Measured on
+    // `next start`: responses proxied through the external rewrite get NO
+    // configured headers, so the site CSP cannot break sign-in today. This
+    // scoped policy is defense-in-depth in case Next ever starts attaching
+    // headers to proxied responses — it must stay looser than the site CSP.
+    // (Later entries override same-named headers from earlier matches.)
+    const authHelperCsp = [
+      "default-src 'self'",
+      `script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com${isDev ? " 'unsafe-eval'" : ""}`,
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: https://www.gstatic.com https://lh3.googleusercontent.com",
+      "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com",
+      "frame-src 'self' https://accounts.google.com",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "frame-ancestors 'self'",
+    ].join("; ");
+    const baseHeaders = [
+      // Only meaningful over HTTPS in production; harmless in dev.
+      { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "Permissions-Policy", value: "camera=(), geolocation=(), payment=()" },
+    ];
     return [
       {
         source: "/:path*",
-        headers: [
-          // Only meaningful over HTTPS in production; harmless in dev.
-          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), geolocation=(), payment=()" },
-        ],
+        headers: [...baseHeaders, { key: "Content-Security-Policy", value: csp }],
+      },
+      {
+        source: "/__/auth/:path*",
+        headers: [{ key: "Content-Security-Policy", value: authHelperCsp }],
       },
     ];
   },

@@ -7,6 +7,7 @@ import Navbar from "@/components/Navbar";
 import { PageShell, PAGE_DESCRIPTION_CLASS, PAGE_TITLE_CLASS } from "@/components/PageShell";
 import { getListenEpisode } from "@/data/bbc/queries";
 import { getEpisodeTimings } from "@/data/bbc/timings-server";
+import { jsonLdString } from "@/lib/json-ld";
 import { readListReturnPath } from "@/lib/list-return";
 
 import { ListeningShell } from "./listening-shell";
@@ -67,8 +68,8 @@ export default async function ListenEpisodePage({ params, searchParams }: Props)
 
   return (
     <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(articleSchema) }} />
       <Navbar />
       <PageShell>
         <Link

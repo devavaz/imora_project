@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef } from "react";
 
-import type { ListenVocab } from "@/data/bbc/queries";
-import { speakerColor, speakerOrder, type Turn } from "@/data/bbc/transcript";
+import type { ListenVocab } from "@/data/bbc/meta";
+import { speakerColor, speakerOrder } from "@/data/bbc/transcript";
 import {
   findActiveWordIndex,
   flattenTimedWords,
@@ -43,13 +43,7 @@ export function SyncedTranscript({
     return offsets;
   }, [timings]);
 
-  const order = useMemo(
-    () =>
-      speakerOrder(
-        timings.segments.map((s) => ({ speaker: s.speaker, text: s.text }) as Turn),
-      ),
-    [timings],
-  );
+  const order = useMemo(() => speakerOrder(timings.segments), [timings]);
 
   const vocabTokens = useMemo(() => {
     const set = new Set<string>();

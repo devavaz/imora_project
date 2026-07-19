@@ -3,7 +3,8 @@ import { LayoutGrid, Timer, Newspaper, Briefcase, MessagesSquare, type LucideIco
 
 import Navbar from "@/components/Navbar";
 import { PageHeader, PageShell } from "@/components/PageShell";
-import { getListenEpisodes, SHOW_META, SHOW_KEYS, type ShowKey } from "@/data/bbc/queries";
+import { getListenEpisodes } from "@/data/bbc/queries";
+import { SHOW_META, SHOW_KEYS, toEpisodeSummary, type ShowKey } from "@/data/bbc/meta";
 import { buildPodcastListPath } from "@/lib/list-return";
 import { EpisodeCard, PodcastPagination } from "./episode-card";
 
@@ -105,7 +106,7 @@ export default async function PodcastPage({ searchParams }: Props) {
         {slice.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {slice.map((ep) => (
-              <EpisodeCard key={ep.id} ep={ep} listHref={listHref} showBadge={activeShow === "all"} />
+              <EpisodeCard key={ep.id} ep={toEpisodeSummary(ep)} listHref={listHref} showBadge={activeShow === "all"} />
             ))}
           </div>
         ) : (

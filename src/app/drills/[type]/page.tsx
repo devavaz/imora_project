@@ -1,3 +1,4 @@
+import { jsonLdString } from "@/lib/json-ld";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -110,7 +111,7 @@ export default async function DrillTypePage({ params, searchParams }: DrillTypeP
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbSchema) }}
       />
       <Suspense fallback={<div className="min-h-screen bg-background" aria-busy="true" />}>
         <DrillTypeShell
