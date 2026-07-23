@@ -21,51 +21,57 @@ export default async function OgImage() {
           width: 1200,
           height: 630,
           position: "relative",
+          overflow: "hidden",
           fontFamily: "sans-serif",
         }}
       >
-        {/* Hero background */}
+        {/* Hero background — bottom-anchored, mirroring the site's object-bottom.
+            newhero.png is 1920x1280 (3:2); scaled to width 1200 → height 800 with
+            no distortion, pinned to the bottom so the park/skyline stay in frame. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={heroSrc}
           width={1200}
-          height={630}
-          style={{ width: 1200, height: 630, objectFit: "cover" }}
+          height={800}
+          style={{ position: "absolute", left: 0, bottom: 0, width: 1200, height: 800 }}
           alt=""
         />
 
-        {/* Legibility scrim — darker toward the bottom where the text sits */}
+        {/* Readability veil over the sky (matches the site's top gradient) */}
         <div
           style={{
             position: "absolute",
-            inset: 0,
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 400,
             display: "flex",
             background:
-              "linear-gradient(to top, rgba(6,40,25,0.88) 0%, rgba(6,40,25,0.55) 40%, rgba(6,40,25,0.10) 70%, rgba(6,40,25,0) 100%)",
+              "linear-gradient(to bottom, rgba(6,46,101,0.55) 0%, rgba(6,46,101,0.2) 45%, rgba(6,46,101,0) 100%)",
           }}
         />
 
-        {/* Brand — top-left */}
+        {/* Brand — top-left, like the navbar wordmark */}
         <div
           style={{
             position: "absolute",
-            top: 44,
-            left: 56,
+            top: 40,
+            left: 52,
             display: "flex",
             alignItems: "center",
-            gap: 14,
+            gap: 12,
           }}
         >
           <div
             style={{
-              width: 60,
-              height: 60,
-              borderRadius: 16,
+              width: 50,
+              height: 50,
+              borderRadius: 14,
               background: "linear-gradient(135deg, #6366f1, #4f46e5)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontSize: 32,
+              fontSize: 27,
               fontWeight: 900,
               color: "#fff",
             }}
@@ -74,39 +80,42 @@ export default async function OgImage() {
           </div>
           <span
             style={{
-              fontSize: 44,
+              fontSize: 36,
               fontWeight: 900,
               color: "#ffffff",
-              letterSpacing: -1.5,
-              textShadow: "0 2px 12px rgba(6,40,25,0.6)",
+              letterSpacing: -1.2,
+              textShadow: "0 2px 12px rgba(6,46,101,0.6)",
             }}
           >
             Get9
           </span>
         </div>
 
-        {/* Hero heading + subtitle — bottom-left, over the lawn */}
+        {/* Centered hero heading + subtitle, in the upper third over the sky */}
         <div
           style={{
             position: "absolute",
-            left: 56,
-            right: 56,
-            bottom: 56,
+            top: 132,
+            left: 60,
+            right: 60,
             display: "flex",
             flexDirection: "column",
+            alignItems: "center",
+            textAlign: "center",
           }}
         >
           <div
             style={{
               display: "flex",
               flexWrap: "wrap",
+              justifyContent: "center",
               alignItems: "baseline",
-              fontSize: 82,
+              fontSize: 86,
               fontWeight: 800,
-              lineHeight: 1.02,
+              lineHeight: 1.04,
               letterSpacing: -2.5,
               color: "#ffffff",
-              textShadow: "0 3px 28px rgba(7,42,28,0.5)",
+              textShadow: "0 3px 28px rgba(7,42,28,0.45)",
             }}
           >
             Your IELTS opens the{" "}
@@ -115,7 +124,7 @@ export default async function OgImage() {
                 color: "#2ecc71",
                 fontStyle: "italic",
                 fontWeight: 800,
-                marginLeft: 18,
+                marginLeft: 20,
               }}
             >
               world
@@ -125,13 +134,17 @@ export default async function OgImage() {
 
           <div
             style={{
-              marginTop: 22,
-              maxWidth: 900,
-              fontSize: 27,
+              display: "flex",
+              marginTop: 30,
+              maxWidth: 860,
+              padding: "16px 30px",
+              borderRadius: 999,
+              background: "rgba(3,80,150,0.30)",
+              fontSize: 25,
               fontWeight: 500,
-              lineHeight: 1.35,
-              color: "#e6f5ec",
-              textShadow: "0 1px 12px rgba(3,60,120,0.5)",
+              lineHeight: 1.3,
+              color: "#ffffff",
+              textShadow: "0 1px 10px rgba(3,60,120,0.5)",
             }}
           >
             200+ real Cambridge mocks, 2,700+ adaptive drills and AI that marks
