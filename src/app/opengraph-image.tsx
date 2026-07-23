@@ -1,13 +1,18 @@
 import { ImageResponse } from "next/og";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 
-export const runtime = "edge";
-export const alt = "Get9 — Master IELTS by Doing";
+// Read the hero background from disk (Node runtime) so the shared link preview
+// matches the site's actual hero, not a generic generated card.
+export const runtime = "nodejs";
+export const alt = "Get9 — Your IELTS opens the world";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const SKILLS = ["Listening", "Reading", "Writing", "Speaking"];
+export default async function OgImage() {
+  const heroBytes = await readFile(join(process.cwd(), "public", "newhero.png"));
+  const heroSrc = `data:image/png;base64,${heroBytes.toString("base64")}`;
 
-export default function OgImage() {
   return new ImageResponse(
     (
       <div
@@ -15,99 +20,123 @@ export default function OgImage() {
           display: "flex",
           width: 1200,
           height: 630,
-          background: "linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #0f172a 100%)",
-          alignItems: "center",
-          justifyContent: "center",
-          flexDirection: "column",
-          fontFamily: "sans-serif",
           position: "relative",
+          fontFamily: "sans-serif",
         }}
       >
-        {/* Decorative accent circle */}
-        <div
-          style={{
-            position: "absolute",
-            top: -120,
-            right: -120,
-            width: 500,
-            height: 500,
-            borderRadius: "50%",
-            background: "rgba(99,102,241,0.12)",
-            display: "flex",
-          }}
+        {/* Hero background */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={heroSrc}
+          width={1200}
+          height={630}
+          style={{ width: 1200, height: 630, objectFit: "cover" }}
+          alt=""
         />
+
+        {/* Legibility scrim — darker toward the bottom where the text sits */}
         <div
           style={{
             position: "absolute",
-            bottom: -80,
-            left: -80,
-            width: 360,
-            height: 360,
-            borderRadius: "50%",
-            background: "rgba(34,197,94,0.08)",
+            inset: 0,
             display: "flex",
+            background:
+              "linear-gradient(to top, rgba(6,40,25,0.88) 0%, rgba(6,40,25,0.55) 40%, rgba(6,40,25,0.10) 70%, rgba(6,40,25,0) 100%)",
           }}
         />
 
-        {/* Logo + brand */}
-        <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 32 }}>
+        {/* Brand — top-left */}
+        <div
+          style={{
+            position: "absolute",
+            top: 44,
+            left: 56,
+            display: "flex",
+            alignItems: "center",
+            gap: 14,
+          }}
+        >
           <div
             style={{
-              width: 72,
-              height: 72,
-              borderRadius: 20,
+              width: 60,
+              height: 60,
+              borderRadius: 16,
               background: "linear-gradient(135deg, #6366f1, #4f46e5)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontSize: 38,
+              fontSize: 32,
               fontWeight: 900,
               color: "#fff",
             }}
           >
             9
           </div>
-          <span style={{ fontSize: 64, fontWeight: 900, color: "#f8fafc", letterSpacing: -2 }}>
+          <span
+            style={{
+              fontSize: 44,
+              fontWeight: 900,
+              color: "#ffffff",
+              letterSpacing: -1.5,
+              textShadow: "0 2px 12px rgba(6,40,25,0.6)",
+            }}
+          >
             Get9
           </span>
         </div>
 
-        {/* Tagline */}
+        {/* Hero heading + subtitle — bottom-left, over the lawn */}
         <div
           style={{
-            fontSize: 36,
-            fontWeight: 600,
-            color: "#94a3b8",
-            marginBottom: 48,
-            letterSpacing: -0.5,
+            position: "absolute",
+            left: 56,
+            right: 56,
+            bottom: 56,
+            display: "flex",
+            flexDirection: "column",
           }}
         >
-          Master IELTS by Doing
-        </div>
-
-        {/* Skill pills */}
-        <div style={{ display: "flex", gap: 16 }}>
-          {SKILLS.map((skill) => (
-            <div
-              key={skill}
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "baseline",
+              fontSize: 82,
+              fontWeight: 800,
+              lineHeight: 1.02,
+              letterSpacing: -2.5,
+              color: "#ffffff",
+              textShadow: "0 3px 28px rgba(7,42,28,0.5)",
+            }}
+          >
+            Your IELTS opens the{" "}
+            <span
               style={{
-                background: "rgba(255,255,255,0.07)",
-                border: "1px solid rgba(255,255,255,0.12)",
-                borderRadius: 12,
-                padding: "10px 24px",
-                color: "#e2e8f0",
-                fontSize: 22,
-                fontWeight: 600,
+                color: "#2ecc71",
+                fontStyle: "italic",
+                fontWeight: 800,
+                marginLeft: 18,
               }}
             >
-              {skill}
-            </div>
-          ))}
-        </div>
+              world
+            </span>
+            <span style={{ color: "#ffffff" }}>.</span>
+          </div>
 
-        {/* Bottom tagline */}
-        <div style={{ position: "absolute", bottom: 40, color: "#475569", fontSize: 18 }}>
-          get9.uz
+          <div
+            style={{
+              marginTop: 22,
+              maxWidth: 900,
+              fontSize: 27,
+              fontWeight: 500,
+              lineHeight: 1.35,
+              color: "#e6f5ec",
+              textShadow: "0 1px 12px rgba(3,60,120,0.5)",
+            }}
+          >
+            200+ real Cambridge mocks, 2,700+ adaptive drills and AI that marks
+            all four skills against the official band descriptors.
+          </div>
         </div>
       </div>
     ),
