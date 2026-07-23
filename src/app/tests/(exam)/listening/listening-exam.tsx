@@ -41,10 +41,15 @@ import {
   isAnswerCorrect,
   type AnswerValue,
 } from "../reading/reading-questions";
+import { resolveLayoutProfile } from "@/data/cambridge/layout-profiles";
+
+import type { MockHooks } from "@/lib/mock-exam";
 
 interface ListeningExamProps {
   test: CambridgeTest;
   restrictToSection?: 1 | 2 | 3 | 4;
+  /** Present when running inside a full-mock; suppresses review + hub exit. */
+  mock?: MockHooks;
 }
 
 function sectionNumberFor(qNum: number, test: CambridgeTest): 1 | 2 | 3 | 4 {
@@ -116,6 +121,10 @@ function SectionTranscript({ text }: { text: string }) {
 export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
   const { user } = useAuth();
   const testsHubHref = useTestsHubHref();
+  const layout = useMemo(
+    () => resolveLayoutProfile(test.bookId),
+    [test.bookId],
+  );
   const restrictedSection: ListeningSection | null = useMemo(() => {
     if (!restrictToSection) return null;
     return test.listening.find((s) => s.number === restrictToSection) ?? null;
@@ -583,6 +592,7 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
                   correctAnswers={correctAnswers}
                   mapImageUrl={resolveCambridgeAsset(mapImageUrlFor(test, currentSection))}
                   adminSlotId={slotId(test.bookId, test.testNumber, "map", currentSection.number)}
+                  layout={layout}
                 />
               ))}
             </div>
