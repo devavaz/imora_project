@@ -988,19 +988,19 @@ function FlowChartBlock({
     );
   };
 
-  const FlowTitle = () =>
-    title ? (
-      <div className="px-3 pt-3 pb-2">
-        <p className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-900 dark:text-slate-100">
-          {title}
-        </p>
-      </div>
-    ) : null;
+  // JSX node (not a nested component) so react-hooks/static-components is happy.
+  const flowTitle = title ? (
+    <div className="px-3 pt-3 pb-2">
+      <p className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-900 dark:text-slate-100">
+        {title}
+      </p>
+    </div>
+  ) : null;
 
   if (isHorizontal) {
     return (
       <div className="overflow-hidden">
-        <FlowTitle />
+        {flowTitle}
         <div className="flex flex-wrap items-stretch justify-center gap-2 p-4">
           {steps.map((step, idx) => {
             const stepHasBlank = /(?:_{3,}|\.{3,}|…+|\d+\s*_{2,})/.test(step);
@@ -1026,7 +1026,7 @@ function FlowChartBlock({
 
   return (
     <div className="overflow-hidden">
-      <FlowTitle />
+      {flowTitle}
       <div className="mx-auto flex max-w-xl flex-col items-center gap-0 px-4 py-4">
         {steps.map((step, idx) => {
           const isLast = idx === steps.length - 1;
