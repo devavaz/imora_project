@@ -20,7 +20,9 @@ export const metadata: Metadata = {
       "Real Cambridge tests · Adaptive drills · AI writing feedback · BBC Podcast listening. The fastest way to a higher IELTS band score.",
     url: siteUrl,
     type: "website",
-    images: [{ url: `${siteUrl}/newhero.png`, width: 1920, height: 1280, alt: "Get9 IELTS" }],
+    // No images here — the file-convention app/opengraph-image.tsx (hero
+    // background + hero heading) supplies og:image/twitter:image. An explicit
+    // array would override that generated card.
   },
 };
 
