@@ -304,7 +304,7 @@ async def synth_turn_paced(
     return f"paced×{len(segments)} (~{n_letters} units)"
 
 
-async def render(script_id: str, provider: str, wire: bool):
+async def render(script_id: str, provider: str, wire: bool, overwrite: bool = False):
     script_path = SCRIPTS / f"{script_id}.json"
     if not script_path.exists():
         raise SystemExit(f"✗ No script at {script_path}")
@@ -460,6 +460,13 @@ async def render(script_id: str, provider: str, wire: bool):
             ),
             -1,
         )
+        if idx >= 0 and not overwrite:
+            raise SystemExit(
+                f"✗ episodes.json already has an entry for '{entry_id}'.\n"
+                f"  Wiring would clobber the existing published drill.\n"
+                f"  Pass --overwrite for a deliberate re-render, "
+                f"or choose a fresh id/topic for a new drill."
+            )
         if idx >= 0:
             manifest[idx] = entry
         else:
@@ -481,6 +488,11 @@ async def main():
         help="Write episodes.json + public/drills/audio/<id>.mp3 (clean product ids)",
     )
     ap.add_argument("--skip-existing", action="store_true", help="Skip if public mp3 already exists")
+    ap.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Allow --wire to replace an existing episodes.json entry (deliberate re-render)",
+    )
     args = ap.parse_args()
 
     if args.all:
@@ -497,7 +509,7 @@ async def main():
             if args.skip_existing and public.exists() and public.stat().st_size > 1000:
                 print(f"skip {script_id} (exists)")
                 continue
-            await render(script_id, p, wire=args.wire)
+            await render(script_id, p, wire=args.wire, overwrite=args.overwrite)
             print()
 
 

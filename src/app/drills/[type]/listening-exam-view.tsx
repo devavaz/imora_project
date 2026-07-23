@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Dialog } from "@base-ui/react/dialog";
 import {
@@ -23,6 +23,8 @@ import {
   type AnswerValue,
 } from "@/app/tests/(exam)/reading/reading-questions";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
+import { resolveLayoutProfile } from "@/data/cambridge/layout-profiles";
+import { parsePackFromPath } from "@/lib/pro/access";
 import { TranscriptView } from "@/app/podcast/[id]/transcript-view";
 import { slotIdForDrill } from "@/data/cambridge/asset-slots";
 import { AdminMapImagePrompt } from "@/components/AdminMapImagePrompt";
@@ -65,6 +67,12 @@ export function ListeningExam(props: ListeningExamProps) {
   const correctAnswers = props.correctAnswers ?? {};
   const reviewTranscript = props.reviewTranscript ?? "";
   const [from, to] = drill.group.range;
+
+  const layout = useMemo(() => {
+    const pack =
+      parsePackFromPath(drill.source ?? "") ?? parsePackFromPath(drill.id ?? "");
+    return resolveLayoutProfile(pack?.bookId);
+  }, [drill.source, drill.id]);
 
   const [timeLeft, setTimeLeft] = useState(600);
   const [isPaused, setIsPaused] = useState(false);
@@ -209,10 +217,44 @@ export function ListeningExam(props: ListeningExamProps) {
         />
       </div>
 
-      {/* QUESTIONS */}
+      {/* QUESTIONS (+ transcript on the left, post-submit) */}
       <div className="flex-1 overflow-y-auto bg-white">
-        <div className="px-4 md:px-6 lg:px-8 py-6 max-w-5xl mx-auto w-full pb-24">
-          <div className="space-y-8">
+        <div
+          className={cn(
+            "w-full mx-auto",
+            submitted && reviewTranscript
+              ? "flex flex-col lg:flex-row lg:items-start lg:gap-6 max-w-6xl px-4 md:px-6 lg:px-8 py-6"
+              : "max-w-5xl px-4 md:px-6 lg:px-8 py-6",
+          )}
+        >
+          {/* Transcript — post-submit only, left column */}
+          {submitted && reviewTranscript && (
+            <aside className="lg:w-[38%] lg:shrink-0 lg:sticky lg:top-0 order-first mb-6 lg:mb-0 space-y-3">
+              <h3 className="text-[11px] font-bold uppercase tracking-widest text-slate-500 font-mono">
+                Transcript (review)
+              </h3>
+              <div className="rounded-md border border-slate-200 bg-white overflow-hidden">
+                <button
+                  onClick={props.onToggleTranscript}
+                  className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50 transition-colors"
+                >
+                  <span className="text-xs font-semibold text-slate-700">
+                    {listening.context ?? "Listening transcript"}
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    {props.transcriptOpen ? "hide" : "show"}
+                  </span>
+                </button>
+                {props.transcriptOpen && (
+                  <div className="px-4 py-4 border-t border-slate-200 bg-slate-50/50 lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto">
+                    <TranscriptView transcript={reviewTranscript} vocab={[]} />
+                  </div>
+                )}
+              </div>
+            </aside>
+          )}
+
+          <div className="flex-1 min-w-0 space-y-8 pb-24">
             <QuestionRenderer
               key={`${index}-${props.questionType}`}
               group={drill.group}
@@ -234,35 +276,9 @@ export function ListeningExam(props: ListeningExamProps) {
                     : undefined
               }
               adminSlotId={slotIdForDrill(drill)}
+              layout={layout}
             />
           </div>
-
-          {/* Transcript — post-submit only */}
-          {submitted && reviewTranscript && (
-            <div className="pt-4 border-t border-slate-200 mt-6 space-y-3">
-              <h3 className="text-[11px] font-bold uppercase tracking-widest text-slate-500 font-mono">
-                Transcript (review)
-              </h3>
-              <div className="rounded-md border border-slate-200 bg-white overflow-hidden">
-                <button
-                  onClick={props.onToggleTranscript}
-                  className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50 transition-colors"
-                >
-                  <span className="text-xs font-semibold text-slate-700">
-                    {listening.context ?? "Listening transcript"}
-                  </span>
-                  <span className="text-[10px] text-slate-400">
-                    {props.transcriptOpen ? "hide" : "show"}
-                  </span>
-                </button>
-                {props.transcriptOpen && (
-                  <div className="px-4 py-4 border-t border-slate-200 bg-slate-50/50">
-                    <TranscriptView transcript={reviewTranscript} vocab={[]} />
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       </div>
 

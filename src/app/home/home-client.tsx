@@ -1152,7 +1152,7 @@ export default function HomeClient({
                         </span>
                       ) : (
                         <>
-                          Solve <span className="font-bold text-foreground">{streakRequirement - problemsSolvedToday} more problem{streakRequirement - problemsSolvedToday !== 1 ? "s" : ""}</span> to keep your streak
+                          Complete <span className="font-bold text-foreground">{streakRequirement - problemsSolvedToday} more activit{streakRequirement - problemsSolvedToday !== 1 ? "ies" : "y"}</span> to keep your streak
                         </>
                       )}
                     </p>

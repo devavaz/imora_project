@@ -366,8 +366,11 @@ function DrillRunnerLoader({
 
   if (loading || proLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="h-8 w-8 rounded-full border-2 border-brand-primary/30 border-t-brand-primary animate-spin" />
+      <div className="min-h-screen bg-background text-foreground flex">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center">
+          <div className="h-8 w-8 rounded-full border-2 border-brand-primary/30 border-t-brand-primary animate-spin" />
+        </div>
       </div>
     );
   }

@@ -1,152 +1,96 @@
 import Link from "next/link";
 import Image from "next/image";
 import Navbar from "@/components/Navbar";
-import {
-  CaretLeft,
-  Target,
-  Sparkle,
-  BookOpenText,
-  Exam,
-  ChatTeardropText,
-  CalendarCheck,
-  Heart,
-} from "@phosphor-icons/react/dist/ssr";
+import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 
 export const metadata = {
   title: "About Get9 — Master IELTS by Doing",
   description: "Learn more about the mission, features, and active learning philosophy of Get9 IELTS.",
 };
 
+const FEATURES = [
+  {
+    title: "Cambridge Mocks",
+    body: "Full-length, timed mock exams in a clean interface modeled after the computerized IELTS test.",
+  },
+  {
+    title: "Focused Drills",
+    body: "Short practice sessions targeting specific sections and question types, so you learn the patterns.",
+  },
+  {
+    title: "AI Evaluator",
+    body: "Instant analysis of your Writing and Speaking, with grammar corrections and an estimated band.",
+  },
+  {
+    title: "Study Planner",
+    body: "An adaptive calendar built around your exam date and daily goal to keep your routine on track.",
+  },
+];
+
 export default function AboutPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
 
-      <main className="mx-auto max-w-[800px] px-8 pt-7 pb-24 max-md:px-4 max-md:pt-5 max-md:pb-28">
-        {/* Back Link */}
-        <div className="mb-6">
-          <Link
-            href="/profile"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-primary transition-colors group"
-          >
-            <CaretLeft size={16} weight="bold" className="transition-transform group-hover:-translate-x-0.5" />
-            Back to Profile
-          </Link>
+      <main className="mx-auto max-w-[640px] px-8 pt-7 pb-24 max-md:px-4 max-md:pt-5 max-md:pb-28">
+        {/* Back link */}
+        <Link
+          href="/profile"
+          className="mb-8 inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-primary transition-colors"
+        >
+          <CaretLeft size={16} weight="bold" />
+          Back to Profile
+        </Link>
+
+        {/* Header */}
+        <div className="flex items-center gap-4">
+          <Image
+            src="/imora.png"
+            alt="Get9"
+            width={56}
+            height={56}
+            className="h-14 w-14 object-contain"
+            priority
+          />
+          <div>
+            <h1 className="text-2xl font-black tracking-tight">Get9 IELTS</h1>
+            <p className="text-sm font-semibold text-primary">Master IELTS by Doing</p>
+          </div>
         </div>
 
-        {/* Brand Card */}
-        <div className="rounded-3xl bg-white ring-1 ring-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_6px_20px_-12px_rgba(12,23,17,0.12)] p-8 max-md:p-6 mb-8 text-center relative overflow-hidden">
-          {/* Subtle background decoration */}
-          <div className="absolute top-0 right-0 w-48 h-48 bg-primary/5 rounded-full blur-3xl -z-10" />
-          <div className="absolute bottom-0 left-0 w-32 h-32 bg-blue/5 rounded-full blur-2xl -z-10" />
+        <p className="mt-6 text-base text-muted leading-relaxed">
+          Get9 is an interactive IELTS preparation platform built around active learning. Instead of
+          passively watching lessons, you practise directly — with realistic mock exams, focused
+          drills, and AI-powered feedback.
+        </p>
 
-          <div className="flex justify-center mb-4">
-            <div className="relative h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-[#1a9f54] text-white shadow-[0_8px_24px_-8px_rgba(13,140,78,0.45)] flex">
-              <Image
-                src="/imora.png"
-                alt="Get9 Logo"
-                width={80}
-                height={80}
-                className="h-16 w-16 object-contain"
-                priority
-              />
-            </div>
-          </div>
-
-          <h1 className="text-3xl font-black tracking-tight text-foreground max-md:text-2xl">
-            Get9 IELTS
-          </h1>
-          <p className="mt-2 text-sm font-semibold text-primary uppercase tracking-wider">
-            Master IELTS by Doing
+        {/* Philosophy */}
+        <section className="mt-10">
+          <h2 className="text-lg font-black tracking-tight">Our philosophy</h2>
+          <p className="mt-3 text-sm text-muted leading-relaxed">
+            Reading rules and watching tutorials only gets you so far. Real mastery comes from
+            practice. We track your accuracy, measure your daily performance, and give you
+            target-oriented recommendations to keep you moving toward your dream band score.
           </p>
-          <p className="mt-4 text-base text-muted max-w-xl mx-auto leading-relaxed">
-            Get9 is an interactive IELTS preparation platform designed around active learning. 
-            We replace passive lesson watching with immediate, hands-on practice, 
-            realistic mock exams, and state-of-the-art AI-powered feedback.
-          </p>
-        </div>
+        </section>
 
-        {/* Mission Section */}
-        <div className="space-y-6">
-          <div className="rounded-2xl bg-white ring-1 ring-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_6px_20px_-12px_rgba(12,23,17,0.12)] p-6 max-md:p-5">
-            <div className="flex items-center gap-3 border-b border-border/40 pb-4 mb-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
-                <Target size={20} weight="duotone" className="text-primary" />
+        {/* Features */}
+        <section className="mt-10">
+          <h2 className="text-lg font-black tracking-tight">What you get</h2>
+          <div className="mt-4 space-y-3">
+            {FEATURES.map((f) => (
+              <div
+                key={f.title}
+                className="rounded-xl bg-white ring-1 ring-black/[0.04] p-4"
+              >
+                <h3 className="text-sm font-bold">{f.title}</h3>
+                <p className="mt-1 text-sm text-muted leading-relaxed">{f.body}</p>
               </div>
-              <h2 className="text-lg font-black tracking-tight text-foreground">Our Philosophy</h2>
-            </div>
-            <p className="text-sm text-muted leading-relaxed">
-              Traditional study methods focus on reading rules and watching tutorials, but true mastery 
-              comes from practice. Get9 is built on the core belief that <strong>the only way to improve is by doing</strong>. 
-              We track your accuracy, calculate your daily performance, and give you target-oriented study recommendations 
-              to keep you moving toward your dream band score.
-            </p>
+            ))}
           </div>
+        </section>
 
-          {/* Key Features Grid */}
-          <div className="rounded-2xl bg-white ring-1 ring-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_6px_20px_-12px_rgba(12,23,17,0.12)] p-6 max-md:p-5">
-            <div className="flex items-center gap-3 border-b border-border/40 pb-4 mb-5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
-                <Sparkle size={20} weight="duotone" className="text-primary" />
-              </div>
-              <h2 className="text-lg font-black tracking-tight text-foreground">Core Platform Pillars</h2>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
-              <div className="rounded-xl border border-border/50 bg-surface/50 p-4 transition-all hover:bg-white hover:shadow-sm">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue/10 mb-3">
-                  <Exam size={18} weight="duotone" className="text-blue" />
-                </div>
-                <h3 className="text-sm font-bold text-foreground">Cambridge Mocks</h3>
-                <p className="mt-1 text-xs text-muted leading-relaxed">
-                  Real full-length mock exams featuring a clean, timed interface modeled directly after the computerized IELTS exam.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-border/50 bg-surface/50 p-4 transition-all hover:bg-white hover:shadow-sm">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 mb-3">
-                  <BookOpenText size={18} weight="duotone" className="text-primary" />
-                </div>
-                <h3 className="text-sm font-bold text-foreground">Focused Drills</h3>
-                <p className="mt-1 text-xs text-muted leading-relaxed">
-                  Micro-practice sessions targeting specific sections and IELTS question types. Learn patterns and excel in details.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-border/50 bg-surface/50 p-4 transition-all hover:bg-white hover:shadow-sm">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-coral/10 mb-3">
-                  <ChatTeardropText size={18} weight="duotone" className="text-coral" />
-                </div>
-                <h3 className="text-sm font-bold text-foreground">AI Evaluator</h3>
-                <p className="mt-1 text-xs text-muted leading-relaxed">
-                  Instant, deep analysis of your Writing and Speaking performance. Receive grammar corrections and estimated bands.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-border/50 bg-surface/50 p-4 transition-all hover:bg-white hover:shadow-sm">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-500/10 mb-3">
-                  <CalendarCheck size={18} weight="duotone" className="text-violet-500" />
-                </div>
-                <h3 className="text-sm font-bold text-foreground">Smart Study Planner</h3>
-                <p className="mt-1 text-xs text-muted leading-relaxed">
-                  An adaptive calendar structured around your exam date and daily goal, keeping your preparation routine on track.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Version Info Card */}
-          <div className="rounded-2xl bg-white ring-1 ring-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_6px_20px_-12px_rgba(12,23,17,0.12)] p-5 text-center">
-            <p className="text-xs text-muted font-medium">
-              Get9 v1.2.0
-            </p>
-            <div className="mt-2 flex items-center justify-center gap-1 text-[11px] text-muted/60">
-              <span>Made with</span>
-              <Heart size={10} weight="fill" className="text-coral animate-pulse" />
-              <span>for IELTS aspirants worldwide</span>
-            </div>
-          </div>
-        </div>
+        <p className="mt-12 text-xs text-muted/60">Get9 v1.2.0</p>
       </main>
     </div>
   );

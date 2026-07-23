@@ -19,6 +19,7 @@ import {
 } from "@/lib/aggregates";
 import { computeSkillStats } from "@/lib/skill-stats";
 import { localDateString, profileTimeZone } from "@/lib/local-day";
+import { computeStreakAdvance, STREAK_MIN_PROBLEMS, type StreakData } from "@/lib/streak";
 import {
   computeSessionXp,
   computeXp,
@@ -239,6 +240,25 @@ export async function writePracticeSession(
     const fp = toFingerprint(sessionRecord);
     const sessions = prependCapped(existing ?? [], fp, RECENT_SESSIONS_LIMIT);
 
+    // Streak: crossing today's practice bar (≥3 problems) advances the streak in
+    // this same atomic write. Read profile + today's activity now, before any
+    // writes (Firestore forbids reads after writes in a transaction).
+    const dailyRef = userRef.collection("dailyActivity").doc(today);
+    const problemInc = incomplete ? 0 : 1;
+    const [profileTxSnap, dailyTxSnap] = await Promise.all([
+      tx.get(userRef),
+      tx.get(dailyRef),
+    ]);
+    const problemsToday =
+      (dailyTxSnap.exists ? Number(dailyTxSnap.data()?.problemsSolved) || 0 : 0) +
+      problemInc;
+    const streakOutcome = computeStreakAdvance(
+      (profileTxSnap.exists ? profileTxSnap.data() : {}) as StreakData,
+      tz,
+      today,
+      problemsToday >= STREAK_MIN_PROBLEMS,
+    );
+
     // Optional trim of completed drills if we're about to grow the list a lot.
     let drillIdsToWrite = drillIds;
     if (drillIds.length > 0) {
@@ -266,23 +286,18 @@ export async function writePracticeSession(
       ...sessionRecord,
     });
 
-    if (xp_earned > 0) {
-      tx.set(
-        userRef,
-        {
-          xp: FieldValue.increment(xp_earned),
-          last_active_date: today,
-        },
-        { merge: true },
-      );
-    } else {
-      tx.set(userRef, { last_active_date: today }, { merge: true });
+    const userUpdate: Record<string, unknown> = { last_active_date: today };
+    if (xp_earned > 0) userUpdate.xp = FieldValue.increment(xp_earned);
+    // Fold in streak advancement (empty {} when today isn't earned yet).
+    Object.assign(userUpdate, streakOutcome.updates);
+    if (streakOutcome.freezeDelta) {
+      userUpdate.streakFreezes = FieldValue.increment(streakOutcome.freezeDelta);
     }
+    tx.set(userRef, userUpdate, { merge: true });
 
-    const problemInc = incomplete ? 0 : 1;
     if (problemInc > 0) {
       tx.set(
-        userRef.collection("dailyActivity").doc(today),
+        dailyRef,
         {
           problemsSolved: FieldValue.increment(problemInc),
           date: today,

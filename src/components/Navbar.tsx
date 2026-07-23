@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, Suspense } from "react";
+import { useEffect, useState, Suspense } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
@@ -20,8 +20,6 @@ import {
   MicrophoneStage,
   ChartLineUp,
   Trophy,
-  CaretDown,
-  Check,
   ShieldCheck,
   YoutubeLogo,
   type Icon as PhIcon,
@@ -29,7 +27,7 @@ import {
 import BottomNav from "./BottomNav";
 import Banner from "./Banner";
 import { useAuth } from "@/context/AuthContext";
-import { isOwner } from "@/lib/admin";
+
 
 // Auth modal is rarely opened — keep it out of the initial nav JS chunk.
 const AuthModal = dynamic(() => import("./AuthModal"), { ssr: false });
@@ -82,41 +80,14 @@ const navSections: NavSection[] = [
   },
 ];
 
-const products = [
-  { key: "sat", label: "Academic", available: true },
-  { key: "ielts", label: "General Training", available: true },
-] as const;
-
-type ProductKey = typeof products[number]["key"];
-
-const PRODUCT_STORAGE_KEY = "get9.product";
-
-function subscribeProduct(notify: () => void): () => void {
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === PRODUCT_STORAGE_KEY) notify();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => window.removeEventListener("storage", onStorage);
-}
-
-function readProduct(): ProductKey {
-  try {
-    const stored = window.localStorage.getItem(PRODUCT_STORAGE_KEY);
-    if (stored === "sat" || stored === "ielts") return stored;
-  } catch {
-    /* private mode */
-  }
-  return "sat";
-}
-
 function NavbarContent() {
   const pathname = usePathname() ?? "";
   const router = useRouter();
   const searchParams = useSearchParams();
   const skillParam = searchParams.get("skill");
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const adminUrl = process.env.NEXT_PUBLIC_ADMIN_URL || "http://localhost:3001";
-  const navSectionsForUser: NavSection[] = isOwner(user?.email)
+  const navSectionsForUser: NavSection[] = isAdmin
     ? [
         ...navSections,
         {
@@ -135,10 +106,6 @@ function NavbarContent() {
     : navSections;
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"signin" | "signup">("signin");
-  // Server snapshot "sat" matches SSR; client reads localStorage after hydrate.
-  const product = useSyncExternalStore(subscribeProduct, readProduct, () => "sat" as const);
-  const [productOpenMobile, setProductOpenMobile] = useState(false);
-  const mobileSwitcherRef = useRef<HTMLDivElement | null>(null);
 
   const openSignIn = () => {
     setAuthView("signin");
@@ -148,17 +115,6 @@ function NavbarContent() {
     setAuthView("signup");
     setAuthOpen(true);
   };
-
-  useEffect(() => {
-    const onDocMouseDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (mobileSwitcherRef.current && !mobileSwitcherRef.current.contains(target)) {
-        setProductOpenMobile(false);
-      }
-    };
-    document.addEventListener("mousedown", onDocMouseDown);
-    return () => document.removeEventListener("mousedown", onDocMouseDown);
-  }, []);
 
   // After first paint, warm the routes users open most — makes nav feel instant.
   useEffect(() => {
@@ -206,27 +162,6 @@ function NavbarContent() {
       if (timeoutId != null) clearTimeout(timeoutId);
     };
   }, [router]);
-
-  const selectProduct = (key: ProductKey, available: boolean) => {
-    if (!available) return;
-    try {
-      localStorage.setItem(PRODUCT_STORAGE_KEY, key);
-    } catch {
-      /* private mode */
-    }
-    // Same-tab updates don't fire the storage event — notify subscribers manually.
-    window.dispatchEvent(
-      new StorageEvent("storage", { key: PRODUCT_STORAGE_KEY, newValue: key }),
-    );
-    setProductOpenMobile(false);
-    if (key === "ielts") {
-      router.push("/ielts");
-    } else if (key === "sat" && pathname === "/ielts") {
-      router.push("/home");
-    }
-  };
-
-  const activeProductLabel = products.find((p) => p.key === product)?.label ?? "Academic";
 
   return (
     <>
@@ -364,81 +299,23 @@ function NavbarContent() {
       <div className="sticky top-0 z-[60] w-full min-[901px]:hidden">
         <nav className="w-full border-b border-border bg-white/90 backdrop-blur-xl">
           <div className="flex h-[56px] w-full items-center justify-between px-4">
-            <div className="flex items-center gap-2">
-              <Link
-                href={user ? "/home" : "/"}
-                className="flex items-center transition-opacity hover:opacity-80"
-              >
-                <Image
-                  src="/imora.png"
-                  alt="Logo"
-                  width={72}
-                  height={56}
-                  className="-ml-1 -mr-2 h-[56px] w-[72px] object-contain"
-                  quality={100}
-                  priority
-                />
-                <span className="relative z-10 text-[24px] font-black tracking-tight text-foreground">
-                  Get9
-                </span>
-              </Link>
-
-              <div ref={mobileSwitcherRef} className="relative">
-                <button
-                  type="button"
-                  aria-haspopup="listbox"
-                  aria-expanded={productOpenMobile}
-                  onClick={() => setProductOpenMobile((v) => !v)}
-                  className={`flex items-center gap-1 rounded-full border border-border/70 bg-white px-2.5 py-1 text-xs font-bold text-foreground transition-colors hover:border-foreground/30 hover:bg-surface ${
-                    productOpenMobile ? "border-foreground/30 bg-surface" : ""
-                  }`}
-                >
-                  <span className="tracking-tight">{activeProductLabel}</span>
-                  <CaretDown
-                    size={10}
-                    weight="bold"
-                    className={`text-muted transition-transform ${productOpenMobile ? "rotate-180 text-foreground" : ""}`}
-                  />
-                </button>
-
-                {productOpenMobile && (
-                  <div
-                    role="listbox"
-                    className="absolute left-0 top-full z-[70] mt-1 w-[160px] origin-top-left animate-[slideUp_0.16s_ease-out] rounded-xl border border-border/70 bg-white p-1 shadow-[0_12px_40px_rgba(0,0,0,0.10),0_2px_8px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.02]"
-                  >
-                    {products.map((p) => {
-                      const isActive = p.key === product;
-                      return (
-                        <button
-                          key={p.key}
-                          type="button"
-                          role="option"
-                          aria-selected={isActive}
-                          disabled={!p.available}
-                          onClick={() => selectProduct(p.key, p.available)}
-                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-sm font-bold transition-colors ${
-                            isActive
-                              ? "bg-primary/10 text-primary"
-                              : p.available
-                                ? "text-foreground/85 hover:bg-surface hover:text-foreground"
-                                : "cursor-not-allowed text-muted"
-                          }`}
-                        >
-                          <span>{p.label}</span>
-                          {isActive ? (
-                            <Check size={13} weight="bold" className="text-primary" />
-                          ) : !p.available ? (
-                            <span className="rounded-full bg-amber-100/60 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-amber-700">
-                              Soon
-                            </span>
-                          ) : null}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
+            <Link
+              href={user ? "/home" : "/"}
+              className="flex items-center transition-opacity hover:opacity-80"
+            >
+              <Image
+                src="/imora.png"
+                alt="Logo"
+                width={72}
+                height={56}
+                className="-ml-1 -mr-2 h-[56px] w-[72px] object-contain"
+                quality={100}
+                priority
+              />
+              <span className="relative z-10 text-[24px] font-black tracking-tight text-foreground">
+                Get9
+              </span>
+            </Link>
 
             {user ? (
               <Link

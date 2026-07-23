@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Check, Copy, ImageIcon } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
-import { isOwner } from "@/lib/admin";
 import { cn } from "@/lib/utils";
 
 /**
@@ -21,10 +20,10 @@ export function AdminMapImagePrompt({
   mapImageUrl?: string;
   className?: string;
 }) {
-  const { user } = useAuth();
+  const { isAdmin } = useAuth();
   const [copied, setCopied] = useState(false);
 
-  if (!isOwner(user?.email) || !imagePrompt?.trim()) return null;
+  if (!isAdmin || !imagePrompt?.trim()) return null;
 
   async function copy() {
     try {

@@ -17,6 +17,12 @@ const COMPANY = [
   { href: "/profile/about", label: "About" },
 ] as const;
 
+const LEGAL = [
+  { href: "/terms", label: "Terms of Service" },
+  { href: "/privacy", label: "Privacy Policy" },
+  { href: "/refund-policy", label: "Refund Policy" },
+] as const;
+
 function FooterLink({ href, label }: { href: string; label: string }) {
   return (
     <Link
@@ -42,7 +48,7 @@ export default function Footer() {
       <div className="relative mx-auto w-full max-w-[1120px] px-6 py-12 md:px-8 md:py-14">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
           {/* Brand column */}
-          <div className="sm:col-span-2 lg:col-span-5">
+          <div className="sm:col-span-2 lg:col-span-4">
             <p className="text-[15px] font-semibold tracking-tight text-foreground">
               Get9
             </p>
@@ -62,7 +68,7 @@ export default function Footer() {
           </div>
 
           {/* Product */}
-          <div className="lg:col-span-3 lg:col-start-7">
+          <div className="lg:col-span-3 lg:col-start-5">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">
               Product
             </p>
@@ -76,7 +82,7 @@ export default function Footer() {
           </div>
 
           {/* Company */}
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">
               Company
             </p>
@@ -96,6 +102,20 @@ export default function Footer() {
                   Support
                 </a>
               </li>
+            </ul>
+          </div>
+
+          {/* Legal */}
+          <div className="lg:col-span-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">
+              Legal
+            </p>
+            <ul className="mt-4 flex flex-col gap-2.5">
+              {LEGAL.map((item) => (
+                <li key={item.href}>
+                  <FooterLink href={item.href} label={item.label} />
+                </li>
+              ))}
             </ul>
           </div>
         </div>

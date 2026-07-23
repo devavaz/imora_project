@@ -50,7 +50,7 @@ describe("computeStreakAdvance", () => {
   });
 
   it("is idempotent when legacy ISO lastLoginDate falls on local today", () => {
-    // Logged in this morning Tashkent (ISO still "yesterday" in UTC prefix)
+    // Earned this morning Tashkent (ISO still "yesterday" in UTC prefix)
     const out = computeStreakAdvance(
       { streak: 5, lastLoginDate: "2026-07-17T22:30:00.000Z" },
       TZ,
@@ -61,8 +61,8 @@ describe("computeStreakAdvance", () => {
     expect(out.streak).toBe(5);
   });
 
-  it("does NOT increment again on second login same local day with UTC-shifted ISO", () => {
-    // First login stored wrongly as ISO earlier today
+  it("does NOT advance again the same local day once earned (UTC-shifted ISO)", () => {
+    // First earned day recorded earlier today
     const first = computeStreakAdvance(
       { streak: 3, lastLoginDate: "2026-07-17" },
       TZ,
@@ -73,7 +73,7 @@ describe("computeStreakAdvance", () => {
     expect(first.streak).toBe(4);
     expect(first.updates.lastLoginDate).toBe("2026-07-18");
 
-    // Second login same day — must no-op even if someone re-read old ISO form
+    // Second trigger same day — must no-op even if someone re-read old ISO form
     const second = computeStreakAdvance(
       { streak: 4, lastLoginDate: first.updates.lastLoginDate },
       TZ,
@@ -84,7 +84,7 @@ describe("computeStreakAdvance", () => {
     expect(second.streak).toBe(4);
   });
 
-  it("increments when last login was yesterday and practice goal met", () => {
+  it("increments when the day is earned and yesterday was earned too", () => {
     const out = computeStreakAdvance(
       { streak: 4, longest_streak: 4, lastLoginDate: "2026-07-17" },
       TZ,
@@ -97,30 +97,20 @@ describe("computeStreakAdvance", () => {
     expect(out.updates.longest_streak).toBe(5);
   });
 
-  it("resets to 1 when yesterday goal not met and no freeze", () => {
+  it("does NOT advance or reset while today is not yet earned (pending)", () => {
     const out = computeStreakAdvance(
-      { streak: 6, streakFreezes: 0, lastLoginDate: "2026-07-17" },
+      { streak: 4, lastLoginDate: "2026-07-17" },
       TZ,
       "2026-07-18",
       false,
     );
-    expect(out.streak).toBe(1);
-    expect(out.streakBrokenReason).toBe("fewer than 3 problems solved");
+    expect(out.alreadyTracked).toBe(false);
+    expect(out.streak).toBe(4);
+    expect(out.updates).toEqual({});
+    expect(out.streakBrokenReason).toBe(null);
   });
 
-  it("uses a freeze when yesterday goal not met", () => {
-    const out = computeStreakAdvance(
-      { streak: 6, streakFreezes: 1, lastLoginDate: "2026-07-17" },
-      TZ,
-      "2026-07-18",
-      false,
-    );
-    expect(out.streak).toBe(7);
-    expect(out.usedFreeze).toBe(true);
-    expect(out.freezeDelta).toBe(-1);
-  });
-
-  it("resets when a day was missed and no freeze", () => {
+  it("resets to 1 when a day was missed and no freeze", () => {
     const out = computeStreakAdvance(
       { streak: 10, streakFreezes: 0, lastLoginDate: "2026-07-15" },
       TZ,
@@ -131,10 +121,28 @@ describe("computeStreakAdvance", () => {
     expect(out.streakBrokenReason).toBe("missed a day");
   });
 
-  it("starts at 1 on first ever login", () => {
+  it("uses a freeze when a day was missed", () => {
+    const out = computeStreakAdvance(
+      { streak: 6, streakFreezes: 1, lastLoginDate: "2026-07-16" },
+      TZ,
+      "2026-07-18",
+      true,
+    );
+    expect(out.streak).toBe(7);
+    expect(out.usedFreeze).toBe(true);
+    expect(out.freezeDelta).toBe(-1);
+  });
+
+  it("starts at 1 on the first ever earned day", () => {
     const out = computeStreakAdvance({ streak: 0 }, TZ, "2026-07-18", true);
     expect(out.streak).toBe(1);
     expect(out.updates.lastLoginDate).toBe("2026-07-18");
+  });
+
+  it("stays put on first-ever day until it is earned", () => {
+    const out = computeStreakAdvance({ streak: 0 }, TZ, "2026-07-18", false);
+    expect(out.streak).toBe(0);
+    expect(out.updates).toEqual({});
   });
 });
 

@@ -27,6 +27,9 @@ export type StreakOutcome = {
   streakBrokenReason: string | null;
 };
 
+/** Problems that must be solved in a day for it to count toward the streak. */
+export const STREAK_MIN_PROBLEMS = 3;
+
 /**
  * Normalize any stored lastLoginDate into YYYY-MM-DD in `timeZone`.
  * Handles: "YYYY-MM-DD", ISO strings, Date, Firestore Timestamp-like objects.
@@ -72,22 +75,46 @@ export function normalizeLoginDay(
 }
 
 /**
- * Compute the next streak state for a login/claim on `today` (YYYY-MM-DD local).
- * `lastActiveDayMet` is whether the previous tracked day met the practice bar
- * (e.g. ≥3 problems). Callers load that from dailyActivity.
+ * Compute the next streak state for `today` (YYYY-MM-DD local).
+ *
+ * The streak is driven by **today's** activity, not yesterday's: a day only
+ * counts once it is *earned* — either the practice bar (≥3 problems) is met or
+ * the daily reward is claimed. `todayGoalMet` carries that signal.
+ *
+ *   • Not earned yet → no writes, streak unchanged (it's only "pending").
+ *   • Earned & last earned day was yesterday → extend the chain.
+ *   • Earned & a day was missed → reset to 1 (a freeze rescues one gap).
+ *
+ * `lastLoginDate` stores the last *earned* day, so it doubles as the
+ * once-per-day idempotency guard across the practice / login / claim paths.
  */
 export function computeStreakAdvance(
   data: StreakData,
   timeZone: string,
   today: string,
-  lastActiveDayMet: boolean,
+  todayGoalMet: boolean,
 ): StreakOutcome {
   const lastLogin = normalizeLoginDay(data.lastLoginDate, timeZone);
+  const current = data.streak || 0;
 
+  // Already counted today — idempotent across practice / login / claim.
   if (lastLogin === today) {
     return {
       alreadyTracked: true,
-      streak: data.streak || 0,
+      streak: current,
+      updates: {},
+      freezeDelta: 0,
+      usedFreeze: false,
+      streakBrokenReason: null,
+    };
+  }
+
+  // Today isn't earned yet (fewer than the daily bar, no claim). Don't advance
+  // and don't reset — the streak is only realized once the day actually counts.
+  if (!todayGoalMet) {
+    return {
+      alreadyTracked: false,
+      streak: current,
       updates: {},
       freezeDelta: 0,
       usedFreeze: false,
@@ -99,30 +126,27 @@ export function computeStreakAdvance(
   // we never mix wall-clock "now" with a caller-supplied day.
   const yday = addCalendarDays(today, -1);
 
-  let newStreak = data.streak || 0;
+  let newStreak: number;
   let freezeDelta = 0;
   let usedFreeze = false;
   let streakBrokenReason: string | null = null;
 
-  if (lastLogin === yday && lastActiveDayMet) {
-    newStreak += 1;
-  } else if (lastLogin === yday && !lastActiveDayMet) {
+  if (lastLogin === yday) {
+    // Earned yesterday too — extend the chain.
+    newStreak = current + 1;
+  } else if (lastLogin && lastLogin < yday) {
+    // Missed ≥1 earned day. A freeze rescues a single gap; otherwise restart.
     if ((data.streakFreezes || 0) > 0) {
-      newStreak += 1;
+      newStreak = current + 1;
       usedFreeze = true;
       freezeDelta = -1;
     } else {
       newStreak = 1;
-      streakBrokenReason = "fewer than 3 problems solved";
+      streakBrokenReason = "missed a day";
     }
-  } else if (lastLogin && lastLogin < yday && (data.streakFreezes || 0) > 0) {
-    // Missed ≥1 day but freeze available — keep chain alive for one miss.
-    newStreak += 1;
-    usedFreeze = true;
-    freezeDelta = -1;
   } else {
+    // First earned day ever (no prior lastLoginDate).
     newStreak = 1;
-    if (lastLogin && lastLogin < yday) streakBrokenReason = "missed a day";
   }
 
   return {

@@ -29,6 +29,8 @@ import {
 } from "@/app/tests/(exam)/reading/reading-questions";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
 import { slotIdForDrill } from "@/data/cambridge/asset-slots";
+import { resolveLayoutProfile } from "@/data/cambridge/layout-profiles";
+import { parsePackFromPath } from "@/lib/pro/access";
 import { ListeningExam } from "./listening-exam-view";
 
 import { recordPracticeSession } from "@/lib/activity/record";
@@ -160,6 +162,14 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   } | null>(null);
 
   const current = drills[currentIndex];
+
+  // Layout follows the source book when the drill is a Cambridge slice; AI
+  // daily drills (no pack path) get the default official profile.
+  const layout = useMemo(() => {
+    const src = current?.source ?? drills[0]?.source ?? "";
+    const pack = parsePackFromPath(src) ?? parsePackFromPath(current?.id ?? "");
+    return resolveLayoutProfile(pack?.bookId);
+  }, [current?.source, current?.id, drills]);
 
   const handleExplainRequest = useCallback((qNum: number | null) => {
     if (qNum === null) { setPassageHighlight(null); return; }
@@ -799,18 +809,110 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
               <div className="space-y-4">
                 {current.passage.paragraphs.map((para, idx) => {
                   const paraId = `drill-${currentIndex}-p-${idx}`;
+                  const labelHeading =
+                    para.label && para.label.length > 2 ? para.label : null;
+                  const letterLabel =
+                    para.label && para.label.length <= 2 ? para.label : null;
+                  // Inline first-line titles (gated by layout profile)
+                  const raw = para.text ?? "";
+                  const nl = raw.indexOf("\n");
+                  let inlineHeading: string | null = null;
+                  let bodyText = raw;
+                  if (
+                    layout.passage.inlineSectionHeadings &&
+                    !labelHeading &&
+                    nl > 0
+                  ) {
+                    const first = raw.slice(0, nl).trim();
+                    const rest = raw.slice(nl + 1).replace(/^\n+/, "").trimStart();
+                    if (
+                      rest &&
+                      first.length >= 2 &&
+                      first.length <= 80 &&
+                      !/[.!?:;,]$/.test(first) &&
+                      first.split(/\s+/).length <= 12 &&
+                      /^[A-Za-zÀ-ÖØ-öø-ÿ“"']/.test(first)
+                    ) {
+                      inlineHeading = first;
+                      bodyText = rest;
+                    }
+                  }
+                  const sectionHeading = labelHeading ?? inlineHeading;
+                  if (labelHeading) bodyText = raw;
+                  // Blank lines (`\n\n`) inside one stored para → separate blocks
+                  // so admin/OCR open-space edits show as real paragraph breaks.
+                  const bodyBlocks = (bodyText || "")
+                    .replace(/\r\n/g, "\n")
+                    .trim()
+                    .split(/\n\s*\n+/)
+                    .map((b) => b.replace(/\n+/g, " ").replace(/ {2,}/g, " ").trim())
+                    .filter(Boolean);
+                  const usesLetterLabels = current.passage!.paragraphs.some(
+                    (p) => !!p.label && p.label.trim().length > 0 && p.label.trim().length <= 2,
+                  );
+                  if (bodyBlocks.length <= 1) {
+                    const only = bodyBlocks[0] ?? "";
+                    return (
+                      <div
+                        key={paraId}
+                        className={
+                          sectionHeading ? "flex flex-col gap-1.5" : "flex gap-3"
+                        }
+                        onMouseUp={(e) => handleMouseUp(e, paraId)}
+                      >
+                        {sectionHeading ? (
+                          <p className="font-serif text-[15px] font-bold tracking-tight text-foreground leading-snug">
+                            {sectionHeading}
+                          </p>
+                        ) : letterLabel ? (
+                          <span className="shrink-0 w-6 h-6 flex items-center justify-center font-serif font-bold text-foreground text-sm">
+                            {letterLabel}
+                          </span>
+                        ) : null}
+                        {only ? (
+                          <p className="flex-1 leading-[1.85] text-justify text-foreground/95 text-[15px]">
+                            {passageHighlight
+                              ? highlightPassageText(only, passageHighlight)
+                              : renderTextWithHighlights(only, paraId)}
+                          </p>
+                        ) : null}
+                      </div>
+                    );
+                  }
                   return (
-                    <div key={paraId} className="flex gap-3" onMouseUp={(e) => handleMouseUp(e, paraId)}>
-                      {para.label && (
-                        <span className="shrink-0 w-6 h-6 flex items-center justify-center font-serif font-bold text-foreground text-sm">
-                          {para.label}
-                        </span>
-                      )}
-                      <p className="flex-1 leading-[1.85] text-justify text-foreground/95 text-[15px]">
-                        {passageHighlight
-                          ? highlightPassageText(para.text, passageHighlight)
-                          : renderTextWithHighlights(para.text, paraId)}
-                      </p>
+                    <div key={paraId} className="space-y-4">
+                      {bodyBlocks.map((block, bIdx) => {
+                        const showHeading = bIdx === 0 && sectionHeading;
+                        const showLetter = bIdx === 0 && letterLabel;
+                        const showGutter =
+                          !showHeading && usesLetterLabels && !showLetter;
+                        return (
+                          <div
+                            key={`${paraId}-b${bIdx}`}
+                            className={
+                              showHeading ? "flex flex-col gap-1.5" : "flex gap-3"
+                            }
+                            onMouseUp={(e) => handleMouseUp(e, paraId)}
+                          >
+                            {showHeading ? (
+                              <p className="font-serif text-[15px] font-bold tracking-tight text-foreground leading-snug">
+                                {sectionHeading}
+                              </p>
+                            ) : showLetter ? (
+                              <span className="shrink-0 w-6 h-6 flex items-center justify-center font-serif font-bold text-foreground text-sm">
+                                {letterLabel}
+                              </span>
+                            ) : showGutter ? (
+                              <span className="shrink-0 w-6 h-6" aria-hidden />
+                            ) : null}
+                            <p className="flex-1 leading-[1.85] text-justify text-foreground/95 text-[15px]">
+                              {passageHighlight
+                                ? highlightPassageText(block, passageHighlight)
+                                : renderTextWithHighlights(block, paraId)}
+                            </p>
+                          </div>
+                        );
+                      })}
                     </div>
                   );
                 })}
@@ -866,6 +968,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                       : undefined
                 }
                 adminSlotId={slotIdForDrill(current)}
+                layout={layout}
               />
             </div>
 

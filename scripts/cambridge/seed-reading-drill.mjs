@@ -10,8 +10,9 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { db } from "../lib/fb.mjs";
 
-const id     = process.argv[2];
-const dryRun = process.argv.includes("--dry-run");
+const id        = process.argv[2];
+const dryRun    = process.argv.includes("--dry-run");
+const overwrite = process.argv.includes("--overwrite");
 
 if (!id) { console.error("Usage: node seed-reading-drill.mjs <id> [--dry-run]"); process.exit(1); }
 
@@ -28,8 +29,18 @@ if (!doc.data?.group || !doc.data?.passage) {
 
 const docId = doc.id ?? id;
 
+// Clobber guard — never silently replace an already-published drill.
+const existing = await db.collection("drills").doc(docId).get();
+if (existing.exists && !overwrite) {
+  console.error(`✗ drills/${docId} already exists in Firestore.`);
+  console.error(`  Seeding would clobber the existing published drill.`);
+  console.error(`  Pass --overwrite to replace it, or choose a fresh id/topic for a new drill.`);
+  process.exit(1);
+}
+
 if (dryRun) {
-  console.log(`[dry-run] would write to Firestore drills/${docId}:`);
+  const verb = existing.exists ? "OVERWRITE" : "create";
+  console.log(`[dry-run] would ${verb} Firestore drills/${docId}:`);
   console.log(JSON.stringify(doc, null, 2).slice(0, 800) + "\n  ...");
   process.exit(0);
 }

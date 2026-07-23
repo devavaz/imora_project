@@ -38,6 +38,23 @@ interface Profile {
   isPro?: boolean;
 }
 
+interface DailyQuota {
+  used: number;
+  limit: number;
+  remaining: number;
+}
+
+interface AiUsagePayload {
+  chat?: DailyQuota;
+  writing?: DailyQuota;
+  speaking?: DailyQuota;
+  /** @deprecated use writing — kept for older API payloads */
+  grade?: DailyQuota;
+  /** "day" for Pro (6/day), "month" for Free (50/month) */
+  gradePeriod?: "day" | "month";
+  resetsAt?: string;
+}
+
 const CARD =
   "rounded-2xl bg-white ring-1 ring-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_6px_20px_-12px_rgba(12,23,17,0.12)] max-md:rounded-xl";
 
@@ -69,6 +86,8 @@ export default function ProfilePage() {
 
   const profile: Profile | null = data?.profile ?? null;
   const isPro = !!(data?.profile?.isPro);
+  const aiUsage: AiUsagePayload | null = data?.aiUsage ?? null;
+  const gradePeriod: "day" | "month" = aiUsage?.gradePeriod ?? (isPro ? "day" : "month");
   const loading = authLoading || sessionSyncing || isLoading || (!!user && isFetching);
 
   // ── Local preferences (persisted to localStorage) ──
@@ -194,8 +213,9 @@ export default function ProfilePage() {
                 <LinkRow icon={Info} label="About" hint="Learn more about Get9" href="/profile/about" />
                 <LinkRow icon={Sparkle} label="Changelog" hint="View updates" href="#" />
                 <LinkRow icon={BookOpen} label="Help Center" hint="Browse articles" href="#" />
-                <LinkRow icon={FileText} label="Privacy Policy" href="#" />
-                <LinkRow icon={FileText} label="Terms of Service" href="#" last />
+                <LinkRow icon={FileText} label="Privacy Policy" href="/privacy" />
+                <LinkRow icon={FileText} label="Terms of Service" href="/terms" />
+                <LinkRow icon={FileText} label="Refund Policy" href="/refund-policy" last />
               </SectionCard>
             </div>
 
@@ -243,6 +263,38 @@ export default function ProfilePage() {
                     </button>
                   </div>
                 )}
+              </SectionCard>
+
+              <SectionCard icon={Sparkle} title="AI grading">
+                <div className="space-y-4 pt-1">
+                  <QuotaMeter
+                    label="Writing grades"
+                    used={aiUsage?.writing?.used ?? aiUsage?.grade?.used ?? 0}
+                    limit={aiUsage?.writing?.limit ?? aiUsage?.grade?.limit ?? (isPro ? 6 : 50)}
+                    period={gradePeriod}
+                  />
+                  <QuotaMeter
+                    label="Speaking grades"
+                    used={aiUsage?.speaking?.used ?? 0}
+                    limit={aiUsage?.speaking?.limit ?? (isPro ? 6 : 50)}
+                    period={gradePeriod}
+                  />
+                  <p className="text-center text-[11px] font-medium text-muted">
+                    {isPro
+                      ? "Daily limits · reset at midnight UTC"
+                      : "50 free grades each per month · reset on the 1st"}
+                  </p>
+                  {!isPro && (
+                    <button
+                      type="button"
+                      onClick={() => router.push(pricingHref("/profile"))}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary/10 px-3 py-2.5 text-xs font-bold text-primary transition-colors hover:bg-primary/15"
+                    >
+                      <Lightning size={13} weight="fill" />
+                      Go Pro for daily grading
+                    </button>
+                  )}
+                </div>
               </SectionCard>
 
               <SectionCard icon={GearSix} title="Preferences">
@@ -454,6 +506,82 @@ function KeyVal({ k, v }: { k: string; v: React.ReactNode }) {
   );
 }
 
+function QuotaMeter({
+  label,
+  used,
+  limit,
+  locked,
+  lockedHint,
+  period = "day",
+}: {
+  label: string;
+  used: number;
+  limit: number;
+  locked?: boolean;
+  lockedHint?: string;
+  period?: "day" | "month";
+}) {
+  if (locked || limit <= 0) {
+    return (
+      <div>
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <span className="text-sm font-medium text-foreground">{label}</span>
+          <span className="inline-flex items-center rounded-full bg-surface px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-muted ring-1 ring-border/70">
+            Pro
+          </span>
+        </div>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-surface ring-1 ring-border/50" />
+        <p className="mt-1 text-[11px] font-medium text-muted">
+          {lockedHint ?? "Upgrade to Pro to use this"}
+        </p>
+      </div>
+    );
+  }
+
+  const safeLimit = Math.max(0, limit);
+  const safeUsed = Math.min(Math.max(0, used), safeLimit || used);
+  const pct =
+    safeLimit > 0 ? Math.min(100, Math.round((safeUsed / safeLimit) * 100)) : 0;
+  const remaining = Math.max(0, safeLimit - safeUsed);
+  const exhausted = safeLimit > 0 && remaining === 0;
+  const nearlyFull = pct >= 80;
+
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <span className="text-sm font-medium text-foreground">{label}</span>
+        <span
+          className={`text-xs font-bold tabular-nums ${
+            exhausted ? "text-red-600" : nearlyFull ? "text-amber-600" : "text-muted"
+          }`}
+        >
+          {safeUsed}
+          <span className="font-semibold text-muted/70"> / {safeLimit}</span>
+        </span>
+      </div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-surface ring-1 ring-border/50">
+        <div
+          className={`h-full rounded-full transition-all duration-500 ${
+            exhausted
+              ? "bg-red-500"
+              : nearlyFull
+                ? "bg-amber-500"
+                : "bg-gradient-to-r from-primary to-[#1a9f54]"
+          }`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <p className="mt-1 text-[11px] font-medium text-muted">
+        {exhausted
+          ? period === "month"
+            ? "Limit reached · resets on the 1st"
+            : "Limit reached · try again tomorrow"
+          : `${remaining} remaining ${period === "month" ? "this month" : "today"}`}
+      </p>
+    </div>
+  );
+}
+
 function Toggle({ checked, onChange }: { checked: boolean; onChange: (c: boolean) => void }) {
   return (
     <button
@@ -530,6 +658,14 @@ function ProfileSkeleton() {
             {[1, 2, 3].map((i) => <div key={i} className="h-4 w-full rounded skeleton" />)}
           </div>
           <div className="mt-4 h-10 w-full rounded-xl skeleton" />
+        </div>
+        <div className={`${CARD} p-6 max-md:p-4`}>
+          <div className="mb-4 h-5 w-24 rounded skeleton" />
+          <div className="space-y-4">
+            <div className="h-10 w-full rounded-xl skeleton" />
+            <div className="h-10 w-full rounded-xl skeleton" />
+            <div className="h-8 w-full rounded-xl skeleton" />
+          </div>
         </div>
         <div className={`${CARD} p-6 max-md:p-4`}>
           <div className="mb-4 h-5 w-28 rounded skeleton" />

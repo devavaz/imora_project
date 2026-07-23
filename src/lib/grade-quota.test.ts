@@ -1,33 +1,97 @@
 import { describe, expect, it } from "vitest";
 import {
+  canGradeInPeriod,
   canGradeToday,
+  freeGradeMonthlyLimit,
   gradeDailyLimit,
+  gradeModuleUsed,
+  gradeModuleUsedMonth,
+  gradePeriodForTier,
+  gradeTierLimit,
   nextGradeUsage,
+  nextGradeUsageIn,
 } from "./grade-quota";
 
 describe("gradeDailyLimit", () => {
-  it("gives free less than pro", () => {
-    expect(gradeDailyLimit(false)).toBeLessThan(gradeDailyLimit(true));
+  it("is Pro-only for the daily cadence: free 0, Pro 6", () => {
+    expect(gradeDailyLimit(false)).toBe(0);
+    expect(gradeDailyLimit(true)).toBe(6);
+  });
+});
+
+describe("tier budgets", () => {
+  it("free is billed 50/month, Pro 6/day", () => {
+    expect(gradePeriodForTier(false)).toBe("month");
+    expect(gradePeriodForTier(true)).toBe("day");
+    expect(gradeTierLimit(false)).toBe(freeGradeMonthlyLimit());
+    expect(gradeTierLimit(false)).toBe(50);
+    expect(gradeTierLimit(true)).toBe(6);
+  });
+});
+
+describe("monthly (free) counters", () => {
+  it("reads monthly split fields for the current month only", () => {
+    const usage = { day: "2026-07-16", count: 0, month: "2026-07", writingMonth: 12, speakingMonth: 3 };
+    expect(gradeModuleUsedMonth(usage, "writing", "2026-07")).toBe(12);
+    expect(gradeModuleUsedMonth(usage, "speaking", "2026-07")).toBe(3);
+    // Different month → reset to 0
+    expect(gradeModuleUsedMonth(usage, "writing", "2026-08")).toBe(0);
+  });
+
+  it("gates writing at 50/month without touching speaking", () => {
+    const usage = { day: "2026-07-16", count: 0, month: "2026-07", writingMonth: 50, speakingMonth: 4 };
+    expect(canGradeInPeriod(usage, 50, "month", "2026-07", "writing").allowed).toBe(false);
+    expect(canGradeInPeriod(usage, 50, "month", "2026-07", "speaking")).toEqual({
+      allowed: true,
+      used: 4,
+      remaining: 46,
+    });
+  });
+
+  it("increments only the month counters and preserves the other cadence via merge", () => {
+    expect(
+      nextGradeUsageIn(
+        { day: "2026-07-16", count: 5, writing: 5, month: "2026-07", writingMonth: 9, speakingMonth: 2 },
+        "month",
+        "2026-07",
+        "writing",
+      ),
+    ).toEqual({ month: "2026-07", writingMonth: 10, speakingMonth: 2, monthCount: 12 });
+  });
+
+  it("resets monthly counters on a new month", () => {
+    expect(
+      nextGradeUsageIn(
+        { day: "2026-07-16", count: 0, month: "2026-06", writingMonth: 50, speakingMonth: 50 },
+        "month",
+        "2026-07",
+        "speaking",
+      ),
+    ).toEqual({ month: "2026-07", writingMonth: 0, speakingMonth: 1, monthCount: 1 });
   });
 });
 
 describe("canGradeToday", () => {
-  it("allows when under limit", () => {
-    expect(canGradeToday({ day: "2026-07-16", count: 2 }, 5, "2026-07-16")).toEqual({
+  it("allows when under limit (legacy count → writing)", () => {
+    expect(canGradeToday({ day: "2026-07-16", count: 2 }, 5, "2026-07-16", "writing")).toEqual({
       allowed: true,
       used: 2,
       remaining: 3,
     });
   });
 
-  it("blocks at limit", () => {
-    expect(canGradeToday({ day: "2026-07-16", count: 5 }, 5, "2026-07-16").allowed).toBe(
-      false,
-    );
+  it("blocks writing at limit without blocking speaking", () => {
+    const usage = { day: "2026-07-16", count: 5, writing: 5, speaking: 0 };
+    expect(canGradeToday(usage, 5, "2026-07-16", "writing").allowed).toBe(false);
+    expect(canGradeToday(usage, 5, "2026-07-16", "speaking")).toEqual({
+      allowed: true,
+      used: 0,
+      remaining: 5,
+    });
   });
 
   it("resets on new day", () => {
-    expect(canGradeToday({ day: "2026-07-15", count: 99 }, 5, "2026-07-16")).toEqual({
+    expect(canGradeToday({ day: "2026-07-15", count: 99 }, 5, "2026-07-16", "writing")).toEqual({
       allowed: true,
       used: 0,
       remaining: 5,
@@ -35,10 +99,41 @@ describe("canGradeToday", () => {
   });
 });
 
+describe("gradeModuleUsed", () => {
+  it("reads split fields when present", () => {
+    const usage = { day: "2026-07-16", count: 4, writing: 3, speaking: 1 };
+    expect(gradeModuleUsed(usage, "writing", "2026-07-16")).toBe(3);
+    expect(gradeModuleUsed(usage, "speaking", "2026-07-16")).toBe(1);
+  });
+});
+
 describe("nextGradeUsage", () => {
-  it("increments same day", () => {
-    expect(nextGradeUsage({ day: "2026-07-16", count: 1 }, "2026-07-16")).toEqual({
+  it("increments writing and keeps speaking", () => {
+    expect(
+      nextGradeUsage(
+        { day: "2026-07-16", count: 2, writing: 1, speaking: 1 },
+        "2026-07-16",
+        "writing",
+      ),
+    ).toEqual({
       day: "2026-07-16",
+      writing: 2,
+      speaking: 1,
+      count: 3,
+    });
+  });
+
+  it("increments speaking independently", () => {
+    expect(
+      nextGradeUsage(
+        { day: "2026-07-16", count: 1, writing: 1, speaking: 0 },
+        "2026-07-16",
+        "speaking",
+      ),
+    ).toEqual({
+      day: "2026-07-16",
+      writing: 1,
+      speaking: 1,
       count: 2,
     });
   });

@@ -42,18 +42,39 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const raw = url.searchParams.get("p") || "";
   const key = raw.replace(/^\/+/, ""); // accept "/cambridge/..." or "cambridge/..."
-  if (!key.startsWith("cambridge/") || key.includes("..") || !/\.mp3$/i.test(key)) {
+  // Cambridge listening (copyrighted, Pro-gated) + original Get9 drill audio
+  // (public content — in prod these are served straight from public R2, so this
+  // route only handles the dev-local case for them).
+  const isDrillAudio = key.startsWith("drills/audio/");
+  if (
+    (!key.startsWith("cambridge/") && !isDrillAudio) ||
+    key.includes("..") ||
+    !/\.mp3$/i.test(key)
+  ) {
     return new Response("Invalid path", { status: 400 });
   }
 
-  // Freemium: free sample packs always stream; paid packs need Pro.
-  const access = await canAccessAudioPath(key);
-  if (!access.allowed) {
-    return new Response("Pro required", { status: 403 });
+  // Freemium: free sample packs always stream; paid packs need Pro. Original
+  // drill audio is ungated (parity with public-R2 delivery in production).
+  if (!isDrillAudio) {
+    const access = await canAccessAudioPath(key);
+    if (!access.allowed) {
+      return new Response("Pro required", { status: 403 });
+    }
   }
 
   const forceStream = url.searchParams.get("stream") === "1";
   const ua = request.headers.get("user-agent") || "";
+  const range = request.headers.get("range") || undefined;
+
+  // Original drill audio in dev: served from local public/ (production uses a
+  // direct public-R2 URL and never hits this route). Serve straight from disk so
+  // we don't 302 to an R2 key that lives under a different prefix.
+  if (isDrillAudio && process.env.NODE_ENV !== "production") {
+    const localPath = resolve(process.cwd(), "public", key);
+    if (existsSync(localPath)) return serveLocalFile(localPath, range);
+    return new Response("Not found", { status: 404 });
+  }
 
   // ── Path 1: signed-URL redirect (free R2 egress) ──────────────────────────
   if (!forceStream && !prefersStream(ua)) {
@@ -77,7 +98,6 @@ export async function GET(request: Request) {
   }
 
   // ── Path 2: stream through the server (WebKit / fallback) ──────────────────
-  const range = request.headers.get("range") || undefined;
   try {
     const res = await getR2Client().send(
       new GetObjectCommand({ Bucket: R2_BUCKET, Key: key, Range: range }),

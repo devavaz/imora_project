@@ -144,7 +144,21 @@ inline next to the box.
   the context as a `N_____` placeholder.
 - The context title (first line) renders as a bold header if it contains no blanks.
 
-**`note_completion` context example:**
+**Rich form design (mandatory for S1/S2 forms):**
+
+A bare flat list of `Label: N_____` lines looks nothing like a real IELTS form. Always add structure:
+
+1. **Section headers** — group related fields under a bold-like header ending in `:` or nothing (e.g., `Personal Details:`, `Course Information:`). A 5-field form needs at least one section break; a 6+ field form needs two.
+2. **Bullet points** — prefix every field line with `• `.
+3. **Pre-filled fields** — include 1–2 fields whose answer is already printed (no blank): `• Phone number: 07700 900831`. These add realism and show the student the form's shape without adding questions.
+4. **Partial fill-ins** — embed a blank mid-line when possible: `• Location: 4_____ Community Centre`, `• Full name: Daniel 1_____`. Never all blanks at the end of a line if context can wrap around them.
+
+**`note_completion` context example (PREFERRED — use this structure):**
+```
+"context": "Pottery Class Booking Form\n\nCustomer Details\n• Surname: 1_____\n• Contact number: 07700 900831\n\nCourse Details\n• Level: 2_____\n• Class day: 3_____\n• Location: 4_____ Community Centre\n• Deposit required: £5_____"
+```
+
+**Flat-list example (AVOID — this is the pattern to replace):**
 ```
 "context": "Transport survey\n\nName: 1_____\nDate of journey: 2_____\nBus route number: 3_____\nReason for using bus: 4_____\nDestination: 5_____"
 ```
@@ -172,7 +186,7 @@ Rules:
   "type": "note_completion",
   "instructions": "Complete the form below.\nWrite ONE WORD AND/OR A NUMBER for each answer.",
   "wordLimit": "ONE WORD AND/OR A NUMBER",
-  "context": "Transport survey\n\nName: 1_____\nPostcode: 2_____\nDate of journey: 3_____\nBus route: 4_____\nReason: 5_____",
+  "context": "Transport Survey\n\nPassenger Details\n• Name: 1_____\n• Postcode: 2_____\n\nJourney Details\n• Date of journey: 3_____\n• Bus route number: 4_____\n• Reason for using bus: 5_____",
   "items": [
     { "number": 1, "prompt": "Passenger name" },
     { "number": 2, "prompt": "Postcode" },
@@ -199,21 +213,28 @@ Each item is a sentence with a gap. The gap can be:
 Use inline gaps (option 1) wherever the blank falls naturally mid-sentence.
 The placeholder inside the box is the question number.
 
-**JSON structure:**
+**Sentence quality rules:**
+- Every sentence must be a complete, grammatical IELTS sentence — not a label or a fragment.
+- Prefer inline blanks (`_____` mid-sentence) over appended blanks (blank at the end). Only use appended when the sentence genuinely ends on the answer.
+- Sentences should be independent — each one tests a single fact from the audio without requiring the others.
+
+**JSON structure (5 items — use [1,5] or [1,6], never [1,10]):**
 ```json
 {
-  "range": [1, 10],
+  "range": [1, 5],
   "type": "sentence_completion",
   "instructions": "Complete the sentences below.\nWrite ONE WORD AND/OR A NUMBER for each answer.",
   "wordLimit": "ONE WORD AND/OR A NUMBER",
   "items": [
     { "number": 1, "prompt": "James Clerk Maxwell proposed electromagnetic waves in the _____." },
     { "number": 2, "prompt": "Heinrich Hertz first demonstrated these waves in a _____." },
-    { "number": 3, "prompt": "Marconi's transatlantic transmission took place in _____." }
+    { "number": 3, "prompt": "Marconi's transatlantic transmission took place in _____." },
+    { "number": 4, "prompt": "The first commercial radio broadcast was made in _____." },
+    { "number": 5, "prompt": "By 1930, there were over _____ licensed radio stations in the US." }
   ]
 }
 ```
-No `context` field needed — the prompt IS the sentence.
+No `context` field — the prompt IS the sentence.
 
 ---
 
@@ -435,27 +456,36 @@ Example (one venue — invent a different one next time):
 }
 ```
 
-**Group JSON structure:**
+**Group JSON structure (5 questions, letters A–F with 1 distractor):**
 ```json
 {
-  "range": [15, 20],
-  "type": "map_labeling",
-  "instructions": "Label the map below.\nWrite the correct letter, A–I, next to Questions 15–20.",
-  "choices": [
-    { "label": "A", "text": "car park" },
-    { "label": "B", "text": "sports centre" },
-    { "label": "C", "text": "school" },
-    { "label": "D", "text": "pharmacy" },
-    { "label": "E", "text": "community hall" }
+  “range”: [1, 5],
+  “type”: “map_labeling”,
+  “instructions”: “Label the map below.\nWrite the correct letter, A–F, next to Questions 1–5.”,
+  “choices”: [
+    { “label”: “A”, “text”: “car park” },
+    { “label”: “B”, “text”: “sports centre” },
+    { “label”: “C”, “text”: “school” },
+    { “label”: “D”, “text”: “pharmacy” },
+    { “label”: “E”, “text”: “community hall” },
+    { “label”: “F”, “text”: “café” }
   ],
-  "items": [
-    { "number": 15, "prompt": "School" },
-    { "number": 16, "prompt": "Sports centre" }
+  “items”: [
+    { “number”: 1, “prompt”: “School” },
+    { “number”: 2, “prompt”: “Sports centre” },
+    { “number”: 3, “prompt”: “Car park” },
+    { “number”: 4, “prompt”: “Pharmacy” },
+    { “number”: 5, “prompt”: “Community hall” }
   ]
 }
 ```
-`choices[].text` is for authors/scoring only; students only pick letters.
-Items are the place names from the audio — **not** “Location A / Location B”.
+
+**Critical rules:**
+- `range` size **must equal** the number of `items`. If range is `[1, 5]`, there must be exactly 5 items.
+- `choices` has **one more letter than items** (the extra is a distractor the student must rule out).
+- `choices[].text` is the actual place name at each letter position on the map — for authors/scoring only; students only see letters.
+- Items are the place names from the questions — **not** “Location A / Location B”.
+- Start range at 1 for single-group drills. Multi-group drills number questions continuously (e.g., [6,11] for a second group).
 
 ---
 
@@ -466,11 +496,99 @@ A flowchart parsed from `group.context` — each `→` or `↓`-separated step b
 a box with arrows between them. Blanks inside each step text become inline
 inputs. If `group.choices` exists, a sticky letter bank appears beside the chart.
 
-Complex to author correctly — only use if the topic naturally describes a process
-or a sequence of steps (e.g. a scientific method, a production pipeline).
+Only use when the topic is a natural process or sequence (scientific method, production pipeline, application procedure).
 
-**Context format:** Steps are separated by `\n→ ` or `\n↓ `. Each step is a
-short phrase; blanks use `N_____` format.
+**Context format rules:**
+- Steps are separated by `\n→ ` (horizontal flow) or `\n↓ ` (vertical flow). Pick one direction and use it consistently.
+- Each step is a short phrase (5–12 words). Blanks use `N_____` format, embedded mid-step.
+- Include 2–3 pre-filled steps (no blank) to give the chart body — don't make every step a blank.
+- The title line (first line, no arrow, no blank) renders as a bold header.
+
+**JSON structure:**
+```json
+{
+  "range": [1, 5],
+  "type": "flow_chart_completion",
+  "instructions": "Complete the flow chart below.\nWrite ONE WORD ONLY for each answer.",
+  "wordLimit": "ONE WORD ONLY",
+  "context": "How Cheese Is Made\n\nHeating: Fresh milk is warmed and a starter culture is added\n↓\nSetting: Rennet makes the milk form a soft solid called 1_____\n↓\nCutting: The solid is cut to release a watery liquid called 2_____\n↓\nPressing: The curds are pressed in a mould to give the cheese its 3_____\n↓\nSalting: 4_____ is added for flavour and to preserve the cheese\n↓\nRipening: The cheese is matured in a cool 5_____",
+  "items": [
+    { "number": 1, "prompt": "Soft solid formed when rennet is added" },
+    { "number": 2, "prompt": "Liquid released when the solid is cut" },
+    { "number": 3, "prompt": "What pressing in a mould gives the cheese" },
+    { "number": 4, "prompt": "Added for flavour and preservation" },
+    { "number": 5, "prompt": "Where the cheese is matured" }
+  ]
+}
+```
+No `choices` field for a fill-in flow chart — only add `choices` if the task uses a letter bank (word bank variant).
+
+---
+
+### `summary_completion`
+
+**What the student sees:**  
+A prose paragraph (or short paragraphs with a header) with inline text-input boxes at each blank. Looks like a gapped summary of the lecture/talk.
+
+Best for S4 lectures where the content is dense and naturally summarised; also works for S2 monologues.
+
+**Context format rules:**
+- Write 1–3 short prose paragraphs, with a title line (no blank) as the first line.
+- Blanks embedded **inside sentences** — not all at the end of a line.
+- Include a section sub-header (no blank) between paragraphs for longer summaries (e.g., `\n\nThe Kessler Syndrome\n`).
+- Each blank should test a key content word (noun, adjective) — not function words.
+
+**JSON structure:**
+```json
+{
+  "range": [1, 6],
+  "type": "summary_completion",
+  "instructions": "Complete the summary below.\nWrite ONE WORD ONLY for each answer.",
+  "wordLimit": "ONE WORD ONLY",
+  "context": "Coral reefs under pressure\n\nCoral is an 1_____, not a plant, formed by polyps that build hard skeletons. Reefs support about a 2_____ of marine species and help protect 3_____ from storm waves.\n\nRising temperatures cause 4_____, when corals expel algae. 5_____ of the ocean slows skeleton growth. Local threats include overfishing and 6_____ from construction sites.",
+  "items": [
+    { "number": 1, "prompt": "Coral is an …" },
+    { "number": 2, "prompt": "Reefs support about a … of marine species" },
+    { "number": 3, "prompt": "Reefs help protect …" },
+    { "number": 4, "prompt": "What rising temperatures cause" },
+    { "number": 5, "prompt": "What slows skeleton growth" },
+    { "number": 6, "prompt": "Local threat alongside overfishing" }
+  ]
+}
+```
+
+---
+
+### `short_answer`
+
+**What the student sees:**  
+Each item is a direct question. The student types a short answer (1–3 words) in a text box. No `context` field — the question prompt IS the item.
+
+Typical for S1 (factual enquiries) or S2 (factual tour/talk). Rarely used in S3/S4.
+
+**Rules:**
+- No `context` field on the group.
+- Questions must be clear, specific, and answerable from a single spoken detail.
+- Range **must be 5–7** (same as all other types). Never [1, 10].
+- `wordLimit`: use `"TWO WORDS AND/OR A NUMBER"` for S1 (names, dates, prices); `"ONE WORD ONLY"` only if every answer is a single word.
+- Each question should feel like a distinct fact — avoid asking the same type of thing (e.g., five consecutive price questions).
+
+**JSON structure:**
+```json
+{
+  "range": [1, 5],
+  "type": "short_answer",
+  "instructions": "Answer the questions below.\nWrite NO MORE THAN TWO WORDS AND/OR A NUMBER for each answer.",
+  "wordLimit": "TWO WORDS AND/OR A NUMBER",
+  "items": [
+    { "number": 1, "prompt": "How many hours can a bicycle be hired for?" },
+    { "number": 2, "prompt": "Which item of safety equipment is provided free?" },
+    { "number": 3, "prompt": "What document must customers show to verify their address?" },
+    { "number": 4, "prompt": "What is the deposit for hiring an electric bike?" },
+    { "number": 5, "prompt": "In which month is the cycle scheme closed for maintenance?" }
+  ]
+}
+```
 
 ---
 
@@ -515,13 +633,13 @@ short phrase; blanks use `N_____` format.
       "type": "note_completion",
       "instructions": "Complete the form below.\nWrite ONE WORD AND/OR A NUMBER for each answer.",
       "wordLimit": "ONE WORD AND/OR A NUMBER",
-      "context": "Wayside Camera Club membership form\n\nSurname: 1_____\nHow heard about club: from a 2_____\nExperience level: 3_____\nCamera type: 4_____\nPhone number: 5_____",
+      "context": "Wayside Camera Club — Membership Form\n\nPersonal Details\n• Surname: 1_____\n• Contact number: 07700 900421\n\nMembership Details\n• How heard about club: from a 2_____\n• Experience level: 3_____\n• Camera type: 4_____\n• Monthly fee: £5_____",
       "items": [
         { "number": 1, "prompt": "Surname" },
         { "number": 2, "prompt": "How they heard about the club" },
         { "number": 3, "prompt": "Experience level" },
         { "number": 4, "prompt": "Camera type" },
-        { "number": 5, "prompt": "Phone number" }
+        { "number": 5, "prompt": "Monthly membership fee" }
       ]
     },
     "answers": {
@@ -529,7 +647,7 @@ short phrase; blanks use `N_____` format.
       "2": "friend",
       "3": "beginner",
       "4": "digital",
-      "5": "07700 900421"
+      "5": ["18", "eighteen"]
     }
   }
 }
@@ -1020,6 +1138,7 @@ The word "Section" must not appear in any Narrator turn.
 3. S4: `wordLimit` = `”ONE WORD ONLY”` — never `ONE WORD AND/OR A NUMBER`.
 4. S3: at least 2 groups of different types.
 5. Context titles: short and document-like (not a full sentence).
+5b. `note_completion`/`form_completion` context: uses section headers, bullet points (•), at least 1 pre-filled field, and at least one partial fill-in mid-line. A flat label-per-line list with no sections is wrong.
 6. Every `N_____` placeholder in context uses the exact format (digit + 5 underscores).
 7. `multiple_choice_multi`: `group.choices` (not item options); all items same prompt.
 8. `matching_features`: `group.choices` required; items are short names → descriptors.
@@ -1046,6 +1165,11 @@ The word "Section" must not appear in any Narrator turn.
 26. `matching_features` choices paraphrase audio — no verbatim lifts.
 27. S3 scripts: at least one position change (“I thought X, but actually Y”) and one genuine disagreement.
 28. S3 MC question stems target the final resolved position, not intermediate views.
+29. `map_labeling`: `range` size equals number of `items`; `choices` has exactly one more entry (distractor).
+30. `sentence_completion`: range is [1, 5] or [1, 6] — never [1, 10]; no `context` field.
+31. `flow_chart_completion`: context uses `\n→ ` or `\n↓ ` separators; blanks mid-step; 2–3 pre-filled steps.
+32. `summary_completion`: prose paragraphs with blanks embedded mid-sentence; section sub-headers allowed; no bare label-lists.
+33. `short_answer`: no `context` field; range **5–7 max** (never 10); each item is a full direct question.
 
 ---
 

@@ -7,6 +7,7 @@ import { apiError, apiUnauthorized } from "@/lib/api-error";
 import {
   computeStreakAdvance,
   normalizeLoginDay,
+  STREAK_MIN_PROBLEMS,
   type StreakData,
 } from "@/lib/streak";
 import {
@@ -43,28 +44,28 @@ export async function GET() {
 }
 
 /**
- * Advance the daily streak once per local day. Shared by the `login` and
- * `claim` actions so that either "showing up" signal keeps the streak alive.
+ * Advance the daily streak once per local day. Driven by *today's* activity:
+ * a day counts once the practice bar (≥3 problems) is met, or `force` is set
+ * (the `claim` action, where claiming the reward earns the day outright).
  * Idempotent within a day: if `lastLoginDate` is already today it returns
- * `alreadyTracked` with no writes, so login-then-claim never double-counts.
+ * `alreadyTracked` with no writes, so practice-then-login-then-claim never
+ * double-counts.
  */
 async function advanceStreak(
   profileRef: FirebaseFirestore.DocumentReference,
   data: StreakData,
   tz: string,
   today: string,
+  force = false,
 ) {
-  const lastLogin = normalizeLoginDay(data.lastLoginDate, tz);
-
-  // Whether the previous tracked day met the practice goal (≥3 problems).
-  let lastActiveDayMet = true;
-  if (lastLogin && lastLogin !== today) {
-    const activityDoc = await profileRef.collection("dailyActivity").doc(lastLogin).get();
+  let todayGoalMet = force;
+  if (!todayGoalMet) {
+    const activityDoc = await profileRef.collection("dailyActivity").doc(today).get();
     const ps = activityDoc.exists ? activityDoc.data()?.problemsSolved || 0 : 0;
-    lastActiveDayMet = ps >= 3;
+    todayGoalMet = ps >= STREAK_MIN_PROBLEMS;
   }
 
-  return computeStreakAdvance(data, tz, today, lastActiveDayMet);
+  return computeStreakAdvance(data, tz, today, todayGoalMet);
 }
 
 // ─── POST — streak login tracking + daily reward claim ───────────────────────
@@ -89,8 +90,16 @@ export async function POST(request: Request) {
 
     if (action === "login") {
       const outcome = await advanceStreak(profileRef, data, tz, today);
-      if (outcome.alreadyTracked) {
-        return NextResponse.json({ streak: outcome.streak, message: "Already tracked today" });
+      // Nothing to write when the day is already counted, or not yet earned
+      // (fewer than the daily bar) — the streak advances when practice hits the
+      // goal or the reward is claimed, not merely on page load.
+      if (outcome.alreadyTracked || Object.keys(outcome.updates).length === 0) {
+        return NextResponse.json({
+          streak: outcome.streak,
+          message: outcome.alreadyTracked
+            ? "Already tracked today"
+            : "Streak pending today's practice",
+        });
       }
 
       const updates: Record<string, unknown> = { ...outcome.updates };
@@ -122,10 +131,10 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Already claimed today" }, { status: 400 });
       }
 
-      // Claiming the daily bonus also counts as showing up: advance the streak
-      // (idempotent if `login` already ran today) so the reward and streak stay
-      // in sync even when the background login ping never fired.
-      const outcome = await advanceStreak(profileRef, data, tz, today);
+      // Claiming the daily bonus earns the day outright (force = true): the
+      // streak advances even if the 3-problem practice bar wasn't hit. Idempotent
+      // if practice or `login` already counted today.
+      const outcome = await advanceStreak(profileRef, data, tz, today, true);
 
       const streak = outcome.streak || 1;
       const phase = rewardPhaseForStreak(streak);

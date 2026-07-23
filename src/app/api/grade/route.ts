@@ -10,10 +10,13 @@ import {
   isValidGradeResult,
 } from "@/lib/grade-cache";
 import {
-  canGradeToday,
-  gradeDailyLimit,
-  gradeDayKey,
-  nextGradeUsage,
+  canGradeInPeriod,
+  gradePeriodForTier,
+  gradePeriodKey,
+  gradeTierLimit,
+  nextGradeUsageIn,
+  type GradeModule,
+  type GradePeriod,
   type GradeUsageDoc,
 } from "@/lib/grade-quota";
 import { gradeWithGemini, type GradeResult } from "@/lib/grade";
@@ -79,27 +82,54 @@ async function durableSet(key: string, grade: GradeResult): Promise<void> {
   }
 }
 
-async function assertDailyQuota(
+async function assertGradeQuota(
   uid: string,
   isPro: boolean,
-): Promise<{ ok: true; limit: number } | { ok: false; response: NextResponse }> {
-  const limit = gradeDailyLimit(isPro);
-  const today = gradeDayKey();
+  module: GradeModule,
+): Promise<
+  | { ok: true; limit: number; period: GradePeriod }
+  | { ok: false; response: NextResponse }
+> {
+  const period = gradePeriodForTier(isPro);
+  const limit = gradeTierLimit(isPro);
+  const label = module === "speaking" ? "speaking" : "writing";
+  const window = period === "day" ? "day" : "month";
+  const when = period === "day" ? "tomorrow" : "next month";
+
+  if (limit <= 0) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          error: `AI ${label} grading is currently unavailable.`,
+          code: "GRADE_LIMIT",
+          module,
+          period,
+          limit: 0,
+          used: 0,
+          remaining: 0,
+        },
+        { status: 429 },
+      ),
+    };
+  }
+
+  const key = gradePeriodKey(period);
   const ref = adminDb.collection("grade_usage").doc(uid);
 
   try {
     const snap = await ref.get();
     const raw = snap.data() as GradeUsageDoc | undefined;
-    const check = canGradeToday(raw, limit, today);
+    const check = canGradeInPeriod(raw, limit, period, key, module);
     if (!check.allowed) {
       return {
         ok: false,
         response: NextResponse.json(
           {
-            error: isPro
-              ? `Daily AI grade limit reached (${limit}/day). Try again tomorrow.`
-              : `Free plan: ${limit} AI grades per day. Upgrade to Pro for more.`,
-            code: "GRADE_DAILY_LIMIT",
+            error: `AI ${label} grade limit reached (${limit}/${window}). Try again ${when}.`,
+            code: "GRADE_LIMIT",
+            module,
+            period,
             limit,
             used: check.used,
             remaining: 0,
@@ -108,40 +138,36 @@ async function assertDailyQuota(
         ),
       };
     }
-    return { ok: true, limit };
+    return { ok: true, limit, period };
   } catch (e) {
-    // Fail closed for free tier (Gemini cost control). Pro may continue if
-    // Firestore is briefly unavailable after burst rate-limit already applied.
+    // Allow the grade through if Firestore is briefly unavailable after a burst.
     if (isFirestoreQuotaError(e) || isFirestoreTransientError(e)) {
-      if (!isPro) {
-        return {
-          ok: false,
-          response: NextResponse.json(
-            { error: "Grading temporarily unavailable. Try again shortly." },
-            { status: 503 },
-          ),
-        };
-      }
-      console.warn("[grade] daily quota check skipped (Firestore issue)");
-      return { ok: true, limit };
+      console.warn("[grade] quota check skipped (Firestore issue)");
+      return { ok: true, limit, period };
     }
     throw e;
   }
 }
 
-/** Count a successful Gemini call against the daily budget. */
-async function incrementDailyQuota(uid: string): Promise<number> {
-  const today = gradeDayKey();
+/** Count a successful Gemini call against the module's budget for its period. */
+async function incrementGradeQuota(
+  uid: string,
+  module: GradeModule,
+  period: GradePeriod,
+): Promise<number> {
+  const key = gradePeriodKey(period);
   const ref = adminDb.collection("grade_usage").doc(uid);
   try {
-    const remaining = await adminDb.runTransaction(async (tx) => {
+    return await adminDb.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const raw = snap.data() as GradeUsageDoc | undefined;
-      const next = nextGradeUsage(raw, today);
+      const next = nextGradeUsageIn(raw, period, key, module);
       tx.set(ref, { ...next, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-      return next.count;
+      if (period === "day") {
+        return module === "speaking" ? (next.speaking ?? 0) : (next.writing ?? 0);
+      }
+      return module === "speaking" ? (next.speakingMonth ?? 0) : (next.writingMonth ?? 0);
     });
-    return remaining;
   } catch {
     return -1;
   }
@@ -154,11 +180,12 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { module } = body as { module?: string; text?: string };
+    const moduleRaw = (body as { module?: string; text?: string }).module;
 
-    if (module !== "writing" && module !== "speaking") {
+    if (moduleRaw !== "writing" && moduleRaw !== "speaking") {
       return NextResponse.json({ error: "Invalid module" }, { status: 400 });
     }
+    const module: GradeModule = moduleRaw;
     if (typeof body.text !== "string" || body.text.trim().length < 20) {
       return NextResponse.json(
         { error: "Please provide a response of at least 20 characters." },
@@ -198,22 +225,26 @@ export async function POST(request: Request) {
     });
     if (limited) return limited;
 
-    // 4) Daily billable budget (check only — count after successful Gemini)
-    const quota = await assertDailyQuota(user.uid, isPro);
+    // 4) Billable budget per module (Free 50/month, Pro 6/day) — check only,
+    //    count after a successful Gemini call.
+    const quota = await assertGradeQuota(user.uid, isPro, module);
     if (!quota.ok) return quota.response;
 
     // 5) Gemini (the expensive part)
     const grade = await gradeWithGemini(input);
     memSet(key, grade);
     void durableSet(key, grade);
-    const used = await incrementDailyQuota(user.uid);
-    const remainingToday =
-      used < 0 ? -1 : Math.max(0, quota.limit - used);
+    const used = await incrementGradeQuota(user.uid, module, quota.period);
+    const remaining = used < 0 ? -1 : Math.max(0, quota.limit - used);
 
     return NextResponse.json({
       grade,
       cached: false,
-      remainingToday,
+      remaining,
+      // `remainingToday` kept for older clients (now the period's remaining).
+      remainingToday: remaining,
+      period: quota.period,
+      module,
     });
   } catch (error) {
     const msg = (error as Error).message ?? "";

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth-server";
-import { isAdminUser } from "@/lib/admin";
+import { isAdminUser, isOwner } from "@/lib/admin";
 import { getCambridgeCatalog } from "@/data/cambridge/queries";
 import {
   enumerateSlots,
@@ -15,14 +15,54 @@ import {
 
 export const dynamic = "force-dynamic";
 
-async function requireOwner() {
-  const user = await getUser({ checkRevoked: true });
-  return isAdminUser(user) ? user : null;
+/**
+ * Auth for admin asset mutations.
+ *
+ * - 401 when there is no valid session cookie → client can re-mint + retry
+ * - 403 when signed in but not admin/owner
+ *
+ * Intentionally does NOT use `checkRevoked: true`. That option hits Firebase's
+ * Auth backend on every call and was a common source of intermittent 403s
+ * (network blip → verify throws → treated as "not logged in"). Cryptographic
+ * session-cookie verify is enough for image override uploads.
+ */
+async function requireAdmin(): Promise<
+  | { ok: true; user: NonNullable<Awaited<ReturnType<typeof getUser>>> }
+  | { ok: false; response: NextResponse }
+> {
+  const user = await getUser();
+  if (!user) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          error:
+            "Not signed in — session cookie missing. Sign in again, then retry upload.",
+        },
+        { status: 401 },
+      ),
+    };
+  }
+  if (!isAdminUser(user)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          error: isOwner(user.email)
+            ? "Owner email matched but session has no admin claim — run: node scripts/set-admin.mjs avazbeksj@gmail.com then sign out/in"
+            : `Forbidden — signed in as ${user.email ?? user.uid}, not admin. Grant with: node scripts/set-admin.mjs <email-or-uid>`,
+        },
+        { status: 403 },
+      ),
+    };
+  }
+  return { ok: true, user };
 }
 
 // GET — every image slot across all books, with its current (override or default) URL.
 export async function GET() {
-  if (!(await requireOwner())) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const gate = await requireAdmin();
+  if (!gate.ok) return gate.response;
   try {
     const [{ tests }, overrides] = await Promise.all([getCambridgeCatalog(), getAssetOverrideDocs()]);
     const slots: (AssetSlot & { overridden: boolean; currentUrl: string; updatedAt: string | null })[] = [];
@@ -48,7 +88,8 @@ export async function GET() {
 
 // POST (multipart) — upload a replacement image for a slot. fields: slot, file.
 export async function POST(req: Request) {
-  if (!(await requireOwner())) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const gate = await requireAdmin();
+  if (!gate.ok) return gate.response;
   try {
     const form = await req.formData();
     const slot = String(form.get("slot") ?? "").trim();
@@ -110,7 +151,8 @@ export async function POST(req: Request) {
 
 // DELETE ?slot=… — revert a slot to its default image.
 export async function DELETE(req: Request) {
-  if (!(await requireOwner())) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const gate = await requireAdmin();
+  if (!gate.ok) return gate.response;
   try {
     const slot = (new URL(req.url).searchParams.get("slot") ?? "").trim();
     if (!isValidAssetSlotId(slot)) {

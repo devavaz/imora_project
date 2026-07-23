@@ -4,6 +4,15 @@ import { getUser } from "@/lib/auth-server";
 import { resolveProfile } from "@/lib/profile-server";
 import { getCourse } from "@/lib/courses";
 import { getCachedLeaderboard, getUserRankFromCache } from "@/lib/leaderboard-cache";
+import { aiDailyLimit, aiDayKey, canAiToday, type AiUsageDoc } from "@/lib/ai-quota";
+import {
+  gradePeriodForTier,
+  gradePeriodKey,
+  gradeTierLimit,
+  canGradeInPeriod,
+  type GradeUsageDoc,
+} from "@/lib/grade-quota";
+import { isProActive } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -15,17 +24,59 @@ export async function GET() {
     const uid = user.uid;
     const profileRef = adminDb.collection("profiles").doc(uid);
 
-    // ── 2 parallel reads ──────────────────────────────────────────────────────
-    const [profileDoc, coursesSnapshot] = await Promise.all([
+    // ── Parallel reads ────────────────────────────────────────────────────────
+    const [profileDoc, coursesSnapshot, aiUsageSnap, gradeUsageSnap] = await Promise.all([
       profileRef.get(),
       adminDb.collection("users").doc(uid).collection("courses").get(),
+      adminDb.collection("ai_usage").doc(uid).get(),
+      adminDb.collection("grade_usage").doc(uid).get(),
     ]);
 
     // ── Profile ───────────────────────────────────────────────────────────────
     const profileData = await resolveProfile(user, profileDoc);
+    const isPro = isProActive(profileData);
 
     // Bookmarks live in the profile doc — no extra read needed
     const bookmarks: unknown[] = profileData.bookmarks || [];
+
+    // ── AI quotas: chat is daily; grades are Free 50/month or Pro 6/day ────────
+    const today = aiDayKey();
+    const gradePeriod = gradePeriodForTier(isPro);
+    const gradeLimit = gradeTierLimit(isPro);
+    const gradeKey = gradePeriodKey(gradePeriod);
+    const gradeRaw = gradeUsageSnap.data() as GradeUsageDoc | undefined;
+    const chatCheck = canAiToday(
+      aiUsageSnap.data() as AiUsageDoc | undefined,
+      aiDailyLimit(isPro),
+      today,
+    );
+    const writingCheck = canGradeInPeriod(gradeRaw, gradeLimit, gradePeriod, gradeKey, "writing");
+    const speakingCheck = canGradeInPeriod(gradeRaw, gradeLimit, gradePeriod, gradeKey, "speaking");
+    const aiUsage = {
+      chat: {
+        used: chatCheck.used,
+        limit: aiDailyLimit(isPro),
+        remaining: chatCheck.remaining,
+      },
+      writing: {
+        used: writingCheck.used,
+        limit: gradeLimit,
+        remaining: writingCheck.remaining,
+      },
+      speaking: {
+        used: speakingCheck.used,
+        limit: gradeLimit,
+        remaining: speakingCheck.remaining,
+      },
+      // Back-compat for any client still reading `grade` as writing only
+      grade: {
+        used: writingCheck.used,
+        limit: gradeLimit,
+        remaining: writingCheck.remaining,
+      },
+      gradePeriod,
+      resetsAt: gradePeriod === "day" ? ("UTC midnight" as const) : ("monthly" as const),
+    };
 
     // ── Courses ───────────────────────────────────────────────────────────────
     const courses = coursesSnapshot.docs.map(doc => {
@@ -50,7 +101,13 @@ export async function GET() {
       rank = leaderboard.find(e => e.isYou)?.rank ?? null;
     }
 
-    return NextResponse.json({ profile: profileData, courses, bookmarks, rank });
+    return NextResponse.json({
+      profile: profileData,
+      courses,
+      bookmarks,
+      rank,
+      aiUsage,
+    });
   } catch (error) {
     return NextResponse.json({ error: (error as Error).message }, { status: 500 });
   }

@@ -58,22 +58,89 @@ const ROOT = process.cwd();
 
 console.log(`${dryRun ? "DRY-RUN " : ""}Seeding Firestore → project "${projectId}"${only ? ` (only: ${[...only].join(", ")})` : ""}\n`);
 
-// ── batched writer (Firestore caps at 500 ops/commit) ───────────────────────
+// ── batched writer ──────────────────────────────────────────────────────────
+// Firestore limits: 500 ops/commit and ~10 MiB request size. Cambridge test
+// docs average ~125KB, so packing hundreds of sets into one commit trips the
+// size limit and the default 60s gRPC deadline (DEADLINE_EXCEEDED).
+const BATCH_MAX_OPS = 40;
+const BATCH_MAX_BYTES = 6 * 1024 * 1024; // stay well under the 10 MiB cap
+const BATCH_MAX_RETRIES = 5;
+
+function estimateBytes(data) {
+  try {
+    return Buffer.byteLength(JSON.stringify(data), "utf8");
+  } catch {
+    return 256 * 1024;
+  }
+}
+
+function isRetryableFirestoreError(err) {
+  const code = err?.code;
+  // gRPC: 4 DEADLINE_EXCEEDED, 8 RESOURCE_EXHAUSTED, 13 INTERNAL, 14 UNAVAILABLE
+  if (code === 4 || code === 8 || code === 13 || code === 14) return true;
+  const msg = String(err?.message ?? err ?? "");
+  return /DEADLINE_EXCEEDED|UNAVAILABLE|RESOURCE_EXHAUSTED|ECONNRESET|ETIMEDOUT|RST_STREAM|GOAWAY/i.test(msg);
+}
+
+async function commitWithRetry(batch, meta = {}) {
+  let attempt = 0;
+  for (;;) {
+    try {
+      await batch.commit();
+      return;
+    } catch (err) {
+      attempt++;
+      if (!isRetryableFirestoreError(err) || attempt > BATCH_MAX_RETRIES) throw err;
+      const delay = Math.min(30_000, 1000 * 2 ** (attempt - 1)) + Math.floor(Math.random() * 400);
+      const ops = meta.ops ?? "?";
+      const kb = meta.bytes != null ? `${Math.round(meta.bytes / 1024)}KB` : "?";
+      console.warn(
+        `  ⚠ batch commit failed (${ops} ops, ~${kb}, attempt ${attempt}/${BATCH_MAX_RETRIES}): ${String(err.message ?? err).slice(0, 100)} — retry in ${delay}ms`,
+      );
+      await new Promise((r) => setTimeout(r, delay));
+    }
+  }
+}
+
 function makeWriter() {
   let batch = db.batch();
   let n = 0;
+  let bytes = 0;
   let committed = 0;
+  let batches = 0;
+
+  async function commitPending() {
+    if (n === 0) return;
+    await commitWithRetry(batch, { ops: n, bytes });
+    committed += n;
+    batches++;
+    batch = db.batch();
+    n = 0;
+    bytes = 0;
+  }
+
   return {
     async set(ref, data, options) {
-      if (dryRun) { committed++; return; }
+      if (dryRun) {
+        committed++;
+        return;
+      }
+      const size = estimateBytes(data);
+      // Flush first if this doc would push us over soft limits (single large docs still go alone).
+      if (n > 0 && (n >= BATCH_MAX_OPS || bytes + size > BATCH_MAX_BYTES)) {
+        await commitPending();
+      }
       if (options) batch.set(ref, data, options);
       else batch.set(ref, data);
       n++;
-      if (n >= 450) { await batch.commit(); batch = db.batch(); committed += n; n = 0; }
+      bytes += size;
+      if (n >= BATCH_MAX_OPS || bytes >= BATCH_MAX_BYTES) {
+        await commitPending();
+      }
     },
     async flush() {
-      if (!dryRun && n > 0) { await batch.commit(); committed += n; n = 0; }
-      return committed;
+      if (!dryRun) await commitPending();
+      return { committed, batches };
     },
   };
 }
@@ -181,9 +248,13 @@ async function seedCambridge() {
       testSummaries,
     });
     books++;
+    // Per-book progress keeps long seeds visible and forces a flush cadence
+    // even when a book has few tests.
+    if (books % 5 === 0) process.stdout.write(`  … ${books} books / ${tests} tests committed so far\r`);
   }
-  await w.flush();
-  console.log(`  cambridge_books: ${books}  ·  cambridge_tests: ${tests}`);
+  const { batches } = await w.flush();
+  if (books >= 5) process.stdout.write("\n");
+  console.log(`  cambridge_books: ${books}  ·  cambridge_tests: ${tests}  ·  batches: ${batches ?? 0}`);
 }
 
 // ── 2. Curriculum (single doc) ──────────────────────────────────────────────

@@ -146,7 +146,7 @@ These rules govern the content you put into each `test-<n>.json`.
   `matching_sentence_endings`
 - `multiple_choice` (single answer) / `multiple_choice_multi` (Choose TWO/THREE)
 - `sentence_completion` / `summary_completion` / `note_completion` /
-  `table_completion` / `flow_chart_completion`
+  `form_completion` / `table_completion` / `flow_chart_completion`
 - `diagram_labeling` / `short_answer`
 - `map_labeling` (listening only)
 

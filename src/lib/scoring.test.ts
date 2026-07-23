@@ -36,6 +36,15 @@ describe("isAnswerCorrect", () => {
     expect(isAnswerCorrect(["a", "c"], ["A", "B"])).toBe(false);
   });
 
+  it("scores multi-part form blanks (e.g. three working days) as a set", () => {
+    // zim-1 T5 Q5: 5_____ , _____ and _____ → one mark if all three days match any order
+    const key = ["Saturdays", "Tuesdays", "Fridays"];
+    expect(isAnswerCorrect(["Tuesdays", "Fridays", "Saturdays"], key)).toBe(true);
+    expect(isAnswerCorrect(["Saturdays", "Tuesdays", "Fridays"], key)).toBe(true);
+    expect(isAnswerCorrect(["Saturdays", "Tuesdays", ""], key)).toBe(false);
+    expect(isAnswerCorrect(["Saturdays", "Wednesdays", "Fridays"], key)).toBe(false);
+  });
+
   it("falls back to alt-answer mode for mismatched lengths", () => {
     // Key lists two accepted alternates; user typed one of them.
     expect(isAnswerCorrect(["colour"], ["color", "colour"])).toBe(true);
