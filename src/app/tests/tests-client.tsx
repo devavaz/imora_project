@@ -21,6 +21,8 @@ import {
   FileCheck,
   Trophy,
   Bot,
+  ClipboardCheck,
+  Timer,
   type LucideIcon,
 } from "lucide-react";
 import { Pagination } from "@/components/ui/pagination";
@@ -49,6 +51,8 @@ export type Skill = "Reading" | "Listening" | "Writing" | "Speaking";
 export type Category = "cambridge" | "trainer" | "past-papers" | "extra" | "mock";
 /** Hub tab filter: "all" shows every catalog source. */
 export type HubCategory = "all" | Category;
+/** Hub tab set — categories plus the synthetic "simulation" (Full Mock) view. */
+export type HubTab = HubCategory | "simulation";
 export type Part = "Full Test" | "Part 1" | "Part 2" | "Part 3" | "Part 4";
 export type Difficulty = "Easy" | "Medium" | "Hard";
 
@@ -78,12 +82,28 @@ export interface TestItem {
   sessionKey?: string;
 }
 
-interface TestsClientProps {
-  tests: TestItem[];
+/** One "Full Mock" card — a whole test sat end-to-end (L→R→W→S). */
+export interface MockTestItem {
+  id: string;
+  bookId: string;
+  testNumber: number;
+  title: string;
+  bookTitle: string;
+  category: Category;
+  href: string;
+  isPremium: boolean;
+  sessionKey: string;
 }
 
-// Extra sits next to Cambridge (not merged into it).
-const CATEGORY_TABS: Array<{ id: HubCategory; label: string; icon: LucideIcon }> = [
+interface TestsClientProps {
+  tests: TestItem[];
+  mockTests: MockTestItem[];
+}
+
+// Extra sits next to Cambridge (not merged into it). "Full Mock" is a distinct
+// browse mode (whole tests sat end-to-end), placed first as the headline flow.
+const CATEGORY_TABS: Array<{ id: HubTab; label: string; icon: LucideIcon }> = [
+  { id: "simulation", label: "Full Mock", icon: ClipboardCheck },
   { id: "all", label: "All", icon: LayoutGrid },
   { id: "cambridge", label: "Cambridge", icon: GraduationCap },
   { id: "extra", label: "Extra", icon: Trophy },
@@ -190,13 +210,14 @@ const SKILL_THEME: Record<
 
 
 const VALID_SKILLS: Skill[] = ["Reading", "Listening", "Writing", "Speaking"];
-const VALID_HUB_CATEGORIES: HubCategory[] = [
+const VALID_HUB_CATEGORIES: HubTab[] = [
   "all",
   "cambridge",
   "extra",
   "trainer",
   "past-papers",
   "mock",
+  "simulation",
 ];
 const VALID_PARTS: Part[] = ["Full Test", "Part 1", "Part 2", "Part 3", "Part 4"];
 const PER_PAGE = 12;
@@ -209,7 +230,7 @@ function partFromSearchParam(raw: string | null): Part {
   return "Full Test";
 }
 
-export function TestsClient({ tests }: TestsClientProps) {
+export function TestsClient({ tests, mockTests }: TestsClientProps) {
   const searchParams = useSearchParams();
   const { isPro } = usePro();
 
@@ -221,9 +242,11 @@ export function TestsClient({ tests }: TestsClientProps) {
   }, []);
   const isDone = (t: TestItem) => !!t.sessionKey && completedTests.has(t.sessionKey);
   const isLocked = (t: TestItem) => !canAccess(isPro, !t.isPremium);
+  const isMockDone = (m: MockTestItem) => completedTests.has(m.sessionKey);
+  const isMockLocked = (m: MockTestItem) => !canAccess(isPro, !m.isPremium);
 
-  const [activeCategory, setActiveCategoryState] = useState<HubCategory>(() => {
-    const v = searchParams.get("category") as HubCategory | null;
+  const [activeCategory, setActiveCategoryState] = useState<HubTab>(() => {
+    const v = searchParams.get("category") as HubTab | null;
     return v && VALID_HUB_CATEGORIES.includes(v) ? v : "all";
   });
   const [activeSkill, setActiveSkillState] = useState<Skill>(() => {
@@ -272,7 +295,7 @@ export function TestsClient({ tests }: TestsClientProps) {
     setPageState(1);
   };
 
-  const setActiveCategory = (cat: HubCategory) => {
+  const setActiveCategory = (cat: HubTab) => {
     setActiveCategoryState(cat);
     setPageState(1);
   };
@@ -285,11 +308,14 @@ export function TestsClient({ tests }: TestsClientProps) {
   // Which categories have any data → others get a "SOON" badge.
   // "All" is active whenever any test exists.
   const categoriesWithContent = useMemo(() => {
-    const s = new Set<HubCategory>();
+    const s = new Set<HubTab>();
     for (const t of tests) s.add(t.category);
     if (s.size > 0) s.add("all");
+    if (mockTests.length > 0) s.add("simulation");
     return s;
-  }, [tests]);
+  }, [tests, mockTests]);
+
+  const isSimulation = activeCategory === "simulation";
 
   const showCategoryBadge = activeCategory === "all";
 
@@ -352,6 +378,15 @@ export function TestsClient({ tests }: TestsClientProps) {
   const safePage = Math.min(Math.max(1, page), totalPages);
   const pagedTests = filteredTests.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE);
 
+  // Full Mock view paginates over its own list (simulation is a synthetic
+  // category, so it isn't part of `filteredTests`). Shares the same `page` state.
+  const mockTotalPages = Math.max(1, Math.ceil(mockTests.length / PER_PAGE));
+  const mockSafePage = Math.min(Math.max(1, page), mockTotalPages);
+  const pagedMockTests = mockTests.slice(
+    (mockSafePage - 1) * PER_PAGE,
+    mockSafePage * PER_PAGE,
+  );
+
   // When a part chip is active, every card is a part card — render the compact
   // grid for the whole page. Splitting full/part only matters on Full Test.
   const isPartView = activePart !== "Full Test";
@@ -413,6 +448,23 @@ export function TestsClient({ tests }: TestsClientProps) {
           })}
         </div>
 
+        {isSimulation ? (
+          <>
+            <MockGrid
+              mockTests={pagedMockTests}
+              isLocked={isMockLocked}
+              isDone={isMockDone}
+              unlockHref={unlockHref}
+              onNavigate={() => rememberTestsHub(hubPath)}
+            />
+            <Pagination
+              page={mockSafePage}
+              totalPages={mockTotalPages}
+              onPageChange={setPage}
+            />
+          </>
+        ) : (
+        <>
         {/* Skill Sub-tabs */}
         <div className="flex items-center gap-6 border-b border-border/40">
           {SKILL_TABS.map(({ id, icon: Icon }) => {
@@ -668,7 +720,121 @@ export function TestsClient({ tests }: TestsClientProps) {
         )}
 
         <Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />
+        </>
+        )}
       </PageShell>
+    </div>
+  );
+}
+
+function MockGrid({
+  mockTests,
+  isLocked,
+  isDone,
+  unlockHref,
+  onNavigate,
+}: {
+  mockTests: MockTestItem[];
+  isLocked: (m: MockTestItem) => boolean;
+  isDone: (m: MockTestItem) => boolean;
+  unlockHref: string;
+  onNavigate: () => void;
+}) {
+  if (mockTests.length === 0) {
+    return (
+      <div className="py-16 text-center space-y-1.5 max-w-sm mx-auto">
+        <h3 className="text-base font-semibold text-foreground">No full mocks yet</h3>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          Full mocks appear once a Cambridge test has Listening, Reading, and
+          Writing content seeded.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-start gap-3 rounded-xl border border-border/60 bg-secondary/25 px-4 py-3">
+        <Timer className="h-4 w-4 mt-0.5 shrink-0 text-brand-primary" strokeWidth={1.75} />
+        <p className="text-xs text-muted-foreground/80 leading-relaxed">
+          <span className="font-semibold text-foreground">Exam simulation.</span>{" "}
+          Sit a whole test in the real IELTS order — Listening → Reading → Writing
+          → Speaking — with real per-section timers that auto-advance. One combined
+          band at the end.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {mockTests.map((test) => {
+          const locked = isLocked(test);
+          const href = locked ? unlockHref : test.href;
+          const done = isDone(test);
+          return (
+            <Link
+              key={test.id}
+              href={href}
+              className="block group"
+              onClick={onNavigate}
+            >
+              <Card
+                className={cn(
+                  "cursor-pointer hover:ring-brand-primary/20 hover:border-brand-primary/15 transition-all duration-200 flex flex-col justify-between min-h-[150px] bg-card relative overflow-hidden h-full",
+                  locked && "opacity-90",
+                )}
+              >
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between text-xsmall text-muted-foreground/65">
+                    <div className="flex items-center gap-1 flex-wrap">
+                      <Badge variant="outline" className={cn(CARD_CHIP, CATEGORY_BADGE[test.category])}>
+                        {CATEGORY_LABEL[test.category]}
+                      </Badge>
+                      <Badge variant="outline" className="text-xsmall px-1.5 py-0 border-border/70 bg-background/50 font-medium">
+                        Full Mock
+                      </Badge>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {locked ? <ProBadge /> : !test.isPremium ? <FreeBadge /> : null}
+                      <div className="flex items-center gap-1">
+                        <Clock className="h-3 w-3 opacity-60" strokeWidth={1.5} />
+                        <span>~2h 45m</span>
+                      </div>
+                    </div>
+                  </div>
+                  <CardTitle className="text-sm font-semibold tracking-tight text-foreground group-hover:text-brand-primary transition-colors mt-2.5 leading-snug">
+                    {test.title}
+                  </CardTitle>
+                </CardHeader>
+
+                <CardContent className="pb-3 flex-1">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground/75">
+                    <span className="flex items-center gap-1"><Headphones className="h-3 w-3" /> Listening</span>
+                    <span className="flex items-center gap-1"><BookOpen className="h-3 w-3" /> Reading</span>
+                    <span className="flex items-center gap-1"><PenLine className="h-3 w-3" /> Writing</span>
+                    <span className="flex items-center gap-1"><Mic className="h-3 w-3" /> Speaking</span>
+                  </div>
+                </CardContent>
+
+                <CardFooter className="py-2.5 px-4 flex items-center justify-between text-[11px] bg-secondary/25 border-t border-border/30">
+                  {done ? (
+                    <span className="flex items-center gap-1 text-xsmall font-semibold text-emerald-600">
+                      <CheckCircle2 className="h-3 w-3" strokeWidth={2} />
+                      Completed
+                    </span>
+                  ) : (
+                    <span className="text-xsmall text-muted-foreground/55 font-medium">
+                      4 sections · 1 sitting
+                    </span>
+                  )}
+                  <span className="text-[11px] font-semibold text-muted-foreground group-hover:text-brand-primary flex items-center gap-1 transition-colors">
+                    <span>{locked ? "Unlock" : done ? "Retake" : "Start mock"}</span>
+                    <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                </CardFooter>
+              </Card>
+            </Link>
+          );
+        })}
+      </div>
     </div>
   );
 }

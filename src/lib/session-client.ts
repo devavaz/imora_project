@@ -33,13 +33,20 @@ export function clearSessionStamps(): void {
   } catch {}
 }
 
-/** Exchange the Firebase ID token for the HttpOnly __session cookie. */
-export async function mintSessionCookie(user: User): Promise<boolean> {
+/**
+ * Exchange the Firebase ID token for the HttpOnly __session cookie.
+ * @param forceRefresh — force a new ID token (picks up admin claim changes).
+ */
+export async function mintSessionCookie(
+  user: User,
+  opts?: { forceRefresh?: boolean },
+): Promise<boolean> {
   try {
-    const idToken = await user.getIdToken();
+    const idToken = await user.getIdToken(opts?.forceRefresh === true);
     const res = await fetch("/api/auth/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
       body: JSON.stringify({ idToken }),
     });
     if (res.ok) {
@@ -54,6 +61,29 @@ export async function mintSessionCookie(user: User): Promise<boolean> {
 }
 
 /**
+ * Make sure the HttpOnly __session cookie exists before a privileged action
+ * (admin image upload, etc.). The UI can show as "admin" from client Firebase
+ * state while the cookie is missing (stamp still "fresh" after cookie clear).
+ *
+ * - forceRefresh: true → always mint (admin mutations; ignore stamp)
+ * - forceRefresh: false → mint only if stamp is missing/stale
+ *
+ * Returns false when signed out or mint fails.
+ */
+export async function ensureSessionCookie(opts?: {
+  forceRefresh?: boolean;
+}): Promise<boolean> {
+  const { auth } = await import("@/lib/firebase/client");
+  const user = auth.currentUser;
+  if (!user) return false;
+  if (opts?.forceRefresh) {
+    return mintSessionCookie(user, { forceRefresh: true });
+  }
+  if (hasFreshSessionStamp(user.uid)) return true;
+  return mintSessionCookie(user, { forceRefresh: false });
+}
+
+/**
  * fetch() that recovers from a missing/expired session cookie: on 401, re-mint
  * from the signed-in Firebase user and retry once.
  */
@@ -61,12 +91,13 @@ export async function fetchWithSessionRetry(
   input: RequestInfo | URL,
   init?: RequestInit,
 ): Promise<Response> {
-  let res = await fetch(input, init);
+  const withCreds: RequestInit = { credentials: "same-origin", ...init };
+  let res = await fetch(input, withCreds);
   if (res.status === 401) {
     const { auth } = await import("@/lib/firebase/client");
     const user = auth.currentUser;
-    if (user && (await mintSessionCookie(user))) {
-      res = await fetch(input, init);
+    if (user && (await mintSessionCookie(user, { forceRefresh: true }))) {
+      res = await fetch(input, withCreds);
     }
   }
   return res;
