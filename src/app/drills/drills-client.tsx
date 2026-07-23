@@ -46,6 +46,7 @@ const ICON_BY_TYPE: Record<QuestionType, LucideIcon> = {
   sentence_completion: FileText,
   summary_completion: BookOpen,
   note_completion: StickyNote,
+  form_completion: StickyNote,
   table_completion: TableIcon,
   flow_chart_completion: GitBranch,
   diagram_labeling: ImageIcon,
