@@ -25,6 +25,13 @@ export function formatExamTime(seconds: number): string {
 export type ExamChromeProps = {
   /** Back navigation target (tests hub). */
   backHref: string;
+  /**
+   * When set, the back control becomes a button that calls this instead of
+   * navigating — used by the full-mock runner to confirm quitting the run.
+   */
+  onBack?: () => void;
+  /** Overrides the "Tests" back label (e.g. "Quit mock"). */
+  backLabel?: string;
   /** @deprecated No longer rendered — the header title was removed. */
   moduleLabel?: string;
   /** @deprecated No longer rendered — the header title was removed. */
@@ -60,6 +67,8 @@ export type ExamChromeProps = {
  */
 export function ExamChrome({
   backHref,
+  onBack,
+  backLabel = "Tests",
   timeLeft,
   isPaused,
   onTogglePause,
@@ -80,13 +89,24 @@ export function ExamChrome({
       <header className="z-30 flex shrink-0 items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-2 backdrop-blur">
         {/* Left */}
         <div className="flex min-w-0 items-center gap-3">
-          <Link
-            href={backHref}
-            className="flex items-center gap-1 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Tests
-          </Link>
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              className="flex items-center gap-1 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              {backLabel}
+            </button>
+          ) : (
+            <Link
+              href={backHref}
+              className="flex items-center gap-1 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              {backLabel}
+            </Link>
+          )}
         </div>
 
         {/* Center timer */}

@@ -28,6 +28,7 @@ import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { useTestsHubHref } from "@/lib/tests-hub";
 import { recordPracticeSession } from "@/lib/activity/record";
 import { markTestDone } from "@/lib/completed-tests";
+import type { MockHooks } from "@/lib/mock-exam";
 import type { GradeResult } from "@/lib/grade";
 import type { GradeStatus } from "@/hooks/useGrade";
 import type { CambridgeTest, WritingTask } from "@/data/cambridge/types";
@@ -35,7 +36,6 @@ import { resolveCambridgeAsset } from "@/data/cambridge/assets";
 import { slotId } from "@/data/cambridge/asset-slots";
 import { AdminImageSlot } from "@/components/AdminImageSlot";
 import { useAuth } from "@/context/AuthContext";
-import { isOwner } from "@/lib/admin";
 import { ExamChrome, ExamPartBanner, ExamPauseOverlay } from "@/components/exam";
 import type { TipTapEditorHandle } from "./tiptap-editor";
 
@@ -88,6 +88,8 @@ function useEditorMode(): [EditorMode, (mode: EditorMode) => void] {
 interface WritingExamProps {
   test: CambridgeTest;
   restrictToTask?: 1 | 2;
+  /** Present when running inside a full-mock; advances to Speaking after grading. */
+  mock?: MockHooks;
 }
 
 type TaskNumber = 1 | 2;
@@ -195,29 +197,46 @@ function WritingTaskImage({
   bookId: string;
   testNumber: number;
 }) {
-  const { user } = useAuth();
+  const { loading: authLoading, isAdmin } = useAuth();
   const slot = slotId(bookId, testNumber, "writing", task.number);
+  // Placeholder / authoring notes are not real assets.
+  const rawUrl = (task.imageUrl ?? "").trim();
+  const hasImage =
+    !!rawUrl &&
+    !/^IMAGE\s+NEEDED/i.test(rawUrl) &&
+    !/^TODO/i.test(rawUrl) &&
+    !/^PLACEHOLDER/i.test(rawUrl);
 
-  if (task.imageUrl) {
+  if (hasImage) {
     return (
       <AdminImageSlot slotId={slot}>
-        <TaskImage src={resolveCambridgeAsset(task.imageUrl)} />
+        <TaskImage src={resolveCambridgeAsset(rawUrl)} />
       </AdminImageSlot>
     );
   }
 
-  // No chart yet — only the owner gets an affordance to add one.
-  if (!isOwner(user?.email)) return null;
+  // No chart yet — only admin/owner gets an affordance to add one.
+  if (authLoading) {
+    return (
+      <div className="flex min-h-[120px] items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/60 text-[11px] text-slate-400">
+        Loading…
+      </div>
+    );
+  }
+  if (!isAdmin) return null;
 
   return (
-    <AdminImageSlot slotId={slot} alwaysShowControls>
+    <AdminImageSlot slotId={slot} alwaysShowControls allowDelete={false}>
       <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
         <ImagePlus className="h-6 w-6 text-slate-400" strokeWidth={1.75} />
         <p className="text-[12px] font-medium text-slate-600">
           No Task 1 chart yet
         </p>
-        <p className="max-w-[240px] text-[11px] leading-relaxed text-slate-400">
+        <p className="max-w-[260px] text-[11px] leading-relaxed text-slate-400">
           Click Upload, or drag &amp; drop a PNG/JPG here
+          <span className="mt-1 block font-mono text-[10px] text-slate-400">
+            slot: {slot}
+          </span>
         </p>
       </div>
     </AdminImageSlot>
@@ -251,7 +270,7 @@ function SampleAnswerBlock({ answer }: { answer: string }) {
   );
 }
 
-export function WritingExam({ test, restrictToTask }: WritingExamProps) {
+export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
   const testsHubHref = useTestsHubHref();
   const tasks = test.writing;
 
@@ -289,6 +308,8 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const tiptapRef = useRef<TipTapEditorHandle>(null);
   const gradedTextRef = useRef<Record<number, string>>({});
+  // Guards the full-mock auto-grade so it fires exactly once per run.
+  const mockGradedRef = useRef(false);
 
   useEffect(() => {
     if (isPaused || submitted) return;
@@ -465,15 +486,29 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
     });
     // Optimistic completion so the /tests checkmark shows immediately on return.
     markTestDone(`writing:${test.bookId}/test-${test.testNumber}:${restrictToTask ? `academic-task-${restrictToTask}` : "full"}`);
+
+    // Full-mock: hand the graded band up so the runner advances to Speaking.
+    if (mock) mock.onComplete({ skill: "Writing", band: overall });
   };
 
   const handleSubmit = () => {
     setConfirmOpen(false);
     setSubmitted(true);
     setIsPaused(true);
-    void gradeAndRecord();
+    // In a mock, grading is driven by the effect below (also covers time-up
+    // auto-submit, which only flips `submitted`) so it runs exactly once.
+    if (!mock) void gradeAndRecord();
     toast.success("Submitted — an AI examiner is grading your writing…");
   };
+
+  // Full-mock: grade once as soon as the writing is submitted (manual or time-up),
+  // then `gradeAndRecord` reports the band up to advance to Speaking.
+  useEffect(() => {
+    if (!mock || !submitted || mockGradedRef.current) return;
+    mockGradedRef.current = true;
+    void gradeAndRecord();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mock, submitted]);
 
   if (!currentTask) {
     return (
@@ -491,6 +526,8 @@ export function WritingExam({ test, restrictToTask }: WritingExamProps) {
   return (
     <ExamChrome
       backHref={testsHubHref}
+      onBack={mock?.onQuit}
+      backLabel={mock ? "Quit mock" : "Tests"}
       moduleLabel="IELTS Academic Writing"
       title={`${bookTitle} · Test ${test.testNumber}`}
       titleSuffix={

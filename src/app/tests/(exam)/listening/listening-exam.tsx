@@ -118,7 +118,11 @@ function SectionTranscript({ text }: { text: string }) {
   );
 }
 
-export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
+export function ListeningExam({
+  test,
+  restrictToSection,
+  mock,
+}: ListeningExamProps) {
   const { user } = useAuth();
   const testsHubHref = useTestsHubHref();
   const layout = useMemo(
@@ -407,7 +411,16 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
 
       setScore(typeof data.correct === "number" ? data.correct : 0);
       setSubmitted(true);
-      setResultsOpen(true);
+      // Full mock: no review dialog — report the band and let the runner advance.
+      if (mock) {
+        const correct = typeof data.correct === "number" ? data.correct : 0;
+        const total = typeof data.total === "number" ? data.total : inRangeCount;
+        const band =
+          typeof data.band === "number" ? data.band : rawToBand(correct);
+        mock.onComplete({ skill: "Listening", band, raw: correct, total });
+      } else {
+        setResultsOpen(true);
+      }
 
       if (typeof data.sessionKey === "string") {
         markTestDone(data.sessionKey);
@@ -438,6 +451,13 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
     }
   };
 
+  // Full-mock: auto-submit when the section clock expires, then advance.
+  useEffect(() => {
+    if (!mock || submitted || submitting) return;
+    if (timeLeft <= 0) void submitExam();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mock, timeLeft, submitted, submitting]);
+
   // Scale the whole question pane with `zoom` — the question renderer sets its
   // own explicit text-* sizes on prompts/options, so a container text-* class
   // wouldn't cascade. `zoom` scales those fixed sizes (and spacing) uniformly,
@@ -454,6 +474,8 @@ export function ListeningExam({ test, restrictToSection }: ListeningExamProps) {
     <ExamChrome
       className="bg-background text-foreground"
       backHref={testsHubHref}
+      onBack={mock?.onQuit}
+      backLabel={mock ? "Quit mock" : "Tests"}
       moduleLabel="IELTS Academic Listening"
       title={`${bookLabel} · Test ${test.testNumber}`}
       titleSuffix={

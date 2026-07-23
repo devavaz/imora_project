@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { TestsClient } from "./tests-client";
-import { getTestsHubItems } from "./build-hub-items";
+import { getTestsHubItems, getMockTestItems } from "./build-hub-items";
 
 export const metadata: Metadata = {
   title: "IELTS Mock Tests — Cambridge Practice Papers",
@@ -21,11 +21,14 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function TestsPage() {
-  const items = await getTestsHubItems();
+  const [items, mockTests] = await Promise.all([
+    getTestsHubItems(),
+    getMockTestItems(),
+  ]);
 
   return (
     <Suspense fallback={null}>
-      <TestsClient tests={items} />
+      <TestsClient tests={items} mockTests={mockTests} />
     </Suspense>
   );
 }

@@ -13,7 +13,7 @@ import { getFreeTestPacks } from "@/lib/pro/server";
 import { bookCategory, packKey } from "@/lib/pro/access";
 import { cached } from "@/lib/content-cache";
 import type { QuestionGroup, QuestionItem } from "@/data/cambridge/types";
-import type { TestItem } from "./tests-client";
+import type { TestItem, MockTestItem } from "./tests-client";
 
 // Production: 1h (match catalog). Dev bypasses entirely via content-cache.
 const HUB_TTL_MS = 60 * 60 * 1000;
@@ -251,6 +251,21 @@ function bookNum(id: string) {
   return parseInt(id.replace("cambridge-", ""), 10) || 0;
 }
 
+/** A test qualifies for a full mock only if it has all three timed sections. */
+function qualifiesForMock(data: SummaryRow["data"]): boolean {
+  const listening = data.listening ?? [];
+  const reading = data.reading ?? [];
+  const writing = Array.isArray(data.writing)
+    ? data.writing
+    : Object.values(data.writing ?? {});
+  return (
+    listening.length === 4 &&
+    listening.every((s) => !!s.audioUrl) &&
+    reading.length === 3 &&
+    writing.length === 2
+  );
+}
+
 export async function getTestsHubItems(): Promise<TestItem[]> {
   return cached(
     "tests:hub-items",
@@ -276,6 +291,54 @@ export async function getTestsHubItems(): Promise<TestItem[]> {
         bookCounter.set(row.book_id, seq);
         const isPremium = !freePacks.has(packKey(row.book_id, row.test_number));
         items.push(...buildTestItems(book, row, seq, isPremium));
+      }
+      return items;
+    },
+    HUB_TTL_MS,
+    ["cambridge-content", "tests-hub"],
+  );
+}
+
+/**
+ * One "Full Mock" card per test that has all three timed sections — the entries
+ * shown under the /tests "Full Mock" tab. Linked to `/tests/mock/<book>/<test>`.
+ */
+export async function getMockTestItems(): Promise<MockTestItem[]> {
+  return cached(
+    "tests:mock-items",
+    async () => {
+      const [{ books, tests }, freePacks] = await Promise.all([
+        getCambridgeCatalogSummaries(),
+        getFreeTestPacks(),
+      ]);
+
+      const booksById = new Map<string, BookSummary>(books.map((b) => [b.id, b]));
+      const sorted = [...tests].sort((a, b) =>
+        bookNum(a.book_id) !== bookNum(b.book_id)
+          ? bookNum(b.book_id) - bookNum(a.book_id)
+          : a.test_number - b.test_number,
+      );
+
+      const items: MockTestItem[] = [];
+      const bookCounter = new Map<string, number>();
+      for (const row of sorted) {
+        const book = booksById.get(row.book_id);
+        if (!book) continue;
+        const seq = (bookCounter.get(row.book_id) ?? 0) + 1;
+        bookCounter.set(row.book_id, seq);
+        if (!qualifiesForMock(row.data)) continue;
+        const isPremium = !freePacks.has(packKey(row.book_id, row.test_number));
+        items.push({
+          id: `${row.book_id}-${row.test_number}-mock`,
+          bookId: row.book_id,
+          testNumber: seq,
+          title: `${book.title} · Test ${seq}`,
+          bookTitle: book.title,
+          category: bookCategory(book.id),
+          href: `/tests/mock/${row.book_id}/${row.test_number}`,
+          isPremium,
+          sessionKey: `mock:${row.book_id}/test-${row.test_number}:full`,
+        });
       }
       return items;
     },

@@ -21,6 +21,7 @@ import GradePanel from "@/components/GradePanel";
 import { ExamChrome } from "@/components/exam";
 import { CUE_CARDS, cuePrompt, pickCueFrom, type CueCard } from "@/lib/speaking/cues";
 import { useMediaRecorder } from "@/lib/speaking/use-media-recorder";
+import type { MockHooks } from "@/lib/mock-exam";
 
 type Step = "prompt" | "prep" | "record" | "review";
 
@@ -30,7 +31,7 @@ function formatTime(sec: number) {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-export default function SpeakingExamPage() {
+export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
   const testsHubHref = useTestsHubHref();
   const [bank, setBank] = useState<CueCard[]>(CUE_CARDS);
   const [cue, setCue] = useState<CueCard>(() => pickCueFrom(CUE_CARDS));
@@ -250,6 +251,9 @@ export default function SpeakingExamPage() {
         `Band ${g.band.toFixed(1)} graded, but progress wasn't saved. Sign in and submit again for Daily Challenge.`,
       );
     }
+
+    // Full-mock: final stage — hand the band up so the runner shows the summary.
+    if (mock) mock.onComplete({ skill: "Speaking", band: g.band });
   };
 
   const words = transcript.split(/\s+/).filter(Boolean).length;
@@ -274,6 +278,8 @@ export default function SpeakingExamPage() {
   return (
     <ExamChrome
       backHref={testsHubHref}
+      onBack={mock?.onQuit}
+      backLabel={mock ? "Quit mock" : "Tests"}
       moduleLabel="IELTS Speaking · Part 2"
       title={stepLabel}
       isFullscreen={isFullscreen}

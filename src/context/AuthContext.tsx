@@ -13,11 +13,18 @@ import {
 import { completeGoogleRedirect } from "@/lib/firebase/google-auth";
 import { localDateString } from "@/lib/local-day";
 import { needsEmailVerification } from "@/lib/email-verification";
+import { isOwner } from "@/lib/admin";
 
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
   sessionSyncing: boolean;
+  /**
+   * True when the signed-in user may use owner/admin UI (image upload, etc.).
+   * Trusts Firebase custom claim `admin: true` (works for Telegram UIDs with no
+   * email) and falls back to the bootstrap owner email for Google/password.
+   */
+  isAdmin: boolean;
   signOut: () => Promise<void>;
 }
 
@@ -25,6 +32,7 @@ const AuthContext = createContext<AuthContextValue>({
   user: null,
   loading: true,
   sessionSyncing: false,
+  isAdmin: false,
   signOut: async () => {},
 });
 
@@ -32,6 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [sessionSyncing, setSessionSyncing] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     // Streak/login validation should run at most once per user per day.
@@ -66,7 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (data.usedFreeze) {
             toast.info("Streak freeze used! Your streak is safe.", { duration: 4000 });
           } else if (data.streakBrokenReason) {
-            toast.warning(`Streak reset: ${data.streakBrokenReason}. Solve 3 problems daily to keep it!`, { duration: 5000 });
+            toast.warning(`Streak reset: ${data.streakBrokenReason}. Complete 3 activities daily to keep it!`, { duration: 5000 });
           }
         })
         .catch(console.error);
@@ -77,6 +86,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const unsubscribe = onIdTokenChanged(auth, async (currentUser) => {
       setUser(currentUser);
+
+      // Resolve admin UI access from custom claim and/or bootstrap owner email.
+      // Telegram users have no email — they rely on `admin: true` from set-admin.mjs.
+      if (currentUser) {
+        let claimAdmin = false;
+        try {
+          const token = await currentUser.getIdTokenResult();
+          claimAdmin = token.claims.admin === true;
+        } catch {
+          claimAdmin = false;
+        }
+        setIsAdmin(claimAdmin || isOwner(currentUser.email));
+      } else {
+        setIsAdmin(false);
+      }
 
       try {
         if (currentUser) {
@@ -130,7 +154,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, sessionSyncing, signOut }}>
+    <AuthContext.Provider value={{ user, loading, sessionSyncing, isAdmin, signOut }}>
       {children}
     </AuthContext.Provider>
   );

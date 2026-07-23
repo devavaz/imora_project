@@ -3,9 +3,12 @@
 import { useCallback, useRef, useState } from "react";
 import { ImagePlus, Pencil, Trash2, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { isOwner } from "@/lib/admin";
 import { isValidAssetSlotId } from "@/data/cambridge/asset-slots";
 import { prepareImageForUpload } from "@/lib/prepare-image-upload";
+import {
+  ensureSessionCookie,
+  fetchWithSessionRetry,
+} from "@/lib/session-client";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +20,11 @@ interface AdminImageSlotProps {
    * so owners don't have to hunt a hidden toolbar.
    */
   alwaysShowControls?: boolean;
+  /**
+   * When false, hide the Delete control (empty drop-zones that have nothing to
+   * revert). Defaults to true.
+   */
+  allowDelete?: boolean;
   /** Extra class on the outer wrapper. */
   className?: string;
 }
@@ -25,41 +33,76 @@ export function AdminImageSlot({
   slotId,
   children,
   alwaysShowControls = false,
+  allowDelete = true,
   className,
 }: AdminImageSlotProps) {
-  const { user } = useAuth();
+  const { loading: authLoading, isAdmin, user } = useAuth();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
 
-  const isAdmin = isOwner(user?.email);
   const slotOk = isValidAssetSlotId(slotId);
+
+  /**
+   * Client may show admin UI from Firebase email while the HttpOnly __session
+   * cookie is missing (localStorage stamp still "fresh"). Always re-mint right
+   * before the call so intermittent 401/403 from a stale/missing cookie go away.
+   */
+  const ensureCookie = useCallback(async () => {
+    // forceRefresh: new ID token + new session cookie every admin mutation.
+    const ok = await ensureSessionCookie({ forceRefresh: true });
+    if (!ok) {
+      throw new Error(
+        user
+          ? "Could not refresh your session cookie — sign out and sign in again"
+          : "Not signed in — sign in as admin, then retry",
+      );
+    }
+  }, [user]);
 
   const handleUpload = useCallback(
     async (file: File) => {
       setUploading(true);
       setError(null);
       try {
+        await ensureCookie();
         const prepared = await prepareImageForUpload(file);
         const form = new FormData();
         form.append("slot", slotId);
         form.append("file", prepared);
-        const res = await fetch("/api/admin/cambridge-assets", {
+        // fetchWithSessionRetry re-mints on 401 and retries once.
+        let res = await fetchWithSessionRetry("/api/admin/cambridge-assets", {
           method: "POST",
           body: form,
-          credentials: "same-origin",
         });
+        // Legacy servers returned 403 for missing session; heal that path too.
+        if (res.status === 403 || res.status === 401) {
+          const reminted = await ensureSessionCookie({ forceRefresh: true });
+          if (reminted) {
+            const form2 = new FormData();
+            form2.append("slot", slotId);
+            form2.append("file", prepared);
+            res = await fetch("/api/admin/cambridge-assets", {
+              method: "POST",
+              body: form2,
+              credentials: "same-origin",
+            });
+          }
+        }
         if (!res.ok) {
           const j = await res.json().catch(() => ({}));
+          const serverMsg = (j as { error?: string }).error;
           const msg =
-            (j as { error?: string }).error ??
+            serverMsg ??
             (res.status === 403
-              ? "Forbidden — sign in as admin and grant the admin claim"
-              : res.status === 413
-                ? "Image too large for the server"
-                : `Upload failed (${res.status})`);
+              ? "Forbidden — sign in as avazbeksj@gmail.com (or grant admin claim)"
+              : res.status === 401
+                ? "Session expired — sign out and sign in, then retry"
+                : res.status === 413
+                  ? "Image too large for the server"
+                  : `Upload failed (${res.status})`);
           throw new Error(msg);
         }
         toast.success("Image uploaded — refreshing…");
@@ -72,7 +115,7 @@ export function AdminImageSlot({
         setUploading(false);
       }
     },
-    [slotId],
+    [slotId, ensureCookie],
   );
 
   const handleDelete = useCallback(async () => {
@@ -80,13 +123,19 @@ export function AdminImageSlot({
     setDeleting(true);
     setError(null);
     try {
-      const res = await fetch(
+      await ensureCookie();
+      let res = await fetchWithSessionRetry(
         `/api/admin/cambridge-assets?slot=${encodeURIComponent(slotId)}`,
-        {
-          method: "DELETE",
-          credentials: "same-origin",
-        },
+        { method: "DELETE" },
       );
+      if (res.status === 403 || res.status === 401) {
+        if (await ensureSessionCookie({ forceRefresh: true })) {
+          res = await fetch(
+            `/api/admin/cambridge-assets?slot=${encodeURIComponent(slotId)}`,
+            { method: "DELETE", credentials: "same-origin" },
+          );
+        }
+      }
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
         throw new Error((j as { error?: string }).error ?? "Delete failed");
@@ -99,8 +148,10 @@ export function AdminImageSlot({
       toast.error(msg);
       setDeleting(false);
     }
-  }, [slotId]);
+  }, [slotId, ensureCookie]);
 
+  // Still resolving auth — don't flash the learner-only view for the owner.
+  if (authLoading) return <>{children}</>;
   if (!isAdmin) return <>{children}</>;
 
   // Empty/malformed slots used to show Replace and fail with "Invalid slot id".
@@ -198,7 +249,11 @@ export function AdminImageSlot({
       >
         <button
           type="button"
-          onClick={openPicker}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openPicker();
+          }}
           disabled={busy}
           title="Upload or replace image (or drag & drop)"
           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-900/90 text-white text-[11px] font-semibold backdrop-blur-sm hover:bg-slate-900 transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
@@ -213,19 +268,25 @@ export function AdminImageSlot({
           {uploading ? "Uploading…" : alwaysShowControls ? "Upload" : "Replace"}
         </button>
 
-        <button
-          type="button"
-          onClick={() => void handleDelete()}
-          disabled={busy}
-          title="Delete image override"
-          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-rose-600/90 text-white text-[11px] font-semibold backdrop-blur-sm hover:bg-rose-700 transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
-        >
-          {deleting ? (
-            <span className="h-3 w-3 rounded-full border border-white/30 border-t-white animate-spin shrink-0" />
-          ) : (
-            <Trash2 className="h-3 w-3 shrink-0" />
-          )}
-        </button>
+        {allowDelete && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              void handleDelete();
+            }}
+            disabled={busy}
+            title="Delete image override"
+            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-rose-600/90 text-white text-[11px] font-semibold backdrop-blur-sm hover:bg-rose-700 transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
+          >
+            {deleting ? (
+              <span className="h-3 w-3 rounded-full border border-white/30 border-t-white animate-spin shrink-0" />
+            ) : (
+              <Trash2 className="h-3 w-3 shrink-0" />
+            )}
+          </button>
+        )}
       </div>
 
       {dragOver && !busy && (

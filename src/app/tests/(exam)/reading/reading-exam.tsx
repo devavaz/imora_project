@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { useTestsHubHref } from "@/lib/tests-hub";
 import { markTestDone } from "@/lib/completed-tests";
+import type { MockHooks } from "@/lib/mock-exam";
 import {
   ExamChrome,
   ExamPartBanner,
@@ -39,10 +40,13 @@ import {
   type AnswerValue,
 } from "./reading-questions";
 import { slotId } from "@/data/cambridge/asset-slots";
+import { resolveLayoutProfile } from "@/data/cambridge/layout-profiles";
 
 interface ReadingExamProps {
   test: CambridgeTest;
   restrictToPart?: 1 | 2 | 3;
+  /** Present when running inside a full-mock; suppresses review + hub exit. */
+  mock?: MockHooks;
 }
 
 interface Highlight {
@@ -53,8 +57,54 @@ interface Highlight {
   note?: string;
 }
 
-export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
+/**
+ * Many Cambridge extracts put a section subheading on the first line of a
+ * paragraph, separated by `\n` (e.g. "The Old Master\\nLao-tzu…"). The HTML
+ * paragraph collapses those newlines, so we pull a short title-like first
+ * line out and render it bold above the body.
+ */
+function splitInlineSectionHeading(text: string): {
+  heading: string | null;
+  body: string;
+} {
+  const nl = text.indexOf("\n");
+  if (nl <= 0) return { heading: null, body: text };
+  const first = text.slice(0, nl).trim();
+  const rest = text.slice(nl + 1).replace(/^\n+/, "").trimStart();
+  if (!rest || first.length < 2 || first.length > 80) {
+    return { heading: null, body: text };
+  }
+  // Body sentences end with punctuation; bare section titles do not.
+  if (/[.!?:;,]$/.test(first)) return { heading: null, body: text };
+  if (first.split(/\s+/).length > 12) return { heading: null, body: text };
+  // Titles start with a letter / quote — skip list markers and bare numbers.
+  if (!/^[A-Za-zÀ-ÖØ-öø-ÿ“"']/.test(first)) {
+    return { heading: null, body: text };
+  }
+  return { heading: first, body: rest };
+}
+
+/**
+ * Passage body text often stores real paragraph breaks as blank lines
+ * (`\n\n`) inside one paragraph object — common in OCR/admin edits.
+ * HTML collapses those newlines, so split into visual blocks.
+ * Single newlines (soft wraps / inline headings already peeled off) become spaces.
+ */
+function splitBodyIntoBlocks(text: string): string[] {
+  const normalized = text.replace(/\r\n/g, "\n").trim();
+  if (!normalized) return [];
+  return normalized
+    .split(/\n\s*\n+/)
+    .map((block) => block.replace(/\n+/g, " ").replace(/ {2,}/g, " ").trim())
+    .filter(Boolean);
+}
+
+export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
   const testsHubHref = useTestsHubHref();
+  const layout = useMemo(
+    () => resolveLayoutProfile(test.bookId),
+    [test.bookId],
+  );
   const restrictedPassage: ReadingPassage | null = useMemo(() => {
     if (!restrictToPart) return null;
     return test.reading[restrictToPart - 1] ?? null;
@@ -343,7 +393,16 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
       setCorrectAnswers(keyMap);
       setScore(typeof data.correct === "number" ? data.correct : 0);
       setSubmitted(true);
-      setResultsOpen(true);
+      // In a full mock there is no between-section review — report the band up
+      // and let the runner advance. Otherwise open the standard results dialog.
+      if (mock) {
+        const correct = typeof data.correct === "number" ? data.correct : 0;
+        const total = typeof data.total === "number" ? data.total : inRangeCount;
+        const band = typeof data.band === "number" ? data.band : rawToBand(correct);
+        mock.onComplete({ skill: "Reading", band, raw: correct, total });
+      } else {
+        setResultsOpen(true);
+      }
 
       if (typeof data.sessionKey === "string") {
         markTestDone(data.sessionKey);
@@ -426,6 +485,13 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
     }
   }, [timeLeft, shownWarnings, submitted, isPaused]);
 
+  // Full-mock: auto-submit when the section clock expires, then advance.
+  useEffect(() => {
+    if (!mock || submitted || submitting) return;
+    if (timeLeft <= 0) void submitExam();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mock, timeLeft, submitted, submitting]);
+
 
   // Scale the whole reading pane with `zoom` — the question/passage renderers
   // set their own explicit text-* sizes, so a container text-* class wouldn't
@@ -451,6 +517,8 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
     <ExamChrome
       className="bg-background text-foreground"
       backHref={testsHubHref}
+      onBack={mock?.onQuit}
+      backLabel={mock ? "Quit mock" : "Tests"}
       moduleLabel="IELTS Academic Reading"
       title={`${test.bookId.replace("-", " ").replace(/\b\w/g, (c) => c.toUpperCase())} · Test ${test.testNumber}`}
       titleSuffix={
@@ -610,7 +678,7 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
                     {passage.title}
                   </h1>
                   {passage.subtitle && (
-                    <p className="text-sm italic text-slate-500 leading-relaxed">
+                    <p className="text-sm italic text-slate-500 leading-relaxed whitespace-pre-line">
                       {passage.subtitle}
                     </p>
                   )}
@@ -622,39 +690,133 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
                       Passage text is not available for this section.
                     </p>
                   ) : (
-                    passage.paragraphs.filter((para) => {
-                      const t = para.text?.trim() ?? "";
-                      // Strip OCR artifacts that leak into passage content from the PDF:
-                      // exam-time instructions ("You should spend about…") and short
-                      // page-header debris ("Test4", "READING", etc.).
-                      if (/^(you|yoi)\s+shou[/l]?d?\s+spend\s+about/i.test(t)) return false;
-                      if (t.length <= 8 && /^(test\s*\d+|reading|r\s*e\s*[a-z])/i.test(t)) return false;
-                      return true;
-                    }).map((para, idx) => {
-                      const paraId = `p${passage.number}-${idx}`;
-                      const isHeading = para.label && para.label.length > 2;
-                      return (
-                        <div
-                          key={paraId}
-                          id={paraId}
-                          onMouseUp={(e) => handleMouseUp(e, paraId)}
-                          className={isHeading ? "flex flex-col gap-0.5" : "flex gap-3"}
-                        >
-                          {isHeading ? (
-                            <p className="font-bold text-slate-900 leading-snug">
-                              {para.label}
-                            </p>
-                          ) : para.label ? (
-                            <span className="shrink-0 w-6 h-6 flex items-center justify-center font-serif font-bold text-slate-900 text-sm">
-                              {para.label}
-                            </span>
-                          ) : null}
-                          <p className="flex-1 leading-[1.85] text-justify text-slate-900/95">
-                            {renderTextWithHighlights(para.text, paraId)}
-                          </p>
-                        </div>
+                    (() => {
+                      const visibleParas = passage.paragraphs.filter((para) => {
+                        const t = para.text?.trim() ?? "";
+                        // Strip OCR artifacts that leak into passage content from the PDF:
+                        // exam-time instructions ("You should spend about…") and short
+                        // page-header debris ("Test4", "READING", etc.).
+                        if (/^(you|yoi)\s+shou[/l]?d?\s+spend\s+about/i.test(t)) return false;
+                        if (t.length <= 8 && /^(test\s*\d+|reading|r\s*e\s*[a-z])/i.test(t)) return false;
+                        return true;
+                      });
+                      // When the passage uses A/B/C… section letters (matching info),
+                      // multi-paragraph sections only put the letter on the first
+                      // para. Continuations must keep the same left gutter or the
+                      // body text jumps left of the lettered lines (C18 P3 A/B/F).
+                      const usesLetterLabels = visibleParas.some(
+                        (p) => !!p.label && p.label.trim().length > 0 && p.label.trim().length <= 2,
                       );
-                    })
+                      // Track which letter labels we've already shown so multi-paragraph
+                      // sections (e.g. B spans 2 paras, C spans 3) only display once.
+                      const shownLabels = new Set<string>();
+                      return visibleParas.map((para, idx) => {
+                        const paraId = `p${passage.number}-${idx}`;
+                        // Explicit long labels are section headings; single-letter
+                        // labels (A/B/C…) are paragraph markers for matching tasks.
+                        // Treat empty-string labels as absent (legacy seed data).
+                        const rawLabel = para.label?.trim() || null;
+                        const labelHeading =
+                          rawLabel && rawLabel.length > 2 ? rawLabel : null;
+                        // Only show the letter label on the first occurrence (deduplicate).
+                        const letterLabel =
+                          rawLabel && rawLabel.length <= 2 && !shownLabels.has(rawLabel) ? rawLabel : null;
+                        if (rawLabel && rawLabel.length <= 2) shownLabels.add(rawLabel);
+                        const inline = layout.passage.inlineSectionHeadings
+                          ? splitInlineSectionHeading(para.text ?? "")
+                          : { heading: null as string | null, body: para.text ?? "" };
+                        const sectionHeading = labelHeading ?? inline.heading;
+                        const bodyText = labelHeading ? (para.text ?? "") : inline.body;
+                        const bodyBlocks = splitBodyIntoBlocks(bodyText);
+                        const needsLetterGutter =
+                          !sectionHeading && usesLetterLabels && !letterLabel;
+                        // Blank-line splits inside one stored para: first block
+                        // keeps the letter/heading; later blocks use the gutter.
+                        if (bodyBlocks.length <= 1) {
+                          const only = bodyBlocks[0] ?? "";
+                          return (
+                            <div
+                              key={paraId}
+                              id={paraId}
+                              onMouseUp={(e) => handleMouseUp(e, paraId)}
+                              className={
+                                sectionHeading
+                                  ? "flex flex-col gap-1.5"
+                                  : "flex gap-3"
+                              }
+                            >
+                              {sectionHeading ? (
+                                <p className="font-serif text-[15px] font-bold tracking-tight text-slate-900 leading-snug">
+                                  {sectionHeading}
+                                </p>
+                              ) : letterLabel ? (
+                                <span className="shrink-0 w-6 h-6 flex items-center justify-center font-serif font-bold text-slate-900 text-sm">
+                                  {letterLabel}
+                                </span>
+                              ) : needsLetterGutter ? (
+                                // Invisible spacer matching the letter column so
+                                // continuation paragraphs of section A–F stay aligned.
+                                <span
+                                  className="shrink-0 w-6 h-6"
+                                  aria-hidden
+                                />
+                              ) : null}
+                              {only ? (
+                                <p className="flex-1 leading-[1.85] text-justify text-slate-900/95">
+                                  {renderTextWithHighlights(only, paraId)}
+                                </p>
+                              ) : null}
+                            </div>
+                          );
+                        }
+                        return (
+                          <div
+                            key={paraId}
+                            id={paraId}
+                            className="space-y-4"
+                          >
+                            {bodyBlocks.map((block, bIdx) => {
+                              const blockId = `${paraId}-b${bIdx}`;
+                              const showHeading = bIdx === 0 && sectionHeading;
+                              const showLetter = bIdx === 0 && letterLabel;
+                              const showGutter =
+                                !showHeading &&
+                                usesLetterLabels &&
+                                !showLetter;
+                              return (
+                                <div
+                                  key={blockId}
+                                  onMouseUp={(e) => handleMouseUp(e, paraId)}
+                                  className={
+                                    showHeading
+                                      ? "flex flex-col gap-1.5"
+                                      : "flex gap-3"
+                                  }
+                                >
+                                  {showHeading ? (
+                                    <p className="font-serif text-[15px] font-bold tracking-tight text-slate-900 leading-snug">
+                                      {sectionHeading}
+                                    </p>
+                                  ) : showLetter ? (
+                                    <span className="shrink-0 w-6 h-6 flex items-center justify-center font-serif font-bold text-slate-900 text-sm">
+                                      {letterLabel}
+                                    </span>
+                                  ) : showGutter ? (
+                                    <span
+                                      className="shrink-0 w-6 h-6"
+                                      aria-hidden
+                                    />
+                                  ) : null}
+                                  <p className="flex-1 leading-[1.85] text-justify text-slate-900/95">
+                                    {renderTextWithHighlights(block, paraId)}
+                                  </p>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      });
+                    })()
                   )}
                 </div>
               </section>
@@ -717,9 +879,16 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
           <div style={{ zoom: fontZoom }} className="flex-1 overflow-y-auto px-8 md:px-10 py-6 space-y-8 pb-24">
             {/* Question groups per passage */}
             {visiblePassages.map((passage) => {
-              const paraLabels = passage.paragraphs
-                .map((p) => p.label)
-                .filter((l): l is string => !!l);
+              // Deduplicate labels — multiple paragraphs can share the same label
+              // (e.g. section B spans 2 paras, C spans 3). Only the unique set is
+              // shown in the matching_information dropdown.
+              const paraLabels = Array.from(
+                new Set(
+                  passage.paragraphs
+                    .map((p) => p.label?.trim())
+                    .filter((l): l is string => !!l && l.length > 0)
+                )
+              );
               return (
                 <div key={passage.number} className="space-y-8 max-w-2xl">
                   {passage.groups.map((group, gi) => (
@@ -737,6 +906,7 @@ export function ReadingExam({ test, restrictToPart }: ReadingExamProps) {
                       correctAnswers={correctAnswers}
                       paragraphLabels={paraLabels.length > 0 ? paraLabels : undefined}
                       adminSlotId={slotId(test.bookId, test.testNumber, "diagram", passage.number)}
+                      layout={layout}
                     />
                   ))}
                 </div>
