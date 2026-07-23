@@ -65,12 +65,21 @@ export const metadata: Metadata = {
     title: "Get9 — Master IELTS by Doing",
     description:
       "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, and AI feedback.",
+    images: [
+      {
+        url: `${siteUrl}/newhero.png`,
+        width: 1920,
+        height: 1280,
+        alt: "Get9 IELTS",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "Get9 — Master IELTS by Doing",
     description:
       "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, and AI feedback.",
+    images: [`${siteUrl}/newhero.png`],
   },
   robots: {
     index: true,

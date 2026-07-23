@@ -20,7 +20,7 @@ export const metadata: Metadata = {
       "Real Cambridge tests · Adaptive drills · AI writing feedback · BBC Podcast listening. The fastest way to a higher IELTS band score.",
     url: siteUrl,
     type: "website",
-    images: [{ url: "/newhero.webp", width: 1920, height: 1280, alt: "Get9 IELTS" }],
+    images: [{ url: `${siteUrl}/newhero.png`, width: 1920, height: 1280, alt: "Get9 IELTS" }],
   },
 };
 
