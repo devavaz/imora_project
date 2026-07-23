@@ -18,6 +18,19 @@ const geist = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swa
 
 const siteUrl = "https://get9.uz";
 
+// Full homepage screenshot hosted on R2 (not in the repo). Used for Telegram,
+// iMessage, Twitter/X, Slack, etc. when someone shares get9.uz.
+const ogImageUrl = `${(process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? "https://pub-8ded9935e6554ec6883dd8184b1e8e0f.r2.dev").replace(/\/+$/, "")}/site/og-home.jpg`;
+const ogImages = [
+  {
+    url: ogImageUrl,
+    width: 1200,
+    height: 682,
+    alt: "Get9 — Your IELTS opens the world",
+    type: "image/jpeg",
+  },
+];
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
@@ -65,15 +78,14 @@ export const metadata: Metadata = {
     title: "Get9 — Master IELTS by Doing",
     description:
       "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, and AI feedback.",
-    // Image intentionally omitted — the file-convention app/opengraph-image.tsx
-    // (hero background + hero heading) is used for both og:image and twitter:image.
-    // An explicit images array here would override that generated card.
+    images: ogImages,
   },
   twitter: {
     card: "summary_large_image",
     title: "Get9 — Master IELTS by Doing",
     description:
       "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, and AI feedback.",
+    images: [ogImageUrl],
   },
   robots: {
     index: true,

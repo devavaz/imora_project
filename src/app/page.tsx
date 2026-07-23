@@ -9,6 +9,11 @@ const siteUrl = "https://get9.uz";
 // image can paint without waiting on a dynamic server render.
 export const dynamic = "force-static";
 
+// Homepage share card: full landing screenshot on R2 (see layout.tsx for the
+// site-wide default). Re-declare here so the homepage OG description wins
+// while still attaching the same image.
+const ogImageUrl = `${(process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? "https://pub-8ded9935e6554ec6883dd8184b1e8e0f.r2.dev").replace(/\/+$/, "")}/site/og-home.jpg`;
+
 export const metadata: Metadata = {
   title: "Get9 — Master IELTS by Doing",
   description:
@@ -20,9 +25,19 @@ export const metadata: Metadata = {
       "Real Cambridge tests · Adaptive drills · AI writing feedback · BBC Podcast listening. The fastest way to a higher IELTS band score.",
     url: siteUrl,
     type: "website",
-    // No images here — the file-convention app/opengraph-image.tsx (hero
-    // background + hero heading) supplies og:image/twitter:image. An explicit
-    // array would override that generated card.
+    images: [
+      {
+        url: ogImageUrl,
+        width: 1200,
+        height: 682,
+        alt: "Get9 — Your IELTS opens the world",
+        type: "image/jpeg",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: [ogImageUrl],
   },
 };
 
