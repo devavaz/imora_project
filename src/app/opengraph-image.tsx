@@ -37,17 +37,15 @@ export default async function OgImage() {
           alt=""
         />
 
-        {/* Readability veil over the sky (matches the site's top gradient) */}
+        {/* Strong readability scrim over the top ~60% where the text sits,
+            fading into the scenic park below so the illustration still shows. */}
         <div
           style={{
             position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 400,
+            inset: 0,
             display: "flex",
             background:
-              "linear-gradient(to bottom, rgba(6,46,101,0.55) 0%, rgba(6,46,101,0.2) 45%, rgba(6,46,101,0) 100%)",
+              "linear-gradient(to bottom, rgba(3,22,48,0.86) 0%, rgba(3,22,48,0.72) 32%, rgba(3,22,48,0.48) 52%, rgba(3,22,48,0.14) 68%, rgba(3,22,48,0) 80%)",
           }}
         />
 
@@ -95,7 +93,7 @@ export default async function OgImage() {
         <div
           style={{
             position: "absolute",
-            top: 132,
+            top: 84,
             left: 60,
             right: 60,
             display: "flex",
@@ -107,44 +105,48 @@ export default async function OgImage() {
           <div
             style={{
               display: "flex",
-              flexWrap: "wrap",
-              justifyContent: "center",
-              alignItems: "baseline",
-              fontSize: 86,
+              flexDirection: "column",
+              alignItems: "center",
+              fontSize: 84,
               fontWeight: 800,
-              lineHeight: 1.04,
+              lineHeight: 1.05,
               letterSpacing: -2.5,
               color: "#ffffff",
-              textShadow: "0 3px 28px rgba(7,42,28,0.45)",
+              textShadow: "0 2px 6px rgba(0,0,0,0.6), 0 6px 34px rgba(0,0,0,0.5)",
             }}
           >
-            Your IELTS opens the{" "}
-            <span
-              style={{
-                color: "#2ecc71",
-                fontStyle: "italic",
-                fontWeight: 800,
-                marginLeft: 20,
-              }}
-            >
-              world
-            </span>
-            <span style={{ color: "#ffffff" }}>.</span>
+            <div style={{ display: "flex" }}>Your IELTS opens</div>
+            <div style={{ display: "flex", alignItems: "baseline" }}>
+              the{" "}
+              <span
+                style={{
+                  color: "#4ade80",
+                  fontStyle: "italic",
+                  fontWeight: 800,
+                  marginLeft: 20,
+                  textShadow: "0 2px 8px rgba(0,0,0,0.55)",
+                }}
+              >
+                world
+              </span>
+              <span style={{ color: "#ffffff" }}>.</span>
+            </div>
           </div>
 
           <div
             style={{
               display: "flex",
-              marginTop: 30,
-              maxWidth: 860,
-              padding: "16px 30px",
-              borderRadius: 999,
-              background: "rgba(3,80,150,0.30)",
-              fontSize: 25,
+              marginTop: 40,
+              maxWidth: 880,
+              padding: "18px 34px",
+              borderRadius: 22,
+              background: "rgba(3,18,40,0.52)",
+              border: "1px solid rgba(255,255,255,0.14)",
+              fontSize: 26,
               fontWeight: 500,
-              lineHeight: 1.3,
-              color: "#ffffff",
-              textShadow: "0 1px 10px rgba(3,60,120,0.5)",
+              lineHeight: 1.32,
+              color: "#eaf3ff",
+              textShadow: "0 1px 6px rgba(0,0,0,0.5)",
             }}
           >
             200+ real Cambridge mocks, 2,700+ adaptive drills and AI that marks
