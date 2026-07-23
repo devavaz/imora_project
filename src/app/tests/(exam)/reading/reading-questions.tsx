@@ -54,6 +54,7 @@ function renderInstructions(text: string): React.ReactNode {
  *   1_____   1 _____   1.........   1………
  *   £(2)_____   (3)_____   7 $_____   20£_____
  *   _____   _____ (4)
+ *   5_____ , _____ and _____   (multi-part gaps for one question)
  *
  * Capture groups (first non-undefined wins as the question number):
  *   1 = (N) before gap   2 = plain N before gap   3 = (N) after gap
@@ -76,6 +77,64 @@ function blankQuestionNumber(
   return { qNum: explicit ?? fallback, explicit };
 }
 
+/**
+ * Text between two gaps that belong to the *same* question number, e.g.
+ * `33_____ and _____` or `5_____ , _____ and _____`. Requires a real connector
+ * (and/or/comma/&/dash) — pure whitespace alone means sequential bare blanks.
+ */
+function isMultiPartConnector(text: string): boolean {
+  const t = text.trim();
+  if (!t) return false;
+  if (!/^(?:[\s,;&./–—\-]|and|or)+$/i.test(t)) return false;
+  return /and|or|,|&|–|—/.test(t.toLowerCase());
+}
+
+type ResolvedBlank = {
+  qNum: number;
+  explicit: number | null;
+  index: number;
+  length: number;
+};
+
+/** Resolve each blank in `context` to a question number (multi-part aware). */
+function resolveBlankNumbers(
+  context: string,
+  range: [number, number],
+  /** Starting counter for bare blanks (shared across table cells / prose lines). */
+  startCounter?: number,
+): { blanks: ResolvedBlank[]; nextCounter: number } {
+  const re = makePlaceholderRe();
+  const blanks: ResolvedBlank[] = [];
+  let m: RegExpExecArray | null;
+  let counter = startCounter ?? range[0];
+  let lastQNum: number | null = null;
+  let lastEnd = 0;
+
+  while ((m = re.exec(context)) !== null) {
+    const { explicit } = blankQuestionNumber(m, counter);
+    const pre = context.slice(lastEnd, m.index);
+    let qNum: number;
+    if (explicit !== null) {
+      qNum = explicit;
+      if (counter <= explicit) counter = explicit + 1;
+    } else if (lastQNum !== null && isMultiPartConnector(pre)) {
+      qNum = lastQNum;
+    } else {
+      qNum = counter;
+      counter += 1;
+    }
+    blanks.push({
+      qNum,
+      explicit,
+      index: m.index,
+      length: m[0].length,
+    });
+    lastQNum = qNum;
+    lastEnd = m.index + m[0].length;
+  }
+  return { blanks, nextCounter: counter };
+}
+
 /** True if a string contains any fillable answer blank. */
 function hasAnswerBlank(text: string): boolean {
   return makePlaceholderRe().test(text);
@@ -83,22 +142,15 @@ function hasAnswerBlank(text: string): boolean {
 
 /**
  * Which question numbers in [lo, hi] appear as blanks in `context`.
- * Mirrors renderContextWithBlanks numbering (explicit N, else positional).
+ * Mirrors renderContextWithBlanks numbering (explicit N, multi-part, positional).
  */
 function contextCoveredNumbers(
   context: string,
   range: [number, number],
 ): Set<number> {
   const covered = new Set<number>();
-  const re = makePlaceholderRe();
-  let m: RegExpExecArray | null;
-  let counter = range[0];
-  while ((m = re.exec(context)) !== null) {
-    const { qNum, explicit } = blankQuestionNumber(m, counter);
-    if (qNum >= range[0] && qNum <= range[1]) {
-      covered.add(qNum);
-      if (explicit === null) counter += 1;
-    }
+  for (const b of resolveBlankNumbers(context, range).blanks) {
+    if (b.qNum >= range[0] && b.qNum <= range[1]) covered.add(b.qNum);
   }
   return covered;
 }
@@ -107,6 +159,10 @@ function contextCoveredNumbers(
 // so existing imports from this module keep working.
 import { isAnswerCorrect, type AnswerValue } from "@/lib/scoring";
 import { AdminImageSlot } from "@/components/AdminImageSlot";
+import {
+  DEFAULT_LAYOUT_PROFILE,
+  type LayoutProfile,
+} from "@/data/cambridge/layout-profiles";
 export { scoreGroup, isAnswerCorrect } from "@/lib/scoring";
 export type { AnswerValue } from "@/lib/scoring";
 
@@ -135,6 +191,12 @@ interface QuestionRendererProps {
    * because its narrower passage-shared column suits vertical rows better.
    */
   inlineMatching?: boolean;
+  /**
+   * Book-family presentation (Cambridge official vs ZIM markup vs …).
+   * Resolve with `resolveLayoutProfile(bookId)` so categories never share
+   * heuristics accidentally.
+   */
+  layout?: LayoutProfile;
 }
 
 function getAnswerString(answers: Record<number, AnswerValue>, qNum: number): string {
@@ -362,24 +424,30 @@ function QuestionShell({
 function TextInput({
   qNum,
   value,
-  onAnswer,
+  onChangeValue,
   placeholder,
   disabled,
   review,
   choices,
+  showCorrectHint = true,
 }: {
   qNum: number;
   value: string;
-  onAnswer: (qNum: number, value: AnswerValue) => void;
+  /** Sets this input's value (string). Parent maps multi-part into AnswerValue. */
+  onChangeValue: (value: string) => void;
   placeholder?: string;
   disabled?: boolean;
   // When provided (after submit) the box is colour-coded and, if the response
   // was wrong, the correct answer is revealed inline next to it.
-  review?: { correct: AnswerValue | undefined };
+  review?: { correct: AnswerValue | undefined; ok?: boolean };
   /** When set, blanks use a letter dropdown so the word bank stays usable. */
   choices?: { label: string; text: string }[];
+  /** Hide the green "correct answer" hint (e.g. only show once after the last part). */
+  showCorrectHint?: boolean;
 }) {
-  const ok = review ? isAnswerCorrect(value, review.correct) : false;
+  const ok =
+    review?.ok ??
+    (review ? isAnswerCorrect(value, review.correct) : false);
   const stateCls = review
     ? ok
       ? "border-emerald-500 bg-emerald-50 text-emerald-900"
@@ -395,7 +463,7 @@ function TextInput({
       <span className="inline-flex max-w-full flex-row items-baseline gap-1 align-middle">
         <select
           value={matched ? matched.label : value}
-          onChange={(e) => onAnswer(qNum, e.target.value)}
+          onChange={(e) => onChangeValue(e.target.value)}
           disabled={disabled}
           aria-label={`Question ${qNum}${placeholder ? ` — ${placeholder}` : ""}`}
           title={matched ? `${matched.label} — ${matched.text}` : `Question ${qNum}`}
@@ -411,7 +479,7 @@ function TextInput({
             </option>
           ))}
         </select>
-        {review && !ok && (
+        {review && !ok && showCorrectHint && (
           <span className="text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
             {Array.isArray(review.correct) ? review.correct.join(" / ") : (review.correct ?? "—")}
           </span>
@@ -425,20 +493,53 @@ function TextInput({
       <input
         type="text"
         value={value}
-        onChange={(e) => onAnswer(qNum, e.target.value)}
+        onChange={(e) => onChangeValue(e.target.value)}
         placeholder={String(qNum)}
         title={placeholder}
         aria-label={`Question ${qNum}${placeholder ? ` — ${placeholder}` : ""}`}
         disabled={disabled}
-        className={`inline-block min-w-[120px] max-w-full border px-3 py-1 text-center align-middle text-sm font-semibold outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 disabled:opacity-100 ${stateCls}`}
+        className={`inline-block min-w-[5.5rem] w-[7rem] max-w-[9rem] border px-2 py-0.5 text-center align-baseline text-sm font-semibold outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 disabled:opacity-100 ${stateCls}`}
       />
-      {review && !ok && (
+      {review && !ok && showCorrectHint && (
         <span className="text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
           {Array.isArray(review.correct) ? review.correct.join(" / ") : (review.correct ?? "—")}
         </span>
       )}
     </span>
   );
+}
+
+function partValueAt(
+  answer: AnswerValue | undefined,
+  partIndex: number,
+  totalParts: number,
+): string {
+  if (totalParts <= 1) {
+    if (typeof answer === "string") return answer;
+    if (Array.isArray(answer)) return answer[0] ?? "";
+    return "";
+  }
+  if (Array.isArray(answer)) return answer[partIndex] ?? "";
+  // Legacy single-string answer on a multi-part gap: show it only in the first box.
+  if (typeof answer === "string") return partIndex === 0 ? answer : "";
+  return "";
+}
+
+function setPartValue(
+  prev: AnswerValue | undefined,
+  partIndex: number,
+  totalParts: number,
+  next: string,
+): AnswerValue {
+  if (totalParts <= 1) return next;
+  const arr: string[] = Array.isArray(prev)
+    ? [...prev]
+    : typeof prev === "string" && prev
+      ? [prev]
+      : [];
+  while (arr.length < totalParts) arr.push("");
+  arr[partIndex] = next;
+  return arr;
 }
 
 function renderContextWithBlanks(
@@ -457,16 +558,15 @@ function renderContextWithBlanks(
   },
 ) {
   // Replace each answer blank with an inline input. See PLACEHOLDER_RE_SOURCE
-  // for supported forms (N_____, £(N)_____, bare _____, etc.).
+  // for supported forms (N_____, £(N)_____, bare _____, multi-part, etc.).
   //
   // `counterRef` lets the caller thread a shared positional counter across
   // multiple invocations (e.g. one per table cell). Without it, anonymous
   // `_____` placeholders in adjacent cells would all bind to range[0].
-  const placeholderRe = makePlaceholderRe();
+  // When counterRef is set we fall back to sequential numbering per call so
+  // table cells keep working; full-context multi-part uses resolveBlankNumbers.
   const nodes: React.ReactNode[] = [];
   let lastIndex = 0;
-  const ownCounter = counterRef ?? { value: range[0] };
-  let match: RegExpExecArray | null;
   let pushedCount = 0;
 
   const push = (node: React.ReactNode) => {
@@ -489,39 +589,92 @@ function renderContextWithBlanks(
     }
   };
 
-  while ((match = placeholderRe.exec(context)) !== null) {
-    if (match.index > lastIndex) {
-      push(context.slice(lastIndex, match.index));
+  // Prefer whole-string multi-part resolution when not streaming a shared
+  // counter (tables). With counterRef, keep legacy sequential bare numbering.
+  type BlankHit = {
+    qNum: number;
+    explicit: number | null;
+    index: number;
+    length: number;
+    partIndex: number;
+    totalParts: number;
+  };
+
+  const startCounter = counterRef?.value ?? range[0];
+  const { blanks: resolved, nextCounter } = resolveBlankNumbers(
+    context,
+    range,
+    startCounter,
+  );
+  if (counterRef) counterRef.value = nextCounter;
+
+  const partCounts = new Map<number, number>();
+  const partSeen = new Map<number, number>();
+  for (const b of resolved) {
+    if (b.qNum >= range[0] && b.qNum <= range[1]) {
+      partCounts.set(b.qNum, (partCounts.get(b.qNum) ?? 0) + 1);
     }
-    const { qNum, explicit } = blankQuestionNumber(match, ownCounter.value);
+  }
+  const blanks: BlankHit[] = resolved.map((b) => {
+    const totalParts = partCounts.get(b.qNum) ?? 1;
+    const partIndex = partSeen.get(b.qNum) ?? 0;
+    partSeen.set(b.qNum, partIndex + 1);
+    return { ...b, partIndex, totalParts };
+  });
+
+  for (const blank of blanks) {
+    const { qNum, explicit, index, length, partIndex, totalParts } = blank;
+    if (index > lastIndex) {
+      let preText = context.slice(lastIndex, index);
+      // Strip the redundant "N. " or "N " label that some sources place before
+      // a numbered blank (e.g. "4. 4_____") — the number already shows inside
+      // the input as a placeholder, so leaving it in the text doubles it.
+      if (explicit !== null) {
+        preText = preText.replace(new RegExp(`\\b${explicit}\\.?\\s*$`), "");
+      }
+      push(preText);
+    }
     if (qNum >= range[0] && qNum <= range[1]) {
-      const v = answers[qNum];
-      const strVal = typeof v === "string" ? v : "";
+      const strVal = partValueAt(answers[qNum], partIndex, totalParts);
+      const correct = opts?.correctAnswers?.[qNum];
+      const fullUser = answers[qNum];
+      const reviewOk =
+        submitted && correct !== undefined
+          ? isAnswerCorrect(fullUser, correct)
+          : false;
+      // Show the full correct answer once after the last multi-part gap.
+      const showHint = totalParts <= 1 || partIndex === totalParts - 1;
       push(
         <span
           ref={
-            opts?.registerQuestionRef
+            opts?.registerQuestionRef && partIndex === 0
               ? (el) => opts.registerQuestionRef!(qNum, el)
               : undefined
           }
           onClick={() => opts?.setActiveQuestion?.(qNum)}
-          className="inline-block align-middle mx-0.5"
+          className="inline align-baseline mx-0.5"
         >
           <TextInput
             qNum={qNum}
             value={strVal}
-            onAnswer={onAnswer}
+            onChangeValue={(v) =>
+              onAnswer(qNum, setPartValue(answers[qNum], partIndex, totalParts, v))
+            }
             disabled={submitted}
-            review={submitted ? { correct: opts?.correctAnswers?.[qNum] } : undefined}
+            review={
+              submitted
+                ? { correct, ok: reviewOk }
+                : undefined
+            }
+            showCorrectHint={showHint}
             choices={opts?.choices}
           />
         </span>,
       );
-      if (explicit === null) ownCounter.value += 1;
     } else {
-      push(match[0]);
+      push(context.slice(index, index + length));
     }
-    lastIndex = placeholderRe.lastIndex;
+    lastIndex = index + length;
   }
   if (lastIndex < context.length) {
     push(context.slice(lastIndex));
@@ -571,7 +724,7 @@ function renderItemPrompt(
     );
   }
   const v = answers[qNum];
-  const strVal = typeof v === "string" ? v : "";
+  const strVal = typeof v === "string" ? v : Array.isArray(v) ? v[0] ?? "" : "";
   return (
     <>
       {prompt}{" "}
@@ -579,7 +732,7 @@ function renderItemPrompt(
         <TextInput
           qNum={qNum}
           value={strVal}
-          onAnswer={onAnswer}
+          onChangeValue={(val) => onAnswer(qNum, val)}
           disabled={submitted}
           review={submitted && correctAnswers ? { correct: correctAnswers[qNum] } : undefined}
         />
@@ -637,7 +790,10 @@ function parseFlowChartSteps(ctx: string): { title?: string; steps: string[] } {
     // Also allow inline "text ↓ text"
     const chunks = normalised
       .split(/\s*§§§\s*|\s*↓\s*/)
-      .map((c) => c.replace(/\n+/g, " ").trim())
+      // Keep intra-step newlines (collapse only surrounding spaces) so a
+      // process "main key" line — e.g. "Decide on sample:" above its detail —
+      // stays separable from its body when we render the step card.
+      .map((c) => c.replace(/[^\S\n]*\n[^\S\n]*/g, "\n").trim())
       .filter((c) => c.length > 0);
 
     if (chunks.length >= 2) {
@@ -678,6 +834,34 @@ function parseFlowChartSteps(ctx: string): { title?: string; steps: string[] } {
   return { steps: body ? [body] : [] };
 }
 
+/**
+ * Split a flow-chart step into its bold "main key" (the process label that
+ * names what happens at this stage — e.g. "Decide on sample:") and the detail
+ * body that carries the answer blank. Returns `{ body }` with no key when the
+ * step is a plain instruction with no separable label.
+ */
+function splitMainKey(raw: string): { key?: string; body: string } {
+  const stepText = raw.replace(/<br\s*\/?>/gi, "\n");
+  const nlIdx = stepText.search(/\n/);
+  if (nlIdx !== -1) {
+    const head = stepText.slice(0, nlIdx).trim();
+    const rest = stepText.slice(nlIdx + 1).trim();
+    // The heading line is a key only when it holds no blank itself (the answer
+    // lives in the detail below) and there is a detail body to head.
+    if (head && rest && !hasAnswerBlank(head)) {
+      return { key: head.replace(/[:：]\s*$/, ""), body: rest };
+    }
+  }
+  // Single line "Label: detail" — split only when the label is short, blank-free
+  // and real detail follows (guards against times like "9:00" and blank labels).
+  const m = stepText.match(/^([^:：\n]{2,40})[:：]\s+(\S[\s\S]*)$/);
+  if (m && !hasAnswerBlank(m[1]) && m[2].trim().length > 0) {
+    return { key: m[1].trim(), body: m[2].trim() };
+  }
+  // No separable key — hand back the original so <br> line breaks still render.
+  return { body: raw };
+}
+
 function FlowChartBlock({
   group,
   answers,
@@ -712,31 +896,31 @@ function FlowChartBlock({
     /→|->|⇒/.test(group.context) &&
     !group.context.includes("↓");
 
-  const renderStepBody = (stepText: string) => {
-    // Horizontal sub-chain inside a step (e.g. "A → B → C")
-    if (/(?:→|->|⇒)/.test(stepText) && !/(?:_{3,}|\.{3,}|…+)/.test(stepText.split(/(?:→|->|⇒)/)[0] ?? "")) {
-      // leave to blank renderer for whole string
-    }
-    if (/(?:→|->|⇒)/.test(stepText)) {
-      const bits = stepText
+  const renderBlanks = (text: string) =>
+    renderContextWithBlanks(
+      text,
+      group.range,
+      answers,
+      onAnswer,
+      submitted,
+      sharedCounter,
+      blankOpts,
+    );
+
+  // Render a run of text, expanding a "→"-joined sub-chain into arrow chips.
+  const renderInline = (text: string) => {
+    if (/(?:→|->|⇒)/.test(text)) {
+      const bits = text
         .split(/\s*(?:→|->|⇒)\s*/)
         .map((b) => b.trim())
         .filter(Boolean);
       if (bits.length >= 2) {
         return (
-          <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
+          <span className="inline-flex flex-wrap items-center gap-1.5">
             {bits.map((bit, bi) => (
               <React.Fragment key={bi}>
-                <span className="inline-flex flex-wrap items-center justify-center gap-1">
-                  {renderContextWithBlanks(
-                    bit,
-                    group.range,
-                    answers,
-                    onAnswer,
-                    submitted,
-                    sharedCounter,
-                    blankOpts,
-                  )}
+                <span className="inline-flex flex-wrap items-center gap-1">
+                  {renderBlanks(bit)}
                 </span>
                 {bi < bits.length - 1 && (
                   <span
@@ -753,30 +937,70 @@ function FlowChartBlock({
       }
     }
     return (
-      <span className="inline-flex flex-wrap items-center justify-center gap-1 text-center">
-        {renderContextWithBlanks(
-          stepText,
-          group.range,
-          answers,
-          onAnswer,
-          submitted,
-          sharedCounter,
-          blankOpts,
-        )}
+      <span className="inline-flex flex-wrap items-baseline gap-x-1 gap-y-0.5 leading-snug">
+        {renderBlanks(text)}
       </span>
     );
   };
 
-  if (isHorizontal) {
+  // Linear / horizontal step body: main key (if any) shown as a small inline
+  // label above its detail. Staged charts use renderStagedStep instead.
+  const renderStepBody = (stepText: string) => {
+    const { key, body } = splitMainKey(stepText);
+    if (key) {
+      return (
+        <span className="flex w-full flex-col items-center gap-0.5">
+          <span className="text-center text-[11px] font-bold uppercase tracking-wide text-slate-900 dark:text-slate-100">
+            {key}
+          </span>
+          {body && <span className="w-full">{renderInline(body)}</span>}
+        </span>
+      );
+    }
+    return renderInline(stepText);
+  };
+
+  // How many steps carry a bold process label ("Stage 1:", "1920s:", …).
+  // When most do, the chart is a *staged* process and gets a distinct layout:
+  // a filled header band per box rather than the plain linear boxes.
+  const keyedCount = steps.filter((s) => splitMainKey(s).key).length;
+  const isStaged =
+    !isHorizontal &&
+    steps.length >= 2 &&
+    keyedCount >= 2 &&
+    keyedCount * 2 >= steps.length;
+
+  const renderStagedStep = (stepText: string) => {
+    const { key, body } = splitMainKey(stepText);
     return (
-      <div className="border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 overflow-hidden">
-        {title && (
-          <div className="border-b-2 border-slate-800 dark:border-slate-300 bg-slate-50 dark:bg-slate-800 px-3 py-2">
-            <p className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-900 dark:text-slate-100">
-              {title}
-            </p>
+      <div className="w-full overflow-hidden border border-slate-800 dark:border-slate-300">
+        {key && (
+          <div className="border-b border-slate-800 bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-900 dark:border-slate-300 dark:bg-slate-800 dark:text-slate-100">
+            {key}
           </div>
         )}
+        {body && (
+          <div className="px-3 py-2 text-sm leading-snug text-slate-800 dark:text-slate-200">
+            {renderInline(body)}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const FlowTitle = () =>
+    title ? (
+      <div className="px-3 pt-3 pb-2">
+        <p className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-900 dark:text-slate-100">
+          {title}
+        </p>
+      </div>
+    ) : null;
+
+  if (isHorizontal) {
+    return (
+      <div className="overflow-hidden">
+        <FlowTitle />
         <div className="flex flex-wrap items-stretch justify-center gap-2 p-4">
           {steps.map((step, idx) => {
             const stepHasBlank = /(?:_{3,}|\.{3,}|…+|\d+\s*_{2,})/.test(step);
@@ -801,34 +1025,27 @@ function FlowChartBlock({
   }
 
   return (
-    <div className="border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 overflow-hidden">
-      {title && (
-        <div className="border-b-2 border-slate-800 dark:border-slate-300 bg-slate-50 dark:bg-slate-800 px-3 py-2">
-          <p className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-900 dark:text-slate-100">
-            {title}
-          </p>
-        </div>
-      )}
-      <div className="flex flex-col items-stretch gap-0 py-3 px-4">
+    <div className="overflow-hidden">
+      <FlowTitle />
+      <div className="mx-auto flex max-w-xl flex-col items-center gap-0 px-4 py-4">
         {steps.map((step, idx) => {
           const isLast = idx === steps.length - 1;
-          const stepHasBlank = /(?:_{3,}|\.{3,}|…+|\d+\s*_{2,})/.test(step);
           return (
-            <div key={idx} className="flex flex-col items-center">
-              <div className={`w-full border px-3 py-2.5 text-sm leading-[2.2] text-slate-800 dark:text-slate-200 ${stepHasBlank ? "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" : "border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40"}`}>
-                <div className="flex items-center justify-center">
-                  <div className="min-w-0 flex-1 text-center">
-                    {renderStepBody(step)}
-                  </div>
-                </div>
-              </div>
-              {!isLast && (
-                <div className="flex flex-col items-center" aria-hidden>
-                  <div className="w-0.5 h-3 bg-slate-400 dark:bg-slate-500" />
-                  <div className="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[7px] border-t-slate-400 dark:border-t-slate-500" />
+            <React.Fragment key={idx}>
+              {isStaged ? (
+                renderStagedStep(step)
+              ) : (
+                <div className="w-full border border-slate-800 dark:border-slate-300 px-4 py-2.5 text-sm leading-snug text-slate-800 dark:text-slate-200">
+                  {renderStepBody(step)}
                 </div>
               )}
-            </div>
+              {!isLast && (
+                <div className="flex flex-col items-center py-1" aria-hidden>
+                  <div className="w-px h-4 bg-slate-700 dark:bg-slate-300" />
+                  <div className="w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[7px] border-t-slate-700 dark:border-t-slate-300" />
+                </div>
+              )}
+            </React.Fragment>
           );
         })}
       </div>
@@ -844,6 +1061,7 @@ function ContextBlock({
   correctAnswers,
   registerQuestionRef,
   setActiveQuestion,
+  layout = DEFAULT_LAYOUT_PROFILE,
 }: {
   group: QuestionGroup;
   answers: Record<number, AnswerValue>;
@@ -852,6 +1070,7 @@ function ContextBlock({
   correctAnswers: Record<number, AnswerValue>;
   registerQuestionRef: (qNum: number, el: HTMLElement | null) => void;
   setActiveQuestion: (qNum: number) => void;
+  layout?: LayoutProfile;
 }) {
   if (!group.context) return null;
   const ctx = group.context;
@@ -860,6 +1079,11 @@ function ContextBlock({
   // surface for these types (no duplicate items list below).
   const blankOpts = { correctAnswers, registerQuestionRef, setActiveQuestion };
   const looksLikeTable = ctx.includes("|") && ctx.includes("\n");
+  const notesMode = layout.notes.mode;
+  const centerFormTitles = layout.notes.centerFormTitles;
+  const labelColumnBold = layout.table.labelColumnBold;
+  // Paper-style group title (e.g. "The nutmeg tree and fruit") — inside the box.
+  const groupTitle = (group.title ?? "").trim();
 
   // ─── Flow chart: dedicated step-card layout ──────────────────────────
   if (group.type === "flow_chart_completion") {
@@ -900,12 +1124,57 @@ function ContextBlock({
         trailingLines.push(line);
       }
     }
+    /**
+     * Parse a pipe-row into cells.
+     *
+     * Critical: do NOT full-trim then strip a leading `|` — that turns
+     * continuation lines `" | The Dutch"` into `["The Dutch"]` (left column),
+     * which is why C15 nutmeg bullets spilled into the period column and made
+     * the table enormous. Split on `|` first so a leading empty cell is kept.
+     *
+     * Markdown wrappers (`| A | B |`) still work: leading/trailing empties
+     * from outer pipes are dropped when the row has ≥2 real cells.
+     */
+    const parsePipeRow = (raw: string): string[] => {
+      const line = raw.replace(/\r$/, "").replace(/\s+$/, "");
+      if (!line.trim()) return [];
+      let cells = line.split("|").map((c) => c.trim());
+      // Drop a single leading empty from markdown `| A | B |` only when the
+      // line started with `|` (not when the first data cell is intentionally empty
+      // via `" | continuation"` which also yields a leading empty — keep that).
+      // Rule: if line has outer markdown pipes on BOTH ends, strip both empties.
+      const trimmed = line.trimStart();
+      if (
+        trimmed.startsWith("|") &&
+        line.trimEnd().endsWith("|") &&
+        cells.length >= 3
+      ) {
+        if (cells[0] === "") cells = cells.slice(1);
+        if (cells[cells.length - 1] === "") cells = cells.slice(0, -1);
+      }
+      return cells;
+    };
     const rows = tableLines
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0)
-      .map((l) => l.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim()));
+      .map(parsePipeRow)
+      .filter((r) => r.length > 0 && r.some((c) => c.length > 0));
     // Skip separator row (e.g. ":---")
-    const filtered = rows.filter((r) => !r.every((cell) => /^[: -]+$/.test(cell)));
+    let filtered = rows.filter((r) => !r.every((cell) => /^[:\-| ]+$/.test(cell)));
+    // Single-cell rows after multi-column rows are almost always right-column
+    // continuations mis-parsed from `| bullet` markdown. Left-pad to col count.
+    {
+      const colGuess = Math.max(2, ...filtered.map((r) => r.length));
+      filtered = filtered.map((r, idx) => {
+        if (idx === 0 || r.length !== 1 || colGuess < 2) return r;
+        const padded = Array.from({ length: colGuess }, () => "");
+        padded[colGuess - 1] = r[0];
+        // 2-col period/event: content belongs in column 1 (right), not last of 3+
+        if (colGuess === 2) {
+          padded[0] = "";
+          padded[1] = r[0];
+        }
+        return padded;
+      });
+    }
     const cellHasBlank = (c: string) => hasAnswerBlank(c);
     const rowHasBlank = (r: string[]) => r.some(cellHasBlank);
 
@@ -960,6 +1229,51 @@ function ContextBlock({
     // visual separator, not a real table), fall through to the prose renderer
     // below so blanks still become typed inputs.
     if (headerRow && bodyRows.length > 0) {
+      // Cambridge paper tables often encode multi-line cells as extra pipe-rows
+      // with an empty first column (continuation of the period/label above):
+      //   17th century | Demand for nutmeg… 9_____
+      //    | The Dutch
+      //    | – put 10_____ on nutmeg…
+      // Merge those into one logical row so the left label spans the block
+      // (matches the printed grid — not a stack of thin empty-label rows).
+      const mergeContinuationRows = (rows: string[][]): string[][] => {
+        if (rows.length === 0) return rows;
+        const out: string[][] = [];
+        for (const row of rows) {
+          const first = (row[0] ?? "").trim();
+          const isContinuation =
+            out.length > 0 &&
+            first.length === 0 &&
+            row.some((c, i) => i > 0 && String(c ?? "").trim().length > 0);
+          if (!isContinuation) {
+            out.push([...row]);
+            continue;
+          }
+          const prev = out[out.length - 1];
+          const maxLen = Math.max(prev.length, row.length);
+          while (prev.length < maxLen) prev.push("");
+          const isBulletLine = (s: string) =>
+            /^[—–\-•●▪◦]\s+/.test(s.trim());
+          for (let i = 0; i < maxLen; i++) {
+            const add = String(row[i] ?? "").trim();
+            if (!add) continue;
+            if (!prev[i]?.trim()) {
+              prev[i] = add;
+              continue;
+            }
+            // Paragraph break between prose blocks (demand → "The Dutch",
+            // 1770 → 1778); keep tight spacing for bullet lists.
+            const lastLine =
+              prev[i].split("\n").filter((l) => l.trim()).pop() ?? "";
+            const sep =
+              !isBulletLine(add) && !isBulletLine(lastLine) ? "\n\n" : "\n";
+            prev[i] = `${prev[i]}${sep}${add}`;
+          }
+        }
+        return out;
+      };
+      bodyRows = mergeContinuationRows(bodyRows);
+
       // Shared counter across preamble → table → trailing so anonymous blanks
       // and document order stay correct for mixed form+table skeletons
       // (e.g. C8 S1 booking form fields then an events table).
@@ -974,57 +1288,232 @@ function ContextBlock({
           sharedCounter,
           blankOpts,
         );
-      const showHeader = headerRow.some((c) => c.trim().length > 0);
-      const renderNoteLines = (noteLines: string[], keyPrefix: string) =>
-        noteLines.map((line, idx) =>
-          line.trim().length === 0 ? (
-            <div key={`${keyPrefix}-sp-${idx}`} className="h-2" aria-hidden />
-          ) : hasAnswerBlank(line) ? (
-            <div
-              key={`${keyPrefix}-${idx}`}
-              className="px-4 pt-2 leading-[2.4] text-sm text-slate-800 dark:text-slate-200"
-            >
-              {renderChunk(line)}
-            </div>
-          ) : (
-            <p
-              key={`${keyPrefix}-${idx}`}
-              className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 whitespace-pre-line px-4 pt-2 font-semibold first:pt-3"
-            >
-              {line.replace(/\*\*/g, "")}
-            </p>
-          ),
+      /**
+       * Multi-line table cells (merged continuations / embedded \n): each line
+       * is its own block; leading —/–/-/• become paper-style dash bullets.
+       */
+      const renderTableCell = (cell: string) => {
+        const raw = cell.replace(/\r\n/g, "\n");
+        const lines = raw.split("\n");
+        if (lines.length <= 1 && !/^\s*[—–\-•●]/.test(raw.trim())) {
+          return renderChunk(raw);
+        }
+        return (
+          <div className="space-y-1.5">
+            {lines.map((line, li) => {
+              const t = line.trim();
+              if (!t) {
+                return <div key={li} className="h-1.5" aria-hidden />;
+              }
+              const bullet = t.match(/^([—–\-•●▪◦])\s+(.*)$/);
+              if (bullet) {
+                return (
+                  <div
+                    key={li}
+                    className="flex gap-2 leading-[1.85] text-slate-800 dark:text-slate-200"
+                  >
+                    <span className="shrink-0 select-none" aria-hidden>
+                      –
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      {renderChunk(bullet[2] ?? "")}
+                    </span>
+                  </div>
+                );
+              }
+              // "The Dutch:" section heads inside a cell
+              if (
+                !hasAnswerBlank(t) &&
+                t.length <= 60 &&
+                !/[.!?]$/.test(t) &&
+                (/:$/.test(t) || /^[A-Z][^.!?]{0,40}$/.test(t))
+              ) {
+                return (
+                  <div
+                    key={li}
+                    className="pt-1 font-semibold text-slate-900 dark:text-slate-100 leading-snug first:pt-0"
+                  >
+                    {t.replace(/:$/, "")}
+                  </div>
+                );
+              }
+              return (
+                <div key={li} className="leading-[1.85]">
+                  {renderChunk(t)}
+                </div>
+              );
+            })}
+          </div>
         );
+      };
+      const showHeader = headerRow.some((c) => c.trim().length > 0);
+      // Paper-style tables often put a single title line above the pipe rows
+      // (e.g. C18 "Intensive farming versus aeroponic urban farming"). When that
+      // preamble is just a short heading with no blanks, fold it into a colspan
+      // header row so the border/grid matches the book — not a free-floating label.
+      // Prefer explicit `group.title` when present (admin / schema field).
+      const nonEmptyPreamble = preambleLines
+        .map((l) => l.replace(/\*\*/g, "").trim())
+        .filter((l) => l.length > 0);
+      const preambleSpanningTitle =
+        nonEmptyPreamble.length === 1 &&
+        nonEmptyPreamble[0].length > 0 &&
+        nonEmptyPreamble[0].length <= 100 &&
+        !hasAnswerBlank(nonEmptyPreamble[0]) &&
+        !nonEmptyPreamble[0].includes("|")
+          ? nonEmptyPreamble[0]
+          : null;
+      const spanningTitle =
+        groupTitle ||
+        preambleSpanningTitle ||
+        null;
+      const colCount = Math.max(
+        headerRow.length,
+        ...bodyRows.map((r) => r.length),
+        1,
+      );
+      const renderNoteLines = (noteLines: string[], keyPrefix: string) =>
+        noteLines.map((line, idx) => {
+          if (line.trim().length === 0) {
+            return <div key={`${keyPrefix}-sp-${idx}`} className="h-2" aria-hidden />;
+          }
+          const titleMatch = /^\*\*(.*?)\*\*$/.exec(line.trim());
+          if (titleMatch && !hasAnswerBlank(line)) {
+            return (
+              <p key={`${keyPrefix}-title-${idx}`} className="text-sm font-bold text-center text-slate-900 dark:text-slate-100 px-4 pt-3 pb-1">
+                {titleMatch[1]}
+              </p>
+            );
+          }
+          if (hasAnswerBlank(line)) {
+            return (
+              <div key={`${keyPrefix}-${idx}`} className="px-4 pt-2 leading-[2.4] text-sm text-slate-800 dark:text-slate-200">
+                {renderChunk(line)}
+              </div>
+            );
+          }
+          // Plain one-line table title (e.g. "Shopping", "A typical 45-minute…")
+          // — only when not already rendered as a colspan header row.
+          const plain = line.replace(/\*\*/g, "").trim();
+          const nonEmpty = noteLines.filter((l) => l.trim().length > 0);
+          const isTableTitle =
+            keyPrefix === "pre" &&
+            !spanningTitle &&
+            plain.length > 0 &&
+            plain.length <= 80 &&
+            !plain.includes("|") &&
+            nonEmpty.length <= 2;
+          if (isTableTitle) {
+            return (
+              <p
+                key={`${keyPrefix}-title-${idx}`}
+                className="text-sm font-bold text-center text-slate-900 dark:text-slate-100 px-4 pt-3 pb-1.5"
+              >
+                {plain}
+              </p>
+            );
+          }
+          if (
+            keyPrefix === "pre" &&
+            spanningTitle &&
+            // When title comes from group.title, still skip a preamble line
+            // that duplicates it; otherwise skip all pre if it was the source.
+            (preambleSpanningTitle
+              ? true
+              : plain.toLowerCase() === spanningTitle.toLowerCase())
+          ) {
+            // Title consumed by colspan row — skip residual preamble lines.
+            return null;
+          }
+          return (
+            <p key={`${keyPrefix}-${idx}`} className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 whitespace-pre-line px-4 pt-2 font-semibold first:pt-3">
+              {plain}
+            </p>
+          );
+        });
       return (
         <div className="border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 space-y-0 overflow-hidden">
-          {renderNoteLines(preambleLines, "pre")}
+          {/* Preamble form lines still show when title is group.title only;
+              skip entirely when the sole preamble line *is* the colspan title. */}
+          {!preambleSpanningTitle && renderNoteLines(preambleLines, "pre")}
           <div className="overflow-x-auto">
             <table className="w-full text-sm border-collapse">
-              {showHeader && (
+              {(spanningTitle || showHeader) && (
                 <thead>
-                  <tr className="border-b-2 border-slate-800 dark:border-slate-300">
-                    {headerRow.map((c, i) => (
-                      <th key={i} className="border border-slate-300 dark:border-slate-600 px-3 py-2 text-left font-bold text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800">
-                        {c.replace(/\*\*/g, "")}
+                  {spanningTitle && (
+                    <tr>
+                      <th
+                        colSpan={colCount}
+                        className="border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-center font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
+                      >
+                        {spanningTitle}
                       </th>
-                    ))}
-                  </tr>
+                    </tr>
+                  )}
+                  {showHeader && (
+                    <tr className="border-b-2 border-slate-800 dark:border-slate-300">
+                      {headerRow.map((c, i) => (
+                        <th key={i} className="border border-slate-300 dark:border-slate-600 px-3 py-2 text-left font-bold text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800">
+                          {c.replace(/\*\*/g, "")}
+                        </th>
+                      ))}
+                    </tr>
+                  )}
                 </thead>
               )}
               <tbody>
-                {bodyRows.map((row, ri) => (
-                  <tr key={ri} className={ri % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-slate-50/60 dark:bg-slate-800/40"}>
-                    {row.map((cell, ci) => (
-                      <td key={ci} className="border border-slate-200 dark:border-slate-700 px-3 py-2.5 align-top text-slate-800 dark:text-slate-200 leading-[2.2]">
-                        {ci === 0 && !cellHasBlank(cell) ? (
-                          <span className="font-semibold">{cell.replace(/\*\*/g, "")}</span>
-                        ) : (
-                          renderChunk(cell)
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
+                {/* Label-column tables (e.g. period/event, Hadza notes): first cell
+                    is ALWAYS a plain row title with no blank in every row. If any
+                    row has a blank in col 0 (e.g. Action/Aim geo-engineering table)
+                    this is an equal-column table — no narrow first-column constraint. */}
+                {(() => {
+                  const isLabelTable =
+                    labelColumnBold &&
+                    bodyRows.every((r) => r.length >= 2 && !cellHasBlank(r[0])) &&
+                    bodyRows.some(
+                      (r) =>
+                        r.slice(1).some(cellHasBlank) ||
+                        r.slice(1).some((c) => c.includes("\n")),
+                    );
+                  const shadeLabelTable = isLabelTable && notesMode !== "official";
+                  return bodyRows.map((row, ri) => {
+                    // Always render `colCount` cells so rows under a spanning title
+                    // stay aligned even when the last cell is empty (C18 Sale column).
+                    const cells = [...row];
+                    while (cells.length < colCount) cells.push("");
+                    return (
+                    <tr
+                      key={ri}
+                      className="bg-white dark:bg-slate-900"
+                    >
+                      {cells.map((cell, ci) => (
+                        <td
+                          key={ci}
+                          className={
+                            "border border-slate-300 dark:border-slate-600 px-3 py-2 align-top text-slate-800 dark:text-slate-200 text-[13px] leading-[1.7]" +
+                            (isLabelTable && ci === 0
+                              ? " w-[22%] min-w-[5.5rem] max-w-[9rem] font-normal" +
+                                (shadeLabelTable
+                                  ? " bg-slate-100/90 dark:bg-slate-800/70 font-semibold"
+                                  : "")
+                              : "")
+                          }
+                        >
+                          {isLabelTable && ci === 0 && !cellHasBlank(cell) ? (
+                            <span className={shadeLabelTable ? "font-semibold" : undefined}>
+                              {cell.replace(/\*\*/g, "")}
+                            </span>
+                          ) : /^\*\*(.*?)\*\*$/.test(cell.trim()) && !cellHasBlank(cell) ? (
+                            <span className="font-semibold">{cell.trim().replace(/^\*\*|\*\*$/g, "")}</span>
+                          ) : cell.trim().length === 0 ? null : (
+                            renderTableCell(cell)
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                    );
+                  });
+                })()}
               </tbody>
             </table>
           </div>
@@ -1040,7 +1529,7 @@ function ContextBlock({
   // Notes keep a line-by-line form (labels + gaps). Summaries are continuous
   // prose — OCR soft-wraps used to be treated as hard lines, which made short
   // fragments ("The", "by some") render as bold section headers mid-sentence.
-  const isNoteType = group.type === "note_completion";
+  const isNoteType = group.type === "note_completion" || group.type === "form_completion";
   const hasListMarkers = lines.some(
     (l) => /^\s*[•\-–—]/.test(l) || /^\s*\d+[.)]\s/.test(l),
   );
@@ -1049,22 +1538,289 @@ function ContextBlock({
 
   if (isStructured) {
     const proseCounter = { value: group.range[0] };
+
+    // ─── Shared helpers ────────────────────────────────────────────────
+    const nextNonEmpty = (from: number): string | null => {
+      for (let j = from + 1; j < lines.length; j++) {
+        const t = lines[j]?.trim() ?? "";
+        if (t.length > 0) return t;
+      }
+      return null;
+    };
+
+    let firstContentIdx = -1;
+    for (let j = 0; j < lines.length; j++) {
+      if ((lines[j]?.trim() ?? "").length > 0) {
+        firstContentIdx = j;
+        break;
+      }
+    }
+
+    const isBulletLine = (t: string) =>
+      /^[•●○▪◦\-–—]\s+/.test(t) || /^\d+[.)]\s+/.test(t) || /^[—–]\s+/.test(t);
+
+    /**
+     * Official Cambridge paper style only (gated by layout.notes.mode).
+     * Markup/plain families skip this so ZIM forms are not auto-headered.
+     */
+    const isOfficialSectionHeader = (trimmed: string, i: number): boolean => {
+      if (notesMode !== "official") return false;
+      if (!trimmed || lineHasBlank(lines[i] ?? "") || isBulletLine(trimmed)) {
+        return false;
+      }
+      if (/^\*\*.*\*\*$/.test(trimmed)) return false;
+      if (/^[^:]{1,40}:\s+\S/.test(trimmed) && !/:\s*$/.test(trimmed)) {
+        return false;
+      }
+      if (/:\s*$/.test(trimmed) && trimmed.length < 90) return true;
+      if (trimmed.length > 80 || /[.!?]$/.test(trimmed)) return false;
+      const nxt = nextNonEmpty(i);
+      if (nxt && isBulletLine(nxt)) return true;
+      if (i === firstContentIdx && trimmed.length <= 80) return true;
+      return false;
+    };
+
+    /** Markup-mode: trailing-colon section lines only (no plain auto-titles). */
+    const isMarkupColonHeader = (trimmed: string, i: number): boolean => {
+      if (notesMode !== "markup") return false;
+      if (!trimmed || lineHasBlank(lines[i] ?? "") || isBulletLine(trimmed)) {
+        return false;
+      }
+      return (
+        /:\s*$/.test(trimmed) &&
+        trimmed.length < 80 &&
+        group.type === "note_completion"
+      );
+    };
+
+    const useBulletLayout = notesMode === "official" || notesMode === "markup";
+    const groupTitleNorm = groupTitle.toLowerCase();
+
     return (
-      <div className="border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-foreground">
+      <div className="border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-foreground overflow-hidden">
+        {/* Paper title inside the notes frame (not under the instructions). */}
+        {groupTitle ? (
+          <div className="border-b border-slate-200 dark:border-slate-700 px-5 pt-3.5 pb-2.5">
+            <h5 className="text-[15px] font-bold tracking-tight text-center text-slate-900 dark:text-slate-100">
+              {groupTitle}
+            </h5>
+          </div>
+        ) : null}
         <div className="px-5 py-4 space-y-0">
-          {lines.map((line, i) =>
-            line.trim().length === 0 ? (
-              <div key={i} className="h-3" aria-hidden />
-            ) : isNoteType && !lineHasBlank(line) && line.trim().length < 60 ? (
-              // Section header inside the notes form (e.g. "Health Condition")
-              <div
-                key={i}
-                className="font-bold text-slate-900 dark:text-slate-100 mt-3 mb-0.5 first:mt-0"
-              >
-                {line.trim()}
-              </div>
-            ) : (
-              <div key={i} className="leading-[2.6] text-slate-800 dark:text-slate-200">
+          {lines.map((line, i) => {
+            if (line.trim().length === 0) {
+              return <div key={i} className="h-2.5" aria-hidden />;
+            }
+            const trimmed = line.trim();
+            // Skip a context line that merely repeats group.title.
+            if (
+              groupTitleNorm &&
+              trimmed.replace(/\*\*/g, "").trim().toLowerCase() === groupTitleNorm
+            ) {
+              return null;
+            }
+            const indent = line.match(/^(\s*)/)?.[1]?.length ?? 0;
+            const isSubBullet =
+              useBulletLayout &&
+              indent >= 2 &&
+              (/^[—–\-•]/.test(trimmed) || isBulletLine(trimmed));
+
+            // **title** (whole line) — all modes
+            const titleMatch = /^\*\*(.*?)\*\*$/.exec(trimmed);
+            if (titleMatch && !lineHasBlank(line) && !titleMatch[1].endsWith(":")) {
+              const titleText = titleMatch[1];
+              const isAllCaps =
+                titleText === titleText.toUpperCase() && /[A-Z]/.test(titleText);
+              const centerTitle =
+                centerFormTitles &&
+                (group.type === "form_completion" || isAllCaps);
+              return (
+                <div
+                  key={i}
+                  className={
+                    centerTitle
+                      ? "font-bold text-center text-slate-900 dark:text-slate-100 mt-2 mb-1"
+                      : "font-bold text-slate-900 dark:text-slate-100 mt-3 mb-0.5 first:mt-0"
+                  }
+                >
+                  {titleText}
+                </div>
+              );
+            }
+
+            // **label:** rest — all modes
+            const boldLabelMatch = /^\*\*(.*?:)\s*\*\*(.*)$/.exec(trimmed);
+            if (boldLabelMatch) {
+              const label = boldLabelMatch[1];
+              const rest = boldLabelMatch[2];
+              if (!rest.trim() && !lineHasBlank(line)) {
+                return (
+                  <div
+                    key={i}
+                    className="font-semibold text-slate-900 dark:text-slate-100 mt-2.5 mb-0.5 first:mt-0"
+                  >
+                    {label}
+                  </div>
+                );
+              }
+              return (
+                <div key={i} className="leading-[2.4] text-slate-800 dark:text-slate-200">
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                    {label}
+                  </span>
+                  {renderContextWithBlanks(
+                    rest,
+                    group.range,
+                    answers,
+                    onAnswer,
+                    submitted,
+                    proseCounter,
+                    blankOpts,
+                  )}
+                </div>
+              );
+            }
+
+            // Official auto titles / section headers (Cambridge family only)
+            if (isOfficialSectionHeader(trimmed, i)) {
+              // When group.title already fills the paper main heading, the first
+              // context line is a section subhead (e.g. "Description of a nutmeg tree").
+              const isMainTitle = i === firstContentIdx && !groupTitle;
+              const text = trimmed.replace(/^\*\*|\*\*$/g, "");
+              const center =
+                isMainTitle &&
+                centerFormTitles &&
+                (group.type === "form_completion" ||
+                  (text === text.toUpperCase() && /[A-Z]/.test(text)));
+              return (
+                <div
+                  key={i}
+                  className={
+                    center
+                      ? "font-bold text-center text-slate-900 dark:text-slate-100 mt-1 mb-2 tracking-tight"
+                      : isMainTitle
+                        ? "font-bold text-slate-900 dark:text-slate-100 mt-0 mb-2 text-[15px] tracking-tight"
+                        : "font-semibold text-slate-900 dark:text-slate-100 mt-3 mb-1 first:mt-0"
+                  }
+                >
+                  {text}
+                </div>
+              );
+            }
+
+            // Markup-mode colon headers only
+            if (isMarkupColonHeader(trimmed, i)) {
+              return (
+                <div
+                  key={i}
+                  className="font-semibold text-slate-900 dark:text-slate-100 mt-3 mb-0.5 first:mt-0"
+                >
+                  {trimmed}
+                </div>
+              );
+            }
+
+            // Bullet / sub-bullet rows (official + markup; plain keeps inline • text)
+            if (useBulletLayout && (isBulletLine(trimmed) || isSubBullet)) {
+              const bulletMatch = trimmed.match(
+                /^([•●○▪◦]|[-–—]|\d+[.)])\s+(.*)$/,
+              );
+              const marker = bulletMatch?.[1] ?? "•";
+              const body = bulletMatch?.[2] ?? trimmed;
+              const labelSplit = body.match(/^([^:]{1,48}:)(\s+.*)?$/);
+              return (
+                <div
+                  key={i}
+                  className={
+                    isSubBullet
+                      ? "flex gap-2 leading-[2.35] pl-7 text-slate-800 dark:text-slate-200"
+                      : "flex gap-2 leading-[2.35] pl-1 text-slate-800 dark:text-slate-200"
+                  }
+                >
+                  <span
+                    className="shrink-0 w-4 text-center text-slate-500 dark:text-slate-400 select-none"
+                    aria-hidden
+                  >
+                    {marker === "-" || marker === "–" || marker === "—"
+                      ? "–"
+                      : marker}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    {labelSplit && !lineHasBlank(labelSplit[1] ?? "") ? (
+                      <>
+                        <span className="font-medium text-slate-900 dark:text-slate-100">
+                          {labelSplit[1]}
+                        </span>
+                        {renderContextWithBlanks(
+                          labelSplit[2] ?? "",
+                          group.range,
+                          answers,
+                          onAnswer,
+                          submitted,
+                          proseCounter,
+                          blankOpts,
+                        )}
+                      </>
+                    ) : (
+                      renderContextWithBlanks(
+                        body,
+                        group.range,
+                        answers,
+                        onAnswer,
+                        submitted,
+                        proseCounter,
+                        blankOpts,
+                      )
+                    )}
+                  </span>
+                </div>
+              );
+            }
+
+            // table_completion non-pipe fallback headers
+            if (
+              group.type === "table_completion" &&
+              !lineHasBlank(line) &&
+              trimmed.length < 60 &&
+              notesMode !== "plain"
+            ) {
+              return (
+                <div
+                  key={i}
+                  className="font-semibold text-slate-900 dark:text-slate-100 mt-3 mb-0.5 first:mt-0"
+                >
+                  {trimmed.replace(/\*\*/g, "")}
+                </div>
+              );
+            }
+
+            // Form field "Label: 1_____" — mild label emphasis outside plain mode
+            const fieldMatch = trimmed.match(/^([^:]{1,40}:)(\s+.*)$/);
+            if (
+              notesMode !== "plain" &&
+              fieldMatch &&
+              lineHasBlank(fieldMatch[2] ?? "")
+            ) {
+              return (
+                <div key={i} className="leading-[2.4] text-slate-800 dark:text-slate-200">
+                  <span className="font-medium text-slate-900 dark:text-slate-100">
+                    {fieldMatch[1]}
+                  </span>
+                  {renderContextWithBlanks(
+                    fieldMatch[2] ?? "",
+                    group.range,
+                    answers,
+                    onAnswer,
+                    submitted,
+                    proseCounter,
+                    blankOpts,
+                  )}
+                </div>
+              );
+            }
+
+            return (
+              <div key={i} className="leading-[2.4] text-slate-800 dark:text-slate-200">
                 {renderContextWithBlanks(
                   line,
                   group.range,
@@ -1075,8 +1831,8 @@ function ContextBlock({
                   blankOpts,
                 )}
               </div>
-            ),
-          )}
+            );
+          })}
         </div>
       </div>
     );
@@ -1092,27 +1848,90 @@ function ContextBlock({
     paragraphs.length > 0
       ? paragraphs
       : [lines.join(" ").replace(/ {2,}/g, " ").trim()];
+  // Explicit group.title wins (paper heading inside the summary box).
+  // Tier 1: explicit \n\n separator in the data → first block with no blank is a title.
+  let titleBlock: string | null = groupTitle || null;
+  let contentBlocks = proseBlocks;
+  if (!titleBlock && proseBlocks.length > 1 && !hasAnswerBlank(proseBlocks[0])) {
+    titleBlock = proseBlocks[0];
+    contentBlocks = proseBlocks.slice(1);
+  } else if (
+    titleBlock &&
+    contentBlocks.length > 0 &&
+    contentBlocks[0].replace(/\*\*/g, "").trim().toLowerCase() ===
+      titleBlock.toLowerCase()
+  ) {
+    // Drop a duplicated first line that restates the group title.
+    contentBlocks = contentBlocks.slice(1);
+  }
+
+  // Tier 2: inline title without separator (legacy data). For summary_completion,
+  // detect a heading phrase at the start of the single prose block that ends right
+  // before a capital letter beginning the actual prose sentence.
+  // Handles two patterns:
+  //   question title:   "Is streaming effective? According to…"
+  //   noun-phrase title: "Ancient Rome and piracy Piracy was…"
+  if (
+    !titleBlock &&
+    group.type === "summary_completion" &&
+    proseBlocks.length === 1
+  ) {
+    const m =
+      /^([A-Z][^!\n]*?[?!])\s+(?=[A-Z])/.exec(proseBlocks[0]) ||
+      /^([A-Z][^.!?\n]{10,60}?)\s+(?=[A-Z])/.exec(proseBlocks[0]);
+    if (m && !hasAnswerBlank(m[1])) {
+      titleBlock = m[1];
+      contentBlocks = [proseBlocks[0].slice(m[0].length)];
+    }
+  }
   // One counter across all paragraphs so bare `_____` blanks stay sequential.
   const proseCounter = { value: group.range[0] };
   return (
     <div className="border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-foreground">
+      {titleBlock && (
+        <div className="border-b border-slate-200 px-5 pt-3 pb-2">
+          <h5 className="font-bold text-center text-slate-900">{titleBlock}</h5>
+        </div>
+      )}
       <div className="px-5 py-4 space-y-3">
-        {proseBlocks.map((proseText, i) => (
-          <p
-            key={i}
-            className="leading-[2.6] text-slate-800 dark:text-slate-200"
-          >
-            {renderContextWithBlanks(
-              proseText,
-              group.range,
-              answers,
-              onAnswer,
-              submitted,
-              proseCounter,
-              blankOpts,
-            )}
-          </p>
-        ))}
+        {contentBlocks.map((proseText, i) => {
+          // Section subheadings (e.g. "Military Adoption") in a summary/notes
+          // skeleton render bold, like real IELTS papers. A block is a heading
+          // when it has no answer blank, is short, and isn't a full sentence.
+          const heading = proseText.replace(/\*\*/g, "").trim();
+          const isSubheading =
+            !hasAnswerBlank(proseText) &&
+            heading.length > 0 &&
+            heading.split(/\s+/).length <= 8 &&
+            !/[.!?]$/.test(heading) &&
+            /^[A-Z0-9]/.test(heading);
+          if (isSubheading) {
+            return (
+              <h6
+                key={i}
+                className="font-bold text-slate-900 dark:text-slate-100 pt-1 first:pt-0"
+              >
+                {heading}
+              </h6>
+            );
+          }
+          return (
+            <p
+              key={i}
+              className="leading-[2.6] text-slate-800 dark:text-slate-200"
+            >
+              {renderContextWithBlanks(
+                proseText,
+                group.range,
+                answers,
+                onAnswer,
+                submitted,
+                proseCounter,
+                blankOpts,
+              )}
+            </p>
+          );
+        })}
       </div>
     </div>
   );
@@ -1254,7 +2073,11 @@ function MapLabelingBlock({ url, label = "Map / Plan", emptyText = "[Map image n
   // Empty drop-zones always show Upload so admins don't have to hunt for hover controls.
   const wrap = (node: React.ReactNode) =>
     slotId ? (
-      <AdminImageSlot slotId={slotId} alwaysShowControls={isEmpty}>
+      <AdminImageSlot
+        slotId={slotId}
+        alwaysShowControls={isEmpty}
+        allowDelete={!isEmpty}
+      >
         {node}
       </AdminImageSlot>
     ) : (
@@ -1353,6 +2176,7 @@ export function QuestionRenderer({
   onExplainRequest,
   paragraphLabels,
   inlineMatching,
+  layout = DEFAULT_LAYOUT_PROFILE,
 }: QuestionRendererProps) {
   const [openExplain, setOpenExplain] = useState<number | null>(null);
 
@@ -1385,6 +2209,19 @@ export function QuestionRenderer({
     group.instructions &&
     cleanStr(group.instructions).includes(cleanStr(group.wordLimit));
 
+  const groupTitle = (group.title ?? "").trim();
+  // Paper titles for notes/tables/summaries live *inside* the bordered skeleton
+  // (Cambridge 15 T1 Q1–4: "The nutmeg tree and fruit"), not under instructions.
+  const titleInsideContextBox =
+    !!groupTitle &&
+    !!group.context &&
+    hasAnswerBlank(group.context) &&
+    (group.type === "note_completion" ||
+      group.type === "form_completion" ||
+      group.type === "table_completion" ||
+      group.type === "summary_completion" ||
+      group.type === "flow_chart_completion");
+
   const Heading = (
     <div className="space-y-2">
       <h4 className="text-base font-semibold text-slate-900">
@@ -1397,6 +2234,12 @@ export function QuestionRenderer({
         <p className="text-sm font-semibold uppercase tracking-wide text-slate-900">
           {group.wordLimit}
         </p>
+      )}
+      {/* Only when there is no context box to host the title. */}
+      {groupTitle && !titleInsideContextBox && (
+        <h5 className="pt-1 text-base font-bold tracking-tight text-center text-slate-900 dark:text-slate-100">
+          {groupTitle}
+        </h5>
       )}
     </div>
   );
@@ -1639,6 +2482,10 @@ export function QuestionRenderer({
                     </QuestionShell>
                   );
                 }
+                // Book wording: "paragraphs A–G" vs "sections A–F" (C18 P3).
+                const unitWord = /\bsections?\b/i.test(group.instructions ?? "")
+                  ? "Section"
+                  : "Paragraph";
                 return (
                   <QuestionShell {...shellProps(item.number)} key={item.number}>
                     <>
@@ -1651,10 +2498,10 @@ export function QuestionRenderer({
                         onChange={(e) => onAnswer(item.number, e.target.value)}
                         className="w-full bg-white border border-slate-400 text-sm px-2 py-1.5 text-slate-800 focus:border-slate-700 outline-none"
                       >
-                        <option value="">— Select paragraph —</option>
+                        <option value="">— Select {unitWord.toLowerCase()} —</option>
                         {paraLabels.map((label) => (
                           <option key={label} value={label}>
-                            Paragraph {label}
+                            {unitWord} {label}
                           </option>
                         ))}
                       </select>
@@ -1847,7 +2694,7 @@ export function QuestionRenderer({
                           <TextInput
                             qNum={item.number}
                             value={val}
-                            onAnswer={onAnswer}
+                            onChangeValue={(v) => onAnswer(item.number, v)}
                             disabled={submitted}
                           />
                         </div>
@@ -2023,6 +2870,7 @@ export function QuestionRenderer({
             correctAnswers={correctAnswers}
             registerQuestionRef={registerQuestionRef}
             setActiveQuestion={setActiveQuestion}
+            layout={layout}
           />
         ) : (
           <h5 className="font-semibold text-slate-800 dark:text-slate-100">{group.context}</h5>
@@ -2064,6 +2912,7 @@ export function QuestionRenderer({
 
     case "summary_completion":
     case "note_completion":
+    case "form_completion":
     case "table_completion": {
       const hasContext = !!group.context;
       const contextHasBlanks = hasContext && hasAnswerBlank(group.context!);
@@ -2087,6 +2936,7 @@ export function QuestionRenderer({
                 correctAnswers={correctAnswers}
                 registerQuestionRef={registerQuestionRef}
                 setActiveQuestion={setActiveQuestion}
+                layout={layout}
               />
             ) : (
               <h5 className="font-semibold text-slate-800">{group.context}</h5>
@@ -2112,18 +2962,57 @@ export function QuestionRenderer({
     }
 
     case "sentence_completion": {
+      // Some books put a short section title above the sentence list
+      // (e.g. C18 "Urban farming in Paris") in `context` with no blanks.
+      // Others embed the full gap text in `context` (blanks present) — then
+      // ContextBlock is the answer surface and items only fill gaps not covered.
+      const hasContext = !!group.context;
+      const contextHasBlanks = hasContext && hasAnswerBlank(group.context!);
+      const sectionTitle =
+        hasContext &&
+        !contextHasBlanks &&
+        group.context!.trim().length > 0 &&
+        group.context!.trim().length <= 100 &&
+        !group.context!.includes("\n")
+          ? group.context!.trim().replace(/\*\*/g, "")
+          : null;
+      const contextCovered = contextHasBlanks
+        ? contextCoveredNumbers(group.context!, group.range)
+        : new Set<number>();
+      const listItems = contextHasBlanks
+        ? group.items.filter((it) => !contextCovered.has(it.number))
+        : group.items;
       return (
         <div className="space-y-4">
           {Heading}
-          <div className="space-y-2.5">
-            {group.items.map((item) => (
-              <QuestionShell {...shellProps(item.number)} key={item.number}>
-                <p className="text-sm text-foreground leading-relaxed">
-                  {renderItemPrompt(item.prompt, item.number, answers, onAnswer, submitted, correctAnswers)}
-                </p>
-              </QuestionShell>
-            ))}
-          </div>
+          {sectionTitle && (
+            <h5 className="text-base font-bold text-center text-slate-900 dark:text-slate-100 tracking-tight">
+              {sectionTitle}
+            </h5>
+          )}
+          {contextHasBlanks && (
+            <ContextBlock
+              group={group}
+              answers={answers}
+              onAnswer={onAnswer}
+              submitted={submitted}
+              correctAnswers={correctAnswers}
+              registerQuestionRef={registerQuestionRef}
+              setActiveQuestion={setActiveQuestion}
+              layout={layout}
+            />
+          )}
+          {listItems.length > 0 && (
+            <div className="space-y-2.5">
+              {listItems.map((item) => (
+                <QuestionShell {...shellProps(item.number)} key={item.number}>
+                  <p className="text-sm text-foreground leading-relaxed">
+                    {renderItemPrompt(item.prompt, item.number, answers, onAnswer, submitted, correctAnswers)}
+                  </p>
+                </QuestionShell>
+              ))}
+            </div>
+          )}
         </div>
       );
     }
@@ -2266,7 +3155,12 @@ export function QuestionRenderer({
                 <QuestionShell {...shellProps(item.number)} key={item.number}>
                   <>
                     <p className="text-sm text-foreground leading-relaxed mb-2">{item.prompt}</p>
-                    <TextInput qNum={item.number} value={val} onAnswer={onAnswer} disabled={submitted} />
+                    <TextInput
+                      qNum={item.number}
+                      value={val}
+                      onChangeValue={(v) => onAnswer(item.number, v)}
+                      disabled={submitted}
+                    />
                   </>
                 </QuestionShell>
               );
