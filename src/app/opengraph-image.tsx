@@ -49,53 +49,13 @@ export default async function OgImage() {
           }}
         />
 
-        {/* Brand — top-left, like the navbar wordmark */}
-        <div
-          style={{
-            position: "absolute",
-            top: 40,
-            left: 52,
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-          }}
-        >
-          <div
-            style={{
-              width: 50,
-              height: 50,
-              borderRadius: 14,
-              background: "linear-gradient(135deg, #6366f1, #4f46e5)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 27,
-              fontWeight: 900,
-              color: "#fff",
-            }}
-          >
-            9
-          </div>
-          <span
-            style={{
-              fontSize: 36,
-              fontWeight: 900,
-              color: "#ffffff",
-              letterSpacing: -1.2,
-              textShadow: "0 2px 12px rgba(6,46,101,0.6)",
-            }}
-          >
-            Get9
-          </span>
-        </div>
-
         {/* Centered hero heading + subtitle, in the upper third over the sky */}
         <div
           style={{
             position: "absolute",
-            top: 84,
-            left: 60,
-            right: 60,
+            top: 72,
+            left: 56,
+            right: 56,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -107,10 +67,10 @@ export default async function OgImage() {
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
-              fontSize: 84,
-              fontWeight: 800,
-              lineHeight: 1.05,
-              letterSpacing: -2.5,
+              fontSize: 96,
+              fontWeight: 900,
+              lineHeight: 1.04,
+              letterSpacing: -2.8,
               color: "#ffffff",
               textShadow: "0 2px 6px rgba(0,0,0,0.6), 0 6px 34px rgba(0,0,0,0.5)",
             }}
@@ -122,8 +82,8 @@ export default async function OgImage() {
                 style={{
                   color: "#4ade80",
                   fontStyle: "italic",
-                  fontWeight: 800,
-                  marginLeft: 20,
+                  fontWeight: 900,
+                  marginLeft: 22,
                   textShadow: "0 2px 8px rgba(0,0,0,0.55)",
                 }}
               >
@@ -136,15 +96,15 @@ export default async function OgImage() {
           <div
             style={{
               display: "flex",
-              marginTop: 40,
-              maxWidth: 880,
-              padding: "18px 34px",
-              borderRadius: 22,
+              marginTop: 42,
+              maxWidth: 900,
+              padding: "20px 38px",
+              borderRadius: 24,
               background: "rgba(3,18,40,0.52)",
               border: "1px solid rgba(255,255,255,0.14)",
-              fontSize: 26,
-              fontWeight: 500,
-              lineHeight: 1.32,
+              fontSize: 30,
+              fontWeight: 700,
+              lineHeight: 1.3,
               color: "#eaf3ff",
               textShadow: "0 1px 6px rgba(0,0,0,0.5)",
             }}
