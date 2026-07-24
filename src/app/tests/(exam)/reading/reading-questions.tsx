@@ -2,7 +2,47 @@
 
 import React, { useCallback, useState } from "react";
 import { AlertCircle, Bookmark, CheckCircle2, Minus, Plus } from "lucide-react";
-import type { QuestionGroup, QuestionItem } from "@/data/cambridge/types";
+import type { QuestionGroup, QuestionItem, QuestionType } from "@/data/cambridge/types";
+
+/**
+ * Map OCR/legacy type strings to the canonical renderer type.
+ * Keep in sync with scripts/cambridge/lib/schema.mjs TYPE_ALIASES.
+ */
+function resolveRenderType(type: string): QuestionType | string {
+  const key = String(type ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+  const aliases: Record<string, QuestionType> = {
+    matching: "matching_features",
+    classification: "matching_features",
+    classify: "matching_features",
+    matching_feature: "matching_features",
+    sentence_endings: "matching_sentence_endings",
+    sentence_ending: "matching_sentence_endings",
+    matching_sentence_ending: "matching_sentence_endings",
+    matching_heading: "matching_headings",
+    matching_info: "matching_information",
+    mcq: "multiple_choice",
+    multi_choice: "multiple_choice_multi",
+    form: "form_completion",
+    note: "note_completion",
+    summary: "summary_completion",
+    table: "table_completion",
+    flowchart: "flow_chart_completion",
+    flow_chart: "flow_chart_completion",
+    diagram: "diagram_labeling",
+    map: "map_labeling",
+    plan: "map_labeling",
+    plan_labeling: "map_labeling",
+    short: "short_answer",
+    tfng: "true_false_not_given",
+    ynng: "yes_no_not_given",
+    true_false: "true_false_not_given",
+    yes_no: "yes_no_not_given",
+  };
+  return aliases[key] ?? type;
+}
 
 /**
  * Render IELTS instructions with the standard keyword phrases bolded. Mirrors
@@ -75,6 +115,43 @@ function blankQuestionNumber(
   const explicitRaw = match[1] ?? match[2] ?? match[3] ?? null;
   const explicit = explicitRaw != null ? Number(explicitRaw) : null;
   return { qNum: explicit ?? fallback, explicit };
+}
+
+/**
+ * Cambridge extracts often write both a line label and a numbered blank for the
+ * same question, e.g. "9 By using… the 9_____" or "4. 4_____". The input already
+ * shows the question number as its placeholder — leave either label and the UI
+ * doubles the number. Strip list-style labels that match this blank.
+ */
+function stripRedundantBlankNumberLabel(
+  preText: string,
+  explicit: number,
+): string {
+  let text = preText;
+  // Immediately before the blank: "4. 4_____" / "4 4_____"
+  text = text.replace(new RegExp(`\\b${explicit}\\.?\\s*$`), "");
+  // Line label at the start of this segment: "9 Sentence… 9_____"
+  text = text.replace(
+    new RegExp(`^\\s*${explicit}(?:[.)]|\\s)\\s*`),
+    "",
+  );
+  // Prose-joined multi-item contexts: "…sources. 10 In addition… 10_____"
+  // Only strip when the number starts a new sentence (capital / open paren).
+  text = text.replace(
+    new RegExp(
+      `([.!?]\\s+)${explicit}(?:[.)]\\s+|\\s+)(?=[A-Z(])`,
+      "g",
+    ),
+    "$1",
+  );
+  text = text.replace(
+    new RegExp(
+      `(\\n\\s*)${explicit}(?:[.)]\\s+|\\s+)(?=[A-Z(])`,
+      "g",
+    ),
+    "$1",
+  );
+  return text;
 }
 
 /**
@@ -159,6 +236,12 @@ function contextCoveredNumbers(
 // so existing imports from this module keep working.
 import { isAnswerCorrect, type AnswerValue } from "@/lib/scoring";
 import { AdminImageSlot } from "@/components/AdminImageSlot";
+import { cn } from "@/lib/utils";
+import {
+  consumeStyleTokens,
+  parseStyledTitle,
+  styledTitleClass,
+} from "@/lib/title-style";
 import {
   DEFAULT_LAYOUT_PROFILE,
   type LayoutProfile,
@@ -430,6 +513,7 @@ function TextInput({
   review,
   choices,
   showCorrectHint = true,
+  wide = false,
 }: {
   qNum: number;
   value: string;
@@ -444,6 +528,8 @@ function TextInput({
   choices?: { label: string; text: string }[];
   /** Hide the green "correct answer" hint (e.g. only show once after the last part). */
   showCorrectHint?: boolean;
+  /** Stretch to fill parent cell width (for blank-only table cells). */
+  wide?: boolean;
 }) {
   const ok =
     review?.ok ??
@@ -489,7 +575,7 @@ function TextInput({
   }
 
   return (
-    <span className="inline-flex items-baseline gap-1 align-middle mx-0.5">
+    <span className={wide ? "flex w-full items-center gap-1" : "inline-flex items-baseline gap-1 align-middle mx-0.5"}>
       <input
         type="text"
         value={value}
@@ -498,7 +584,7 @@ function TextInput({
         title={placeholder}
         aria-label={`Question ${qNum}${placeholder ? ` — ${placeholder}` : ""}`}
         disabled={disabled}
-        className={`inline-block min-w-[5.5rem] w-[7rem] max-w-[9rem] border px-2 py-0.5 text-center align-baseline text-sm font-semibold outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 disabled:opacity-100 ${stateCls}`}
+        className={`min-w-[5.5rem] border px-2 py-0.5 text-center align-baseline text-sm font-semibold outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 disabled:opacity-100 ${wide ? "w-full block" : "inline-block w-[7rem] max-w-[9rem]"} ${stateCls}`}
       />
       {review && !ok && showCorrectHint && (
         <span className="text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
@@ -555,6 +641,8 @@ function renderContextWithBlanks(
     setActiveQuestion?: (qNum: number) => void;
     /** Letter bank for select blanks (flow-chart / matching pools). */
     choices?: { label: string; text: string }[];
+    /** Stretch inputs to fill parent cell (blank-only table cells). */
+    wide?: boolean;
   },
 ) {
   // Replace each answer blank with an inline input. See PLACEHOLDER_RE_SOURCE
@@ -626,11 +714,10 @@ function renderContextWithBlanks(
     const { qNum, explicit, index, length, partIndex, totalParts } = blank;
     if (index > lastIndex) {
       let preText = context.slice(lastIndex, index);
-      // Strip the redundant "N. " or "N " label that some sources place before
-      // a numbered blank (e.g. "4. 4_____") — the number already shows inside
-      // the input as a placeholder, so leaving it in the text doubles it.
+      // Strip redundant list labels that match the blank number (e.g. "4. 4_____",
+      // "9 Sentence… 9_____") — the input placeholder already shows the number.
       if (explicit !== null) {
-        preText = preText.replace(new RegExp(`\\b${explicit}\\.?\\s*$`), "");
+        preText = stripRedundantBlankNumberLabel(preText, explicit);
       }
       push(preText);
     }
@@ -668,6 +755,7 @@ function renderContextWithBlanks(
             }
             showCorrectHint={showHint}
             choices={opts?.choices}
+            wide={opts?.wide}
           />
         </span>,
       );
@@ -880,8 +968,6 @@ function FlowChartBlock({
   setActiveQuestion: (qNum: number) => void;
 }) {
   if (!group.context) return null;
-  const { title, steps } = parseFlowChartSteps(group.context);
-  if (steps.length === 0) return null;
 
   const blankOpts = {
     correctAnswers,
@@ -890,11 +976,6 @@ function FlowChartBlock({
     choices: group.choices,
   };
   const sharedCounter = { value: group.range[0] };
-  const isHorizontal =
-    steps.length >= 2 &&
-    steps.every((s) => !s.includes("\n")) &&
-    /→|->|⇒/.test(group.context) &&
-    !group.context.includes("↓");
 
   const renderBlanks = (text: string) =>
     renderContextWithBlanks(
@@ -907,7 +988,6 @@ function FlowChartBlock({
       blankOpts,
     );
 
-  // Render a run of text, expanding a "→"-joined sub-chain into arrow chips.
   const renderInline = (text: string) => {
     if (/(?:→|->|⇒)/.test(text)) {
       const bits = text
@@ -937,14 +1017,548 @@ function FlowChartBlock({
       }
     }
     return (
-      <span className="inline-flex flex-wrap items-baseline gap-x-1 gap-y-0.5 leading-snug">
+      <span className="inline-flex flex-wrap items-baseline justify-center gap-x-1 gap-y-0.5 leading-snug">
         {renderBlanks(text)}
       </span>
     );
   };
 
-  // Linear / horizontal step body: main key (if any) shown as a small inline
-  // label above its detail. Staged charts use renderStagedStep instead.
+  const renderBox = (
+    text: string,
+    options?: {
+      isBoldTitle?: boolean;
+      dashed?: boolean;
+      className?: string;
+    },
+  ) => {
+    const hasBlank = hasAnswerBlank(text);
+    const borderStyle = options?.dashed || hasBlank
+      ? "border-dashed border-slate-400 dark:border-slate-500 bg-slate-50/70 dark:bg-slate-900/60"
+      : "border-solid border-slate-800 dark:border-slate-300 bg-white dark:bg-slate-900";
+
+    const isEmphasisTitle = options?.isBoldTitle || text.trim() === text.trim().toUpperCase() && text.trim().length > 3 && !hasBlank;
+
+    return (
+      <div
+        className={`w-full border-2 px-4 py-3 text-center transition-all duration-200 shadow-sm ${borderStyle} ${
+          isEmphasisTitle ? "font-black tracking-widest text-base sm:text-lg text-slate-900 dark:text-slate-100 uppercase" : "text-sm text-slate-800 dark:text-slate-200"
+        } ${options?.className ?? ""}`}
+      >
+        {renderInline(text)}
+      </div>
+    );
+  };
+
+  const ArrowDown = () => (
+    <div className="flex flex-col items-center py-1.5" aria-hidden>
+      <div className="w-0.5 h-4 bg-slate-700 dark:bg-slate-300" />
+      <div className="w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[7px] border-t-slate-700 dark:border-t-slate-300" />
+    </div>
+  );
+
+  // Special layout detector for Chemistry Experimental Design Procedure
+  const isExperimentalDesignChart =
+    group.context.toLowerCase().includes("experimental design procedure") ||
+    group.context.toLowerCase().includes("safety assessment form");
+
+  if (isExperimentalDesignChart) {
+    return (
+      <div className="my-6 overflow-x-auto p-2">
+        <div className="mx-auto flex max-w-xl flex-col items-center gap-0">
+          {/* Title inside flow chart container if present */}
+          {group.context.toLowerCase().includes("experimental design procedure") && (
+            <div className="mb-4 text-center font-bold text-base sm:text-lg text-slate-900 dark:text-slate-100 uppercase tracking-wide">
+              Experimental Design Procedure For Final Year Projects in Chemistry
+            </div>
+          )}
+
+          {/* Step 1: Top box */}
+          <div className="w-full max-w-[420px]">
+            {renderBox("Student submits experiment safety assessment form to laboratory supervisor")}
+          </div>
+
+          {/* Downward arrow from Step 1 to Step 2 */}
+          <ArrowDown />
+
+          {/* Step 2: Supervisor reviews */}
+          <div className="relative w-full max-w-[420px]">
+            {renderBox("Laboratory supervisor reviews the application")}
+          </div>
+
+          {/* Downward arrow from Step 2 to Step 3, with dotted side arrow pointing to Step 3 */}
+          <div className="relative w-full max-w-[420px] flex flex-col items-center">
+            <ArrowDown />
+            {/* Dotted curve arrow representing "copy to Professor" */}
+            <div className="absolute left-[80%] top-[-30px] hidden sm:flex flex-col items-start" aria-hidden>
+              <svg className="w-24 h-16 overflow-visible" viewBox="0 0 90 60" fill="none">
+                <path
+                  d="M -60,-15 C 30,-10 40,30 -5,45"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeDasharray="4 3"
+                  fill="none"
+                  className="text-slate-500 dark:text-slate-400"
+                />
+                <polygon
+                  points="-5,45 -14,40 -12,50"
+                  fill="currentColor"
+                  className="text-slate-500 dark:text-slate-400"
+                />
+                <text x="35" y="15" fill="currentColor" className="text-[10px] italic font-medium fill-slate-600 dark:fill-slate-400">
+                  copy to Professor
+                </text>
+              </svg>
+            </div>
+          </div>
+
+          {/* Step 3: 26_____ makes a recommendation to the professor */}
+          <div className="w-full max-w-[420px]">
+            {renderBox("26_____ makes a recommendation to the professor")}
+          </div>
+
+          {/* Downward arrow to Step 4 */}
+          <ArrowDown />
+
+          {/* Step 4: Decision Node for Step 27 & Step 28 */}
+          <div className="relative w-full max-w-[480px]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+              <div className="w-full">
+                {renderBox("27_____ approves experimental design")}
+              </div>
+              {/* Step 28 Box on the Right with No arrow */}
+              <div className="w-full relative">
+                <div className="hidden sm:block absolute -left-4 top-1/2 -translate-y-1/2 -translate-x-full text-xs font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 px-1 py-0.5 z-10">
+                  No →
+                </div>
+                {renderBox("28_____ notified of safety concerns")}
+              </div>
+            </div>
+
+            {/* Loop back arrow from Step 28 up to Step 1 */}
+            <div className="hidden sm:block absolute left-[98%] top-1/2 -translate-y-1/2" aria-hidden>
+              <svg className="w-20 h-48 overflow-visible" viewBox="0 0 80 180" fill="none">
+                <path
+                  d="M 0,90 C 70,90 70,-90 -90,-90"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  fill="none"
+                  className="text-slate-600 dark:text-slate-400"
+                />
+                <polygon
+                  points="-90,-90 -82,-95 -82,-85"
+                  fill="currentColor"
+                  className="text-slate-600 dark:text-slate-400"
+                />
+              </svg>
+            </div>
+          </div>
+
+          {/* Yes Arrow down to Step 29 */}
+          <div className="relative flex flex-col items-center py-2">
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 px-1.5 py-0.5">
+              Yes
+            </span>
+            <ArrowDown />
+          </div>
+
+          {/* Step 5: Step 29 */}
+          <div className="w-full max-w-[420px] relative" id="step-29-box">
+            {renderBox("29_____ helps student write up experimental safety procedure guidelines")}
+          </div>
+
+          {/* Downward arrow to Step 6 */}
+          <ArrowDown />
+
+          {/* Step 6: Step 30 Decision & Loop */}
+          <div className="relative w-full max-w-[420px]">
+            {renderBox("30_____ approves safety procedure guidelines")}
+
+            {/* No loop arrow back to step 29 */}
+            <div className="hidden sm:block absolute left-[102%] top-1/2 -translate-y-1/2" aria-hidden>
+              <svg className="w-24 h-24 overflow-visible" viewBox="0 0 90 90" fill="none">
+                <path
+                  d="M 0,45 C 50,45 50,-45 0,-45"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  fill="none"
+                  className="text-slate-600 dark:text-slate-400"
+                />
+                <polygon
+                  points="0,-45 8,-50 8,-40"
+                  fill="currentColor"
+                  className="text-slate-600 dark:text-slate-400"
+                />
+                <text x="55" y="5" fill="currentColor" className="text-xs font-semibold fill-slate-700 dark:fill-slate-300">
+                  No
+                </text>
+              </svg>
+            </div>
+          </div>
+
+          {/* Yes Arrow down to final box */}
+          <div className="relative flex flex-col items-center py-2">
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 px-1.5 py-0.5">
+              Yes
+            </span>
+            <ArrowDown />
+          </div>
+
+          {/* Final Box: Experiment begins */}
+          <div className="w-full max-w-[420px]">
+            {renderBox("Experiment begins", { isBoldTitle: true })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Check if context contains multi-branch column pipes "|"
+  const isMultiBranch = group.context.includes("|");
+
+  if (isMultiBranch) {
+    const rawLines = group.context.replace(/\r\n/g, "\n").split("\n");
+    const parsedNodes: { type: "row" | "branch"; content: string | string[] }[] = [];
+
+    for (let i = 0; i < rawLines.length; i++) {
+      const line = rawLines[i].trim();
+      if (!line || line === "▼" || line === "↓") continue;
+      if (line.includes("|")) {
+        const branches = line.split("|").map((b) => b.trim()).filter(Boolean);
+        parsedNodes.push({ type: "branch", content: branches });
+      } else {
+        parsedNodes.push({ type: "row", content: line });
+      }
+    }
+
+    // Special layout detector for Chemistry Experimental Design Procedure
+    const isExperimentalDesignChart =
+      group.context.toLowerCase().includes("experimental design procedure") ||
+      group.context.toLowerCase().includes("safety assessment form");
+
+    if (isExperimentalDesignChart) {
+      return (
+        <div className="my-6 overflow-x-auto p-2">
+          <div className="mx-auto flex max-w-xl flex-col items-center gap-0">
+            {/* Title inside flow chart container if present */}
+            {group.context.toLowerCase().includes("experimental design procedure") && (
+              <div className="mb-4 text-center font-bold text-base sm:text-lg text-slate-900 dark:text-slate-100 uppercase tracking-wide">
+                Experimental Design Procedure For Final Year Projects in Chemistry
+              </div>
+            )}
+
+            {/* Step 1: Top box */}
+            <div className="w-full max-w-[420px]">
+              {renderBox("Student submits experiment safety assessment form to laboratory supervisor")}
+            </div>
+
+            {/* Downward arrow from Step 1 to Step 2 */}
+            <ArrowDown />
+
+            {/* Step 2: Supervisor reviews */}
+            <div className="relative w-full max-w-[420px]">
+              {renderBox("Laboratory supervisor reviews the application")}
+            </div>
+
+            {/* Downward arrow from Step 2 to Step 3, with dotted side arrow pointing to Step 3 */}
+            <div className="relative w-full max-w-[420px] flex flex-col items-center">
+              <ArrowDown />
+              {/* Dotted curve arrow representing "copy to Professor" */}
+              <div className="absolute left-[80%] top-[-30px] hidden sm:flex flex-col items-start" aria-hidden>
+                <svg className="w-24 h-16 overflow-visible" viewBox="0 0 90 60" fill="none">
+                  <path
+                    d="M -60,-15 C 30,-10 40,30 -5,45"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeDasharray="4 3"
+                    fill="none"
+                    className="text-slate-500 dark:text-slate-400"
+                  />
+                  <polygon
+                    points="-5,45 -14,40 -12,50"
+                    fill="currentColor"
+                    className="text-slate-500 dark:text-slate-400"
+                  />
+                  <text x="35" y="15" fill="currentColor" className="text-[10px] italic font-medium fill-slate-600 dark:fill-slate-400">
+                    copy to Professor
+                  </text>
+                </svg>
+              </div>
+            </div>
+
+            {/* Step 3: 26_____ makes a recommendation to the professor */}
+            <div className="w-full max-w-[420px]">
+              {renderBox("26_____ makes a recommendation to the professor")}
+            </div>
+
+            {/* Downward arrow to Step 4 */}
+            <ArrowDown />
+
+            {/* Step 4: Decision Node for Step 27 & Step 28 */}
+            <div className="relative w-full max-w-[480px]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                <div className="w-full">
+                  {renderBox("27_____ approves experimental design")}
+                </div>
+                {/* Step 28 Box on the Right with No arrow */}
+                <div className="w-full relative">
+                  <div className="hidden sm:block absolute -left-4 top-1/2 -translate-y-1/2 -translate-x-full text-xs font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 px-1 py-0.5 z-10">
+                    No →
+                  </div>
+                  {renderBox("28_____ notified of safety concerns")}
+                </div>
+              </div>
+
+              {/* Loop back arrow from Step 28 up to Step 1 */}
+              <div className="hidden sm:block absolute left-[98%] top-1/2 -translate-y-1/2" aria-hidden>
+                <svg className="w-20 h-48 overflow-visible" viewBox="0 0 80 180" fill="none">
+                  <path
+                    d="M 0,90 C 70,90 70,-90 -90,-90"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    fill="none"
+                    className="text-slate-600 dark:text-slate-400"
+                  />
+                  <polygon
+                    points="-90,-90 -82,-95 -82,-85"
+                    fill="currentColor"
+                    className="text-slate-600 dark:text-slate-400"
+                  />
+                </svg>
+              </div>
+            </div>
+
+            {/* Yes Arrow down to Step 29 */}
+            <div className="relative flex flex-col items-center py-2">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 px-1.5 py-0.5">
+                Yes
+              </span>
+              <ArrowDown />
+            </div>
+
+            {/* Step 5: Step 29 */}
+            <div className="w-full max-w-[420px] relative" id="step-29-box">
+              {renderBox("29_____ helps student write up experimental safety procedure guidelines")}
+            </div>
+
+            {/* Downward arrow to Step 6 */}
+            <ArrowDown />
+
+            {/* Step 6: Step 30 Decision & Loop */}
+            <div className="relative w-full max-w-[420px]">
+              {renderBox("30_____ approves safety procedure guidelines")}
+
+              {/* No loop arrow back to step 29 */}
+              <div className="hidden sm:block absolute left-[102%] top-1/2 -translate-y-1/2" aria-hidden>
+                <svg className="w-24 h-24 overflow-visible" viewBox="0 0 90 90" fill="none">
+                  <path
+                    d="M 0,45 C 50,45 50,-45 0,-45"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    fill="none"
+                    className="text-slate-600 dark:text-slate-400"
+                  />
+                  <polygon
+                    points="0,-45 8,-50 8,-40"
+                    fill="currentColor"
+                    className="text-slate-600 dark:text-slate-400"
+                  />
+                  <text x="55" y="5" fill="currentColor" className="text-xs font-semibold fill-slate-700 dark:fill-slate-300">
+                    No
+                  </text>
+                </svg>
+              </div>
+            </div>
+
+            {/* Yes Arrow down to final box */}
+            <div className="relative flex flex-col items-center py-2">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 px-1.5 py-0.5">
+                Yes
+              </span>
+              <ArrowDown />
+            </div>
+
+            {/* Final Box: Experiment begins */}
+            <div className="w-full max-w-[420px]">
+              {renderBox("Experiment begins", { isBoldTitle: true })}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Special layout detector for Desertification flowchart structure if matching top-level nodes
+    const isDesertificationChart =
+      group.context.toLowerCase().includes("productive land") ||
+      group.context.toLowerCase().includes("desertification");
+
+    if (isDesertificationChart && parsedNodes.length >= 5) {
+      return (
+        <div className="my-6 overflow-x-auto p-2">
+          <div className="mx-auto flex max-w-2xl flex-col items-center gap-0">
+            {/* Top row: [ productive land ] <===== curve arrow ===== [ multiple causes ] */}
+            <div className="relative flex w-full items-center justify-between gap-4 sm:gap-8">
+              <div className="flex-1 max-w-[260px]">
+                {renderBox("productive land")}
+              </div>
+
+              {/* Curved SVG Arrow pointing from multiple causes to productive land */}
+              <div className="relative flex-1 flex flex-col items-center justify-center min-w-[120px]">
+                <svg className="w-full h-12 overflow-visible" viewBox="0 0 140 45" fill="none">
+                  <path
+                    d="M 125,35 Q 70,-10 15,15"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    fill="none"
+                    className="text-slate-700 dark:text-slate-300"
+                  />
+                  <polygon
+                    points="15,15 25,10 23,20"
+                    fill="currentColor"
+                    className="text-slate-700 dark:text-slate-300"
+                  />
+                </svg>
+                <div className="mt-[-8px] text-xs font-semibold text-slate-700 dark:text-slate-300 border border-slate-700 dark:border-slate-300 px-3 py-1 bg-white dark:bg-slate-900 shadow-xs">
+                  multiple causes
+                </div>
+              </div>
+            </div>
+
+            <ArrowDown />
+
+            {/* Step 2: degradation proceeds at 27... */}
+            <div className="w-full max-w-[320px]">
+              {renderBox(
+                typeof parsedNodes[0]?.content === "string" && parsedNodes[0].content.includes("27")
+                  ? parsedNodes[0].content
+                  : "degradation proceeds at 27_____",
+                { dashed: true },
+              )}
+            </div>
+
+            <ArrowDown />
+
+            {/* Main Title Box: DESERTIFICATION */}
+            <div className="w-full max-w-[420px]">
+              {renderBox("DESERTIFICATION", { isBoldTitle: true })}
+            </div>
+
+            {/* Split Arrows down to 2 branches */}
+            <div className="relative w-full max-w-[420px] h-8 flex justify-between px-16" aria-hidden>
+              <svg className="absolute inset-0 w-full h-full" viewBox="0 0 420 32" fill="none">
+                <path d="M 140,0 L 100,24" stroke="currentColor" strokeWidth="2" className="text-slate-700 dark:text-slate-300" />
+                <polygon points="100,24 108,18 103,28" fill="currentColor" className="text-slate-700 dark:text-slate-300" />
+                <path d="M 280,0 L 320,24" stroke="currentColor" strokeWidth="2" className="text-slate-700 dark:text-slate-300" />
+                <polygon points="320,24 317,28 312,18" fill="currentColor" className="text-slate-700 dark:text-slate-300" />
+              </svg>
+            </div>
+
+            {/* Branch 1: 28... a climate trend  |  29... a change in climate */}
+            <div className="grid w-full grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+              <div>
+                {renderBox(
+                  Array.isArray(parsedNodes[2]?.content)
+                    ? parsedNodes[2].content[0]
+                    : "28_____ a climate trend",
+                  { dashed: true },
+                )}
+              </div>
+              <div>
+                {renderBox(
+                  Array.isArray(parsedNodes[2]?.content)
+                    ? parsedNodes[2].content[1]
+                    : "29_____ a change in climate",
+                  { dashed: true },
+                )}
+              </div>
+            </div>
+
+            {/* Converging arrows into center box */}
+            <div className="relative w-full max-w-[420px] h-8" aria-hidden>
+              <svg className="absolute inset-0 w-full h-full" viewBox="0 0 420 32" fill="none">
+                <path d="M 100,0 L 160,24" stroke="currentColor" strokeWidth="2" className="text-slate-700 dark:text-slate-300" />
+                <polygon points="160,24 153,18 158,28" fill="currentColor" className="text-slate-700 dark:text-slate-300" />
+                <path d="M 320,0 L 260,24" stroke="currentColor" strokeWidth="2" className="text-slate-700 dark:text-slate-300" />
+                <polygon points="260,24 262,28 267,18" fill="currentColor" className="text-slate-700 dark:text-slate-300" />
+              </svg>
+            </div>
+
+            {/* Middle box: resulting in greater 30... */}
+            <div className="w-full max-w-[360px]">
+              {renderBox(
+                typeof parsedNodes[3]?.content === "string"
+                  ? parsedNodes[3].content
+                  : "resulting in greater 30_____",
+              )}
+            </div>
+
+            {/* Parallel down arrows */}
+            <div className="grid w-full max-w-[360px] grid-cols-2 gap-4">
+              <ArrowDown />
+              <ArrowDown />
+            </div>
+
+            {/* Final row: depletion of 31... | depletion of 32... */}
+            <div className="grid w-full grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+              <div>
+                {renderBox(
+                  Array.isArray(parsedNodes[4]?.content)
+                    ? parsedNodes[4].content[0]
+                    : "depletion of 31_____",
+                )}
+              </div>
+              <div>
+                {renderBox(
+                  Array.isArray(parsedNodes[4]?.content)
+                    ? parsedNodes[4].content[1]
+                    : "depletion of 32_____",
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Generic Multi-Branch Flowchart Renderer
+    return (
+      <div className="my-6 overflow-x-auto p-2">
+        <div className="mx-auto flex max-w-xl flex-col items-center gap-0">
+          {parsedNodes.map((node, idx) => {
+            const isLast = idx === parsedNodes.length - 1;
+            return (
+              <React.Fragment key={idx}>
+                {node.type === "row" ? (
+                  <div className="w-full">
+                    {renderBox(node.content as string)}
+                  </div>
+                ) : (
+                  <div className="grid w-full grid-cols-1 sm:grid-cols-2 gap-4">
+                    {(node.content as string[]).map((branchText, bIdx) => (
+                      <div key={bIdx} className="w-full">
+                        {renderBox(branchText)}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {!isLast && <ArrowDown />}
+              </React.Fragment>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // Fallback to parsed single-column / horizontal flow chart renderer
+  const { title, steps } = parseFlowChartSteps(group.context);
+  if (steps.length === 0) return null;
+
+  const isHorizontal =
+    steps.length >= 2 &&
+    steps.every((s) => !s.includes("\n")) &&
+    /→|->|⇒/.test(group.context) &&
+    !group.context.includes("↓");
+
   const renderStepBody = (stepText: string) => {
     const { key, body } = splitMainKey(stepText);
     if (key) {
@@ -960,9 +1574,6 @@ function FlowChartBlock({
     return renderInline(stepText);
   };
 
-  // How many steps carry a bold process label ("Stage 1:", "1920s:", …).
-  // When most do, the chart is a *staged* process and gets a distinct layout:
-  // a filled header band per box rather than the plain linear boxes.
   const keyedCount = steps.filter((s) => splitMainKey(s).key).length;
   const isStaged =
     !isHorizontal &&
@@ -973,9 +1584,9 @@ function FlowChartBlock({
   const renderStagedStep = (stepText: string) => {
     const { key, body } = splitMainKey(stepText);
     return (
-      <div className="w-full overflow-hidden border border-slate-800 dark:border-slate-300">
+      <div className="w-full overflow-hidden border-2 border-slate-800 dark:border-slate-300">
         {key && (
-          <div className="border-b border-slate-800 bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-900 dark:border-slate-300 dark:bg-slate-800 dark:text-slate-100">
+          <div className="border-b-2 border-slate-800 bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-900 dark:border-slate-300 dark:bg-slate-800 dark:text-slate-100">
             {key}
           </div>
         )}
@@ -988,7 +1599,6 @@ function FlowChartBlock({
     );
   };
 
-  // JSX node (not a nested component) so react-hooks/static-components is happy.
   const flowTitle = title ? (
     <div className="px-3 pt-3 pb-2">
       <p className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-900 dark:text-slate-100">
@@ -1006,7 +1616,13 @@ function FlowChartBlock({
             const stepHasBlank = /(?:_{3,}|\.{3,}|…+|\d+\s*_{2,})/.test(step);
             return (
               <React.Fragment key={idx}>
-                <div className={`min-w-[140px] max-w-[220px] flex-1 border px-3 py-2.5 text-sm leading-[2.2] text-slate-800 dark:text-slate-200 ${stepHasBlank ? "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" : "border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40"}`}>
+                <div
+                  className={`min-w-[140px] max-w-[220px] flex-1 border-2 px-3 py-2.5 text-sm leading-[2.2] text-slate-800 dark:text-slate-200 ${
+                    stepHasBlank
+                      ? "border-dashed border-slate-400 dark:border-slate-500 bg-white dark:bg-slate-900"
+                      : "border-solid border-slate-800 dark:border-slate-300 bg-slate-50/60 dark:bg-slate-800/40"
+                  }`}
+                >
                   <div className="flex min-h-[2.5rem] items-center justify-center">
                     {renderStepBody(step)}
                   </div>
@@ -1030,21 +1646,23 @@ function FlowChartBlock({
       <div className="mx-auto flex max-w-xl flex-col items-center gap-0 px-4 py-4">
         {steps.map((step, idx) => {
           const isLast = idx === steps.length - 1;
+          const stepHasBlank = /(?:_{3,}|\.{3,}|…+|\d+\s*_{2,})/.test(step);
           return (
             <React.Fragment key={idx}>
               {isStaged ? (
                 renderStagedStep(step)
               ) : (
-                <div className="w-full border border-slate-800 dark:border-slate-300 px-4 py-2.5 text-sm leading-snug text-slate-800 dark:text-slate-200">
+                <div
+                  className={`w-full border-2 px-4 py-2.5 text-sm leading-snug text-slate-800 dark:text-slate-200 ${
+                    stepHasBlank
+                      ? "border-dashed border-slate-400 dark:border-slate-500 bg-slate-50/70 dark:bg-slate-900/60"
+                      : "border-solid border-slate-800 dark:border-slate-300 bg-white dark:bg-slate-900"
+                  }`}
+                >
                   {renderStepBody(step)}
                 </div>
               )}
-              {!isLast && (
-                <div className="flex flex-col items-center py-1" aria-hidden>
-                  <div className="w-px h-4 bg-slate-700 dark:bg-slate-300" />
-                  <div className="w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[7px] border-t-slate-700 dark:border-t-slate-300" />
-                </div>
-              )}
+              {!isLast && <ArrowDown />}
             </React.Fragment>
           );
         })}
@@ -1083,7 +1701,10 @@ function ContextBlock({
   const centerFormTitles = layout.notes.centerFormTitles;
   const labelColumnBold = layout.table.labelColumnBold;
   // Paper-style group title (e.g. "The nutmeg tree and fruit") — inside the box.
-  const groupTitle = (group.title ?? "").trim();
+  // Style tokens ([[center lg]]) + **bold** are parsed off so downstream text
+  // renders clean; the resolved style is applied at the title render sites.
+  const groupTitleStyle = parseStyledTitle(group.title ?? "");
+  const groupTitle = groupTitleStyle.text.trim();
 
   // ─── Flow chart: dedicated step-card layout ──────────────────────────
   if (group.type === "flow_chart_completion") {
@@ -1288,6 +1909,16 @@ function ContextBlock({
           sharedCounter,
           blankOpts,
         );
+      const renderChunkWide = (text: string) =>
+        renderContextWithBlanks(
+          text,
+          group.range,
+          answers,
+          onAnswer,
+          submitted,
+          sharedCounter,
+          { ...blankOpts, wide: true },
+        );
       /**
        * Multi-line table cells (merged continuations / embedded \n): each line
        * is its own block; leading —/–/-/• become paper-style dash bullets.
@@ -1295,6 +1926,10 @@ function ContextBlock({
       const renderTableCell = (cell: string) => {
         const raw = cell.replace(/\r\n/g, "\n");
         const lines = raw.split("\n");
+        // Blank-only cell: stretch the input to fill the cell width.
+        if (lines.length <= 1 && hasAnswerBlank(raw) && raw.replace(makePlaceholderRe(), "").trim().length === 0) {
+          return renderChunkWide(raw);
+        }
         if (lines.length <= 1 && !/^\s*[—–\-•●]/.test(raw.trim())) {
           return renderChunk(raw);
         }
@@ -1352,9 +1987,14 @@ function ContextBlock({
       // preamble is just a short heading with no blanks, fold it into a colspan
       // header row so the border/grid matches the book — not a free-floating label.
       // Prefer explicit `group.title` when present (admin / schema field).
-      const nonEmptyPreamble = preambleLines
-        .map((l) => l.replace(/\*\*/g, "").trim())
-        .filter((l) => l.length > 0);
+      // Keep raw lines so a single preamble title's [[align size]]/**bold**
+      // style can be applied to the spanning header.
+      const preambleRawLines = preambleLines.filter(
+        (l) => parseStyledTitle(l).text.trim().length > 0,
+      );
+      const nonEmptyPreamble = preambleRawLines.map((l) =>
+        parseStyledTitle(l).text.trim(),
+      );
       const preambleSpanningTitle =
         nonEmptyPreamble.length === 1 &&
         nonEmptyPreamble[0].length > 0 &&
@@ -1367,20 +2007,31 @@ function ContextBlock({
         groupTitle ||
         preambleSpanningTitle ||
         null;
+      // Style for the spanning header: prefer group.title's, else the preamble.
+      const spanningStyle = groupTitle
+        ? groupTitleStyle
+        : preambleSpanningTitle
+          ? parseStyledTitle(preambleRawLines[0])
+          : null;
       const colCount = Math.max(
         headerRow.length,
         ...bodyRows.map((r) => r.length),
         1,
       );
       const renderNoteLines = (noteLines: string[], keyPrefix: string) =>
-        noteLines.map((line, idx) => {
-          if (line.trim().length === 0) {
+        noteLines.map((rawLine, idx) => {
+          if (rawLine.trim().length === 0) {
             return <div key={`${keyPrefix}-sp-${idx}`} className="h-2" aria-hidden />;
           }
+          // Peel off leading [[align size]] style tokens (bold ** kept for the
+          // existing detection below); apply the align/size to title lines.
+          const tok = consumeStyleTokens(rawLine);
+          const line = tok.text;
+          const tokCls = styledTitleClass({ align: tok.align, size: tok.size });
           const titleMatch = /^\*\*(.*?)\*\*$/.exec(line.trim());
           if (titleMatch && !hasAnswerBlank(line)) {
             return (
-              <p key={`${keyPrefix}-title-${idx}`} className="text-sm font-bold text-center text-slate-900 dark:text-slate-100 px-4 pt-3 pb-1">
+              <p key={`${keyPrefix}-title-${idx}`} className={cn("text-sm font-bold text-center text-slate-900 dark:text-slate-100 px-4 pt-3 pb-1", tokCls)}>
                 {titleMatch[1]}
               </p>
             );
@@ -1407,7 +2058,7 @@ function ContextBlock({
             return (
               <p
                 key={`${keyPrefix}-title-${idx}`}
-                className="text-sm font-bold text-center text-slate-900 dark:text-slate-100 px-4 pt-3 pb-1.5"
+                className={cn("text-sm font-bold text-center text-slate-900 dark:text-slate-100 px-4 pt-3 pb-1.5", tokCls)}
               >
                 {plain}
               </p>
@@ -1426,7 +2077,7 @@ function ContextBlock({
             return null;
           }
           return (
-            <p key={`${keyPrefix}-${idx}`} className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 whitespace-pre-line px-4 pt-2 font-semibold first:pt-3">
+            <p key={`${keyPrefix}-${idx}`} className={cn("text-xs leading-relaxed text-slate-600 dark:text-slate-400 whitespace-pre-line px-4 pt-2 font-semibold first:pt-3", tokCls)}>
               {plain}
             </p>
           );
@@ -1444,7 +2095,10 @@ function ContextBlock({
                     <tr>
                       <th
                         colSpan={colCount}
-                        className="border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-center font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
+                        className={cn(
+                          "border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-center font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900",
+                          spanningStyle && styledTitleClass(spanningStyle),
+                        )}
                       >
                         {spanningTitle}
                       </th>
@@ -1530,8 +2184,13 @@ function ContextBlock({
   // prose — OCR soft-wraps used to be treated as hard lines, which made short
   // fragments ("The", "by some") render as bold section headers mid-sentence.
   const isNoteType = group.type === "note_completion" || group.type === "form_completion";
+  // Numbered sentence lists often omit the period ("9 By using…") — treat bare
+  // 1–2 digit Q labels the same as "9." / "9)" so each item stays on its line.
   const hasListMarkers = lines.some(
-    (l) => /^\s*[•\-–—]/.test(l) || /^\s*\d+[.)]\s/.test(l),
+    (l) =>
+      /^\s*[•\-–—]/.test(l) ||
+      /^\s*\d+[.)]\s/.test(l) ||
+      /^\s*\d{1,2}\s+[A-Za-z(]/.test(l),
   );
   // Line-by-line only for real notes (or list-shaped summaries).
   const isStructured = isNoteType || hasListMarkers;
@@ -1601,7 +2260,7 @@ function ContextBlock({
         {/* Paper title inside the notes frame (not under the instructions). */}
         {groupTitle ? (
           <div className="border-b border-slate-200 dark:border-slate-700 px-5 pt-3.5 pb-2.5">
-            <h5 className="text-[15px] font-bold tracking-tight text-center text-slate-900 dark:text-slate-100">
+            <h5 className={cn("text-[15px] font-bold tracking-tight text-center text-slate-900 dark:text-slate-100", styledTitleClass(groupTitleStyle))}>
               {groupTitle}
             </h5>
           </div>
@@ -1851,6 +2510,8 @@ function ContextBlock({
   // Explicit group.title wins (paper heading inside the summary box).
   // Tier 1: explicit \n\n separator in the data → first block with no blank is a title.
   let titleBlock: string | null = groupTitle || null;
+  // Style applies only when the title came from group.title (styled source).
+  const titleBlockStyle = groupTitle ? groupTitleStyle : null;
   let contentBlocks = proseBlocks;
   if (!titleBlock && proseBlocks.length > 1 && !hasAnswerBlank(proseBlocks[0])) {
     titleBlock = proseBlocks[0];
@@ -1890,7 +2551,7 @@ function ContextBlock({
     <div className="border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-foreground">
       {titleBlock && (
         <div className="border-b border-slate-200 px-5 pt-3 pb-2">
-          <h5 className="font-bold text-center text-slate-900">{titleBlock}</h5>
+          <h5 className={cn("font-bold text-center text-slate-900", titleBlockStyle && styledTitleClass(titleBlockStyle))}>{titleBlock}</h5>
         </div>
       )}
       <div className="px-5 py-4 space-y-3">
@@ -1937,12 +2598,23 @@ function ContextBlock({
   );
 }
 
-function ChoicesPool({ choices, title }: { choices: { label: string; text: string }[]; title?: string }) {
+function ChoicesPool({ choices, title, titleClassName }: { choices: { label: string; text: string }[]; title?: string; titleClassName?: string }) {
+  // Generic bank labels stay all-caps; paper names (Dolphins, Action) keep their casing.
+  const genericTitle =
+    !!title && /^(list of (options|endings|headings)|options)$/i.test(title.trim());
   return (
     <div className="border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900">
       {title && (
         <div className="border-b border-slate-300 dark:border-slate-600 px-4 py-2 bg-slate-50 dark:bg-slate-800">
-          <h5 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+          <h5
+            className={cn(
+              genericTitle
+                ? "text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                : "text-sm font-bold text-center text-slate-800 dark:text-slate-200",
+              // Author styling only overrides paper names, not generic bank labels.
+              !genericTitle && titleClassName,
+            )}
+          >
             {title}
           </h5>
         </div>
@@ -2209,18 +2881,27 @@ export function QuestionRenderer({
     group.instructions &&
     cleanStr(group.instructions).includes(cleanStr(group.wordLimit));
 
-  const groupTitle = (group.title ?? "").trim();
+  const groupTitleStyle = parseStyledTitle(group.title ?? "");
+  const groupTitle = groupTitleStyle.text.trim();
+  // Legacy/OCR aliases that still appear in some imported JSON.
+  // Keep in sync with scripts/cambridge/lib/schema.mjs TYPE_ALIASES.
+  const renderType = resolveRenderType(group.type);
+
   // Paper titles for notes/tables/summaries live *inside* the bordered skeleton
   // (Cambridge 15 T1 Q1–4: "The nutmeg tree and fruit"), not under instructions.
+  // Matching list titles (e.g. "Dolphins", "Action") live on the choices pool.
   const titleInsideContextBox =
     !!groupTitle &&
-    !!group.context &&
-    hasAnswerBlank(group.context) &&
-    (group.type === "note_completion" ||
-      group.type === "form_completion" ||
-      group.type === "table_completion" ||
-      group.type === "summary_completion" ||
-      group.type === "flow_chart_completion");
+    ((!!group.context &&
+      hasAnswerBlank(group.context) &&
+      (renderType === "note_completion" ||
+        renderType === "form_completion" ||
+        renderType === "table_completion" ||
+        renderType === "summary_completion" ||
+        renderType === "flow_chart_completion")) ||
+      renderType === "matching_features" ||
+      renderType === "matching_headings" ||
+      renderType === "matching_sentence_endings");
 
   const Heading = (
     <div className="space-y-2">
@@ -2235,25 +2916,25 @@ export function QuestionRenderer({
           {group.wordLimit}
         </p>
       )}
-      {/* Only when there is no context box to host the title. */}
+      {/* Only when there is no context/choices box to host the title. */}
       {groupTitle && !titleInsideContextBox && (
-        <h5 className="pt-1 text-base font-bold tracking-tight text-center text-slate-900 dark:text-slate-100">
+        <h5 className={cn("pt-1 text-base font-bold tracking-tight text-center text-slate-900 dark:text-slate-100", styledTitleClass(groupTitleStyle))}>
           {groupTitle}
         </h5>
       )}
     </div>
   );
 
-  switch (group.type) {
+  switch (renderType) {
     case "true_false_not_given":
     case "yes_no_not_given": {
       const options =
-        group.type === "true_false_not_given"
+        renderType === "true_false_not_given"
           ? (["TRUE", "FALSE", "NOT GIVEN"] as const)
           : (["YES", "NO", "NOT GIVEN"] as const);
       // Short column headers: T/F/NG or Y/N/NG
       const shortLabels =
-        group.type === "true_false_not_given"
+        renderType === "true_false_not_given"
           ? (["T", "F", "NG"] as const)
           : (["Y", "N", "NG"] as const);
       return (
@@ -2521,7 +3202,14 @@ export function QuestionRenderer({
       const choices = group.choices ?? [];
       // Each row's selector shows the full option text, so the pool is a
       // reference legend rather than a load-bearing letter lookup.
-      const optionsPool = <ChoicesPool choices={choices} title="List of Options" />;
+      // Prefer paper titles like "Dolphins" / "Action" when set on the group.
+      const optionsPool = (
+        <ChoicesPool
+          choices={choices}
+          title={groupTitle || "List of Options"}
+          titleClassName={styledTitleClass(groupTitleStyle)}
+        />
+      );
       const itemsList = (
         <div className="space-y-2.5">
           {group.items.map((item) => {
@@ -2926,6 +3614,9 @@ export function QuestionRenderer({
       return (
         <div className="space-y-4">
           {Heading}
+          {group.choices && group.choices.length > 0 && (
+            <ChoicesPool choices={group.choices} title="Options" />
+          )}
           {hasContext && (
             contextHasBlanks ? (
               <ContextBlock
@@ -2942,10 +3633,7 @@ export function QuestionRenderer({
               <h5 className="font-semibold text-slate-800">{group.context}</h5>
             )
           )}
-          {group.choices && group.choices.length > 0 && (
-            <ChoicesPool choices={group.choices} title="Options" />
-          )}
-          {/* Show items when: no context, context has no blanks, or some items aren't in the context */}
+          {/* Show items only when no context, context has no blanks, or items aren't covered in context */}
           {(!hasContext || !contextHasBlanks || uncoveredItems.length > 0) && (
             <div className="space-y-2.5">
               {(contextHasBlanks ? uncoveredItems : group.items).map((item) => (
@@ -2969,13 +3657,9 @@ export function QuestionRenderer({
       const hasContext = !!group.context;
       const contextHasBlanks = hasContext && hasAnswerBlank(group.context!);
       const sectionTitle =
-        hasContext &&
-        !contextHasBlanks &&
-        group.context!.trim().length > 0 &&
-        group.context!.trim().length <= 100 &&
-        !group.context!.includes("\n")
-          ? group.context!.trim().replace(/\*\*/g, "")
-          : null;
+        (group.title ?? (hasContext && !contextHasBlanks ? group.context : null))
+          ?.trim()
+          ?.replace(/\*\*/g, "") ?? null;
       const contextCovered = contextHasBlanks
         ? contextCoveredNumbers(group.context!, group.range)
         : new Set<number>();
@@ -2985,33 +3669,49 @@ export function QuestionRenderer({
       return (
         <div className="space-y-4">
           {Heading}
-          {sectionTitle && (
-            <h5 className="text-base font-bold text-center text-slate-900 dark:text-slate-100 tracking-tight">
-              {sectionTitle}
-            </h5>
-          )}
-          {contextHasBlanks && (
-            <ContextBlock
-              group={group}
-              answers={answers}
-              onAnswer={onAnswer}
-              submitted={submitted}
-              correctAnswers={correctAnswers}
-              registerQuestionRef={registerQuestionRef}
-              setActiveQuestion={setActiveQuestion}
-              layout={layout}
-            />
-          )}
-          {listItems.length > 0 && (
-            <div className="space-y-2.5">
-              {listItems.map((item) => (
-                <QuestionShell {...shellProps(item.number)} key={item.number}>
-                  <p className="text-sm text-foreground leading-relaxed">
-                    {renderItemPrompt(item.prompt, item.number, answers, onAnswer, submitted, correctAnswers)}
-                  </p>
-                </QuestionShell>
-              ))}
+          {sectionTitle && !contextHasBlanks ? (
+            <div className="rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-4 space-y-3">
+              <h5 className="text-base font-bold text-center text-slate-900 dark:text-slate-100 tracking-tight">
+                {sectionTitle}
+              </h5>
+              {listItems.length > 0 && (
+                <div className="space-y-2.5">
+                  {listItems.map((item) => (
+                    <QuestionShell {...shellProps(item.number)} key={item.number}>
+                      <p className="text-sm text-foreground leading-relaxed">
+                        {renderItemPrompt(item.prompt, item.number, answers, onAnswer, submitted, correctAnswers)}
+                      </p>
+                    </QuestionShell>
+                  ))}
+                </div>
+              )}
             </div>
+          ) : (
+            <>
+              {contextHasBlanks && (
+                <ContextBlock
+                  group={group}
+                  answers={answers}
+                  onAnswer={onAnswer}
+                  submitted={submitted}
+                  correctAnswers={correctAnswers}
+                  registerQuestionRef={registerQuestionRef}
+                  setActiveQuestion={setActiveQuestion}
+                  layout={layout}
+                />
+              )}
+              {listItems.length > 0 && (
+                <div className="space-y-2.5">
+                  {listItems.map((item) => (
+                    <QuestionShell {...shellProps(item.number)} key={item.number}>
+                      <p className="text-sm text-foreground leading-relaxed">
+                        {renderItemPrompt(item.prompt, item.number, answers, onAnswer, submitted, correctAnswers)}
+                      </p>
+                    </QuestionShell>
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </div>
       );
@@ -3021,9 +3721,18 @@ export function QuestionRenderer({
       // Prefer caller-resolved mapImageUrl (R2 / absolute). Raw group.imageUrl is
       // a fallback for exam pages that pass neither pre-resolved.
       const diagramUrl = mapImageUrl || group.imageUrl;
-      // Always stack diagram → questions. Reading drills nest this inside a
-      // ~40% questions column; side-by-side there crushed the image. Listening
-      // still looks good with a full-width diagram on top.
+      const choices = group.choices ?? [];
+      const hasChoices = choices.length > 0;
+      const letterOptions = hasChoices
+        ? choices.map((c) => c.label)
+        : Array.from(
+            new Set(
+              group.items
+                .map((it) => String(correctAnswers[it.number] ?? "").trim().toUpperCase())
+                .filter((L) => /^[A-I]$/.test(L)),
+            ),
+          ).sort();
+
       return (
         <div className="space-y-5 w-full max-w-3xl mx-auto">
           <div className="text-left">{Heading}</div>
@@ -3033,14 +3742,41 @@ export function QuestionRenderer({
             emptyText="[Diagram image not available — hover to upload]"
             slotId={adminSlotId}
           />
+          {hasChoices && (
+            <ChoicesPool choices={choices} title="Options" />
+          )}
           <div className="space-y-2.5 min-w-0 w-full">
-            {group.items.map((item) => (
-              <QuestionShell {...shellProps(item.number)} key={item.number}>
-                <p className="text-sm text-foreground leading-relaxed">
-                  {renderItemPrompt(item.prompt, item.number, answers, onAnswer, submitted, correctAnswers)}
-                </p>
-              </QuestionShell>
-            ))}
+            {group.items.map((item) => {
+              const val = getAnswerString(answers, item.number);
+              return (
+                <QuestionShell {...shellProps(item.number)} key={item.number}>
+                  {hasChoices ? (
+                    <div className="space-y-2">
+                      <p className="text-sm text-foreground leading-relaxed">
+                        {item.prompt}
+                      </p>
+                      <select
+                        value={val}
+                        disabled={submitted}
+                        onChange={(e) => onAnswer(item.number, e.target.value)}
+                        className="w-full max-w-[12rem] bg-white border border-slate-400 text-sm px-2.5 py-1.5 text-slate-800 focus:border-slate-700 outline-none rounded-sm"
+                      >
+                        <option value="">— Letter —</option>
+                        {letterOptions.map((L) => (
+                          <option key={L} value={L}>
+                            {L}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-foreground leading-relaxed">
+                      {renderItemPrompt(item.prompt, item.number, answers, onAnswer, submitted, correctAnswers)}
+                    </p>
+                  )}
+                </QuestionShell>
+              );
+            })}
           </div>
         </div>
       );

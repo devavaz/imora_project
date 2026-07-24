@@ -84,7 +84,10 @@ else {
     const [start, end] = group.range ?? [1, 0];
     const expectedCount = end - start + 1;
     if (group.items.length !== expectedCount)
-      warn(`group.range implies ${expectedCount} items but found ${group.items.length}`);
+      err(`group.range [${start},${end}] implies ${expectedCount} items but found ${group.items.length} — range[1] must equal the last item number`);
+    const maxItemNum = Math.max(...(group.items ?? []).map(it => it.number ?? 0));
+    if (maxItemNum > 0 && end !== maxItemNum)
+      err(`group.range[1]=${end} but highest item number is ${maxItemNum} — they must match`);
     group.items.forEach((item, i) => {
       if (typeof item.number !== "number") err(`items[${i}].number missing`);
       if (!item.prompt) err(`items[${i}].prompt missing`);
@@ -115,8 +118,18 @@ else {
         err(`items[${i}].options needs A/B/C for multiple_choice`);
     });
   }
-  if (["sentence_completion","summary_completion","note_completion","short_answer"].includes(group.type)) {
+  if (["sentence_completion","summary_completion","note_completion","short_answer","table_completion","flow_chart_completion"].includes(group.type)) {
     if (!group.wordLimit) warn(`wordLimit recommended for type "${group.type}"`);
+  }
+  // For context-based types, verify the highest numbered blank in context matches range[1]
+  if (group.context) {
+    const ctxBlanks = [...group.context.matchAll(/(\d+)_{3,}/g)].map(m => parseInt(m[1], 10));
+    if (ctxBlanks.length > 0) {
+      const maxCtxBlank = Math.max(...ctxBlanks);
+      const [, end] = group.range ?? [1, 0];
+      if (maxCtxBlank !== end)
+        err(`group.range[1]=${end} but highest blank in context is ${maxCtxBlank} — they must match`);
+    }
   }
 }
 

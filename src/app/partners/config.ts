@@ -4,10 +4,9 @@ export { BASE_MONTHLY_PRICE, formatCurrency };
 
 export type PartnerAudience = "teachers" | "business";
 
-// ─── Teachers (referral partners) ────────────────────────────────────────────
-// Teachers never pay. They get a free dashboard + a code; their students join
-// at a discount, and the teacher earns a recurring commission on each active
-// student. Cards scale the commission / student discount by cohort size.
+// ─── Teachers & Tutors (referral partners) ────────────────────────────────────
+// Teachers never pay. Free dashboard + promo code. Students save money,
+// teachers earn passive monthly recurring income while saving 10+ hrs grading per week.
 
 export type TeacherTierId = "tutor" | "mentor" | "studio";
 
@@ -28,60 +27,58 @@ export type TeacherTier = {
 export const TEACHER_TIERS: TeacherTier[] = [
   {
     id: "tutor",
-    name: "Tutor",
-    tagline: "Independent teachers with a handful of students.",
+    name: "Independent Tutor",
+    tagline: "For private IELTS instructors & freelancers.",
     commissionPct: 20,
     studentDiscountPct: 10,
-    activeStudents: "Up to 10 active students",
-    cta: "Get my code",
+    activeStudents: "1–10 active students",
+    cta: "Get Free Teacher Pass",
     features: [
-      "Free forever — you never pay a so'm",
-      "Your referral code + share link",
-      "Students save 10% on any plan",
-      "Teacher dashboard — track their bands",
-      "Monthly payouts via card",
+      "100% Free forever — no setup fees or hidden costs",
+      "Instant custom promo code + invite link for students",
+      "Students save 10% on Pro access",
+      "Live Student Dashboard: track band scores & test attempts",
+      "Automated card payouts on the 1st of every month",
     ],
   },
   {
     id: "mentor",
-    name: "Mentor",
-    tagline: "Full-time tutors running regular groups.",
+    name: "Master Instructor",
+    tagline: "For full-time tutors & group leaders scaling their practice.",
     commissionPct: 25,
     studentDiscountPct: 15,
     activeStudents: "10–30 active students",
-    cta: "Become a Mentor",
+    cta: "Claim 25% Partner Rate",
     highlight: true,
     features: [
-      "Everything in Tutor",
-      "Higher 25% recurring commission",
-      "Students save 15%",
-      "Assign mocks & drills to students",
-      "Class leaderboard & weekly reports",
-      "Priority payouts + Telegram support",
+      "Everything in Independent Tutor",
+      "Higher 25% monthly recurring passive income",
+      "Students save 15% on Get9 Pro",
+      "Assign Mocks & Drills directly to your classes",
+      "Automated Telegram weekly student progress digest",
+      "Priority card payouts + direct VIP support",
     ],
   },
   {
     id: "studio",
-    name: "Studio",
-    tagline: "Top tutors & small teaching brands.",
+    name: "Top Educator / Brand",
+    tagline: "For star IELTS tutors, influencers & boutique studios.",
     commissionPct: 30,
     studentDiscountPct: 15,
     activeStudents: "30+ active students",
-    cta: "Talk to us",
+    cta: "Become a VIP Partner",
     features: [
-      "Everything in Mentor",
-      "Top 30% recurring commission",
-      "Co-branded student experience",
-      "Featured tutor placement",
-      "Custom payout terms",
-      "Named partner manager",
+      "Everything in Master Instructor",
+      "Maximum 30% monthly recurring payout per student",
+      "Co-branded student portal (Your logo + Get9 engine)",
+      "Dedicated partner manager on Telegram",
+      "Custom payout terms & instant withdrawal option",
+      "Featured placement in Get9 tutor directory",
     ],
   },
 ];
 
-// ─── Business / academy tiers ─────────────────────────────────────────────────
-// B2B is contract-based: we quote per-seat rates by cohort size. Prices below
-// are the "from" anchors for volume tiers vs. the 59 000/mo individual rate.
+// ─── Business / Academies / Centers ───────────────────────────────────────────
 
 export type BusinessTierId = "academy" | "institution" | "partner";
 
@@ -91,6 +88,10 @@ export type BusinessTier = {
   tagline: string;
   /** Per-seat monthly price in so'm; null = fully custom contract. */
   perSeat: number | null;
+  /** Commission or revenue share percent for business partners. */
+  commissionPct: number;
+  /** Discount the academy's students get off the individual price. */
+  studentDiscountPct: number;
   seatRange: string;
   cta: string;
   features: string[];
@@ -100,50 +101,57 @@ export type BusinessTier = {
 export const BUSINESS_TIERS: BusinessTier[] = [
   {
     id: "academy",
-    name: "Academy",
-    tagline: "Single branch or a small cohort of students.",
+    name: "Learning Center",
+    tagline: "Single branch or local language school scaling IELTS.",
     perSeat: 39000,
+    commissionPct: 20,
+    studentDiscountPct: 10,
     seatRange: "Up to 30 seats",
-    cta: "Request quote",
+    cta: "Partner With Get9",
     features: [
-      "Every student gets full Pro access",
-      "Teacher dashboard — track band progress",
-      "Assign mocks & drills to your groups",
-      "Class leaderboard & streaks",
-      "Invoice or UzCard billing",
+      "20% monthly revenue share OR wholesale bulk seat pricing",
+      "Students get 10% discount on Pro accounts",
+      "Centralized Multi-Teacher & Class Management",
+      "Save 15+ hours/week on manual mock checking & grading",
+      "Class leaderboards & streak analytics",
+      "Official UzCard / Humo & official invoice billing",
     ],
   },
   {
     id: "institution",
-    name: "Institution",
-    tagline: "Multi-branch academies scaling IELTS prep.",
+    name: "Premier Academy",
+    tagline: "Multi-branch learning centers & large IELTS hubs.",
     perSeat: 29000,
+    commissionPct: 25,
+    studentDiscountPct: 15,
     seatRange: "30–150 seats",
-    cta: "Request quote",
+    cta: "Get Academy Contract",
     highlight: true,
     features: [
-      "Everything in Academy",
-      "Multi-branch admin & teacher roles",
-      "Cohort analytics & weekly reports",
-      "Co-branded student experience",
-      "Onboarding + dedicated manager",
-      "Priority support on Telegram",
+      "Everything in Learning Center",
+      "25% monthly revenue share for your business",
+      "Students get 15% discount on Pro accounts",
+      "Multi-branch administration & manager controls",
+      "Co-branded student portal (Your Academy Name + Get9)",
+      "Free staff onboarding session & dedicated account manager",
+      "Priority 24/7 direct Telegram line",
     ],
   },
   {
     id: "partner",
-    name: "Partner",
-    tagline: "White-label & study-abroad agencies.",
+    name: "Enterprise & Agency",
+    tagline: "Education networks, study-abroad agencies & white-label.",
     perSeat: null,
+    commissionPct: 30,
+    studentDiscountPct: 15,
     seatRange: "150+ seats · custom",
-    cta: "Talk to us",
+    cta: "Talk to Founders",
     features: [
-      "Everything in Institution",
-      "White-label / custom domain",
-      "Custom contract & volume pricing",
-      "API & data export",
-      "Revenue share for agencies",
-      "SLA & named account manager",
+      "Everything in Premier Academy",
+      "Top 30% revenue share or custom volume licensing",
+      "Full White-Label options & custom domain integration",
+      "API access for CRM & custom student portal sync",
+      "Custom SLA, tailored contracts & instant payouts",
     ],
   },
 ];

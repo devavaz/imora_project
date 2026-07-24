@@ -1316,27 +1316,179 @@ function fixTest3() {
     ],
   };
 
-  // Listening: T3 may already have note completion - ensure multi options if any
-  for (const sec of t.listening) {
-    for (const g of sec.groups) fixMultiGroup(g);
-    // Ensure contexts labeled
-  }
-  t.listening[0].context =
-    t.listening[0].context?.length > 10
-      ? t.listening[0].context
-      : "A conversation about booking a holiday cottage";
-  t.listening[1].context =
-    t.listening[1].context?.length > 10
-      ? t.listening[1].context
-      : "A talk about a museum";
-  t.listening[2].context =
-    t.listening[2].context?.length > 10
-      ? t.listening[2].context
-      : "A discussion between students about a project";
-  t.listening[3].context =
-    t.listening[3].context?.length > 10
-      ? t.listening[3].context
-      : "A lecture about self-regulatory focus theory and leadership";
+  // ─── LISTENING FOR TEST 3 ───
+  // Section 1 (Q1-10 Note Completion)
+  t.listening[0].groups = [
+    {
+      range: [1, 10],
+      type: "note_completion",
+      instructions: "Complete the form below.\n\nWrite ONE WORD AND/OR A NUMBER for each answer.",
+      context: "Early Learning Childcare Centre\nEnrolment Form\n\nExample\nParent or guardian: Carol\n\nPersonal Details\n• Child’s name: Kate\n• Age: 1_____\n• Address: 2_____ Road, Woodside, 4032\n• Phone: 3345 9865\n\nChildcare Information\n• Days enrolled for: Monday and 3_____\n• Start time: 4_____\n• Childcare group: the 5_____ group\n• Which meal/s are required each day? 6_____\n• Medical conditions: needs 7_____\n• Emergency contact: Jenny 8_____\n  Relationship to child: 9_____\n  Phone: 3346 7523\n\nFees\n• Will pay each 10_____",
+      items: [
+        item(1, "Age: 1_____"),
+        item(2, "Address: 2_____ Road, Woodside, 4032"),
+        item(3, "Days enrolled for: Monday and 3_____"),
+        item(4, "Start time: 4_____"),
+        item(5, "Childcare group: the 5_____ group"),
+        item(6, "Which meal/s are required each day? 6_____"),
+        item(7, "Medical conditions: needs 7_____"),
+        item(8, "Emergency contact: Jenny 8_____"),
+        item(9, "Relationship to child: 9_____"),
+        item(10, "Will pay each 10_____"),
+      ],
+    },
+  ];
+  t.listening[0].context = "A conversation between the director of a childcare centre and a parent enrolling her child";
+
+  // Section 2 (Q11-12 Choose 2, Q13-15 MCQ, Q16-20 Matching)
+  const dolphOptions = [
+    C("A", "Children make up most of the membership."),
+    C("B", "It’s the country’s largest conservation organisation."),
+    C("C", "It helps finance campaigns for changes in fishing practices."),
+    C("D", "It employs several dolphin experts full-time."),
+    C("E", "Volunteers help in various ways."),
+  ];
+
+  const dolphinMatchingChoices = [
+    C("A", "Moondancer"),
+    C("B", "Echo"),
+    C("C", "Kiwi"),
+    C("D", "Samson"),
+  ];
+
+  t.listening[1].groups = [
+    {
+      range: [11, 12],
+      type: "multiple_choice_multi",
+      instructions: "Choose TWO letters, A–E.\n\nWhich TWO things does Alice say about the Dolphin Conservation Trust?",
+      choices: dolphOptions,
+      items: [
+        item(11, "Which TWO things does Alice say about the Dolphin Conservation Trust? (1)", dolphOptions),
+        item(12, "Which TWO things does Alice say about the Dolphin Conservation Trust? (2)", dolphOptions),
+      ],
+    },
+    {
+      range: [13, 15],
+      type: "multiple_choice",
+      instructions: "Choose the correct letter, A, B, or C.",
+      items: [
+        item(13, "Why is Alice so pleased the Trust has won the Charity Commission award?", [
+          C("A", "It has brought in extra money."),
+          C("B", "It made the work of the trust better known."),
+          C("C", "It has attracted more members."),
+        ]),
+        item(14, "Alice says oil exploration causes problems to dolphins because of", [
+          C("A", "noise."),
+          C("B", "oil leaks."),
+          C("C", "movement of ships."),
+        ]),
+        item(15, "Alice became interested in dolphins when", [
+          C("A", "she saw one swimming near her home."),
+          C("B", "she heard a speaker at her school."),
+          C("C", "she read a book about them."),
+        ]),
+      ],
+    },
+    {
+      range: [16, 20],
+      type: "matching_features",
+      title: "Dolphins",
+      instructions: "Which dolphin does Alice make each of the following comments about?\n\nWrite the correct letter, A, B, C or D, next to questions 16–20.",
+      choices: dolphinMatchingChoices,
+      items: [
+        item(16, "It has not been seen this year."),
+        item(17, "It is photographed more than the others."),
+        item(18, "It is always very energetic."),
+        item(19, "It is the newest one in the scheme."),
+        item(20, "It has an unusual shape."),
+      ],
+    },
+  ];
+  t.listening[1].context = "A radio talk about the Dolphin Conservation Trust";
+
+  // Section 3 (Q21-25 MCQ, Q26-30 Matching)
+  const stageChoices = [
+    C("A", "be on time"),
+    C("B", "get a letter of recommendation"),
+    C("C", "plan for the final year"),
+    C("D", "make sure the institution’s focus is relevant"),
+    C("E", "show ability in Theatre Studies"),
+    C("F", "make travel arrangements and bookings"),
+    C("G", "ask for help"),
+  ];
+
+  t.listening[2].groups = [
+    {
+      range: [21, 25],
+      type: "multiple_choice",
+      instructions: "Choose the correct letter, A, B or C.",
+      items: [
+        item(21, "What helped Rob to prepare to play the character of a doctor?", [
+          C("A", "the stories his grandfather told him"),
+          C("B", "the times when he watched his grandfather working"),
+          C("C", "the way he imagined his grandfather at work"),
+        ]),
+        item(22, "In the play’s first scene, the boredom of village life was suggested by", [
+          C("A", "repetition of words and phrases."),
+          C("B", "scenery painted in dull colours."),
+          C("C", "long pauses within conversations."),
+        ]),
+        item(23, "What has Rob learned about himself through working in a group?", [
+          C("A", "He likes to have clear guidelines."),
+          C("B", "He copes well with stress."),
+          C("C", "He thinks he is a good leader."),
+        ]),
+        item(24, "To support the production, research material was used which described", [
+          C("A", "political developments."),
+          C("B", "changing social attitudes."),
+          C("C", "economic transformations."),
+        ]),
+        item(25, "What problem did the students overcome in the final rehearsal?", [
+          C("A", "one person forgetting their words"),
+          C("B", "an equipment failure"),
+          C("C", "the injury of one character"),
+        ]),
+      ],
+    },
+    {
+      range: [26, 30],
+      type: "matching_features",
+      title: "Action",
+      instructions: "What action is needed for the following stages in doing the ‘year abroad’ option?\n\nChoose FIVE answers from the box and write the correct letter, A–G, next to questions 26–30.",
+      choices: stageChoices,
+      items: [
+        item(26, "in the second year of the course"),
+        item(27, "when first choosing where to go"),
+        item(28, "when sending in your choices"),
+        item(29, "when writing your personal statement"),
+        item(30, "when doing the year abroad"),
+      ],
+    },
+  ];
+  t.listening[2].context = "A discussion between students Rob and Mia about a theatre studies course and year abroad";
+
+  // Section 4 (Q31-40 Note Completion)
+  t.listening[3].groups = [
+    {
+      range: [31, 40],
+      type: "note_completion",
+      instructions: "Complete the notes below.\n\nWrite ONE WORD ONLY for each answer.",
+      context: "‘Self-regulatory focus theory’ and leadership\n\nSelf-regulatory focus theory\n• People’s focus is to approach pleasure or avoid pain\n• Promotion goals focus on 31_____\n• Prevention goals emphasise avoiding punishment\n\nFactors that affect people’s focus\n• The Chronic Factor\n  - comes from one’s 32_____\n• The Situational Factor\n  - we are more likely to focus on promotion goals when with a 33_____\n  - we are more likely to focus on prevention goals with our boss\n\nHow people’s focus affects them\n• Promotion Focus: People think about an ideal version of themselves, their 34_____ and their gains.\n• Prevention Focus: People think about their ‘ought’ self and their 35_____\n\nLeaders\n• Leadership behaviour and 36_____ affects people’s focus\n• Transformational Leaders:\n  - pay special attention to the 37_____ of their followers\n  - passionately communicate a clear 38_____\n  - inspire promotion focus in followers\n• Transactional Leaders:\n  - create 39_____ to make expectations clear\n  - emphasise the results of a mistake\n  - inspire prevention focus in followers\n\nConclusion\n• Promotion Focus is good for jobs requiring 40_____\n• Prevention Focus is good for work such as a surgeon\n• Leaders’ actions affect which focus people use",
+      items: [
+        item(31, "Promotion goals focus on 31_____"),
+        item(32, "comes from one’s 32_____"),
+        item(33, "we are more likely to focus on promotion goals when with a 33_____"),
+        item(34, "their 34_____ and their gains"),
+        item(35, "their ‘ought’ self and their 35_____"),
+        item(36, "Leadership behaviour and 36_____ affects people’s focus"),
+        item(37, "pay special attention to the 37_____ of their followers"),
+        item(38, "passionately communicate a clear 38_____"),
+        item(39, "create 39_____ to make expectations clear"),
+        item(40, "Promotion Focus is good for jobs requiring 40_____"),
+      ],
+    },
+  ];
+  t.listening[3].context = "A lecture about self-regulatory focus theory and leadership";
 
   writeTest(3, t);
   console.log(

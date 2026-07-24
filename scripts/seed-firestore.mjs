@@ -38,6 +38,7 @@ loadEnv(".env");
 loadEnv(".env.local");
 
 const dryRun = process.argv.includes("--dry-run");
+const force  = process.argv.includes("--force");
 const onlyArg = process.argv.find((a) => a.startsWith("--only="));
 const only = onlyArg ? new Set(onlyArg.slice("--only=".length).split(",").map((s) => s.trim())) : null;
 const want = (name) => !only || only.has(name);
@@ -214,6 +215,60 @@ function summariseTest(data) {
   return summary;
 }
 
+/**
+ * Rewrite OCR/legacy group.type aliases (e.g. "matching" → "matching_features")
+ * so Firestore never serves types the exam UI cannot render.
+ * Keep in sync with scripts/cambridge/lib/schema.mjs TYPE_ALIASES.
+ */
+const TYPE_ALIASES = {
+  matching: "matching_features",
+  classification: "matching_features",
+  classify: "matching_features",
+  matching_feature: "matching_features",
+  sentence_ending: "matching_sentence_endings",
+  sentence_endings: "matching_sentence_endings",
+  matching_sentence_ending: "matching_sentence_endings",
+  matching_heading: "matching_headings",
+  matching_info: "matching_information",
+  summary_completion_word_bank: "summary_completion",
+  form: "form_completion",
+  tfng: "true_false_not_given",
+  ynng: "yes_no_not_given",
+  true_false: "true_false_not_given",
+  yes_no: "yes_no_not_given",
+  mcq: "multiple_choice",
+  multiple_choice_single: "multiple_choice",
+  multi_choice: "multiple_choice_multi",
+  note: "note_completion",
+  summary: "summary_completion",
+  table: "table_completion",
+  flowchart: "flow_chart_completion",
+  flow_chart: "flow_chart_completion",
+  diagram: "diagram_labeling",
+  map: "map_labeling",
+  plan: "map_labeling",
+  plan_labeling: "map_labeling",
+  short: "short_answer",
+};
+
+function canonicalizeGroupTypes(data) {
+  let fixed = 0;
+  for (const skill of ["reading", "listening"]) {
+    for (const section of data?.[skill] ?? []) {
+      for (const group of section?.groups ?? []) {
+        if (!group?.type) continue;
+        const key = String(group.type).trim().toLowerCase().replace(/[\s-]+/g, "_");
+        const next = TYPE_ALIASES[key];
+        if (next && next !== group.type) {
+          group.type = next;
+          fixed++;
+        }
+      }
+    }
+  }
+  return fixed;
+}
+
 async function seedCambridge() {
   const BOOKS_DIR = join(ROOT, "src/data/cambridge/books");
   let bookIds;
@@ -227,17 +282,43 @@ async function seedCambridge() {
     ? new Set(booksArg.slice("--books=".length).split(",").map((s) => s.trim()))
     : null;
 
+  // Fetch all test doc IDs that have been edited via admin (they carry updated_at).
+  // We skip those during seed so admin fixes are never overwritten.
+  // Pass --force to override this protection and reseed everything from JSON.
+  let adminEdited = new Set();
+  if (!force && !dryRun) {
+    const editedSnap = await db.collection("cambridge_tests").select("updated_at").get();
+    adminEdited = new Set(
+      editedSnap.docs.filter((d) => d.data().updated_at != null).map((d) => d.id),
+    );
+    if (adminEdited.size > 0) {
+      console.log(`  ℹ  ${adminEdited.size} admin-edited test(s) will be skipped (use --force to override)\n`);
+    }
+  }
+
   const w = makeWriter();
-  let books = 0, tests = 0;
+  let books = 0, tests = 0, skipped = 0, typeFixes = 0;
   for (const bookId of bookIds) {
     if (bookFilter && !bookFilter.has(bookId)) continue;
     let book;
     try { book = JSON.parse(readFileSync(join(BOOKS_DIR, bookId, "book.json"), "utf8")); } catch { continue; }
     const testSummaries = {};
     for (const n of book.testNumbers ?? []) {
+      const docId = `${bookId}__test-${n}`;
       let data;
       try { data = JSON.parse(readFileSync(join(BOOKS_DIR, bookId, `test-${n}.json`), "utf8")); } catch { continue; }
-      await w.set(db.collection("cambridge_tests").doc(`${bookId}__test-${n}`), {
+      if (adminEdited.has(docId)) {
+        // Preserve admin edits — still include this test in testSummaries so the
+        // hub stays accurate, but read the summary from existing Firestore data.
+        const existing = await db.collection("cambridge_tests").doc(docId).get();
+        if (existing.exists) {
+          testSummaries[String(n)] = summariseTest(existing.data().data ?? data);
+        }
+        skipped++;
+        continue;
+      }
+      typeFixes += canonicalizeGroupTypes(data);
+      await w.set(db.collection("cambridge_tests").doc(docId), {
         book_id: bookId, test_number: n, data,
       });
       testSummaries[String(n)] = summariseTest(data);
@@ -254,7 +335,12 @@ async function seedCambridge() {
   }
   const { batches } = await w.flush();
   if (books >= 5) process.stdout.write("\n");
-  console.log(`  cambridge_books: ${books}  ·  cambridge_tests: ${tests}  ·  batches: ${batches ?? 0}`);
+  console.log(
+    `  cambridge_books: ${books}  ·  cambridge_tests: ${tests}` +
+      (skipped ? `  ·  admin-protected (skipped): ${skipped}` : "") +
+      `  ·  batches: ${batches ?? 0}` +
+      (typeFixes ? `  ·  type aliases fixed: ${typeFixes}` : ""),
+  );
 }
 
 // ── 2. Curriculum (single doc) ──────────────────────────────────────────────

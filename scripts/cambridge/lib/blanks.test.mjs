@@ -60,7 +60,10 @@ describe("coverageReport", () => {
 describe("canonicalizeType", () => {
   it("maps aliases", () => {
     expect(canonicalizeType("classification")).toBe("matching_features");
-    expect(canonicalizeType("form_completion")).toBe("note_completion");
+    expect(canonicalizeType("matching")).toBe("matching_features");
+    expect(canonicalizeType("sentence_endings")).toBe("matching_sentence_endings");
+    expect(canonicalizeType("form")).toBe("form_completion");
+    expect(canonicalizeType("form_completion")).toBe("form_completion");
     expect(VALID_QUESTION_TYPES.has(canonicalizeType("tfng"))).toBe(true);
   });
 });

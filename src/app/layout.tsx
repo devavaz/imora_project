@@ -1,5 +1,5 @@
 import { jsonLdString } from "@/lib/json-ld";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ import QueryProvider from "@/components/QueryProvider";
 import AuthGate from "@/components/AuthGate";
 import DeferredFeedback from "@/components/DeferredFeedback";
 import ClickSound from "@/components/ClickSound";
+import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
 import { ToastHub } from "@/lib/toast";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
 
@@ -100,6 +101,10 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  themeColor: "#2ecc71",
+};
+
 const organizationSchema = {
   "@context": "https://schema.org",
   "@type": "Organization",
@@ -169,6 +174,7 @@ export default function RootLayout({
           </AuthProvider>
           <ToastHub />
           <ClickSound />
+          <ServiceWorkerRegistrar />
         </QueryProvider>
       </body>
     </html>

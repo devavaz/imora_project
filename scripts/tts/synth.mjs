@@ -1,7 +1,8 @@
 /**
- * TTS → IELTS listening audio. Supports two providers:
+ * TTS → IELTS listening audio. Supports three providers:
  *   - gemini      (default) — Gemini 2.5 TTS, accent forced via a style prompt
  *   - elevenlabs            — ElevenLabs, accent carried by British voices
+ *   - polly                 — Amazon Polly Neural British voices
  *
  * Reads a speaker-labelled script (src/data/tts/scripts/<id>.json), synthesizes
  * each turn with that speaker's voice, loudness-normalizes every clip, stitches
@@ -17,6 +18,7 @@
  * Needs ffmpeg + R2 env, plus the chosen provider's key. Run:
  *   node scripts/tts/synth.mjs --script=<id>                       # gemini
  *   node scripts/tts/synth.mjs --script=<id> --provider=elevenlabs # elevenlabs
+ *   node scripts/tts/synth.mjs --script=<id> --provider=polly      # amazon polly
  *   GEMINI_TTS_MODEL=gemini-2.5-pro-preview-tts node scripts/tts/synth.mjs --script=<id>
  */
 
@@ -24,6 +26,7 @@ import { readFileSync, mkdirSync, writeFileSync, existsSync, copyFileSync } from
 import { resolve, join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { PollyClient, SynthesizeSpeechCommand } from "@aws-sdk/client-polly";
 
 function loadEnv(file) {
   try {
@@ -42,7 +45,7 @@ const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=
 const scriptId = arg("script", "");
 if (!scriptId) { console.error("✗ --script=<id> required (file in src/data/tts/scripts/)"); process.exit(1); }
 const PROVIDER = (arg("provider", process.env.TTS_PROVIDER || "gemini")).toLowerCase();
-if (!["gemini", "elevenlabs"].includes(PROVIDER)) { console.error(`✗ unknown --provider "${PROVIDER}" (gemini|elevenlabs)`); process.exit(1); }
+if (!["gemini", "elevenlabs", "polly"].includes(PROVIDER)) { console.error(`✗ unknown --provider "${PROVIDER}" (gemini|elevenlabs|polly)`); process.exit(1); }
 // --wire = product mode: write the render to public/drills/audio/<id>.mp3 and a
 // CLEAN episodes.json entry (drill.id=<id>, source=listening/<id>, no "tts" /
 // no provider name), then leave the R2 upload to scripts/tts/upload-r2.mjs.
@@ -70,6 +73,25 @@ const GEMINI_TO_ELEVEN = {
   charon: "Daniel", algenib: "Daniel", iapetus: "Daniel",
   puck: "George", orus: "Brian", fenrir: "Brian", enceladus: "Brian",
   kore: "Lily", zephyr: "Lily", aoede: "Alice", leda: "Matilda", despina: "Alice",
+};
+
+// Kokoro voice → Amazon Polly British Neural voice ID.
+// Polly has 4 British Neural voices: Brian (M), Amy (F), Emma (F), Arthur (M).
+const KOKORO_TO_POLLY = {
+  bm_george:  "Brian",   // deep, formal → Brian
+  bm_daniel:  "Arthur",  // neutral, calm → Arthur
+  bm_fable:   "Brian",   // casual, friendly → Brian (no 3rd male option)
+  bm_lewis:   "Arthur",  // confident, measured → Arthur
+  bf_alice:   "Amy",     // warm, mid-register → Amy
+  bf_emma:    "Emma",    // clear, authoritative → Emma
+  bf_isabella:"Amy",     // younger, energetic → Amy
+  bf_lily:    "Emma",    // soft, thoughtful → Emma
+};
+// Also accept Gemini voice names in scripts (via legacy alias path).
+const GEMINI_TO_POLLY = {
+  charon: "Brian", algenib: "Brian", iapetus: "Brian", puck: "Brian",
+  orus: "Brian", fenrir: "Brian", enceladus: "Brian",
+  kore: "Emma", zephyr: "Amy", aoede: "Amy", leda: "Emma", despina: "Amy",
 };
 
 function resolveGeminiVoice(name) {
@@ -104,7 +126,7 @@ const styleFor = (sp) => (script.styles && script.styles[sp]) || DEFAULT_STYLE[s
 const tmp = `/tmp/tts/${scriptId}`; mkdirSync(tmp, { recursive: true });
 
 // ── resolve voices per provider ─────────────────────────────────────────────
-let GEMINI_KEY, GEMINI_MODEL, EL_KEY, EL_MODEL, voiceRef = {};
+let GEMINI_KEY, GEMINI_MODEL, EL_KEY, EL_MODEL, pollyClient, voiceRef = {};
 if (PROVIDER === "gemini") {
   GEMINI_KEY = process.env.GEMINI_API_KEY;
   GEMINI_MODEL = process.env.GEMINI_TTS_MODEL || "gemini-2.5-flash-preview-tts";
@@ -114,6 +136,19 @@ if (PROVIDER === "gemini") {
     if (!v) { console.error(`✗ Voice "${name}" (${sp}) is not a Gemini voice or known alias`); process.exit(1); }
     voiceRef[sp] = v;
   }
+} else if (PROVIDER === "polly") {
+  const region = process.env.AWS_REGION || "us-east-1";
+  pollyClient = new PollyClient({ region });
+  console.log(`Using Amazon Polly (region: ${region})`);
+  for (const [sp, name] of Object.entries(script.voices)) {
+    const n = String(name).trim().toLowerCase();
+    const pollyVoice = KOKORO_TO_POLLY[n] || GEMINI_TO_POLLY[n];
+    if (!pollyVoice) { console.error(`✗ No Polly mapping for voice "${name}" (${sp}). Add it to KOKORO_TO_POLLY.`); process.exit(1); }
+    voiceRef[sp] = pollyVoice;
+  }
+  const voices = [...new Set(Object.values(voiceRef))];
+  console.log(`  Voice mapping: ${Object.entries(voiceRef).map(([k, v]) => `${k}→${v}`).join(", ")}`);
+  console.log(`  Polly voices used: ${voices.join(", ")}`);
 } else {
   EL_KEY = process.env.ELEVENLABS_API_KEY;
   EL_MODEL = process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2";
@@ -139,8 +174,28 @@ if (PROVIDER === "gemini") {
   }
 }
 
-// ── one turn → audio buffer (kind: "pcm"+rate for gemini, "mp3" for elevenlabs) ─
+// ── one turn → audio buffer (kind: "pcm"+rate for gemini, "mp3" for el/polly) ─
 async function ttsTurn(text, ref, style) {
+  if (PROVIDER === "polly") {
+    let last = "";
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      try {
+        const cmd = new SynthesizeSpeechCommand({
+          Text: text, OutputFormat: "mp3",
+          VoiceId: ref, Engine: "neural", LanguageCode: "en-GB",
+        });
+        const res = await pollyClient.send(cmd);
+        const chunks = [];
+        for await (const chunk of res.AudioStream) chunks.push(chunk);
+        return { buf: Buffer.concat(chunks), kind: "mp3" };
+      } catch (err) {
+        last = err.message || String(err);
+        if (!["ThrottlingException", "ServiceUnavailableException"].includes(err.name)) break;
+        await new Promise((res) => setTimeout(res, 2000 * attempt));
+      }
+    }
+    throw new Error(last);
+  }
   if (PROVIDER === "elevenlabs") {
     const body = { text, model_id: EL_MODEL, voice_settings: { stability: 0.45, similarity_boost: 0.75, style: 0.15, use_speaker_boost: true } };
     let last = "";
@@ -286,7 +341,9 @@ if (WIRE) {
   } else {
     console.log("R2 not configured — skipped upload (audio stays local).");
   }
-  const credit = PROVIDER === "elevenlabs" ? "Synthesized (ElevenLabs) — original script" : "Synthesized (Gemini TTS) — original script";
+  const credit = PROVIDER === "elevenlabs" ? "Synthesized (ElevenLabs) — original script"
+    : PROVIDER === "polly" ? "Synthesized (Amazon Polly) — original script"
+    : "Synthesized (Gemini TTS) — original script";
   const entry = {
     id: scriptId, title: script.title, section: script.section, durationSec: durSec, audioUrl, credit,
     drill: {

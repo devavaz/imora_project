@@ -28,6 +28,26 @@ import { auth } from "@/lib/firebase/client";
 import { signInWithGoogle } from "@/lib/firebase/google-auth";
 import { needsEmailVerification } from "@/lib/email-verification";
 import { sendPasswordReset, sendVerification } from "@/lib/auth-action";
+
+async function apiSendVerification(): Promise<void> {
+  const res = await fetch("/api/auth/send-verification", { method: "POST" });
+  if (!res.ok) {
+    const data = await res.json() as { error?: string };
+    throw new Error(data.error ?? "Failed to send verification email.");
+  }
+}
+
+async function apiSendPasswordReset(email: string): Promise<void> {
+  const res = await fetch("/api/auth/send-password-reset", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  if (!res.ok) {
+    const data = await res.json() as { error?: string };
+    throw new Error(data.error ?? "Failed to send reset email.");
+  }
+}
 import {
   clearSessionStamps,
   mintSessionCookie,
@@ -195,14 +215,14 @@ export default function AuthModal({
         // Force token refresh so the session cookie includes the displayName
         await userCred.user.getIdToken(true);
         try {
-          await sendVerification(userCred.user, "/home");
+          await apiSendVerification();
         } catch (err) {
           console.error("Failed to send verification email:", err);
           // Still show verify UI so the user can resend.
         }
         enterVerify(userCred.user.email ?? email);
       } else {
-        await sendPasswordReset(auth, email, "/");
+        await apiSendPasswordReset(email);
         setInfo("Check your inbox for a password reset link.");
       }
     } catch (err) {
@@ -240,7 +260,7 @@ export default function AuthModal({
     setInfo(null);
     setLoading(true);
     try {
-      await sendVerification(user, "/home");
+      await apiSendVerification();
       setInfo("Verification email sent. Check your inbox.");
       setResendCooldown(RESEND_COOLDOWN_SEC);
     } catch (err) {

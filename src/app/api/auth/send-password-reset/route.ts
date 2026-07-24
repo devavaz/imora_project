@@ -1,0 +1,46 @@
+import { NextResponse } from "next/server";
+import { adminAuth } from "@/lib/firebase/admin";
+import { sendPasswordResetEmail } from "@/lib/email";
+import { appOrigin } from "@/lib/auth-action";
+import { checkRateLimit, callerKey } from "@/lib/rate-limit";
+
+export async function POST(req: Request) {
+  const limited = await checkRateLimit(
+    `send-password-reset:${callerKey(req)}`,
+    { limit: 3, windowMs: 5 * 60 * 1000, scope: "send-password-reset" },
+  );
+  if (limited) return limited;
+
+  let email: string;
+  try {
+    const body = await req.json() as { email?: unknown };
+    if (typeof body.email !== "string" || !body.email.includes("@")) {
+      return NextResponse.json({ error: "Invalid email." }, { status: 400 });
+    }
+    email = body.email.trim().toLowerCase();
+  } catch {
+    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+  }
+
+  const origin = appOrigin();
+
+  try {
+    const firebaseLink = await adminAuth.generatePasswordResetLink(email, {
+      url: `${origin}/`,
+    });
+    await sendPasswordResetEmail(firebaseLink, email, origin);
+    // Always return success — don't reveal whether the email is registered.
+    return NextResponse.json({ ok: true });
+  } catch (err: unknown) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code: unknown }).code)
+        : "";
+    if (code === "auth/user-not-found") {
+      // Silently succeed so we don't leak account existence.
+      return NextResponse.json({ ok: true });
+    }
+    console.error("[send-password-reset]", err);
+    return NextResponse.json({ error: "Failed to send email." }, { status: 500 });
+  }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -61,17 +62,14 @@ function AuthActionInner() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  /** Relative path on get9, or absolute URL for partner console / localhost. */
   const safeContinue = useMemo(() => {
     try {
       if (continueUrl.startsWith("/")) return continueUrl;
       const u = new URL(continueUrl);
       const host = u.hostname;
-      // Partner console (same Firebase project) — full redirect after verify.
       if (host === "partner.get9.uz" || host === "www.partner.get9.uz") {
         return u.toString();
       }
-      // Local partner / student dev servers.
       if (host === "localhost" || host === "127.0.0.1") {
         return u.toString();
       }
@@ -176,8 +174,8 @@ function AuthActionInner() {
         : "Set a new password"
       : mode === "verifyEmail"
         ? status === "success"
-          ? "Email verified"
-          : "Verifying email"
+          ? "Email verified!"
+          : "Verifying…"
         : mode === "recoverEmail"
           ? status === "success"
             ? "Email restored"
@@ -186,232 +184,219 @@ function AuthActionInner() {
 
   const subtitle =
     status === "loading"
-      ? "One moment…"
+      ? "One moment, securing your account…"
       : status === "error"
-        ? "We couldn’t complete this action"
+        ? "We couldn't complete this action"
         : mode === "resetPassword" && status === "form"
-          ? email
-            ? email
-            : "Choose a strong password"
+          ? email ?? "Choose a strong password"
           : mode === "resetPassword" && status === "success"
-            ? "You can sign in with your new password."
+            ? "You can now sign in with your new password."
             : mode === "verifyEmail" && status === "success"
-              ? "You’re all set. Welcome to Get9."
+              ? "You're all set. Welcome to Get9."
               : mode === "recoverEmail" && status === "success"
                 ? email
                   ? `Restored to ${email}`
                   : "Your previous email has been restored."
                 : "";
 
+  const iconBg =
+    status === "error"
+      ? "bg-coral/10"
+      : status === "success"
+        ? "bg-brand-primary/10"
+        : "bg-brand-primary/10";
+
   const icon =
     status === "loading" ? (
-      <SpinnerGap size={26} className="animate-spin text-primary" />
+      <SpinnerGap size={28} className="animate-spin text-brand-primary" />
     ) : status === "error" ? (
-      <WarningCircle size={26} weight="duotone" className="text-coral" />
+      <WarningCircle size={28} weight="duotone" className="text-coral" />
     ) : status === "success" ? (
-      <CheckCircle size={26} weight="duotone" className="text-primary" />
+      <CheckCircle size={28} weight="duotone" className="text-brand-primary" />
     ) : mode === "resetPassword" ? (
-      <Lock size={26} weight="duotone" className="text-primary" />
+      <Lock size={28} weight="duotone" className="text-brand-primary" />
     ) : (
-      <EnvelopeSimple size={26} weight="duotone" className="text-primary" />
+      <EnvelopeSimple size={28} weight="duotone" className="text-brand-primary" />
     );
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      {/* Frosted backdrop — same language as AuthModal */}
-      <div
-        className="absolute inset-0 bg-foreground/35 backdrop-blur-md animate-[fadeIn_0.2s_ease-out]"
-        aria-hidden
-      />
-
-      {/* Centered modal */}
-      <div
-        className="relative z-10 w-full max-w-[400px] animate-[slideUp_0.3s_ease-out]"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="auth-action-title"
-      >
-        <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-[0_24px_80px_rgba(0,0,0,0.14)]">
-          {/* Header */}
-          <div className="px-8 pt-8 pb-1 text-center">
-            <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
-              {icon}
-            </div>
-            <h1
-              id="auth-action-title"
-              className="text-2xl font-black tracking-tight text-foreground"
-            >
-              {title}
-            </h1>
-            {subtitle && (
-              <p
-                className={`mt-1.5 text-sm text-muted ${
-                  status === "form" && email ? "font-semibold text-foreground/80" : ""
-                }`}
-              >
-                {subtitle}
-              </p>
-            )}
+    <div className="relative z-10 w-full max-w-[420px] animate-[slideUp_0.35s_ease-out]">
+      <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-[0_24px_80px_rgba(0,0,0,0.10)]">
+        {/* Card header */}
+        <div className="px-8 pt-9 pb-2 text-center">
+          <div
+            className={`mx-auto mb-5 flex h-[56px] w-[56px] items-center justify-center rounded-2xl ${iconBg}`}
+          >
+            {icon}
           </div>
+          <h1 className="text-[22px] font-black tracking-tight text-foreground">
+            {title}
+          </h1>
+          {subtitle && (
+            <p
+              className={`mt-1.5 text-sm leading-relaxed ${
+                status === "form" && email
+                  ? "font-semibold text-foreground/80"
+                  : "text-muted"
+              }`}
+            >
+              {subtitle}
+            </p>
+          )}
+        </div>
 
-          {/* Body */}
-          <div className="px-8 pt-5 pb-8">
-            {status === "loading" && (
-              <div className="flex flex-col items-center gap-3 py-2">
-                <div className="h-1 w-full overflow-hidden rounded-full bg-surface">
-                  <div className="h-full w-1/2 animate-pulse rounded-full bg-primary/50" />
-                </div>
-                <p className="text-xs text-muted">Securing your account…</p>
+        {/* Card body */}
+        <div className="px-8 pt-5 pb-8 space-y-4">
+          {status === "loading" && (
+            <div className="flex flex-col items-center gap-2.5 py-1">
+              <div className="h-1 w-full overflow-hidden rounded-full bg-surface">
+                <div className="h-full w-1/2 animate-pulse rounded-full bg-brand-primary/40" />
               </div>
-            )}
+            </div>
+          )}
 
-            {status === "error" && (
-              <div className="space-y-4">
-                <p className="rounded-xl border border-coral/20 bg-coral/5 px-3.5 py-3 text-center text-sm font-medium leading-relaxed text-coral">
-                  {error}
-                </p>
-                <Link
-                  href="/"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98]"
-                >
-                  Back to Get9
-                  <ArrowRight size={16} weight="bold" />
-                </Link>
-              </div>
-            )}
+          {status === "error" && (
+            <div className="space-y-3">
+              <p className="rounded-xl border border-coral/20 bg-coral/5 px-4 py-3 text-center text-sm font-medium leading-relaxed text-coral">
+                {error}
+              </p>
+              <Link
+                href="/"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-sm font-bold text-white transition-all hover:bg-brand-wine hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98]"
+              >
+                Back to Get9
+                <ArrowRight size={16} weight="bold" />
+              </Link>
+            </div>
+          )}
 
-            {status === "form" && mode === "resetPassword" && (
-              <form onSubmit={handleResetSubmit} className="space-y-3.5">
-                <div className="group relative">
-                  <Lock
-                    size={18}
-                    weight="duotone"
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted transition-colors group-focus-within:text-primary"
-                  />
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="New password"
-                    autoComplete="new-password"
-                    autoFocus
-                    className="w-full rounded-xl border-[1.5px] border-border bg-white py-3 pl-10 pr-11 text-sm text-foreground placeholder:text-muted/60 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted transition-colors hover:text-foreground"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? <EyeSlash size={18} /> : <Eye size={18} />}
-                  </button>
-                </div>
-
-                <div className="group relative">
-                  <Lock
-                    size={18}
-                    weight="duotone"
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted transition-colors group-focus-within:text-primary"
-                  />
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    value={confirm}
-                    onChange={(e) => setConfirm(e.target.value)}
-                    placeholder="Confirm password"
-                    autoComplete="new-password"
-                    className="w-full rounded-xl border-[1.5px] border-border bg-white py-3 pl-10 pr-4 text-sm text-foreground placeholder:text-muted/60 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
-                  />
-                </div>
-
-                {error && (
-                  <p className="text-xs font-medium text-red-500">{error}</p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {submitting ? "Updating…" : "Update password"}
-                  {!submitting && <ArrowRight size={16} weight="bold" />}
-                </button>
-              </form>
-            )}
-
-            {status === "success" && (
-              <div className="space-y-3">
+          {status === "form" && mode === "resetPassword" && (
+            <form onSubmit={handleResetSubmit} className="space-y-3">
+              <div className="group relative">
+                <Lock
+                  size={17}
+                  weight="duotone"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted transition-colors group-focus-within:text-brand-primary"
+                />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="New password"
+                  autoComplete="new-password"
+                  autoFocus
+                  className="w-full rounded-xl border-[1.5px] border-border bg-white py-3 pl-10 pr-11 text-sm text-foreground placeholder:text-muted/60 transition-all focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/10"
+                />
                 <button
                   type="button"
-                  onClick={() => {
-                    if (mode === "resetPassword") {
-                      router.push("/");
-                      return;
-                    }
-                    // Absolute partner / localhost continue URLs leave this host.
-                    if (
-                      safeContinue.startsWith("http://") ||
-                      safeContinue.startsWith("https://")
-                    ) {
-                      window.location.assign(safeContinue);
-                      return;
-                    }
-                    router.push(safeContinue);
-                  }}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98]"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted transition-colors hover:text-foreground"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
-                  {mode === "resetPassword"
-                    ? "Sign in"
-                    : safeContinue.includes("partner.get9.uz") ||
-                        safeContinue.includes("localhost")
-                      ? "Continue to Partner"
-                      : "Continue to Get9"}
-                  <ArrowRight size={16} weight="bold" />
+                  {showPassword ? <EyeSlash size={17} /> : <Eye size={17} />}
                 </button>
-                {mode === "verifyEmail" && (
-                  <p className="text-center text-xs leading-relaxed text-muted">
-                    If Get9 is open in another tab, switch back — it unlocks automatically.
-                  </p>
-                )}
               </div>
-            )}
 
-            {/* Footer link */}
-            {status !== "loading" && (
-              <p className="mt-6 text-center text-xs leading-relaxed text-muted">
-                Having trouble? Email{" "}
-                <a
-                  href="mailto:support@get9.uz"
-                  className="font-semibold text-primary transition-colors hover:text-primary-hover"
-                >
-                  support@get9.uz
-                </a>{" "}
-                or Telegram{" "}
-                <a
-                  href="https://t.me/askget9"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-primary transition-colors hover:text-primary-hover"
-                >
-                  @askget9
-                </a>
-              </p>
-            )}
-          </div>
+              <div className="group relative">
+                <Lock
+                  size={17}
+                  weight="duotone"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted transition-colors group-focus-within:text-brand-primary"
+                />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  placeholder="Confirm password"
+                  autoComplete="new-password"
+                  className="w-full rounded-xl border-[1.5px] border-border bg-white py-3 pl-10 pr-4 text-sm text-foreground placeholder:text-muted/60 transition-all focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/10"
+                />
+              </div>
+
+              {error && (
+                <p className="text-xs font-medium text-coral">{error}</p>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-sm font-bold text-white transition-all hover:bg-brand-wine hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {submitting ? "Updating…" : "Update password"}
+                {!submitting && <ArrowRight size={16} weight="bold" />}
+              </button>
+            </form>
+          )}
+
+          {status === "success" && (
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={() => {
+                  if (mode === "resetPassword") {
+                    router.push("/");
+                    return;
+                  }
+                  if (
+                    safeContinue.startsWith("http://") ||
+                    safeContinue.startsWith("https://")
+                  ) {
+                    window.location.assign(safeContinue);
+                    return;
+                  }
+                  router.push(safeContinue);
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-sm font-bold text-white transition-all hover:bg-brand-wine hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98]"
+              >
+                {mode === "resetPassword"
+                  ? "Sign in"
+                  : safeContinue.includes("partner.get9.uz") ||
+                      safeContinue.includes("localhost")
+                    ? "Continue to Partner"
+                    : "Continue to Get9"}
+                <ArrowRight size={16} weight="bold" />
+              </button>
+              {mode === "verifyEmail" && (
+                <p className="text-center text-xs leading-relaxed text-muted">
+                  If Get9 is open in another tab, switch back — it unlocks automatically.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Support footer */}
+          {status !== "loading" && (
+            <p className="text-center text-xs leading-relaxed text-muted pt-1">
+              Need help?{" "}
+              <a
+                href="mailto:support@get9.uz"
+                className="font-semibold text-brand-primary transition-colors hover:text-brand-wine"
+              >
+                support@get9.uz
+              </a>{" "}
+              ·{" "}
+              <a
+                href="https://t.me/askget9"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-brand-primary transition-colors hover:text-brand-wine"
+              >
+                @askget9
+              </a>
+            </p>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-function ModalShellFallback() {
+function PageShellFallback() {
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-foreground/35 backdrop-blur-md" aria-hidden />
-      <div className="relative z-10 w-full max-w-[400px]">
-        <div className="flex flex-col items-center rounded-2xl border border-border bg-white px-8 py-12 shadow-[0_24px_80px_rgba(0,0,0,0.14)]">
-          <SpinnerGap size={26} className="animate-spin text-primary" />
-          <p className="mt-4 text-sm text-muted">Loading…</p>
-        </div>
+    <div className="w-full max-w-[420px]">
+      <div className="flex flex-col items-center rounded-2xl border border-border bg-white px-8 py-14 shadow-[0_24px_80px_rgba(0,0,0,0.10)]">
+        <SpinnerGap size={26} className="animate-spin text-brand-primary" />
+        <p className="mt-4 text-sm text-muted">Loading…</p>
       </div>
     </div>
   );
@@ -419,8 +404,49 @@ function ModalShellFallback() {
 
 export default function AuthActionPage() {
   return (
-    <Suspense fallback={<ModalShellFallback />}>
-      <AuthActionInner />
-    </Suspense>
+    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-white px-4 py-12">
+      {/* Subtle top glow */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[420px]"
+        style={{
+          background:
+            "radial-gradient(ellipse 80% 60% at 50% -10%, rgba(46,204,113,0.10) 0%, transparent 70%)",
+        }}
+        aria-hidden
+      />
+
+      {/* Dot grid texture */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.4]"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle, #e5e7eb 1px, transparent 1px)",
+          backgroundSize: "24px 24px",
+        }}
+        aria-hidden
+      />
+
+      {/* Logo */}
+      <Link
+        href="/"
+        className="relative mb-10 flex items-center gap-0.5 transition-opacity hover:opacity-80"
+      >
+        <Image
+          src="/imora.png"
+          alt="Get9"
+          width={52}
+          height={52}
+          className="h-11 w-11 -mr-2 object-contain"
+          priority
+        />
+        <span className="text-[26px] font-black tracking-tight text-foreground">
+          Get9
+        </span>
+      </Link>
+
+      <Suspense fallback={<PageShellFallback />}>
+        <AuthActionInner />
+      </Suspense>
+    </main>
   );
 }

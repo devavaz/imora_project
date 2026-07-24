@@ -326,6 +326,25 @@ function validate(group, answers) {
   if (!group.type) throw new Error("group.type missing");
   if (!Array.isArray(group.items) || group.items.length === 0)
     throw new Error("group.items is empty");
+
+  // Auto-fix: range[1] must equal the actual last item number.
+  const maxItemNum = Math.max(...group.items.map(it => it.number ?? 0));
+  if (maxItemNum > 0 && group.range[1] !== maxItemNum) {
+    console.log(`  ⚠ range[1] was ${group.range[1]} but max item is ${maxItemNum} — auto-correcting`);
+    group.range[1] = maxItemNum;
+  }
+  // Auto-fix: range[1] must match highest blank in context (table/summary/note etc.)
+  if (group.context) {
+    const ctxBlanks = [...group.context.matchAll(/(\d+)_{3,}/g)].map(m => parseInt(m[1], 10));
+    if (ctxBlanks.length > 0) {
+      const maxCtx = Math.max(...ctxBlanks);
+      if (group.range[1] !== maxCtx) {
+        console.log(`  ⚠ range[1] was ${group.range[1]} but max context blank is ${maxCtx} — auto-correcting`);
+        group.range[1] = maxCtx;
+      }
+    }
+  }
+
   const [start, end] = group.range;
   for (let n = start; n <= end; n++) {
     if (!(String(n) in answers)) throw new Error(`answers missing key ${n}`);
