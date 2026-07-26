@@ -1212,6 +1212,144 @@ function FlowChartBlock({
     );
   }
 
+  // Special layout: staged marketing flow chart with "Features" / "Marketing
+  // Strategy" columns inside each stage card (e.g. Succeed IELTS 9 Test 5
+  // Section 4 — Product Life Cycle). Detected narrowly (all three markers must
+  // co-occur) so other tests' flow charts are unaffected.
+  const isStageMarketingChart =
+    /(?:^|\n)\s*Stage\s+\d+\s*:/i.test(group.context) &&
+    /\bFeatures\s*:/i.test(group.context) &&
+    /\bMarketing Strategy\s*:/i.test(group.context);
+
+  if (isStageMarketingChart) {
+    const chartLines = group.context.replace(/\r\n/g, "\n").split("\n");
+    type Stage = {
+      heading: string;
+      features: string[];
+      steps: { label: string; body: string }[];
+    };
+    const titleLines: string[] = [];
+    const stages: Stage[] = [];
+    let cur: Stage | null = null;
+    let section: "features" | "strategy" | null = null;
+    for (const raw of chartLines) {
+      const line = raw.trim();
+      if (!line || /^[↓▼⬇]$/.test(line)) continue;
+      const stageM = line.match(/^(Stage\s+\d+\s*:.*)$/i);
+      if (stageM) {
+        cur = { heading: stageM[1].trim(), features: [], steps: [] };
+        stages.push(cur);
+        section = null;
+        continue;
+      }
+      if (!cur) {
+        titleLines.push(line);
+        continue;
+      }
+      if (/^Features\s*:?$/i.test(line)) {
+        section = "features";
+        continue;
+      }
+      if (/^Marketing Strategy\s*:?$/i.test(line)) {
+        section = "strategy";
+        continue;
+      }
+      if (section === "features") {
+        cur.features.push(line.replace(/^[-–—•]\s*/, ""));
+      } else if (section === "strategy") {
+        const stepM = line.match(/^(Step\s+\d+)\s*:\s*(.*)$/i);
+        if (stepM) {
+          cur.steps.push({ label: stepM[1], body: stepM[2] });
+        } else if (cur.steps.length > 0) {
+          cur.steps[cur.steps.length - 1].body += ` ${line}`;
+        }
+      }
+    }
+
+    const StageArrow = () => (
+      <div className="flex flex-col items-center py-2.5" aria-hidden>
+        <div className="h-5 w-2.5 bg-slate-300" />
+        <div className="h-0 w-0 border-l-[13px] border-l-transparent border-r-[13px] border-r-transparent border-t-[15px] border-t-slate-300" />
+      </div>
+    );
+
+    return (
+      <div className="my-6">
+        {titleLines.length > 0 && (
+          <div className="mb-4 text-center">
+            {titleLines.map((t, i) => (
+              <div
+                key={i}
+                className={
+                  i === 0
+                    ? "text-lg font-bold text-slate-900"
+                    : "text-base font-semibold text-slate-800"
+                }
+              >
+                {t}
+              </div>
+            ))}
+          </div>
+        )}
+        {stages.map((stage, si) => (
+          <React.Fragment key={si}>
+            <div className="mb-2 text-base font-bold text-slate-900">
+              {stage.heading}
+            </div>
+            <div className="border-2 border-slate-300 bg-white px-4 py-4 shadow-sm sm:px-6">
+              <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
+                {stage.features.length > 0 && (
+                  <div>
+                    <div className="mb-2 font-bold text-slate-900">Features:</div>
+                    <ul className="space-y-2">
+                      {stage.features.map((f, fi) => (
+                        <li
+                          key={fi}
+                          className="flex gap-2 text-sm leading-[1.9] text-slate-800"
+                        >
+                          <span className="shrink-0 select-none" aria-hidden>
+                            –
+                          </span>
+                          <span className="inline-flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1">
+                            {renderBlanks(f)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {stage.steps.length > 0 && (
+                  <div>
+                    <div className="mb-2 font-bold text-slate-900">
+                      Marketing Strategy:
+                    </div>
+                    <div className="space-y-3">
+                      {stage.steps.map((step, sti) => (
+                        <div key={sti}>
+                          <div className="font-semibold text-slate-900 underline underline-offset-2">
+                            {step.label}
+                          </div>
+                          <div className="inline-flex flex-wrap items-baseline gap-x-1 text-sm leading-[1.9] text-slate-800">
+                            {renderBlanks(step.body)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+            {si < stages.length - 1 && (
+              <div className="flex justify-center">
+                <StageArrow />
+              </div>
+            )}
+          </React.Fragment>
+        ))}
+      </div>
+    );
+  }
+
   // Check if context contains multi-branch column pipes "|"
   const isMultiBranch = group.context.includes("|");
 
