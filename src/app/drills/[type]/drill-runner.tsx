@@ -51,6 +51,35 @@ function isLabelAnswer(term: string): boolean {
   return false;
 }
 
+/**
+ * Strip inline markup (`**bold**`, `_italic_`) from passage text → display
+ * string plus styled ranges in display coordinates. Mirrors the exam passage
+ * renderer so reading drills show emphasis consistently; rendering off the
+ * display string keeps highlight text-matching working (no markers in the DOM).
+ */
+function stripMarkers(raw: string): {
+  display: string;
+  bold: Array<[number, number]>;
+  italic: Array<[number, number]>;
+} {
+  const bold: Array<[number, number]> = [];
+  const italic: Array<[number, number]> = [];
+  let display = "";
+  let last = 0;
+  const re = /\*\*([\s\S]+?)\*\*|_([\s\S]+?)_/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(raw)) !== null) {
+    display += raw.slice(last, m.index);
+    const start = display.length;
+    const content = m[1] !== undefined ? m[1] : (m[2] as string);
+    display += content;
+    (m[1] !== undefined ? bold : italic).push([start, display.length]);
+    last = re.lastIndex;
+  }
+  display += raw.slice(last);
+  return { display, bold, italic };
+}
+
 interface Highlight {
   id: string;
   text: string;
@@ -244,16 +273,41 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   };
 
   const renderTextWithHighlights = (text: string, paragraphId: string) => {
+    const { display, bold, italic } = stripMarkers(text);
+    const inRange = (ranges: Array<[number, number]>, i: number) =>
+      ranges.some(([s, e]) => i >= s && i < e);
+    const renderSlice = (from: number, to: number): React.ReactNode => {
+      if (to <= from) return null;
+      const pts = new Set<number>([from, to]);
+      for (const [s, e] of [...bold, ...italic]) {
+        if (s > from && s < to) pts.add(s);
+        if (e > from && e < to) pts.add(e);
+      }
+      const bounds = [...pts].sort((a, b) => a - b);
+      const parts: React.ReactNode[] = [];
+      for (let i = 0; i < bounds.length - 1; i++) {
+        const a = bounds[i];
+        const b = bounds[i + 1];
+        let node: React.ReactNode = display.slice(a, b);
+        if (inRange(italic, a)) node = <em>{node}</em>;
+        if (inRange(bold, a)) {
+          node = <strong className="font-bold text-foreground">{node}</strong>;
+        }
+        parts.push(<React.Fragment key={`slice-${a}`}>{node}</React.Fragment>);
+      }
+      return parts;
+    };
+
     const pHighlights = highlights.filter((h) => h.paragraphId === paragraphId);
-    if (pHighlights.length === 0) return <>{text}</>;
+    if (pHighlights.length === 0) return <>{renderSlice(0, display.length)}</>;
 
     interface Segment { start: number; end: number; highlight: Highlight }
     const segments: Segment[] = [];
     pHighlights.forEach((hl) => {
-      let index = text.indexOf(hl.text);
+      let index = display.indexOf(hl.text);
       while (index !== -1) {
         segments.push({ start: index, end: index + hl.text.length, highlight: hl });
-        index = text.indexOf(hl.text, index + 1);
+        index = display.indexOf(hl.text, index + 1);
       }
     });
     segments.sort((a, b) => a.start - b.start);
@@ -273,7 +327,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
       nodes.push(<React.Fragment key={`hl-frag-${pushed++}`}>{node}</React.Fragment>);
     };
     nonOverlapping.forEach((seg, idx) => {
-      if (seg.start > cursor) push(text.slice(cursor, seg.start));
+      if (seg.start > cursor) push(renderSlice(cursor, seg.start));
       let cls = "bg-amber-100 border-b-2 border-amber-400 cursor-pointer";
       if (seg.highlight.color === "crimson") cls = "bg-rose-100 border-b-2 border-rose-400 cursor-pointer";
       else if (seg.highlight.color === "teal") cls = "bg-emerald-100 border-b-2 border-emerald-400 cursor-pointer";
@@ -296,7 +350,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
             }
           }}
         >
-          {text.slice(seg.start, seg.end)}
+          {renderSlice(seg.start, seg.end)}
           {seg.highlight.note && (
             <span className="ml-0.5 inline-flex items-center">
               <StickyNote className="w-3 h-3 text-slate-600" />
@@ -306,7 +360,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
       );
       cursor = seg.end;
     });
-    if (cursor < text.length) push(text.slice(cursor));
+    if (cursor < display.length) push(renderSlice(cursor, display.length));
     return <>{nodes}</>;
   };
 
@@ -809,6 +863,9 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
               <div className="space-y-4">
                 {current.passage.paragraphs.map((para, idx) => {
                   const paraId = `drill-${currentIndex}-p-${idx}`;
+                  if (para.spacer) {
+                    return <div key={paraId} className="h-5" aria-hidden />;
+                  }
                   const labelHeading =
                     para.label && para.label.length > 2 ? para.label : null;
                   const letterLabel =
