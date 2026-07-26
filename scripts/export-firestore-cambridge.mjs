@@ -1,6 +1,17 @@
 /**
- * Export cambridge books from Firestore → local JSON files
- * Only writes books/tests that don't already have local JSON files.
+ * Pull cambridge content from Firestore → local JSON files.
+ *
+ * Firestore is the source of truth (edited via get9admin). This exports the
+ * live docs back into git-tracked JSON so you have version history + diffs.
+ *
+ * Usage:
+ *   node scripts/export-firestore-cambridge.mjs                 # pull ALL books (overwrite)
+ *   node scripts/export-firestore-cambridge.mjs --dry           # preview, write nothing
+ *   node scripts/export-firestore-cambridge.mjs --book=succeed-ielts-9
+ *   node scripts/export-firestore-cambridge.mjs --books=zim-1,gold-1
+ *   node scripts/export-firestore-cambridge.mjs --no-overwrite  # only write files that don't exist (bootstrap)
+ *
+ * Review the git diff before committing.
  */
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
@@ -24,6 +35,13 @@ function loadEnv(file) {
 loadEnv(".env");
 loadEnv(".env.local");
 
+const dry = process.argv.includes("--dry") || process.argv.includes("--dry-run");
+const overwrite = !process.argv.includes("--no-overwrite");
+const booksArg = process.argv.find((a) => a.startsWith("--book=") || a.startsWith("--books="));
+const bookFilter = booksArg
+  ? new Set(booksArg.slice(booksArg.indexOf("=") + 1).split(",").map((s) => s.trim()).filter(Boolean))
+  : null;
+
 if (!admin.apps.length) {
   admin.initializeApp({
     credential: admin.credential.cert({
@@ -37,33 +55,59 @@ if (!admin.apps.length) {
 const db = admin.firestore();
 const BOOKS_DIR = resolve(process.cwd(), "src/data/cambridge/books");
 
-// Get all cambridge books from Firestore
+console.log(
+  `Pull Firestore → JSON` +
+    (dry ? "  (dry-run)" : "") +
+    (overwrite ? "  (overwrite)" : "  (no-overwrite: only missing files)") +
+    (bookFilter ? `  [books: ${[...bookFilter].join(", ")}]` : "") +
+    "\n",
+);
+
+// Get all books from Firestore (every catalog, not just cambridge-*).
 const booksSnap = await db.collection("cambridge_books").get();
-const books = booksSnap.docs.map(d => d.data()).filter(b => b.id?.startsWith("cambridge-"));
+let books = booksSnap.docs.map((d) => ({ ...d.data(), id: d.data().id ?? d.id }));
+if (bookFilter) books = books.filter((b) => bookFilter.has(b.id));
 books.sort((a, b) => {
-  const na = parseInt(a.id.replace(/\D+/g, ""));
-  const nb = parseInt(b.id.replace(/\D+/g, ""));
-  return na - nb;
+  // Numeric-suffix aware sort so cambridge-2 precedes cambridge-10, but any id works.
+  const na = parseInt(String(a.id).replace(/\D+/g, ""), 10);
+  const nb = parseInt(String(b.id).replace(/\D+/g, ""), 10);
+  if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
+  return String(a.id).localeCompare(String(b.id));
 });
+
+let wrote = 0;
+let skipped = 0;
+let missing = 0;
+
+const writeJson = (path, obj, label) => {
+  if (existsSync(path) && !overwrite) {
+    console.log(`  skip  ${label} (exists, --no-overwrite)`);
+    skipped++;
+    return;
+  }
+  if (dry) {
+    console.log(`  would write ${label}`);
+    wrote++;
+    return;
+  }
+  writeFileSync(path, JSON.stringify(obj, null, 2) + "\n");
+  console.log(`  wrote ${label}`);
+  wrote++;
+};
 
 for (const book of books) {
   const bookDir = join(BOOKS_DIR, book.id);
   const bookJsonPath = join(bookDir, "book.json");
+  if (!existsSync(bookDir) && !dry) mkdirSync(bookDir, { recursive: true });
 
-  if (!existsSync(bookDir)) mkdirSync(bookDir, { recursive: true });
+  writeJson(bookJsonPath, book, `${book.id}/book.json`);
 
-  if (!existsSync(bookJsonPath)) {
-    writeFileSync(bookJsonPath, JSON.stringify(book, null, 2) + "\n");
-    console.log(`  wrote ${book.id}/book.json`);
-  } else {
-    console.log(`  skip  ${book.id}/book.json (exists)`);
-  }
-
-  // Export each test
   for (const testNum of book.testNumbers ?? []) {
     const testPath = join(bookDir, `test-${testNum}.json`);
-    if (existsSync(testPath)) {
-      console.log(`  skip  ${book.id}/test-${testNum}.json (exists)`);
+    const label = `${book.id}/test-${testNum}.json`;
+    if (existsSync(testPath) && !overwrite) {
+      console.log(`  skip  ${label} (exists, --no-overwrite)`);
+      skipped++;
       continue;
     }
 
@@ -71,15 +115,19 @@ for (const book of books) {
     const testDoc = await db.collection("cambridge_tests").doc(docId).get();
     if (!testDoc.exists) {
       console.log(`  MISSING IN FIRESTORE: ${docId}`);
+      missing++;
       continue;
     }
     const data = testDoc.data();
-    // cambridge_tests stores { book_id, test_number, data } — unwrap if needed
+    // cambridge_tests stores { book_id, test_number, data } — unwrap the payload.
     const testData = data.data ?? data;
-    writeFileSync(testPath, JSON.stringify(testData, null, 2) + "\n");
-    console.log(`  wrote ${book.id}/test-${testNum}.json`);
+    writeJson(testPath, testData, label);
   }
 }
 
-console.log("\nDone.");
+console.log(
+  `\nDone.  ${dry ? "would write" : "wrote"}: ${wrote}` +
+    (skipped ? `  ·  skipped: ${skipped}` : "") +
+    (missing ? `  ·  missing in Firestore: ${missing}` : ""),
+);
 process.exit(0);

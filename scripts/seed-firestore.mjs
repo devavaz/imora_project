@@ -282,17 +282,17 @@ async function seedCambridge() {
     ? new Set(booksArg.slice("--books=".length).split(",").map((s) => s.trim()))
     : null;
 
-  // Fetch all test doc IDs that have been edited via admin (they carry updated_at).
-  // We skip those during seed so admin fixes are never overwritten.
-  // Pass --force to override this protection and reseed everything from JSON.
-  let adminEdited = new Set();
+  // Firestore is the source of truth for Cambridge content (edited via get9admin).
+  // Seed is therefore BOOTSTRAP-ONLY: it creates tests that don't exist yet and
+  // never overwrites a live doc. To pull live edits back into JSON use
+  //   node scripts/export-firestore-cambridge.mjs
+  // Pass --force to deliberately push local JSON over Firestore (escape hatch).
+  let existing = new Set();
   if (!force && !dryRun) {
-    const editedSnap = await db.collection("cambridge_tests").select("updated_at").get();
-    adminEdited = new Set(
-      editedSnap.docs.filter((d) => d.data().updated_at != null).map((d) => d.id),
-    );
-    if (adminEdited.size > 0) {
-      console.log(`  ℹ  ${adminEdited.size} admin-edited test(s) will be skipped (use --force to override)\n`);
+    const existingSnap = await db.collection("cambridge_tests").select().get();
+    existing = new Set(existingSnap.docs.map((d) => d.id));
+    if (existing.size > 0) {
+      console.log(`  ℹ  bootstrap-only: ${existing.size} existing test(s) will be skipped (use --force to overwrite from JSON)\n`);
     }
   }
 
@@ -307,12 +307,12 @@ async function seedCambridge() {
       const docId = `${bookId}__test-${n}`;
       let data;
       try { data = JSON.parse(readFileSync(join(BOOKS_DIR, bookId, `test-${n}.json`), "utf8")); } catch { continue; }
-      if (adminEdited.has(docId)) {
-        // Preserve admin edits — still include this test in testSummaries so the
-        // hub stays accurate, but read the summary from existing Firestore data.
-        const existing = await db.collection("cambridge_tests").doc(docId).get();
-        if (existing.exists) {
-          testSummaries[String(n)] = summariseTest(existing.data().data ?? data);
+      if (existing.has(docId)) {
+        // Firestore is authoritative — never overwrite a live doc. Still include
+        // this test in testSummaries (read from Firestore) so the hub stays accurate.
+        const live = await db.collection("cambridge_tests").doc(docId).get();
+        if (live.exists) {
+          testSummaries[String(n)] = summariseTest(live.data().data ?? data);
         }
         skipped++;
         continue;
@@ -337,7 +337,7 @@ async function seedCambridge() {
   if (books >= 5) process.stdout.write("\n");
   console.log(
     `  cambridge_books: ${books}  ·  cambridge_tests: ${tests}` +
-      (skipped ? `  ·  admin-protected (skipped): ${skipped}` : "") +
+      (skipped ? `  ·  existing (skipped, bootstrap-only): ${skipped}` : "") +
       `  ·  batches: ${batches ?? 0}` +
       (typeFixes ? `  ·  type aliases fixed: ${typeFixes}` : ""),
   );
