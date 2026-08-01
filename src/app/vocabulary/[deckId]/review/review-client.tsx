@@ -298,7 +298,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
           </p>
           <Link
             href="/vocabulary"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white hover:bg-primary-hover"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white hover:bg-primary-hover"
           >
             Browse decks
             <ArrowRight className="h-4 w-4" />
@@ -321,7 +321,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
           </p>
           <Link
             href="/vocabulary"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white hover:bg-primary-hover"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white hover:bg-primary-hover"
           >
             Browse decks
             <ArrowRight className="h-4 w-4" />
@@ -438,10 +438,10 @@ export function ReviewClient({ deckId }: { deckId: string }) {
                 className="relative w-full min-h-[340px] transition-transform duration-500 ease-out [transform-style:preserve-3d]"
                 style={{ transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)" }}
               >
-                <div className="absolute inset-0 rounded-2xl bg-white ring-1 ring-border shadow-sm p-6 sm:p-8 flex flex-col [backface-visibility:hidden] [-webkit-backface-visibility:hidden] transition-shadow group-hover/card:shadow-md">
+                <div className="absolute inset-0 rounded-2xl bg-white ring-1 ring-border p-6 sm:p-8 flex flex-col [backface-visibility:hidden] [-webkit-backface-visibility:hidden] transition-shadow group-hover/card:shadow-md">
                   <FrontFace word={current.w} />
                 </div>
-                <div className="absolute inset-0 rounded-2xl bg-white ring-1 ring-border shadow-sm p-6 sm:p-8 flex flex-col overflow-y-auto [backface-visibility:hidden] [-webkit-backface-visibility:hidden] [transform:rotateY(180deg)]">
+                <div className="absolute inset-0 rounded-2xl bg-white ring-1 ring-border p-6 sm:p-8 flex flex-col overflow-y-auto [backface-visibility:hidden] [-webkit-backface-visibility:hidden] [transform:rotateY(180deg)]">
                   <BackFace word={current.w} accent={currentDeck.tint.accent} />
                 </div>
               </div>
@@ -452,7 +452,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
                 <button
                   type="button"
                   onClick={flip}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-primary-hover active:scale-[0.99] cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3.5 text-sm font-semibold text-white transition-all hover:bg-primary-hover active:scale-[0.99] cursor-pointer"
                 >
                   Show answer
                   <span className="text-[11px] font-normal text-white/60">Space</span>
@@ -465,7 +465,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
                       type="button"
                       onClick={() => rate(r.id)}
                       className={cn(
-                        "flex flex-col items-center justify-center gap-0.5 rounded-xl border bg-white py-2.5 transition-all active:scale-[0.97] cursor-pointer",
+                        "flex flex-col items-center justify-center gap-0.5 rounded-lg border bg-white py-2.5 transition-all active:scale-[0.97] cursor-pointer",
                         r.cls,
                       )}
                     >
@@ -618,7 +618,7 @@ function CompletionModal({
         <div className="flex flex-col gap-2.5 mt-7">
           <Link
             href="/vocabulary"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:bg-primary-hover cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-white transition-all hover:bg-primary-hover cursor-pointer"
           >
             Back to vocabulary
             <ArrowRight className="h-4 w-4" />
@@ -626,7 +626,7 @@ function CompletionModal({
           <button
             type="button"
             onClick={onRestart}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-white px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:border-primary/30 hover:text-primary cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-white px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:border-primary/30 hover:text-primary cursor-pointer"
           >
             <RotateCcw className="h-4 w-4" />
             Review again
@@ -639,7 +639,7 @@ function CompletionModal({
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
-    <div className="rounded-xl bg-white ring-1 ring-border shadow-sm py-3">
+    <div className="rounded-lg bg-white ring-1 ring-border py-3">
       <div className="text-lg font-bold font-mono text-foreground leading-none">{value}</div>
       <div className="text-[11px] text-muted-foreground/70 mt-1">{label}</div>
     </div>

@@ -168,7 +168,7 @@ export default function OnboardingModal({
                     <button
                       key={b}
                       onClick={() => setBand(b)}
-                      className={`min-w-[3.4rem] rounded-xl border-[1.5px] px-3 py-2.5 text-sm font-black tabular-nums transition-all ${
+                      className={`min-w-[3.4rem] rounded-lg border-[1.5px] px-3 py-2.5 text-sm font-black tabular-nums transition-all ${
                         band === b
                           ? "border-primary bg-primary/10 text-primary shadow-[0_0_0_3px_rgba(46,204,113,0.10)]"
                           : "border-border bg-white text-foreground hover:border-primary/40"
@@ -194,7 +194,7 @@ export default function OnboardingModal({
                     <button
                       key={opt.label}
                       onClick={() => setLevel(opt.value)}
-                      className={`min-w-[4rem] rounded-xl border-[1.5px] px-3 py-2.5 text-sm font-black tabular-nums transition-all ${
+                      className={`min-w-[4rem] rounded-lg border-[1.5px] px-3 py-2.5 text-sm font-black tabular-nums transition-all ${
                         level === opt.value
                           ? "border-primary bg-primary/10 text-primary shadow-[0_0_0_3px_rgba(46,204,113,0.10)]"
                           : "border-border bg-white text-foreground hover:border-primary/40"
@@ -225,7 +225,7 @@ export default function OnboardingModal({
                     <button
                       key={opt.label}
                       onClick={() => setDate(opt.v)}
-                      className={`rounded-xl border-[1.5px] px-3.5 py-2 text-[13px] font-bold transition-all ${
+                      className={`rounded-lg border-[1.5px] px-3.5 py-2 text-[13px] font-bold transition-all ${
                         date === opt.v
                           ? "border-primary bg-primary/10 text-primary"
                           : "border-border bg-white text-foreground hover:border-primary/40"
@@ -244,7 +244,7 @@ export default function OnboardingModal({
                     value={date}
                     min={new Date().toISOString().slice(0, 10)}
                     onChange={(e) => setDate(e.target.value)}
-                    className="w-full rounded-xl border-[1.5px] border-border bg-white px-3.5 py-2.5 text-sm font-semibold text-foreground transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
+                    className="w-full rounded-lg border-[1.5px] border-border bg-white px-3.5 py-2.5 text-sm font-semibold text-foreground transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
                   />
                 </div>
               </Step>
@@ -266,7 +266,7 @@ export default function OnboardingModal({
                       <button
                         key={opt.value}
                         onClick={() => toggleSkill(opt.value)}
-                        className={`flex items-center gap-2.5 rounded-xl border-[1.5px] px-3.5 py-3 text-left transition-all ${
+                        className={`flex items-center gap-2.5 rounded-lg border-[1.5px] px-3.5 py-3 text-left transition-all ${
                           active
                             ? "border-primary bg-primary/10 shadow-[0_0_0_3px_rgba(46,204,113,0.10)]"
                             : "border-border bg-white hover:border-primary/40"
@@ -298,7 +298,7 @@ export default function OnboardingModal({
                     <button
                       key={m}
                       onClick={() => setMins(m)}
-                      className={`rounded-xl border-[1.5px] px-2 py-3 text-center transition-all ${
+                      className={`rounded-lg border-[1.5px] px-2 py-3 text-center transition-all ${
                         mins === m
                           ? "border-primary bg-primary/10 text-primary shadow-[0_0_0_3px_rgba(46,204,113,0.10)]"
                           : "border-border bg-white text-foreground hover:border-primary/40"
@@ -315,7 +315,7 @@ export default function OnboardingModal({
                     <button
                       key={opt.value}
                       onClick={() => setXp(opt.value)}
-                      className={`rounded-xl border-[1.5px] px-2 py-3 text-center transition-all ${
+                      className={`rounded-lg border-[1.5px] px-2 py-3 text-center transition-all ${
                         xp === opt.value
                           ? "border-primary bg-primary/10 shadow-[0_0_0_3px_rgba(46,204,113,0.10)]"
                           : "border-border bg-white hover:border-primary/40"
@@ -340,7 +340,7 @@ export default function OnboardingModal({
                 title="Your plan, locked in"
                 subtitle="We've tuned your dashboard and practice around these. Tweak them anytime in your profile."
               >
-                <div className="divide-y divide-border/60 rounded-xl border border-border bg-surface/40">
+                <div className="divide-y divide-border/60 rounded-lg border border-border bg-surface/40">
                   <SummaryRow icon={<Target size={16} weight="duotone" className="text-primary" />} label="Target band" value={`Band ${band.toFixed(1)}`} />
                   <SummaryRow icon={<Gauge size={16} weight="duotone" className="text-primary" />} label="Current level" value={levelLabel(level)} />
                   <SummaryRow icon={<CalendarBlank size={16} weight="duotone" className="text-primary" />} label="Exam date" value={prettyDate(date)} />
@@ -360,7 +360,7 @@ export default function OnboardingModal({
                 <button
                   onClick={back}
                   disabled={saving}
-                  className="flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-sm font-bold text-muted transition-colors hover:text-foreground disabled:opacity-50"
+                  className="flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-sm font-bold text-muted transition-colors hover:text-foreground disabled:opacity-50"
                 >
                   <ArrowLeft size={15} weight="bold" />
                   Back
@@ -369,7 +369,7 @@ export default function OnboardingModal({
                 <button
                   onClick={() => void onSkip()}
                   disabled={saving}
-                  className="rounded-xl px-3 py-2.5 text-sm font-semibold text-muted transition-colors hover:text-foreground disabled:opacity-50"
+                  className="rounded-lg px-3 py-2.5 text-sm font-semibold text-muted transition-colors hover:text-foreground disabled:opacity-50"
                 >
                   Skip for now
                 </button>
@@ -379,7 +379,7 @@ export default function OnboardingModal({
                 <button
                   onClick={() => void finish()}
                   disabled={saving}
-                  className="flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98] disabled:opacity-60"
+                  className="flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98] disabled:opacity-60"
                 >
                   {saving ? "Saving…" : "Start learning"}
                   {!saving && <Check size={16} weight="bold" />}
@@ -387,7 +387,7 @@ export default function OnboardingModal({
               ) : (
                 <button
                   onClick={next}
-                  className="flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98]"
+                  className="flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98]"
                 >
                   Continue
                   <ArrowRight size={16} weight="bold" />
@@ -416,7 +416,7 @@ function Step({
 }) {
   return (
     <div key={title} className="animate-[onb-step-in_0.28s_ease-out]">
-      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10">{icon}</div>
+      <div className="flex h-11 w-11 items-center justify-center text-primary">{icon}</div>
       <p className="mt-3.5 text-[11px] font-black uppercase tracking-[0.16em] text-primary">{eyebrow}</p>
       <h2 className="mt-1 text-xl font-black tracking-tight text-foreground">{title}</h2>
       <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{subtitle}</p>

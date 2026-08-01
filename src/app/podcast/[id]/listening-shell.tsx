@@ -48,7 +48,7 @@ export function ListeningShell({
   return (
     <div className="space-y-5">
       {/* Sticky player */}
-      <div className="sticky top-0 z-10 -mx-1 rounded-xl border border-border bg-card/95 backdrop-blur p-4 space-y-2 shadow-sm">
+      <div className="sticky top-0 z-10 -mx-1 rounded-lg border border-border bg-card/95 backdrop-blur p-4 space-y-2">
         <p className="text-xs text-muted-foreground">{episode.hook}</p>
         <audio
           ref={audioRef}
@@ -99,7 +99,7 @@ export function ListeningShell({
               </button>
             </div>
             {showTranscript && (
-              <div className="rounded-xl border border-border bg-card p-4">
+              <div className="rounded-lg border border-border bg-card p-4">
                 <TranscriptView transcript={episode.transcript} vocab={episode.vocab} />
               </div>
             )}
@@ -120,7 +120,7 @@ export function ListeningShell({
         <div className="space-y-6">
           <section className="space-y-2">
             <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Vocabulary</h2>
-            <dl className="rounded-xl border border-border bg-card divide-y divide-border">
+            <dl className="rounded-lg border border-border bg-card divide-y divide-border">
               {episode.vocab.map((v) => (
                 <div key={v.word} className="px-4 py-2.5">
                   <dt className="text-sm font-semibold text-foreground">{v.word}</dt>
@@ -143,7 +143,7 @@ export function ListeningShell({
                 </span>
               )}
             </div>
-            <div className="rounded-xl border border-border bg-card p-4">
+            <div className="rounded-lg border border-border bg-card p-4">
               {hasTimings && timings ? (
                 <SyncedTranscript
                   timings={timings}
@@ -171,9 +171,9 @@ function TabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
         active
-          ? "bg-card text-foreground shadow-sm"
+          ? "bg-card text-foreground"
           : "text-muted-foreground hover:text-foreground"
       }`}
     >

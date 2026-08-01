@@ -187,6 +187,32 @@ function scheduleTap(ac: AudioContext, t: Tap, start: number): void {
   }
 }
 
+// Pitched bell — a triangle fundamental plus a quiet octave partial for shine.
+// Used for celebratory cues where a dry tap alone reads as "click", not "reward".
+function scheduleBell(ac: AudioContext, freq: number, start: number, decay: number, gain = 0.11): void {
+  const o = ac.createOscillator();
+  o.type = "triangle";
+  o.frequency.setValueAtTime(freq, start);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, start);
+  g.gain.exponentialRampToValueAtTime(gain, start + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, start + decay);
+  o.connect(g).connect(ac.destination);
+  o.start(start);
+  o.stop(start + decay + 0.02);
+
+  const p = ac.createOscillator();
+  p.type = "sine";
+  p.frequency.setValueAtTime(freq * 2, start);
+  const pg = ac.createGain();
+  pg.gain.setValueAtTime(0.0001, start);
+  pg.gain.exponentialRampToValueAtTime(gain * 0.3, start + 0.006);
+  pg.gain.exponentialRampToValueAtTime(0.0001, start + decay * 0.7);
+  p.connect(pg).connect(ac.destination);
+  p.start(start);
+  p.stop(start + decay + 0.02);
+}
+
 function currentTap(): Tap {
   return TAPS.find((t) => t.id === toneId) ?? TAPS[0];
 }
@@ -253,4 +279,22 @@ export function playReward(): void {
   load();
   if (!enabled) return;
   taps([0, 0.07]);
+}
+
+/**
+ * Rising major arpeggio landing an octave up — daily reward claimed / streak
+ * advanced. The tap gives the attack, the bells give the "you earned this".
+ */
+export function playStreakUp(): void {
+  load();
+  if (!enabled) return;
+  const ac = getCtx();
+  if (!ac) return;
+  const now = ac.currentTime;
+  scheduleTap(ac, currentTap(), now);
+  const notes = [659.25, 830.61, 987.77, 1318.51]; // E5 · G#5 · B5 · E6
+  notes.forEach((f, i) => {
+    const last = i === notes.length - 1;
+    scheduleBell(ac, f, now + 0.02 + i * 0.072, last ? 0.55 : 0.24, last ? 0.13 : 0.1);
+  });
 }

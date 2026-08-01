@@ -39,7 +39,7 @@ export default function CourseLessonsPage() {
         <PageShell as="main">
           <div className="h-6 w-40 rounded skeleton" />
           <div className="h-16 w-full rounded skeleton" />
-          <div className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border/50">
+          <div className="overflow-hidden rounded-lg border border-border bg-card divide-y divide-border/50">
             {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-16 rounded skeleton" />)}
           </div>
         </PageShell>
@@ -123,7 +123,7 @@ export default function CourseLessonsPage() {
         </div>
 
         {/* Lessons list */}
-        <div className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border/50">
+        <div className="overflow-hidden rounded-lg border border-border bg-card divide-y divide-border/50">
           {course.lessons.map((lesson, i) => {
             const done = progress[lessonKey(skillKey, courseId, lesson.slug)] === true;
             const isCurrent = i === currentIndex;

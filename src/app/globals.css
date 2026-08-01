@@ -161,6 +161,72 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* ══ App surfaces & elevation ══════════════════════════════════════════
+ * The signed-in app shell (dashboard, drills, tests). Distinct from the
+ * marketing landing further down this file, which owns `.surface`,
+ * `.surface-glass` and `.chip` — those are a different visual system and
+ * must not be reused here. App classes are `.pane` and `.tag`.
+ *
+ * Four elevation levels, and nothing outside them. Cards are flat: depth
+ * comes from a hairline ring, never a shadow. Only true overlays cast.
+ * Hover darkens the ring rather than lifting the card — lift is reserved
+ * for press, so the page stays still while the cursor moves across it.
+ *
+ *   L0 canvas         bg-background
+ *   L1 .pane          white + 1px ring   ← every card, panel, tile
+ *   L2 .pane-raised   sticky bars overlapping scrolled content
+ *   L3 .pane-overlay  modals, popovers, toasts
+ * ─────────────────────────────────────────────────────────────────── */
+@layer components {
+  .pane {
+    --pane-ring: rgb(0 0 0 / 0.06);
+    --pane-elev: 0 0 #0000;
+    background: #fff;
+    border-radius: var(--radius-2xl);
+    box-shadow: 0 0 0 1px var(--pane-ring), var(--pane-elev);
+    transition:
+      box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Opt-in for panes that are themselves a link or button. */
+  .pane-interactive:hover {
+    --pane-ring: rgb(0 0 0 / 0.13);
+  }
+  .pane-interactive:active {
+    transform: scale(0.995);
+  }
+
+  .pane-raised {
+    --pane-elev: 0 1px 2px rgb(0 0 0 / 0.04);
+  }
+  .pane-overlay {
+    --pane-elev: 0 16px 48px -12px rgb(0 0 0 / 0.18);
+  }
+
+  /* ── Tag ──
+   * The single metadata token for the app. No fill, no border — weight and
+   * colour carry it. An optional dot carries the skill hue, the only place
+   * a skill colour may appear as a filled shape. */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    white-space: nowrap;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--theme-muted);
+  }
+  .tag-dot {
+    flex: none;
+    width: 5px;
+    height: 5px;
+    border-radius: 9999px;
+    background: currentColor;
+  }
+}
+
 /* Italic display serif used by the ported speaking shell. */
 .font-serif-display {
   font-family: var(--font-display), Georgia, serif;
@@ -890,7 +956,7 @@ body {
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
 }
-.marquee-strip { display: flex; width: max-content; animation: marqueeSlide 36s linear infinite; }
+.marquee-strip { display: flex; width: max-content; animation: marqueeSlide 65s linear infinite; }
 .marquee-strip:hover { animation-play-state: paused; }
 @keyframes marqueeSlide { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
@@ -937,10 +1003,25 @@ body {
 .draw-circle {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: drawCircle 0.9s cubic-bezier(0.65, 0, 0.35, 1) 1.05s forwards;
+  animation: drawCircle 1.4s cubic-bezier(0.65, 0, 0.35, 1) 1.05s forwards, circleGlow 3s ease-in-out 2.5s infinite alternate;
+  filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.5));
+  transition: filter 0.3s ease;
+}
+.accent-serif:hover .draw-circle {
+  animation: redrawCircle 1.3s cubic-bezier(0.65, 0, 0.35, 1) forwards, circleGlow 3s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 12px rgba(16, 185, 129, 0.85));
 }
 @keyframes drawCircle {
+  from { stroke-dashoffset: 1; }
   to { stroke-dashoffset: 0; }
+}
+@keyframes redrawCircle {
+  0% { stroke-dashoffset: 1; }
+  100% { stroke-dashoffset: 0; }
+}
+@keyframes circleGlow {
+  0% { filter: drop-shadow(0 0 4px rgba(16, 185, 129, 0.3)); }
+  100% { filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.75)); }
 }
 
 /* ── Reading serif — essay/quote passages set like exam paper ── */
@@ -1114,4 +1195,51 @@ body {
   .chat-input-area {
     padding-bottom: calc(env(safe-area-inset-bottom) + 76px) !important;
   }
+}
+
+/* ════════════════════ XP fly-in ════════════════════ */
+/* Badge flies from source to the XP pill in the header using custom-properties
+   set inline. The arc comes from the vertical ease + lateral timing split. */
+@keyframes xp-fly {
+  0% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  25% {
+    transform: translate(
+      calc(-50% + var(--fly-dx) * 0.15),
+      calc(-50% + var(--fly-dy) * 0.05 - 18px)
+    ) scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(
+      calc(-50% + var(--fly-dx)),
+      calc(-50% + var(--fly-dy))
+    ) scale(0.55);
+    opacity: 0.7;
+  }
+}
+/* Pulse on the target pill when the XP badge arrives. */
+@keyframes xp-pill-pop {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.18); }
+  70%  { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xp-fly, .xp-pill-pop { animation: none !important; }
+}
+
+/* ════════════════════ Streak claim celebration ════════════════════ */
+/* Reward-track cell / stat pill stamping in once claimed. The streak number
+   and flame animate imperatively — see components/StreakCounter.tsx. */
+@keyframes reward-stamp {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(1.38); }
+  60%  { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reward-stamp { animation: none !important; }
 }

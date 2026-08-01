@@ -104,7 +104,7 @@ export default function SkillCoursesPage() {
           </div>
         ) : isLoading ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-44 rounded-xl skeleton" />)}
+            {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-44 rounded-lg skeleton" />)}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -128,7 +128,7 @@ export default function SkillCoursesPage() {
                   key={`${sKey}/${course.slug}`}
                   href={href}
                   className={cn(
-                    "group relative flex flex-col justify-between overflow-hidden rounded-xl border border-border bg-card transition-all duration-200 hover:border-brand-primary/15 hover:shadow-md hover:ring-1 hover:ring-brand-primary/25",
+                    "group relative flex flex-col justify-between overflow-hidden rounded-lg border border-border bg-card transition-all duration-200 hover:border-brand-primary/15 hover:ring-1 hover:ring-brand-primary/25",
                     locked && "opacity-90",
                   )}
                 >

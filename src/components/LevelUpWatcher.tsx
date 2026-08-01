@@ -89,7 +89,7 @@ export default function LevelUpWatcher({ xp, uid }: { xp?: number; uid?: string 
         </p>
         <button
           onClick={() => setCelebration(null)}
-          className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.98]"
+          className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.98]"
         >
           Keep going
           <ArrowRight size={15} weight="bold" />

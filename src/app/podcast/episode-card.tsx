@@ -10,12 +10,15 @@ import { CARD_CHIP } from "@/components/ProPaywall";
 import { Pagination } from "@/components/ui/pagination";
 import { buildPodcastListPath, withListReturn } from "@/lib/list-return";
 
-/** Per-show badge tint — mirrors the tests-card category chips. */
+/**
+ * Per-show identity. The hue rides on the text and a leading dot only — the
+ * filled+bordered chips this replaced put four saturated blocks in a grid.
+ */
 const SHOW_BADGE: Record<ShowKey, string> = {
-  "6min": "border-sky-500/30 bg-sky-500/10 text-sky-700",
-  news: "border-rose-500/30 bg-rose-500/10 text-rose-700",
-  work: "border-violet-500/30 bg-violet-500/10 text-violet-700",
-  conversations: "border-amber-500/30 bg-amber-500/10 text-amber-700",
+  "6min": "text-sky-600",
+  news: "text-rose-600",
+  work: "text-violet-600",
+  conversations: "text-amber-600",
 };
 
 export function PodcastPagination({
@@ -56,8 +59,8 @@ export function EpisodeCard({
   return (
     <Link
       href={withListReturn(`/podcast/${ep.id}`, listHref)}
-      className={`block rounded-xl border bg-card hover:border-brand-primary/40 hover:shadow-sm transition-all p-4 ${
-        isDone ? "border-emerald-300 bg-emerald-50/40" : "border-border"
+      className={`block rounded-lg border border-l-2 bg-card p-4 transition-colors hover:bg-surface/60 ${
+        isDone ? "border-black/[0.06] border-l-emerald-500/70" : "border-black/[0.06] border-l-transparent"
       }`}
     >
       <div className={`flex items-center gap-2 ${showBadge ? "justify-between" : "justify-end"}`}>

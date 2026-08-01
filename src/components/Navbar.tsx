@@ -16,6 +16,7 @@ import {
   ChatTeardropText,
   CalendarCheck,
   GraduationCap,
+  Buildings,
   Headphones,
   MicrophoneStage,
   ChartLineUp,
@@ -78,6 +79,12 @@ const navSections: NavSection[] = [
       { href: "/leaderboard", label: "Leaderboard", icon: Trophy, tint: "text-amber-500" },
     ],
   },
+  {
+    header: "Admission",
+    items: [
+      { href: "/admission", label: "Admission", icon: Buildings, tint: "text-rose-500", badge: "new", match: (p) => p.startsWith("/admission") },
+    ],
+  },
 ];
 
 function NavbarContent() {
@@ -126,6 +133,7 @@ function NavbarContent() {
       "/courses/all",
       "/planner",
       "/vocabulary",
+      "/admission",
     ];
     let cancelled = false;
     const run = () => {
@@ -222,12 +230,12 @@ function NavbarContent() {
                         <div className="flex flex-1 items-center gap-1.5 min-w-0">
                           <span className="truncate">{item.label}</span>
                           {item.badge === "new" && (
-                            <span className="shrink-0 rounded-full bg-blue/10 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-blue">
+                            <span className="tag shrink-0 uppercase tracking-wider text-blue">
                               New
                             </span>
                           )}
                           {item.badge === "soon" && (
-                            <span className="shrink-0 rounded-full bg-amber-100/60 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-amber-700">
+                            <span className="tag shrink-0 uppercase tracking-wider text-amber-600">
                               Soon
                             </span>
                           )}
@@ -279,7 +287,7 @@ function NavbarContent() {
             <div className="flex flex-col gap-1.5">
               <button
                 onClick={openSignUp}
-                className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 py-2 text-sm font-bold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.98]"
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-2.5 py-2 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.98]"
               >
                 <Sparkle size={13} weight="fill" />
                 Sign Up

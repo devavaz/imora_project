@@ -24,7 +24,7 @@ export default function DrillsLoading() {
         </div>
 
         {/* Explainer card */}
-        <div className="rounded-xl bg-brand-surface ring-1 ring-brand-primary/10 p-4 flex items-start gap-3">
+        <div className="rounded-lg bg-brand-surface ring-1 ring-brand-primary/10 p-4 flex items-start gap-3">
           <Bar className="h-8 w-8 rounded-lg shrink-0" />
           <div className="flex-1 space-y-1.5">
             <Bar className="h-4 w-72" />
@@ -53,7 +53,7 @@ export default function DrillsLoading() {
           {Array.from({ length: 9 }).map((_, i) => (
             <div
               key={i}
-              className="border border-border rounded-xl bg-card min-h-[160px] flex flex-col justify-between overflow-hidden"
+              className="border border-border rounded-lg bg-card min-h-[160px] flex flex-col justify-between overflow-hidden"
             >
               <div className="p-4 space-y-3 flex-1">
                 <div className="flex items-start justify-between">

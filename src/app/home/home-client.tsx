@@ -17,7 +17,6 @@ import {
   Flame,
   Shield,
   Gift,
-  Compass,
   Headphones,
   Microphone,
   CalendarBlank,
@@ -25,12 +24,16 @@ import {
   Trophy,
 } from "@phosphor-icons/react";
 
-import { useState, useEffect, useMemo, Fragment } from "react";
+import { useState, useEffect, useMemo, useRef, Fragment } from "react";
 import dynamic from "next/dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PlanTask, TaskMap, TaskType } from "@/lib/planner/plan";
+import type { PlanTask, TaskMap } from "@/lib/planner/plan";
 import { isRetiredPlanTaskHref } from "@/data/cambridge/retired";
+import TodayRoute, { SKILL_BORDER, TILE } from "./today-route";
 import AnimatedNumber from "@/components/AnimatedNumber";
+import StreakCounter from "@/components/StreakCounter";
+import { flyXp } from "@/components/XpFlyIn";
+import { playStreakUp } from "@/lib/sound";
 import { RoleBadge } from "@/components/RoleBadge";
 import LevelUpWatcher from "@/components/LevelUpWatcher";
 import type { OnboardingValues } from "@/components/OnboardingModal";
@@ -105,24 +108,6 @@ const SKILLS: {
   { key: "writing", label: "Writing", icon: PencilLine, tint: "text-coral", bar: "bg-coral", href: "/tests", verb: "Practise a Writing task" },
   { key: "speaking", label: "Speaking", icon: Microphone, tint: "text-emerald-500", bar: "bg-emerald-500", href: "/tests", verb: "Enter a Speaking room" },
 ];
-
-// Presentation for a planner task type (Today's Route pulls one from the plan).
-const TASK_PRESENTATION: Record<TaskType, { label: string; icon: React.ElementType; tint: string }> = {
-  listening: { label: "Listening", icon: Headphones, tint: "text-violet-500" },
-  reading: { label: "Reading", icon: BookOpen, tint: "text-blue-500" },
-  writing: { label: "Writing", icon: PencilLine, tint: "text-coral" },
-  speaking: { label: "Speaking", icon: Microphone, tint: "text-emerald-500" },
-  vocab: { label: "Vocabulary", icon: BookOpen, tint: "text-amber-500" },
-};
-
-// Permanent border tint per skill/task type (matches the icon color).
-const SKILL_BORDER = {
-  reading: "border-blue-500/15 hover:border-blue-500/30",
-  listening: "border-violet-500/15 hover:border-violet-500/30",
-  writing: "border-coral/15 hover:border-coral/30",
-  speaking: "border-emerald-500/15 hover:border-emerald-500/30",
-  vocab: "border-amber-500/15 hover:border-amber-500/30",
-} as const;
 
 const CHALLENGE_BORDER: Record<HomeChallenge["category"], string> = SKILL_BORDER;
 
@@ -502,14 +487,13 @@ export default function HomeClient({
     return null;
   }, [testDate]);
 
-  // Today's Route — first usable task from the study plan for today.
+  // Today's Route — every usable task from the study plan for today.
   // Skip retired catalog links (e.g. removed "101" books still in old plans).
-  const todayTask = useMemo<PlanTask | null>(() => {
+  const todayTasks = useMemo<PlanTask[]>(() => {
     const tasks = plannerTasks ?? {};
     const now = new Date();
     const todayISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    const day = tasks[todayISO] ?? [];
-    return day.find((t) => !isRetiredPlanTaskHref(t.href)) ?? null;
+    return (tasks[todayISO] ?? []).filter((t) => !isRetiredPlanTaskHref(t.href));
   }, [plannerTasks]);
 
   // Fallback when there's no plan for today — nudge the weakest / unassessed skill.
@@ -562,6 +546,57 @@ export default function HomeClient({
 
   const [claiming, setClaiming] = useState(false);
   const [achievementsOpen, setAchievementsOpen] = useState(false);
+  const [claimBurst, setClaimBurst] = useState(0);
+  const streakRef = useRef<HTMLDivElement>(null);
+
+  const celebrateClaim = (xpAmount = 0) => {
+    setClaimBurst((n) => n + 1);
+    playStreakUp();
+    const rect = streakRef.current?.getBoundingClientRect();
+    const origin = rect
+      ? {
+          x: (rect.left + rect.width / 2) / window.innerWidth,
+          y: (rect.top + rect.height / 2) / window.innerHeight,
+        }
+      : { x: 0.8, y: 0.4 };
+    import("canvas-confetti")
+      .then(({ default: confetti }) => {
+        confetti({
+          particleCount: 55,
+          spread: 70,
+          startVelocity: 26,
+          scalar: 0.85,
+          origin,
+          colors: ["#F59E0B", "#FB923C", "#FBBF24", "#2ECC71", "#FFFFFF"],
+          zIndex: 9999,
+          disableForReducedMotion: true,
+        });
+      })
+      .catch(() => {});
+
+    if (xpAmount > 0) {
+      const sourceEl = document.getElementById("claim-btn");
+      const targetEl = document.getElementById("xp-pill");
+      if (sourceEl && targetEl) {
+        flyXp({
+          amount: xpAmount,
+          sourceRect: sourceEl.getBoundingClientRect(),
+          targetRect: targetEl.getBoundingClientRect(),
+          onArrive: () => {
+            targetEl.animate(
+              [
+                { transform: "scale(1)" },
+                { transform: "scale(1.18)" },
+                { transform: "scale(0.96)" },
+                { transform: "scale(1)" },
+              ],
+              { duration: 400, easing: "ease-out" },
+            );
+          },
+        });
+      }
+    }
+  };
 
   // Level derived from XP on the client — placeholder until backend owns it.
   const levelInfo = levelFromXp(profile?.xp || 0);
@@ -592,6 +627,7 @@ export default function HomeClient({
             claimedRewards: [...(old.profile?.claimedRewards || []), todayStr],
           },
         });
+        celebrateClaim(xpGranted);
         if (data.freeze_granted) {
           toast.success("Streak freeze granted!");
         } else {
@@ -641,17 +677,11 @@ export default function HomeClient({
           : slot.day >= 3
             ? "text-primary"
             : "text-amber-500";
-    const bg = isFreeze
-      ? "bg-blue-500/10"
-      : special
-        ? "bg-coral/10"
-        : "bg-amber-500/10";
     return {
       day: slot.day,
       reward: slot.label,
       icon,
       color,
-      bg,
       special,
       claimed: isClaimed,
       today: isToday,
@@ -693,33 +723,41 @@ export default function HomeClient({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:flex-nowrap max-md:justify-between max-md:gap-0 max-md:rounded-xl max-md:border max-md:border-border/60 max-md:bg-white/60 max-md:backdrop-blur-sm max-md:px-1 max-md:py-1">
-                <StatPill icon={Star} iconClass="text-amber-500" bgClass="border-amber-200/60 bg-amber-50/80" textClass="text-amber-700">
-                  <AnimatedNumber value={profile?.xp || 0} className="text-xs font-black text-amber-700 max-md:text-[11px]" suffix="" />
+              {/* Stat rail — one surface, hairline-separated, colour in the
+                  glyphs only. */}
+              <div className="pane flex flex-wrap items-center rounded-full px-1 py-0.5 max-md:w-full max-md:flex-nowrap max-md:justify-between max-md:rounded-lg max-md:py-1">
+                <StatPill id="xp-pill" icon={Star} iconClass="text-amber-500">
+                  <AnimatedNumber
+                    value={profile?.xp || 0}
+                    className="text-xs font-bold text-foreground max-md:text-[11px]"
+                    suffix=""
+                  />
                 </StatPill>
-                <div className="hidden max-md:block max-md:h-5 max-md:w-px max-md:bg-border/60" />
+                <StatDivider />
                 <button
                   onClick={() => setAchievementsOpen(true)}
                   aria-label="View levels and achievements"
-                  className="flex cursor-pointer items-center gap-1.5 rounded-full border border-violet-200/60 bg-violet-50/80 px-3 py-1.5 transition-all hover:ring-2 hover:ring-violet-200/70 active:scale-[0.96] max-md:flex-1 max-md:justify-center max-md:gap-1 max-md:border-0 max-md:bg-transparent max-md:px-2 max-md:py-1.5"
+                  className="flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 transition-colors hover:bg-surface active:scale-[0.96] max-md:flex-1 max-md:justify-center max-md:gap-1 max-md:px-2"
                 >
                   <Trophy size={14} weight="fill" className="text-violet-500 max-md:size-[16px]" />
-                  <span className="text-xs font-black text-violet-700 max-md:text-[11px]">Lv {levelInfo.level}</span>
+                  <span className="text-xs font-bold text-foreground max-md:text-[11px]">
+                    Lv {levelInfo.level}
+                  </span>
                 </button>
-                <div className="hidden max-md:block max-md:h-5 max-md:w-px max-md:bg-border/60" />
-                <StatPill icon={CheckCircle} iconClass="text-primary" bgClass="border-emerald-200/60 bg-emerald-50/80" textClass="text-emerald-700">
-                  <span className="text-xs font-black text-emerald-700 max-md:text-[11px]">{profile?.completedLessons || 0}</span>
-                  <span className="max-md:hidden"> lessons</span>
+                <StatDivider />
+                <StatPill icon={CheckCircle} iconClass="text-primary">
+                  {profile?.completedLessons || 0}
+                  <span className="font-medium text-muted max-md:hidden"> lessons</span>
                 </StatPill>
-                <div className="hidden max-md:block max-md:h-5 max-md:w-px max-md:bg-border/60" />
-                <StatPill icon={ChartLineUp} iconClass="text-blue-500" bgClass="border-blue-200/60 bg-blue-50/80" textClass="text-blue-700">
-                  <span className="text-xs font-black text-blue-700 max-md:text-[11px]">{profile?.coins || 0}</span>
-                  <span className="max-md:hidden"> pts</span>
+                <StatDivider />
+                <StatPill icon={ChartLineUp} iconClass="text-blue-500">
+                  {profile?.coins || 0}
+                  <span className="font-medium text-muted max-md:hidden"> pts</span>
                 </StatPill>
-                <div className="hidden max-md:block max-md:h-5 max-md:w-px max-md:bg-border/60" />
-                <StatPill icon={Flame} iconClass="text-orange-500" bgClass="border-orange-200/60 bg-orange-50/80" textClass="text-orange-700">
-                  <span className="text-xs font-black text-orange-700 max-md:text-[11px]">{profile?.streak || 0}</span>
-                  <span className="max-md:hidden"> days</span>
+                <StatDivider />
+                <StatPill icon={Flame} iconClass="text-orange-500">
+                  {profile?.streak || 0}
+                  <span className="font-medium text-muted max-md:hidden"> days</span>
                 </StatPill>
               </div>
             </>
@@ -730,12 +768,12 @@ export default function HomeClient({
         <div className="mb-6 grid grid-cols-4 gap-4 max-md:mb-4 max-md:grid-cols-2 max-md:gap-3">
           {loadingProfile ? (
             [1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-[136px] rounded-2xl skeleton max-md:h-[116px] max-md:rounded-xl" />
+              <div key={i} className="h-[136px] rounded-2xl skeleton max-md:h-[116px]" />
             ))
           ) : (
             <>
               {/* Days to test */}
-              <GoalCard icon={CalendarBlank} iconBg="bg-coral/10" iconClass="text-coral" glow="from-coral/15" label="Test day">
+              <GoalCard icon={CalendarBlank} iconClass="text-coral" label="Test day">
                 {daysUntilTest != null ? (
                   <>
                     <p className="flex items-baseline gap-1.5 text-4xl font-black leading-none text-foreground max-md:text-[28px]">
@@ -743,7 +781,7 @@ export default function HomeClient({
                       <span className="text-sm font-bold text-muted">days</span>
                     </p>
                     <div className="mt-3.5">
-                      <ProgressBar pct={testProgressPct} barClass="bg-gradient-to-r from-coral to-amber-400" />
+                      <ProgressBar pct={testProgressPct} barClass="bg-coral" />
                       <p className="mt-1.5 text-[10px] font-medium text-muted">
                         {formattedTestDate}
                       </p>
@@ -758,7 +796,7 @@ export default function HomeClient({
               </GoalCard>
 
               {/* Target band */}
-              <GoalCard icon={Target} iconBg="bg-primary/10" iconClass="text-primary" glow="from-primary/15" label="Target band">
+              <GoalCard icon={Target} iconClass="text-primary" label="Target band">
                 {targetBand != null ? (
                   <>
                     <p className="text-4xl font-black leading-none text-foreground max-md:text-[28px]">{targetBand.toFixed(1)}</p>
@@ -773,18 +811,18 @@ export default function HomeClient({
               </GoalCard>
 
               {/* Weekly XP */}
-              <GoalCard icon={Lightning} iconBg="bg-amber-500/10" iconClass="text-amber-500" glow="from-amber-400/20" label="XP this week">
+              <GoalCard icon={Lightning} iconClass="text-amber-500" label="XP this week">
                 <p className="text-4xl font-black leading-none text-foreground max-md:text-[28px]">
                   <AnimatedNumber value={weeklyXp} className="" suffix="" />
                 </p>
                 <div className="mt-3.5">
-                  <ProgressBar pct={weeklyXpPct} barClass="bg-gradient-to-r from-amber-400 to-amber-500" />
+                  <ProgressBar pct={weeklyXpPct} barClass="bg-amber-500" />
                   <p className="mt-1.5 text-[10px] font-medium text-muted">{weeklyXp.toLocaleString()} / {weeklyXpGoal.toLocaleString()} XP goal</p>
                 </div>
               </GoalCard>
 
               {/* Daily study — last 7 days */}
-              <GoalCard icon={Clock} iconBg="bg-blue-500/10" iconClass="text-blue-500" glow="from-blue-400/20" label="Studied · 7 days">
+              <GoalCard icon={Clock} iconClass="text-blue-500" label="Studied · 7 days">
                 <StudyGraph data={dailyStudy} goal={dailyMinGoal} />
                 <p className="mt-2 text-[10px] font-medium text-muted">
                   <span className="font-bold text-foreground">{dailyMinutes} min</span> today · goal {dailyMinGoal} min
@@ -801,124 +839,23 @@ export default function HomeClient({
           <div className="col-span-8 flex flex-col gap-5 max-md:col-span-1 max-md:gap-3">
 
             {/* Today's Route */}
-            <Card>
-              <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
-                <div className="flex items-center gap-2.5 max-md:gap-2">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 max-md:h-5 max-md:w-5">
-                    <Compass size={13} weight="duotone" className="text-primary" />
-                  </div>
-                  <span className="text-sm font-bold text-foreground max-md:text-xs">Today&apos;s Route</span>
-                </div>
-                <span className="rounded-full bg-primary/10 px-3 py-0.5 text-[10px] font-bold text-primary">
-                  Recommended
-                </span>
-              </div>
-
-              <div className="p-6 max-md:p-3.5">
-                {loadingCourse ? (
-                  <div className="flex items-center gap-5 rounded-xl bg-surface/40 p-5 max-md:gap-3 max-md:p-3">
-                    <div className="h-16 w-16 shrink-0 rounded-2xl skeleton max-md:h-11 max-md:w-11 max-md:rounded-xl" />
-                    <div className="flex-1 space-y-3 max-md:space-y-2">
-                      <div className="h-3 w-24 rounded-lg skeleton" />
-                      <div className="h-5 w-44 rounded-lg skeleton max-md:h-4 max-md:w-32" />
-                      <div className="h-2.5 w-full max-w-[260px] rounded-full skeleton" />
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="mb-4 flex items-center gap-1.5 text-xs text-muted max-md:mb-2 max-md:text-[10px]">
-                      <Sparkle size={12} weight="duotone" className="text-amber-500" />
-                      <span>
-                        {todayTask
-                          ? <>From your study plan for <span className="font-bold text-foreground">today</span> — let&apos;s knock it out.</>
-                          : recentSessions.length > 0
-                            ? <>Last session: <span className="font-bold text-foreground">{recentSessions[0].label}</span> — keep the momentum!</>
-                            : "Let's find your starting band — pick a skill and dive in."}
-                      </span>
-                    </div>
-
-                    {todayTask ? (
-                      (() => {
-                        const pres = TASK_PRESENTATION[todayTask.type];
-                        const Icon = pres.icon;
-                        return (
-                          <div className={`flex items-center gap-5 rounded-xl border bg-surface/40 p-5 transition-colors max-md:gap-3 max-md:rounded-lg max-md:p-3 ${SKILL_BORDER[todayTask.type]}`}>
-                            <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white ring-1 ring-black/[0.04] max-md:h-11 max-md:w-11 max-md:rounded-xl ${pres.tint}`}>
-                              <Icon size={30} weight="duotone" className="max-md:!size-[22px]" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className={`flex items-center gap-2 text-xs font-semibold max-md:text-[10px] ${pres.tint}`}>
-                                <span>{pres.label}</span>
-                                <span className="inline-flex items-center gap-1 text-muted">
-                                  <Clock size={11} weight="duotone" />{todayTask.timeEstimate}
-                                </span>
-                              </p>
-                              <h3 className="mt-0.5 text-lg font-bold text-foreground max-md:text-sm max-md:truncate">
-                                {todayTask.title}
-                              </h3>
-                              {todayTask.count != null && (
-                                <p className="mt-1 text-xs text-muted max-md:text-[10px]">
-                                  {todayTask.count} {todayTask.unit ?? "questions"}
-                                </p>
-                              )}
-                            </div>
-                            <Link
-                              href={todayTask.href}
-                              className="flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.97] max-md:rounded-lg max-md:px-4 max-md:py-2.5 max-md:text-xs"
-                            >
-                              Start
-                              <ArrowRight size={16} weight="bold" className="max-md:size-[13px]" />
-                            </Link>
-                          </div>
-                        );
-                      })()
-                    ) : (
-                      <div className={`flex items-center gap-5 rounded-xl border bg-surface/40 p-5 transition-colors max-md:gap-3 max-md:rounded-lg max-md:p-3 ${SKILL_BORDER[recommended.key]}`}>
-                        <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white ring-1 ring-black/[0.04] max-md:h-11 max-md:w-11 max-md:rounded-xl ${recommended.tint}`}>
-                          <recommended.icon size={30} weight="duotone" className="max-md:!size-[22px]" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className={`text-xs font-semibold max-md:text-[10px] ${recommended.tint}`}>
-                            {recommended.band === null
-                              ? "Not assessed yet"
-                              : `Your weakest skill · Band ${recommended.band.toFixed(1)}`}
-                          </p>
-                          <h3 className="mt-0.5 text-lg font-bold text-foreground max-md:text-sm max-md:truncate">
-                            {recommended.verb}
-                          </h3>
-                          <p className="mt-1 text-xs text-muted max-md:text-[10px]">
-                            {recommended.band === null
-                              ? `Take a ${recommended.label} session to get your first band estimate.`
-                              : targetBand
-                                ? `Lift ${recommended.label} toward your Band ${targetBand.toFixed(1)} goal.`
-                                : `Focus on ${recommended.label} to raise your overall band.`}
-                          </p>
-                        </div>
-                        <Link
-                          href={recommended.href}
-                          className="flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.97] max-md:rounded-lg max-md:px-4 max-md:py-2.5 max-md:text-xs"
-                        >
-                          Start
-                          <ArrowRight size={16} weight="bold" className="max-md:size-[13px]" />
-                        </Link>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            </Card>
+            <TodayRoute
+              loading={loadingCourse}
+              tasks={todayTasks}
+              fallback={recommended}
+              targetBand={targetBand}
+              lastSessionLabel={recentSessions[0]?.label ?? null}
+            />
 
             {/* Daily Challenge */}
             <Card>
               <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
-                <div className="flex items-center gap-2.5 max-md:gap-2">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-md bg-coral/10 max-md:h-5 max-md:w-5">
-                    <Target size={12} weight="duotone" className="text-coral" />
-                  </div>
+                <div className="flex items-center gap-2 max-md:gap-1.5">
+                  <Target size={16} weight="duotone" className="text-coral" />
                   <span className="text-sm font-bold text-foreground max-md:text-xs">Daily Challenge</span>
                 </div>
                 {!loadingChallenges && challengeProgress && challengeProgress.total > 0 && (
-                  <span className="rounded-full bg-coral/10 px-3 py-0.5 text-[10px] font-bold text-coral">
+                  <span className="tag">
                     {challengeProgress.done}/{challengeProgress.total} done
                   </span>
                 )}
@@ -934,9 +871,9 @@ export default function HomeClient({
                         {challengeProgress.done}/{challengeProgress.total}
                       </span>
                     </div>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-surface">
+                    <div className="h-1.5 overflow-hidden rounded-full bg-border/60">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-coral to-amber-400 transition-all duration-500"
+                        className="h-full rounded-full bg-coral transition-all duration-500"
                         style={{
                           width: `${Math.round((challengeProgress.done / Math.max(1, challengeProgress.total)) * 100)}%`,
                         }}
@@ -947,13 +884,13 @@ export default function HomeClient({
                         {challengeProgress.completed.map((c) => (
                           <li
                             key={c.id}
-                            className="flex items-center justify-between gap-2 rounded-lg bg-primary/[0.06] px-2.5 py-1.5 text-[11px]"
+                            className="flex items-center justify-between gap-2 rounded-lg bg-surface/60 px-2.5 py-1.5 text-[11px]"
                           >
                             <span className="flex min-w-0 items-center gap-1.5 font-semibold text-foreground">
                               <CheckCircle size={13} weight="fill" className="shrink-0 text-primary" />
                               <span className="truncate">{c.title}</span>
                             </span>
-                            <span className="shrink-0 font-bold text-primary">{c.scoreLabel}</span>
+                            <span className="shrink-0 font-bold text-foreground">{c.scoreLabel}</span>
                           </li>
                         ))}
                       </ul>
@@ -964,8 +901,8 @@ export default function HomeClient({
                 <div className="grid grid-cols-3 gap-3 max-md:flex max-md:gap-2.5 max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[-ms-overflow-style:none] max-md:[&::-webkit-scrollbar]:hidden max-md:-mx-3.5 max-md:px-3.5 max-md:pb-1">
                   {loadingChallenges ? (
                     [1, 2, 3].map((i) => (
-                      <div key={i} className="rounded-xl bg-surface/40 p-4 max-md:min-w-[200px] max-md:flex-shrink-0 max-md:p-3">
-                        <div className="h-10 w-10 rounded-xl skeleton max-md:h-8 max-md:w-8" />
+                      <div key={i} className="rounded-lg bg-surface/40 p-4 max-md:min-w-[200px] max-md:flex-shrink-0 max-md:p-3">
+                        <div className="h-10 w-10 rounded-lg skeleton max-md:h-8 max-md:w-8" />
                         <div className="mt-3 h-4 w-28 rounded-lg skeleton max-md:mt-2" />
                         <div className="mt-2 h-3 w-20 rounded-lg skeleton" />
                         <div className="mt-3 h-2 w-full rounded-full skeleton" />
@@ -984,32 +921,31 @@ export default function HomeClient({
                       <Link
                         key={task.id}
                         href={task.href}
-                        className={`group relative flex flex-col items-start gap-3 rounded-xl border bg-surface/40 p-4 transition-all hover:-translate-y-0.5 hover:bg-surface/70 max-md:min-w-[200px] max-md:flex-shrink-0 max-md:gap-2 max-md:rounded-lg max-md:p-3 ${CHALLENGE_BORDER[task.category]}`}
+                        className={`group flex flex-col items-start gap-2 rounded-lg p-4 max-md:min-w-[200px] max-md:flex-shrink-0 max-md:p-3 ${TILE} ${CHALLENGE_BORDER[task.category]}`}
                       >
-                        {task.personalized && (
-                          <span className="absolute right-2 top-2 rounded-full bg-coral/15 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-coral">
-                            For you
-                          </span>
-                        )}
-                        <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${task.bg} max-md:h-8 max-md:w-8 max-md:rounded-lg`}>
-                          {task.icon === "BookOpen" && <BookOpen size={20} weight="duotone" className={task.color} />}
-                          {task.icon === "Headphones" && <Headphones size={20} weight="duotone" className={task.color} />}
-                          {task.icon === "PencilLine" && <PencilLine size={20} weight="duotone" className={task.color} />}
-                          {task.icon === "Microphone" && <Microphone size={20} weight="duotone" className={task.color} />}
+                        <div className="flex w-full items-start justify-between gap-2">
+                          <div className="flex min-w-0 items-start gap-2">
+                            <span className={`mt-px shrink-0 ${task.color}`}>
+                              {task.icon === "BookOpen" && <BookOpen size={18} weight="duotone" />}
+                              {task.icon === "Headphones" && <Headphones size={18} weight="duotone" />}
+                              {task.icon === "PencilLine" && <PencilLine size={18} weight="duotone" />}
+                              {task.icon === "Microphone" && <Microphone size={18} weight="duotone" />}
+                            </span>
+                            <p className="text-sm font-bold leading-snug text-foreground max-md:text-xs">
+                              {task.title}
+                            </p>
+                          </div>
+                          {task.personalized && (
+                            <span className="tag shrink-0 uppercase tracking-wide">For you</span>
+                          )}
                         </div>
-                        <div className="w-full flex-1">
-                          <p className="text-sm font-bold text-foreground max-md:text-xs">{task.title}</p>
-                          <p className="mt-0.5 text-xs text-muted max-md:text-[10px]">{task.desc}</p>
-                        </div>
-                        <div className="flex w-full items-center justify-between">
+                        <p className="text-xs leading-relaxed text-muted max-md:text-[10px]">{task.desc}</p>
+                        <div className="mt-auto flex w-full items-center justify-between pt-1">
                           <span className="flex items-center gap-1 text-[11px] font-bold text-foreground transition-colors group-hover:text-primary">
                             Start
                             <ArrowRight size={12} weight="bold" className="transition-transform group-hover:translate-x-0.5" />
                           </span>
-                          <span className="flex items-center gap-0.5 text-[11px] font-bold text-amber-500">
-                            <Star size={11} weight="fill" />
-                            +{task.xp} XP
-                          </span>
+                          <span className="tag">+{task.xp} XP</span>
                         </div>
                       </Link>
                     ))
@@ -1028,14 +964,12 @@ export default function HomeClient({
                   </h2>
                 </div>
                 {perf.anyReal ? (
-                  <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[10px] font-bold text-primary">
-                    <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                  <span className="tag shrink-0">
+                    <span className="tag-dot text-primary" />
                     Live from your sessions
                   </span>
                 ) : (
-                  <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-[10px] font-bold text-muted">
-                    No data yet
-                  </span>
+                  <span className="tag shrink-0">No data yet</span>
                 )}
               </div>
 
@@ -1089,7 +1023,7 @@ export default function HomeClient({
                     {perf.focus && (
                       <Link
                         href={perf.focus.href!}
-                        className="group mt-7 flex items-center justify-between gap-3 rounded-xl border border-coral/20 bg-coral/[0.04] px-4 py-3 transition-colors hover:border-coral/40 hover:bg-coral/[0.07] max-md:mt-5 max-md:px-3"
+                        className={`group mt-7 flex items-center justify-between gap-3 rounded-lg px-4 py-3 max-md:mt-5 max-md:px-3 ${TILE} border-l-coral/70`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           <Target size={18} weight="duotone" className="shrink-0 text-coral" />
@@ -1136,13 +1070,16 @@ export default function HomeClient({
                 <>
                   <div className="px-6 pt-6 pb-4 max-md:px-3.5 max-md:pt-3.5 max-md:pb-3">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-4xl font-black text-amber-500 max-md:text-3xl">{profile?.streak || 0}</span>
-                        <Flame size={24} weight="fill" className="text-amber-500 max-md:size-[20px]" />
+                      <div ref={streakRef}>
+                        <StreakCounter
+                          value={profile?.streak || 0}
+                          celebrate={claimBurst}
+                          className="text-4xl font-black text-amber-500 max-md:text-3xl"
+                          iconSize={24}
+                          iconClassName="text-amber-500 max-md:size-[20px]"
+                        />
                       </div>
-                      <span className="rounded-full bg-amber-100/60 px-3 py-1 text-xs font-bold text-amber-600">
-                        day streak
-                      </span>
+                      <span className="tag">day streak</span>
                     </div>
                     <p className="mt-2 text-sm text-muted max-md:mt-1 max-md:text-xs">
                       {problemsSolvedToday >= streakRequirement ? (
@@ -1183,9 +1120,9 @@ export default function HomeClient({
                         <div key={day.day} className="flex flex-col items-center">
                           <div className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-all max-md:h-8 max-md:w-8 ${
                             day.claimed
-                              ? "bg-primary/10 ring-1 ring-primary/20"
+                              ? "bg-surface ring-1 ring-black/[0.06]"
                               : day.today
-                                ? "bg-white ring-2 ring-primary shadow-sm"
+                                ? "bg-white ring-2 ring-primary"
                                 : "bg-surface/60 opacity-40"
                           }`}>
                             {day.claimed ? (
@@ -1208,9 +1145,10 @@ export default function HomeClient({
 
                     {dynamicLoginRewards.some(d => d.today && !d.claimed) && (
                       <button
+                        id="claim-btn"
                         onClick={() => handleClaimReward()}
                         disabled={claiming}
-                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-sm font-bold text-white shadow-sm transition-all hover:brightness-105 active:scale-[0.98] disabled:opacity-50 max-md:mt-2.5 max-md:rounded-lg max-md:py-2 max-md:text-xs"
+                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.98] disabled:opacity-50 max-md:mt-2.5 max-md:py-2 max-md:text-xs"
                       >
                         {claiming ? "Claiming..." : "Claim Today's Reward"}
                         <Gift size={16} weight="fill" className="max-md:size-[14px]" />
@@ -1232,13 +1170,11 @@ export default function HomeClient({
             {/* Skill balance — progress radar */}
             <Card>
               <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
-                <div className="flex items-center gap-2.5 max-md:gap-2">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 max-md:h-5 max-md:w-5">
-                    <Polygon size={13} weight="duotone" className="text-primary" />
-                  </div>
+                <div className="flex items-center gap-2 max-md:gap-1.5">
+                  <Polygon size={16} weight="duotone" className="text-primary" />
                   <span className="text-sm font-bold text-foreground max-md:text-xs">Skill balance</span>
                 </div>
-                <span className="rounded-full bg-primary/10 px-3 py-0.5 text-[10px] font-bold text-primary">
+                <span className="tag">
                   {overallBand != null
                     ? `Est. ${overallBand.toFixed(1)} · goal ${targetBand.toFixed(1)}`
                     : `Goal ${targetBand.toFixed(1)}`}
@@ -1263,7 +1199,7 @@ export default function HomeClient({
             {loadingProfile ? (
               <Card className="p-6 max-md:p-3.5">
                 <div className="flex items-center gap-2">
-                  <div className="h-5 w-5 rounded-md skeleton max-md:h-4 max-md:w-4" />
+                  <div className="h-5 w-5 rounded-lg skeleton max-md:h-4 max-md:w-4" />
                   <div className="h-4 w-24 rounded skeleton" />
                 </div>
                 <div className="mt-4 h-[52px] w-full rounded skeleton max-md:mt-2.5 max-md:h-[46px]" />
@@ -1271,15 +1207,13 @@ export default function HomeClient({
               </Card>
             ) : (
               <Link href="/vocabulary" className="block">
-                <Card className="p-6 max-md:p-3.5 transition-colors hover:border-emerald-500/30">
+                <Card interactive className="p-6 max-md:p-3.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <BookOpen size={20} weight="duotone" className="text-emerald-500 max-md:size-[16px]" />
                       <span className="text-sm font-black text-foreground max-md:text-xs">Vocabulary</span>
                     </div>
-                    <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-600">
-                      {VOCAB_DECK_COUNT} decks
-                    </span>
+                    <span className="tag">{VOCAB_DECK_COUNT} decks</span>
                   </div>
 
                   <div className="mt-3 flex items-baseline gap-1">
@@ -1299,7 +1233,7 @@ export default function HomeClient({
                     ))}
                   </div>
 
-                  <div className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-emerald-600">
+                  <div className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-foreground">
                     Browse decks <ArrowRight size={12} weight="bold" />
                   </div>
                 </Card>
@@ -1308,21 +1242,15 @@ export default function HomeClient({
             {/* Leaderboard — coming soon */}
             <Card>
               <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
-                <div className="flex items-center gap-2.5 max-md:gap-2">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-md bg-amber-500/10 max-md:h-5 max-md:w-5">
-                    <Trophy size={13} weight="duotone" className="text-amber-500" />
-                  </div>
+                <div className="flex items-center gap-2 max-md:gap-1.5">
+                  <Trophy size={16} weight="duotone" className="text-amber-500" />
                   <span className="text-sm font-bold text-foreground max-md:text-xs">Leaderboard</span>
                 </div>
-                <span className="rounded-full bg-amber-500/10 px-3 py-0.5 text-[10px] font-bold text-amber-600 uppercase tracking-wide">
-                  Soon
-                </span>
+                <span className="tag uppercase tracking-wide">Soon</span>
               </div>
 
               <div className="flex flex-col items-center gap-3 px-6 py-10 text-center max-md:px-3.5 max-md:py-8">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/10">
-                  <Trophy size={24} weight="duotone" className="text-amber-500" />
-                </div>
+                <Trophy size={28} weight="duotone" className="text-amber-500" />
                 <div className="space-y-1">
                   <p className="text-sm font-bold text-foreground">Coming Soon</p>
                   <p className="text-xs text-muted leading-relaxed max-w-[180px]">
@@ -1365,54 +1293,60 @@ export default function HomeClient({
 
 /* ── Reusable Components ── */
 
+/**
+ * One stat inside the header rail. Deliberately unfilled: the rail supplies the
+ * single white surface, hairline dividers separate the stats, and the only
+ * colour is the icon glyph. Five tinted pills side by side was the loudest
+ * thing on the page.
+ */
 function StatPill({
   icon: Icon,
   iconClass,
-  bgClass,
-  textClass,
   children,
+  id,
 }: {
   icon: React.ElementType;
   iconClass: string;
-  bgClass: string;
-  textClass: string;
   children: React.ReactNode;
+  id?: string;
 }) {
   return (
-    <div className={`flex items-center gap-1.5 rounded-full border ${bgClass} px-3 py-1.5 max-md:flex-1 max-md:justify-center max-md:gap-1 max-md:border-0 max-md:bg-transparent max-md:px-2 max-md:py-1.5`}>
+    <div
+      id={id}
+      className="flex items-center gap-1.5 px-3 py-1.5 max-md:flex-1 max-md:justify-center max-md:gap-1 max-md:px-2"
+    >
       <Icon size={14} weight="fill" className={`${iconClass} max-md:size-[16px]`} />
-      <span className={textClass}>{children}</span>
+      <span className="text-xs font-bold text-foreground max-md:text-[11px]">{children}</span>
     </div>
   );
 }
 
+/** Hairline divider between stats in the header rail. */
+function StatDivider() {
+  return <div className="h-5 w-px shrink-0 bg-border" />;
+}
+
 function GoalCard({
   icon: Icon,
-  iconBg,
   iconClass,
-  glow,
   label,
   children,
 }: {
   icon: React.ElementType;
-  iconBg: string;
+  /** The stat's identity hue — carried by the glyph alone, never a fill. */
   iconClass: string;
-  glow: string;
   label: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="group relative overflow-hidden rounded-2xl bg-white p-5 ring-1 ring-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_10px_30px_-14px_rgba(0,0,0,0.15)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_1px_3px_rgba(0,0,0,0.04),0_20px_44px_-16px_rgba(0,0,0,0.22)] max-md:rounded-xl max-md:p-3.5">
-      <div className={`pointer-events-none absolute -right-6 -top-8 h-24 w-24 rounded-full bg-gradient-to-b ${glow} to-transparent blur-2xl`} />
-      <div className="relative">
-        <div className="mb-3 flex items-center gap-2 max-md:mb-2.5">
-          <div className={`flex h-7 w-7 items-center justify-center rounded-lg ${iconBg} max-md:h-6 max-md:w-6`}>
-            <Icon size={15} weight="duotone" className={`${iconClass} max-md:size-[13px]`} />
-          </div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted max-md:text-[9px]">{label}</span>
-        </div>
-        {children}
+    <div className="pane p-5 max-md:p-3.5">
+      <div className="mb-3 flex items-center gap-2 max-md:mb-2.5">
+        <Icon size={15} weight="duotone" className={`${iconClass} max-md:size-[13px]`} />
+        <span className="text-[10px] font-bold uppercase tracking-wider text-muted max-md:text-[9px]">
+          {label}
+        </span>
       </div>
+      {children}
     </div>
   );
 }
@@ -1638,7 +1572,7 @@ function SkillRadar({
       {/* Floating hover chip — skill name + band */}
       {hoverAx && hoverPt && (
         <div
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-lg border border-border/80 bg-white px-2.5 py-1.5 shadow-md dark:bg-slate-900"
+          className="pane pane-overlay pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-lg px-2.5 py-1.5"
           style={{
             left: `${(hoverPt[0] / 300) * 100}%`,
             top: `${(hoverPt[1] / 232) * 100}%`,
@@ -1656,7 +1590,7 @@ function SkillRadar({
 
       {attempted === 0 && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <p className="max-w-[180px] rounded-xl bg-white/85 px-3 py-2 text-center text-[11px] font-semibold leading-snug text-muted backdrop-blur-sm">
+          <p className="max-w-[180px] rounded-lg bg-white/85 px-3 py-2 text-center text-[11px] font-semibold leading-snug text-muted backdrop-blur-sm">
             Finish a full Listening or Reading test — skill balance updates live from every session.
           </p>
         </div>
@@ -1692,7 +1626,7 @@ function PerfPanel({
       </div>
 
       {sorted.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border/70 px-4 py-6 text-center text-[12px] text-muted">
+        <p className="rounded-lg border border-dashed border-border/70 px-4 py-6 text-center text-[12px] text-muted">
           No data yet — complete a few sessions to unlock this lens.
         </p>
       ) : (
@@ -1752,9 +1686,20 @@ function PerfPanel({
   );
 }
 
-function Card({ className = "", children }: { className?: string; children: React.ReactNode }) {
+function Card({
+  className = "",
+  interactive = false,
+  children,
+}: {
+  className?: string;
+  /** Set when the whole card is a link or button — adds hover ring + press. */
+  interactive?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <div className={`overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.03] max-md:rounded-xl ${className}`}>
+    <div
+      className={`pane overflow-hidden ${interactive ? "pane-interactive" : ""} ${className}`}
+    >
       {children}
     </div>
   );

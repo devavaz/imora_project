@@ -271,7 +271,7 @@ export function DictationPractice({
         <button
           type="button"
           onClick={restart}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-secondary transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-secondary transition-colors"
         >
           <ArrowsClockwise size={14} weight="bold" /> Practice again
         </button>
@@ -312,7 +312,7 @@ export function DictationPractice({
         <div className="flex flex-wrap items-center gap-2">
           {chunk.speaker && (
             <span
-              className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${speakerColor(chunk.speaker, order)}`}
+              className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold ${speakerColor(chunk.speaker, order)}`}
             >
               {chunk.speaker}
             </span>
@@ -381,14 +381,14 @@ export function DictationPractice({
                 type="button"
                 disabled={!typed.trim()}
                 onClick={check}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-opacity disabled:opacity-30 disabled:pointer-events-none"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-opacity disabled:opacity-30 disabled:pointer-events-none"
               >
                 <Check size={14} weight="bold" /> Check
               </button>
               <button
                 type="button"
                 onClick={() => setShowHint((h) => !h)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3.5 py-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3.5 py-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
               >
                 <Lightbulb size={13} weight="fill" className="text-amber-500" />
                 {showHint ? "Hide hint" : "Hint"}
@@ -396,7 +396,7 @@ export function DictationPractice({
               <button
                 type="button"
                 onClick={() => advance(true)}
-                className="ml-auto inline-flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
               >
                 <SkipForward size={13} weight="bold" /> Skip
               </button>
@@ -457,14 +457,14 @@ export function DictationPractice({
                     advance(false);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-opacity"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-opacity"
               >
                 Next sentence <SkipForward size={13} weight="bold" />
               </button>
               <button
                 type="button"
                 onClick={replayChunk}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3.5 py-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3.5 py-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
               >
                 <Ear size={13} weight="bold" /> Listen again
               </button>

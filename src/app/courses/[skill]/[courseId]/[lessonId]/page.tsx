@@ -124,7 +124,7 @@ const mdxComponents = {
   KeyTerm,
   Figure,
   table: (p: React.HTMLAttributes<HTMLTableElement>) => (
-    <div className="my-4 overflow-x-auto rounded-xl border border-border">
+    <div className="my-4 overflow-x-auto rounded-lg border border-border">
       <table className="w-full text-left text-[13px]" {...p} />
     </div>
   ),

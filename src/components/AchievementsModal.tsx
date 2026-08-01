@@ -64,14 +64,14 @@ type Category = {
 // first four are wired to real profile stats; the rest are flagged `comingSoon`
 // until their backend tracking ships, so they render as locked rather than 0.
 const CATEGORIES: Category[] = [
-  { id: "scholar", name: "Scholar", icon: GraduationCap, tint: "text-amber-500", chip: "bg-amber-500/10", ring: "ring-amber-500/20", wash: "from-amber-500/[0.05]", bar: "bg-amber-400", thresholds: [2, 4, 6, 8, 10], value: (s) => s.level, desc: (n, t) => `Reach level ${n} to earn ${t}` },
-  { id: "streak", name: "Streak", icon: Flame, tint: "text-orange-500", chip: "bg-orange-500/10", ring: "ring-orange-500/20", wash: "from-orange-500/[0.05]", bar: "bg-orange-400", thresholds: [3, 7, 14, 30, 60], value: (s) => s.streak, desc: (n, t) => `Study ${n} days in a row to reach ${t}` },
-  { id: "milestone", name: "Milestone", icon: SealCheck, tint: "text-primary", chip: "bg-primary/10", ring: "ring-primary/20", wash: "from-primary/[0.05]", bar: "bg-primary", thresholds: [1, 10, 25, 50, 100], value: (s) => s.lessons, desc: (n, t) => `Complete ${n} lessons to reach ${t}` },
-  { id: "xp", name: "XP Hunter", icon: Lightning, tint: "text-violet-500", chip: "bg-violet-500/10", ring: "ring-violet-500/20", wash: "from-violet-500/[0.05]", bar: "bg-violet-400", thresholds: [100, 500, 1000, 5000, 10000], value: (s) => s.xp, desc: (n, t) => `Bank ${n.toLocaleString()} XP to reach ${t}` },
-  { id: "sharpshooter", name: "Sharpshooter", icon: Target, tint: "text-coral", chip: "bg-coral/10", ring: "ring-coral/20", wash: "from-coral/[0.05]", bar: "bg-coral", thresholds: [1, 5, 15, 30, 50], value: () => 0, desc: (n, t) => `Ace ${n} drills at 100% to reach ${t}`, comingSoon: true },
-  { id: "vocab", name: "Word Wizard", icon: Sparkle, tint: "text-emerald-500", chip: "bg-emerald-500/10", ring: "ring-emerald-500/20", wash: "from-emerald-500/[0.05]", bar: "bg-emerald-400", thresholds: [25, 100, 250, 500, 1000], value: () => 0, desc: (n, t) => `Master ${n} vocab words to reach ${t}`, comingSoon: true },
-  { id: "bookworm", name: "Bookworm", icon: BookOpen, tint: "text-blue-500", chip: "bg-blue-500/10", ring: "ring-blue-500/20", wash: "from-blue-500/[0.05]", bar: "bg-blue-400", thresholds: [1, 10, 25, 50, 100], value: () => 0, desc: (n, t) => `Finish ${n} reading sessions to reach ${t}`, comingSoon: true },
-  { id: "keen-ear", name: "Keen Ear", icon: Headphones, tint: "text-violet-500", chip: "bg-violet-500/10", ring: "ring-violet-500/20", wash: "from-violet-500/[0.05]", bar: "bg-violet-400", thresholds: [1, 10, 25, 50, 100], value: () => 0, desc: (n, t) => `Finish ${n} listening sessions to reach ${t}`, comingSoon: true },
+  { id: "scholar", name: "Scholar", icon: GraduationCap, tint: "text-amber-500", chip: "bg-transparent", ring: "ring-amber-500/20", wash: "from-amber-500/[0.05]", bar: "bg-amber-400", thresholds: [2, 4, 6, 8, 10], value: (s) => s.level, desc: (n, t) => `Reach level ${n} to earn ${t}` },
+  { id: "streak", name: "Streak", icon: Flame, tint: "text-orange-500", chip: "bg-transparent", ring: "ring-orange-500/20", wash: "from-orange-500/[0.05]", bar: "bg-orange-400", thresholds: [3, 7, 14, 30, 60], value: (s) => s.streak, desc: (n, t) => `Study ${n} days in a row to reach ${t}` },
+  { id: "milestone", name: "Milestone", icon: SealCheck, tint: "text-primary", chip: "bg-transparent", ring: "ring-primary/20", wash: "from-primary/[0.05]", bar: "bg-primary", thresholds: [1, 10, 25, 50, 100], value: (s) => s.lessons, desc: (n, t) => `Complete ${n} lessons to reach ${t}` },
+  { id: "xp", name: "XP Hunter", icon: Lightning, tint: "text-violet-500", chip: "bg-transparent", ring: "ring-violet-500/20", wash: "from-violet-500/[0.05]", bar: "bg-violet-400", thresholds: [100, 500, 1000, 5000, 10000], value: (s) => s.xp, desc: (n, t) => `Bank ${n.toLocaleString()} XP to reach ${t}` },
+  { id: "sharpshooter", name: "Sharpshooter", icon: Target, tint: "text-coral", chip: "bg-transparent", ring: "ring-coral/20", wash: "from-coral/[0.05]", bar: "bg-coral", thresholds: [1, 5, 15, 30, 50], value: () => 0, desc: (n, t) => `Ace ${n} drills at 100% to reach ${t}`, comingSoon: true },
+  { id: "vocab", name: "Word Wizard", icon: Sparkle, tint: "text-emerald-500", chip: "bg-transparent", ring: "ring-emerald-500/20", wash: "from-emerald-500/[0.05]", bar: "bg-emerald-400", thresholds: [25, 100, 250, 500, 1000], value: () => 0, desc: (n, t) => `Master ${n} vocab words to reach ${t}`, comingSoon: true },
+  { id: "bookworm", name: "Bookworm", icon: BookOpen, tint: "text-blue-500", chip: "bg-transparent", ring: "ring-blue-500/20", wash: "from-blue-500/[0.05]", bar: "bg-blue-400", thresholds: [1, 10, 25, 50, 100], value: () => 0, desc: (n, t) => `Finish ${n} reading sessions to reach ${t}`, comingSoon: true },
+  { id: "keen-ear", name: "Keen Ear", icon: Headphones, tint: "text-violet-500", chip: "bg-transparent", ring: "ring-violet-500/20", wash: "from-violet-500/[0.05]", bar: "bg-violet-400", thresholds: [1, 10, 25, 50, 100], value: () => 0, desc: (n, t) => `Finish ${n} listening sessions to reach ${t}`, comingSoon: true },
 ];
 
 type Derived = {
@@ -128,13 +128,13 @@ export default function AchievementsModal({
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-[100] bg-black/45 backdrop-blur-md duration-300 animate-in fade-in" />
         <Dialog.Popup className="fixed left-1/2 top-1/2 z-[110] flex max-h-[92vh] w-[calc(100%-2rem)] max-w-6xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl bg-background shadow-2xl outline-none duration-300 animate-in fade-in zoom-in-95 max-md:rounded-2xl">
-          <Dialog.Close className="absolute right-4 top-4 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-white text-muted shadow-sm ring-1 ring-black/[0.05] transition-colors hover:text-foreground">
+          <Dialog.Close className="absolute right-4 top-4 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-white text-muted ring-1 ring-black/[0.05] transition-colors hover:text-foreground">
             <X size={15} weight="bold" />
           </Dialog.Close>
 
           <div className="overflow-y-auto p-6 max-md:p-4">
             {/* ── Level hero card ── */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-white via-white to-primary/[0.05] p-6 ring-1 ring-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_10px_30px_-14px_rgba(0,0,0,0.15)] max-md:rounded-xl max-md:p-4">
+            <div className="pane relative overflow-hidden p-6 max-md:p-4">
               <div className="pointer-events-none absolute -right-8 -top-10 h-36 w-36 rounded-full bg-gradient-to-b from-amber-400/25 to-transparent blur-2xl" />
               <div className="pointer-events-none absolute -bottom-12 -left-10 h-36 w-36 rounded-full bg-gradient-to-t from-primary/15 to-transparent blur-2xl" />
               <div className="relative flex items-center gap-6 max-md:gap-4">
@@ -192,11 +192,11 @@ export default function AchievementsModal({
             </div>
 
             {/* ── Footer: tier legend + preview ── */}
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-5 py-3.5 ring-1 ring-black/[0.04] max-md:rounded-xl max-md:px-4">
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-5 py-3.5 ring-1 ring-black/[0.04] max-md:rounded-lg max-md:px-4">
               <div className="flex items-center gap-3 max-md:gap-2.5">
                 {TIERS.map((t) => (
                   <span key={t.name} className="flex items-center gap-1.5 text-[10px] font-bold text-muted">
-                    <span className={cn("h-2.5 w-2.5 rounded-full shadow-sm", t.dot)} />
+                    <span className={cn("h-2.5 w-2.5 rounded-full", t.dot)} />
                     {t.name}
                   </span>
                 ))}
@@ -206,7 +206,7 @@ export default function AchievementsModal({
                   onOpenChange(false);
                   previewLevelUp();
                 }}
-                className="flex shrink-0 items-center gap-1.5 rounded-full bg-amber-500/10 px-4 py-1.5 text-[11px] font-bold text-amber-600 transition-all hover:bg-amber-500/20 active:scale-[0.97]"
+                className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface px-4 py-1.5 text-[11px] font-bold text-foreground transition-colors hover:bg-border/60 active:scale-[0.97]"
               >
                 <Sparkle size={12} weight="fill" />
                 Preview level-up
@@ -228,7 +228,7 @@ function CategoryCard({ d, index }: { d: Derived; index: number }) {
   return (
     <div
       className={cn(
-        "ach-rise group relative overflow-hidden rounded-2xl bg-white p-4 ring-1 shadow-[0_1px_3px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.03)] transition-shadow hover:shadow-[0_1px_3px_rgba(0,0,0,0.05),0_12px_24px_-12px_rgba(0,0,0,0.12)] max-md:rounded-xl max-md:p-3.5",
+        "ach-rise pane group relative overflow-hidden p-4 max-md:p-3.5",
         comingSoon ? "opacity-75 ring-black/[0.03]" : cat.ring,
       )}
       style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
@@ -251,7 +251,7 @@ function CategoryCard({ d, index }: { d: Derived; index: number }) {
             <Lock size={10} weight="fill" /> SOON
           </span>
         ) : allDone ? (
-          <span className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+          <span className="tag font-bold text-primary">
             <SealCheck size={11} weight="fill" /> MAX
           </span>
         ) : (
@@ -329,7 +329,7 @@ function TierMedal({
         </div>
         {/* lock badge (locked only) */}
         {state === "locked" && (
-          <Lock size={9} weight="fill" className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-white p-px text-muted/40 shadow-sm" />
+          <Lock size={9} weight="fill" className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-white p-px text-muted/40" />
         )}
       </div>
     </div>

@@ -18,10 +18,15 @@ import type { QuestionType } from "@/data/cambridge/types";
 import type { Drill, DrillDifficulty } from "@/data/drills/types";
 import type { DrillListCard, DrillListPage } from "@/data/drills/queries";
 
+/**
+ * Difficulty is a three-step state, so it reads as coloured text on the bare
+ * card — the filled-and-bordered pills this replaced stacked a third boxed
+ * element next to the Pro and Free badges.
+ */
 const DIFFICULTY_CHIP: Record<DrillDifficulty, string> = {
-  easy: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 uppercase",
-  medium: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 uppercase",
-  hard: "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400 uppercase",
+  easy: "border-transparent bg-transparent text-emerald-600 uppercase",
+  medium: "border-transparent bg-transparent text-amber-600 uppercase",
+  hard: "border-transparent bg-transparent text-rose-600 uppercase",
 };
 
 import { DrillRunner } from "./drill-runner";
@@ -103,10 +108,8 @@ function DrillCard({
     <Link
       href={href}
       className={cn(
-        "block rounded-xl border hover:border-brand-primary/40 hover:shadow-sm transition-all p-4",
-        isDone
-          ? "border-emerald-300 bg-emerald-50/40 dark:border-emerald-900/60 dark:bg-emerald-950/20"
-          : "border-border bg-card",
+        "block rounded-lg border border-l-2 border-black/[0.06] bg-card p-4 transition-colors hover:bg-surface/60",
+        isDone ? "border-l-emerald-500/70" : "border-l-transparent",
         locked && "opacity-90",
       )}
     >
@@ -267,16 +270,10 @@ function DrillListView({
                   type="button"
                   onClick={() => setDiffFilter(value)}
                   className={cn(
-                    "text-[11px] font-semibold px-3 py-1 rounded-full border transition-all cursor-pointer",
+                    "cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors",
                     active
-                      ? value === "easy"
-                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400"
-                        : value === "medium"
-                          ? "bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400"
-                          : value === "hard"
-                            ? "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-400"
-                            : "bg-brand-surface border-brand-primary/30 text-brand-primary"
-                      : "border-border/70 bg-card text-muted-foreground/70 hover:text-foreground hover:border-border",
+                      ? "border-transparent bg-foreground text-white"
+                      : "border-transparent bg-surface text-muted hover:text-foreground",
                   )}
                 >
                   {label}
@@ -399,7 +396,10 @@ function DrillRunnerLoader({
       <div className="min-h-screen bg-background text-foreground flex">
         <Navbar />
         <div className="flex-1">
+          {/* min-h-screen (not the default 60vh) so the card lands on the
+              vertical centre of the viewport, not the top two-thirds of it. */}
           <ProPaywall
+            className="min-h-screen"
             variant="page"
             title="Unlock more drills"
             description={`Free includes one ${meta.label} drill. Get Pro for the full set of focused practice.`}
@@ -496,7 +496,7 @@ export function DrillTypeShell({
             Back to drills
           </Link>
           <div className="py-16 text-center space-y-3 max-w-md mx-auto">
-            <div className="mx-auto h-10 w-10 rounded-xl bg-brand-surface border border-brand-primary/15 text-brand-primary flex items-center justify-center">
+            <div className="mx-auto h-10 w-10 rounded-lg bg-brand-surface border border-brand-primary/15 text-brand-primary flex items-center justify-center">
               <Target className="h-5 w-5" />
             </div>
             <h2 className="text-base font-semibold text-foreground">

@@ -143,7 +143,7 @@ const BUSINESS_FAQ = [
 const REC_CARD =
   "z-[1] border-2 border-primary px-5 pb-5 pt-7 shadow-[0_16px_40px_-12px_rgba(46,204,113,0.28)] ring-4 ring-primary/[0.07] md:scale-[1.02]";
 const BASE_CARD =
-  "border border-border/80 px-5 py-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-border hover:shadow-md";
+  "border border-border/80 px-5 py-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-border";
 
 function FeatureList({ features, isRec }: { features: string[]; isRec?: boolean }) {
   return (
@@ -166,7 +166,7 @@ function FeatureList({ features, isRec }: { features: string[]; isRec?: boolean 
 }
 
 const CTA_CLASS =
-  "mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-black transition-all active:scale-[0.98]";
+  "mt-5 flex w-full items-center justify-center gap-2 rounded-lg py-3 text-sm font-black transition-all active:scale-[0.98]";
 
 function tierCtaTone(isRec?: boolean) {
   return isRec
@@ -234,7 +234,7 @@ function TeacherTierCard({
       )}
     >
       {isRec && (
-        <span className="absolute -top-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-primary px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-white shadow-md">
+        <span className="absolute -top-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-primary px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-white">
           Most tutors
         </span>
       )}
@@ -300,7 +300,7 @@ function BusinessTierCard({ tier }: { tier: BusinessTier }) {
       )}
     >
       {isRec && (
-        <span className="absolute -top-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-primary px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-white shadow-md">
+        <span className="absolute -top-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-primary px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-white">
           Most popular
         </span>
       )}
@@ -457,7 +457,7 @@ export default function PartnersPage() {
             ({ title, body }, i) => (
               <div
                 key={title}
-                className="relative flex items-start gap-2.5 rounded-xl border border-border/70 bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                className="relative flex items-start gap-2.5 rounded-lg border border-border/70 bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
               >
                 <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-[13px] font-black text-primary">
                   {i + 1}
@@ -525,7 +525,7 @@ export default function PartnersPage() {
             {(isTeachers ? TEACHER_FAQ : BUSINESS_FAQ).map(({ q, a }) => (
               <details
                 key={q}
-                className="group rounded-xl border border-border bg-white transition-all open:border-primary/20"
+                className="group rounded-lg border border-border bg-white transition-all open:border-primary/20"
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
                   {q}

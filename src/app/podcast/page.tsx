@@ -81,7 +81,7 @@ export default async function PodcastPage({ searchParams }: Props) {
               <Link
                 key={key}
                 href={showHref(key)}
-                className={`text-sm font-semibold tracking-tight transition-all px-4 py-2 rounded-md whitespace-nowrap flex items-center gap-2 ${
+                className={`text-sm font-semibold tracking-tight transition-all px-4 py-2 rounded-lg whitespace-nowrap flex items-center gap-2 ${
                   isActive
                     ? "bg-card text-foreground shadow-2xs ring-1 ring-black/[0.03]"
                     : "text-foreground hover:bg-surface"

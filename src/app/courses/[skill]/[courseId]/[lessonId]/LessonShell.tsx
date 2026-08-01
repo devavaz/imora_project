@@ -134,7 +134,7 @@ export default function LessonShell({
                 <Link key={seg.slug} href={`${coursePath}/${seg.slug}`} className="group relative shrink-0">
                   <div
                     className={`h-2 w-7 rounded-full transition-all duration-300 max-sm:w-4 ${
-                      isCurrent ? `${meta.bar} shadow-sm` : segDone ? meta.bar : "bg-border"
+                      isCurrent ? `${meta.bar}` : segDone ? meta.bar : "bg-border"
                     }`}
                   />
                   <span className="absolute -bottom-7 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded bg-foreground px-2 py-1 text-[10px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 max-sm:hidden">
@@ -187,7 +187,7 @@ export default function LessonShell({
           {prev ? (
             <Link
               href={`${coursePath}/${prev.slug}`}
-              className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-muted transition-all hover:bg-surface hover:text-foreground"
+              className="flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-muted transition-all hover:bg-surface hover:text-foreground"
             >
               <CaretLeft size={14} weight="bold" className="opacity-60" />
               Previous
@@ -200,7 +200,7 @@ export default function LessonShell({
             onClick={complete}
             disabled={quizLocked}
             title={quizLocked ? "Answer the knowledge check to finish" : undefined}
-            className={`flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-bold shadow-sm transition-all active:scale-[0.98] ${
+            className={`flex items-center gap-2 rounded-lg px-6 py-3 text-sm font-bold transition-all active:scale-[0.98] ${
               quizLocked
                 ? "cursor-not-allowed bg-border/60 text-muted shadow-none"
                 : done

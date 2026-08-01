@@ -117,10 +117,15 @@ interface DrillRunnerProps {
   backHref?: string;
 }
 
+/**
+ * Difficulty is a three-step state, so it reads as coloured text on the bare
+ * card — the filled-and-bordered pills this replaced stacked a third boxed
+ * element next to the Pro and Free badges.
+ */
 const DIFFICULTY_CHIP: Record<DrillDifficulty, string> = {
-  easy: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 uppercase",
-  medium: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 uppercase",
-  hard: "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400 uppercase",
+  easy: "border-transparent bg-transparent text-emerald-600 uppercase",
+  medium: "border-transparent bg-transparent text-amber-600 uppercase",
+  hard: "border-transparent bg-transparent text-rose-600 uppercase",
 };
 
 // Turn a raw drill source into a clean attribution. Daily drills carry
@@ -816,7 +821,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                   <div className="flex items-center gap-1 px-2 py-1.5">
                     <button
                       onClick={() => { clearHighlight(clickedHighlight.highlight.id); setClickedHighlight(null); }}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 text-[11px] font-medium text-rose-600 hover:bg-rose-50 rounded-md px-2 py-1 transition-colors"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 text-[11px] font-medium text-rose-600 hover:bg-rose-50 rounded-lg px-2 py-1 transition-colors"
                     >
                       <Trash2 className="w-3 h-3" />
                       Remove
@@ -824,7 +829,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                     <span className="w-px h-4 bg-slate-200 shrink-0" />
                     <button
                       onClick={() => setClickedHighlight(null)}
-                      className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-50 rounded-md transition-colors"
+                      className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-50 rounded-lg transition-colors"
                       title="Close"
                     >
                       <X className="w-3 h-3" />
@@ -986,7 +991,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
           <section className="md:basis-2/5 flex-1 flex flex-col min-h-0 bg-secondary/15">
             <div className="flex-1 overflow-y-auto px-5 md:px-6 py-6">
               {currentRemark && currentScore && (
-                <div className="mb-5 rounded-xl border border-brand-primary/20 bg-brand-primary/5 p-4 flex items-center gap-4">
+                <div className="mb-5 rounded-lg border border-brand-primary/20 bg-brand-primary/5 p-4 flex items-center gap-4">
                   <div className="flex flex-col items-center justify-center w-16 h-16 rounded-lg bg-card border border-border/60 shrink-0">
                     <span className="text-lg font-bold font-mono text-brand-primary leading-none">
                       {currentRemark.accuracy}%
@@ -1098,7 +1103,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
             </div>
 
             {/* Type-specific next step so practice compounds into improvement */}
-            <div className="rounded-xl border border-brand-primary/15 bg-brand-surface/60 px-4 py-3 space-y-1">
+            <div className="rounded-lg border border-brand-primary/15 bg-brand-surface/60 px-4 py-3 space-y-1">
               <p className="text-[10px] font-bold uppercase tracking-wider text-brand-primary/80">
                 How to improve on {label}
               </p>
@@ -1111,7 +1116,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
             <Card>
               <CardContent className="py-5 space-y-5">
                 <div className="flex items-center gap-5">
-                  <div className="flex flex-col items-center justify-center w-24 h-24 rounded-xl bg-brand-surface border border-brand-primary/15">
+                  <div className="flex flex-col items-center justify-center w-24 h-24 rounded-lg bg-brand-surface border border-brand-primary/15">
                     <span className="text-xsmall font-mono uppercase text-brand-primary/70">
                       Correct
                     </span>
@@ -1119,7 +1124,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                       {totals.correct}/{totals.total}
                     </span>
                   </div>
-                  <div className="flex flex-col items-center justify-center w-24 h-24 rounded-xl bg-brand-primary text-white">
+                  <div className="flex flex-col items-center justify-center w-24 h-24 rounded-lg bg-brand-primary text-white">
                     <span className="text-xsmall font-mono uppercase opacity-80">
                       Accuracy
                     </span>
@@ -1151,7 +1156,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                     {perDrillScores.map((s, idx) => (
                       <span
                         key={idx}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 font-mono"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1 font-mono"
                       >
                         <span className="text-muted-foreground">
                           Drill {idx + 1}

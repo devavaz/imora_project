@@ -89,6 +89,8 @@ export function proPaymentTelegramMessage(opts: {
   email?: string | null;
   /** Teacher referral code when student paid with a partner discount. */
   promoCode?: string | null;
+  /** Site-wide sale note, e.g. "Lock in sale −25%" — explains a lower transfer. */
+  discountNote?: string | null;
 }): string {
   const emailLine =
     opts.email && opts.email.includes("@")
@@ -97,11 +99,15 @@ export function proPaymentTelegramMessage(opts: {
   const promoLine = opts.promoCode?.trim()
     ? `Promo: ${opts.promoCode.trim().toUpperCase()}\n`
     : "";
+  const discountLine = opts.discountNote?.trim()
+    ? `Chegirma: ${opts.discountNote.trim()}\n`
+    : "";
   return (
     `Assalomu alaykum! Get9 Pro to'lov qildim.\n\n` +
     `Plan: ${opts.planTitle}\n` +
     `Summa: ${opts.amount}\n` +
     promoLine +
+    discountLine +
     emailLine +
     `\nChekni (screenshot) shu yerga yuboraman — Pro aktivatsiya uchun.`
   );

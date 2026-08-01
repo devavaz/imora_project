@@ -127,12 +127,12 @@ export function ListeningExam(props: ListeningExamProps) {
           <button
             onClick={() => setIsPaused((p) => !p)}
             disabled={submitted}
-            className="p-1.5 rounded-md hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors disabled:opacity-40 shrink-0"
+            className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors disabled:opacity-40 shrink-0"
             title={isPaused ? "Resume" : "Pause"}
           >
             {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
           </button>
-          <div className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1.5 rounded-md font-mono font-semibold tracking-wider text-slate-900 shrink-0">
+          <div className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1.5 rounded-lg font-mono font-semibold tracking-wider text-slate-900 shrink-0">
             <Clock className="h-3.5 w-3.5" />
             <span className="text-sm">{formatTime(timeLeft)}</span>
           </div>
@@ -144,7 +144,7 @@ export function ListeningExam(props: ListeningExamProps) {
             onClick={() => setAudioOpen((o) => !o)}
             aria-expanded={audioOpen}
             className={cn(
-              "relative p-1.5 rounded-md transition-colors shrink-0",
+              "relative p-1.5 rounded-lg transition-colors shrink-0",
               audioOpen
                 ? "bg-emerald-50 text-brand-wine"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
@@ -169,7 +169,7 @@ export function ListeningExam(props: ListeningExamProps) {
       >
         <div className="max-w-3xl mx-auto flex items-center gap-3">
           {audioErrored ? (
-            <div className="flex-1 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+            <div className="flex-1 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               <span>
                 Audio not available for this drill yet. You can still answer the questions
@@ -186,7 +186,7 @@ export function ListeningExam(props: ListeningExamProps) {
               controlsList="nodownload noplaybackrate"
               onContextMenu={(e) => e.preventDefault()}
               onError={() => setAudioErrored(true)}
-              className="flex-1 h-9 rounded-md"
+              className="flex-1 h-9 rounded-lg"
             >
               Your browser does not support the audio element.
             </audio>
@@ -196,7 +196,7 @@ export function ListeningExam(props: ListeningExamProps) {
 
       {/* SECTION BANNER */}
       <div className="shrink-0 px-3 pt-3 bg-white space-y-2">
-        <div className="rounded-md bg-[#f4efe6] border border-[#e7dfce] px-5 py-3">
+        <div className="rounded-lg bg-[#f4efe6] border border-[#e7dfce] px-5 py-3">
           <div className="flex flex-col gap-0.5">
             <h3 className="text-[11px] font-bold uppercase tracking-widest text-slate-500">
               Questions {from}–{to}
@@ -233,7 +233,7 @@ export function ListeningExam(props: ListeningExamProps) {
               <h3 className="text-[11px] font-bold uppercase tracking-widest text-slate-500 font-mono">
                 Transcript (review)
               </h3>
-              <div className="rounded-md border border-slate-200 bg-white overflow-hidden">
+              <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
                 <button
                   onClick={props.onToggleTranscript}
                   className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50 transition-colors"
@@ -327,7 +327,7 @@ export function ListeningExam(props: ListeningExamProps) {
             <button
               onClick={() => scrollToQuestion(Math.max(from, activeQuestion - 1))}
               disabled={activeQuestion === from}
-              className="h-8 w-8 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors"
+              className="h-8 w-8 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors"
               title="Previous question"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -335,7 +335,7 @@ export function ListeningExam(props: ListeningExamProps) {
             <button
               onClick={() => scrollToQuestion(Math.min(to, activeQuestion + 1))}
               disabled={activeQuestion === to}
-              className="h-8 w-8 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors"
+              className="h-8 w-8 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors"
               title="Next question"
             >
               <ChevronRight className="h-4 w-4" />
@@ -352,21 +352,21 @@ export function ListeningExam(props: ListeningExamProps) {
                       ? "Submit"
                       : "Answer every question to submit"
                 }
-                className="h-8 w-8 ml-1 rounded-md bg-rose-500 text-white hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors"
+                className="h-8 w-8 ml-1 rounded-lg bg-rose-500 text-white hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors"
               >
                 <Check className="h-4 w-4" strokeWidth={2.5} />
               </button>
             ) : isLast ? (
               <button
                 onClick={props.onSeeResults}
-                className="h-8 ml-1 rounded-md bg-brand-primary text-white text-xs font-semibold px-3 hover:bg-brand-wine transition-colors"
+                className="h-8 ml-1 rounded-lg bg-brand-primary text-white text-xs font-semibold px-3 hover:bg-brand-wine transition-colors"
               >
                 Results
               </button>
             ) : (
               <button
                 onClick={props.onNext}
-                className="h-8 ml-1 rounded-md bg-slate-800 text-white text-xs font-semibold px-3 hover:bg-slate-700 transition-colors"
+                className="h-8 ml-1 rounded-lg bg-slate-800 text-white text-xs font-semibold px-3 hover:bg-slate-700 transition-colors"
               >
                 Next
               </button>

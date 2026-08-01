@@ -55,8 +55,7 @@ interface AiUsagePayload {
   resetsAt?: string;
 }
 
-const CARD =
-  "rounded-2xl bg-white ring-1 ring-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_6px_20px_-12px_rgba(12,23,17,0.12)] max-md:rounded-xl";
+const CARD = "pane";
 
 const BAND_OPTIONS = ["5.0", "5.5", "6.0", "6.5", "7.0", "7.5", "8.0", "8.5", "9.0"];
 
@@ -148,7 +147,7 @@ export default function ProfilePage() {
       <main className="mx-auto max-w-[1080px] px-8 pt-7 pb-24 max-md:px-4 max-md:pt-5 max-md:pb-28">
         {/* Compact identity header */}
         <div className="mb-6 flex items-center gap-4 max-md:mb-5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-[#1a9f54] text-sm font-black text-white shadow-[0_6px_16px_-6px_rgba(13,140,78,0.55)] max-md:h-11 max-md:w-11 max-md:rounded-xl">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-[#1a9f54] text-sm font-black text-white shadow-[0_6px_16px_-6px_rgba(13,140,78,0.55)] max-md:h-11 max-md:w-11 max-md:rounded-lg">
             {loading ? "…" : initials(displayName)}
           </div>
           <div className="min-w-0">
@@ -234,7 +233,7 @@ export default function ProfilePage() {
                       }
                     />
                     <KeyVal k="Plan" v={<span className="font-semibold text-foreground">Get9 Pro</span>} />
-                    <p className="rounded-xl bg-surface/60 px-4 py-3 text-center text-xs font-medium text-muted ring-1 ring-border/50">
+                    <p className="rounded-lg bg-surface/60 px-4 py-3 text-center text-xs font-medium text-muted ring-1 ring-border/50">
                       You have full access to all features.
                     </p>
                   </div>
@@ -251,7 +250,7 @@ export default function ProfilePage() {
                     <KeyVal k="Plan" v={<span className="font-semibold text-foreground">Free</span>} />
                     <button
                       onClick={() => router.push(pricingHref("/profile"))}
-                      className="mt-1 flex w-full items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-[#2ecc71] to-[#1fb85a] px-4 py-3.5 text-left text-white transition-all hover:brightness-105 active:scale-[0.99]"
+                      className="mt-1 flex w-full items-center justify-between gap-3 rounded-lg bg-gradient-to-r from-[#2ecc71] to-[#1fb85a] px-4 py-3.5 text-left text-white transition-all hover:brightness-105 active:scale-[0.99]"
                     >
                       <div>
                         <p className="text-sm font-black leading-tight">Upgrade to Pro</p>
@@ -288,7 +287,7 @@ export default function ProfilePage() {
                     <button
                       type="button"
                       onClick={() => router.push(pricingHref("/profile"))}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary/10 px-3 py-2.5 text-xs font-bold text-primary transition-colors hover:bg-primary/15"
+                      className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary/10 px-3 py-2.5 text-xs font-bold text-primary transition-colors hover:bg-primary/15"
                     >
                       <Lightning size={13} weight="fill" />
                       Go Pro for daily grading
@@ -329,7 +328,7 @@ export default function ProfilePage() {
 
               <button
                 onClick={handleSignOut}
-                className={`${CARD} flex items-center justify-center gap-2 py-3.5 text-sm font-bold text-foreground transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600`}
+                className={`${CARD} flex items-center justify-center gap-2 py-3.5 text-sm font-bold text-foreground transition-colors hover:bg-red-50 hover:text-red-600`}
               >
                 <SignOut size={16} weight="bold" /> Log out
               </button>
@@ -470,7 +469,7 @@ function LinkRow({
   const content = (
     <>
       {Icon && (
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
           <Icon size={17} weight="duotone" className="text-primary" />
         </div>
       )}
@@ -591,7 +590,7 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (c: boolean
       aria-pressed={checked}
     >
       <span
-        className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${checked ? "translate-x-5" : "translate-x-0"}`}
+        className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform duration-200 ${checked ? "translate-x-5" : "translate-x-0"}`}
       />
     </button>
   );
@@ -607,13 +606,13 @@ function Segmented({
   onChange: (v: string) => void;
 }) {
   return (
-    <div className="flex gap-1 rounded-xl bg-surface p-1">
+    <div className="flex gap-1 rounded-lg bg-surface p-1">
       {options.map((o) => (
         <button
           key={o}
           onClick={() => onChange(o)}
           className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition-all ${
-            value === o ? "bg-white text-foreground shadow-sm" : "text-muted hover:text-foreground"
+            value === o ? "bg-white text-foreground" : "text-muted hover:text-foreground"
           }`}
         >
           {o}
@@ -631,7 +630,7 @@ function ProfileSkeleton() {
       <div className="flex flex-col gap-6 max-md:gap-4">
         <div className={`${CARD} p-6 max-md:p-4`}>
           <div className="mb-4 flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl skeleton" />
+            <div className="h-9 w-9 rounded-lg skeleton" />
             <div className="h-5 w-24 rounded skeleton" />
           </div>
           {[1, 2, 3, 4, 5].map((i) => (
@@ -645,7 +644,7 @@ function ProfileSkeleton() {
           <div className="mb-4 h-5 w-24 rounded skeleton" />
           {[1, 2, 3].map((i) => (
             <div key={i} className="flex items-center gap-3 border-b border-border/50 py-3.5 last:border-0">
-              <div className="h-9 w-9 rounded-xl skeleton" />
+              <div className="h-9 w-9 rounded-lg skeleton" />
               <div className="h-4 w-32 rounded skeleton" />
             </div>
           ))}
@@ -657,21 +656,21 @@ function ProfileSkeleton() {
           <div className="space-y-3">
             {[1, 2, 3].map((i) => <div key={i} className="h-4 w-full rounded skeleton" />)}
           </div>
-          <div className="mt-4 h-10 w-full rounded-xl skeleton" />
+          <div className="mt-4 h-10 w-full rounded-lg skeleton" />
         </div>
         <div className={`${CARD} p-6 max-md:p-4`}>
           <div className="mb-4 h-5 w-24 rounded skeleton" />
           <div className="space-y-4">
-            <div className="h-10 w-full rounded-xl skeleton" />
-            <div className="h-10 w-full rounded-xl skeleton" />
-            <div className="h-8 w-full rounded-xl skeleton" />
+            <div className="h-10 w-full rounded-lg skeleton" />
+            <div className="h-10 w-full rounded-lg skeleton" />
+            <div className="h-8 w-full rounded-lg skeleton" />
           </div>
         </div>
         <div className={`${CARD} p-6 max-md:p-4`}>
           <div className="mb-4 h-5 w-28 rounded skeleton" />
           <div className="space-y-4">
-            <div className="h-9 w-full rounded-xl skeleton" />
-            <div className="h-9 w-full rounded-xl skeleton" />
+            <div className="h-9 w-full rounded-lg skeleton" />
+            <div className="h-9 w-full rounded-lg skeleton" />
             <div className="h-6 w-full rounded skeleton" />
           </div>
         </div>

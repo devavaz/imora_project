@@ -76,7 +76,7 @@ export default function DrillRunnerLoading() {
                 {Array.from({ length: 3 }).map((_, i) => (
                   <div key={i} className="rounded-lg border border-border bg-card p-3 space-y-2">
                     <Bar className="h-3 w-1/3" />
-                    <Bar className="h-8 w-full rounded-md" />
+                    <Bar className="h-8 w-full rounded-lg" />
                   </div>
                 ))}
               </div>
@@ -85,7 +85,7 @@ export default function DrillRunnerLoading() {
             {/* Sticky bottom CTA */}
             <div className="border-t border-border/45 px-5 md:px-6 py-3 bg-card/80 shrink-0 flex items-center justify-between gap-3">
               <Bar className="h-3 w-24" />
-              <Bar className="h-8 w-20 rounded-md" />
+              <Bar className="h-8 w-20 rounded-lg" />
             </div>
           </section>
         </div>

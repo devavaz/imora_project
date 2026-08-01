@@ -1,6 +1,6 @@
 import Navbar from "@/components/Navbar";
 
-const CARD = "rounded-2xl bg-white ring-1 ring-black/[0.03] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.03)] max-md:rounded-xl";
+const CARD = "pane";
 
 /* Mirrors the /profile two-column settings layout with the shared `skeleton`
    shimmer, so the route fallback matches the page's own loading state. */
@@ -36,7 +36,7 @@ export default function ProfileLoading() {
               <div className="mb-3.5 h-4 w-28 rounded skeleton" />
               {[1, 2, 3].map((i) => (
                 <div key={i} className="flex items-center gap-3 border-b border-border/50 py-3.5 last:border-0">
-                  <div className="h-9 w-9 rounded-xl skeleton" />
+                  <div className="h-9 w-9 rounded-lg skeleton" />
                   <div className="h-4 w-32 rounded skeleton" />
                 </div>
               ))}
@@ -51,12 +51,12 @@ export default function ProfileLoading() {
                   <div key={i} className="h-4 w-full rounded skeleton" />
                 ))}
               </div>
-              <div className="mt-4 h-12 w-full rounded-xl skeleton" />
+              <div className="mt-4 h-12 w-full rounded-lg skeleton" />
             </div>
             <div className={`${CARD} p-5 max-md:p-4`}>
               <div className="mb-3.5 h-4 w-24 rounded skeleton" />
               <div className="space-y-4">
-                <div className="h-9 w-full rounded-xl skeleton" />
+                <div className="h-9 w-full rounded-lg skeleton" />
                 <div className="h-6 w-full rounded skeleton" />
               </div>
             </div>

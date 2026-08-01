@@ -219,7 +219,7 @@ export default function FeedbackButton() {
                 />
                 <div className="relative flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
-                    <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-foreground text-white shadow-sm">
+                    <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-foreground text-white">
                       <ChatTeardropDots size={20} weight="fill" />
                     </span>
                     <div className="min-w-0">
@@ -251,7 +251,7 @@ export default function FeedbackButton() {
                     type="button"
                     onClick={() => setOpen(false)}
                     aria-label="Close"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-black/[0.04] hover:text-foreground"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-black/[0.04] hover:text-foreground"
                   >
                     <X size={16} weight="bold" />
                   </button>
@@ -272,9 +272,9 @@ export default function FeedbackButton() {
                         type="button"
                         onClick={() => setCategory(c.id)}
                         className={cn(
-                          "flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-left transition-all",
+                          "flex flex-col items-start gap-1 rounded-lg border px-3 py-2.5 text-left transition-all",
                           active
-                            ? cn("ring-2 shadow-sm", c.active)
+                            ? cn("ring-2", c.active)
                             : "border-border/80 bg-surface/50 text-muted hover:border-foreground/15 hover:bg-white hover:text-foreground",
                         )}
                       >
@@ -309,7 +309,7 @@ export default function FeedbackButton() {
                   onChange={(e) => setMessage(e.target.value.slice(0, 2000))}
                   placeholder={PLACEHOLDER[category]}
                   rows={5}
-                  className="w-full resize-none rounded-xl border border-border bg-surface/40 px-3.5 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted/45 transition-all focus:border-primary/45 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/15"
+                  className="w-full resize-none rounded-lg border border-border bg-surface/40 px-3.5 py-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted/45 transition-all focus:border-primary/45 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/15"
                 />
                 <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted/70">
                   <span className="inline-flex items-center gap-1">
@@ -330,7 +330,7 @@ export default function FeedbackButton() {
                   type="button"
                   onClick={handleSubmit}
                   disabled={!message.trim() || submitting}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-[14px] font-bold text-white shadow-[0_8px_20px_rgba(46,204,113,0.28)] transition-all hover:bg-primary-hover hover:shadow-[0_10px_24px_rgba(46,204,113,0.34)] disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none"
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3.5 text-[14px] font-bold text-white shadow-[0_8px_20px_rgba(46,204,113,0.28)] transition-all hover:bg-primary-hover hover:shadow-[0_10px_24px_rgba(46,204,113,0.34)] disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none"
                 >
                   {submitting ? (
                     <>

@@ -1,16 +1,17 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
 import { DateTime } from "luxon";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
 import {
-  CaretLeft, CaretRight, Clock, SquaresFour, Circle, CheckCircle,
+  CaretLeft, CaretRight, SquaresFour, Circle, CheckCircle,
   Plus, X, PencilSimple, Trash, Check, Sparkle, Target, CalendarBlank,
   Lightning, ArrowRight, Confetti, Path as PathIcon,
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import type { PlanTask, TaskType, TaskMap, PlanConfig, Skill } from "@/lib/planner/plan";
 import { INTENSITY_LABELS } from "@/lib/planner/plan";
 
@@ -30,11 +31,50 @@ const TYPE_LABELS: Record<TaskType, string> = {
   listening: "Listening", reading: "Reading", writing: "Writing", speaking: "Speaking", vocab: "Vocab",
 };
 const SKILL_ORDER: Skill[] = ["listening", "reading", "writing", "speaking"];
+// Shared reference for empty days so memoized columns don't re-render on every
+// parent render (a fresh `[]` literal would break the memo comparison).
+const NO_TASKS: PlanTask[] = [];
 
 function unitWord(t: PlanTask): string {
   if (t.unit === "words") return `${t.count ?? 0} words`;
   if (t.unit === "tasks") return `${t.count ?? 1} task${(t.count ?? 1) !== 1 ? "s" : ""}`;
   return `${t.count ?? 0} questions`;
+}
+
+/** "20m" / "1h 30m" → minutes. Falls back to 0 when unparseable. */
+function parseMinutes(time: string): number {
+  const hours = /(\d+)\s*h/i.exec(time);
+  const mins = /(\d+)\s*m/i.exec(time);
+  return (hours ? Number(hours[1]) * 60 : 0) + (mins ? Number(mins[1]) : 0);
+}
+
+function taskMinutes(t: PlanTask): number {
+  return typeof t.minutes === "number" && t.minutes > 0
+    ? t.minutes
+    : parseMinutes(t.timeEstimate);
+}
+
+/** Row/day time label: "20 min", "1h", "1h 30m". */
+function timeLabel(minutes: number): string {
+  if (minutes <= 0) return "";
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m ? `${h}h ${m}m` : `${h}h`;
+}
+
+/** Breadcrumb under a task title: Reading / Drill / 20 min / 13 questions. */
+function metaParts(t: PlanTask): string[] {
+  const kind = t.isMock
+    ? "Full mock"
+    : t.type === "vocab"
+      ? "Flashcards"
+      : t.type === "writing" || t.type === "speaking"
+        ? "Practice"
+        : "Drill";
+  return [TYPE_LABELS[t.type], kind, timeLabel(taskMinutes(t)), unitWord(t)].filter(
+    Boolean,
+  );
 }
 
 // ── Task Modal (add / edit) ───────────────────────────────────────────────────
@@ -125,6 +165,184 @@ function TaskModal({ initial, onSave, onDelete, onClose }: {
     </div>
   );
 }
+
+// ── Draggable agenda row ──────────────────────────────────────────────────────
+// Memoized: @hello-pangea/dnd re-renders every connected Draggable on each drag
+// update, so an unmemoized row would re-render (and re-mount its Phosphor icon
+// SVGs) for every task on every pointer move. Handlers must be referentially
+// stable for this to hold — see the `*Ref` indirection in CalendarPlanner.
+const TaskRow = memo(function TaskRow({ task, index, dateKey, onEdit, onToggle }: {
+  task: PlanTask;
+  index: number;
+  dateKey: string;
+  onEdit: (dateKey: string, task: PlanTask) => void;
+  onToggle: (dateKey: string, id: string) => void;
+}) {
+  const s = TASK_STYLES[task.type] ?? TASK_STYLES.reading;
+  const done = !!task.done;
+
+  return (
+    <Draggable draggableId={task.id} index={index}>
+      {(provided, snapshot) => (
+        <div ref={provided.innerRef} {...provided.draggableProps} {...provided.dragHandleProps}
+          className={cn(
+            "group relative flex items-center gap-4 bg-white py-4 pl-1 pr-4 sm:pr-5",
+            snapshot.isDragging
+              // No CSS transition while dragging: the library drives position via
+              // inline transform, and animating shadow in parallel makes the row
+              // visibly trail the cursor on drag start.
+              ? "z-50 cursor-grabbing rounded-xl shadow-[0_12px_32px_-12px_rgba(0,0,0,0.28)] ring-1 ring-primary/25 transition-none"
+              : "cursor-grab transition-colors duration-150 hover:bg-surface/50",
+          )}>
+          <button onClick={(e) => { e.stopPropagation(); onToggle(dateKey, task.id); }}
+            className="shrink-0 transition-transform hover:scale-110 active:scale-95"
+            title={done ? "Mark as not done" : "Mark as done"}>
+            {done
+              ? <CheckCircle size={22} weight="fill" className="text-primary" />
+              : <Circle size={22} className="text-border hover:text-primary" />}
+          </button>
+
+          <div className="min-w-0 flex-1">
+            <p className={cn(
+              "flex items-start gap-2 text-[15px] font-semibold leading-snug text-foreground max-md:text-[14px]",
+              done && "text-muted-foreground line-through decoration-1",
+            )}>
+              {/* Wraps on phones (room is scarce), single line on desktop. */}
+              <span className="line-clamp-2 md:truncate">{task.title}</span>
+              {task.isMock && (
+                <span className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-white">
+                  <Target size={9} weight="fill" /> Mock
+                </span>
+              )}
+            </p>
+            <p className="mt-1.5 flex items-center gap-1.5 truncate text-[12.5px] font-normal text-muted-foreground">
+              <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", s.dot)} />
+              {metaParts(task).map((part, i) => (
+                <span
+                  key={part}
+                  // Only skill + time survive on phones; the full breadcrumb needs a desktop row.
+                  className={cn("shrink-0", (i === 1 || i === 3) && "max-md:hidden")}
+                >
+                  {i > 0 && <span className="mr-1.5 text-border max-md:hidden">/</span>}
+                  {i > 1 && <span className="mr-1.5 hidden text-border max-md:inline">·</span>}
+                  {part}
+                </span>
+              ))}
+            </p>
+            {task.reason && (
+              <p className="mt-1 line-clamp-1 text-[11px] leading-snug text-muted-foreground/80 max-md:hidden">
+                {task.reason}
+              </p>
+            )}
+
+            {/* Phone action row — the desktop button has no room next to the title. */}
+            <Link href={task.href ?? "/tests"} onClick={e => e.stopPropagation()}
+              className="mt-2.5 hidden w-fit items-center gap-1 rounded-lg bg-surface px-3 py-1.5 text-[12.5px] font-semibold text-muted-foreground transition-colors active:bg-secondary/60 max-md:inline-flex">
+              {done ? "Redo" : "Start"}
+              <CaretRight size={11} />
+            </Link>
+          </div>
+
+          <button onClick={(e) => { e.stopPropagation(); onEdit(dateKey, task); }}
+            className="flex h-8 w-8 shrink-0 items-center justify-center self-start rounded-lg text-muted opacity-0 transition-all hover:bg-surface hover:text-foreground group-hover:opacity-100 max-md:opacity-100 md:self-auto"
+            title="Edit task">
+            <PencilSimple size={14} weight="bold" />
+          </button>
+
+          {/* Quiet by default — the single green CTA on the page is "Up next". */}
+          <Link href={task.href ?? "/tests"} onClick={e => e.stopPropagation()}
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-surface px-4 py-2 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground max-md:hidden">
+            {done ? "Redo" : "Start"}
+            <CaretRight size={12} />
+          </Link>
+        </div>
+      )}
+    </Draggable>
+  );
+});
+
+// ── One day group in the week agenda (date rail + rows + add) ────────────────
+const DayGroup = memo(function DayGroup({ day, dateKey, dayTasks, isToday, isFirst, onAdd, onEdit, onToggle }: {
+  day: DateTime;
+  dateKey: string;
+  dayTasks: PlanTask[];
+  isToday: boolean;
+  isFirst: boolean;
+  onAdd: (dateKey: string) => void;
+  onEdit: (dateKey: string, task: PlanTask) => void;
+  onToggle: (dateKey: string, id: string) => void;
+}) {
+  const isWeekend = day.weekday >= 6;
+
+  return (
+    <div className={cn("group/day flex", !isFirst && "border-t border-border/60")}>
+      {/* Date rail — plain text, no chrome; today is marked in brand green. */}
+      <div className="w-[104px] shrink-0 py-5 text-center max-md:w-[60px] max-md:py-4">
+        <p className={cn(
+          "text-[12.5px] font-medium",
+          isToday ? "text-primary" : "text-muted-foreground",
+        )}>
+          {day.toFormat("ccc")}
+        </p>
+        <p className={cn(
+          "mt-0.5 text-[26px] font-semibold leading-none tabular-nums max-md:text-[22px]",
+          isToday ? "text-primary" : isWeekend ? "text-muted-foreground/70" : "text-foreground",
+        )}>
+          {day.toFormat("d")}
+        </p>
+        <p className={cn(
+          "mt-1 text-[12.5px] font-medium",
+          isToday ? "text-primary/80" : "text-muted-foreground",
+        )}>
+          {day.toFormat("MMM")}
+        </p>
+      </div>
+
+      {/* Tasks — the whole column is the drop zone for this day */}
+      <Droppable droppableId={dateKey}>
+        {(provided, snapshot) => (
+          <div ref={provided.innerRef} {...provided.droppableProps}
+            className={cn(
+              "min-w-0 flex-1 divide-y divide-border/40 transition-colors duration-150",
+              snapshot.isDraggingOver && "bg-primary/[0.06]",
+            )}>
+            {dayTasks.length === 0 && (
+              // Kept mounted (not unmounted on drag-over) so the drop zone never
+              // changes height mid-drag — the library caches dimensions at drag
+              // start, and a reflow here makes drops land in the wrong slot.
+              <div className={cn(
+                "flex items-center gap-2 py-6 pr-4 transition-opacity duration-150 sm:pr-5",
+                snapshot.isDraggingOver && "opacity-0",
+              )}>
+                <span className="text-[13px] text-muted-foreground/70">
+                  {isWeekend ? "Rest day" : "Nothing scheduled"}
+                </span>
+                <button onClick={() => onAdd(dateKey)}
+                  className="ml-auto inline-flex cursor-pointer items-center gap-1 text-[12.5px] font-medium text-muted-foreground transition-colors hover:text-foreground">
+                  <Plus size={12} /> Add a task
+                </button>
+              </div>
+            )}
+            {dayTasks.map((task, index) => (
+              <TaskRow key={task.id} task={task} index={index} dateKey={dateKey} onEdit={onEdit} onToggle={onToggle} />
+            ))}
+            {provided.placeholder}
+            {dayTasks.length > 0 && (
+              // Hidden (not just transparent) on desktop so it costs no height
+              // until the day is hovered; always visible on touch.
+              <div className="hidden py-2 pr-4 sm:pr-5 max-md:flex md:group-hover/day:flex">
+                <button onClick={() => onAdd(dateKey)}
+                  className="inline-flex cursor-pointer items-center gap-1 text-[12.5px] font-medium text-muted-foreground/70 transition-colors hover:text-foreground">
+                  <Plus size={12} /> Add a task
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </Droppable>
+    </div>
+  );
+});
 
 // ── Data hooks ────────────────────────────────────────────────────────────────
 interface PlanPath {
@@ -267,7 +485,7 @@ export default function CalendarPlanner() {
   });
 
   // ── CRUD ───────────────────────────────────────────────────────────────────
-  const handleDragEnd = (r: DropResult) => {
+  const handleDragEnd = useCallback((r: DropResult) => {
     const { source: src, destination: dst } = r;
     if (!dst || (src.droppableId === dst.droppableId && src.index === dst.index)) return;
     const srcList = Array.from(tasks[src.droppableId] ?? []);
@@ -275,7 +493,7 @@ export default function CalendarPlanner() {
     const [moved] = srcList.splice(src.index, 1);
     dstList.splice(dst.index, 0, moved);
     commit({ ...tasks, [src.droppableId]: srcList, [dst.droppableId]: dstList });
-  };
+  }, [tasks, commit]);
   const addTask = (dateKey: string, p: Omit<PlanTask, "id">) => {
     commit({ ...tasks, [dateKey]: [...(tasks[dateKey] ?? []), { ...p, id: `task-${Date.now()}` }] });
     setModal(null);
@@ -292,12 +510,25 @@ export default function CalendarPlanner() {
     commit({ ...tasks, [dateKey]: (tasks[dateKey] ?? []).map(t => t.id === id ? { ...t, done: !t.done } : t) });
   };
 
+  // Row/day handlers must keep the same identity across renders or the memoized
+  // DayGroup/TaskRow would re-render on every drag update. The ref holds the
+  // latest closure; the exposed callbacks never change.
+  const latest = useRef({ toggleDone });
+  useEffect(() => { latest.current = { toggleDone }; });
+  const onToggle = useCallback((dateKey: string, id: string) => latest.current.toggleDone(dateKey, id), []);
+  const onEdit = useCallback((dateKey: string, task: PlanTask) => setModal({ mode: "edit", dateKey, task }), [setModal]);
+  const onAdd = useCallback((dateKey: string) => setModal({ mode: "add", dateKey }), [setModal]);
+
   // ── Derived ────────────────────────────────────────────────────────────────
-  const days = Array.from({ length: 7 }, (_, i) => weekStart.plus({ days: i }));
+  // Memoized so the DateTime instances stay referentially stable for DayGroup.
+  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => weekStart.plus({ days: i })), [weekStart]);
   const todayISO = today.toISODate() as string;
+  // "August 3 to 9" — spelled out, and only repeats the month when it changes.
   const weekLabel = (() => {
     const s = days[0], e = days[6];
-    return s.month === e.month ? `${s.toFormat("MMM d")} – ${e.toFormat("d, yyyy")}` : `${s.toFormat("MMM d")} – ${e.toFormat("MMM d, yyyy")}`;
+    return s.month === e.month
+      ? `${s.toFormat("MMMM d")} to ${e.toFormat("d")}`
+      : `${s.toFormat("MMMM d")} to ${e.toFormat("MMMM d")}`;
   })();
   const hasPlan = Object.values(tasks).some((t) => t.length > 0);
   const totalTasks = Object.values(tasks).reduce((a, t) => a + t.length, 0);
@@ -307,11 +538,46 @@ export default function CalendarPlanner() {
   const targetBand = planner.profile?.targetBand ?? config?.targetBand ?? null;
   const daysToExam = examDate ? Math.max(0, Math.ceil((new Date(examDate).getTime() - today.toMillis()) / 86_400_000)) : null;
 
+  // "Week 3 of 12" — index of the shown week within the generated plan.
+  const weekOfLabel = (() => {
+    if (!config?.startDate || !config.weeks) return null;
+    const planStart = DateTime.fromISO(config.startDate).startOf("week");
+    const index = Math.round(weekStart.diff(planStart, "weeks").weeks) + 1;
+    if (index < 1 || index > config.weeks) return null;
+    return `Week ${index} of ${config.weeks}`;
+  })();
+
+  // This week's load, for the header line + progress bar.
+  const weekTasks = days.flatMap((d) => tasks[d.toISODate() as string] ?? []);
+  const weekDone = weekTasks.filter((t) => t.done).length;
+  const weekPct = weekTasks.length ? Math.round((weekDone / weekTasks.length) * 100) : 0;
+  const weekMinutes = weekTasks
+    .filter((t) => !t.done)
+    .reduce((sum, t) => sum + taskMinutes(t), 0);
+
+  // Earliest unfinished task in the whole plan — always actionable, even while
+  // looking at another week. Overdue work surfaces first (and says so) rather
+  // than being skipped for something scheduled later.
+  const upNext = (() => {
+    const dateKey = Object.keys(tasks)
+      .filter((k) => (tasks[k] ?? []).some((t) => !t.done))
+      .sort()[0];
+    if (!dateKey) return null;
+    const task = (tasks[dateKey] ?? []).find((t) => !t.done);
+    if (!task) return null;
+    return {
+      task,
+      dateKey,
+      day: DateTime.fromISO(dateKey),
+      overdue: dateKey < todayISO,
+    };
+  })();
+
   if (isLoading) {
     return (
       <div className="w-full">
-        <div className="h-10 rounded-2xl skeleton mb-4 w-72" />
-        <div className="grid grid-cols-7 gap-2">{Array.from({ length: 7 }).map((_, i) => <div key={i} className="h-56 rounded-2xl skeleton" />)}</div>
+        <div className="mb-4 h-10 w-72 rounded-2xl skeleton" />
+        <div className="h-[520px] rounded-2xl skeleton" />
       </div>
     );
   }
@@ -324,25 +590,24 @@ export default function CalendarPlanner() {
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your path to target</h1>
         </div>
 
-        {/* ── TAB BAR + WEEK NAV ── */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1 rounded-xl border border-border bg-surface p-1">
-            {(["week", "roadmap"] as const).map((t) => (
+        {/* ── TAB BAR — same segmented control as the Practice Exams hub ── */}
+        <div className="flex w-fit flex-wrap gap-1 rounded-lg border border-border p-1">
+          {(["week", "roadmap"] as const).map((t) => {
+            const isActive = activeTab === t;
+            const Icon = t === "week" ? SquaresFour : Sparkle;
+            return (
               <button key={t} onClick={() => setActiveTab(t)}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${activeTab === t ? "bg-white text-primary shadow-sm" : "text-muted hover:text-foreground"}`}>
-                {t === "week" ? <SquaresFour size={13} weight="fill" className={activeTab === t ? "text-primary" : "text-muted-foreground/60"} /> : <Sparkle size={13} weight="fill" className={activeTab === t ? "text-primary" : "text-muted-foreground/60"} />}
+                className={cn(
+                  "flex cursor-pointer items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold tracking-tight outline-none transition-all",
+                  isActive
+                    ? "bg-card text-foreground shadow-2xs ring-1 ring-black/[0.03]"
+                    : "text-foreground hover:bg-surface",
+                )}>
+                <Icon size={16} className="shrink-0" />
                 <span>{t === "week" ? "Week View" : "Roadmap & Setup"}</span>
               </button>
-            ))}
-          </div>
-          {activeTab === "week" && (
-            <div className="flex items-center gap-2">
-              <button onClick={() => setWeekStart(p => p.minus({ days: 7 }))} className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white text-muted shadow-sm transition-all hover:bg-surface hover:text-foreground"><CaretLeft size={14} weight="bold" /></button>
-              <span className="min-w-[9.5rem] text-center text-xs font-bold text-foreground">{weekLabel}</span>
-              <button onClick={() => setWeekStart(p => p.plus({ days: 7 }))} className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white text-muted shadow-sm transition-all hover:bg-surface hover:text-foreground"><CaretRight size={14} weight="bold" /></button>
-              <button onClick={() => setWeekStart(DateTime.now().startOf("week"))} className="h-8 rounded-lg border border-border bg-white px-3 text-xs font-bold text-muted shadow-sm transition-all hover:bg-surface hover:text-foreground">Today</button>
-            </div>
-          )}
+            );
+          })}
         </div>
 
         {/* ── WEEK VIEW ── */}
@@ -350,93 +615,93 @@ export default function CalendarPlanner() {
           !hasPlan ? (
             <EmptyState onGo={() => setActiveTab("roadmap")} />
           ) : (
-          <div className="flex flex-col gap-5 animate-[fadeIn_0.2s_ease-out]">
+          <div className="flex flex-col gap-4 animate-[fadeIn_0.2s_ease-out]">
+            {/* Week header + nav */}
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="min-w-0">
+                {weekOfLabel && (
+                  <p className="text-[13px] font-medium text-muted-foreground">{weekOfLabel}</p>
+                )}
+                <h2 className="mt-0.5 text-2xl font-semibold tracking-tight text-foreground">{weekLabel}</h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {weekTasks.length === 0
+                    ? "Nothing scheduled this week"
+                    : weekDone === weekTasks.length
+                      ? `All ${weekTasks.length} tasks done — nice week 🎉`
+                      : `${weekDone} of ${weekTasks.length} done · ${weekPct}% · ~${timeLabel(weekMinutes)} left`}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button onClick={() => setWeekStart(DateTime.now().startOf("week"))}
+                  className="cursor-pointer px-1 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground">
+                  Go to this week
+                </button>
+                <button onClick={() => setWeekStart(p => p.minus({ days: 7 }))} aria-label="Previous week"
+                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-surface hover:text-foreground">
+                  <CaretLeft size={14} />
+                </button>
+                <button onClick={() => setWeekStart(p => p.plus({ days: 7 }))} aria-label="Next week"
+                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-surface hover:text-foreground">
+                  <CaretRight size={14} />
+                </button>
+              </div>
+            </div>
+
+            {/* Up next — the one thing to do right now */}
+            {upNext && (
+              <div className={cn(
+                "flex items-center gap-3 rounded-2xl bg-card px-4 py-3.5 ring-1 sm:px-5",
+                upNext.overdue ? "ring-amber-200" : "ring-primary/20",
+              )}>
+                <div className="min-w-0 flex-1">
+                  <p className={cn(
+                    "text-[11px] font-bold uppercase tracking-wider",
+                    upNext.overdue ? "text-amber-600" : "text-primary",
+                  )}>
+                    {upNext.overdue
+                      ? `Overdue · ${upNext.day.toFormat("ccc d MMM")}`
+                      : upNext.dateKey === todayISO
+                        ? "Up next · today"
+                        : `Up next · ${upNext.day.toFormat("ccc d MMM")}`}
+                  </p>
+                  <p className="mt-1 truncate text-[15px] font-semibold text-foreground">{upNext.task.title}</p>
+                  <p className="mt-1 truncate text-[12.5px] text-muted-foreground">
+                    {metaParts(upNext.task).join(" · ")}
+                  </p>
+                </div>
+                <Link href={upNext.task.href ?? "/tests"}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-primary-hover">
+                  Start session <ArrowRight size={13} />
+                </Link>
+              </div>
+            )}
+
+            {/* Agenda */}
             <DragDropContext onDragEnd={handleDragEnd}>
-              <div className="grid grid-cols-7 gap-2.5 max-md:grid-cols-1">
-                {days.map((day) => {
+              <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-black/[0.05] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_12px_32px_-18px_rgba(0,0,0,0.16)]">
+                {days.map((day, i) => {
                   const dateKey = day.toISODate() as string;
-                  const dayTasks = tasks[dateKey] ?? [];
-                  const doneCount = dayTasks.filter((t) => t.done).length;
-                  const allDone = dayTasks.length > 0 && doneCount === dayTasks.length;
-                  const isToday = dateKey === todayISO;
-                  const isWeekend = day.weekday >= 6;
                   return (
-                    <div key={dateKey} className="flex flex-col gap-2">
-                      <div className={`flex flex-col items-center gap-0.5 pb-2 border-b max-md:flex-row max-md:gap-2 ${isToday ? "border-primary/40" : "border-border/60"}`}>
-                        <span className={`text-[10px] font-bold uppercase tracking-wider ${isToday ? "text-primary" : "text-muted"}`}>{day.toFormat("ccc")}</span>
-                        <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-black ${isToday ? "bg-primary text-white shadow-[0_0_12px_rgba(46,204,113,0.35)]" : isWeekend ? "text-muted/60" : "text-foreground"}`}>{day.toFormat("d")}</span>
-                        {dayTasks.length > 0 && (
-                          <span className={`inline-flex items-center gap-0.5 text-[9px] font-bold tabular-nums max-md:ml-auto ${allDone ? "text-primary" : "text-muted/70"}`}>
-                            {allDone ? <><CheckCircle size={10} weight="fill" /> Done</> : `${doneCount}/${dayTasks.length}`}
-                          </span>
-                        )}
-                      </div>
-                      <Droppable droppableId={dateKey}>
-                        {(provided, snapshot) => (
-                          <div ref={provided.innerRef} {...provided.droppableProps}
-                            className={`flex flex-col gap-2 min-h-[200px] rounded-xl p-1.5 transition-all duration-150 ${snapshot.isDraggingOver ? "bg-primary/5 border-2 border-dashed border-primary/40" : dayTasks.length === 0 ? "border-2 border-dashed border-border/50" : "border-2 border-transparent"}`}>
-                            {dayTasks.length === 0 && !snapshot.isDraggingOver && (
-                              <div className="flex flex-1 items-center justify-center py-4"><span className="text-[10px] font-semibold text-muted/50">{isWeekend ? "Rest day" : "No tasks"}</span></div>
-                            )}
-                            {dayTasks.map((task, index) => {
-                              const s = TASK_STYLES[task.type] ?? TASK_STYLES.reading;
-                              return (
-                                <Draggable key={task.id} draggableId={task.id} index={index}>
-                                  {(provided, snapshot) => (
-                                    <div ref={provided.innerRef} {...provided.draggableProps} {...provided.dragHandleProps} style={provided.draggableProps.style}
-                                      className={`group relative rounded-xl border p-2.5 flex flex-col gap-2 transition-all duration-150 ${s.card} ${task.isMock ? "ring-2 ring-amber-400/70 ring-offset-1" : ""} ${task.done ? "opacity-60 saturate-50" : ""} ${snapshot.isDragging ? "shadow-xl rotate-1 opacity-95 scale-[1.03] z-50 cursor-grabbing ring-2 ring-primary/20" : "shadow-sm hover:shadow-md cursor-grab"}`}>
-                                      <button onClick={(e) => { e.stopPropagation(); setModal({ mode: "edit", dateKey, task }); }}
-                                        className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-md bg-white/70 opacity-0 group-hover:opacity-100 transition-opacity text-muted hover:text-foreground shadow-sm" title="Edit task"><PencilSimple size={11} weight="bold" /></button>
-                                      <div className="flex items-start gap-1.5 pr-5">
-                                        <button onClick={(e) => { e.stopPropagation(); toggleDone(dateKey, task.id); }}
-                                          className="shrink-0 -mt-0.5 -ml-0.5 flex h-4 w-4 items-center justify-center transition-transform hover:scale-110 active:scale-95"
-                                          title={task.done ? "Mark as not done" : "Mark as done"}>
-                                          {task.done
-                                            ? <CheckCircle size={16} weight="fill" className="text-primary" />
-                                            : <Circle size={14} weight="bold" className={`${s.time} opacity-40 hover:opacity-90`} />}
-                                        </button>
-                                        <div className="min-w-0">
-                                          <p className={`text-[11px] font-bold leading-tight ${s.title} ${task.done ? "line-through decoration-1" : ""}`}>{task.title}</p>
-                                          {task.reason && (
-                                            <p className="mt-0.5 text-[9px] leading-snug text-muted-foreground/90 line-clamp-2">{task.reason}</p>
-                                          )}
-                                        </div>
-                                      </div>
-                                      <div className="flex flex-wrap items-center gap-1">
-                                        {task.isMock && (
-                                          <span className="inline-flex w-fit items-center gap-0.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-white shadow-sm">
-                                            <Target size={9} weight="fill" /> Full Mock
-                                          </span>
-                                        )}
-                                        <span className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${s.badge}`}>{unitWord(task)}</span>
-                                      </div>
-                                      <div className="flex items-center justify-between mt-0.5">
-                                        <div className={`flex items-center gap-1 text-[10px] font-semibold ${s.time}`}><Clock size={10} weight="duotone" />{task.timeEstimate}</div>
-                                        <Link href={task.href ?? "/tests"} onClick={e => e.stopPropagation()} className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold bg-white/80 transition-all hover:scale-105 active:scale-95 ${s.btn}`}>Start</Link>
-                                      </div>
-                                    </div>
-                                  )}
-                                </Draggable>
-                              );
-                            })}
-                            {provided.placeholder}
-                          </div>
-                        )}
-                      </Droppable>
-                      <button onClick={() => setModal({ mode: "add", dateKey })}
-                        className="flex items-center justify-center gap-1 rounded-xl border border-dashed border-border/60 py-1.5 text-[11px] font-semibold text-muted/50 transition-all hover:border-primary/40 hover:text-primary hover:bg-primary/5 active:scale-[0.97]"><Plus size={12} weight="bold" />Add</button>
-                    </div>
+                    <DayGroup
+                      key={dateKey}
+                      day={day}
+                      dateKey={dateKey}
+                      dayTasks={tasks[dateKey] ?? NO_TASKS}
+                      isToday={dateKey === todayISO}
+                      isFirst={i === 0}
+                      onAdd={onAdd}
+                      onEdit={onEdit}
+                      onToggle={onToggle}
+                    />
                   );
                 })}
               </div>
             </DragDropContext>
-            <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-border/60">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted">Legend</span>
-              {SKILL_ORDER.map((type) => (
-                <div key={type} className="flex items-center gap-1.5"><span className={`w-2 h-2 rounded-full ${TASK_STYLES[type].dot}`} /><span className="text-[10px] font-semibold capitalize text-muted">{type}</span></div>
-              ))}
-              <span className="ml-auto text-[10px] text-muted/50">Drag cards to reschedule · click the pencil to edit</span>
-            </div>
+
+            <p className="text-[11.5px] text-muted-foreground/60">
+              Drag a task to another day to reschedule · pencil to edit
+            </p>
           </div>
           )
         ) : (

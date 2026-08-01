@@ -195,7 +195,7 @@ export default function AskAiPage() {
             {/* History Toggle Button */}
             <button
               onClick={() => setShowHistory(true)}
-              className={`flex h-9 px-3 items-center gap-1.5 rounded-xl border border-border bg-white text-xs font-bold transition-all hover:bg-slate-50 text-muted hover:text-foreground`}
+              className={`flex h-9 px-3 items-center gap-1.5 rounded-lg border border-border bg-white text-xs font-bold transition-all hover:bg-slate-50 text-muted hover:text-foreground`}
               title="View Conversation History"
             >
               <ClockCounterClockwise size={16} weight="duotone" />
@@ -205,7 +205,7 @@ export default function AskAiPage() {
             {/* New Chat Button */}
             <button
               onClick={handleNewChat}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-white text-muted hover:text-foreground hover:bg-slate-50 transition-all"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-white text-muted hover:text-foreground hover:bg-slate-50 transition-all"
               title="Start a new chat"
             >
               <Plus size={16} weight="bold" />
@@ -214,7 +214,7 @@ export default function AskAiPage() {
         </div>
 
         {/* Main Chat Frame */}
-        <div className="flex-1 flex flex-col mt-5 rounded-2xl border border-border/80 bg-white shadow-sm chat-frame-card overflow-hidden min-h-0">
+        <div className="flex-1 flex flex-col mt-5 rounded-2xl border border-border/80 bg-white chat-frame-card overflow-hidden min-h-0">
           
           {/* Chat window panel */}
           <div className="flex-1 flex flex-col min-w-0">
@@ -291,7 +291,7 @@ export default function AskAiPage() {
                         key={s.text}
                         type="button"
                         disabled={true}
-                        className="flex items-start gap-3 rounded-xl border border-border bg-slate-50/50 p-3 text-left transition-all cursor-not-allowed opacity-60 w-full"
+                        className="flex items-start gap-3 rounded-lg border border-border bg-slate-50/50 p-3 text-left transition-all cursor-not-allowed opacity-60 w-full"
                       >
                         <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${s.bg} ${s.tint}`}>
                           <Icon size={14} weight="duotone" />
@@ -321,12 +321,12 @@ export default function AskAiPage() {
                   readOnly
                   placeholder="AI Tutor is coming soon..."
                   disabled={true}
-                  className="flex-1 rounded-xl border border-border bg-slate-50/50 px-4 py-3 text-sm focus:outline-none transition-all placeholder:text-muted-foreground/60 cursor-not-allowed"
+                  className="flex-1 rounded-lg border border-border bg-slate-50/50 px-4 py-3 text-sm focus:outline-none transition-all placeholder:text-muted-foreground/60 cursor-not-allowed"
                 />
                 <button
                   type="button"
                   disabled={true}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/40 text-white cursor-not-allowed"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary/40 text-white cursor-not-allowed"
                   aria-label="Send message"
                 >
                   <PaperPlaneTilt size={16} weight="fill" />
@@ -376,7 +376,7 @@ export default function AskAiPage() {
                         handleSelectConversation(c);
                         setShowHistory(false);
                       }}
-                      className={`group flex items-center justify-between w-full rounded-xl p-3 text-left cursor-pointer transition-all border ${
+                      className={`group flex items-center justify-between w-full rounded-lg p-3 text-left cursor-pointer transition-all border ${
                         isActive
                           ? "bg-primary/5 text-primary border-primary/30 font-bold"
                           : "border-border bg-white text-foreground/80 hover:bg-slate-50 hover:text-foreground hover:border-foreground/15"
@@ -412,7 +412,7 @@ export default function AskAiPage() {
                   handleNewChat();
                   setShowHistory(false);
                 }}
-                className="flex items-center gap-1.5 rounded-xl border border-border bg-white px-4 py-2.5 text-xs font-bold text-primary hover:bg-primary/5 transition-all"
+                className="flex items-center gap-1.5 rounded-lg border border-border bg-white px-4 py-2.5 text-xs font-bold text-primary hover:bg-primary/5 transition-all"
               >
                 <Plus size={12} weight="bold" />
                 New Chat
@@ -420,7 +420,7 @@ export default function AskAiPage() {
               <button
                 type="button"
                 onClick={() => setShowHistory(false)}
-                className="rounded-xl border border-border bg-white px-4 py-2.5 text-xs font-semibold text-foreground hover:bg-slate-50 transition-all"
+                className="rounded-lg border border-border bg-white px-4 py-2.5 text-xs font-semibold text-foreground hover:bg-slate-50 transition-all"
               >
                 Close
               </button>

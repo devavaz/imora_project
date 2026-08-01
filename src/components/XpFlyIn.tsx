@@ -1,0 +1,89 @@
+"use client";
+
+// Animates a "+N XP" badge from a source element to the XP stat pill in the
+// header. On arrival the target pill pulses. The motion is a natural arc
+// (quadratic-bezier via CSS offset-path, falling back to a straight lerp).
+//
+// Usage: render <XpFlyIn /> once somewhere high in the tree. Call `flyXp()`
+// imperatively to launch. It needs refs to the source and target elements.
+
+import { useCallback, useRef, useState } from "react";
+
+export interface FlyXpPayload {
+  amount: number;
+  sourceRect: DOMRect;
+  targetRect: DOMRect;
+  onArrive?: () => void;
+}
+
+type FlyingItem = FlyXpPayload & { id: number; phase: "fly" | "done" };
+
+let idCounter = 0;
+const FLIGHT_MS = 620;
+
+export default function XpFlyIn() {
+  const [items, setItems] = useState<FlyingItem[]>([]);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+
+  const launch = useCallback((p: FlyXpPayload) => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      p.onArrive?.();
+      return;
+    }
+    const id = ++idCounter;
+    setItems((prev) => [...prev, { ...p, id, phase: "fly" }]);
+    setTimeout(() => {
+      p.onArrive?.();
+      setItems((prev) => prev.filter((x) => x.id !== id));
+    }, FLIGHT_MS);
+  }, []);
+
+  // Expose launch imperatively via a global — avoids prop-drilling through the
+  // whole page tree. Consumers call `flyXp(...)` from anywhere.
+  if (typeof window !== "undefined") {
+    (window as unknown as Record<string, unknown>).__flyXp = launch;
+  }
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[250]" aria-hidden>
+      {items.map((item) => {
+        const sx = item.sourceRect.left + item.sourceRect.width / 2;
+        const sy = item.sourceRect.top + item.sourceRect.height / 2;
+        const tx = item.targetRect.left + item.targetRect.width / 2;
+        const ty = item.targetRect.top + item.targetRect.height / 2;
+        const dx = tx - sx;
+        const dy = ty - sy;
+
+        return (
+          <span
+            key={item.id}
+            className="absolute rounded-full bg-amber-400 px-2.5 py-1 text-xs font-black text-white shadow-lg shadow-amber-400/30"
+            style={{
+              left: sx,
+              top: sy,
+              transform: "translate(-50%, -50%) scale(1)",
+              animation: `xp-fly ${FLIGHT_MS}ms cubic-bezier(0.22, 1, 0.36, 1) forwards`,
+              // Pass flight vector as CSS vars for the keyframe.
+              ["--fly-dx" as string]: `${dx}px`,
+              ["--fly-dy" as string]: `${dy}px`,
+            }}
+          >
+            +{item.amount} XP
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Call from anywhere after the component has mounted to launch a flying XP badge.
+ * If the component isn't mounted yet (SSR / initial load), it's a no-op.
+ */
+export function flyXp(payload: FlyXpPayload): void {
+  const fn = (typeof window !== "undefined" && (window as unknown as Record<string, unknown>).__flyXp) as
+    | ((p: FlyXpPayload) => void)
+    | undefined;
+  fn?.(payload);
+}

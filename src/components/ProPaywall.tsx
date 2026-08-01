@@ -50,11 +50,11 @@ export function ProPaywall({
     return (
       <div
         className={cn(
-          "rounded-xl border border-amber-500/25 bg-gradient-to-br from-amber-500/[0.07] to-brand-primary/[0.06] p-4 flex items-start gap-3",
+          "rounded-lg border border-amber-500/25 bg-gradient-to-br from-amber-500/[0.07] to-brand-primary/[0.06] p-4 flex items-start gap-3",
           className,
         )}
       >
-        <div className="h-9 w-9 rounded-lg bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center text-amber-500">
           <Crown className="h-4.5 w-4.5" strokeWidth={2} />
         </div>
         <div className="min-w-0 flex-1 space-y-2">
@@ -69,7 +69,7 @@ export function ProPaywall({
           </div>
           <Link
             href={pricingUrl}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-wine transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-wine transition-colors"
           >
             <Sparkles className="h-3.5 w-3.5" />
             Unlock Pro
@@ -87,14 +87,14 @@ export function ProPaywall({
           className,
         )}
       >
-        <div className="h-8 w-8 rounded-full bg-amber-500/15 text-amber-600 flex items-center justify-center">
+        <div className="flex h-8 w-8 items-center justify-center text-amber-500">
           <Lock className="h-3.5 w-3.5" strokeWidth={2.25} />
         </div>
         <p className="text-xs font-semibold text-foreground">{title}</p>
         <Link
           href={pricingUrl}
           onClick={(e) => e.stopPropagation()}
-          className="inline-flex items-center gap-1 rounded-md bg-brand-primary px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-brand-wine transition-colors"
+          className="inline-flex items-center gap-1 rounded-lg bg-brand-primary px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-brand-wine transition-colors"
         >
           <Crown className="h-3 w-3" />
           Pro
@@ -139,14 +139,14 @@ export function ProPaywall({
         <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2">
           <Link
             href={pricingUrl}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-primary px-5 py-3 text-sm font-semibold text-white shadow-sm shadow-brand-glow hover:bg-brand-wine transition-all active:scale-[0.98]"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-primary px-5 py-3 text-sm font-semibold text-white shadow-brand-glow hover:bg-brand-wine transition-all active:scale-[0.98]"
           >
             <Sparkles className="h-4 w-4" />
             Unlock everything
           </Link>
           <Link
             href="/tests"
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-5 py-3 text-sm font-semibold text-foreground hover:bg-secondary/40 transition-colors"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-5 py-3 text-sm font-semibold text-foreground hover:bg-secondary/40 transition-colors"
           >
             Browse free tests
           </Link>
@@ -163,7 +163,7 @@ export function ProBadge({ className }: { className?: string }) {
       variant="outline"
       className={cn(
         CARD_CHIP,
-        "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 uppercase",
+        "border-transparent bg-transparent text-amber-600 uppercase",
         className,
       )}
     >
@@ -180,7 +180,7 @@ export function FreeBadge({ className }: { className?: string }) {
       variant="outline"
       className={cn(
         CARD_CHIP,
-        "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 uppercase",
+        "border-transparent bg-transparent text-emerald-600 uppercase",
         className,
       )}
     >

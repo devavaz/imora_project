@@ -54,7 +54,7 @@ export default function LessonQuiz({
       {/* Header */}
       <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${barClass}/12 ${tintClass}`}>
+          <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${barClass}/12 ${tintClass}`}>
             <Brain size={18} weight="fill" />
           </span>
           <div>
@@ -97,7 +97,7 @@ export default function LessonQuiz({
                     type="button"
                     onClick={() => pick(ci)}
                     disabled={answered}
-                    className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm font-medium text-foreground/85 transition-all ${state} ${
+                    className={`flex w-full items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left text-sm font-medium text-foreground/85 transition-all ${state} ${
                       answered ? "cursor-default" : "cursor-pointer"
                     }`}
                   >

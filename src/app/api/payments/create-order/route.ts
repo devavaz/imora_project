@@ -3,6 +3,8 @@ import { adminDb } from "@/lib/firebase/admin";
 import { getUser } from "@/lib/auth-server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { PLANS, isPlanId, type PlanId } from "@/lib/payments";
+import { applyReferralDiscount } from "@/lib/referrals/codes";
+import { activeSale, saleDiscountPct } from "@/lib/sale";
 import { apiError, apiUnauthorized } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +32,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
     }
 
+    // Server decides the sale — the client never gets to name a discount.
+    // LemonSqueezy variant prices are fixed in their dashboard, so the card
+    // charge stays at list price; the sale price is the UzCard transfer amount
+    // (the modal says so) and is recorded here for ops.
+    const sale = activeSale();
+    const salePct = saleDiscountPct();
     const { amount } = PLANS[plan as PlanId];
+    const saleAmount =
+      salePct > 0 ? applyReferralDiscount(amount, salePct).totalPrice : null;
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://get9.uz";
 
     const variantId =
@@ -61,6 +71,9 @@ export async function POST(req: Request) {
       provider: "lemonsqueezy",
       status: "pending",
       promoCode,
+      saleId: sale?.id ?? null,
+      salePct,
+      saleAmount,
       createdAt: new Date().toISOString(),
     });
 

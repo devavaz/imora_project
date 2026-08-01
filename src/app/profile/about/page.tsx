@@ -81,7 +81,7 @@ export default function AboutPage() {
             {FEATURES.map((f) => (
               <div
                 key={f.title}
-                className="rounded-xl bg-white ring-1 ring-black/[0.04] p-4"
+                className="rounded-lg bg-white ring-1 ring-black/[0.04] p-4"
               >
                 <h3 className="text-sm font-bold">{f.title}</h3>
                 <p className="mt-1 text-sm text-muted leading-relaxed">{f.body}</p>

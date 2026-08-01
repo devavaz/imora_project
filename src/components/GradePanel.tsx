@@ -68,7 +68,7 @@ export default function GradePanel({
           <Sparkle size={16} weight="duotone" className="text-[var(--green)]" />
           <span className="text-sm font-bold t-ink">{title}</span>
         </div>
-        <div className="flex items-baseline gap-2 rounded-xl bg-tint px-3 py-1.5">
+        <div className="flex items-baseline gap-2 rounded-lg bg-tint px-3 py-1.5">
           <span className="eyebrow text-[9px]">Band</span>
           <span className={`display nums text-2xl leading-none ${tone.text}`}>
             {grade.band.toFixed(1)}
@@ -103,7 +103,7 @@ export default function GradePanel({
 
         {/* Summary */}
         {grade.summary && (
-          <p className="rounded-xl bg-paper-2 p-3.5 text-[13px] leading-relaxed t-soft">
+          <p className="rounded-lg bg-paper-2 p-3.5 text-[13px] leading-relaxed t-soft">
             {grade.summary}
           </p>
         )}

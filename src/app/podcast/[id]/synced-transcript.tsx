@@ -66,7 +66,7 @@ export function SyncedTranscript({
           <div key={si} className={speaker ? "flex gap-3" : "pl-1 border-l-2 border-border"}>
             {speaker && (
               <span
-                className={`shrink-0 h-fit rounded-md border px-2 py-0.5 text-[11px] font-semibold ${speakerColor(
+                className={`shrink-0 h-fit rounded-lg border px-2 py-0.5 text-[11px] font-semibold ${speakerColor(
                   speaker,
                   order,
                 )}`}

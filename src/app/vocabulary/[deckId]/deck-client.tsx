@@ -66,10 +66,11 @@ function Ring({
   );
 }
 
+// SRS state as text colour only — no fill. See the `.tag` token in globals.css.
 const STATE_STYLE: Record<VocabWordState, { label: string; cls: string }> = {
-  mastered: { label: "Mastered", cls: "bg-emerald-500/12 text-emerald-600" },
-  learning: { label: "Learning", cls: "bg-amber-500/12 text-amber-600" },
-  new: { label: "New", cls: "bg-secondary text-muted-foreground" },
+  mastered: { label: "Mastered", cls: "text-emerald-600" },
+  learning: { label: "Learning", cls: "text-amber-600" },
+  new: { label: "New", cls: "text-muted" },
 };
 
 type FilterId = "all" | "due" | "learning" | "mastered" | "new";
@@ -130,10 +131,10 @@ export function DeckClient({ deckId }: { deckId: string }) {
         All decks
       </Link>
 
-      <div className="rounded-2xl bg-white border border-border shadow-sm p-5 sm:p-6">
+      <div className="pane p-5 sm:p-6">
         <div className="flex items-start gap-4">
           <div
-            className="h-12 w-12 rounded-xl flex items-center justify-center shrink-0"
+            className="h-12 w-12 rounded-lg flex items-center justify-center shrink-0"
             style={{ backgroundColor: deck.tint.surface, color: deck.tint.accent }}
           >
             <deck.icon className="h-5 w-5" strokeWidth={1.85} />
@@ -183,7 +184,7 @@ export function DeckClient({ deckId }: { deckId: string }) {
           {words.length > 0 ? (
             <Link
               href={`/vocabulary/${deck.id}/review`}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-primary-hover active:scale-[0.98]"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-white transition-all hover:bg-primary-hover active:scale-[0.98]"
             >
               {dueCount > 0
                 ? `Review ${strictlyDue + newCount} ready`
@@ -193,7 +194,7 @@ export function DeckClient({ deckId }: { deckId: string }) {
           ) : isMine ? (
             <Link
               href="/vocabulary"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-bold text-foreground transition-all hover:border-primary/30 hover:text-primary"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-white px-4 py-2.5 text-sm font-bold text-foreground transition-all hover:border-primary/30 hover:text-primary"
             >
               Browse decks to save words
               <ArrowRight className="h-4 w-4" />
@@ -213,9 +214,9 @@ export function DeckClient({ deckId }: { deckId: string }) {
                     key={f.id}
                     onClick={() => setFilter(f.id)}
                     className={cn(
-                      "text-xs font-semibold tracking-tight transition-all px-2.5 py-1.5 rounded-md cursor-pointer outline-none flex items-center gap-1.5",
+                      "text-xs font-semibold tracking-tight transition-all px-2.5 py-1.5 rounded-lg cursor-pointer outline-none flex items-center gap-1.5",
                       active
-                        ? "bg-white text-primary shadow-sm ring-1 ring-black/[0.03]"
+                        ? "bg-white text-primary ring-1 ring-black/[0.03]"
                         : "text-muted-foreground/60 hover:text-foreground hover:bg-secondary/20",
                     )}
                   >
@@ -303,7 +304,7 @@ function WordRow({
   const state = STATE_STYLE[word.state];
 
   return (
-    <div className="rounded-xl bg-white border border-border shadow-sm overflow-hidden transition-all hover:border-primary/20">
+    <div className="pane pane-interactive overflow-hidden">
       <div className="flex items-stretch">
         <button
           type="button"
@@ -328,10 +329,7 @@ function WordRow({
           <div className="flex items-center gap-2 shrink-0">
             <BoxDots box={word.box} accent={accent} />
             <span
-              className={cn(
-                "text-[10px] font-semibold uppercase tracking-wide rounded-full px-2 py-0.5",
-                state.cls,
-              )}
+              className={cn("tag uppercase tracking-wide", state.cls)}
             >
               {state.label}
             </span>

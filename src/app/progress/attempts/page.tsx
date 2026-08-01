@@ -24,11 +24,12 @@ import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 
 type ModuleKey = "reading" | "listening" | "writing" | "speaking";
 
-const TABS: { key: ModuleKey; label: string; icon: PhIcon; tint: string; surface: string }[] = [
-  { key: "reading", label: "Reading", icon: BookOpen, tint: "text-blue-500", surface: "bg-blue-500/10" },
-  { key: "listening", label: "Listening", icon: Headphones, tint: "text-violet-500", surface: "bg-violet-500/10" },
-  { key: "writing", label: "Writing", icon: PencilLine, tint: "text-coral", surface: "bg-coral/10" },
-  { key: "speaking", label: "Speaking", icon: Microphone, tint: "text-emerald-500", surface: "bg-emerald-500/10" },
+// Module identity is carried by the glyph alone — no tinted surfaces.
+const TABS: { key: ModuleKey; label: string; icon: PhIcon; tint: string }[] = [
+  { key: "reading", label: "Reading", icon: BookOpen, tint: "text-blue-500" },
+  { key: "listening", label: "Listening", icon: Headphones, tint: "text-violet-500" },
+  { key: "writing", label: "Writing", icon: PencilLine, tint: "text-coral" },
+  { key: "speaking", label: "Speaking", icon: Microphone, tint: "text-emerald-500" },
 ];
 
 interface Attempt {
@@ -57,11 +58,12 @@ interface AttemptCountsResponse {
   pageSize: number;
 }
 
+/** Score strength as text colour only — state never gets a fill. */
 function pctTone(pct: number | null): string {
-  if (pct == null) return "bg-secondary text-muted-foreground";
-  if (pct >= 75) return "bg-emerald-500/10 text-emerald-600";
-  if (pct >= 50) return "bg-amber-500/10 text-amber-600";
-  return "bg-coral/10 text-coral";
+  if (pct == null) return "text-muted";
+  if (pct >= 75) return "text-emerald-600";
+  if (pct >= 50) return "text-amber-600";
+  return "text-coral";
 }
 
 function partLabel(activityType: string | null): string | null {
@@ -102,12 +104,13 @@ function fmtTime(seconds: number): string {
   return `${m} min`;
 }
 
-const MODULE_BTN: Record<ModuleKey, string> = {
-  reading: "bg-blue-500/10 text-blue-600 border border-blue-500/20 hover:bg-blue-500/15 dark:text-blue-400 dark:border-blue-500/30",
-  listening: "bg-violet-500/10 text-violet-600 border border-violet-500/20 hover:bg-violet-500/15 dark:text-violet-400 dark:border-violet-500/30",
-  writing: "bg-coral/10 text-coral border border-coral/20 hover:bg-coral/15 dark:border-coral/30",
-  speaking: "bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 hover:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/30",
-};
+/**
+ * Review button. One neutral treatment for all four modules: the row already
+ * says which module it is (tab, glyph, title), so tinting the button four ways
+ * added colour without adding information.
+ */
+const REVIEW_BTN =
+  "bg-surface text-foreground hover:bg-border/60";
 
 // Cursor pagination state: the boundary `completed_at` to seek from, the
 // direction, and a local page index purely for the "Page X of Y" display.
@@ -204,7 +207,7 @@ export default function AttemptsPage() {
                 <Icon size={16} weight={on ? "fill" : "regular"} />
                 {t.label}
                 {count ? (
-                  <span className={`rounded-full px-1.5 py-px text-[10px] font-bold ${on ? t.surface : "bg-secondary text-muted-foreground"}`}>
+                  <span className={`text-[10px] font-bold ${on ? "text-foreground" : "text-muted"}`}>
                     {count}
                   </span>
                 ) : null}
@@ -216,9 +219,7 @@ export default function AttemptsPage() {
         {/* Section header + pagination */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${active.surface}`}>
-              <ActiveIcon size={15} weight="duotone" className={active.tint} />
-            </span>
+            <ActiveIcon size={18} weight="duotone" className={active.tint} />
             <div>
               <p className="text-sm font-semibold text-foreground leading-tight">{active.label} attempts</p>
               <p className="text-[11px] text-muted-foreground">
@@ -234,7 +235,7 @@ export default function AttemptsPage() {
             <button
               onClick={goPrev}
               disabled={currentPage <= 1 || isFetching}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-secondary disabled:opacity-40 disabled:hover:bg-card"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface text-muted transition-colors hover:bg-border/60 disabled:opacity-40 disabled:hover:bg-surface"
             >
               <CaretLeft size={15} weight="bold" />
             </button>
@@ -250,7 +251,7 @@ export default function AttemptsPage() {
 
         {/* Attempts list */}
         {attempts.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-card px-6 py-14 text-center">
+          <div className="rounded-lg border border-dashed border-border px-6 py-14 text-center">
             <ActiveIcon size={28} weight="duotone" className={`mx-auto ${active.tint}`} />
             <p className="mt-3 text-sm font-semibold text-foreground">No {active.label.toLowerCase()} attempts yet</p>
             <p className="mt-0.5 text-xs text-muted-foreground">Finish a {active.label.toLowerCase()} test to see it here.</p>
@@ -266,35 +267,27 @@ export default function AttemptsPage() {
             {attempts.map((a) => {
               const part = partLabel(a.activityType);
               return (
-                <div key={a.id} className="rounded-xl border border-border bg-card p-4 sm:p-5">
+                <div key={a.id} className="pane p-4 sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-sm font-bold text-foreground">{a.label}</h3>
                         {a.isDrill ? (
-                          <span className="flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-600">
-                            <Target size={11} weight="fill" />
+                          <span className="tag">
+                            <Target size={11} weight="fill" className="text-amber-500" />
                             Drill
                           </span>
                         ) : null}
                         {a.incomplete ? (
-                          <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
-                            Incomplete
-                          </span>
+                          <span className="tag">Incomplete</span>
                         ) : null}
                         {part ? (
-                          <span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                            {part}
-                          </span>
+                          <span className="tag">{part}</span>
                         ) : null}
                         {a.band != null ? (
-                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
-                            Band {a.band.toFixed(1)}
-                          </span>
+                          <span className="tag font-bold text-foreground">Band {a.band.toFixed(1)}</span>
                         ) : a.pct != null ? (
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${pctTone(a.pct)}`}>
-                            {a.pct}%
-                          </span>
+                          <span className={`tag font-bold ${pctTone(a.pct)}`}>{a.pct}%</span>
                         ) : null}
                       </div>
                       <p className="mt-0.5 text-[11px] text-muted-foreground">Attempt ID: #{a.id.slice(-6)}</p>
@@ -317,7 +310,7 @@ export default function AttemptsPage() {
                     </div>
                     <Link
                       href={reviewHref(a)}
-                      className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-all active:scale-[0.98] ${MODULE_BTN[a.module]}`}
+                      className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors active:scale-[0.98] ${REVIEW_BTN}`}
                     >
                       {a.isDrill ? <ArrowClockwise size={15} weight="bold" /> : <ChartBar size={15} weight="bold" />}
                       {a.isDrill ? "Practise again" : "Review attempt"}

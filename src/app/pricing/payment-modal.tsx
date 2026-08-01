@@ -13,7 +13,7 @@ import {
 } from "@phosphor-icons/react";
 
 import { useAuth } from "@/context/AuthContext";
-import { type ModalPlan, calculatePlanMetrics } from "./config";
+import { type ModalPlan, calculatePlanMetrics, planDiscount } from "./config";
 import {
   TELEGRAM_SUPPORT_HANDLE,
   proPaymentTelegramMessage,
@@ -53,7 +53,10 @@ export function PaymentModal({ plan, onClose, referral = null }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const p = PLAN_LABEL[plan];
-  const metrics = calculatePlanMetrics(plan, referral?.discountPct ?? 0);
+  // Sale vs teacher code — one effective discount, never both.
+  const discount = planDiscount(referral?.discountPct);
+  const onSale = discount.source === "sale" && discount.pct > 0;
+  const metrics = calculatePlanMetrics(plan, discount.pct);
   const catalogMetrics = calculatePlanMetrics(plan, 0);
   const uzAmount = `${metrics.formattedPrice} so'm`;
   const usdAmount = `~$${metrics.usdAmount}`;
@@ -67,7 +70,11 @@ export function PaymentModal({ plan, onClose, referral = null }: Props) {
       planTitle: p.title,
       amount: uzAmount,
       email: userEmail,
-      promoCode: referral?.code,
+      promoCode: discount.source === "referral" ? referral?.code : null,
+      // Tells ops why the transfer is under list price.
+      discountNote: onSale
+        ? `${discount.saleLabel ?? "Sale"} −${discount.pct}%`
+        : null,
     }),
   );
 
@@ -171,10 +178,12 @@ export function PaymentModal({ plan, onClose, referral = null }: Props) {
             <span className="text-sm font-medium text-slate-600">Total</span>
             <div className="text-right">
               <p className="text-base font-black tabular-nums text-slate-900">{uzAmount}</p>
-              {referral && metrics.referralDiscountAmount > 0 ? (
+              {metrics.discountAmount > 0 ? (
                 <p className="text-[11px] text-primary font-semibold">
-                  {referral.code} · −{referral.discountPct}% (was{" "}
-                  {catalogMetrics.formattedPrice})
+                  {onSale
+                    ? (discount.saleLabel ?? "Sale")
+                    : referral?.code}{" "}
+                  · −{metrics.discountPct}% (was {catalogMetrics.formattedPrice})
                 </p>
               ) : (
                 <p className="text-[11px] text-slate-400">{usdAmount} USD</p>
@@ -231,8 +240,10 @@ export function PaymentModal({ plan, onClose, referral = null }: Props) {
                   </p>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Visa · Mastercard · instant
-                    {referral
-                      ? " · teacher price via UzCard (card is full list price)"
+                    {metrics.discountAmount > 0
+                      ? onSale
+                        ? " · sale price via UzCard (card is full list price)"
+                        : " · teacher price via UzCard (card is full list price)"
                       : ""}
                   </p>
                 </div>

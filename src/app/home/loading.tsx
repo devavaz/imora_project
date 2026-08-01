@@ -9,7 +9,7 @@ import { Compass, Target, Polygon } from "@phosphor-icons/react/dist/ssr";
 
 function Card({ className = "", children }: { className?: string; children: React.ReactNode }) {
   return (
-    <div className={`overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.03] max-md:rounded-xl ${className}`}>
+    <div className={`pane overflow-hidden ${className}`}>
       {children}
     </div>
   );
@@ -18,20 +18,16 @@ function Card({ className = "", children }: { className?: string; children: Reac
 function CardHeader({
   icon,
   label,
-  iconBg,
   badge,
 }: {
   icon: React.ReactNode;
   label: string;
-  iconBg: string;
   badge?: React.ReactNode;
 }) {
   return (
     <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
-      <div className="flex items-center gap-2.5 max-md:gap-2">
-        <div className={`flex h-6 w-6 items-center justify-center rounded-md ${iconBg} max-md:h-5 max-md:w-5`}>
-          {icon}
-        </div>
+      <div className="flex items-center gap-2 max-md:gap-1.5">
+        {icon}
         <span className="text-sm font-bold text-foreground max-md:text-xs">{label}</span>
       </div>
       {badge}
@@ -62,7 +58,7 @@ export default function HomeLoading() {
         {/* Goals grid */}
         <div className="mb-6 grid grid-cols-4 gap-4 max-md:mb-4 max-md:grid-cols-2 max-md:gap-3">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-[136px] rounded-2xl skeleton max-md:h-[116px] max-md:rounded-xl" />
+            <div key={i} className="h-[136px] rounded-2xl skeleton max-md:h-[116px]" />
           ))}
         </div>
 
@@ -73,18 +69,15 @@ export default function HomeLoading() {
             {/* Today's Route */}
             <Card>
               <CardHeader
-                icon={<Compass size={13} weight="duotone" className="text-primary" />}
-                iconBg="bg-primary/10"
+                icon={<Compass size={16} weight="duotone" className="text-primary" />}
                 label="Today's Route"
                 badge={
-                  <span className="rounded-full bg-primary/10 px-3 py-0.5 text-[10px] font-bold text-primary">
-                    Recommended
-                  </span>
+                  <span className="tag">Recommended</span>
                 }
               />
               <div className="p-6 max-md:p-3.5">
-                <div className="flex items-center gap-5 rounded-xl bg-surface/40 p-5 max-md:gap-3 max-md:p-3">
-                  <div className="h-16 w-16 shrink-0 rounded-2xl skeleton max-md:h-11 max-md:w-11 max-md:rounded-xl" />
+                <div className="flex items-center gap-5 rounded-lg bg-surface/40 p-5 max-md:gap-3 max-md:p-3">
+                  <div className="h-16 w-16 shrink-0 rounded-lg skeleton max-md:h-11 max-md:w-11" />
                   <div className="flex-1 space-y-3 max-md:space-y-2">
                     <div className="h-3 w-24 rounded-lg skeleton" />
                     <div className="h-5 w-44 rounded-lg skeleton max-md:h-4 max-md:w-32" />
@@ -97,15 +90,14 @@ export default function HomeLoading() {
             {/* Daily Challenge */}
             <Card>
               <CardHeader
-                icon={<Target size={12} weight="duotone" className="text-coral" />}
-                iconBg="bg-coral/10"
+                icon={<Target size={16} weight="duotone" className="text-coral" />}
                 label="Daily Challenge"
               />
               <div className="p-6 max-md:p-3.5">
                 <div className="grid grid-cols-3 gap-3 max-md:flex max-md:gap-2.5 max-md:overflow-x-auto max-md:-mx-3.5 max-md:px-3.5 max-md:pb-1">
                   {[1, 2, 3].map((i) => (
-                    <div key={i} className="rounded-xl bg-surface/40 p-4 max-md:min-w-[200px] max-md:flex-shrink-0 max-md:p-3">
-                      <div className="h-10 w-10 rounded-xl skeleton max-md:h-8 max-md:w-8" />
+                    <div key={i} className="rounded-lg bg-surface/40 p-4 max-md:min-w-[200px] max-md:flex-shrink-0 max-md:p-3">
+                      <div className="h-10 w-10 rounded-lg skeleton max-md:h-8 max-md:w-8" />
                       <div className="mt-3 h-4 w-28 rounded-lg skeleton max-md:mt-2" />
                       <div className="mt-2 h-3 w-20 rounded-lg skeleton" />
                       <div className="mt-3 h-2 w-full rounded-full skeleton" />
@@ -168,8 +160,7 @@ export default function HomeLoading() {
             {/* Skill balance */}
             <Card>
               <CardHeader
-                icon={<Polygon size={13} weight="duotone" className="text-primary" />}
-                iconBg="bg-primary/10"
+                icon={<Polygon size={16} weight="duotone" className="text-primary" />}
                 label="Skill balance"
               />
               <div className="px-5 pb-5 pt-3 max-md:px-3.5">
@@ -180,11 +171,11 @@ export default function HomeLoading() {
             {/* Premium CTA */}
             <Card className="p-6 max-md:p-3.5">
               <div className="flex items-center gap-2">
-                <div className="h-5 w-5 rounded-md skeleton max-md:h-4 max-md:w-4" />
+                <div className="h-5 w-5 rounded-lg skeleton max-md:h-4 max-md:w-4" />
                 <div className="h-4 w-20 rounded skeleton" />
               </div>
               <div className="mt-2.5 h-3.5 w-44 rounded skeleton max-md:mt-2" />
-              <div className="mt-4 h-10 w-full rounded-xl skeleton max-md:mt-2.5" />
+              <div className="mt-4 h-10 w-full rounded-lg skeleton max-md:mt-2.5" />
             </Card>
           </div>
         </div>

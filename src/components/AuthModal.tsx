@@ -419,14 +419,14 @@ export default function AuthModal({
             <div className="flex gap-3">
               <button
                 onClick={handleGoogleSignIn}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl border-[1.5px] border-border bg-white py-2.5 text-sm font-semibold text-foreground transition-all hover:border-foreground/20 hover:shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg border-[1.5px] border-border bg-white py-2.5 text-sm font-semibold text-foreground transition-all hover:border-foreground/20 hover:shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
               >
                 <GoogleLogo size={18} weight="bold" />
                 Google
               </button>
               <button
                 onClick={() => goToView("telegram")}
-                className="flex flex-1 items-center justify-center gap-2 min-h-[42px] rounded-xl border-[1.5px] border-[#2AABEE]/40 bg-[#2AABEE]/5 text-sm font-semibold text-[#2AABEE] transition-all hover:border-[#2AABEE]/60 hover:shadow-[0_2px_8px_rgba(42,171,238,0.15)]"
+                className="flex flex-1 items-center justify-center gap-2 min-h-[42px] rounded-lg border-[1.5px] border-[#2AABEE]/40 bg-[#2AABEE]/5 text-sm font-semibold text-[#2AABEE] transition-all hover:border-[#2AABEE]/60 hover:shadow-[0_2px_8px_rgba(42,171,238,0.15)]"
               >
                 <PaperPlaneTilt size={18} weight="fill" />
                 Telegram
@@ -458,7 +458,7 @@ export default function AuthModal({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your name"
-                    className="w-full rounded-xl border-[1.5px] border-border bg-white py-3 pl-10 pr-4 text-sm text-foreground placeholder:text-muted/60 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
+                    className="w-full rounded-lg border-[1.5px] border-border bg-white py-3 pl-10 pr-4 text-sm text-foreground placeholder:text-muted/60 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
                   />
                 </div>
               )}
@@ -475,7 +475,7 @@ export default function AuthModal({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Email address"
-                  className="w-full rounded-xl border-[1.5px] border-border bg-white py-3 pl-10 pr-4 text-sm text-foreground placeholder:text-muted/60 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
+                  className="w-full rounded-lg border-[1.5px] border-border bg-white py-3 pl-10 pr-4 text-sm text-foreground placeholder:text-muted/60 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
                 />
               </div>
 
@@ -492,7 +492,7 @@ export default function AuthModal({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Password"
-                  className="w-full rounded-xl border-[1.5px] border-border bg-white py-3 pl-10 pr-11 text-sm text-foreground placeholder:text-muted/60 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
+                  className="w-full rounded-lg border-[1.5px] border-border bg-white py-3 pl-10 pr-11 text-sm text-foreground placeholder:text-muted/60 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
                 />
                 <button
                   type="button"
@@ -531,7 +531,7 @@ export default function AuthModal({
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {loading ? "Please wait…" : submitLabel}
                 {!loading && <ArrowRight size={16} weight="bold" />}
@@ -619,7 +619,7 @@ function VerifyBody({
         type="button"
         onClick={onCheck}
         disabled={checkingVerified}
-        className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+        className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {checkingVerified ? (
           "Checking…"
@@ -635,7 +635,7 @@ function VerifyBody({
         type="button"
         onClick={onResend}
         disabled={loading || resendCooldown > 0}
-        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-border bg-white py-2.5 text-sm font-semibold text-foreground transition-all hover:border-foreground/20 disabled:cursor-not-allowed disabled:opacity-50"
+        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border-[1.5px] border-border bg-white py-2.5 text-sm font-semibold text-foreground transition-all hover:border-foreground/20 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <ArrowsClockwise size={16} weight="bold" />
         {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend email"}

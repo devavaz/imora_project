@@ -37,7 +37,7 @@ function defaultStudentOption(tier: TeacherTier): string {
 
 function fieldClass(invalid?: boolean) {
   return cn(
-    "w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/70",
+    "w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/70",
     "focus:border-primary/50 focus:ring-2 focus:ring-primary/15",
     invalid ? "border-rose-300 focus:border-rose-400 focus:ring-rose-100" : "border-border",
   );
@@ -142,7 +142,7 @@ export function TeacherPartnerModal({ tier, onClose }: Props) {
         >
           {/* Earn summary */}
           <div className="mb-4 grid grid-cols-2 gap-2">
-            <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
+            <div className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5">
               <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 <HandCoins size={12} weight="fill" className="text-primary" />
                 You earn
@@ -152,7 +152,7 @@ export function TeacherPartnerModal({ tier, onClose }: Props) {
                 <span className="ml-1 text-xs font-semibold text-slate-500">recurring</span>
               </p>
             </div>
-            <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
+            <div className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5">
               <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 <UsersThree size={12} weight="fill" className="text-primary" />
                 Students save
@@ -242,7 +242,7 @@ export function TeacherPartnerModal({ tier, onClose }: Props) {
           <div className="mt-5 space-y-2.5">
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2AABEE] py-3.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#1c9ce0] active:scale-[0.99]"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#2AABEE] py-3.5 text-sm font-bold text-white transition-all hover:bg-[#1c9ce0] active:scale-[0.99]"
             >
               <PaperPlaneTilt size={18} weight="fill" />
               Continue on Telegram

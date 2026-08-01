@@ -109,11 +109,11 @@ export function VocabularyClient() {
           icon={<Bookmark className="h-4 w-4" />}
           label="My words"
           value={loading ? "—" : String(savedCount)}
-          accent="text-primary bg-primary/10"
+          accent="text-primary"
         />
       </div>
 
-      <div className="relative overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
+      <div className="relative overflow-hidden pane">
         <div
           className="absolute inset-0 opacity-[0.07]"
           style={{
@@ -136,7 +136,7 @@ export function VocabularyClient() {
           </div>
           <Link
             href={ctaHref}
-            className="shrink-0 inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white shadow-sm transition-all hover:bg-primary-hover active:scale-[0.98]"
+            className="shrink-0 inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover active:scale-[0.98]"
           >
             {totalDue > 0 ? "Review due" : "Start learning"}
             <ArrowRight className="h-4 w-4" />
@@ -187,7 +187,7 @@ function StatCard({
   accent: string;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-white p-3 shadow-sm">
+    <div className="pane">
       <div
         className={`inline-flex h-7 w-7 items-center justify-center rounded-lg ${accent}`}
       >
@@ -226,7 +226,7 @@ function DeckCard({
   return (
     <Link
       href={href}
-      className="group text-left flex flex-col rounded-xl bg-white border border-border shadow-sm transition-all duration-200 hover:shadow-md hover:border-primary/25 overflow-hidden"
+      className="group flex flex-col overflow-hidden pane pane-interactive text-left"
     >
       <div className="p-3 flex-1">
         <div className="flex items-start justify-between gap-2">
@@ -239,9 +239,7 @@ function DeckCard({
           <div className="flex items-center gap-1">
             {locked ? <ProBadge /> : isFree ? <FreeBadge /> : null}
             {deck.pinned && (
-              <span className="text-[9px] font-black uppercase tracking-wider text-primary bg-primary/10 rounded-full px-1.5 py-0.5">
-                yours
-              </span>
+              <span className="tag uppercase tracking-wider">yours</span>
             )}
           </div>
         </div>

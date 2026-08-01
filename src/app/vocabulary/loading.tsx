@@ -7,7 +7,7 @@ function Bar({ className }: { className?: string }) {
 /**
  * Mirrors VocabularyClient (src/app/vocabulary/vocabulary-client.tsx) exactly:
  * header → 3 stat cards → hero CTA → "Word decks" heading → deck grid.
- * Uses the same `bg-white border border-border shadow-sm` card chrome as the
+ * Uses the same `bg-white border border-border` card chrome as the
  * real page (and the /home skeleton) so the swap is seamless.
  * Keep in sync if the hub layout changes.
  */
@@ -27,7 +27,7 @@ export default function VocabularyLoading() {
         {/* Stat cards — Due today · Mastered · My words */}
         <div className="grid grid-cols-3 gap-2.5">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="rounded-xl border border-border bg-white p-3 shadow-sm">
+            <div key={i} className="pane">
               <Bar className="h-7 w-7 rounded-lg" />
               <Bar className="mt-2 h-6 w-10" />
               <Bar className="mt-1.5 h-2.5 w-16" />
@@ -36,14 +36,14 @@ export default function VocabularyLoading() {
         </div>
 
         {/* Hero CTA */}
-        <div className="relative overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
+        <div className="relative overflow-hidden pane">
           <div className="relative flex flex-col sm:flex-row sm:items-center gap-4 p-5 sm:p-6">
             <div className="flex-1 min-w-0 space-y-2.5">
               <Bar className="h-5 w-56 max-w-full" />
               <Bar className="h-3 w-full max-w-md" />
               <Bar className="h-3 w-4/5 max-w-sm" />
             </div>
-            <Bar className="h-11 w-36 rounded-xl shrink-0" />
+            <Bar className="h-11 w-36 rounded-lg shrink-0" />
           </div>
         </div>
 
@@ -58,7 +58,7 @@ export default function VocabularyLoading() {
           {Array.from({ length: 8 }).map((_, i) => (
             <div
               key={i}
-              className="rounded-xl bg-white border border-border shadow-sm overflow-hidden flex flex-col"
+              className="pane overflow-hidden flex flex-col"
             >
               <div className="p-3 flex-1">
                 <div className="flex items-start justify-between gap-2">

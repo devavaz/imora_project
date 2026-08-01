@@ -11,6 +11,8 @@ import DeferredFeedback from "@/components/DeferredFeedback";
 import ClickSound from "@/components/ClickSound";
 import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
 import { ToastHub } from "@/lib/toast";
+import XpFlyIn from "@/components/XpFlyIn";
+import SaleBanner from "@/components/SaleBanner";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
 
 // Only the app UI font on every page. Exam display/reading fonts load in
@@ -167,12 +169,17 @@ export default function RootLayout({
         <QueryProvider>
           <AuthProvider>
             <AuthGate>
-              <XpPillProvider>{children}</XpPillProvider>
+              <XpPillProvider>
+                {/* Promo bar sits in the body flow, right of the fixed sidebar. */}
+                <SaleBanner />
+                {children}
+              </XpPillProvider>
             </AuthGate>
             {/* Outside AuthGate so it can pop in on sign-in and never sits under the locked inert shell. */}
             <DeferredFeedback />
           </AuthProvider>
           <ToastHub />
+          <XpFlyIn />
           <ClickSound />
           <ServiceWorkerRegistrar />
         </QueryProvider>

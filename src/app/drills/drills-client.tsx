@@ -120,7 +120,7 @@ export function DrillsClient({
       ) : (
         <>
           {/* Explainer card — skill-specific */}
-          <div className="bg-brand-surface ring-1 ring-brand-primary/10 rounded-xl p-4 flex items-start gap-3">
+          <div className="bg-brand-surface ring-1 ring-brand-primary/10 rounded-lg p-4 flex items-start gap-3">
             <div className="h-8 w-8 rounded-lg bg-card border border-brand-primary/15 text-brand-primary flex items-center justify-center shrink-0">
               <Target className="h-4 w-4" />
             </div>
@@ -309,7 +309,7 @@ export function DrillsClient({
 function EmptyState() {
   return (
     <div className="py-16 text-center space-y-3 max-w-md mx-auto">
-      <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-secondary/40 border border-border">
+      <div className="inline-flex h-12 w-12 items-center justify-center rounded-lg bg-secondary/40 border border-border">
         <Target className="h-5 w-5 text-muted-foreground/55" />
       </div>
       <div className="space-y-1">

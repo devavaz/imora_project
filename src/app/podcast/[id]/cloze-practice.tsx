@@ -83,7 +83,7 @@ function MultipleChoiceItem({
               type="button"
               disabled={submitted}
               onClick={() => onSelect(opt)}
-              className={`flex w-full items-center gap-3 rounded-xl border px-4 py-2.5 text-left text-sm transition-colors ${cls}`}
+              className={`flex w-full items-center gap-3 rounded-lg border px-4 py-2.5 text-left text-sm transition-colors ${cls}`}
             >
               <span className="shrink-0 flex h-5 w-5 items-center justify-center rounded-full border border-current text-[10px] font-black">
                 {LABELS[i]}
@@ -126,7 +126,7 @@ function TrueFalseItem({
               type="button"
               disabled={submitted}
               onClick={() => onSelect(val)}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2.5 text-sm font-semibold transition-colors ${cls}`}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border py-2.5 text-sm font-semibold transition-colors ${cls}`}
             >
               {submitted && isAnswer   && <Check size={13} weight="bold" />}
               {submitted && isSelected && !isAnswer && <X size={13} weight="bold" />}
@@ -223,7 +223,7 @@ export function ClozePractice({ items, episodeId }: { items: PracticeQuestion[];
             type="button"
             disabled={!allAnswered}
             onClick={handleSubmit}
-            className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-opacity disabled:opacity-30 disabled:pointer-events-none"
+            className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-opacity disabled:opacity-30 disabled:pointer-events-none"
           >
             Check answers
           </button>
@@ -233,7 +233,7 @@ export function ClozePractice({ items, episodeId }: { items: PracticeQuestion[];
             <button
               type="button"
               onClick={reset}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-secondary transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-secondary transition-colors"
             >
               <ArrowsClockwise size={14} weight="bold" /> Try again
             </button>
