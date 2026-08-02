@@ -5,8 +5,17 @@
  *   node scripts/cambridge/validate-reading-drill.mjs rd-coral-reefs-tfng
  */
 
-import { readFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
+import {
+  FLOW_CHART_LAYOUTS,
+  TABLE_LAYOUTS,
+  NOTE_LAYOUTS,
+  SUMMARY_LAYOUTS,
+  classifyGroupLayout,
+  layoutVarietyVerdict,
+  loadPeerLayoutCounts,
+} from "../lib/context-layout.mjs";
 
 const id = process.argv[2];
 if (!id) { console.error("Usage: node validate-reading-drill.mjs <id>"); process.exit(1); }
@@ -129,6 +138,89 @@ else {
       const [, end] = group.range ?? [1, 0];
       if (maxCtxBlank !== end)
         err(`group.range[1]=${end} but highest blank in context is ${maxCtxBlank} — they must match`);
+    }
+  }
+
+  // UI layout variety — flow charts / tables / notes / summaries must rotate shapes
+  if (
+    group.type === "flow_chart_completion" ||
+    group.type === "table_completion" ||
+    group.type === "note_completion" ||
+    group.type === "summary_completion"
+  ) {
+    const classified = classifyGroupLayout(group);
+    if (classified) {
+      if (group.type === "flow_chart_completion") {
+        const ctx = String(group.context || "");
+        if (!ctx.trim()) err("flow_chart_completion: missing group.context");
+        else if (!/↓|▼|⬇|→|->|⇒|\|/.test(ctx)) {
+          err("flow_chart_completion: context needs step separators (↓ vertical, → horizontal, or | branches)");
+        }
+      }
+      if (group.type === "table_completion" && group.context && !String(group.context).includes("|")) {
+        err("table_completion: context must use pipe `|` column separators");
+      }
+      if (group.type === "summary_completion" && classified.layout === "single-block") {
+        // Hard fail for new reading summaries — walls of text are the monotony bug
+        let fresh = process.env.LAYOUT_VARIETY_STRICT === "1";
+        if (!fresh) {
+          try {
+            fresh = Date.now() - statSync(path).mtimeMs < 48 * 60 * 60 * 1000;
+          } catch {
+            fresh = true;
+          }
+        }
+        const msg =
+          "summary_completion layout is a single-block wall of text — add 3–4 section subheadings (sectioned-prose) like real IELTS";
+        if (fresh) err(msg);
+        else warn(msg);
+      }
+
+      const allowed =
+        classified.kind === "flow_chart"
+          ? [...FLOW_CHART_LAYOUTS]
+          : classified.kind === "table"
+            ? [...TABLE_LAYOUTS]
+            : classified.kind === "summary"
+              ? [...SUMMARY_LAYOUTS]
+              : [...NOTE_LAYOUTS];
+
+      const peers = loadPeerLayoutCounts({
+        dir: join(process.cwd(), "src/data/reading-drills"),
+        selfPath: path,
+        kind: classified.kind,
+        extractGroups: (j) => j.data?.group || j.group || null,
+        readFileSync,
+        readdirSync,
+        join,
+        resolve,
+      });
+
+      // Fresh files (< 48h) and LAYOUT_VARIETY_STRICT=1 get a hard ERROR on
+      // overused layouts so new generation cannot pile onto vertical-linear.
+      // Older inventory only warns, so re-validation still passes.
+      let isNew = process.env.LAYOUT_VARIETY_STRICT === "1";
+      if (!isNew) {
+        try {
+          const ageMs = Date.now() - statSync(path).mtimeMs;
+          isNew = ageMs < 48 * 60 * 60 * 1000;
+        } catch {
+          isNew = true;
+        }
+      }
+
+      const verdict = layoutVarietyVerdict(classified.kind, classified.layout, peers, allowed, {
+        isNew,
+      });
+
+      const inv = Object.entries(peers)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => `${k}:${v}`)
+        .join(" · ");
+      console.log(`  layout: ${classified.layout}${inv ? `  (peers — ${inv})` : ""}`);
+
+      if (verdict?.level === "error") err(verdict.message);
+      else if (verdict?.level === "warn") warn(verdict.message);
     }
   }
 }

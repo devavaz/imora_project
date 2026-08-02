@@ -51,7 +51,15 @@ TTS synthesis for listening drills:
 npm run tts:validate   # check which drills need audio
 npm run tts:synth      # synthesize audio via TTS
 npm run tts:gen        # generate drill content + audio
+node scripts/lib/layout-inventory.mjs flow_chart   # UI layout counts (flow/table/note)
 ```
+
+**Drill UI layout variety (listening + reading):** completion types must rotate handout
+shapes — not every flow chart is a vertical `↓` chain, not every table is a 3-col hire
+grid. Before authoring `flow_chart_completion` / `table_completion` / `note_completion`,
+run `node scripts/lib/layout-inventory.mjs <kind>` and pick an underused layout.
+New drills that pile onto the dominant shape fail validate (`scripts/lib/context-layout.mjs`).
+Layout banks live in `.grok/skills/gen-drill/SKILL.md` and `gen-reading-drill/SKILL.md`.
 
 R2 asset upload:
 ```bash

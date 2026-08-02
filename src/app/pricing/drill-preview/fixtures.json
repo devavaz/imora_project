@@ -1,0 +1,1095 @@
+[
+  {
+    "label": "flow_chart_completion • barrons-practice-exams-3/test-3.json",
+    "group": {
+      "range": [
+        24,
+        30
+      ],
+      "type": "flow_chart_completion",
+      "instructions": "Complete the outline showing the steps the students will take to complete their projects.\nWrite NO MORE THAN THREE WORDS for each answer.",
+      "wordLimit": "NO MORE THAN THREE WORDS",
+      "context": "Steps to Complete the Project\n\nA. Read 24_____\n↓\nB. 25_____ their questionnaire\n↓\nC. Ask the professor to 26_____\n↓\nD. Conduct 27_____\n↓\nE. Get together to 28_____\n↓\nF. Prepare 29_____\n↓\nG. Give 30_____",
+      "items": [
+        {
+          "number": 24,
+          "prompt": "A. Read 24_____"
+        },
+        {
+          "number": 25,
+          "prompt": "B. 25_____ their questionnaire"
+        },
+        {
+          "number": 26,
+          "prompt": "C. Ask the professor to 26_____"
+        },
+        {
+          "number": 27,
+          "prompt": "D. Conduct 27_____"
+        },
+        {
+          "number": 28,
+          "prompt": "E. Get together to 28_____"
+        },
+        {
+          "number": 29,
+          "prompt": "F. Prepare 29_____"
+        },
+        {
+          "number": 30,
+          "prompt": "G. Give 30_____"
+        }
+      ]
+    }
+  },
+  {
+    "label": "flow_chart_completion • cambridge-12/test-2.json",
+    "group": {
+      "range": [
+        26,
+        30
+      ],
+      "type": "flow_chart_completion",
+      "instructions": "Complete the flow-chart below.\n\nChoose FIVE answers from the box and write the correct letter, A–G, next to Questions 26–30.",
+      "choices": [
+        {
+          "label": "A",
+          "text": "bullet points"
+        },
+        {
+          "label": "B",
+          "text": "film"
+        },
+        {
+          "label": "C",
+          "text": "notes"
+        },
+        {
+          "label": "D",
+          "text": "structure"
+        },
+        {
+          "label": "E",
+          "text": "student paper"
+        },
+        {
+          "label": "F",
+          "text": "textbook"
+        },
+        {
+          "label": "G",
+          "text": "documentary"
+        }
+      ],
+      "context": "How James will write his paper on the Vikings\n\nHe'll read a 26_____ and choose his topic.\n↓\nHe'll borrow a 27_____ from Beth.\n↓\nHe'll plan the 28_____ of the paper.\n↓\nHe'll read some source material and write 29_____.\n↓\nHe'll write the paper using 30_____.\n↓\nHe'll write the complete paper.",
+      "items": [
+        {
+          "number": 26,
+          "prompt": "He'll read a 26_____ and choose his topic."
+        },
+        {
+          "number": 27,
+          "prompt": "He'll borrow a 27_____ from Beth."
+        },
+        {
+          "number": 28,
+          "prompt": "He'll plan the 28_____ of the paper."
+        },
+        {
+          "number": 29,
+          "prompt": "He'll read some source material and write 29_____."
+        },
+        {
+          "number": 30,
+          "prompt": "He'll write the paper using 30_____."
+        }
+      ]
+    }
+  },
+  {
+    "label": "flow_chart_completion • cambridge-12/test-3.json",
+    "group": {
+      "range": [
+        21,
+        26
+      ],
+      "type": "flow_chart_completion",
+      "instructions": "Complete the flow-chart below.\n\nChoose SIX answers from the box and write the correct letter, A-H, next to Questions 21-26.",
+      "choices": [
+        {
+          "label": "A",
+          "text": "patterns"
+        },
+        {
+          "label": "B",
+          "text": "names"
+        },
+        {
+          "label": "C",
+          "text": "sources"
+        },
+        {
+          "label": "D",
+          "text": "questions"
+        },
+        {
+          "label": "E",
+          "text": "employees"
+        },
+        {
+          "label": "F",
+          "text": "solutions"
+        },
+        {
+          "label": "G",
+          "text": "headings"
+        },
+        {
+          "label": "H",
+          "text": "officials"
+        }
+      ],
+      "context": "STAGES IN DOING A TOURISM CASE STUDY\n\nRESEARCH\n\nLocate and read relevant articles, noting key information and also 21_____\n↓\nIdentify a problem or need\n↓\nSelect interviewees – these may be site 22_____, visitors or city 23_____\n↓\nPrepare and carry out interviews. If possible, collect statistics.\n↓\nCheck whether 24_____ of interviewees can be used\n↓\nANALYSIS\n↓\nSelect relevant information and try to identify 25_____\n↓\nDecide on the best form of visuals\n↓\nWRITING THE CASE STUDY\n↓\nGive some background before writing the main sections\n↓\nDo NOT end with 26_____",
+      "items": [
+        {
+          "number": 21,
+          "prompt": "Locate and read relevant articles, noting key information and also 21_____"
+        },
+        {
+          "number": 22,
+          "prompt": "Select interviewees – these may be site 22_____"
+        },
+        {
+          "number": 23,
+          "prompt": "visitors or city 23_____"
+        },
+        {
+          "number": 24,
+          "prompt": "Check whether 24_____ of interviewees can be used"
+        },
+        {
+          "number": 25,
+          "prompt": "Select relevant information and try to identify 25_____"
+        },
+        {
+          "number": 26,
+          "prompt": "Do NOT end with 26_____"
+        }
+      ]
+    }
+  },
+  {
+    "label": "flow_chart_completion • cambridge-16/test-2.json",
+    "group": {
+      "range": [
+        25,
+        30
+      ],
+      "type": "flow_chart_completion",
+      "instructions": "Complete the flow chart below.\nWrite ONE WORD ONLY for each answer.",
+      "wordLimit": "ONE WORD ONLY",
+      "context": "Assignment plan\n\nDecide on research question:\nIs there a relationship between hours of sleep and number of dreams?\n▼\nDecide on sample:\nTwelve students from the 25_____ department\n▼\nDecide on methodology:\nSelf-reporting\n▼\nDecide on procedure:\nAnswers on 26_____\n▼\nCheck ethical guidelines for working with 27_____\n▼\nEnsure that risk is assessed and 28_____ is kept to a minimum\n▼\nAnalyse the results\nCalculate the correlation and make a 29_____\n▼\n30_____ the research",
+      "items": [
+        {
+          "number": 25,
+          "prompt": "Twelve students from the _____ department"
+        },
+        {
+          "number": 26,
+          "prompt": "Answers on _____"
+        },
+        {
+          "number": 27,
+          "prompt": "Check ethical guidelines for working with _____"
+        },
+        {
+          "number": 28,
+          "prompt": "Ensure that risk is assessed and _____ is kept to a minimum"
+        },
+        {
+          "number": 29,
+          "prompt": "Calculate the correlation and make a _____"
+        },
+        {
+          "number": 30,
+          "prompt": "_____ the research"
+        }
+      ]
+    }
+  },
+  {
+    "label": "flow_chart_completion • cambridge-5/test-2.json",
+    "group": {
+      "range": [
+        4,
+        8
+      ],
+      "type": "flow_chart_completion",
+      "instructions": "Complete the flow-chart.\nChoose ONE WORD ONLY from the passage for each answer.\nWrite your answers in boxes 4–8 on your answer sheet.",
+      "items": [
+        {
+          "number": 4,
+          "prompt": "stage one resin, called 4_____"
+        },
+        {
+          "number": 5,
+          "prompt": "5_____ (e.g. cotton, asbestos)"
+        },
+        {
+          "number": 6,
+          "prompt": "6_____ (ammonia + formaldehyde)"
+        },
+        {
+          "number": 7,
+          "prompt": "resulting powder was 7_____ Bakelite"
+        },
+        {
+          "number": 8,
+          "prompt": "apply intense heat and 8_____"
+        }
+      ],
+      "context": "The Production of Bakelite\n\nphenol + formaldehyde\n↓ combine under vacuum\nstage one resin, called 4_____\n↓ cool until hardened → break up and grind into powder\nadd 5_____ (e.g. cotton, asbestos)\ncatalysts\n6_____ (ammonia + formaldehyde)\n↓ cool until hardened → break up and grind into powder\nresulting granular powder = 7_____ Bakelite\n↓ heat → pour into mould\napply intense heat and 8_____\n↓ cool until hardened",
+      "wordLimit": "ONE WORD ONLY"
+    }
+  },
+  {
+    "label": "flow_chart_completion • cambridge-6/test-3.json",
+    "group": {
+      "range": [
+        38,
+        40
+      ],
+      "type": "flow_chart_completion",
+      "instructions": "Complete the flowchart below. Choose NO MORE THAN TWO WORDS from the passage for each answer. Write your answers in boxes 38-40 on your answer sheet.",
+      "wordLimit": "NO MORE THAN TWO WORDS",
+      "context": "How a caloric-restriction mimetic works\n\nCR mimetic\n↓\nless 38_____ is processed\n↓\nproduction of ATP is decreased\n↙                    ↘\nTheory 1:                    Theory 2:\ncells less damaged            cells focus on 40_____\nby disease because            because food is in\nfewer 39_____ are emitted     short supply",
+      "items": [
+        {
+          "number": 38,
+          "prompt": "less 38_____ is processed"
+        },
+        {
+          "number": 39,
+          "prompt": "fewer 39_____ are emitted"
+        },
+        {
+          "number": 40,
+          "prompt": "cells focus on 40_____ because food is in short supply"
+        }
+      ]
+    }
+  },
+  {
+    "label": "flow_chart_completion • gold-1/test-34.json",
+    "group": {
+      "range": [
+        21,
+        26
+      ],
+      "type": "flow_chart_completion",
+      "instructions": "Complete the flow chart below. What did each of the following studies find? Choose SIX answers from the box and write the correct letter, A–I, next to questions 21–26.",
+      "context": "History of vitamin supplements\n\nOptions:\nA — lifestyle changes\nB — famous people\nC — scientific findings\nD — industrial processes\nE — poor diet\nF — effective packaging\nG — toxic substances\nH — processed foods\nI — alarming images\n\nPrior to 1900s: Physical weakness is thought to be caused by 21_____\n↓\nEarly 1900s: research shows a link between 22_____ and sickness\n↓\n1930s: governments become concerned about the popularity of 23_____\n↓\n1940s: 24_____ convince housewives to buy vitamin supplements\n↓\n1950s: 25_____ make vitamin supplements more accessible to consumers\n↓\n1960s to present day: vitamin supplement sales continue to rise because of 26_____",
+      "choices": [
+        {
+          "label": "A",
+          "text": "lifestyle changes"
+        },
+        {
+          "label": "B",
+          "text": "famous people"
+        },
+        {
+          "label": "C",
+          "text": "scientific findings"
+        },
+        {
+          "label": "D",
+          "text": "industrial processes"
+        },
+        {
+          "label": "E",
+          "text": "poor diet"
+        },
+        {
+          "label": "F",
+          "text": "effective packaging"
+        },
+        {
+          "label": "G",
+          "text": "toxic substances"
+        },
+        {
+          "label": "H",
+          "text": "processed foods"
+        },
+        {
+          "label": "I",
+          "text": "alarming images"
+        }
+      ],
+      "items": [
+        {
+          "number": 21,
+          "prompt": "Prior to 1900s: Physical weakness is thought to be caused by _____"
+        },
+        {
+          "number": 22,
+          "prompt": "Early 1900s: research shows a link between _____ and sickness"
+        },
+        {
+          "number": 23,
+          "prompt": "1930s: governments become concerned about the popularity of _____"
+        },
+        {
+          "number": 24,
+          "prompt": "1940s: _____ convince housewives to buy vitamin supplements"
+        },
+        {
+          "number": 25,
+          "prompt": "1950s: _____ make vitamin supplements more accessible to consumers"
+        },
+        {
+          "number": 26,
+          "prompt": "1960s to present day: vitamin supplement sales continue to rise because of _____"
+        }
+      ]
+    }
+  },
+  {
+    "label": "flow_chart_completion • gold-1/test-37.json",
+    "group": {
+      "range": [
+        27,
+        30
+      ],
+      "type": "flow_chart_completion",
+      "instructions": "Complete the flow chart below. Choose NO MORE THAN TWO WORDS for each answer.",
+      "wordLimit": "NO MORE THAN TWO WORDS",
+      "context": "How the cultivation of palm oil developed\n\nEarly 1900s:\nPalm oil trees were taken from 27_____ to SE Asia by colonists.\nDemand remained low due to the availability of 28_____ and other plant oils.\n↓\n1920s:\nAdvances in technology meant palm oil had less taste.\n↓\n1950s:\nImprovements in the 29_____ of palm oil trees increased production and reduced prices.\nHydrogenated fats were increasingly used to help with preserving foods.\n↓\n1980s and 1990s:\nHydrogenated fats were found to be bad for people's 30_____",
+      "items": [
+        {
+          "number": 27,
+          "prompt": "Palm oil trees were taken from _____ to SE Asia by colonists."
+        },
+        {
+          "number": 28,
+          "prompt": "Demand low due to availability of _____ and other plant oils."
+        },
+        {
+          "number": 29,
+          "prompt": "Improvements in the _____ of palm oil trees increased production."
+        },
+        {
+          "number": 30,
+          "prompt": "Hydrogenated fats found to be bad for people's _____."
+        }
+      ]
+    }
+  },
+  {
+    "label": "note_completion • actual-tests-reading/test-2.json",
+    "group": {
+      "range": [
+        18,
+        21
+      ],
+      "type": "note_completion",
+      "instructions": "Fill in the blanks with NO MORE THAN THREE WORDS from the passage.",
+      "wordLimit": "NO MORE THAN THREE WORDS from the passage",
+      "context": "Conditions which favour the growth of toxic algae include high levels of\n18_____ and 19_____ fish feeding together.\n\nResearch scientists at the international conference learned about 20_____\ntoxic algae and how they are spreading around the world in water 21_____.",
+      "items": [
+        {
+          "number": 18,
+          "prompt": "high levels of 18_____"
+        },
+        {
+          "number": 19,
+          "prompt": "and 19_____ fish feeding together"
+        },
+        {
+          "number": 20,
+          "prompt": "learned about 20_____ toxic algae"
+        },
+        {
+          "number": 21,
+          "prompt": "in water 21_____"
+        }
+      ]
+    }
+  },
+  {
+    "label": "table_completion • actual-tests-reading/test-4.json",
+    "group": {
+      "range": [
+        32,
+        33
+      ],
+      "type": "table_completion",
+      "instructions": "Complete the following using NO MORE THAN THREE WORDS from the passage.",
+      "wordLimit": "NO MORE THAN THREE WORDS from the passage",
+      "context": " | Hemp | Marijuana\nFibre | strong and durable | 32_____\nDrug Content | 33_____ | up to 10% THC",
+      "items": [
+        {
+          "number": 32,
+          "prompt": "Marijuana fibre quality: 32_____"
+        },
+        {
+          "number": 33,
+          "prompt": "Hemp drug content: 33_____"
+        }
+      ]
+    }
+  },
+  {
+    "label": "form_completion • cambridge-10/test-1.json",
+    "group": {
+      "range": [
+        1,
+        6
+      ],
+      "type": "form_completion",
+      "instructions": "Questions 1-6. Complete the form below. Write ONE WORD AND/OR A NUMBER for each answer.",
+      "items": [
+        {
+          "number": 1,
+          "prompt": "Address: 24 1_____ Road"
+        },
+        {
+          "number": 2,
+          "prompt": "Heard about company from: 2_____"
+        },
+        {
+          "number": 3,
+          "prompt": "Los Angeles: customer wants to visit some 3_____ parks with her children"
+        },
+        {
+          "number": 4,
+          "prompt": "Yosemite Park: customer wants to stay in a lodge, not a 4_____"
+        },
+        {
+          "number": 5,
+          "prompt": "Customer wants to see the 5_____ on the way to Cambria"
+        },
+        {
+          "number": 6,
+          "prompt": "At San Diego, wants to spend time on the 6_____"
+        }
+      ],
+      "context": "**SELF-DRIVE TOURS IN THE USA**\n\nExample\nName: Andrea — Brown\n\nAddress: 24 1_____ Road\nPostcode: BH5 2OP\nPhone: (mobile) 077 8664 3091\nHeard about company from: 2_____\n\nPossible self-drive tours\n\nTrip One:\n• Los Angeles: customer wants to visit some 3_____ parks with her children\n• Yosemite Park: customer wants to stay in a lodge, not a 4_____\n\nTrip Two:\n• Customer wants to see the 5_____ on the way to Cambria\n• At Santa Monica: not interested in shopping\n• At San Diego, wants to spend time on the 6_____"
+    }
+  },
+  {
+    "label": "summary_completion • actual-tests-reading/test-1.json",
+    "group": {
+      "range": [
+        20,
+        23
+      ],
+      "type": "summary_completion",
+      "instructions": "Complete the summary below.\n\nChoose NO MORE THAN THREE WORDS from the passage for each answer.",
+      "wordLimit": "NO MORE THAN THREE WORDS from the passage for each answer",
+      "context": "Since the early 1970s, over ten thousand crop circles have been reported around the world, the greatest number in 20_____, where in a single year, over one hundred circles appeared. Phenomena such as the appearance of strange lights and unusual 21_____ sometimes occur around the sites of crop circles. 22_____ are not affected but it has been observed that birds 23_____ flying over a formation.",
+      "items": [
+        {
+          "number": 20,
+          "prompt": "the greatest number in 20_____"
+        },
+        {
+          "number": 21,
+          "prompt": "strange lights and unusual 21_____"
+        },
+        {
+          "number": 22,
+          "prompt": "22_____ are not affected"
+        },
+        {
+          "number": 23,
+          "prompt": "birds 23_____ flying over a formation"
+        }
+      ]
+    }
+  },
+  {
+    "label": "sentence_completion • actual-tests-reading/test-1.json",
+    "group": {
+      "range": [
+        9,
+        9
+      ],
+      "type": "sentence_completion",
+      "instructions": "Choose TWO WORDS from the passage for the answer.",
+      "wordLimit": "TWO WORDS from the passage",
+      "items": [
+        {
+          "number": 9,
+          "prompt": "There are many different types of dogs today, because, in early times humans began to _____ their animals for the characteristics they wanted."
+        }
+      ]
+    }
+  },
+  {
+    "label": "short_answer • barrons-practice-exams-3/test-2.json",
+    "group": {
+      "range": [
+        1,
+        5
+      ],
+      "type": "short_answer",
+      "instructions": "Answer the questions below.\nChoose ONE NUMBER ONLY from the text for each answer.",
+      "wordLimit": "ONE NUMBER ONLY",
+      "items": [
+        {
+          "number": 1,
+          "prompt": "When did Viking warriors raid an abbey on the coast of England?"
+        },
+        {
+          "number": 2,
+          "prompt": "When was Eric the Red convicted of a crime?"
+        },
+        {
+          "number": 3,
+          "prompt": "When did Vikings establish a fort in Ireland?"
+        },
+        {
+          "number": 4,
+          "prompt": "When was a Viking chief granted lands by a king of France?"
+        },
+        {
+          "number": 5,
+          "prompt": "When did Viking warriors defeat an English king?"
+        }
+      ]
+    }
+  },
+  {
+    "label": "matching_features • actual-tests-reading/test-1.json",
+    "group": {
+      "range": [
+        10,
+        14
+      ],
+      "type": "matching_features",
+      "instructions": "Match one of the researchers (A-C) to each of the findings (10-14) below.\n\nExample\nfound the common ancestor of the dog A",
+      "choices": [
+        {
+          "label": "A",
+          "text": "Dr. Wayne"
+        },
+        {
+          "label": "B",
+          "text": "Dr. Paxton"
+        },
+        {
+          "label": "C",
+          "text": "Dr. Groves"
+        }
+      ],
+      "items": [
+        {
+          "number": 10,
+          "prompt": "studied the brain size of domesticated animals"
+        },
+        {
+          "number": 11,
+          "prompt": "claims that wolves chose to interact with humans"
+        },
+        {
+          "number": 12,
+          "prompt": "established a new time frame for domestication of wolves"
+        },
+        {
+          "number": 13,
+          "prompt": "believes that dogs and humans domesticated each other"
+        },
+        {
+          "number": 14,
+          "prompt": "studied the DNA of wolves and dogs"
+        }
+      ]
+    }
+  },
+  {
+    "label": "matching_headings • actual-tests-reading/test-2.json",
+    "group": {
+      "range": [
+        1,
+        4
+      ],
+      "type": "matching_headings",
+      "instructions": "The passage has 5 sections A-E.\n\nChoose the most suitable heading for sections B-E from the list of headings below.\n\nWrite the appropriate numbers (i-viii).\n\nThere are more headings than sections so you will not use all of them.\n\nExample:\nSection A v",
+      "choices": [
+        {
+          "label": "i",
+          "text": "Cost of exploration"
+        },
+        {
+          "label": "ii",
+          "text": "Location and description of the lake"
+        },
+        {
+          "label": "iii",
+          "text": "Potential for living organisms in the lake"
+        },
+        {
+          "label": "iv",
+          "text": "Challenges of exploration"
+        },
+        {
+          "label": "v",
+          "text": "Discovery of the lake"
+        },
+        {
+          "label": "vi",
+          "text": "Possible sources of nutrients to support life"
+        },
+        {
+          "label": "vii",
+          "text": "Types of organisms in the lake"
+        },
+        {
+          "label": "viii",
+          "text": "Scientific interest in Lake Vostok"
+        }
+      ],
+      "items": [
+        {
+          "number": 1,
+          "prompt": "Section B"
+        },
+        {
+          "number": 2,
+          "prompt": "Section C"
+        },
+        {
+          "number": 3,
+          "prompt": "Section D"
+        },
+        {
+          "number": 4,
+          "prompt": "Section E"
+        }
+      ]
+    }
+  },
+  {
+    "label": "matching_information • barrons-practice-exams-3/test-2.json",
+    "group": {
+      "range": [
+        33,
+        39
+      ],
+      "type": "matching_information",
+      "instructions": "The passage has six paragraphs, A-F. Which paragraph mentions the following information?\nWrite the correct letter, A-F, on lines 33-39 on your answer sheet. You may use any paragraph more than once.",
+      "choices": [
+        {
+          "label": "A",
+          "text": "A"
+        },
+        {
+          "label": "B",
+          "text": "B"
+        },
+        {
+          "label": "C",
+          "text": "C"
+        },
+        {
+          "label": "D",
+          "text": "D"
+        },
+        {
+          "label": "E",
+          "text": "E"
+        },
+        {
+          "label": "F",
+          "text": "F"
+        }
+      ],
+      "items": [
+        {
+          "number": 33,
+          "prompt": "proof that not all changes on Earth have occurred gradually"
+        },
+        {
+          "number": 34,
+          "prompt": "a theory explaining the presence of iridium beneath Earth's surface"
+        },
+        {
+          "number": 35,
+          "prompt": "publication of a book about the gradualist theory"
+        },
+        {
+          "number": 36,
+          "prompt": "discovery of a large crater that could have been caused by an asteroid"
+        },
+        {
+          "number": 37,
+          "prompt": "evidence of the occurrence of a large flood in Earth's past"
+        },
+        {
+          "number": 38,
+          "prompt": "recurrence of interest in the catastrophe theory"
+        },
+        {
+          "number": 39,
+          "prompt": "ideas about how quickly ice age glaciers disappeared"
+        }
+      ]
+    }
+  },
+  {
+    "label": "matching_sentence_endings • actual-tests-reading/test-1.json",
+    "group": {
+      "range": [
+        34,
+        36
+      ],
+      "type": "matching_sentence_endings",
+      "instructions": "Choose ONE phrase from the list below (A-G) to complete each of the following sentences.\n\nThere are more phrases than questions so you will not use all of them.",
+      "choices": [
+        {
+          "label": "A",
+          "text": "have most benefited developing countries"
+        },
+        {
+          "label": "B",
+          "text": "has led to a drop in the standard of living generally"
+        },
+        {
+          "label": "C",
+          "text": "cannot continue to expand indefinitely"
+        },
+        {
+          "label": "D",
+          "text": "have decreased third world debt"
+        },
+        {
+          "label": "E",
+          "text": "shows a correlation, not cause and effect"
+        },
+        {
+          "label": "F",
+          "text": "pose a threat to human progress"
+        },
+        {
+          "label": "G",
+          "text": "has been accompanied by a fall in tariffs"
+        }
+      ],
+      "items": [
+        {
+          "number": 34,
+          "prompt": "The growth of world trade"
+        },
+        {
+          "number": 35,
+          "prompt": "The relationship between population and standard of living"
+        },
+        {
+          "number": 36,
+          "prompt": "Natural resources and the economy"
+        }
+      ]
+    }
+  },
+  {
+    "label": "multiple_choice • actual-tests-reading/test-1.json",
+    "group": {
+      "range": [
+        6,
+        8
+      ],
+      "type": "multiple_choice",
+      "instructions": "Choose the correct letter A-D.",
+      "items": [
+        {
+          "number": 6,
+          "prompt": "How do we know that dogs have been more successful in evolutionary terms than wolves?",
+          "options": [
+            {
+              "label": "A",
+              "text": "Dogs can be trained more easily than wolves."
+            },
+            {
+              "label": "B",
+              "text": "Wolves are stronger than dogs."
+            },
+            {
+              "label": "C",
+              "text": "Humans prefer dogs to wolves."
+            },
+            {
+              "label": "D",
+              "text": "There are more dogs than wolves today."
+            }
+          ]
+        },
+        {
+          "number": 7,
+          "prompt": "As a result of domestication, the size of the human brain has ...",
+          "options": [
+            {
+              "label": "A",
+              "text": "increased."
+            },
+            {
+              "label": "B",
+              "text": "decreased"
+            },
+            {
+              "label": "C",
+              "text": "stayed the same."
+            },
+            {
+              "label": "D",
+              "text": "become more complex."
+            }
+          ]
+        },
+        {
+          "number": 8,
+          "prompt": "What can we infer from the studies of brain size and domestication?",
+          "options": [
+            {
+              "label": "A",
+              "text": "Domestic life is less demanding than surviving in the wild."
+            },
+            {
+              "label": "B",
+              "text": "Animals like living with humans."
+            },
+            {
+              "label": "C",
+              "text": "Domestication has made animals physically weaker."
+            },
+            {
+              "label": "D",
+              "text": "Pigs are less intelligent than dogs."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "label": "multiple_choice_multi • barrons-practice-exams-3/test-2.json",
+    "group": {
+      "range": [
+        21,
+        23
+      ],
+      "type": "multiple_choice_multi",
+      "instructions": "Which of the following are signs of dyslexia mentioned in the passage? Choose THREE answers from the list below and write the correct letters, A-F, on lines 21-23 on your answer sheet.",
+      "choices": [
+        {
+          "label": "A",
+          "text": "learning to talk at a later than normal age"
+        },
+        {
+          "label": "B",
+          "text": "trouble with new vocabulary"
+        },
+        {
+          "label": "C",
+          "text": "leaving big spaces between words"
+        },
+        {
+          "label": "D",
+          "text": "problems following directions"
+        },
+        {
+          "label": "E",
+          "text": "difficulty turning the pages of a book"
+        },
+        {
+          "label": "F",
+          "text": "inability to give commands"
+        }
+      ],
+      "items": [
+        {
+          "number": 21,
+          "prompt": "Which THREE of the following are signs of dyslexia mentioned in the passage?",
+          "options": [
+            {
+              "label": "A",
+              "text": "learning to talk at a later than normal age"
+            },
+            {
+              "label": "B",
+              "text": "trouble with new vocabulary"
+            },
+            {
+              "label": "C",
+              "text": "leaving big spaces between words"
+            },
+            {
+              "label": "D",
+              "text": "problems following directions"
+            },
+            {
+              "label": "E",
+              "text": "difficulty turning the pages of a book"
+            },
+            {
+              "label": "F",
+              "text": "inability to give commands"
+            }
+          ]
+        },
+        {
+          "number": 22,
+          "prompt": "Which THREE of the following are signs of dyslexia mentioned in the passage?",
+          "options": [
+            {
+              "label": "A",
+              "text": "learning to talk at a later than normal age"
+            },
+            {
+              "label": "B",
+              "text": "trouble with new vocabulary"
+            },
+            {
+              "label": "C",
+              "text": "leaving big spaces between words"
+            },
+            {
+              "label": "D",
+              "text": "problems following directions"
+            },
+            {
+              "label": "E",
+              "text": "difficulty turning the pages of a book"
+            },
+            {
+              "label": "F",
+              "text": "inability to give commands"
+            }
+          ]
+        },
+        {
+          "number": 23,
+          "prompt": "Which THREE of the following are signs of dyslexia mentioned in the passage?",
+          "options": [
+            {
+              "label": "A",
+              "text": "learning to talk at a later than normal age"
+            },
+            {
+              "label": "B",
+              "text": "trouble with new vocabulary"
+            },
+            {
+              "label": "C",
+              "text": "leaving big spaces between words"
+            },
+            {
+              "label": "D",
+              "text": "problems following directions"
+            },
+            {
+              "label": "E",
+              "text": "difficulty turning the pages of a book"
+            },
+            {
+              "label": "F",
+              "text": "inability to give commands"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "label": "true_false_not_given • barrons-practice-exams-3/test-3.json",
+    "group": {
+      "range": [
+        37,
+        40
+      ],
+      "type": "true_false_not_given",
+      "instructions": "Do the following statements agree with the information given in the passage? On lines 37-40 on your answer sheet, write:\nTRUE if the statement agrees with the information\nFALSE if the statement contradicts the information\nNOT GIVEN if there is no information on this",
+      "items": [
+        {
+          "number": 37,
+          "prompt": "It is not certain when the big bang occurred."
+        },
+        {
+          "number": 38,
+          "prompt": "According to the \"seed\" theory, the first black holes eventually became super-massive black holes."
+        },
+        {
+          "number": 39,
+          "prompt": "The \"seed\" theory has been proven true by computer simulation."
+        },
+        {
+          "number": 40,
+          "prompt": "The black holes that existed in the early universe were all compact black holes."
+        }
+      ]
+    }
+  },
+  {
+    "label": "yes_no_not_given • actual-tests-reading/test-1.json",
+    "group": {
+      "range": [
+        1,
+        5
+      ],
+      "type": "yes_no_not_given",
+      "instructions": "Do the following statements agree with the views of the writer of the passage?\n\nWrite:\nYES if the statement agrees with the views of the writer\nNO if the statement contradicts the views of the writer\nNOT GIVEN if it is impossible to say what the writer thinks about this",
+      "items": [
+        {
+          "number": 1,
+          "prompt": "The co-existence of wolves and humans began 10,000 years ago."
+        },
+        {
+          "number": 2,
+          "prompt": "Dogs, wolves, jackals and coyotes share a common ancestor."
+        },
+        {
+          "number": 3,
+          "prompt": "Wolves are a protected species in most parts of the world."
+        },
+        {
+          "number": 4,
+          "prompt": "Dogs evolved from wolves which chose to live with humans."
+        },
+        {
+          "number": 5,
+          "prompt": "Dogs probably influenced the development of human hunting skills."
+        }
+      ]
+    }
+  },
+  {
+    "label": "diagram_labeling • cambridge-1/test-2.json",
+    "group": {
+      "range": [
+        20,
+        23
+      ],
+      "type": "diagram_labeling",
+      "instructions": "Label the diagram. Write NO MORE THAN THREE WORDS from the passage for each answer.",
+      "items": [
+        {
+          "number": 20,
+          "prompt": "Area where honey is stored: 20_____"
+        },
+        {
+          "number": 21,
+          "prompt": "Removable section: 21_____"
+        },
+        {
+          "number": 22,
+          "prompt": "Ventilation layer: 22_____"
+        },
+        {
+          "number": 23,
+          "prompt": "Lower section: 23_____"
+        }
+      ]
+    }
+  }
+]

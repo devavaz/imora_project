@@ -268,6 +268,7 @@ export function ListeningExam(props: ListeningExamProps) {
               submitted={submitted}
               correctAnswers={correctAnswers}
               inlineMatching
+              dndMatching
               mapImageUrl={
                 listening.mapImageUrl
                   ? resolveCambridgeAsset(listening.mapImageUrl)

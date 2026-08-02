@@ -163,14 +163,26 @@ A bare flat list of `Label: N_____` lines looks nothing like a real IELTS form. 
 "context": "Transport survey\n\nName: 1_____\nDate of journey: 2_____\nBus route number: 3_____\nReason for using bus: 4_____\nDestination: 5_____"
 ```
 
-**`table_completion` context — MUST use pipe `|` separators** (the renderer only shows a real table when `|` chars are present; without them it falls back to flat prose):
+**`table_completion` context — MUST use pipe `|` separators** (the renderer only shows a real table when `|` chars are present; without them it falls back to flat prose).
+
+**Rotate table layouts** (classifier in `scripts/lib/context-layout.mjs`):
+`options-3col` · `schedule` · `comparison-2col` · `feature-matrix` · `timeline` · `scattered-blanks`.
+Do not always ship the same 3-column hire grid — inventory peers and pick a thin shape.
+
 ```
 "context": "Office Furniture Rental Options\n\nItem Type | Model Name | Monthly Rent\nChair | Ergo-Comfort | £1_____\nDesk | 2_____ | £45\nBookcase | Tall-Stack | £3_____\nFiling cabinet | 4_____ | £25\nLamp | Desk-Lite | £5_____"
 ```
 
+Other shapes (sketch):
+- **schedule:** `Day | Class | Age` with blanks in day/class/age cells
+- **comparison-2col:** `Advantages | Disadvantages`
+- **feature-matrix:** `Feature | EntityA | EntityB`
+- **timeline:** `Year | Pioneer | Contribution`
+
 Rules:
 - Title line (no `|`) on line 1, blank line, then **header row with `|`**, then **data rows with `|`**
 - Blanks as `N_____` inline within a cell — never on a separate line
+- Include 1–2 **pre-filled cells**; scatter blank columns when possible
 - **Never** use space/tab column alignment — it will NOT render as a table
 
 ❌ These formats are broken (will render as flat prose, not a table):
@@ -492,19 +504,30 @@ Example (one venue — invent a different one next time):
 ### `flow_chart_completion`
 
 **What the student sees:**  
-A flowchart parsed from `group.context` — each `→` or `↓`-separated step becomes
-a box with arrows between them. Blanks inside each step text become inline
-inputs. If `group.choices` exists, a sticky letter bank appears beside the chart.
+A flowchart parsed from `group.context`. The renderer supports **six UI layouts**
+— rotate them so students meet different exam handouts (not the same vertical
+chain every time). Classifier + variety gate: `scripts/lib/context-layout.mjs`.
 
-Only use when the topic is a natural process or sequence (scientific method, production pipeline, application procedure).
+| Layout | Trigger |
+|---|---|
+| `vertical-linear` | Steps split by a line with only `↓`; short phrases; no `Label:` keys |
+| `vertical-staged` | `Label:` / `Label\n detail` on ≥ half the steps |
+| `horizontal` | `→` / `->` chain only (no `↓`) |
+| `branched` | Content line with `left \| right` side-by-side boxes |
+| `sectioned` | ALL-CAPS / bare section headers mid-chart + `↓` steps |
+| `word-bank` | Any geometry + `group.choices` (answers = letters) |
+
+**Before authoring:** inventory peer flow-chart layouts in `src/data/tts/scripts/`
+and pick the underrepresented shape. Validator **errors** when one shape is ≥3
+ahead of the thinnest allowed shape.
 
 **Context format rules:**
-- Steps are separated by `\n→ ` (horizontal flow) or `\n↓ ` (vertical flow). Pick one direction and use it consistently.
-- Each step is a short phrase (5–12 words). Blanks use `N_____` format, embedded mid-step.
-- Include 2–3 pre-filled steps (no blank) to give the chart body — don't make every step a blank.
-- The title line (first line, no arrow, no blank) renders as a bold header.
+- Title line (first line, no blank) → bold header.
+- Include **1–2 pre-filled steps** (no blank) — real IELTS charts mix known + gap steps.
+- Blanks use `N_____` mid-step. Every question number must appear in context.
+- Only use when the topic is a natural process/sequence.
 
-**JSON structure:**
+**`vertical-staged` example:**
 ```json
 {
   "range": [1, 5],
@@ -521,7 +544,20 @@ Only use when the topic is a natural process or sequence (scientific method, pro
   ]
 }
 ```
-No `choices` field for a fill-in flow chart — only add `choices` if the task uses a letter bank (word bank variant).
+
+**`horizontal` sketch:** `"Collect sample → Record 1_____ → Test pH → Store in 2_____"`
+
+**`branched` sketch:**
+```
+Supervisor reviews form
+↓
+Approved: book a 1_____ | Rejected: fix the 2_____
+↓
+Begin under 3_____
+```
+
+No `choices` for fill-in charts — add `choices` only for the **word-bank** variant
+(instructions: "Choose the correct letter…"; answers are A/B/C…).
 
 ---
 
@@ -535,7 +571,8 @@ Best for S4 lectures where the content is dense and naturally summarised; also w
 **Context format rules:**
 - Write 1–3 short prose paragraphs, with a title line (no blank) as the first line.
 - Blanks embedded **inside sentences** — not all at the end of a line.
-- Include a section sub-header (no blank) between paragraphs for longer summaries (e.g., `\n\nThe Kessler Syndrome\n`).
+- **Prefer `sectioned-prose`:** 3–4 short sub-headers (no blank) between paragraphs (e.g. `\n\nMilitary Adoption\n\n…`). A single wall of text is overused — inventory with `node scripts/lib/layout-inventory.mjs summary`.
+- Optional **word-bank** variant: add `group.choices` and letter answers.
 - Each blank should test a key content word (noun, adjective) — not function words.
 
 **JSON structure:**
@@ -1167,7 +1204,8 @@ The word "Section" must not appear in any Narrator turn.
 28. S3 MC question stems target the final resolved position, not intermediate views.
 29. `map_labeling`: `range` size equals number of `items`; `choices` has exactly one more entry (distractor).
 30. `sentence_completion`: range is [1, 5] or [1, 6] — never [1, 10]; no `context` field.
-31. `flow_chart_completion`: context uses `\n→ ` or `\n↓ ` separators; blanks mid-step; 2–3 pre-filled steps.
+31. `flow_chart_completion`: rotate layouts (`vertical-linear` / `vertical-staged` / `horizontal` / `branched` / `sectioned` / `word-bank`); separators `↓` or `→` or `|`; blanks mid-step; 1–2 pre-filled steps; inventory peers first (`scripts/lib/context-layout.mjs`).
+31b. `table_completion`: rotate layouts (`options-3col` / `schedule` / `comparison-2col` / `feature-matrix` / `timeline` / `scattered-blanks`); pipe `|` required.
 32. `summary_completion`: prose paragraphs with blanks embedded mid-sentence; section sub-headers allowed; no bare label-lists.
 33. `short_answer`: no `context` field; range **5–7 max** (never 10); each item is a full direct question.
 

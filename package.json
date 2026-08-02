@@ -33,6 +33,7 @@
     "tts:validate": "node scripts/tts/validate.mjs",
     "tts:synth": "node scripts/tts/synth.mjs",
     "tts:gen": "node scripts/tts/generate.mjs",
+    "drills:layouts": "node scripts/lib/layout-inventory.mjs",
     "bbc:sync": "node scripts/bbc/sync.mjs",
     "bbc:align": "node scripts/bbc/align-timings.mjs",
     "bbc:upload-timings": "node scripts/bbc/upload-timings.mjs",

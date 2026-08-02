@@ -205,6 +205,19 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     return resolveLayoutProfile(pack?.bookId);
   }, [current?.source, current?.id, drills]);
 
+  // Paragraph letters backing the Matching Information option pool. Deduped —
+  // one section can span several paragraphs that all carry the same label.
+  const paragraphLabels = useMemo(() => {
+    const labels = Array.from(
+      new Set(
+        (current?.passage?.paragraphs ?? [])
+          .map((p) => p.label?.trim())
+          .filter((l): l is string => !!l && l.length <= 2),
+      ),
+    );
+    return labels.length > 0 ? labels : undefined;
+  }, [current?.passage]);
+
   const handleExplainRequest = useCallback((qNum: number | null) => {
     if (qNum === null) { setPassageHighlight(null); return; }
     const item = current?.group?.items?.find((i) => i.number === qNum);
@@ -1021,6 +1034,8 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                 submitted={isSubmitted}
                 correctAnswers={reviewKeys[currentIndex] ?? {}}
                 inlineMatching
+                dndMatching
+                paragraphLabels={paragraphLabels}
                 onExplainRequest={isSubmitted ? handleExplainRequest : undefined}
                 mapImageUrl={
                   current.skill === "listening" && current.listening?.mapImageUrl

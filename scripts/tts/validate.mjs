@@ -26,6 +26,15 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import {
+  FLOW_CHART_LAYOUTS,
+  TABLE_LAYOUTS,
+  NOTE_LAYOUTS,
+  SUMMARY_LAYOUTS,
+  classifyGroupLayout,
+  layoutVarietyVerdict,
+  loadPeerLayoutCounts,
+} from "../lib/context-layout.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const DIR = path.join(ROOT, "src/data/tts/scripts");
@@ -265,6 +274,107 @@ function jaccard(a, b) {
   let inter = 0;
   for (const t of a) if (b.has(t)) inter++;
   return inter / (a.size + b.size - inter);
+}
+
+/**
+ * Ensure flow-chart / table / note contexts rotate UI layouts.
+ * Students must practise different exam handout shapes, not one template.
+ */
+function checkCompletionLayoutVariety(g, type, errs, warns, filePath) {
+  const classified = classifyGroupLayout(g);
+  if (!classified) return;
+
+  const allowed =
+    classified.kind === "flow_chart"
+      ? [...FLOW_CHART_LAYOUTS]
+      : classified.kind === "table"
+        ? [...TABLE_LAYOUTS]
+        : classified.kind === "summary"
+          ? [...SUMMARY_LAYOUTS]
+          : [...NOTE_LAYOUTS];
+
+  // Reading-style single-block summaries are overused — warn structural thinness
+  if (type === "summary_completion" && classified.layout === "single-block") {
+    warns.push(
+      "summary_completion: single-block wall of text — prefer sectioned-prose (3–4 subheadings) like real IELTS",
+    );
+  }
+
+  // Structural sanity for the shape the author intended
+  if (type === "flow_chart_completion") {
+    const ctx = String(g.context || "");
+    if (!ctx.trim()) {
+      errs.push("flow_chart_completion: missing group.context");
+      return;
+    }
+    const hasSep = /↓|▼|⬇|→|->|⇒|\|/.test(ctx);
+    if (!hasSep) {
+      errs.push(
+        "flow_chart_completion: context needs step separators (↓ vertical, → horizontal, or | branches)",
+      );
+    }
+    // Require at least one pre-filled step (no blank) so the chart has body
+    const steps = ctx
+      .split(/\n\s*(?:↓|▼|⬇)\s*\n|\s*(?:→|->|⇒)\s*/)
+      .map((s) => s.trim())
+      .filter((s) => s && !/^(?:↓|▼|⬇|->|→|⇒)$/i.test(s));
+    const filled = steps.filter((s) => !/\d+_{2,}|_{3,}/.test(s));
+    if (steps.length >= 4 && filled.length < 1) {
+      warns.push(
+        "flow_chart_completion: every step has a blank — include 1–2 pre-filled steps (real IELTS charts mix known + gap steps)",
+      );
+    }
+  }
+
+  if (type === "table_completion") {
+    const ctx = String(g.context || "");
+    if (!ctx.includes("|")) {
+      errs.push(
+        "table_completion: context must use pipe `|` column separators (otherwise it renders as flat prose)",
+      );
+    }
+  }
+
+  const peers = loadPeerLayoutCounts({
+    dir: path.dirname(filePath),
+    selfPath: filePath,
+    kind: classified.kind,
+    extractGroups: (j) => {
+      if (j.drill?.groups) return j.drill.groups;
+      if (j.drill?.group) return j.drill.group;
+      if (j.group) return j.group;
+      if (j.groups) return j.groups;
+      return null;
+    },
+    readFileSync: fs.readFileSync,
+    readdirSync: fs.readdirSync,
+    join: path.join,
+    resolve: path.resolve,
+  });
+
+  // Published drills live in episodes.json — variety ERROR only gates NEW ids
+  // so re-validating the existing inventory does not mass-fail.
+  const scriptId = path.basename(filePath, ".json");
+  const isNew = !isListeningDrillPublished(scriptId);
+
+  const verdict = layoutVarietyVerdict(classified.kind, classified.layout, peers, allowed, {
+    isNew,
+  });
+  if (!verdict) return;
+  if (verdict.level === "error") errs.push(verdict.message);
+  else warns.push(verdict.message);
+}
+
+/** True when this script id already has a wired episodes.json entry. */
+function isListeningDrillPublished(scriptId) {
+  const episodesPath = path.join(ROOT, "src/data/tts/episodes.json");
+  try {
+    const eps = JSON.parse(fs.readFileSync(episodesPath, "utf8"));
+    if (!Array.isArray(eps)) return false;
+    return eps.some((e) => e && (e.id === scriptId || e.scriptId === scriptId));
+  } catch {
+    return false;
+  }
 }
 
 /** Other map/diagram imagePrompts in the scripts folder (for uniqueness). */
@@ -535,6 +645,17 @@ function validate(file) {
     // Pass file so imagePrompt uniqueness is checked against peer scripts.
     if (type === "map_labeling" || type === "diagram_labeling") {
       checkMapDiagramGroup(s, g, answers, type, errs, warns, file);
+    }
+
+    // Completion UI layout variety — stop every flow chart / summary looking identical.
+    if (
+      type === "flow_chart_completion" ||
+      type === "table_completion" ||
+      type === "note_completion" ||
+      type === "form_completion" ||
+      type === "summary_completion"
+    ) {
+      checkCompletionLayoutVariety(g, type, errs, warns, file);
     }
 
     const range = g.range;

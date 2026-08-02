@@ -7,7 +7,7 @@ import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea
 import {
   CaretLeft, CaretRight, SquaresFour, Circle, CheckCircle,
   Plus, X, PencilSimple, Trash, Check, Sparkle, Target, CalendarBlank,
-  Lightning, ArrowRight, Confetti, Path as PathIcon,
+  Lightning, ArrowRight, Confetti, Path as PathIcon, Columns, Clock,
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import { toast } from "@/lib/toast";
@@ -417,7 +417,7 @@ export default function CalendarPlanner() {
     setConfig(planner.config);
   }
 
-  const [activeTab, setActiveTab] = useState<"week" | "roadmap">("week");
+  const [activeTab, setActiveTab] = useState<"week" | "kanban" | "roadmap">("week");
   const [weekStart, setWeekStart] = useState<DateTime>(() => DateTime.now().startOf("week"));
   // Captured once at mount — "today" doesn't need to tick live, and impure
   // clock reads during render break React Compiler memoization.
@@ -592,9 +592,10 @@ export default function CalendarPlanner() {
 
         {/* ── TAB BAR — same segmented control as the Practice Exams hub ── */}
         <div className="flex w-fit flex-wrap gap-1 rounded-lg border border-border p-1">
-          {(["week", "roadmap"] as const).map((t) => {
+          {(["week", "kanban", "roadmap"] as const).map((t) => {
             const isActive = activeTab === t;
-            const Icon = t === "week" ? SquaresFour : Sparkle;
+            const Icon = t === "week" ? SquaresFour : t === "kanban" ? Columns : Sparkle;
+            const label = t === "week" ? "Week View" : t === "kanban" ? "Kanban Board" : "Roadmap & Setup";
             return (
               <button key={t} onClick={() => setActiveTab(t)}
                 className={cn(
@@ -604,7 +605,7 @@ export default function CalendarPlanner() {
                     : "text-foreground hover:bg-surface",
                 )}>
                 <Icon size={16} className="shrink-0" />
-                <span>{t === "week" ? "Week View" : "Roadmap & Setup"}</span>
+                <span>{label}</span>
               </button>
             );
           })}
@@ -702,6 +703,207 @@ export default function CalendarPlanner() {
             <p className="text-[11.5px] text-muted-foreground/60">
               Drag a task to another day to reschedule · pencil to edit
             </p>
+          </div>
+          )
+        ) : activeTab === "kanban" ? (
+          !hasPlan ? (
+            <EmptyState onGo={() => setActiveTab("roadmap")} />
+          ) : (
+          /* ── KANBAN BOARD VIEW (ORIGINAL LAYOUT & STYLING) ── */
+          <div className="flex flex-col gap-4 animate-[fadeIn_0.2s_ease-out]">
+            {/* Week header + nav */}
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="min-w-0">
+                {weekOfLabel && (
+                  <p className="text-[13px] font-medium text-muted-foreground">{weekOfLabel}</p>
+                )}
+                <h2 className="mt-0.5 text-2xl font-semibold tracking-tight text-foreground">{weekLabel}</h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {weekTasks.length === 0
+                    ? "Nothing scheduled this week"
+                    : weekDone === weekTasks.length
+                      ? `All ${weekTasks.length} tasks done — nice week 🎉`
+                      : `${weekDone} of ${weekTasks.length} done · ${weekPct}% · ~${timeLabel(weekMinutes)} left`}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button onClick={() => setWeekStart(DateTime.now().startOf("week"))}
+                  className="cursor-pointer px-1 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground">
+                  Go to this week
+                </button>
+                <button onClick={() => setWeekStart(p => p.minus({ days: 7 }))} aria-label="Previous week"
+                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-surface hover:text-foreground">
+                  <CaretLeft size={14} />
+                </button>
+                <button onClick={() => setWeekStart(p => p.plus({ days: 7 }))} aria-label="Next week"
+                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-surface hover:text-foreground">
+                  <CaretRight size={14} />
+                </button>
+              </div>
+            </div>
+
+            {/* Kanban Columns */}
+            <DragDropContext onDragEnd={handleDragEnd}>
+              <div className="grid grid-cols-1 md:grid-cols-7 gap-3">
+                {days.map((day) => {
+                  const dateKey = day.toISODate() as string;
+                  const dayTasks = tasks[dateKey] ?? NO_TASKS;
+                  const isToday = dateKey === todayISO;
+                  const isWeekend = day.weekday >= 6;
+                  const doneCount = dayTasks.filter((t) => t.done).length;
+                  const allDone = dayTasks.length > 0 && doneCount === dayTasks.length;
+
+                  return (
+                    <div key={dateKey} className="flex flex-col gap-2">
+                      {/* Day header */}
+                      <div className={`flex items-center justify-between pb-2 border-b ${isToday ? "border-primary/40" : "border-border/60"}`}>
+                        <div className="flex items-center gap-1.5">
+                          <span className={`text-[10px] font-bold uppercase tracking-wider ${isToday ? "text-primary" : "text-muted"}`}>
+                            {day.toFormat("ccc")}
+                          </span>
+                          <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-black ${
+                            isToday ? "bg-primary text-white shadow-[0_0_12px_rgba(46,204,113,0.35)]"
+                                    : isWeekend ? "text-muted/60" : "text-foreground"
+                          }`}>
+                            {day.toFormat("d")}
+                          </span>
+                        </div>
+                        {dayTasks.length > 0 && (
+                          <span className={`inline-flex items-center gap-0.5 text-[9px] font-bold tabular-nums ${allDone ? "text-primary" : "text-muted/70"}`}>
+                            {allDone ? <><CheckCircle size={10} weight="fill" /> Done</> : `${doneCount}/${dayTasks.length}`}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Droppable zone */}
+                      <Droppable droppableId={dateKey}>
+                        {(provided, snapshot) => (
+                          <div
+                            ref={provided.innerRef}
+                            {...provided.droppableProps}
+                            className={`flex flex-col gap-2 min-h-[200px] rounded-xl p-1.5 transition-all duration-150 ${
+                              snapshot.isDraggingOver
+                                ? "bg-primary/5 border-2 border-dashed border-primary/40"
+                                : dayTasks.length === 0
+                                ? "border-2 border-dashed border-border/50"
+                                : "border-2 border-transparent"
+                            }`}
+                          >
+                            {dayTasks.length === 0 && !snapshot.isDraggingOver && (
+                              <div className="flex flex-1 items-center justify-center py-4">
+                                <span className="text-[10px] font-semibold text-muted/50">
+                                  {isWeekend ? "Rest day" : "No tasks"}
+                                </span>
+                              </div>
+                            )}
+
+                            {dayTasks.map((task, index) => {
+                              const s = TASK_STYLES[task.type] ?? TASK_STYLES.reading;
+                              const isTaskDone = !!task.done;
+                              return (
+                                <Draggable key={task.id} draggableId={task.id} index={index}>
+                                  {(provided, snapshot) => (
+                                    <div
+                                      ref={provided.innerRef}
+                                      {...provided.draggableProps}
+                                      {...provided.dragHandleProps}
+                                      style={provided.draggableProps.style}
+                                      className={`group relative rounded-xl border p-2.5 flex flex-col gap-2 transition-all duration-150 ${s.card} ${
+                                        task.isMock ? "ring-2 ring-amber-400/70 ring-offset-1" : ""
+                                      } ${isTaskDone ? "opacity-60 saturate-50" : ""} ${
+                                        snapshot.isDragging
+                                          ? "shadow-xl rotate-1 opacity-95 scale-[1.03] z-50 cursor-grabbing ring-2 ring-primary/20"
+                                          : "shadow-sm hover:shadow-md cursor-grab"
+                                      }`}
+                                    >
+                                      {/* Edit button — appears on hover */}
+                                      <button
+                                        onClick={(e) => { e.stopPropagation(); onEdit(dateKey, task); }}
+                                        className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-md bg-white/70 opacity-0 group-hover:opacity-100 transition-opacity text-muted hover:text-foreground shadow-sm"
+                                        title="Edit task"
+                                      >
+                                        <PencilSimple size={11} weight="bold" />
+                                      </button>
+
+                                      {/* Title with checkbox */}
+                                      <div className="flex items-start gap-1.5 pr-5">
+                                        <button
+                                          onClick={(e) => { e.stopPropagation(); onToggle(dateKey, task.id); }}
+                                          className="shrink-0 -mt-0.5 -ml-0.5 flex h-4 w-4 items-center justify-center transition-transform hover:scale-110 active:scale-95"
+                                          title={isTaskDone ? "Mark as not done" : "Mark as done"}
+                                        >
+                                          {isTaskDone
+                                            ? <CheckCircle size={16} weight="fill" className="text-primary" />
+                                            : <Circle size={14} weight="bold" className={`${s.time} opacity-40 hover:opacity-90`} />}
+                                        </button>
+                                        <div className="min-w-0">
+                                          <p className={`text-[11px] font-bold leading-tight ${s.title} ${isTaskDone ? "line-through decoration-1" : ""}`}>{task.title}</p>
+                                          {task.reason && (
+                                            <p className="mt-0.5 text-[9px] leading-snug text-muted-foreground/90 line-clamp-2">{task.reason}</p>
+                                          )}
+                                        </div>
+                                      </div>
+
+                                      {/* Badges */}
+                                      <div className="flex flex-wrap items-center gap-1">
+                                        {task.isMock && (
+                                          <span className="inline-flex w-fit items-center gap-0.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-white shadow-sm">
+                                            <Target size={9} weight="fill" /> Full Mock
+                                          </span>
+                                        )}
+                                        <span className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${s.badge}`}>{unitWord(task)}</span>
+                                      </div>
+
+                                      {/* Footer */}
+                                      <div className="flex items-center justify-between mt-0.5">
+                                        <div className={`flex items-center gap-1 text-[10px] font-semibold ${s.time}`}>
+                                          <Clock size={10} weight="duotone" />
+                                          {task.timeEstimate}
+                                        </div>
+                                        <Link
+                                          href={task.href ?? "/tests"}
+                                          onClick={e => e.stopPropagation()}
+                                          className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold bg-white/80 transition-all hover:scale-105 active:scale-95 ${s.btn}`}
+                                        >
+                                          {isTaskDone ? "Redo" : "Start"}
+                                        </Link>
+                                      </div>
+                                    </div>
+                                  )}
+                                </Draggable>
+                              );
+                            })}
+                            {provided.placeholder}
+                          </div>
+                        )}
+                      </Droppable>
+
+                      {/* Add task button */}
+                      <button
+                        onClick={() => onAdd(dateKey)}
+                        className="flex items-center justify-center gap-1 rounded-xl border border-dashed border-border/60 py-1.5 text-[11px] font-semibold text-muted/50 transition-all hover:border-primary/40 hover:text-primary hover:bg-primary/5 active:scale-[0.97]"
+                      >
+                        <Plus size={12} weight="bold" />
+                        Add
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </DragDropContext>
+
+            {/* Legend & hints */}
+            <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-border/60">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted">Legend</span>
+              {(Object.entries(TASK_STYLES) as [TaskType, typeof TASK_STYLES[TaskType]][]).map(([type, s]) => (
+                <div key={type} className="flex items-center gap-1.5">
+                  <span className={`w-2 h-2 rounded-full ${s.dot}`} />
+                  <span className="text-[10px] font-semibold capitalize text-muted">{type}</span>
+                </div>
+              ))}
+              <span className="ml-auto text-[10px] text-muted/50">Drag cards to reschedule · click the pencil to edit</span>
+            </div>
           </div>
           )
         ) : (
