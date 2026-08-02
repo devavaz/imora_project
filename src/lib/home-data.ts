@@ -25,7 +25,7 @@ import {
   toFingerprint,
   type SessionFingerprint,
 } from "@/lib/aggregates";
-import { isRetiredPlanTaskHref } from "@/data/cambridge/retired";
+import { isUnavailablePlanTaskHref } from "@/data/cambridge/retired";
 import {
   computePracticeAccuracy,
   computeSkillStats,
@@ -81,7 +81,7 @@ function scrubRetiredPlanTasks(
         t && typeof t === "object" && "href" in t
           ? String((t as { href?: unknown }).href ?? "")
           : "";
-      return !isRetiredPlanTaskHref(href);
+      return !isUnavailablePlanTaskHref(href);
     });
     if (kept.length > 0) out[day] = kept;
   }

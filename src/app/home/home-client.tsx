@@ -28,7 +28,7 @@ import { useState, useEffect, useMemo, useRef, Fragment } from "react";
 import dynamic from "next/dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PlanTask, TaskMap } from "@/lib/planner/plan";
-import { isRetiredPlanTaskHref } from "@/data/cambridge/retired";
+import { isUnavailablePlanTaskHref } from "@/data/cambridge/retired";
 import TodayRoute, { SKILL_BORDER, TILE } from "./today-route";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import StreakCounter from "@/components/StreakCounter";
@@ -493,7 +493,7 @@ export default function HomeClient({
     const tasks = plannerTasks ?? {};
     const now = new Date();
     const todayISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    return (tasks[todayISO] ?? []).filter((t) => !isRetiredPlanTaskHref(t.href));
+    return (tasks[todayISO] ?? []).filter((t) => !isUnavailablePlanTaskHref(t.href));
   }, [plannerTasks]);
 
   // Fallback when there's no plan for today — nudge the weakest / unassessed skill.

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase/admin";
 import { getUser } from "@/lib/auth-server";
 import type { PlanConfig, TaskMap } from "@/lib/planner/plan";
-import { isRetiredPlanTaskHref } from "@/data/cambridge/retired";
+import { isUnavailablePlanTaskHref } from "@/data/cambridge/retired";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,7 @@ function scrubRetiredTasks(tasks: TaskMap): TaskMap {
   const out: TaskMap = {};
   for (const [day, list] of Object.entries(tasks ?? {})) {
     if (!Array.isArray(list)) continue;
-    const kept = list.filter((t) => !isRetiredPlanTaskHref(t?.href));
+    const kept = list.filter((t) => !isUnavailablePlanTaskHref(t?.href));
     if (kept.length > 0) out[day] = kept;
   }
   return out;
