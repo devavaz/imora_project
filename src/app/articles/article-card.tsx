@@ -32,7 +32,7 @@ export interface ArticleCardProps {
   compact?: boolean;
 }
 
-export function ArticleCard({ article, compact = false }: ArticleCardProps) {
+export function ArticleCard({ article, compact = false, href }: ArticleCardProps) {
   const {
     source,
     section,
@@ -58,10 +58,13 @@ export function ArticleCard({ article, compact = false }: ArticleCardProps) {
     ].join(", "),
   };
 
+  const articleHref = href ?? `/articles/${article.id}`;
+
   return (
-    <div
-      aria-label={`${title} — ${source.name}, ${words} words, band ${band} (Coming Soon)`}
-      className="group relative block h-full select-none cursor-default"
+    <Link
+      href={articleHref}
+      aria-label={`${title} — ${source.name}, ${words} words, band ${band}`}
+      className="group relative block h-full select-none"
     >
       <article
         className={cn(
@@ -168,6 +171,6 @@ export function ArticleCard({ article, compact = false }: ArticleCardProps) {
           </div>
         </div>
       </article>
-    </div>
+    </Link>
   );
 }

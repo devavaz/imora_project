@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { PageShell, PAGE_DESCRIPTION_CLASS, PAGE_TITLE_CLASS } from "@/components/PageShell";
-import { ArrowLeft, ArrowRight, CaretRight, Clock, Play, User } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, CaretRight, Clock, Play } from "@phosphor-icons/react";
 import { findAdmissionPackage } from "@/data/admission/packages";
 
 function pick(v: string | string[] | undefined): string {
@@ -30,7 +30,7 @@ export default function PackageLessonsPage() {
     );
   }
 
-  const { title, tagline, icon: Icon, accent, duration, mentorRole, lessons } = pkg;
+  const { title, tagline, icon: Icon, accent, lessons } = pkg;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -45,35 +45,16 @@ export default function PackageLessonsPage() {
         </Link>
 
         {/* Header */}
-        <div>
-          <div className="flex items-start gap-3">
-            <span
-              className="flex size-11 shrink-0 items-center justify-center rounded-xl"
-              style={{ backgroundColor: `color-mix(in oklab, ${accent} 14%, transparent)`, color: accent }}
-            >
-              <Icon size={21} strokeWidth={2.25} />
-            </span>
-            <div className="min-w-0">
-              <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
-              <p className={PAGE_DESCRIPTION_CLASS}>{tagline}</p>
-            </div>
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 font-mono text-[11px] font-semibold text-muted-foreground">
-              <Clock size={12} weight="duotone" />
-              {duration}
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 font-mono text-[11px] font-semibold text-muted-foreground">
-              {lessons.length} lessons
-            </span>
-            <span
-              className="inline-flex items-center gap-1.5 rounded-md border border-dashed px-2.5 py-1 text-[11px] font-semibold"
-              style={{ borderColor: `color-mix(in oklab, ${accent} 45%, var(--color-border))`, color: accent }}
-            >
-              <User size={13} weight="bold" />
-              {mentorRole}
-            </span>
+        <div className="flex items-start gap-3">
+          <span
+            className="flex size-11 shrink-0 items-center justify-center rounded-xl"
+            style={{ backgroundColor: `color-mix(in oklab, ${accent} 14%, transparent)`, color: accent }}
+          >
+            <Icon size={21} strokeWidth={2.25} />
+          </span>
+          <div className="min-w-0">
+            <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
+            <p className={PAGE_DESCRIPTION_CLASS}>{tagline}</p>
           </div>
         </div>
 

@@ -15,7 +15,9 @@ import {
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import type { ArticleBody } from "../bodies";
+import { findArticleQuestions } from "../questions";
 import type { ArticleCardItem } from "../types";
+import { ArticlePracticePanel } from "../article-practice-panel";
 
 /**
  * Article reader — an editorial reading view, not an exam screen.
@@ -128,35 +130,61 @@ export interface ArticleReaderProps {
 export function ArticleReader({ article, body }: ArticleReaderProps) {
   const hue = article.source.hue;
   const ruleHue = article.source.rule ?? hue;
+  const questionSet = findArticleQuestions(article.id);
 
   const proseRef = useRef<HTMLDivElement>(null);
+  const articleColumnRef = useRef<HTMLDivElement>(null);
+  const questionsRef = useRef<HTMLDivElement>(null);
   const [highlights, setHighlights] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState<string[]>([]);
   const [sel, setSel] = useState<Selection | null>(null);
   const [sizeIdx, setSizeIdx] = useState(1);
   const [progress, setProgress] = useState(0);
-  const [practiceNote, setPracticeNote] = useState(false);
+  const [practiceOpen, setPracticeOpen] = useState(false);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
 
   const size = TEXT_SIZES[sizeIdx];
+
+  const startPractice = useCallback(() => {
+    setPracticeOpen(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.setTimeout(() => {
+      questionsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 320);
+  }, []);
+
+  const closePractice = useCallback(() => {
+    setPracticeOpen(false);
+  }, []);
+
+  const onAnswer = useCallback((id: string, value: string) => {
+    setAnswers((prev) => ({ ...prev, [id]: value }));
+  }, []);
 
   /* ── Reading progress ── */
   useEffect(() => {
     const onScroll = () => {
       const el = proseRef.current;
       if (!el) return;
-      const start = el.offsetTop;
-      const span = el.offsetHeight - window.innerHeight * 0.7;
-      const p = span <= 0 ? 1 : (window.scrollY - start + window.innerHeight * 0.5) / span;
+      const scrollRoot = practiceOpen ? articleColumnRef.current : null;
+      const scrollTop = scrollRoot?.scrollTop ?? window.scrollY;
+      const viewport = scrollRoot?.clientHeight ?? window.innerHeight;
+      const start = scrollRoot ? el.offsetTop : el.offsetTop;
+      const span = el.offsetHeight - viewport * 0.7;
+      const p = span <= 0 ? 1 : (scrollTop - start + viewport * 0.5) / span;
       setProgress(Math.min(1, Math.max(0, p)));
     };
     onScroll();
+    const scrollRoot = practiceOpen ? articleColumnRef.current : null;
+    scrollRoot?.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     return () => {
+      scrollRoot?.removeEventListener("scroll", onScroll);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
-  }, []);
+  }, [practiceOpen]);
 
   /** All word spans in document order — the index space highlights live in. */
   const wordSpans = useCallback(
@@ -278,6 +306,27 @@ export function ArticleReader({ article, body }: ArticleReaderProps) {
           </Link>
 
           <span className="ml-auto flex items-center gap-3">
+            {practiceOpen && (
+              <span
+                className="hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] sm:inline-flex"
+                style={{ backgroundColor: `color-mix(in oklab, ${hue} 12%, transparent)`, color: hue }}
+              >
+                <ListChecks size={12} weight="bold" />
+                Practice open
+              </span>
+            )}
+
+            {practiceOpen && (
+              <button
+                type="button"
+                onClick={closePractice}
+                className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[10px] font-semibold text-muted transition-colors hover:bg-surface hover:text-foreground"
+              >
+                <X size={11} weight="bold" />
+                Close
+              </button>
+            )}
+
             <span className="hidden items-center gap-1.5 text-[11px] tabular-nums text-muted sm:flex">
               <Highlighter size={13} weight="duotone" style={{ color: hue }} />
               {passageCount}
@@ -320,7 +369,20 @@ export function ArticleReader({ article, body }: ArticleReaderProps) {
         </div>
       </div>
 
-      <article className="mx-auto max-w-[860px] px-5 pb-28 pt-10">
+      <div
+        className={cn(
+          "mx-auto transition-[max-width] duration-500 ease-out",
+          practiceOpen ? "max-w-none lg:grid lg:grid-cols-2 lg:gap-0" : "max-w-[860px]",
+        )}
+      >
+        <div
+          ref={articleColumnRef}
+          className={cn(
+            "min-w-0 px-5 pb-28 pt-10 transition-all duration-500 ease-out",
+            practiceOpen && "lg:sticky lg:top-12 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto lg:border-r lg:border-border/60 lg:pb-16",
+          )}
+        >
+          <article className={cn(!practiceOpen && "mx-auto max-w-[860px]")}>
         {/* ── Masthead ── */}
         <header className="mx-auto max-w-[680px]">
           <div className="text-center">
@@ -440,65 +502,81 @@ export function ArticleReader({ article, body }: ArticleReaderProps) {
         </div>
 
         {/* ── Handoff ── */}
-        <section className="mx-auto mt-14 max-w-[680px]">
-          <div className="border-t-2 border-foreground pt-5">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
-              End of article
-            </p>
-
-            <h2 className="mt-3 font-display text-[26px] font-bold leading-[1.15] tracking-[-0.015em] text-foreground">
-              {article.questions} questions on this piece
-            </h2>
-            <p className="mt-2 font-reading text-[15px] leading-[1.55] text-foreground/75">
-              Exam-style groups written against the text you just read — matching headings,
-              True&nbsp;/&nbsp;False&nbsp;/&nbsp;Not&nbsp;Given, and summary completion. The article
-              stays open beside them.
-            </p>
-
-            {(highlightCount > 0 || saved.length > 0) && (
-              <div className="mt-5 flex flex-wrap gap-2">
-                {highlightCount > 0 && (
-                  <span className="flex items-center gap-1.5 rounded-[3px] border border-border bg-surface px-2.5 py-1.5 text-[12px] text-foreground/80">
-                    <Highlighter size={14} weight="duotone" style={{ color: hue }} />
-                    {passageCount} {passageCount === 1 ? "passage" : "passages"} highlighted
-                  </span>
-                )}
-                {saved.length > 0 && (
-                  <span className="flex items-center gap-1.5 rounded-[3px] border border-border bg-surface px-2.5 py-1.5 text-[12px] text-foreground/80">
-                    <BookmarkSimple size={14} weight="duotone" style={{ color: hue }} />
-                    {saved.length} saved: <em className="not-italic font-semibold text-foreground">{saved.slice(0, 3).join(", ")}</em>
-                    {saved.length > 3 && ` +${saved.length - 3}`}
-                  </span>
-                )}
-              </div>
-            )}
-
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setPracticeNote(true)}
-                className="flex items-center gap-2 rounded-lg bg-brand-primary px-5 py-3 text-[14px] font-bold text-white transition-colors hover:bg-brand-wine"
-              >
-                <ListChecks size={17} weight="bold" />
-                Start practice
-                <ArrowRight size={15} weight="bold" />
-              </button>
-              <Link
-                href="/articles"
-                className="text-[13px] font-semibold text-muted transition-colors hover:text-foreground"
-              >
-                Back to Articles
-              </Link>
-            </div>
-
-            {practiceNote && (
-              <p className="mt-4 rounded-[3px] border border-border bg-surface px-3 py-2.5 text-[12px] text-foreground/80">
-                Not wired up yet — the question set is the next piece to build.
+        {!practiceOpen && questionSet && (
+          <section className="mx-auto mt-14 max-w-[680px]">
+            <div className="border-t-2 border-foreground pt-5">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
+                End of article
               </p>
+
+              <h2 className="mt-3 font-display text-[26px] font-bold leading-[1.15] tracking-[-0.015em] text-foreground">
+                {article.questions} questions on this piece
+              </h2>
+              <p className="mt-2 font-reading text-[15px] leading-[1.55] text-foreground/75">
+                Exam-style groups written against the text you just read — matching headings,
+                True&nbsp;/&nbsp;False&nbsp;/&nbsp;Not&nbsp;Given, and summary completion. The article
+                stays open beside them.
+              </p>
+
+              {(highlightCount > 0 || saved.length > 0) && (
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {highlightCount > 0 && (
+                    <span className="flex items-center gap-1.5 rounded-[3px] border border-border bg-surface px-2.5 py-1.5 text-[12px] text-foreground/80">
+                      <Highlighter size={14} weight="duotone" style={{ color: hue }} />
+                      {passageCount} {passageCount === 1 ? "passage" : "passages"} highlighted
+                    </span>
+                  )}
+                  {saved.length > 0 && (
+                    <span className="flex items-center gap-1.5 rounded-[3px] border border-border bg-surface px-2.5 py-1.5 text-[12px] text-foreground/80">
+                      <BookmarkSimple size={14} weight="duotone" style={{ color: hue }} />
+                      {saved.length} saved: <em className="not-italic font-semibold text-foreground">{saved.slice(0, 3).join(", ")}</em>
+                      {saved.length > 3 && ` +${saved.length - 3}`}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={startPractice}
+                  className="flex items-center gap-2 rounded-lg bg-brand-primary px-5 py-3 text-[14px] font-bold text-white transition-all duration-200 hover:scale-[1.02] hover:bg-brand-wine active:scale-[0.98]"
+                >
+                  <ListChecks size={17} weight="bold" />
+                  Start practice
+                  <ArrowRight size={15} weight="bold" />
+                </button>
+                <Link
+                  href="/articles"
+                  className="text-[13px] font-semibold text-muted transition-colors hover:text-foreground"
+                >
+                  Back to Articles
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
+          </article>
+        </div>
+
+        {practiceOpen && questionSet && (
+          <div
+            ref={questionsRef}
+            className={cn(
+              "min-w-0 bg-surface/40 transition-all duration-500 ease-out",
+              "animate-in fade-in slide-in-from-right-8 duration-500",
+              "lg:sticky lg:top-12 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto",
             )}
+          >
+            <ArticlePracticePanel
+              questions={questionSet}
+              hue={hue}
+              answers={answers}
+              onAnswer={onAnswer}
+            />
           </div>
-        </section>
-      </article>
+        )}
+      </div>
 
       {/* ── Selection menu ── */}
       {sel && (
