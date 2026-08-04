@@ -19,14 +19,14 @@ export default function LoginPage() {
   }, [loading, user, router]);
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-background px-6">
+    <main className="flex min-h-screen w-full flex-col items-center justify-center bg-background px-6 min-[901px]:-ml-[180px] min-[901px]:w-screen">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#2AABEE]/10">
             <PaperPlaneTilt size={26} weight="fill" className="text-[#2AABEE]" />
           </div>
-          <h1 className="mt-4 text-2xl font-bold text-foreground">Get9&apos;ga kirish</h1>
-          <p className="mt-1 text-sm text-muted">Log in to Get9 with Telegram</p>
+          <h1 className="mt-4 text-2xl font-bold text-foreground">Imora&apos;ga kirish</h1>
+          <p className="mt-1 text-sm text-muted">Log in to Imora with Telegram</p>
         </div>
 
         <TelegramCodeEntry onSuccess={() => router.replace("/home")} />

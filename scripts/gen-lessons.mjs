@@ -1,34 +1,55 @@
-// Generate long MDX lesson bodies for every curriculum lesson via the Gemini CLI.
-// Resumable: skips lessons whose .mdx already exists. Run: node scripts/gen-lessons.mjs
+// Generate long MDX lesson bodies for every curriculum lesson via the courses CLI
+// (agy by default). Resumable: skips lessons whose .mdx already exists.
+//
+//   node scripts/gen-lessons.mjs
+//   node scripts/gen-lessons.mjs start ielts-101
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
 import { pushCurriculum, pushLesson } from "./lib/fb.mjs";
 import { IELTS_FACTS, ACCURACY_RULES } from "./courses/ielts-facts.mjs";
-import { LESSON_SHAPES, EXAMPLE_DOMAINS, VARIETY_RULES } from "./courses/lesson-style.mjs";
+import {
+  LESSON_SHAPES,
+  EXAMPLE_DOMAINS,
+  VARIETY_RULES,
+  VOICE,
+} from "./courses/lesson-style.mjs";
+import { coursesCliName, runCoursesCli } from "./courses/cli.mjs";
 
 const root = process.cwd();
-const curriculum = JSON.parse(fs.readFileSync(path.join(root, "src/data/courses/curriculum.json"), "utf8"));
+const curriculum = JSON.parse(
+  fs.readFileSync(path.join(root, "src/data/courses/curriculum.json"), "utf8"),
+);
 const outRoot = path.join(root, "src/data/courses/lessons");
+
+const positional = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const onlySkill = positional[0]?.toLowerCase();
+const onlyCourse = positional[1];
 
 // Original Task 1 teaching figures (SVG). Matched into lessons by keyword so
 // visual-type courses get real charts/maps/processes, not text-only descriptions.
-const figuresManifestPath = path.join(root, "public/courses/writing/task-1/manifest.json");
+const figuresManifestPath = path.join(
+  root,
+  "public/courses/writing/task-1/manifest.json",
+);
 const FIGURES = fs.existsSync(figuresManifestPath)
   ? JSON.parse(fs.readFileSync(figuresManifestPath, "utf8")).figures || []
   : [];
 
 function pickFigures(skillKey, course, lesson) {
   if (skillKey !== "writing" || !FIGURES.length) return [];
-  const hay = `${course.slug} ${course.title} ${lesson.slug} ${lesson.title} ${lesson.summary}`.toLowerCase();
-  // Prefer keyword hits; for the dedicated visual-types course, also allow
-  // sequential fallback so every figure type still appears somewhere.
-  const hits = FIGURES.filter((f) => (f.keywords || []).some((k) => hay.includes(String(k).toLowerCase())));
+  const hay =
+    `${course.slug} ${course.title} ${lesson.slug} ${lesson.title} ${lesson.summary}`.toLowerCase();
+  const hits = FIGURES.filter((f) =>
+    (f.keywords || []).some((k) => hay.includes(String(k).toLowerCase())),
+  );
   if (hits.length) return hits.slice(0, 2);
-  const visualCourse = /visual|task-1|task1|chart|graph|diagram|map/.test(`${course.slug} ${course.title}`.toLowerCase());
+  const visualCourse = /visual|task-1|task1|chart|graph|diagram|map/.test(
+    `${course.slug} ${course.title}`.toLowerCase(),
+  );
   if (!visualCourse) return [];
-  // Stable one-figure fallback from lesson index so the course is fully illustrated.
-  const idx = Math.abs([...lesson.slug].reduce((a, ch) => a + ch.charCodeAt(0), 0)) % FIGURES.length;
+  const idx =
+    Math.abs([...lesson.slug].reduce((a, ch) => a + ch.charCodeAt(0), 0)) %
+    FIGURES.length;
   return [FIGURES[idx]];
 }
 
@@ -42,16 +63,6 @@ function figureBlock(figures) {
   return `\nFIGURES FOR THIS LESSON (required — these are original teaching assets, not official IELTS items):\n${lines.join("\n")}\n`;
 }
 
-function gen(promptText) {
-  return execFileSync("gemini", ["-y", "--skip-trust", "-p", promptText], {
-    encoding: "utf8",
-    maxBuffer: 10 * 1024 * 1024,
-    stdio: ["ignore", "pipe", "ignore"],
-    timeout: 150000, // don't let a hung browse stall the whole run
-    killSignal: "SIGKILL",
-  });
-}
-
 function clean(s) {
   return s
     .trim()
@@ -60,16 +71,32 @@ function clean(s) {
     .trim();
 }
 
-// Rotating lesson "shapes" + example domains so consecutive lessons don't feel
-// formulaic. Shape and domain advance on DIFFERENT cycles (14 vs 12) so their
-// pairing keeps changing across a course.
 const STYLES = LESSON_SHAPES;
 
-const total = curriculum.skills.reduce((a, s) => a + s.courses.reduce((b, c) => b + c.lessons.length, 0), 0);
-let done = 0, made = 0, skipped = 0, failed = 0, gi = 0;
+const skills = onlySkill
+  ? curriculum.skills.filter((s) => s.key === onlySkill)
+  : curriculum.skills;
 
-for (const s of curriculum.skills) {
+const total = skills.reduce(
+  (a, s) =>
+    a +
+    s.courses
+      .filter((c) => !onlyCourse || c.slug === onlyCourse)
+      .reduce((b, c) => b + c.lessons.length, 0),
+  0,
+);
+
+let done = 0,
+  made = 0,
+  skipped = 0,
+  failed = 0,
+  gi = 0;
+
+console.log(`Generating lessons via ${coursesCliName()} (scope: ${onlySkill || "all"}${onlyCourse ? `/${onlyCourse}` : ""})…`);
+
+for (const s of skills) {
   for (const c of s.courses) {
+    if (onlyCourse && c.slug !== onlyCourse) continue;
     const dir = path.join(outRoot, s.key, c.slug);
     fs.mkdirSync(dir, { recursive: true });
     for (const [i, l] of c.lessons.entries()) {
@@ -84,7 +111,7 @@ for (const s of curriculum.skills) {
         continue;
       }
       const figures = pickFigures(s.key, c, l);
-      const prompt = `You are an expert IELTS teacher writing one lesson for an IELTS Academic prep app. Your goal: a detailed, genuinely useful, FACTUALLY CORRECT lesson a Band 7-8 candidate can act on — no filler, no fabrication.
+      const prompt = `You are an expert IELTS teacher writing one lesson for an IELTS Academic prep app. Your goal: a detailed, genuinely useful, FACTUALLY CORRECT lesson a Band 6–7 beginner (or Band 7–8 for advanced courses) can act on — no filler, no fabrication.
 
 ${IELTS_FACTS}
 
@@ -92,12 +119,14 @@ GROUNDING: The facts above are settled — use them and do not restate the test 
 
 ${ACCURACY_RULES}
 
+${VOICE}
+
 LESSON TO WRITE
 Skill: ${s.title}
 Course: ${c.title}
 Lesson ${i + 1} of ${c.lessons.length}: ${l.title}
 Focus: ${l.summary}
-Write 800-1000 words, teaching this ONE focus clearly and deeply.
+Write 800-1000 words (overview / 101 lessons may be a bit punchier if that teaches better), teaching this ONE focus clearly and deeply.
 ${figureBlock(figures)}
 ${VARIETY_RULES}
 This lesson's structural approach: ${style}
@@ -119,21 +148,26 @@ OUTPUT RULES
 - Use ONLY the components listed above and always close every tag. No other HTML tags, no code fences, no curly braces. Outside those components avoid the characters < and > (write "less than" / "greater than").
 - No frontmatter, no commentary, no "Sources" list — just the lesson body.`;
       try {
-        const out = clean(gen(prompt));
+        const out = clean(runCoursesCli(prompt, { timeoutMs: 180_000 }));
         if (out.length < 200) throw new Error("output too short");
         fs.writeFileSync(file, out + "\n");
         await pushLesson(s.key, c.slug, l.slug, out + "\n");
         made++;
-        console.log(`[${done}/${total}] ok   ${s.key}/${c.slug}/${l.slug} (${out.length}b) → Firestore`);
+        console.log(
+          `[${done}/${total}] ok   ${s.key}/${c.slug}/${l.slug} (${out.length}b) → Firestore`,
+        );
       } catch (e) {
         failed++;
-        console.log(`[${done}/${total}] FAIL ${s.key}/${c.slug}/${l.slug}: ${String(e.message).slice(0, 100)}`);
+        console.log(
+          `[${done}/${total}] FAIL ${s.key}/${c.slug}/${l.slug}: ${String(e.message).slice(0, 100)}`,
+        );
       }
     }
   }
 }
 
-// Ensure the curriculum doc is in sync too (cheap, idempotent).
 await pushCurriculum(curriculum);
 
-console.log(`\nDONE made=${made} skipped=${skipped} failed=${failed} total=${total} (lessons + curriculum synced to Firestore)`);
+console.log(
+  `\nDONE made=${made} skipped=${skipped} failed=${failed} total=${total} (lessons + curriculum synced to Firestore)`,
+);

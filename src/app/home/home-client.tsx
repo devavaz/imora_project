@@ -711,7 +711,7 @@ export default function HomeClient({
             <>
               <div>
                 <div className="flex items-center gap-2.5">
-                  <h1 className="text-2xl font-black tracking-tight text-foreground max-md:text-lg">
+                  <h1 className="text-2xl font-semibold tracking-tight text-foreground max-md:text-lg">
                     Hello, {profile?.displayName?.split(" ")[0] || "Student"}
                   </h1>
                   <RoleBadge isPro={!!profile?.isPro} />

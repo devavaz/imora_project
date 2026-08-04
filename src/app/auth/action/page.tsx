@@ -67,7 +67,7 @@ function AuthActionInner() {
       if (continueUrl.startsWith("/")) return continueUrl;
       const u = new URL(continueUrl);
       const host = u.hostname;
-      if (host === "partner.get9.uz" || host === "www.partner.get9.uz") {
+      if (host === "partner.imora.uz" || host === "www.partner.imora.uz") {
         return u.toString();
       }
       if (host === "localhost" || host === "127.0.0.1") {
@@ -75,8 +75,8 @@ function AuthActionInner() {
       }
       if (
         u.origin === window.location.origin ||
-        host === "get9.uz" ||
-        host === "www.get9.uz"
+        host === "imora.uz" ||
+        host === "www.imora.uz"
       ) {
         return `${u.pathname}${u.search}${u.hash}` || "/home";
       }
@@ -122,7 +122,7 @@ function AuthActionInner() {
 
   useEffect(() => {
     if (!mode || !oobCode) {
-      setError("This page is for email links only. Request a new link from Get9.");
+      setError("This page is for email links only. Request a new link from Imora.");
       setStatus("error");
       return;
     }
@@ -192,7 +192,7 @@ function AuthActionInner() {
           : mode === "resetPassword" && status === "success"
             ? "You can now sign in with your new password."
             : mode === "verifyEmail" && status === "success"
-              ? "You're all set. Welcome to Get9."
+              ? "You're all set. Welcome to Imora."
               : mode === "recoverEmail" && status === "success"
                 ? email
                   ? `Restored to ${email}`
@@ -229,7 +229,7 @@ function AuthActionInner() {
           >
             {icon}
           </div>
-          <h1 className="text-[22px] font-black tracking-tight text-foreground">
+          <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
             {title}
           </h1>
           {subtitle && (
@@ -264,7 +264,7 @@ function AuthActionInner() {
                 href="/"
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-sm font-bold text-white transition-all hover:bg-brand-wine hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98]"
               >
-                Back to Get9
+                Back to Imora
                 <ArrowRight size={16} weight="bold" />
               </Link>
             </div>
@@ -350,15 +350,15 @@ function AuthActionInner() {
               >
                 {mode === "resetPassword"
                   ? "Sign in"
-                  : safeContinue.includes("partner.get9.uz") ||
+                  : safeContinue.includes("partner.imora.uz") ||
                       safeContinue.includes("localhost")
                     ? "Continue to Partner"
-                    : "Continue to Get9"}
+                    : "Continue to Imora"}
                 <ArrowRight size={16} weight="bold" />
               </button>
               {mode === "verifyEmail" && (
                 <p className="text-center text-xs leading-relaxed text-muted">
-                  If Get9 is open in another tab, switch back — it unlocks automatically.
+                  If Imora is open in another tab, switch back — it unlocks automatically.
                 </p>
               )}
             </div>
@@ -369,10 +369,10 @@ function AuthActionInner() {
             <p className="text-center text-xs leading-relaxed text-muted pt-1">
               Need help?{" "}
               <a
-                href="mailto:support@get9.uz"
+                href="mailto:support@imora.uz"
                 className="font-semibold text-brand-primary transition-colors hover:text-brand-wine"
               >
-                support@get9.uz
+                support@imora.uz
               </a>{" "}
               ·{" "}
               <a
@@ -404,7 +404,7 @@ function PageShellFallback() {
 
 export default function AuthActionPage() {
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-white px-4 py-12">
+    <main className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden bg-white px-4 py-12 min-[901px]:-ml-[180px] min-[901px]:w-screen">
       {/* Subtle top glow */}
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-[420px]"
@@ -433,14 +433,14 @@ export default function AuthActionPage() {
       >
         <Image
           src="/imora.png"
-          alt="Get9"
+          alt="Imora"
           width={52}
           height={52}
           className="h-11 w-11 -mr-2 object-contain"
           priority
         />
         <span className="text-[26px] font-black tracking-tight text-foreground">
-          Get9
+          Imora
         </span>
       </Link>
 

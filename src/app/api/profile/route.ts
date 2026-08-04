@@ -3,6 +3,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { getUser } from "@/lib/auth-server";
 import { resolveProfile } from "@/lib/profile-server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import { sanitizeIntake } from "@/lib/admission/intake";
 
 export async function GET(req: Request) {
   const user = await getUser();
@@ -67,7 +68,8 @@ export async function PATCH(request: Request) {
       "weeklyXpGoal",
       "dailyMinGoal",
       "emailNewsletter",
-      "onboarded"
+      "onboarded",
+      "admissionIntake"
     ];
 
     const updates: Record<string, unknown> = {};
@@ -114,6 +116,13 @@ export async function PATCH(request: Request) {
     }
     if (updates.emailNewsletter !== undefined) {
       updates.emailNewsletter = updates.emailNewsletter === true;
+    }
+    if (updates.admissionIntake !== undefined) {
+      // Same sanitiser the client reads localStorage through — an unparseable
+      // or malformed intake is dropped rather than written half-formed.
+      const clean = sanitizeIntake(updates.admissionIntake);
+      if (clean) updates.admissionIntake = clean;
+      else delete updates.admissionIntake;
     }
 
     if (Object.keys(updates).length > 0) {

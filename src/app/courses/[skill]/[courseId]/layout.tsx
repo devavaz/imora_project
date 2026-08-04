@@ -10,7 +10,7 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { skill, courseId } = await params;
   const found = await getCourse(skill, courseId);
-  if (!found) return { title: "Course | Get9" };
+  if (!found) return { title: "Course | Imora" };
 
   const { course } = found;
   const skillMeta = SKILL_META[skill as SkillKey];
@@ -19,14 +19,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description =
     course.blurb ||
     `Master IELTS ${skillLabel} with the ${course.title} course. ${course.lessons.length} lessons covering key strategies and practice.`;
-  const url = `https://get9.uz/courses/${skill}/${courseId}`;
+  const url = `https://imora.uz/courses/${skill}/${courseId}`;
 
   return {
     title,
     description,
     alternates: { canonical: url },
     openGraph: {
-      title: `${title} | Get9`,
+      title: `${title} | Imora`,
       description,
       url,
     },

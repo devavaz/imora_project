@@ -8,7 +8,7 @@ import {
 /**
  * Origin used as Firebase ActionCodeSettings `url` (continue URI after the
  * email link). Must match a domain in Firebase Console → Authentication →
- * Settings → Authorized domains (e.g. get9.uz, www.get9.uz, localhost).
+ * Settings → Authorized domains (e.g. imora.uz, www.imora.uz, localhost).
  *
  * Prefer the configured app URL; never use a random preview host that is not
  * allowlisted. Trailing slashes / whitespace are stripped.
@@ -19,16 +19,16 @@ export function appOrigin(): string {
     try {
       const u = new URL(raw.includes("://") ? raw : `https://${raw}`);
       // Apex is the canonical allowlisted host. Firebase needs an exact match
-      // in Authorized domains — prefer get9.uz when env points at www.
-      if (u.hostname === "www.get9.uz") {
-        return "https://get9.uz";
+      // in Authorized domains — prefer imora.uz when env points at www.
+      if (u.hostname === "www.imora.uz") {
+        return "https://imora.uz";
       }
       return `${u.protocol}//${u.host}`;
     } catch {
       /* fall through */
     }
   }
-  return "https://get9.uz";
+  return "https://imora.uz";
 }
 
 /**

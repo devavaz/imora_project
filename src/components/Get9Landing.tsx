@@ -44,7 +44,7 @@ function useReveal<T extends HTMLElement = HTMLDivElement>() {
 const HERO_BLUR_DATA_URL =
   "data:image/webp;base64,UklGRgoBAABXRUJQVlA4IP4AAAAQBgCdASogABYAPu1sq0+ppiOiMBgIATAdiWwAsR80OniAzkciSwQsiCLxg8pnJOJW3nkQ60z9yoAA+eMSDbrCWYRYky34z9r5eHD1ghBD1BupKVRVf5pZHnf0S/7gxwRJxTK//hWtT7xaYg3s/+wHzC0XC6YmpLLv7gnj9z9ALZc4vEiNOf1QW4AJHmEvIEMs3O/zt0Wjxjmzv0SyznccGWBaeMvQvImQlRqLt8FqQxkGp0X40qXqBU01x6M8D4ZCKBffa+nXvCgvTIibrhzqENN7dkFTs0/r6MmPit6XJ4cFOiRnp/VRlqTpg/H9InriZDuhlM7Qve7kXsa0AA==";
 
-export default function Get9Landing() {
+export default function ImoraLanding() {
   const router = useRouter();
   const { user } = useAuth();
   const [authOpen, setAuthOpen] = useState(false);
@@ -97,7 +97,7 @@ export default function Get9Landing() {
           <Link href="/" className="flex items-center transition-opacity hover:opacity-90">
             <Image
               src="/imora.png"
-              alt="Get9"
+              alt="Imora"
               width={56}
               height={56}
               className="h-14 w-14 -mr-3 object-contain max-md:h-11 max-md:w-11 max-md:-mr-2.5"
@@ -108,7 +108,7 @@ export default function Get9Landing() {
                 scrolled ? "t-ink" : "text-white [text-shadow:0_1px_14px_rgba(7,42,28,0.45)]"
               }`}
             >
-              Get9
+              Imora
             </span>
           </Link>
 

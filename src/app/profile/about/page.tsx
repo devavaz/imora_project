@@ -4,8 +4,8 @@ import Navbar from "@/components/Navbar";
 import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 
 export const metadata = {
-  title: "About Get9 — Master IELTS by Doing",
-  description: "Learn more about the mission, features, and active learning philosophy of Get9 IELTS.",
+  title: "About Imora — Master IELTS by Doing",
+  description: "Learn more about the mission, features, and active learning philosophy of Imora IELTS.",
 };
 
 const FEATURES = [
@@ -46,20 +46,20 @@ export default function AboutPage() {
         <div className="flex items-center gap-4">
           <Image
             src="/imora.png"
-            alt="Get9"
+            alt="Imora"
             width={56}
             height={56}
             className="h-14 w-14 object-contain"
             priority
           />
           <div>
-            <h1 className="text-2xl font-black tracking-tight">Get9 IELTS</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Imora IELTS</h1>
             <p className="text-sm font-semibold text-primary">Master IELTS by Doing</p>
           </div>
         </div>
 
         <p className="mt-6 text-base text-muted leading-relaxed">
-          Get9 is an interactive IELTS preparation platform built around active learning. Instead of
+          Imora is an interactive IELTS preparation platform built around active learning. Instead of
           passively watching lessons, you practise directly — with realistic mock exams, focused
           drills, and AI-powered feedback.
         </p>
@@ -90,7 +90,7 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <p className="mt-12 text-xs text-muted/60">Get9 v1.2.0</p>
+        <p className="mt-12 text-xs text-muted/60">Imora v1.2.0</p>
       </main>
     </div>
   );

@@ -30,7 +30,7 @@ describe("formatDailyPlanMessage", () => {
     expect(msg).toContain("Good morning, Ali!");
     expect(msg).toContain("Study plan");
     expect(msg).toContain("1 task");
-    expect(msg).toContain('href="https://get9.uz/tests/reading/cambridge-18/1"');
+    expect(msg).toContain('href="https://imora.uz/tests/reading/cambridge-18/1"');
   });
 
   it("renders daily challenges even without plan tasks", () => {

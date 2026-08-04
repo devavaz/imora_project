@@ -8,10 +8,16 @@
  *   curriculum        doc: ielts                        { skills }
  *   lessons           doc: <skill>__<course>__<lesson>  { skill, courseId, lessonId, body }
  *
+ * Cambridge JSON under `src/data/cambridge/books/` is the authoring source of
+ * truth (get9admin writes there). Firestore is the production fallback. Seed
+ * creates missing tests by default; pass `--force` to push local JSON
+ * (including `title` / `layout` edits) over existing Firestore docs.
+ *
  * Run:
  *   node scripts/seed-firestore.mjs
  *   node scripts/seed-firestore.mjs --dry-run
  *   node scripts/seed-firestore.mjs --only=lessons
+ *   node scripts/seed-firestore.mjs --only=cambridge --books=cambridge-19 --force
  */
 
 import { readFileSync, readdirSync } from "node:fs";
@@ -282,18 +288,24 @@ async function seedCambridge() {
     ? new Set(booksArg.slice("--books=".length).split(",").map((s) => s.trim()))
     : null;
 
-  // Firestore is the source of truth for Cambridge content (edited via get9admin).
-  // Seed is therefore BOOTSTRAP-ONLY: it creates tests that don't exist yet and
-  // never overwrites a live doc. To pull live edits back into JSON use
+  // Local JSON is the authoring source of truth (get9admin writes it). Seed
+  // creates missing Firestore tests by default and skips existing ones so a
+  // casual re-seed cannot wipe production. Pass --force to push JSON
+  // (titles, layout, content fixes) over live docs:
+  //   npm run seed:firestore -- --only=cambridge --books=cambridge-19 --force
+  // To pull live Firestore edits back into JSON use
   //   node scripts/export-firestore-cambridge.mjs
-  // Pass --force to deliberately push local JSON over Firestore (escape hatch).
   let existing = new Set();
   if (!force && !dryRun) {
     const existingSnap = await db.collection("cambridge_tests").select().get();
     existing = new Set(existingSnap.docs.map((d) => d.id));
     if (existing.size > 0) {
-      console.log(`  ℹ  bootstrap-only: ${existing.size} existing test(s) will be skipped (use --force to overwrite from JSON)\n`);
+      console.log(
+        `  ℹ  ${existing.size} existing test(s) will be skipped — JSON edits (title/layout/…) need --force to overwrite Firestore\n`,
+      );
     }
+  } else if (force) {
+    console.log("  ⚠  --force: overwriting existing cambridge_tests from local JSON\n");
   }
 
   const w = makeWriter();

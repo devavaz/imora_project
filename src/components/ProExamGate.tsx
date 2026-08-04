@@ -33,7 +33,7 @@ export function ProExamGate({
   // Still resolving profile — keep layout empty rather than a false paywall.
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="min-h-screen w-full bg-background flex items-center justify-center min-[901px]:-ml-[180px] min-[901px]:w-screen">
         <div className="h-8 w-8 rounded-full border-2 border-brand-primary/30 border-t-brand-primary animate-spin" />
       </div>
     );
@@ -52,8 +52,8 @@ export function ProExamGate({
           }
           description={
             skillLabel.includes("course") || skillLabel.includes("lesson")
-              ? "This course is included with Get9 Pro. Free accounts get one course from each skill — upgrade for the full curriculum."
-              : `This ${skillLabel} is included with Get9 Pro. Free accounts get one full test from every category — upgrade for unlimited practice.`
+              ? "This course is included with Imora Pro. Free accounts get one course from each skill — upgrade for the full curriculum."
+              : `This ${skillLabel} is included with Imora Pro. Free accounts get one full test from every category — upgrade for unlimited practice.`
           }
           freeHint={
             skillLabel.includes("course") || skillLabel.includes("lesson")

@@ -30,8 +30,8 @@ interface Props {
 
 const PLAN_LABEL: Record<ModalPlan, { title: string; blurb: string }> = {
   "1month": { title: "1 month Pro", blurb: "Full access · 30 days" },
-  "3month": { title: "3 months Pro", blurb: "Full access + study-abroad pack" },
-  "6month": { title: "6 months Pro", blurb: "Best value · agency consult included" },
+  "3month": { title: "3 months Pro", blurb: "Full access · priority support" },
+  "6month": { title: "6 months Pro", blurb: "Best value · Admission Center included" },
 };
 
 /** Prefer env overrides in production if the card ever changes. */
@@ -178,12 +178,14 @@ export function PaymentModal({ plan, onClose, referral = null }: Props) {
             <span className="text-sm font-medium text-slate-600">Total</span>
             <div className="text-right">
               <p className="text-base font-black tabular-nums text-slate-900">{uzAmount}</p>
-              {metrics.discountAmount > 0 ? (
+              {metrics.offListPct > 0 ? (
+                // Anchored on the list price so the modal repeats the offer the
+                // page promised, with any teacher code folded into one number.
                 <p className="text-[11px] text-primary font-semibold">
-                  {onSale
-                    ? (discount.saleLabel ?? "Sale")
-                    : referral?.code}{" "}
-                  · −{metrics.discountPct}% (was {catalogMetrics.formattedPrice})
+                  {metrics.discountAmount > 0
+                    ? `${onSale ? (discount.saleLabel ?? "Sale") : referral?.code} · `
+                    : ""}
+                  −{metrics.offListPct}% (was {metrics.formattedListPrice})
                 </p>
               ) : (
                 <p className="text-[11px] text-slate-400">{usdAmount} USD</p>

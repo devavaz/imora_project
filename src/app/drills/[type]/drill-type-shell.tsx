@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Target } from "lucide-react";
 
 import Navbar from "@/components/Navbar";
+import { PageHeader, PageShell } from "@/components/PageShell";
 import { CARD_CHIP, FreeBadge, ProBadge, ProPaywall } from "@/components/ProPaywall";
 import { Badge } from "@/components/ui/badge";
 import { Pagination } from "@/components/ui/pagination";
@@ -59,7 +60,7 @@ function sourceLabel(source: string): string {
 function cleanCardTitle(raw: string): string {
   let t = raw.trim();
   t = t
-    .replace(/\s*[·•|]\s*Get9.*$/i, "")
+    .replace(/\s*[·•|]\s*Imora.*$/i, "")
     .replace(/\s*[·•|]\s*Kokoro.*$/i, "")
     .replace(/^Lecture:\s*/i, "")
     .replace(/^Section\s+\d+\s*[-—:·|]\s*/i, "")
@@ -241,9 +242,9 @@ function DrillListView({
   const hasDifficulty = list.hasDifficulty;
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
+    <div className="min-h-screen bg-background text-foreground flex-col transition-colors duration-300">
       <Navbar />
-      <div className="flex-1 p-6 md:p-8 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full">
+      <PageShell>
         <div>
           <Link
             href={backHref}
@@ -252,12 +253,10 @@ function DrillListView({
             <ArrowLeft className="h-3 w-3" />
             Back to drills
           </Link>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            {meta.label}
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {list.total} drill{list.total === 1 ? "" : "s"} available
-          </p>
+          <PageHeader
+            title={meta.label}
+            description={`${list.total} drill${list.total === 1 ? "" : "s"} available`}
+          />
         </div>
 
         {hasDifficulty && (
@@ -312,7 +311,7 @@ function DrillListView({
         </div>
 
         <Pagination page={page} totalPages={totalPages} onPageChange={onPageChange} />
-      </div>
+      </PageShell>
     </div>
   );
 }
@@ -485,9 +484,9 @@ export function DrillTypeShell({
 
   if (initialList.total === 0 && initialDiff === "all") {
     return (
-      <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
+      <div className="min-h-screen bg-background text-foreground flex-col transition-colors duration-300">
         <Navbar />
-        <div className="flex-1 p-6 md:p-8 overflow-y-auto max-w-3xl mx-auto w-full space-y-6">
+        <PageShell narrow>
           <Link
             href={isListening ? "/drills/listening" : "/drills/reading"}
             className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors"
@@ -508,7 +507,7 @@ export function DrillTypeShell({
               soon.
             </p>
           </div>
-        </div>
+        </PageShell>
       </div>
     );
   }

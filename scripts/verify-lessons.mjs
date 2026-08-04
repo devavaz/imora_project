@@ -14,9 +14,9 @@
 //   node scripts/verify-lessons.mjs --dry           # report only, write nothing
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
 import { pushLesson } from "./lib/fb.mjs";
 import { IELTS_FACTS, ACCURACY_RULES } from "./courses/ielts-facts.mjs";
+import { coursesCliName, runCoursesCli } from "./courses/cli.mjs";
 
 const root = process.cwd();
 const curriculum = JSON.parse(fs.readFileSync(path.join(root, "src/data/courses/curriculum.json"), "utf8"));
@@ -31,13 +31,7 @@ const onlyCourse = positional[1];
 const DELIM = "---LESSON---";
 
 function gen(promptText) {
-  return execFileSync("gemini", ["-y", "--skip-trust", "-p", promptText], {
-    encoding: "utf8",
-    maxBuffer: 10 * 1024 * 1024,
-    stdio: ["ignore", "pipe", "ignore"],
-    timeout: 150000,
-    killSignal: "SIGKILL",
-  });
+  return runCoursesCli(promptText, { timeoutMs: 180_000 });
 }
 
 function buildPrompt(meta, body) {
@@ -80,6 +74,8 @@ function parse(out) {
 
 const report = [];
 let checked = 0, fixed = 0, cleanCount = 0, failed = 0;
+
+console.log(`Verifying lessons via ${coursesCliName()}${dry ? " (dry)" : ""}…`);
 
 for (const s of curriculum.skills) {
   if (onlySkill && s.key !== onlySkill) continue;

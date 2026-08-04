@@ -14,11 +14,13 @@ npm run test:run     # vitest single run (CI)
 npx vitest run src/lib/scoring.test.ts   # single test file
 ```
 
-Seed Firestore (source of truth for all content):
+Publish local content JSON to Firestore (the app reads the JSON directly — seed
+only when content is ready to ship):
 ```bash
-npm run seed:firestore               # seed everything
+npm run seed:firestore               # seed everything (new cambridge tests only)
 npm run seed:firestore:dry           # dry-run preview
 node scripts/seed-firestore.mjs --only=cambridge   # one collection
+node scripts/seed-firestore.mjs --only=cambridge --books=cambridge-19 --force  # push JSON edits over Firestore
 node scripts/seed-firestore.mjs --only=lessons
 ```
 
@@ -74,21 +76,37 @@ Next.js 16 (App Router) + React 19, TypeScript, Tailwind CSS v4, Firebase (Auth 
 
 ### Data flow: content pipeline
 
-All IELTS content lives in **Firestore** — the JSON files under `src/data/cambridge/books/` are the local source that gets seeded into Firestore via `scripts/seed-firestore.mjs`. Server components read from Firestore only (never from local JSON directly at runtime).
+The JSON under `src/data/cambridge/books/` is the **source of truth** for all IELTS content. `src/data/cambridge/queries.ts` reads those files straight off disk whenever the directory is present, so an edit — by hand or from the get9admin test editor — is live on the very next request. Firestore (`cambridge_books` + `cambridge_tests`) is the **fallback**, populated by `npm run seed:firestore` when content is ready to publish; it serves deploys that don't ship the books directory.
 
 ```
-PDF → scripts/cambridge/AGENT.md → src/data/cambridge/books/<bookId>/test-<n>.json
-                                          ↓
-                            npm run seed:firestore
-                                          ↓
-                          Firestore: cambridge_books + cambridge_tests
-                                          ↓
-                    src/data/cambridge/queries.ts  (server only, TTL-cached)
+PDF → scripts/cambridge/AGENT.md ─┐
+get9admin test editor ────────────┴→ src/data/cambridge/books/<bookId>/test-<n>.json
+                                          ↓                        ↓
+                    src/data/cambridge/local-loader.ts   npm run seed:firestore
+                              (fs, mtime-fresh)                    ↓
+                                          ↓          Firestore: cambridge_books
+                    src/data/cambridge/queries.ts ←── + cambridge_tests (fallback)
+                        (server only, TTL-cached)
                                           ↓
                           page.tsx (server component, generateStaticParams)
                                           ↓
                                  exam client component
 ```
+
+Fix content in the JSON first, then seed. Both halves of every query — catalog,
+book index and single test — prefer local JSON, so `/tests`, the exam pages and
+Tier-1 drills all reflect an edit without a re-seed.
+
+`local-loader.ts` reads with `fs`, not `require`: `require` memoises, so a file
+rewritten by the editor would keep serving stale content until the dev server
+restarts, and a dynamic `require` template bundles all ~13MB of books into every
+serverless function. File text is cached keyed by (size, mtime) and derived
+values (catalog, book index) are memoised on a signature of the whole directory,
+so an untouched tree costs one stat sweep.
+
+`CAMBRIDGE_SOURCE=firestore` forces the Firestore path even in dev (useful for
+checking exactly what production will serve); `CAMBRIDGE_BOOKS_DIR` overrides the
+books path.
 
 ### Core data schema
 
@@ -112,10 +130,34 @@ There are two exam contexts, each with its own shell:
 1. **Full test** (`src/app/tests/(exam)/listening/listening-exam.tsx` and `reading-exam.tsx`) — 40 questions, timer, section navigation, submit + results dialog. Pages at `/tests/listening/<book>/<test>` and `/tests/reading/<book>/<test>`. Routes use `generateStaticParams` + `revalidate = 3600`. Exam answer keys and listening transcripts are **stripped from page payloads** and returned only by `POST /api/exams/submit` (server-side scoring).
 
 2. **Drills** (`src/app/drills/[type]/`) — one question group at a time, orchestrated by `DrillTypeShell`. Two tiers:
-   - **Tier 1**: sliced on-the-fly from Cambridge tests in Firestore (no `drills` doc, id derived from source coords).
+   - **Tier 1**: sliced on-the-fly from the Cambridge catalog (local JSON, Firestore fallback — no `drills` doc, id derived from source coords).
    - **Tier 3 / "Daily drills"**: AI-generated docs stored in the `drills` Firestore collection, with `difficulty: "easy"|"medium"|"hard"` and a real UUID.
 
 The exam layout (`src/app/tests/(exam)/layout.tsx`) escapes the global sidebar gutter with a negative margin so the exam fills the full viewport.
+
+**Test-day chrome** — Reading, Listening and Writing render inside `CdExamShell`
+(`src/components/exam/CdExamShell.tsx`), a *pixel reconstruction* of the Inspera
+player used on test day. The measurements were taken off 2x screenshots of the real
+player (page 1512 x 982 CSS px) and are listed in the file header; re-measure before
+changing any of them:
+
+| Element | Spec |
+|---|---|
+| header | 55px + 1px `#c1c1c1` rule; mark at x15, ID block at x140, icons 44px on a 12px gap |
+| part banner | `#f1f2ed` on `#d5d5d5`, square corners, 16px page inset, 32px below the header |
+| body copy | Arial 16px/22px — group titles 17px, the single biggest fidelity lever |
+| answer box | 144 x 23px, square, 1px `#535353`, bold black, 2px `#568cc3` ring on focus |
+| navigator | 53.5px, **no** top rule; inactive parts collapse to "x of 10", the active one expands into 21px cells (26px for two digits) with an answered-tick row above |
+| tick block | 77 x 53.5 `#efefef`, flush right and bottom |
+| arrows | 55px squares, r6, `#dddddd` + `#000`, parked at right 32 / bottom 144 |
+| time critical | header goes `#f3d0d4` at <= 120s and the countdown takes over the status line |
+
+Font size, typeface and module extras (reading/writing pane split, writing editor
+mode) live in the header hamburger, not a settings dialog. Time warnings go to the
+header bell as `CdNotice`s rather than an inline banner.
+
+Speaking deliberately stays on the older `ExamChrome` — there is no computer-delivered
+speaking screen to mirror, and its header carries a stepped primary action instead.
 
 ### Freemium / Pro access
 
@@ -152,7 +194,20 @@ XP policy is in `src/lib/session-xp.ts`: server-scored exams earn 10 XP/correct 
 1. **In-process Map** — zero-cost hits within a warm instance.
 2. **Next.js Data Cache** (`unstable_cache`) — shared across Vercel instances, survives cold starts.
 
-Default TTL: 5 min. Cambridge catalog: 1h prod. In `next dev` both layers are bypassed so re-seeds show up immediately. After a re-seed, use `invalidateContentCache()` or wait for natural TTL expiry.
+Default TTL: 5 min. Cambridge catalog: 1h prod. In `next dev` the Data Cache layer is skipped and the in-process TTL is capped at 2s, so re-seeds show up immediately. After a re-seed, use `invalidateContentCache()` or wait for natural TTL expiry.
+
+**Firestore quota while developing.** Cambridge content now comes off disk, so
+it no longer spends quota — but the other collections still do. That 2s dev TTL
+means every render re-reads Firestore, and a day of hot reloads can exhaust the
+Spark plan's 50k reads/day and surface as `8 RESOURCE_EXHAUSTED: Quota exceeded`
+(pages still return 200 via fallbacks; the quota resets at midnight US/Pacific).
+When working on UI rather than content, raise the cap:
+
+```bash
+CONTENT_CACHE_DEV_TTL_MS=600000 npm run dev   # hold content for 10 min
+```
+
+`CONTENT_CACHE_BYPASS=1` does the opposite — no cache at all, for seeding.
 
 ### Rate limiting
 
@@ -195,8 +250,8 @@ TELEGRAM_BOT_TOKEN                 # bot token for sending reminder messages
 
 | Collection | Contents |
 |---|---|
-| `cambridge_books` | Book metadata (id, title, publishedYear, testNumbers, testSummaries) |
-| `cambridge_tests` | Full `CambridgeTest` docs, keyed `<bookId>__test-<n>` |
+| `cambridge_books` | Book metadata (id, title, publishedYear, testNumbers, testSummaries) — seeded mirror of `books/<id>/book.json`, fallback only |
+| `cambridge_tests` | Full `CambridgeTest` docs, keyed `<bookId>__test-<n>` — seeded mirror of the local JSON, fallback only |
 | `drills` | AI-generated daily drills with difficulty tags |
 | `curriculum` / `lessons` | Course structure + MDX lesson bodies |
 | `user_sessions` | Per-user practice history |
@@ -208,4 +263,4 @@ TELEGRAM_BOT_TOKEN                 # bot token for sending reminder messages
 
 Deploy rule changes: `firebase deploy --only firestore:rules`
 
-All content reads go through the Admin SDK in server components/API routes — Firestore client SDK rules are a second line of defense only. Never expose answer keys to the client before exam submission.
+Content reads happen only in server components/API routes — off disk for Cambridge content, otherwise through the Admin SDK. Firestore client SDK rules are a second line of defense only. Never expose answer keys to the client before exam submission.

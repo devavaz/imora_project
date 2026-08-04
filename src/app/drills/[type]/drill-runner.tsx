@@ -24,9 +24,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { QuestionType } from "@/data/cambridge/types";
 import {
-  QuestionRenderer,
   type AnswerValue,
 } from "@/app/tests/(exam)/reading/reading-questions";
+import { CdQuestions } from "@/app/tests/(exam)/cd-questions";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
 import { slotIdForDrill } from "@/data/cambridge/asset-slots";
 import { resolveLayoutProfile } from "@/data/cambridge/layout-profiles";
@@ -430,7 +430,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     setAnswers((prev) => ({ ...prev, [currentIndex]: { ...(prev[currentIndex] ?? {}), [qNum]: value } }));
   }, [currentIndex]);
 
-  // QuestionRenderer needs these but they're a no-op in the drill UX (no
+  // CdQuestions needs these but they're a no-op in the drill UX (no
   // marking-for-review, no question-strip nav, no per-question focus state).
   const noopMark = useCallback(() => {}, []);
   const noopActive = useCallback(() => {}, []);
@@ -1019,7 +1019,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                   </div>
                 </div>
               )}
-              <QuestionRenderer
+              <CdQuestions
                 key={`${currentIndex}-${type}`}
                 group={current.group}
                 answers={answers[currentIndex] ?? {}}
@@ -1033,8 +1033,6 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                 }
                 submitted={isSubmitted}
                 correctAnswers={reviewKeys[currentIndex] ?? {}}
-                inlineMatching
-                dndMatching
                 paragraphLabels={paragraphLabels}
                 onExplainRequest={isSubmitted ? handleExplainRequest : undefined}
                 mapImageUrl={
@@ -1046,6 +1044,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                 }
                 adminSlotId={slotIdForDrill(current)}
                 layout={layout}
+                module={current.skill === "reading" ? "reading" : "listening"}
               />
             </div>
 

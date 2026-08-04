@@ -7,12 +7,12 @@ export const metadata: Metadata = {
   title: "IELTS Mock Tests — Cambridge Practice Papers",
   description:
     "Take full-length IELTS mock tests using authentic Cambridge practice papers. Covers Academic Listening, Reading, Writing, and Speaking under real exam conditions.",
-  alternates: { canonical: "https://get9.uz/tests" },
+  alternates: { canonical: "https://imora.uz/tests" },
   openGraph: {
-    title: "IELTS Mock Tests — Cambridge Practice Papers | Get9",
+    title: "IELTS Mock Tests — Cambridge Practice Papers | Imora",
     description:
       "Full-length IELTS mock tests with Cambridge materials. Simulate the real exam, track your band score, and identify weak areas.",
-    url: "https://get9.uz/tests",
+    url: "https://imora.uz/tests",
   },
 };
 

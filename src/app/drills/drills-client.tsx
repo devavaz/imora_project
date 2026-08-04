@@ -111,7 +111,7 @@ export function DrillsClient({
     <PageShell>
       <PageHeader
         title="Drills"
-        description="Short, focused practice on one question type at a time. Drills are how you close the gap between 6.5 and 7.5."
+        description={`Targeted practice for one IELTS ${isListening ? "Listening" : "Reading"} question type at a time.`}
       />
 
       {/* ─── BODY ─── */}

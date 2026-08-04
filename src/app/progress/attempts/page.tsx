@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import Navbar from "@/components/Navbar";
 import { PageHeader, PageShell } from "@/components/PageShell";
+import { SegmentedTabs, type TabItem } from "@/components/PageTabs";
 import { useAuth } from "@/context/AuthContext";
 import {
   BookOpen,
@@ -189,32 +190,21 @@ export default function AttemptsPage() {
         />
 
         {/* Skill tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto border-b border-border">
-          {TABS.map((t) => {
-            const Icon = t.icon;
-            const on = t.key === tab;
-            const count = counts?.[t.key];
-            return (
-              <button
-                key={t.key}
-                onClick={() => switchTab(t.key)}
-                className={`-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors ${
-                  on
-                    ? `${t.tint} border-current`
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Icon size={16} weight={on ? "fill" : "regular"} />
-                {t.label}
-                {count ? (
-                  <span className={`text-[10px] font-bold ${on ? "text-foreground" : "text-muted"}`}>
-                    {count}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedTabs
+          items={TABS.map((t) => ({
+            key: t.key,
+            label: t.label,
+            icon: t.icon as TabItem["icon"],
+            activeTint: t.tint,
+            badge: counts?.[t.key] ? (
+              <span className="text-[10px] font-bold text-muted-foreground">
+                {counts[t.key]}
+              </span>
+            ) : undefined,
+          }))}
+          active={tab}
+          onSelect={(key) => switchTab(key as ModuleKey)}
+        />
 
         {/* Section header + pagination */}
         <div className="flex items-center justify-between gap-3">

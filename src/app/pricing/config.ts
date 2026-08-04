@@ -20,10 +20,21 @@ export function formatCurrency(amount: number) {
   return Math.round(amount).toLocaleString("en-US").replace(/,/g, " ");
 }
 
-export const PLAN_PRICES: Record<ModalPlan, { months: number; totalPrice: number }> = {
-  "1month": { months: 1, totalPrice: 59000 },
-  "3month": { months: 3, totalPrice: 149000 },
-  "6month": { months: 6, totalPrice: 249000 },
+/**
+ * Launch offer. `totalPrice` is what a student actually pays (and what the
+ * UzCard transfer + order record use); `listPrice` is the pre-offer anchor we
+ * strike through. Keep the pair at exactly LAUNCH_OFF_PCT apart — the page
+ * derives the percentage from the numbers, it never hard-codes "50%".
+ */
+export const LAUNCH_OFF_PCT = 50;
+
+export const PLAN_PRICES: Record<
+  ModalPlan,
+  { months: number; totalPrice: number; listPrice: number }
+> = {
+  "1month": { months: 1, totalPrice: 59000, listPrice: 118000 },
+  "3month": { months: 3, totalPrice: 149000, listPrice: 298000 },
+  "6month": { months: 6, totalPrice: 249000, listPrice: 498000 },
 };
 
 /**
@@ -32,7 +43,7 @@ export const PLAN_PRICES: Record<ModalPlan, { months: number; totalPrice: number
  * same way everywhere (they never stack; the bigger one wins).
  */
 export function calculatePlanMetrics(planId: ModalPlan, discountPct = 0) {
-  const { months, totalPrice: catalogPrice } = PLAN_PRICES[planId];
+  const { months, totalPrice: catalogPrice, listPrice } = PLAN_PRICES[planId];
   const {
     totalPrice,
     discountAmount,
@@ -42,19 +53,28 @@ export function calculatePlanMetrics(planId: ModalPlan, discountPct = 0) {
   const savings = regularPrice - totalPrice;
   const monthlyEquivalent = Math.round(totalPrice / months);
   const usdAmount = Math.round(totalPrice / USD_EXCHANGE_RATE);
+  // Off the list anchor, measured against what is actually charged — a teacher
+  // code on top of the launch offer shows as a deeper cut, not a second one.
+  const listSavings = Math.max(0, listPrice - totalPrice);
+  const offListPct = listPrice > 0 ? Math.round((listSavings / listPrice) * 100) : 0;
 
   return {
     months,
     totalPrice,
     catalogPrice,
+    listPrice,
     discountAmount,
     discountPct: appliedPct,
     regularPrice,
     savings,
+    listSavings,
+    offListPct,
     monthlyEquivalent,
     usdAmount,
     formattedPrice: formatCurrency(totalPrice),
     formattedCatalogPrice: formatCurrency(catalogPrice),
+    formattedListPrice: formatCurrency(listPrice),
+    formattedListSavings: formatCurrency(listSavings),
     formattedMonthly: formatCurrency(monthlyEquivalent),
     formattedSavings: formatCurrency(savings),
   };

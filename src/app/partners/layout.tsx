@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Partners — Teachers & Academies | Get9",
+  title: "Partners — Teachers & Academies | Imora",
   description:
-    "Teach with Get9 and earn recurring commission on every student, or bring Get9 to your academy with volume seat rates, a teacher dashboard, and co-branding. Contract with schools, tutors, and study-abroad agencies.",
-  alternates: { canonical: "https://get9.uz/partners" },
+    "Teach with Imora and earn recurring commission on every student, or bring Imora to your academy with volume seat rates, a teacher dashboard, and co-branding. Contract with schools, tutors, and study-abroad agencies.",
+  alternates: { canonical: "https://imora.uz/partners" },
   openGraph: {
-    title: "Get9 for Teachers & Academies",
+    title: "Imora for Teachers & Academies",
     description:
       "Earn as your students learn, or equip your whole academy with IELTS prep. Volume rates, teacher tools, and progress you can prove.",
-    url: "https://get9.uz/partners",
+    url: "https://imora.uz/partners",
   },
 };
 

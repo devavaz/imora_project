@@ -18,10 +18,10 @@ import {
 import { cn } from "@/lib/utils";
 import type { QuestionType } from "@/data/cambridge/types";
 import {
-  QuestionRenderer,
   isAnswerCorrect,
   type AnswerValue,
 } from "@/app/tests/(exam)/reading/reading-questions";
+import { CdQuestions } from "@/app/tests/(exam)/cd-questions";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
 import { resolveLayoutProfile } from "@/data/cambridge/layout-profiles";
 import { parsePackFromPath } from "@/lib/pro/access";
@@ -255,7 +255,7 @@ export function ListeningExam(props: ListeningExamProps) {
           )}
 
           <div className="flex-1 min-w-0 space-y-8 pb-24">
-            <QuestionRenderer
+            <CdQuestions
               key={`${index}-${props.questionType}`}
               group={drill.group}
               answers={answers}
@@ -267,8 +267,6 @@ export function ListeningExam(props: ListeningExamProps) {
               registerQuestionRef={registerRef}
               submitted={submitted}
               correctAnswers={correctAnswers}
-              inlineMatching
-              dndMatching
               mapImageUrl={
                 listening.mapImageUrl
                   ? resolveCambridgeAsset(listening.mapImageUrl)

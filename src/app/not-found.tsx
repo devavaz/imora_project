@@ -5,7 +5,7 @@ import Navbar from "@/components/Navbar";
 
 export const metadata: Metadata = {
   title: "Page Not Found",
-  description: "The page you're looking for doesn't exist. Go back to Get9 and keep practising IELTS.",
+  description: "The page you're looking for doesn't exist. Go back to Imora and keep practising IELTS.",
   robots: { index: false, follow: false },
 };
 
@@ -55,7 +55,7 @@ export default function NotFound() {
           className="inline-flex items-center gap-2 rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-foreground hover:bg-surface transition-colors"
         >
           <ArrowLeft size={14} weight="bold" />
-          Back to Get9
+          Back to Imora
         </Link>
       </div>
     </div>

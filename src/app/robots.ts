@@ -19,6 +19,6 @@ export default function robots(): MetadataRoute.Robots {
         ],
       },
     ],
-    sitemap: "https://get9.uz/sitemap.xml",
+    sitemap: "https://imora.uz/sitemap.xml",
   };
 }

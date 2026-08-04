@@ -573,6 +573,33 @@ export default function CalendarPlanner() {
     };
   })();
 
+  const syncToGoogleCalendar = useCallback(async () => {
+    try {
+      const res = await fetch("/api/calendar/sync", { method: "POST" });
+      if (res.status === 401) {
+        // Needs authorization, redirect to connect route
+        window.location.href = "/api/calendar/connect";
+        return;
+      }
+      if (!res.ok) throw new Error("Sync failed");
+      toast.success("Successfully synced to Google Calendar!");
+    } catch (err) {
+      toast.error("Failed to sync to Google Calendar.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.search.includes("calendarSync=success")) {
+      toast.success("Connected to Google Calendar! Syncing...");
+      // Clean up URL
+      const newUrl = window.location.pathname;
+      window.history.replaceState({}, document.title, newUrl);
+      
+      // Perform the actual sync now that we are connected
+      syncToGoogleCalendar();
+    }
+  }, [syncToGoogleCalendar]);
+
   if (isLoading) {
     return (
       <div className="w-full">
@@ -586,8 +613,14 @@ export default function CalendarPlanner() {
     <>
       <div className="w-full flex flex-col gap-5 select-none">
         {/* ── HEADER ── */}
-        <div>
+        <div className="flex items-center justify-between">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your path to target</h1>
+          {hasPlan && (
+            <button onClick={syncToGoogleCalendar}
+              className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground">
+              <CalendarBlank size={16} /> Sync to Google Calendar
+            </button>
+          )}
         </div>
 
         {/* ── TAB BAR — same segmented control as the Practice Exams hub ── */}
@@ -649,34 +682,7 @@ export default function CalendarPlanner() {
               </div>
             </div>
 
-            {/* Up next — the one thing to do right now */}
-            {upNext && (
-              <div className={cn(
-                "flex items-center gap-3 rounded-2xl bg-card px-4 py-3.5 ring-1 sm:px-5",
-                upNext.overdue ? "ring-amber-200" : "ring-primary/20",
-              )}>
-                <div className="min-w-0 flex-1">
-                  <p className={cn(
-                    "text-[11px] font-bold uppercase tracking-wider",
-                    upNext.overdue ? "text-amber-600" : "text-primary",
-                  )}>
-                    {upNext.overdue
-                      ? `Overdue · ${upNext.day.toFormat("ccc d MMM")}`
-                      : upNext.dateKey === todayISO
-                        ? "Up next · today"
-                        : `Up next · ${upNext.day.toFormat("ccc d MMM")}`}
-                  </p>
-                  <p className="mt-1 truncate text-[15px] font-semibold text-foreground">{upNext.task.title}</p>
-                  <p className="mt-1 truncate text-[12.5px] text-muted-foreground">
-                    {metaParts(upNext.task).join(" · ")}
-                  </p>
-                </div>
-                <Link href={upNext.task.href ?? "/tests"}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-primary-hover">
-                  Start session <ArrowRight size={13} />
-                </Link>
-              </div>
-            )}
+
 
             {/* Agenda */}
             <DragDropContext onDragEnd={handleDragEnd}>

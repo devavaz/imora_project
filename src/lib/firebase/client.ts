@@ -4,10 +4,10 @@ import { getAuth } from "firebase/auth";
 /**
  * Pick the authDomain Firebase Auth uses for Google popup/redirect helpers.
  *
- * Production uses the Firebase Hosting custom domain `auth.get9.uz`. That
+ * Production uses the Firebase Hosting custom domain `auth.imora.uz`. That
  * domain’s `/__/auth/handler` is registered on the Google OAuth client
- * (…rpd52ihvevc01u7lgh7tmke9cuabqhnt). Using www.get9.uz as authDomain would
- * send redirect_uri=https://www.get9.uz/__/auth/handler, which is not
+ * (…rpd52ihvevc01u7lgh7tmke9cuabqhnt). Using www.imora.uz as authDomain would
+ * send redirect_uri=https://www.imora.uz/__/auth/handler, which is not
  * registered → Error 400 redirect_uri_mismatch.
  *
  * Local `next dev` uses the default `*.firebaseapp.com` domain (also
@@ -28,7 +28,7 @@ function resolveAuthDomain(): string {
   }
 
   // Custom Firebase auth host — OAuth redirect URIs already configured there.
-  return envDomain || "auth.get9.uz";
+  return envDomain || "auth.imora.uz";
 }
 
 const firebaseConfig = {

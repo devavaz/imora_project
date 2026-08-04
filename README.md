@@ -1,4 +1,4 @@
-# Get9 IELTS
+# Imora IELTS
 
 Interactive IELTS prep: Cambridge-style mocks, skill drills, courses, AI writing/speaking feedback, and a study planner.
 

@@ -6,13 +6,15 @@ import Navbar from "@/components/Navbar";
 import { PageShell, PAGE_DESCRIPTION_CLASS, PAGE_TITLE_CLASS } from "@/components/PageShell";
 import {
   Check,
+  CaretRight,
+  Play,
   Clock,
   Lightning,
   ArrowRight,
   ArrowLeft,
 } from "@phosphor-icons/react";
 import { FreeBadge, ProBadge, ProPaywall } from "@/components/ProPaywall";
-import { findCourse, SKILL_META, type SkillKey } from "@/data/courses/ielts-curriculum";
+import { findCourse, SKILL_META, XP_PER_LESSON, type SkillKey } from "@/data/courses/ielts-curriculum";
 import { useCurriculum } from "@/data/courses/use-curriculum";
 import { useCourseProgress, lessonKey } from "@/data/courses/progress";
 import { useFreeCourses } from "@/hooks/useFreeCourses";
@@ -60,7 +62,7 @@ export default function CourseLessonsPage() {
   }
 
   const { skill, course } = found;
-  const meta = SKILL_META[skillKey];
+  const meta = SKILL_META[skill.key as SkillKey] ?? SKILL_META.start;
   const total = course.lessons.length;
   const doneCount = course.lessons.filter((l) => progress[lessonKey(skillKey, courseId, l.slug)]).length;
   const pct = total ? Math.round((doneCount / total) * 100) : 0;
@@ -82,7 +84,7 @@ export default function CourseLessonsPage() {
           <ProPaywall
             variant="page"
             title="Unlock this course"
-            description={`${course.title} is included with Get9 Pro. Free accounts get one course from each skill.`}
+            description={`${course.title} is included with Imora Pro. Free accounts get one course from each skill.`}
             freeHint="Free: 1 course per skill · Pro: full curriculum"
           />
         </PageShell>
@@ -122,46 +124,80 @@ export default function CourseLessonsPage() {
           <span className="text-xsmall font-medium text-muted-foreground/55">{total} total</span>
         </div>
 
-        {/* Lessons list */}
-        <div className="overflow-hidden rounded-lg border border-border bg-card divide-y divide-border/50">
-          {course.lessons.map((lesson, i) => {
-            const done = progress[lessonKey(skillKey, courseId, lesson.slug)] === true;
-            const isCurrent = i === currentIndex;
-            // Course is already free/pro-gated above; all lessons here are open.
-            return (
-              <Link
-                key={lesson.slug}
-                href={`/courses/${skillKey}/${courseId}/${lesson.slug}`}
-                className="group relative flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-secondary/30 max-md:gap-3 max-md:px-3"
-              >
-                {isCurrent && !done && <span className={`absolute left-0 top-0 h-full w-0.5 ${meta.bar}`} />}
+        {/* Lessons path — a connecting line runs behind each node; the node
+            shape communicates state (done / start-here / upcoming), and only
+            the current lesson expands to show its summary. */}
+        <div className="relative">
+          <span aria-hidden className="pointer-events-none absolute left-7 top-5 bottom-5 w-px bg-border" />
 
-                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-black ${done ? `${meta.dot} text-white` : `${meta.surface} ${meta.tint}`}`}>
-                  {done ? <Check size={16} weight="bold" /> : i + 1}
-                </div>
+          <div>
+            {course.lessons.map((lesson, i) => {
+              const done = progress[lessonKey(skillKey, courseId, lesson.slug)] === true;
+              const isCurrent = i === currentIndex;
+              const expanded = isCurrent && !done;
+              // Course is already free/pro-gated above; all lessons here are open.
+              return (
+                <Link
+                  key={lesson.slug}
+                  href={`/courses/${skillKey}/${courseId}/${lesson.slug}`}
+                  className="group relative flex items-start gap-3.5 rounded-lg px-2 py-2.5 transition-colors hover:bg-secondary/30 max-md:gap-3"
+                >
+                  <span
+                    className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                      done
+                        ? `${meta.dot} border-transparent text-white`
+                        : expanded
+                          ? `${meta.surface} ${meta.tint}`
+                          : "bg-background text-muted-foreground/60 border-border group-hover:border-muted-foreground/40"
+                    }`}
+                    style={expanded ? { borderColor: "currentColor" } : undefined}
+                  >
+                    {done ? (
+                      <Check size={16} weight="bold" />
+                    ) : expanded ? (
+                      <Play size={13} weight="fill" />
+                    ) : (
+                      <CaretRight size={14} weight="bold" />
+                    )}
+                  </span>
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <h4 className="truncate text-sm font-semibold tracking-tight text-foreground transition-colors group-hover:text-brand-primary">{lesson.title}</h4>
-                    {isCurrent && !done && (
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider ${meta.surface} ${meta.tint}`}>Start here</span>
+                  <div className="min-w-0 flex-1 pt-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="truncate text-sm font-semibold tracking-tight text-foreground transition-colors group-hover:text-brand-primary">
+                        {lesson.title}
+                      </h4>
+                      {expanded && (
+                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider ${meta.surface} ${meta.tint}`}>
+                          Start here
+                        </span>
+                      )}
+                    </div>
+                    {expanded ? (
+                      <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground/80">{lesson.summary}</p>
+                    ) : (
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground/60 max-sm:hidden">{lesson.summary}</p>
                     )}
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground/75">{lesson.summary}</p>
-                </div>
 
-                <span className="flex shrink-0 items-center gap-3 font-mono text-xsmall uppercase tracking-wider text-muted-foreground/55 max-sm:hidden">
-                  <span className="flex items-center gap-1"><Clock size={11} weight="duotone" />{lesson.minutes}m</span>
-                  <span className="flex items-center gap-1"><Lightning size={11} weight="duotone" className="text-amber-500" />+25</span>
-                </span>
-
-                <span className="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-muted-foreground transition-colors group-hover:text-brand-primary">
-                  <span className="max-md:hidden">{done ? "Review" : "Start"}</span>
-                  <ArrowRight size={14} weight="bold" className="transition-transform group-hover:translate-x-0.5" />
-                </span>
-              </Link>
-            );
-          })}
+                  <div className="flex shrink-0 items-center gap-1.5 pt-1.5 max-sm:hidden">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground">
+                      <Clock size={10} weight="duotone" />
+                      {lesson.minutes}m
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-600">
+                      <Lightning size={10} weight="fill" />
+                      +{XP_PER_LESSON}
+                    </span>
+                    <ArrowRight
+                      size={14}
+                      weight="bold"
+                      className="ml-0.5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand-primary"
+                    />
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
         </div>
       </PageShell>
     </div>

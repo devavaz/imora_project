@@ -8,7 +8,7 @@ import type { QuestionGroup, QuestionItem, QuestionType } from "@/data/cambridge
  * Map OCR/legacy type strings to the canonical renderer type.
  * Keep in sync with scripts/cambridge/lib/schema.mjs TYPE_ALIASES.
  */
-function resolveRenderType(type: string): QuestionType | string {
+export function resolveRenderType(type: string): QuestionType | string {
   const key = String(type ?? "")
     .trim()
     .toLowerCase()
@@ -65,16 +65,28 @@ const INSTRUCTION_KEYWORDS = [
   "ONE WORD ONLY",
   "ONE WORD AND/OR A NUMBER",
   "A NUMBER",
+  // Answer counts: the paper sets these bold too ("Choose THREE correct
+  // answers.", "List TWO things…").
+  "TWO",
+  "THREE",
+  "FOUR",
+  "FIVE",
 ];
 
-function renderInstructions(text: string): React.ReactNode {
+/**
+ * Alternation is first-match-wins, and the list above is authored for reading,
+ * not for regex precedence — left as-is, "NO" shadows "NO MORE THAN TWO WORDS"
+ * and only the first two letters come out bold. Always try the longest phrase.
+ */
+const INSTRUCTION_PATTERN = INSTRUCTION_KEYWORDS.slice()
+  .sort((a, b) => b.length - a.length)
+  .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  .join("|");
+
+export function renderInstructions(text: string): React.ReactNode {
   if (!text) return null;
-  // Build a regex that matches any of the keywords as whole tokens. Longer
-  // phrases first so "NO MORE THAN TWO WORDS" beats "NO" / "TWO".
-  const pattern = new RegExp(
-    `(${INSTRUCTION_KEYWORDS.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`,
-    "g",
-  );
+  // Whole tokens only, so "NO" doesn't fire inside "NOTES".
+  const pattern = new RegExp(`\\b(${INSTRUCTION_PATTERN})\\b`, "g");
   const parts = text.split(pattern);
   return parts.map((part, idx) => {
     if (INSTRUCTION_KEYWORDS.includes(part)) {
@@ -104,7 +116,7 @@ const PLACEHOLDER_RE_SOURCE =
   `(?:£\\s*)?(?:\\((\\d+)\\)|(\\d+))\\.?\\s*(?:£|\\$)?\\s*${BLANK_CORE}` +
   `|(?:${BLANK_CORE})(?:\\s*\\((\\d+)\\))?`;
 
-function makePlaceholderRe(): RegExp {
+export function makePlaceholderRe(): RegExp {
   return new RegExp(PLACEHOLDER_RE_SOURCE, "g");
 }
 
@@ -174,7 +186,7 @@ type ResolvedBlank = {
 };
 
 /** Resolve each blank in `context` to a question number (multi-part aware). */
-function resolveBlankNumbers(
+export function resolveBlankNumbers(
   context: string,
   range: [number, number],
   /** Starting counter for bare blanks (shared across table cells / prose lines). */
@@ -213,7 +225,7 @@ function resolveBlankNumbers(
 }
 
 /** True if a string contains any fillable answer blank. */
-function hasAnswerBlank(text: string): boolean {
+export function hasAnswerBlank(text: string): boolean {
   return makePlaceholderRe().test(text);
 }
 
@@ -221,7 +233,7 @@ function hasAnswerBlank(text: string): boolean {
  * Which question numbers in [lo, hi] appear as blanks in `context`.
  * Mirrors renderContextWithBlanks numbering (explicit N, multi-part, positional).
  */
-function contextCoveredNumbers(
+export function contextCoveredNumbers(
   context: string,
   range: [number, number],
 ): Set<number> {
@@ -235,9 +247,23 @@ function contextCoveredNumbers(
 // Scoring logic lives in @/lib/scoring (pure + unit-tested); re-exported here
 // so existing imports from this module keep working.
 import { isAnswerCorrect, type AnswerValue } from "@/lib/scoring";
+import {
+  isShortFormFieldRest,
+  normalizeFlattenedNoteContext,
+  parseFormContext,
+  type FormRow,
+} from "@/lib/note-context";
 import { AdminImageSlot } from "@/components/AdminImageSlot";
 import { cn } from "@/lib/utils";
-import { ExplainPanel, FlagButton, ReviewIcon } from "./question-chrome";
+import {
+  CD_BODY,
+  CD_TITLE,
+  CdOptionRow,
+  CdQuestionNumber,
+  ExplainPanel,
+  FlagButton,
+  ReviewIcon,
+} from "./question-chrome";
 import { MatchingDragDrop, type MatchingChrome } from "./matching-dnd";
 import {
   consumeStyleTokens,
@@ -271,19 +297,6 @@ interface QuestionRendererProps {
   /** Paragraph labels from the current passage (e.g. ["A","B","C","D","E"]) used by matching_information. */
   paragraphLabels?: string[];
   /**
-   * Drill-only: lay Matching Features rows out as statement + selector side by
-   * side (compact, table-like) instead of stacked. The full exam stays stacked
-   * because its narrower passage-shared column suits vertical rows better.
-   */
-  inlineMatching?: boolean;
-  /**
-   * Drill-only: answer Matching Headings / Information / Features by dragging
-   * option chips into the question slots instead of picking from a <select>.
-   * The timed exam deliberately keeps the dropdowns so it mirrors the real
-   * computer-delivered IELTS interface.
-   */
-  dndMatching?: boolean;
-  /**
    * Book-family presentation (Cambridge official vs ZIM markup vs …).
    * Resolve with `resolveLayoutProfile(bookId)` so categories never share
    * heuristics accidentally.
@@ -305,7 +318,7 @@ function getAnswerArray(answers: Record<number, AnswerValue>, qNum: number): str
 
 /** One look for every answer <select> (matching types, letter banks). */
 const ANSWER_SELECT_BASE =
-  "h-9 min-w-0 rounded-[3px] border bg-white px-2.5 text-[13px] text-slate-800 outline-none transition-colors disabled:opacity-100";
+  "h-9 min-w-0 rounded-[3px] border bg-white px-2.5 text-[16px] text-slate-800 outline-none transition-colors disabled:opacity-100";
 
 function answerSelectCls(opts: {
   submitted: boolean;
@@ -324,13 +337,14 @@ function answerSelectCls(opts: {
 /**
  * IELTS-style question row.
  *
- * Layout: a small square number badge with a rose border on the LEFT, then
- * the statement / question body to the right. Answer options sit BELOW the
- * statement, aligned with the statement text (not the badge) via the
- * `QuestionBody` wrapper below.
+ * Layout: the question number on the LEFT — boxed in #568cc3 only while it is
+ * the current question, bare bold text otherwise — then the statement to the
+ * right, with any answer options stacked below it and aligned to the statement
+ * (not the number).
  *
- * Active/wrong state is reflected as a subtle background tint only — no
- * outer border (the IELTS reference has no card chrome around questions).
+ * At rest the row carries no chrome at all, which is what the real player looks
+ * like. The only tints are ours and only appear after submit (green / rose),
+ * where the real player has already left the screen.
  */
 function QuestionShell({
   qNum,
@@ -370,9 +384,7 @@ function QuestionShell({
     ? "bg-rose-50/50"
     : isCorrect
       ? "bg-emerald-50/40"
-      : active
-        ? "bg-slate-50"
-        : "";
+      : "";
 
   return (
     <div
@@ -382,19 +394,16 @@ function QuestionShell({
         e.preventDefault();
         onToggleMark(qNum);
       }}
-      className={`flex gap-3 px-2 py-2 -mx-2 rounded-md transition-colors ${tintCls}`}
+      className={`group/q flex gap-2 px-2 py-1 -mx-2 transition-colors ${tintCls}`}
     >
       {hideNumber ? (
         // The box already shows the number; render a list bullet instead.
         <span
-          className="shrink-0 mt-[0.6rem] w-1.5 h-1.5 rounded-full bg-slate-400"
+          className="shrink-0 mt-[0.6rem] w-1.5 h-1.5 rounded-full bg-black"
           aria-hidden
         />
       ) : (
-        /* Boxed red number badge (one of the only two reds on screen) */
-        <span className="shrink-0 inline-flex items-center justify-center w-6 h-6 mt-0.5 border border-rose-500 text-slate-900 font-mono text-xs leading-none">
-          {qNum}
-        </span>
+        <CdQuestionNumber label={qNum} active={active} />
       )}
       <div className="flex-1 min-w-0">
         {/* Statement / question body and options */}
@@ -421,7 +430,7 @@ function QuestionShell({
   );
 }
 
-function TextInput({
+export function TextInput({
   qNum,
   value,
   onChangeValue,
@@ -451,11 +460,18 @@ function TextInput({
   const ok =
     review?.ok ??
     (review ? isAnswerCorrect(value, review.correct) : false);
+
+  // Measured off the real test-day player — 144 x 22.5px, square, 1px
+  // #535353, bold black text, 2px #568cc3 ring on focus (drawn as a shadow
+  // so nothing shifts).
   const stateCls = review
     ? ok
-      ? "border-emerald-500 bg-emerald-50 text-emerald-900"
-      : "border-rose-500 bg-rose-50 text-rose-900"
-    : "border-slate-400 bg-white text-slate-900 hover:border-slate-500 focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10";
+      ? "border-emerald-600 bg-emerald-50 text-emerald-900"
+      : "border-rose-600 bg-rose-50 text-rose-900"
+    : "border-[#535353] bg-white text-black hover:border-black focus:border-[#568cc3] focus:shadow-[0_0_0_1px_#568cc3]";
+
+  /** Shape + type of the box itself, independent of its answered state. */
+  const boxCls = "h-[23px] px-1.5 text-[15px] font-bold leading-none";
 
   // Letter bank → native select with full option text (best for flow charts).
   if (choices && choices.length > 0) {
@@ -470,7 +486,7 @@ function TextInput({
           disabled={disabled}
           aria-label={`Question ${qNum}${placeholder ? ` — ${placeholder}` : ""}`}
           title={matched ? `${matched.label} — ${matched.text}` : `Question ${qNum}`}
-          className={`inline-block h-7 w-[7.5rem] max-w-full rounded-[3px] border px-2 text-left align-middle text-[13px] font-semibold outline-none transition-colors disabled:opacity-100 ${stateCls}`}
+          className={`inline-block max-w-full border text-left align-middle outline-none transition-colors disabled:opacity-100 ${boxCls} w-[144px] ${stateCls}`}
         >
           <option value="">{qNum}</option>
           {choices.map((c) => (
@@ -501,7 +517,9 @@ function TextInput({
         title={placeholder}
         aria-label={`Question ${qNum}${placeholder ? ` — ${placeholder}` : ""}`}
         disabled={disabled}
-        className={`h-7 rounded-[3px] border px-2 text-center align-middle text-[13px] font-semibold outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 disabled:opacity-100 ${wide ? "block w-full" : "inline-block w-[6.5rem] min-w-[4.5rem] max-w-[8rem]"} ${stateCls}`}
+        className={`border text-center align-middle outline-none transition-colors disabled:opacity-100 ${boxCls} placeholder:font-bold placeholder:text-black ${
+          wide ? "block w-full" : "inline-block w-[144px] max-w-full"
+        } ${stateCls}`}
       />
       {review && !ok && showCorrectHint && (
         <span className="text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
@@ -545,7 +563,7 @@ function setPartValue(
   return arr;
 }
 
-function renderContextWithBlanks(
+export function renderContextWithBlanks(
   context: string,
   range: [number, number],
   answers: Record<number, AnswerValue>,
@@ -699,7 +717,7 @@ function renderContextWithBlanks(
  * Some source data concatenates options into the prompt string
  * ("…question? A opt1 B opt2 C opt3 D opt4"). When options are
  * provided separately, only the question stem is shown here. */
-function extractStem(
+export function extractStem(
   prompt: string,
   opts: { label: string; text: string }[],
 ): string {
@@ -850,7 +868,7 @@ function parseForkChart(
  * annotation printed on the arrow *entering* step i (Cambridge charts label
  * transitions: "↓ combine under vacuum").
  */
-function parseFlowChartSteps(ctx: string): {
+export function parseFlowChartSteps(ctx: string): {
   title?: string;
   steps: string[];
   arrowLabels?: (string | undefined)[];
@@ -971,7 +989,7 @@ function parseFlowChartSteps(ctx: string): {
  * body that carries the answer blank. Returns `{ body }` with no key when the
  * step is a plain instruction with no separable label.
  */
-function splitMainKey(raw: string): { key?: string; body: string } {
+export function splitMainKey(raw: string): { key?: string; body: string } {
   const stepText = raw.replace(/<br\s*\/?>/gi, "\n");
   const nlIdx = stepText.search(/\n/);
   if (nlIdx !== -1) {
@@ -1083,8 +1101,8 @@ function FlowChartBlock({
           hasBlank ? "leading-[2.1]" : "leading-relaxed"
         } ${options?.align === "left" ? "text-left" : "text-center"} ${
           isEmphasisTitle
-            ? "text-[13px] font-bold uppercase tracking-[0.12em] text-slate-900"
-            : "text-[13px] text-slate-800"
+            ? "text-[16px] font-bold uppercase tracking-[0.12em] text-slate-900"
+            : "text-[16px] text-slate-800"
         } ${options?.className ?? ""}`}
       >
         {renderInline(text)}
@@ -1667,7 +1685,7 @@ function FlowChartBlock({
             {fork.branches.map((branch, bi) => (
               <div
                 key={bi}
-                className="w-full border border-slate-800 bg-white px-4 py-2.5 text-left text-[13px] leading-[2.1] text-slate-800"
+                className="w-full border border-slate-800 bg-white px-4 py-2.5 text-left text-[16px] leading-[2.1] text-slate-800"
               >
                 {branch.key && (
                   <span className="block font-semibold text-slate-900">
@@ -1723,7 +1741,7 @@ function FlowChartBlock({
     if (key) {
       return (
         <span className="block">
-          <span className="block text-[13px] font-semibold text-slate-900">
+          <span className="block text-[16px] font-semibold text-slate-900">
             {key}
           </span>
           {body && <span className="mt-1 block">{renderInline(body)}</span>}
@@ -1768,13 +1786,13 @@ function FlowChartBlock({
     return (
       <div className="w-full overflow-hidden border border-slate-800 bg-white">
         {key && (
-          <div className="border-b border-slate-800 bg-slate-50 px-4 py-2 text-[13px] font-semibold text-slate-900">
+          <div className="border-b border-slate-800 bg-slate-50 px-4 py-2 text-[16px] font-semibold text-slate-900">
             {key}
           </div>
         )}
         {body && (
           <div
-            className={`px-4 py-2.5 text-[13px] text-slate-800 ${
+            className={`px-4 py-2.5 text-[16px] text-slate-800 ${
               hasAnswerBlank(body) ? "leading-[2.1]" : "leading-relaxed"
             }`}
           >
@@ -1787,7 +1805,7 @@ function FlowChartBlock({
 
   const renderLinearStep = (stepText: string) => (
     <div
-      className={`w-full border border-slate-800 bg-white px-4 py-2.5 text-[13px] text-slate-800 ${
+      className={`w-full border border-slate-800 bg-white px-4 py-2.5 text-[16px] text-slate-800 ${
         hasAnswerBlank(stepText) ? "leading-[2.1]" : "leading-relaxed"
       } ${alignCls}`}
     >
@@ -1808,7 +1826,7 @@ function FlowChartBlock({
         <div className="flex flex-wrap items-stretch justify-center gap-2">
           {steps.map((step, idx) => (
             <React.Fragment key={idx}>
-              <div className="flex min-w-[130px] max-w-[220px] flex-1 items-center justify-center border border-slate-800 bg-white px-3 py-2.5 text-center text-[13px] leading-relaxed text-slate-800">
+              <div className="flex min-w-[130px] max-w-[220px] flex-1 items-center justify-center border border-slate-800 bg-white px-3 py-2.5 text-center text-[16px] leading-relaxed text-slate-800">
                 {renderStepBody(step)}
               </div>
               {idx < steps.length - 1 && (
@@ -1926,7 +1944,199 @@ function FlowChartBlock({
   );
 }
 
-function ContextBlock({
+/**
+ * "Complete the form below" handouts.
+ *
+ * Paper forms are two columns: a label column on the left and a value column on
+ * the right. Every value — including one that wraps onto its own line — hangs
+ * off the same left edge, so the answer boxes stack instead of scattering. The
+ * rows come from `parseFormContext`; this component only lays them out.
+ */
+function FormBlock({
+  rows,
+  group,
+  answers,
+  onAnswer,
+  submitted,
+  blankOpts,
+  cd,
+  groupTitle,
+  groupTitleStyle,
+  forceCenterTitle,
+  centerFormTitles,
+}: {
+  rows: FormRow[];
+  group: QuestionGroup;
+  answers: Record<number, AnswerValue>;
+  onAnswer: (qNum: number, value: AnswerValue) => void;
+  submitted: boolean;
+  blankOpts: {
+    correctAnswers?: Record<number, AnswerValue>;
+    registerQuestionRef?: (qNum: number, el: HTMLElement | null) => void;
+    setActiveQuestion?: (qNum: number) => void;
+  };
+  cd: boolean;
+  groupTitle: string;
+  groupTitleStyle: ReturnType<typeof parseStyledTitle>;
+  /** Admin/style opt-in — always centers the handout title. */
+  forceCenterTitle: boolean;
+  /** Book profile: center ALL-CAPS / form headings the way the paper does. */
+  centerFormTitles: boolean;
+}) {
+  const proseCounter = { value: group.range[0] };
+  const rowLead = cd ? "leading-[24px]" : "leading-[2.4]";
+  const rowInk = cd ? "text-black" : "text-slate-800 dark:text-slate-200";
+  const blanks = (text: string) =>
+    renderContextWithBlanks(
+      text,
+      group.range,
+      answers,
+      onAnswer,
+      submitted,
+      proseCounter,
+      blankOpts,
+    );
+  const headingClass = cd
+    ? "mt-4 mb-1 font-bold text-black first:mt-0"
+    : "mt-3 mb-1 font-semibold text-slate-900 dark:text-slate-100 first:mt-0";
+  // The paper centers ALL-CAPS / form headings; Inspera prints them flush left
+  // unless an admin opts in. Same rule the notes renderer uses.
+  const centersHandoutTitle = (text: string) =>
+    forceCenterTitle ||
+    (centerFormTitles &&
+      !cd &&
+      (group.type === "form_completion" ||
+        (text === text.toUpperCase() && /[A-Z]/.test(text))));
+
+  return (
+    <div
+      className={
+        cd
+          ? "bg-white text-[16px] text-black"
+          : "border border-slate-800 bg-white text-sm text-foreground overflow-hidden"
+      }
+    >
+      {groupTitle ? (
+        cd ? (
+          <h5
+            className={cn(
+              "mb-3 text-[17px] font-bold text-black",
+              forceCenterTitle && "text-center",
+              styledTitleClass(groupTitleStyle),
+            )}
+          >
+            {groupTitle}
+          </h5>
+        ) : (
+          <div className="border-b border-slate-800 bg-slate-50 px-5 py-2.5">
+            <h5
+              className={cn(
+                "text-[17px] font-bold tracking-tight text-slate-900 dark:text-slate-100",
+                forceCenterTitle || centerFormTitles ? "text-center" : "text-left",
+                styledTitleClass(groupTitleStyle),
+              )}
+            >
+              {groupTitle}
+            </h5>
+          </div>
+        )
+      ) : null}
+      <div className={cd ? undefined : "px-5 py-4"}>
+        {/* One grid for the whole form so every value shares one left edge. */}
+        <div className="grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-6">
+          {rows.map((row, i) => {
+            if (row.kind === "gap") {
+              return (
+                <div key={i} className="col-span-2 h-3" aria-hidden />
+              );
+            }
+            if (row.kind === "title" || row.kind === "header") {
+              const text = row.text.replace(/\*\*/g, "");
+              // group.title already prints the paper heading above the grid, so
+              // a context title after it is just another section head.
+              const isTitle = row.kind === "title" && !groupTitle;
+              return (
+                <div
+                  key={i}
+                  className={cn(
+                    "col-span-2",
+                    isTitle
+                      ? cd
+                        ? "mb-3 text-[17px] font-bold text-black"
+                        : "mb-2 text-[17px] font-bold tracking-tight text-slate-900 dark:text-slate-100"
+                      : headingClass,
+                    isTitle && centersHandoutTitle(text) && "text-center",
+                  )}
+                >
+                  {text}
+                </div>
+              );
+            }
+            if (row.kind === "bullet") {
+              // Bullets inside a form hang off the value column, under the
+              // field that introduces them ("Interview details:" → • Time: …).
+              const marker = /^[•●○▪◦]$/.test(row.marker) ? "•" : row.marker;
+              return (
+                <div
+                  key={i}
+                  className={cn("col-start-2 flex gap-2", rowLead, rowInk)}
+                >
+                  <span className="w-4 shrink-0 select-none" aria-hidden>
+                    {marker}
+                  </span>
+                  <span className="min-w-0 flex-1">{blanks(row.text)}</span>
+                </div>
+              );
+            }
+            if (row.kind === "continuation") {
+              return (
+                <div
+                  key={i}
+                  className={cn(
+                    // Lines under a section head run the full width; a wrapped
+                    // value stays in its own column.
+                    row.column === "full" ? "col-span-2" : "col-start-2",
+                    rowLead,
+                    rowInk,
+                  )}
+                >
+                  {blanks(row.text)}
+                </div>
+              );
+            }
+            return (
+              <React.Fragment key={i}>
+                <div
+                  className={cn(
+                    rowLead,
+                    rowInk,
+                    cd ? undefined : "font-medium",
+                  )}
+                >
+                  {row.label.replace(/\*\*/g, "")}
+                </div>
+                <div className={cn("min-w-0 flex gap-2", rowLead, rowInk)}>
+                  {/* "Good Points: • 23_____" opens a bullet list — give the
+                      first item the same marker column as the ones below it. */}
+                  {row.bullet ? (
+                    <span className="w-4 shrink-0 select-none" aria-hidden>
+                      {/^[•●○▪◦]$/.test(row.bullet) ? "•" : row.bullet}
+                    </span>
+                  ) : null}
+                  <span className="min-w-0 flex-1">
+                    {row.value ? blanks(row.value) : null}
+                  </span>
+                </div>
+              </React.Fragment>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ContextBlock({
   group,
   answers,
   onAnswer,
@@ -1935,6 +2145,7 @@ function ContextBlock({
   registerQuestionRef,
   setActiveQuestion,
   layout = DEFAULT_LAYOUT_PROFILE,
+  cd = false,
 }: {
   group: QuestionGroup;
   answers: Record<number, AnswerValue>;
@@ -1944,6 +2155,13 @@ function ContextBlock({
   registerQuestionRef: (qNum: number, el: HTMLElement | null) => void;
   setActiveQuestion: (qNum: number) => void;
   layout?: LayoutProfile;
+  /**
+   * Computer-delivered chrome (listening). The real player prints notes as bare
+   * body copy on white — no frame, no tinted title bar, `•` bullets and 24px
+   * rows — and tables as a plain 1px black grid with a white header. Parsing is
+   * identical either way; only the presentation switches.
+   */
+  cd?: boolean;
 }) {
   if (!group.context) return null;
   const ctx = group.context;
@@ -1952,14 +2170,25 @@ function ContextBlock({
   // surface for these types (no duplicate items list below).
   const blankOpts = { correctAnswers, registerQuestionRef, setActiveQuestion };
   const looksLikeTable = ctx.includes("|") && ctx.includes("\n");
-  const notesMode = layout.notes.mode;
-  const centerFormTitles = layout.notes.centerFormTitles;
+  // Per-group admin overrides (get9admin) win over the book/category profile.
+  const groupLayout = group.layout;
+  const notesMode = groupLayout?.notesMode ?? layout.notes.mode;
+  const centerFormTitles =
+    groupLayout?.centerTitle === true
+      ? true
+      : groupLayout?.centerTitle === false
+        ? false
+        : layout.notes.centerFormTitles;
+  const asAuthored = groupLayout?.asAuthored === true;
+  const showBullets = groupLayout?.showBullets !== false;
   const labelColumnBold = layout.table.labelColumnBold;
   // Paper-style group title (e.g. "The nutmeg tree and fruit") — inside the box.
   // Style tokens ([[center lg]]) + **bold** are parsed off so downstream text
   // renders clean; the resolved style is applied at the title render sites.
   const groupTitleStyle = parseStyledTitle(group.title ?? "");
   const groupTitle = groupTitleStyle.text.trim();
+  const forceCenterTitle =
+    groupLayout?.centerTitle === true || groupTitleStyle.align === "center";
 
   // ─── Flow chart: dedicated step-card layout ──────────────────────────
   if (group.type === "flow_chart_completion") {
@@ -2273,6 +2502,13 @@ function ContextBlock({
         ...bodyRows.map((r) => r.length),
         1,
       );
+      // The player draws one hairline grid in black with a white header row;
+      // our default look is the softer slate grid used elsewhere in the app.
+      const cellBorder = cd
+        ? "border border-black"
+        : "border border-slate-300 dark:border-slate-600";
+      const cellPad = cd ? "px-3 py-2.5" : "px-3 py-2";
+      const headBg = cd ? "bg-white" : "bg-slate-50 dark:bg-slate-800";
       const renderNoteLines = (noteLines: string[], keyPrefix: string) =>
         noteLines.map((rawLine, idx) => {
           if (rawLine.trim().length === 0) {
@@ -2286,14 +2522,14 @@ function ContextBlock({
           const titleMatch = /^\*\*(.*?)\*\*$/.exec(line.trim());
           if (titleMatch && !hasAnswerBlank(line)) {
             return (
-              <p key={`${keyPrefix}-title-${idx}`} className={cn("text-sm font-bold text-center text-slate-900 dark:text-slate-100 px-4 pt-3 pb-1", tokCls)}>
+              <p key={`${keyPrefix}-title-${idx}`} className={cn(cd ? "mb-2 text-[17px] font-bold text-black" : "text-sm font-bold text-center text-slate-900 dark:text-slate-100 px-4 pt-3 pb-1", tokCls)}>
                 {titleMatch[1]}
               </p>
             );
           }
           if (hasAnswerBlank(line)) {
             return (
-              <div key={`${keyPrefix}-${idx}`} className="px-4 pt-2 leading-[2.4] text-sm text-slate-800 dark:text-slate-200">
+              <div key={`${keyPrefix}-${idx}`} className={cd ? "leading-[26px] text-[16px] text-black" : "px-4 pt-2 leading-[2.4] text-sm text-slate-800 dark:text-slate-200"}>
                 {renderChunk(line)}
               </div>
             );
@@ -2313,7 +2549,7 @@ function ContextBlock({
             return (
               <p
                 key={`${keyPrefix}-title-${idx}`}
-                className={cn("text-sm font-bold text-center text-slate-900 dark:text-slate-100 px-4 pt-3 pb-1.5", tokCls)}
+                className={cn(cd ? "mb-2 text-[17px] font-bold text-black" : "text-sm font-bold text-center text-slate-900 dark:text-slate-100 px-4 pt-3 pb-1.5", tokCls)}
               >
                 {plain}
               </p>
@@ -2332,26 +2568,51 @@ function ContextBlock({
             return null;
           }
           return (
-            <p key={`${keyPrefix}-${idx}`} className={cn("text-xs leading-relaxed text-slate-600 dark:text-slate-400 whitespace-pre-line px-4 pt-2 font-semibold first:pt-3", tokCls)}>
+            <p key={`${keyPrefix}-${idx}`} className={cn(cd ? "mb-1.5 text-[16px] font-bold leading-[22px] text-black whitespace-pre-line" : "text-xs leading-relaxed text-slate-600 dark:text-slate-400 whitespace-pre-line px-4 pt-2 font-semibold first:pt-3", tokCls)}>
               {plain}
             </p>
           );
         });
       return (
-        <div className="border border-slate-800 bg-white space-y-0 overflow-hidden">
+        <div
+          className={
+            cd
+              ? "bg-white space-y-0"
+              : "border border-slate-800 bg-white space-y-0 overflow-hidden"
+          }
+        >
           {/* Preamble form lines still show when title is group.title only;
               skip entirely when the sole preamble line *is* the colspan title. */}
           {!preambleSpanningTitle && renderNoteLines(preambleLines, "pre")}
+          {/* The player sets the handout title above the grid, flush left —
+              not as a spanning first row inside it. */}
+          {cd && spanningTitle && (
+            <h5
+              className={cn(
+                "mb-3 text-[17px] font-bold text-black",
+                spanningStyle && styledTitleClass(spanningStyle),
+              )}
+            >
+              {spanningTitle}
+            </h5>
+          )}
           <div className="overflow-x-auto">
-            <table className="w-full text-sm border-collapse">
-              {(spanningTitle || showHeader) && (
+            <table
+              className={cn(
+                "border-collapse",
+                cd ? "w-auto min-w-[min(100%,44rem)] text-[16px]" : "w-full text-sm",
+              )}
+            >
+              {((spanningTitle && !cd) || showHeader) && (
                 <thead>
-                  {spanningTitle && (
+                  {spanningTitle && !cd && (
                     <tr>
                       <th
                         colSpan={colCount}
                         className={cn(
-                          "border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-center font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900",
+                          cellBorder,
+                          cellPad,
+                          "text-center font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900",
                           spanningStyle && styledTitleClass(spanningStyle),
                         )}
                       >
@@ -2360,9 +2621,17 @@ function ContextBlock({
                     </tr>
                   )}
                   {showHeader && (
-                    <tr className="border-b border-slate-800">
+                    <tr className={cd ? undefined : "border-b border-slate-800"}>
                       {headerRow.map((c, i) => (
-                        <th key={i} className="border border-slate-300 dark:border-slate-600 px-3 py-2 text-left font-bold text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800">
+                        <th
+                          key={i}
+                          className={cn(
+                            cellBorder,
+                            cellPad,
+                            headBg,
+                            "text-left font-bold text-slate-900 dark:text-slate-100",
+                          )}
+                        >
                           {c.replace(/\*\*/g, "")}
                         </th>
                       ))}
@@ -2384,7 +2653,8 @@ function ContextBlock({
                         r.slice(1).some(cellHasBlank) ||
                         r.slice(1).some((c) => c.includes("\n")),
                     );
-                  const shadeLabelTable = isLabelTable && notesMode !== "official";
+                  const shadeLabelTable =
+                    isLabelTable && notesMode !== "official" && !cd;
                   return bodyRows.map((row, ri) => {
                     // Always render `colCount` cells so rows under a spanning title
                     // stay aligned even when the last cell is empty (C18 Sale column).
@@ -2398,18 +2668,28 @@ function ContextBlock({
                       {cells.map((cell, ci) => (
                         <td
                           key={ci}
-                          className={
-                            "border border-slate-300 dark:border-slate-600 px-3 py-2 align-top text-slate-800 dark:text-slate-200 text-[13px] leading-[1.7]" +
-                            (isLabelTable && ci === 0
-                              ? " w-[22%] min-w-[5.5rem] max-w-[9rem] font-normal" +
-                                (shadeLabelTable
-                                  ? " bg-slate-100/90 dark:bg-slate-800/70 font-semibold"
-                                  : "")
-                              : "")
-                          }
+                          className={cn(
+                            cellBorder,
+                            cellPad,
+                            "align-top text-slate-800 dark:text-slate-200 text-[16px]",
+                            cd ? "leading-[24px]" : "leading-[1.7]",
+                            isLabelTable &&
+                              ci === 0 &&
+                              (cd
+                                ? "whitespace-nowrap font-bold text-black"
+                                : "w-[22%] min-w-[5.5rem] max-w-[9rem] font-normal"),
+                            shadeLabelTable &&
+                              isLabelTable &&
+                              ci === 0 &&
+                              "bg-slate-100/90 dark:bg-slate-800/70 font-semibold",
+                          )}
                         >
                           {isLabelTable && ci === 0 && !cellHasBlank(cell) ? (
-                            <span className={shadeLabelTable ? "font-semibold" : undefined}>
+                            <span
+                              className={
+                                shadeLabelTable || cd ? "font-bold" : undefined
+                              }
+                            >
                               {cell.replace(/\*\*/g, "")}
                             </span>
                           ) : /^\*\*(.*?)\*\*$/.test(cell.trim()) && !cellHasBlank(cell) ? (
@@ -2432,13 +2712,48 @@ function ContextBlock({
     }
   }
 
-  const lines = ctx.split("\n");
+  // ─── Form handouts: two-column label / value grid ────────────────────
+  // "Complete the form below" prints as a label column and a value column, and
+  // a value that wraps ("the Student Union / 4_____ Street / First floor…")
+  // stays under the value column. Running these through the note normalizer
+  // turned longer fields into section headers plus `•` bullets, which is not
+  // what the paper — or the real player — shows.
+  const isFormHandout =
+    group.type === "form_completion" ||
+    /complete the form below/i.test(group.instructions ?? "");
+  if (isFormHandout) {
+    const formRows = parseFormContext(ctx);
+    if (formRows && formRows.some((r) => r.kind === "field")) {
+      return (
+        <FormBlock
+          rows={formRows}
+          group={group}
+          answers={answers}
+          onAnswer={onAnswer}
+          submitted={submitted}
+          blankOpts={blankOpts}
+          cd={cd}
+          groupTitle={groupTitle}
+          groupTitleStyle={groupTitleStyle}
+          forceCenterTitle={forceCenterTitle}
+          centerFormTitles={centerFormTitles}
+        />
+      );
+    }
+  }
+
   const lineHasBlank = (l: string) => hasAnswerBlank(l);
 
   // Notes keep a line-by-line form (labels + gaps). Summaries are continuous
   // prose — OCR soft-wraps used to be treated as hard lines, which made short
   // fragments ("The", "by some") render as bold section headers mid-sentence.
   const isNoteType = group.type === "note_completion" || group.type === "form_completion";
+  // Computer-delivered notes: restore flattened "Label: phrase 1_____ …" extracts
+  // into section headers + bullets so the handout matches the paper / Inspera look.
+  // Admin `layout.asAuthored` opts out when the JSON already matches the paper.
+  const noteCtx =
+    cd && isNoteType && !asAuthored ? normalizeFlattenedNoteContext(ctx) : ctx;
+  const lines = noteCtx.split("\n");
   // Numbered sentence lists often omit the period ("9 By using…") — treat bare
   // 1–2 digit Q labels the same as "9." / "9)" so each item stays on its line.
   const hasListMarkers = lines.some(
@@ -2478,7 +2793,7 @@ function ContextBlock({
      * Markup/plain families skip this so ZIM forms are not auto-headered.
      */
     const isOfficialSectionHeader = (trimmed: string, i: number): boolean => {
-      if (notesMode !== "official") return false;
+      if (notesMode !== "official" && !cd) return false;
       if (!trimmed || lineHasBlank(lines[i] ?? "") || isBulletLine(trimmed)) {
         return false;
       }
@@ -2490,6 +2805,23 @@ function ContextBlock({
       if (trimmed.length > 80 || /[.!?]$/.test(trimmed)) return false;
       const nxt = nextNonEmpty(i);
       if (nxt && isBulletLine(nxt)) return true;
+      // Paper stacks often go "Regular activities" → "Beach" → bullets. The middle
+      // line is a section head even though the next line is not yet a bullet.
+      if (
+        trimmed.length <= 48 &&
+        nxt &&
+        !lineHasBlank(nxt) &&
+        !isBulletLine(nxt) &&
+        nxt.length <= 48 &&
+        !/[.!?]$/.test(nxt)
+      ) {
+        for (let j = i + 1; j < Math.min(lines.length, i + 5); j++) {
+          const t = lines[j]?.trim() ?? "";
+          if (!t) continue;
+          if (isBulletLine(t)) return true;
+          if (lineHasBlank(t)) break;
+        }
+      }
       // A sentence that runs on into the next line (which opens with a gap or a
       // lower-case word) is not a heading — bolding it split one sentence in two.
       const runsOn = !!nxt && (/^[a-z]/.test(nxt) || /^\d{0,2}\s*_{3,}/.test(nxt));
@@ -2511,22 +2843,66 @@ function ContextBlock({
     };
 
     const useBulletLayout = notesMode === "official" || notesMode === "markup";
+    // Hide glyphs only — keep bullet-row indent so blanks don't shift.
+    const hideBullets = !showBullets;
     const groupTitleNorm = groupTitle.toLowerCase();
+    // Paper-style centered titles need a bounded notes column. Centering a short
+    // title in the full CD pane (~1100px) parks it mid-screen while bullets and
+    // section heads stay left — looks "not quite center" / shifted right.
+    const paperTitleColumn = forceCenterTitle;
+
+    // Row rhythm. The player sets notes solid at 16/24 — one bullet every 24px,
+    // with the 23px answer box riding inside the line. Our own look breathes.
+    const rowLead = cd ? "leading-[24px]" : "leading-[2.4]";
+    const bulletLead = cd ? "leading-[24px]" : "leading-[2.35]";
+    // The player prints notes in pure black; our default surface is slate.
+    const rowInk = cd ? "text-black" : "text-slate-800 dark:text-slate-200";
 
     return (
-      <div className="border border-slate-800 bg-white text-sm text-foreground overflow-hidden">
+      <div
+        className={cn(
+          cd
+            ? "bg-white text-[16px] text-black"
+            : "border border-slate-800 bg-white text-sm text-foreground overflow-hidden",
+          paperTitleColumn && (cd ? "w-full max-w-[42rem]" : "max-w-[42rem]"),
+        )}
+      >
         {/* Paper title inside the notes frame (not under the instructions). */}
         {groupTitle ? (
-          <div className="border-b border-slate-800 bg-slate-50 px-5 py-2.5">
-            <h5 className={cn("text-[15px] font-bold tracking-tight text-center text-slate-900 dark:text-slate-100", styledTitleClass(groupTitleStyle))}>
+          cd ? (
+            <h5
+              className={cn(
+                "mb-3 w-full text-[17px] font-bold text-black",
+                // Inspera is flush-left; only center when admin opts in.
+                // flex+justify-center avoids text-align inheritance quirks in the CD pane.
+                forceCenterTitle && "flex justify-center text-center",
+                styledTitleClass(groupTitleStyle),
+              )}
+            >
               {groupTitle}
             </h5>
-          </div>
+          ) : (
+            <div className="border-b border-slate-800 bg-slate-50 px-5 py-2.5">
+              <h5
+                className={cn(
+                  "w-full text-[17px] font-bold tracking-tight text-slate-900 dark:text-slate-100",
+                  forceCenterTitle || centerFormTitles
+                    ? "flex justify-center text-center"
+                    : "text-left",
+                  styledTitleClass(groupTitleStyle),
+                )}
+              >
+                {groupTitle}
+              </h5>
+            </div>
+          )
         ) : null}
-        <div className="px-5 py-4 space-y-0">
+        <div className={cd ? "space-y-0" : "px-5 py-4 space-y-0"}>
           {lines.map((line, i) => {
             if (line.trim().length === 0) {
-              return <div key={i} className="h-2.5" aria-hidden />;
+              // Section gaps in cd come from the heading margins below; an
+              // extra spacer here doubles them against the reference.
+              return cd ? null : <div key={i} className="h-2.5" aria-hidden />;
             }
             const trimmed = line.trim();
             // Skip a context line that merely repeats group.title.
@@ -2537,8 +2913,9 @@ function ContextBlock({
               return null;
             }
             const indent = line.match(/^(\s*)/)?.[1]?.length ?? 0;
+            const treatAsBulletRow = useBulletLayout || hideBullets;
             const isSubBullet =
-              useBulletLayout &&
+              treatAsBulletRow &&
               indent >= 2 &&
               (/^[—–\-•]/.test(trimmed) || isBulletLine(trimmed));
 
@@ -2555,9 +2932,11 @@ function ContextBlock({
                 <div
                   key={i}
                   className={
-                    centerTitle
-                      ? "font-bold text-center text-slate-900 dark:text-slate-100 mt-2 mb-1"
-                      : "font-bold text-slate-900 dark:text-slate-100 mt-3 mb-0.5 first:mt-0"
+                    cd
+                      ? "mt-5 mb-1.5 font-bold text-black first:mt-0"
+                      : centerTitle
+                        ? "font-bold text-center text-slate-900 dark:text-slate-100 mt-2 mb-1"
+                        : "font-bold text-slate-900 dark:text-slate-100 mt-3 mb-0.5 first:mt-0"
                   }
                 >
                   {titleText}
@@ -2574,14 +2953,19 @@ function ContextBlock({
                 return (
                   <div
                     key={i}
-                    className="font-semibold text-slate-900 dark:text-slate-100 mt-2.5 mb-0.5 first:mt-0"
+                    className={cn(
+                      "mt-2.5 mb-0.5 first:mt-0",
+                      cd
+                        ? "font-bold text-black"
+                        : "font-semibold text-slate-900 dark:text-slate-100",
+                    )}
                   >
                     {label}
                   </div>
                 );
               }
               return (
-                <div key={i} className="leading-[2.4] text-slate-800 dark:text-slate-200">
+                <div key={i} className={cn(rowLead, rowInk)}>
                   <span className="font-semibold text-slate-900 dark:text-slate-100">
                     {label}
                   </span>
@@ -2603,22 +2987,38 @@ function ContextBlock({
               // When group.title already fills the paper main heading, the first
               // context line is a section subhead (e.g. "Description of a nutmeg tree").
               const isMainTitle = i === firstContentIdx && !groupTitle;
-              const text = trimmed.replace(/^\*\*|\*\*$/g, "");
+              // Honor [[center]] / **bold** tokens on the first context line.
+              const lineStyle = isMainTitle
+                ? parseStyledTitle(trimmed)
+                : null;
+              const text = (lineStyle?.text ?? trimmed.replace(/^\*\*|\*\*$/g, "")).trim();
               const center =
                 isMainTitle &&
-                centerFormTitles &&
-                (group.type === "form_completion" ||
-                  (text === text.toUpperCase() && /[A-Z]/.test(text)));
+                (forceCenterTitle ||
+                  lineStyle?.align === "center" ||
+                  (centerFormTitles &&
+                    (group.type === "form_completion" ||
+                      (text === text.toUpperCase() && /[A-Z]/.test(text)))));
               return (
                 <div
                   key={i}
-                  className={
-                    center
-                      ? "font-bold text-center text-slate-900 dark:text-slate-100 mt-1 mb-2 tracking-tight"
-                      : isMainTitle
-                        ? "font-bold text-slate-900 dark:text-slate-100 mt-0 mb-2 text-[15px] tracking-tight"
-                        : "font-semibold text-slate-900 dark:text-slate-100 mt-3 mb-1 first:mt-0"
-                  }
+                  className={cn(
+                    cd
+                      ? isMainTitle
+                        ? cn(
+                            "mb-3 w-full text-[17px] font-bold text-black",
+                            // Full-width flex centering — text-center alone can look
+                            // shifted in the CD scroll pane next to indented bullets.
+                            center && "flex justify-center text-center",
+                          )
+                        : "mt-5 mb-1.5 font-bold text-black first:mt-0"
+                      : center
+                        ? "flex w-full justify-center font-bold text-center text-slate-900 dark:text-slate-100 mt-1 mb-2 tracking-tight"
+                        : isMainTitle
+                          ? "font-bold text-slate-900 dark:text-slate-100 mt-0 mb-2 text-[17px] tracking-tight"
+                          : "font-semibold text-slate-900 dark:text-slate-100 mt-3 mb-1 first:mt-0",
+                    lineStyle ? styledTitleClass(lineStyle) : null,
+                  )}
                 >
                   {text}
                 </div>
@@ -2637,30 +3037,50 @@ function ContextBlock({
               );
             }
 
-            // Bullet / sub-bullet rows (official + markup; plain keeps inline • text)
-            if (useBulletLayout && (isBulletLine(trimmed) || isSubBullet)) {
+            // Bullet / sub-bullet rows (official + markup; plain keeps inline • text
+            // unless showBullets is off — then strip the glyph but keep indent).
+            if (treatAsBulletRow && (isBulletLine(trimmed) || isSubBullet)) {
               const bulletMatch = trimmed.match(
                 /^([•●○▪◦]|[-–—]|\d+[.)])\s+(.*)$/,
               );
               const marker = bulletMatch?.[1] ?? "•";
               const body = bulletMatch?.[2] ?? trimmed;
               const labelSplit = body.match(/^([^:]{1,48}:)(\s+.*)?$/);
+              const displayMarker = cd
+                ? /^\d+[.)]$/.test(marker)
+                  ? marker
+                  : isSubBullet
+                    ? "–"
+                    : "•"
+                : marker === "-" || marker === "–" || marker === "—"
+                  ? "–"
+                  : marker;
               return (
                 <div
                   key={i}
-                  className={
-                    isSubBullet
-                      ? "flex gap-2 leading-[2.35] pl-7 text-slate-800 dark:text-slate-200"
-                      : "flex gap-2 leading-[2.35] pl-1 text-slate-800 dark:text-slate-200"
-                  }
+                  className={cn(
+                    "flex gap-2",
+                    bulletLead,
+                    cd
+                      ? isSubBullet
+                        ? "pl-[54px] text-black"
+                        : "pl-[34px] text-black"
+                      : isSubBullet
+                        ? "pl-7 text-slate-800 dark:text-slate-200"
+                        : "pl-1 text-slate-800 dark:text-slate-200",
+                  )}
                 >
                   <span
-                    className="shrink-0 w-4 text-center text-slate-500 dark:text-slate-400 select-none"
+                    className={cn(
+                      "shrink-0 w-4 select-none",
+                      hideBullets && "invisible",
+                      cd
+                        ? "text-black"
+                        : "text-center text-slate-500 dark:text-slate-400",
+                    )}
                     aria-hidden
                   >
-                    {marker === "-" || marker === "–" || marker === "—"
-                      ? "–"
-                      : marker}
+                    {displayMarker}
                   </span>
                   <span className="min-w-0 flex-1">
                     {labelSplit && !lineHasBlank(labelSplit[1] ?? "") ? (
@@ -2711,33 +3131,52 @@ function ContextBlock({
               );
             }
 
-            // Form field "Label: 1_____" — mild label emphasis outside plain mode
+            // Form field "Label: 1_____" — mild label emphasis outside plain mode.
+            // On CD, short fields get a two-column grid so the 144px boxes line up
+            // instead of starting wherever each label ends.
             const fieldMatch = trimmed.match(/^([^:]{1,40}:)(\s+.*)$/);
             if (
               notesMode !== "plain" &&
               fieldMatch &&
               lineHasBlank(fieldMatch[2] ?? "")
             ) {
+              const rest = fieldMatch[2] ?? "";
+              const alignCd = cd && isShortFormFieldRest(rest.trim());
               return (
-                <div key={i} className="leading-[2.4] text-slate-800 dark:text-slate-200">
-                  <span className="font-medium text-slate-900 dark:text-slate-100">
+                <div
+                  key={i}
+                  className={cn(
+                    rowLead,
+                    rowInk,
+                    alignCd &&
+                      "grid grid-cols-[minmax(9rem,16rem)_1fr] items-center gap-x-3",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "font-medium",
+                      cd ? "text-black" : "text-slate-900 dark:text-slate-100",
+                    )}
+                  >
                     {fieldMatch[1]}
                   </span>
-                  {renderContextWithBlanks(
-                    fieldMatch[2] ?? "",
-                    group.range,
-                    answers,
-                    onAnswer,
-                    submitted,
-                    proseCounter,
-                    blankOpts,
-                  )}
+                  <span className={alignCd ? "min-w-0" : undefined}>
+                    {renderContextWithBlanks(
+                      rest,
+                      group.range,
+                      answers,
+                      onAnswer,
+                      submitted,
+                      proseCounter,
+                      blankOpts,
+                    )}
+                  </span>
                 </div>
               );
             }
 
             return (
-              <div key={i} className="leading-[2.4] text-slate-800 dark:text-slate-200">
+              <div key={i} className={cn(rowLead, rowInk)}>
                 {renderContextWithBlanks(
                   line,
                   group.range,
@@ -2806,13 +3245,30 @@ function ContextBlock({
   // One counter across all paragraphs so bare `_____` blanks stay sequential.
   const proseCounter = { value: group.range[0] };
   return (
-    <div className="border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-foreground">
+    <div
+      className={
+        cd
+          ? "bg-white text-[16px] text-black"
+          : "border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-foreground"
+      }
+    >
       {titleBlock && (
-        <div className="border-b border-slate-200 px-5 pt-3 pb-2">
-          <h5 className={cn("font-bold text-center text-slate-900", titleBlockStyle && styledTitleClass(titleBlockStyle))}>{titleBlock}</h5>
-        </div>
+        cd ? (
+          <h5
+            className={cn(
+              "mb-3 text-[17px] font-bold text-black",
+              titleBlockStyle && styledTitleClass(titleBlockStyle),
+            )}
+          >
+            {titleBlock}
+          </h5>
+        ) : (
+          <div className="border-b border-slate-200 px-5 pt-3 pb-2">
+            <h5 className={cn("font-bold text-center text-slate-900", titleBlockStyle && styledTitleClass(titleBlockStyle))}>{titleBlock}</h5>
+          </div>
+        )
       )}
-      <div className="px-5 py-4 space-y-3">
+      <div className={cd ? "space-y-3" : "px-5 py-4 space-y-3"}>
         {contentBlocks.map((proseText, i) => {
           // Section subheadings (e.g. "Military Adoption") in a summary/notes
           // skeleton render bold, like real IELTS papers. A block is a heading
@@ -2837,7 +3293,9 @@ function ContextBlock({
           return (
             <p
               key={i}
-              className="leading-[2.6] text-slate-800 dark:text-slate-200"
+              className={cn(
+                cd ? "leading-[28px] text-black" : "leading-[2.6] text-slate-800 dark:text-slate-200",
+              )}
             >
               {renderContextWithBlanks(
                 proseText,
@@ -2852,6 +3310,188 @@ function ContextBlock({
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/**
+ * "Choose the correct group, A–E, for each item" — the test-day grid.
+ *
+ * Items run down the left, the option letters across the top, and every cell
+ * holds a radio. The whole thing sits in a 1px box, with the option wordings
+ * printed underneath in their own box (the paper's legend), exactly the way the
+ * real player splits them. A per-row <select> was the older shape here and is
+ * the one thing that made this question type read as a web form.
+ */
+function CdMatchingGrid({
+  items,
+  choices,
+  answers,
+  onAnswer,
+  submitted,
+  correctAnswers,
+  activeQuestion,
+  setActiveQuestion,
+  registerQuestionRef,
+  markedQuestions,
+  onToggleMark,
+  openExplain,
+  onToggleExplain,
+  legendTitle,
+  legendTitleClassName,
+}: {
+  items: QuestionItem[];
+  choices: { label: string; text: string }[];
+  answers: Record<number, AnswerValue>;
+  onAnswer: (qNum: number, value: AnswerValue) => void;
+  submitted: boolean;
+  correctAnswers: Record<number, AnswerValue>;
+  activeQuestion: number;
+  setActiveQuestion: (qNum: number) => void;
+  registerQuestionRef: (qNum: number, el: HTMLElement | null) => void;
+  markedQuestions: Record<number, boolean>;
+  onToggleMark: (qNum: number) => void;
+  openExplain: number | null;
+  onToggleExplain: (qNum: number) => void;
+  legendTitle?: string;
+  legendTitleClassName?: string;
+}) {
+  const rule = "border-black";
+  // Bare letter pools (paragraph A–F) print no legend — the letters carry it.
+  const hasLegend = choices.some(
+    (c) =>
+      !!c.text &&
+      String(c.text).trim().toLowerCase() !== String(c.label).trim().toLowerCase(),
+  );
+
+  return (
+    <div className="space-y-4">
+      {/*
+        table-fixed + a colgroup, so the letter columns keep their 44px and the
+        item column absorbs the rest. Left to `auto`, the browser squeezes A–E
+        into ~20px each and the radios collide. The min-width stops the item
+        column being crushed to one word per line in the narrow drill pane —
+        past that the grid scrolls sideways rather than reflowing.
+      */}
+      <div className="overflow-x-auto border border-[#979797] px-4 py-3">
+        <table
+          className="w-full table-fixed border-collapse"
+          style={{ minWidth: 260 + choices.length * 44 }}
+        >
+          <colgroup>
+            <col />
+            {choices.map((c) => (
+              <col key={c.label} style={{ width: 44 }} />
+            ))}
+          </colgroup>
+          <thead>
+            <tr>
+              <th />
+              {choices.map((c) => (
+                <th
+                  key={c.label}
+                  scope="col"
+                  className={`border-b ${rule} pb-1 text-center text-[16px] font-bold text-black`}
+                >
+                  {c.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => {
+              const val = getAnswerString(answers, item.number);
+              const ok = isAnswerCorrect(answers[item.number], correctAnswers[item.number]);
+              return (
+                <tr
+                  key={item.number}
+                  ref={(el) => registerQuestionRef(item.number, el)}
+                  onClick={() => setActiveQuestion(item.number)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    onToggleMark(item.number);
+                  }}
+                  className={`group/q ${
+                    submitted ? (ok ? "bg-emerald-50/40" : "bg-rose-50/50") : ""
+                  }`}
+                >
+                  <td className={`border-b ${rule} py-2 pr-4 align-middle`}>
+                    <div className="flex items-center gap-2">
+                      <CdQuestionNumber
+                        label={item.number}
+                        active={activeQuestion === item.number}
+                      />
+                      <span className={`min-w-0 flex-1 ${CD_BODY}`}>{item.prompt}</span>
+                      <ReviewIcon
+                        qNum={item.number}
+                        submitted={submitted}
+                        correctAnswers={correctAnswers}
+                        userAnswer={answers[item.number]}
+                        explainOpen={openExplain === item.number}
+                        onToggleExplain={onToggleExplain}
+                      />
+                      <FlagButton
+                        qNum={item.number}
+                        marked={!!markedQuestions[item.number]}
+                        onToggleMark={onToggleMark}
+                      />
+                    </div>
+                    <ExplainPanel
+                      qNum={item.number}
+                      submitted={submitted}
+                      correctAnswers={correctAnswers}
+                      userAnswer={answers[item.number]}
+                    />
+                  </td>
+                  {choices.map((c) => (
+                    <td
+                      key={c.label}
+                      className={`border-b border-l ${rule} text-center align-middle`}
+                    >
+                      <input
+                        type="radio"
+                        name={`q-${item.number}`}
+                        checked={val === c.label}
+                        onChange={() => onAnswer(item.number, c.label)}
+                        disabled={submitted}
+                        aria-label={`Question ${item.number}, option ${c.label}`}
+                        className="h-[13px] w-[13px] accent-black disabled:opacity-100"
+                      />
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {hasLegend && (
+        <div className="inline-block min-w-[16rem] border border-[#979797]">
+          {legendTitle && (
+            <div className="border-b border-[#979797] px-3 py-2">
+              <h5 className={cn(CD_TITLE, legendTitleClassName)}>{legendTitle}</h5>
+            </div>
+          )}
+          <table className="w-full border-collapse">
+            <tbody>
+              {choices.map((c) => (
+                <tr key={c.label}>
+                  <th
+                    scope="row"
+                    className="w-[52px] border-b border-r border-[#979797] px-3 py-2 text-left text-[16px] font-bold text-black last:border-b-0"
+                  >
+                    {c.label}
+                  </th>
+                  <td className={`border-b border-[#979797] px-3 py-2 last:border-b-0 ${CD_BODY}`}>
+                    {c.text}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
@@ -2884,13 +3524,13 @@ function ChoicesPool({ choices, title, titleClassName }: { choices: { label: str
           !c.text ||
           String(c.label).trim().toLowerCase() === String(c.text).trim().toLowerCase(),
       ) ? (
-        <div className="flex flex-wrap gap-x-5 gap-y-1 px-4 py-3 text-[13px] font-mono font-bold text-slate-700">
+        <div className="flex flex-wrap gap-x-5 gap-y-1 px-4 py-3 text-[16px] font-mono font-bold text-slate-700">
           {choices.map((c) => (
             <span key={c.label}>{c.label}</span>
           ))}
         </div>
       ) : (
-        <ul className="px-4 py-3 text-[13px] leading-relaxed text-slate-800">
+        <ul className="px-4 py-3 text-[16px] leading-relaxed text-slate-800">
           {choices.map((c) => (
             <li key={c.label} className="flex gap-3 py-0.5">
               <span className="w-5 shrink-0 font-mono font-bold text-slate-700">
@@ -2932,7 +3572,7 @@ function StickyChoicesBank({
         </h5>
       </div>
 
-      <ul className="max-h-[40vh] overflow-y-auto px-4 py-3 text-[13px] leading-relaxed lg:max-h-none">
+      <ul className="max-h-[40vh] overflow-y-auto px-4 py-3 text-[16px] leading-relaxed lg:max-h-none">
         {choices.map((c) => {
           const same =
             !c.text ||
@@ -2962,7 +3602,7 @@ function HeadingsList({ choices }: { choices: { label: string; text: string }[] 
           List of Headings
         </span>
       </div>
-      <ul className="px-4 py-3 text-[13px] leading-relaxed text-slate-800">
+      <ul className="px-4 py-3 text-[16px] leading-relaxed text-slate-800">
         {choices.map((c) => (
           <li key={c.label} className="flex gap-3 py-0.5">
             <span className="w-6 shrink-0 font-mono font-bold text-slate-700">{c.label}</span>
@@ -3090,8 +3730,6 @@ export function QuestionRenderer({
   adminSlotId,
   onExplainRequest,
   paragraphLabels,
-  inlineMatching,
-  dndMatching,
   layout = DEFAULT_LAYOUT_PROFILE,
 }: QuestionRendererProps) {
   const [openExplain, setOpenExplain] = useState<number | null>(null);
@@ -3138,6 +3776,11 @@ export function QuestionRenderer({
 
   const groupTitleStyle = parseStyledTitle(group.title ?? "");
   const groupTitle = groupTitleStyle.text.trim();
+  const forceCenterTitle =
+    groupTitleStyle.align === "left" || groupTitleStyle.align === "right"
+      ? false
+      : group.layout?.centerTitle === true ||
+        groupTitleStyle.align === "center";
   // Legacy/OCR aliases that still appear in some imported JSON.
   // Keep in sync with scripts/cambridge/lib/schema.mjs TYPE_ALIASES.
   const renderType = resolveRenderType(group.type);
@@ -3159,21 +3802,27 @@ export function QuestionRenderer({
       renderType === "matching_sentence_endings");
 
   const Heading = (
-    <div className="space-y-2">
-      <h4 className="text-base font-semibold text-slate-900">
+    <div className="space-y-1">
+      <h4 className={CD_TITLE}>
         Questions {group.range[0]}&ndash;{group.range[1]}
       </h4>
-      <p className="text-sm leading-relaxed text-slate-700 whitespace-pre-line">
+      <p className={cn(CD_BODY, "whitespace-pre-line")}>
         {renderInstructions(group.instructions)}
       </p>
       {group.wordLimit && !hasWordLimitInInstructions && (
-        <p className="text-sm font-semibold uppercase tracking-wide text-slate-900">
-          {group.wordLimit}
-        </p>
+        <p className={cn(CD_BODY, "font-bold uppercase")}>{group.wordLimit}</p>
       )}
       {/* Only when there is no context/choices box to host the title. */}
       {groupTitle && !titleInsideContextBox && (
-        <h5 className={cn("pt-1 text-base font-bold tracking-tight text-center text-slate-900 dark:text-slate-100", styledTitleClass(groupTitleStyle))}>
+        <h5
+          className={cn(
+            "pt-2 w-full",
+            CD_TITLE,
+            // Center only when opted in — otherwise flush with the questions.
+            forceCenterTitle && "flex justify-center text-center",
+            styledTitleClass(groupTitleStyle),
+          )}
+        >
           {groupTitle}
         </h5>
       )}
@@ -3187,68 +3836,44 @@ export function QuestionRenderer({
         renderType === "true_false_not_given"
           ? (["TRUE", "FALSE", "NOT GIVEN"] as const)
           : (["YES", "NO", "NOT GIVEN"] as const);
-      // Short column headers: T/F/NG or Y/N/NG
-      const shortLabels =
-        renderType === "true_false_not_given"
-          ? (["T", "F", "NG"] as const)
-          : (["Y", "N", "NG"] as const);
       return (
         <div className="space-y-4">
           {Heading}
-          {/* A statement then a segmented TRUE / FALSE / NOT GIVEN control. The
-              old items × columns table squeezed statements into a ~40% column
-              in the drill panel; full-width statements read far better there. */}
-          <div className="space-y-1">
+          {/* Statement, then the three verdicts stacked as radio rows — the
+              test-day shape. An inline segmented control reads as a web form
+              and was the loudest tell that this was not the real player. */}
+          <div className="space-y-3">
             {group.items.map((item) => {
               const val = getAnswerString(answers, item.number);
               return (
                 <QuestionShell key={item.number} {...shellProps(item.number)}>
-                  <p className="text-sm leading-relaxed text-slate-900">
-                    {item.prompt}
-                  </p>
+                  <p className={CD_BODY}>{item.prompt}</p>
                   <div
                     role="radiogroup"
                     aria-label={`Question ${item.number}`}
-                    className="mt-2 inline-flex overflow-hidden rounded-[3px] border border-slate-400"
+                    className="mt-1"
                   >
-                    {options.map((opt, i) => {
+                    {options.map((opt) => {
                       const selected = val === opt;
-                      const isRight = submitted && isAnswerCorrect(opt, correctAnswers[item.number]);
-                      const stateCls = selected
-                        ? submitted
-                          ? isRight
-                            ? "bg-emerald-600 text-white"
-                            : "bg-rose-600 text-white"
-                          : "bg-slate-900 text-white"
-                        : submitted && isRight
-                          ? "bg-emerald-50 text-emerald-800"
-                          : "bg-white text-slate-700 hover:bg-slate-100";
+                      const isRight =
+                        submitted && isAnswerCorrect(opt, correctAnswers[item.number]);
                       return (
-                        <label
+                        <CdOptionRow
                           key={opt}
-                          title={opt}
-                          /* `relative` is load-bearing: the radio below is
-                             `sr-only` (position:absolute). Without a positioned
-                             label to anchor it, its containing block is some
-                             ancestor outside the scrolling question pane, so it
-                             lands far below the fold — inflating the page scroll
-                             height and yanking the view to the bottom when the
-                             click focuses it. */
-                          className={`relative cursor-pointer px-3 py-1.5 text-[12px] font-semibold uppercase tracking-wide transition-colors ${
-                            i > 0 ? "border-l border-slate-300" : ""
-                          } ${stateCls} ${submitted ? "cursor-default" : ""}`}
-                        >
-                          <input
-                            type="radio"
-                            name={`q-${item.number}`}
-                            checked={selected}
-                            onChange={() => onAnswer(item.number, opt)}
-                            disabled={submitted}
-                            className="sr-only"
-                          />
-                          <span className="hidden sm:inline">{opt}</span>
-                          <span className="sm:hidden">{shortLabels[i]}</span>
-                        </label>
+                          type="radio"
+                          name={`q-${item.number}`}
+                          checked={selected}
+                          onChange={() => onAnswer(item.number, opt)}
+                          disabled={submitted}
+                          text={opt}
+                          state={
+                            submitted && isRight
+                              ? "right"
+                              : submitted && selected
+                                ? "wrong"
+                                : undefined
+                          }
+                        />
                       );
                     })}
                   </div>
@@ -3262,7 +3887,7 @@ export function QuestionRenderer({
 
     case "matching_headings": {
       const choices = group.choices ?? [];
-      if (dndMatching && choices.length > 0) {
+      if (choices.length > 0) {
         return (
           <div className="space-y-4">
             {Heading}
@@ -3279,7 +3904,6 @@ export function QuestionRenderer({
                     : `Paragraph ${String.fromCharCode(64 + (item.number - group.range[0] + 1))}`,
               }))}
               poolTitle={groupTitle || "List of Headings"}
-              poolTitleClassName={styledTitleClass(groupTitleStyle)}
               answers={answers}
               onAnswer={onAnswer}
               submitted={submitted}
@@ -3388,77 +4012,52 @@ export function QuestionRenderer({
         // Blank-marker prompts fall through to the word-bank renderer below,
         // which has no drag-and-drop equivalent.
         const anyBlankPrompt = group.items.some((item) => hasAnswerBlank(item.prompt));
-        if (dndMatching && !anyBlankPrompt) {
+        // Blank-marker prompts have no grid equivalent — they stay a word bank.
+        if (anyBlankPrompt) {
           return (
             <div className="space-y-4">
               {Heading}
-              <MatchingDragDrop
-                variant="letters"
-                choices={paraLabels.map((label) => ({ label, text: "" }))}
-                items={group.items}
-                poolTitle={`${unitWord}s`}
-                answers={answers}
-                onAnswer={onAnswer}
-                submitted={submitted}
-                correctAnswers={correctAnswers}
-                // A paragraph can answer more than one statement, and books
-                // only sometimes print the "NB … more than once" note.
-                allowReuse
-                chrome={matchingChrome}
-              />
+              <div className="space-y-2.5">
+                {group.items.map((item) => (
+                  <QuestionShell {...shellProps(item.number)} key={item.number}>
+                    <div className="py-0.5">
+                      {renderContextWithBlanks(
+                        item.prompt,
+                        [item.number, item.number],
+                        answers,
+                        onAnswer,
+                        submitted,
+                        undefined,
+                        { correctAnswers, choices: group.choices },
+                      )}
+                    </div>
+                  </QuestionShell>
+                ))}
+              </div>
             </div>
           );
         }
         return (
           <div className="space-y-4">
             {Heading}
-            <div className="space-y-2.5">
-              {group.items.map((item) => {
-                const val = getAnswerString(answers, item.number);
-                // Graceful fallback: if the item prompt is just a blank marker and
-                // the group has explicit word-bank choices, render as word-bank
-                // completion (handles mis-typed question groups in source data).
-                if (hasAnswerBlank(item.prompt) && group.choices && group.choices.length > 0) {
-                  return (
-                    <QuestionShell {...shellProps(item.number)} key={item.number}>
-                      <div className="py-0.5">
-                        {renderContextWithBlanks(
-                          item.prompt,
-                          [item.number, item.number],
-                          answers,
-                          onAnswer,
-                          submitted,
-                          undefined,
-                          { correctAnswers, choices: group.choices },
-                        )}
-                      </div>
-                    </QuestionShell>
-                  );
-                }
-                return (
-                  <QuestionShell {...shellProps(item.number)} key={item.number}>
-                    <>
-                      <p className="text-sm text-foreground leading-relaxed mb-2">
-                        {item.prompt}
-                      </p>
-                      <select
-                        value={val}
-                        disabled={submitted}
-                        onChange={(e) => onAnswer(item.number, e.target.value)}
-                        className={answerSelectCls({ submitted, ok: isAnswerCorrect(answers[item.number], correctAnswers[item.number]) })}
-                      >
-                        <option value="">Choose…</option>
-                        {paraLabels.map((label) => (
-                          <option key={label} value={label}>
-                            {unitWord} {label}
-                          </option>
-                        ))}
-                      </select>
-                    </>
-                  </QuestionShell>
-                );
-              })}
-            </div>
+            {/* Same grid as matching_features — the paragraph letters are the
+                column heads, so there is no legend to print underneath. */}
+            <CdMatchingGrid
+              items={group.items}
+              choices={paraLabels.map((label) => ({ label, text: "" }))}
+              answers={answers}
+              onAnswer={onAnswer}
+              submitted={submitted}
+              correctAnswers={correctAnswers}
+              activeQuestion={activeQuestion}
+              setActiveQuestion={setActiveQuestion}
+              registerQuestionRef={registerQuestionRef}
+              markedQuestions={markedQuestions}
+              onToggleMark={onToggleMark}
+              openExplain={openExplain}
+              onToggleExplain={handleToggleExplain}
+              legendTitle={`${unitWord}s`}
+            />
           </div>
         );
       }
@@ -3468,150 +4067,92 @@ export function QuestionRenderer({
 
     case "matching_features": {
       const choices = group.choices ?? [];
-      if (dndMatching && choices.length > 0) {
-        // Bare-letter pools (A, B, C with no wording) get the compact chip row;
-        // pools with option text get the stacked list.
-        const bareLabels = choices.every(
-          (c) =>
-            !c.text ||
-            String(c.label).trim().toLowerCase() === String(c.text).trim().toLowerCase(),
-        );
+      // No pool at all (bad seed data) — nothing to build a grid from.
+      if (choices.length === 0) {
         return (
           <div className="space-y-4">
             {Heading}
-            <MatchingDragDrop
-              variant={bareLabels ? "letters" : "features"}
-              choices={choices}
-              items={group.items}
-              poolTitle={groupTitle || "List of Options"}
-              poolTitleClassName={styledTitleClass(groupTitleStyle)}
-              answers={answers}
-              onAnswer={onAnswer}
-              submitted={submitted}
-              correctAnswers={correctAnswers}
-              // "NB You may use any letter more than once" — or simply fewer
-              // options than questions, which forces reuse either way.
-              allowReuse={
-                /more than once/i.test(group.instructions ?? "") ||
-                choices.length < group.items.length
-              }
-              chrome={matchingChrome}
-            />
-          </div>
-        );
-      }
-      // Each row's selector shows the full option text, so the pool is a
-      // reference legend rather than a load-bearing letter lookup.
-      // Prefer paper titles like "Dolphins" / "Action" when set on the group.
-      const optionsPool = (
-        <ChoicesPool
-          choices={choices}
-          title={groupTitle || "List of Options"}
-          titleClassName={styledTitleClass(groupTitleStyle)}
-        />
-      );
-      const itemsList = (
-        <div className="space-y-2.5">
-          {group.items.map((item) => {
-            const val = getAnswerString(answers, item.number);
-            return (
-              <QuestionShell {...shellProps(item.number)} key={item.number}>
-                <>
-                  <p className="text-sm text-slate-900 leading-relaxed mb-2">
-                    {item.prompt}
-                  </p>
-                  <select
-                    value={val}
-                    disabled={submitted}
-                    onChange={(e) => onAnswer(item.number, e.target.value)}
-                    className={answerSelectCls({ submitted, ok: isAnswerCorrect(answers[item.number], correctAnswers[item.number]) })}
-                  >
-                    <option value="">Choose…</option>
-                    {choices.map((c) => {
-                      const same =
-                        !c.text ||
-                        String(c.label).trim().toLowerCase() ===
-                          String(c.text).trim().toLowerCase();
-                      return (
-                        <option key={c.label} value={c.label}>
-                          {same ? c.label : `${c.label}. ${c.text}`}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </>
-              </QuestionShell>
-            );
-          })}
-        </div>
-      );
-
-      // Drills: questions and the List of Options sit side by side (options as a
-      // sticky sidebar). Exam: stacked — options on top, questions below.
-      if (inlineMatching) {
-        return (
-          <div className="space-y-4">
-            {Heading}
-            <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-              <div className="lg:order-1 lg:sticky lg:top-2">{optionsPool}</div>
-              <div className="lg:order-2">{itemsList}</div>
+            <div className="space-y-2.5">
+              {group.items.map((item) => (
+                <QuestionShell {...shellProps(item.number)} key={item.number}>
+                  <p className={CD_BODY}>{item.prompt}</p>
+                </QuestionShell>
+              ))}
             </div>
           </div>
         );
       }
-
       return (
         <div className="space-y-4">
           {Heading}
-          {optionsPool}
-          {itemsList}
+          <CdMatchingGrid
+            items={group.items}
+            choices={choices}
+            answers={answers}
+            onAnswer={onAnswer}
+            submitted={submitted}
+            correctAnswers={correctAnswers}
+            activeQuestion={activeQuestion}
+            setActiveQuestion={setActiveQuestion}
+            registerQuestionRef={registerQuestionRef}
+            markedQuestions={markedQuestions}
+            onToggleMark={onToggleMark}
+            openExplain={openExplain}
+            onToggleExplain={handleToggleExplain}
+            legendTitle={groupTitle || undefined}
+            legendTitleClassName={styledTitleClass(groupTitleStyle)}
+          />
         </div>
       );
     }
 
     case "matching_sentence_endings": {
       const choices = group.choices ?? [];
+      if (choices.length === 0) {
+        return (
+          <div className="space-y-4">
+            {Heading}
+            <div className="space-y-2.5">
+              {group.items.map((item) => (
+                <QuestionShell {...shellProps(item.number)} key={item.number}>
+                  <p className={CD_BODY}>{item.prompt}</p>
+                </QuestionShell>
+              ))}
+            </div>
+          </div>
+        );
+      }
+      // "Choose the correct answer and move it into the gap" — the paper says
+      // move, and so does the player: a dashed gap per sentence, endings as
+      // chips underneath.
       return (
         <div className="space-y-4">
           {Heading}
-          <ChoicesPool
+          <MatchingDragDrop
+            variant="features"
             choices={choices}
-            title="List of Endings"
+            items={group.items}
+            poolTitle="List of Endings"
+            answers={answers}
+            onAnswer={onAnswer}
+            submitted={submitted}
+            correctAnswers={correctAnswers}
+            allowReuse={false}
+            chrome={matchingChrome}
           />
-          <div className="space-y-2.5">
-            {group.items.map((item) => {
-              const val = getAnswerString(answers, item.number);
-              return (
-                <QuestionShell {...shellProps(item.number)} key={item.number}>
-                  <>
-                    <p className="text-sm text-foreground leading-relaxed mb-2">
-                      {item.prompt}
-                    </p>
-                    <select
-                      value={val}
-                      disabled={submitted}
-                      onChange={(e) => onAnswer(item.number, e.target.value)}
-                      className={answerSelectCls({ submitted, ok: isAnswerCorrect(answers[item.number], correctAnswers[item.number]) })}
-                    >
-                      <option value="">Choose…</option>
-                      {choices.map((c) => (
-                        <option key={c.label} value={c.label}>
-                          {c.label}. {c.text}
-                        </option>
-                      ))}
-                    </select>
-                  </>
-                </QuestionShell>
-              );
-            })}
-          </div>
         </div>
       );
     }
 
     case "multiple_choice": {
       return (
-        <div className="space-y-4">
+        <div
+          className={cn(
+            "space-y-4",
+            // Same paper column as CD — centered titles sit over the questions.
+            forceCenterTitle && "max-w-[42rem]",
+          )}
+        >
           {Heading}
           <div className="space-y-4">
             {group.items.map((item) => {
@@ -3650,31 +4191,33 @@ export function QuestionRenderer({
               return (
                 <QuestionShell {...shellProps(item.number)} key={item.number}>
                   <>
-                    <p className="text-sm text-slate-900 leading-snug mb-2">
-                      {extractStem(item.prompt, opts)}
-                    </p>
-                    <div className="space-y-1">
+                    <p className={CD_BODY}>{extractStem(item.prompt, opts)}</p>
+                    <div className="mt-1">
                       {opts.length > 0 ? (
                         opts.map((opt) => {
                           const selected = val === opt.label;
+                          const isRight =
+                            submitted &&
+                            isAnswerCorrect(opt.label, correctAnswers[item.number]);
                           return (
-                            <label
+                            <CdOptionRow
                               key={opt.label}
-                              className="flex items-start gap-2 text-sm text-slate-800 cursor-pointer select-none py-0.5"
-                            >
-                              <input
-                                type="radio"
-                                name={`q-${item.number}`}
-                                checked={selected}
-                                onChange={() => onAnswer(item.number, opt.label)}
-                                disabled={submitted}
-                                className="mt-1 w-3.5 h-3.5 accent-slate-700"
-                              />
-                              <span className="font-semibold text-slate-700 shrink-0">{opt.label}</span>
-                              <span className={`leading-snug ${selected ? "text-slate-900" : ""}`}>
-                                {opt.text}
-                              </span>
-                            </label>
+                              type="radio"
+                              name={`q-${item.number}`}
+                              checked={selected}
+                              onChange={() => onAnswer(item.number, opt.label)}
+                              disabled={submitted}
+                              optionLabel={opt.label}
+                              showLabel={submitted}
+                              text={opt.text}
+                              state={
+                                submitted && isRight
+                                  ? "right"
+                                  : submitted && selected
+                                    ? "wrong"
+                                    : undefined
+                              }
+                            />
                           );
                         })
                       ) : (
@@ -3706,6 +4249,13 @@ export function QuestionRenderer({
       // Canonical question number holds the answer array; mirrored to every q in range.
       const canonical = group.range[0];
       const selected = getAnswerArray(answers, canonical);
+      // The key mirrors one array across every number in the range, so any
+      // question in the group carries the full set of accepted labels.
+      const correctLabels = new Set(
+        Array.from({ length: expectedCount }, (_, i) => correctAnswers[group.range[0] + i])
+          .flatMap((v) => (Array.isArray(v) ? v : typeof v === "string" ? [v] : []))
+          .map((s) => s.trim().toUpperCase()),
+      );
 
       const toggle = (label: string) => {
         if (submitted) return;
@@ -3736,54 +4286,56 @@ export function QuestionRenderer({
               e.preventDefault();
               onToggleMark(group.range[0]);
             }}
-            className={`flex gap-3 px-2 py-2 -mx-2 rounded-md transition-colors ${
-              activeQuestion >= group.range[0] && activeQuestion <= group.range[1]
-                ? "bg-slate-50"
-                : ""
-            }`}
+            className="group/q flex gap-2 px-2 py-1 -mx-2 transition-colors"
           >
-            <span className="shrink-0 inline-flex items-center justify-center min-w-6 h-6 px-1 mt-0.5 border border-rose-500 text-slate-900 font-mono text-xs leading-none">
-              {group.range[0]}&ndash;{group.range[1]}
-            </span>
+            <CdQuestionNumber
+              label={
+                <>
+                  {group.range[0]}&ndash;{group.range[1]}
+                </>
+              }
+              active={
+                activeQuestion >= group.range[0] && activeQuestion <= group.range[1]
+              }
+            />
             <div className="flex-1 min-w-0">
               <div className="flex items-start gap-2">
                 <div className="flex-1 min-w-0">
-                  {first?.prompt && (
-                    <p className="text-sm text-slate-900 leading-snug mb-1">{first.prompt}</p>
-                  )}
-                  <p className="text-sm text-slate-600 dark:text-slate-400 mb-2">
-                    Select{" "}
-                    <strong className="font-semibold text-slate-900 dark:text-slate-100">
-                      {expectedCount}
-                    </strong>{" "}
-                    answers.{" "}
-                    <span className="text-[11px] font-mono">
-                      ({selected.length}/{expectedCount})
-                    </span>
-                  </p>
-                  <div className="space-y-1">
+                  {first?.prompt && <p className={CD_BODY}>{first.prompt}</p>}
+                  <div className="mt-1">
                     {opts.map((opt) => {
                       const checked = selected.includes(opt.label);
+                      const isRight = submitted && correctLabels.has(opt.label.trim().toUpperCase());
                       return (
-                        <label
+                        <CdOptionRow
                           key={opt.label}
-                          className="flex items-start gap-2 text-sm text-slate-800 cursor-pointer select-none py-0.5"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggle(opt.label)}
-                            disabled={submitted}
-                            className="mt-1 w-3.5 h-3.5 accent-slate-700"
-                          />
-                          <span className="font-semibold text-slate-700 shrink-0">{opt.label}</span>
-                          <span className={`leading-snug ${checked ? "text-slate-900" : ""}`}>
-                            {opt.text}
-                          </span>
-                        </label>
+                          type="checkbox"
+                          name={`q-${canonical}`}
+                          checked={checked}
+                          onChange={() => toggle(opt.label)}
+                          disabled={submitted}
+                          optionLabel={opt.label}
+                          showLabel={submitted}
+                          text={opt.text}
+                          state={
+                            submitted && isRight
+                              ? "right"
+                              : submitted && checked
+                                ? "wrong"
+                                : undefined
+                          }
+                        />
                       );
                     })}
                   </div>
+                  {/* The real player shows no counter; ours appears only once
+                      you start picking, because silently dropping the oldest
+                      choice on an over-select is otherwise invisible. */}
+                  {!submitted && selected.length > 0 && (
+                    <p className="mt-1 text-[13px] text-[#767676]">
+                      {selected.length} of {expectedCount} chosen
+                    </p>
+                  )}
                   {submitted && (
                     <div className="mt-2 space-y-1">
                       {Array.from({ length: expectedCount }, (_, i) => group.range[0] + i).map(

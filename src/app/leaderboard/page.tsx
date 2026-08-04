@@ -14,7 +14,7 @@ export default function LeaderboardPage() {
             <Trophy size={32} weight="duotone" className="text-amber-500" />
           </div>
           <div className="space-y-1.5">
-            <h1 className="text-xl font-black tracking-tight text-foreground">Leaderboard</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Leaderboard</h1>
             <p className="text-sm text-muted leading-relaxed max-w-xs">
               Compete with other learners and climb the weekly rankings. Coming soon.
             </p>

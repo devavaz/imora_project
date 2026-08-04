@@ -11,7 +11,7 @@ export default function OnboardingPreviewPage() {
   const [last, setLast] = useState<OnboardingValues | null>(null);
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-6">
+    <div className="min-h-screen w-full bg-background text-foreground flex flex-col items-center justify-center p-6 min-[901px]:-ml-[180px] min-[901px]:w-screen">
       <div className="max-w-md w-full text-center space-y-4">
         <div>
           <p className="text-[11px] font-black uppercase tracking-[0.16em] text-primary">Preview</p>

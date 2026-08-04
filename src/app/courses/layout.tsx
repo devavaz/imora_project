@@ -4,12 +4,12 @@ export const metadata: Metadata = {
   title: "IELTS Lessons — Structured Courses for All Skills",
   description:
     "Step-by-step IELTS lessons covering Listening, Reading, Writing, and Speaking. Learn strategies, practise with examples, and build your band score systematically.",
-  alternates: { canonical: "https://get9.uz/courses" },
+  alternates: { canonical: "https://imora.uz/courses" },
   openGraph: {
-    title: "IELTS Lessons — Structured Courses | Get9",
+    title: "IELTS Lessons — Structured Courses | Imora",
     description:
       "Structured IELTS courses for all four skills. Clear explanations, worked examples, and progressive practice to take you from beginner to Band 7+.",
-    url: "https://get9.uz/courses",
+    url: "https://imora.uz/courses",
   },
 };
 

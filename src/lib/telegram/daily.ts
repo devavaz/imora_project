@@ -25,7 +25,7 @@ export const DEFAULT_TZ = "Asia/Tashkent";
 /** Fixed daily send hour (local). Per-user send-time selection was removed. */
 export const DEFAULT_HOUR = 8;
 
-const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://get9.uz").replace(/\/$/, "");
+const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://imora.uz").replace(/\/$/, "");
 
 export interface SendResult {
   sent: boolean;
@@ -131,14 +131,14 @@ export async function sendTodaysPlan(
     const ok = await sendTelegramMessage(
       chatId,
       "🌤️ No tasks or challenges for today — open the app to build your study plan.",
-      { keyboard: [[{ text: "📚 Open Get9", url: `${APP_URL}/home` }]] },
+      { keyboard: [[{ text: "📚 Open Imora", url: `${APP_URL}/home` }]] },
     );
     return { sent: ok, reason: ok ? undefined : "send-failed" };
   }
 
   const ok = await sendTelegramMessage(chatId, msg, {
     parseMode: "HTML",
-    keyboard: [[{ text: "📚 Open Get9 home", url: `${APP_URL}/home` }]],
+    keyboard: [[{ text: "📚 Open Imora home", url: `${APP_URL}/home` }]],
   });
   return { sent: ok, reason: ok ? undefined : "send-failed" };
 }

@@ -5,7 +5,7 @@
 
 import type { PlanTask, TaskType } from "./plan";
 
-const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://get9.uz").replace(/\/$/, "");
+const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://imora.uz").replace(/\/$/, "");
 
 const TYPE_EMOJI: Record<TaskType, string> = {
   listening: "🎧",

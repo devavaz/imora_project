@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Get9Landing from "@/components/Get9Landing";
 import { jsonLdString } from "@/lib/json-ld";
 
-const siteUrl = "https://get9.uz";
+const siteUrl = "https://imora.uz";
 
 // Static page — no cookies()/headers(). Logged-in users are redirected to
 // /home in proxy.ts (edge) so this HTML stays cacheable and the hero LCP
@@ -15,12 +15,12 @@ export const dynamic = "force-static";
 const ogImageUrl = `${(process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? "https://pub-8ded9935e6554ec6883dd8184b1e8e0f.r2.dev").replace(/\/+$/, "")}/site/og-home.jpg`;
 
 export const metadata: Metadata = {
-  title: "Get9 — Master IELTS by Doing",
+  title: "Imora — Master IELTS by Doing",
   description:
-    "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, AI writing feedback, and BBC podcast episodes. Raise your band score with Get9.",
+    "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, AI writing feedback, and BBC podcast episodes. Raise your band score with Imora.",
   alternates: { canonical: siteUrl },
   openGraph: {
-    title: "Get9 — Master IELTS by Doing",
+    title: "Imora — Master IELTS by Doing",
     description:
       "Real Cambridge tests · Adaptive drills · AI writing feedback · BBC Podcast listening. The fastest way to a higher IELTS band score.",
     url: siteUrl,
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
         url: ogImageUrl,
         width: 1200,
         height: 682,
-        alt: "Get9 — Your IELTS opens the world",
+        alt: "Imora — Your IELTS opens the world",
         type: "image/jpeg",
       },
     ],
@@ -47,42 +47,42 @@ const faqSchema = {
   mainEntity: [
     {
       "@type": "Question",
-      name: "What is Get9?",
+      name: "What is Imora?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Get9 is an interactive IELTS preparation platform that offers real Cambridge mock tests, adaptive question-type drills, AI writing and speaking feedback, and BBC 6 Minute English podcast practice.",
+        text: "Imora is an interactive IELTS preparation platform that offers real Cambridge mock tests, adaptive question-type drills, AI writing and speaking feedback, and BBC 6 Minute English podcast practice.",
       },
     },
     {
       "@type": "Question",
-      name: "Which IELTS skills does Get9 cover?",
+      name: "Which IELTS skills does Imora cover?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Get9 covers all four IELTS skills: Listening, Reading, Writing (Task 1 and Task 2), and Speaking. Each section has targeted drills and full mock tests.",
+        text: "Imora covers all four IELTS skills: Listening, Reading, Writing (Task 1 and Task 2), and Speaking. Each section has targeted drills and full mock tests.",
       },
     },
     {
       "@type": "Question",
-      name: "Does Get9 use real IELTS practice material?",
+      name: "Does Imora use real IELTS practice material?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Yes. Get9 includes 200+ authentic Cambridge and partner IELTS practice tests covering all 16 question types found in the real exam, plus 280+ BBC 6 Minute English and VOA episodes with word-synced karaoke transcripts for Listening practice.",
+        text: "Yes. Imora includes 200+ authentic Cambridge and partner IELTS practice tests covering all 16 question types found in the real exam, plus 280+ BBC 6 Minute English and VOA episodes with word-synced karaoke transcripts for Listening practice.",
       },
     },
     {
       "@type": "Question",
-      name: "How does Get9 help improve my band score?",
+      name: "How does Imora help improve my band score?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Get9 uses adaptive drills that target your weak question types, provides AI-generated band estimates after writing and speaking tasks, and tracks your progress over time so you always know what to study next.",
+        text: "Imora uses adaptive drills that target your weak question types, provides AI-generated band estimates after writing and speaking tasks, and tracks your progress over time so you always know what to study next.",
       },
     },
     {
       "@type": "Question",
-      name: "Is Get9 free to use?",
+      name: "Is Imora free to use?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Get9 free includes one full test from every category, one drill per question type, and one vocabulary card. Pro unlocks the full library, AI feedback, and unlimited practice.",
+        text: "Imora free includes one full test from every category, one drill per question type, and one vocabulary card. Pro unlocks the full library, AI feedback, and unlimited practice.",
       },
     },
   ],
@@ -96,7 +96,7 @@ const courseSchema = {
     "A complete IELTS preparation course covering Listening, Reading, Writing, and Speaking with Cambridge tests, adaptive drills, and AI feedback.",
   provider: {
     "@type": "Organization",
-    name: "Get9",
+    name: "Imora",
     url: siteUrl,
   },
   url: siteUrl,
@@ -140,3 +140,4 @@ export default function Home() {
     </>
   );
 }
+

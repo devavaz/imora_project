@@ -42,7 +42,7 @@ export default function Footer() {
       <div className="mx-auto flex w-full max-w-[1120px] flex-col items-center justify-between gap-4 px-6 text-[13px] text-muted-foreground md:flex-row">
         {/* Left: Brand & Copyright */}
         <p className="font-medium text-foreground">
-          © {year} Get9. All rights reserved.
+          © {year} Imora. All rights reserved.
         </p>
 
         {/* Right: Quick Links */}

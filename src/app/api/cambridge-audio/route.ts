@@ -42,7 +42,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const raw = url.searchParams.get("p") || "";
   const key = raw.replace(/^\/+/, ""); // accept "/cambridge/..." or "cambridge/..."
-  // Cambridge listening (copyrighted, Pro-gated) + original Get9 drill audio
+  // Cambridge listening (copyrighted, Pro-gated) + original Imora drill audio
   // (public content — in prod these are served straight from public R2, so this
   // route only handles the dev-local case for them).
   const isDrillAudio = key.startsWith("drills/audio/");

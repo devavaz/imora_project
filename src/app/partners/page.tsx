@@ -45,7 +45,7 @@ const TEACHER_STEPS = [
   {
     icon: GraduationCap,
     title: "2. Outsource Mock Grading",
-    body: "Your students join at 10-15% off. Get9 AI checks writing & speaking and tracks their band scores live.",
+    body: "Your students join at 10-15% off. Imora AI checks writing & speaking and tracks their band scores live.",
   },
   {
     icon: HandCoins,
@@ -83,7 +83,7 @@ const TEACHER_FAQ = [
   },
   {
     q: "How does it save me 10+ hours of work per week?",
-    a: "Instead of manually grading student essays, recording voice notes for speaking, or checking paper mock tests, Get9 provides instant AI band evaluations and detailed breakdown analysis. You simply review their live dashboard results.",
+    a: "Instead of manually grading student essays, recording voice notes for speaking, or checking paper mock tests, Imora provides instant AI band evaluations and detailed breakdown analysis. You simply review their live dashboard results.",
   },
   {
     q: "How do my students get their discount?",
@@ -113,8 +113,8 @@ const BUSINESS_FAQ = [
     a: "Your center gets two flexible models: (1) Referral Revenue Share — earn up to 30% recurring monthly commission when students pay directly, or (2) Bulk Seat Licensing — buy wholesale seats at discounted volume rates for your tuition packages.",
   },
   {
-    q: "How does Get9 help our teachers and managers?",
-    a: "Get9 automates the heaviest part of IELTS teaching — mock checking and daily drill tracking. Teachers get access to class dashboards, leaderboards, and automated assignment tools.",
+    q: "How does Imora help our teachers and managers?",
+    a: "Imora automates the heaviest part of IELTS teaching — mock checking and daily drill tracking. Teachers get access to class dashboards, leaderboards, and automated assignment tools.",
   },
   {
     q: "Can we put our Learning Center logo on the platform?",
@@ -408,7 +408,7 @@ export default function PartnersPage() {
             <span className="text-primary">Earn 20%–30% Recurring</span> Payouts.
           </h1>
           <p className="mt-2 text-sm text-muted-foreground leading-relaxed sm:text-base">
-            Equip your students with Get9 AI mocks at a discount. Save 10+ hours/week checking tests while building monthly passive income.
+            Equip your students with Imora AI mocks at a discount. Save 10+ hours/week checking tests while building monthly passive income.
           </p>
         </header>
 

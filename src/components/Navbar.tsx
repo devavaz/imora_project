@@ -22,7 +22,7 @@ import {
   ChartLineUp,
   Trophy,
   ShieldCheck,
-  YoutubeLogo,
+  Newspaper,
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
 import BottomNav from "./BottomNav";
@@ -68,7 +68,7 @@ const navSections: NavSection[] = [
       { href: "/courses", label: "Lessons", icon: GraduationCap, tint: "text-emerald-500", match: (p) => p.startsWith("/courses") },
       { href: "/vocabulary", label: "Vocabulary", icon: Cards, tint: "text-amber-500", match: (p) => p.startsWith("/vocabulary") },
       { href: "/podcast", label: "Podcast Room", icon: MicrophoneStage, tint: "text-cyan-500", match: (p) => p.startsWith("/podcast") },
-      { href: "/videos", label: "Study Videos", icon: YoutubeLogo, tint: "text-red-500", match: (p) => p.startsWith("/videos") },
+      { href: "/articles", label: "Articles", icon: Newspaper, tint: "text-red-500", badge: "soon", match: (p) => p.startsWith("/articles") },
       { href: "/ai", label: "AI Tutor", icon: ChatTeardropText, tint: "text-blue" },
     ],
   },
@@ -82,7 +82,8 @@ const navSections: NavSection[] = [
   {
     header: "Admission",
     items: [
-      { href: "/admission", label: "Admission", icon: Buildings, tint: "text-rose-500", badge: "new", match: (p) => p.startsWith("/admission") },
+      { href: "/admission", label: "Admission", icon: Buildings, tint: "text-rose-500", badge: "new", match: (p) => p === "/admission" },
+      { href: "/admission/universities", label: "Universities", icon: GraduationCap, tint: "text-amber-500", match: (p) => p.startsWith("/admission/universities") },
     ],
   },
 ];
@@ -185,7 +186,7 @@ function NavbarContent() {
         >
           <Image
             src="/imora.png"
-            alt="Get9"
+            alt="Imora"
             width={72}
             height={72}
             className="h-14 w-14 -mr-3 object-contain"
@@ -193,7 +194,7 @@ function NavbarContent() {
             priority
           />
           <span className="text-[26px] font-black tracking-tight text-foreground">
-            Get9
+            Imora
           </span>
         </Link>
 
@@ -321,7 +322,7 @@ function NavbarContent() {
                 priority
               />
               <span className="relative z-10 text-[24px] font-black tracking-tight text-foreground">
-                Get9
+                Imora
               </span>
             </Link>
 
@@ -367,7 +368,12 @@ function NavbarContent() {
 
 export default function Navbar() {
   return (
-    <Suspense fallback={<div className="w-[180px] shrink-0 bg-background border-r border-border min-h-screen hidden min-[901px]:block" />}>
+    <Suspense fallback={
+      <>
+        <aside className="fixed inset-y-0 left-0 z-[60] hidden w-[180px] border-r border-border/70 bg-background min-[901px]:block" />
+        <div className="sticky top-0 z-[60] w-full h-[56px] bg-white/90 border-b border-border min-[901px]:hidden" />
+      </>
+    }>
       <NavbarContent />
     </Suspense>
   );

@@ -19,17 +19,17 @@ import GoogleAnalytics from "@/components/GoogleAnalytics";
 // tests/(exam)/layout.tsx so home/drills/courses don't pay for serif files.
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
-const siteUrl = "https://get9.uz";
+const siteUrl = "https://imora.uz";
 
 // Full homepage screenshot hosted on R2 (not in the repo). Used for Telegram,
-// iMessage, Twitter/X, Slack, etc. when someone shares get9.uz.
+// iMessage, Twitter/X, Slack, etc. when someone shares imora.uz.
 const ogImageUrl = `${(process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? "https://pub-8ded9935e6554ec6883dd8184b1e8e0f.r2.dev").replace(/\/+$/, "")}/site/og-home.jpg`;
 const ogImages = [
   {
     url: ogImageUrl,
     width: 1200,
     height: 682,
-    alt: "Get9 — Your IELTS opens the world",
+    alt: "Imora — Your IELTS opens the world",
     type: "image/jpeg",
   },
 ];
@@ -37,11 +37,11 @@ const ogImages = [
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Get9 — Master IELTS by Doing",
-    template: "%s | Get9",
+    default: "Imora — Master IELTS by Doing",
+    template: "%s | Imora",
   },
   description:
-    "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, and AI feedback. Boost your band score with Get9.",
+    "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, and AI feedback. Boost your band score with Imora.",
   keywords: [
     "IELTS preparation",
     "IELTS practice tests",
@@ -54,14 +54,14 @@ export const metadata: Metadata = {
     "IELTS band 7",
     "IELTS band 8",
     "IELTS band 9",
-    "Get9",
+    "Imora",
     "IELTS online course",
     "IELTS drills",
     "IELTS mock test",
   ],
-  authors: [{ name: "Get9 Education" }],
-  creator: "Get9",
-  publisher: "Get9 Education",
+  authors: [{ name: "Imora Education" }],
+  creator: "Imora",
+  publisher: "Imora Education",
   alternates: {
     canonical: siteUrl,
   },
@@ -77,15 +77,15 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: siteUrl,
-    siteName: "Get9",
-    title: "Get9 — Master IELTS by Doing",
+    siteName: "Imora",
+    title: "Imora — Master IELTS by Doing",
     description:
       "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, and AI feedback.",
     images: ogImages,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Get9 — Master IELTS by Doing",
+    title: "Imora — Master IELTS by Doing",
     description:
       "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, and AI feedback.",
     images: [ogImageUrl],
@@ -110,7 +110,7 @@ export const viewport: Viewport = {
 const organizationSchema = {
   "@context": "https://schema.org",
   "@type": "Organization",
-  name: "Get9",
+  name: "Imora",
   url: siteUrl,
   logo: `${siteUrl}/icon-512.png`,
   sameAs: [],
@@ -120,7 +120,7 @@ const organizationSchema = {
 const websiteSchema = {
   "@context": "https://schema.org",
   "@type": "WebSite",
-  name: "Get9",
+  name: "Imora",
   url: siteUrl,
   potentialAction: {
     "@type": "SearchAction",

@@ -15,7 +15,7 @@
  *   - voices resolve; turns reference declared speakers
  *   - spelling uses comma-space letters (never A-B-C hyphens) with gapAfterMs ≥ 600
  *   - digit-by-digit dictation turns have gapAfterMs ≥ 500
- *   - difficulty=easy hard limits: ≤5 questions, ≤420 non-narrator words,
+ *   - difficulty=easy hard limits: ≤5 questions, ≤750 non-narrator words (≈4+ min),
  *     completion answers spoken twice (short-but-fun practice drills)
  *
  * Usage:
@@ -599,16 +599,16 @@ function validate(file) {
   const nonNarrWords = answerText.split(/\s+/).filter(Boolean).length;
   const difficulty = ["easy", "medium", "hard"].includes(s.difficulty) ? s.difficulty : "easy";
 
-  // Length targets are difficulty-aware. Easy drills are short-but-fun mini practice.
+  // Length targets are difficulty-aware. Easy drills target ~4+ minutes with IELTS dictation craft.
   if (difficulty === "easy") {
-    if (nonNarrWords > 420) {
+    if (nonNarrWords > 750) {
       errs.push(
-        `easy: non-narrator transcript is ${nonNarrWords} words (max 420) — shorten the scene or tag medium`,
+        `easy: non-narrator transcript is ${nonNarrWords} words (max 750) — shorten the scene or tag medium`,
       );
-    } else if (nonNarrWords > 390) {
-      warns.push(`easy: non-narrator ${nonNarrWords} words — target 320–390 for a short fun drill`);
-    } else if (nonNarrWords && nonNarrWords < 300) {
-      warns.push(`easy: non-narrator only ${nonNarrWords} words — may feel thin (target 320–390 to achieve > 2:50 duration)`);
+    } else if (nonNarrWords > 700) {
+      warns.push(`easy: non-narrator ${nonNarrWords} words — target 520–680 for ≈4+ min`);
+    } else if (nonNarrWords && nonNarrWords < 480) {
+      warns.push(`easy: non-narrator only ${nonNarrWords} words — may feel thin (target 520–680 to achieve ≥4:00)`);
     }
   } else if (difficulty === "medium") {
     if (words && words < 320) warns.push(`medium: transcript is ${words} words — thin (target ~350–500)`);

@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { LayoutGrid, Timer, Newspaper, Briefcase, MessagesSquare, type LucideIcon } from "lucide-react";
 
 import Navbar from "@/components/Navbar";
 import { PageHeader, PageShell } from "@/components/PageShell";
+import { SegmentedTabs } from "@/components/PageTabs";
 import { getListenEpisodes } from "@/data/bbc/queries";
 import { SHOW_META, SHOW_KEYS, toEpisodeSummary, type ShowKey } from "@/data/bbc/meta";
 import { buildPodcastListPath } from "@/lib/list-return";
@@ -12,12 +12,12 @@ export const metadata = {
   title: "IELTS Listening — BBC Learning English Podcast Room",
   description:
     "Improve your IELTS Listening with authentic BBC Learning English audio. 6 Minute English, news, workplace conversations and more — with transcripts and vocabulary.",
-  alternates: { canonical: "https://get9.uz/podcast" },
+  alternates: { canonical: "https://imora.uz/podcast" },
   openGraph: {
-    title: "IELTS Listening — BBC Learning English Podcast Room | Get9",
+    title: "IELTS Listening — BBC Learning English Podcast Room | Imora",
     description:
       "Listen to BBC Learning English episodes, read transcripts, and practise IELTS Listening. Real authentic audio for Band 7+ prep.",
-    url: "https://get9.uz/podcast",
+    url: "https://imora.uz/podcast",
   },
 };
 
@@ -64,7 +64,7 @@ export default async function PodcastPage({ searchParams }: Props) {
   const listHref = buildPodcastListPath(activeShow, page);
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
+    <div className="min-h-screen bg-background text-foreground flex-col transition-colors duration-300">
       <Navbar />
       <PageShell>
         <PageHeader
@@ -73,26 +73,15 @@ export default async function PodcastPage({ searchParams }: Props) {
         />
 
         {/* Show tabs — one bordered container, sidebar-style active color */}
-        <div className="flex flex-wrap gap-1 rounded-lg border border-border p-1 w-fit">
-          {TAB_KEYS.map((key) => {
-            const isActive = key === activeShow;
-            const Icon = SHOW_ICONS[key];
-            return (
-              <Link
-                key={key}
-                href={showHref(key)}
-                className={`text-sm font-semibold tracking-tight transition-all px-4 py-2 rounded-lg whitespace-nowrap flex items-center gap-2 ${
-                  isActive
-                    ? "bg-card text-foreground shadow-2xs ring-1 ring-black/[0.03]"
-                    : "text-foreground hover:bg-surface"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                <span>{key === "all" ? "All" : SHOW_META[key].shortLabel}</span>
-              </Link>
-            );
-          })}
-        </div>
+        <SegmentedTabs
+          items={TAB_KEYS.map((key) => ({
+            key,
+            label: key === "all" ? "All" : SHOW_META[key].shortLabel,
+            icon: SHOW_ICONS[key],
+            href: showHref(key),
+          }))}
+          active={activeShow}
+        />
 
         {/* Active show description + count */}
         <div className="space-y-0.5">

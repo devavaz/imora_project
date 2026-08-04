@@ -12,7 +12,7 @@ export default async function DeckPage({
   if (!getDeck(deckId)) notFound();
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
+    <div className="min-h-screen bg-background text-foreground flex-col transition-colors duration-300">
       <Navbar />
       <DeckClient deckId={deckId} />
     </div>

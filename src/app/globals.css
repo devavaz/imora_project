@@ -64,6 +64,8 @@
   /* Per-skill identity — uses get9's own accent hues (the same values the
    * sidebar nav tints with) plus a light tint surface for each, so the tests
    * hub / drills recolor per skill while staying on get9's palette. */
+  --color-module-start: #d97706;             /* amber */
+  --color-module-start-surface: #fef3e2;
   --color-module-reading: #4a90d9;            /* blue */
   --color-module-reading-surface: #eaf3fb;
   --color-module-listening: #8b5cf6;          /* violet */
@@ -236,6 +238,46 @@ body {
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+/* Lesson chrome — subtle enter + progress pulse (respects reduced motion below) */
+@keyframes lesson-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes lesson-bar-fill {
+  from { transform: scaleX(0); transform-origin: left center; }
+  to { transform: scaleX(1); transform-origin: left center; }
+}
+@keyframes lesson-progress-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
+.lesson-enter {
+  animation: lesson-enter 0.45s ease-out both;
+}
+.lesson-enter-delay-1 {
+  animation-delay: 60ms;
+}
+.lesson-enter-delay-2 {
+  animation-delay: 120ms;
+}
+.lesson-shell-enter {
+  animation: lesson-enter 0.4s ease-out both;
+}
+.lesson-bar-fill {
+  animation: lesson-bar-fill 0.7s ease-out both;
+}
+.lesson-progress-current {
+  animation: lesson-progress-pulse 1.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lesson-enter,
+  .lesson-shell-enter,
+  .lesson-bar-fill,
+  .lesson-progress-current {
+    animation: none !important;
+  }
 }
 
 @keyframes slideUp {
@@ -742,7 +784,7 @@ body {
 }
 .stamp-in { animation: stamp-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both; }
 
-/* ════════════════════════ Get9 Landing — "Calibrated" ════════════════════════
+/* ════════════════════════ Imora Landing — "Calibrated" ════════════════════════
    A premium editorial system scoped to .imora-landing. Cool paper canvas,
    ink typography, one green accent. Geist 900 mastheads carry a single
    Fraunces-italic accent word; ruled hairline grids and instrument-grade
@@ -1165,7 +1207,7 @@ body {
   .skeleton::after { animation: none; }
 }
 
-/* ════════════════════ Ask Get9 AI Chat Interface Layout overrides ════════════════════ */
+/* ════════════════════ Ask Imora AI Chat Interface Layout overrides ════════════════════ */
 @media (min-width: 901px) {
   .chat-page-main {
     height: 100vh !important;
@@ -1243,3 +1285,5 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .reward-stamp { animation: none !important; }
 }
+
+

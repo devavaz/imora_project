@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { PageHeader, PageShell } from "@/components/PageShell";
+import { SegmentedTabs, UnderlineTabs } from "@/components/PageTabs";
 import {
   Search,
   Clock,
@@ -407,46 +408,34 @@ export function TestsClient({ tests, mockTests }: TestsClientProps) {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
+    <div className="min-h-screen bg-background text-foreground flex-col transition-colors duration-300">
       <Navbar />
 
       <PageShell>
         <PageHeader
           title="Practice Exams"
-          description="Full Cambridge-style mocks and part practice — pick a source, skill, and start."
+          description="Full-length IELTS papers with exam timing and instant scoring — or drill a single part."
         />
 
         {/* Category Tabs — All first (default); source filters after */}
-        <div className="flex flex-wrap gap-1 rounded-lg border border-border p-1 w-fit">
-          {CATEGORY_TABS.map((tab) => {
-            const isActive = activeCategory === tab.id;
-            const isEmpty = !categoriesWithContent.has(tab.id);
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => {
-                  setActiveCategory(tab.id);
-                  setActivePart("Full Test");
-                }}
-                className={cn(
-                  "text-sm font-semibold tracking-tight transition-all px-4 py-2 rounded-md cursor-pointer outline-none flex items-center gap-2",
-                  isActive
-                    ? "bg-card text-foreground shadow-2xs ring-1 ring-black/[0.03]"
-                    : "text-foreground hover:bg-surface",
-                )}
-              >
-                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                <span>{tab.label}</span>
-                {isEmpty && tab.id !== "all" && (
-                  <span className="text-xsmall font-bold tracking-wider uppercase text-muted-foreground/45 bg-secondary/40 px-1 py-0.5 rounded-sm leading-none">
-                    soon
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedTabs
+          items={CATEGORY_TABS.map((tab) => ({
+            key: tab.id,
+            label: tab.label,
+            icon: tab.icon,
+            badge:
+              !categoriesWithContent.has(tab.id) && tab.id !== "all" ? (
+                <span className="text-xsmall font-bold tracking-wider uppercase text-muted-foreground/45 bg-secondary/40 px-1 py-0.5 rounded-sm leading-none">
+                  soon
+                </span>
+              ) : undefined,
+          }))}
+          active={activeCategory}
+          onSelect={(id) => {
+            setActiveCategory(id as HubTab);
+            setActivePart("Full Test");
+          }}
+        />
 
         {isSimulation ? (
           <>
@@ -466,37 +455,20 @@ export function TestsClient({ tests, mockTests }: TestsClientProps) {
         ) : (
         <>
         {/* Skill Sub-tabs */}
-        <div className="flex items-center gap-6 border-b border-border/40">
-          {SKILL_TABS.map(({ id, icon: Icon }) => {
-            const isActive = activeSkill === id;
-            return (
-              <button
-                key={id}
-                onClick={() => {
-                  setActiveSkill(id);
-                  setActivePart("Full Test");
-                }}
-                className={cn(
-                  "relative flex items-center gap-1.5 pb-3 text-xs font-semibold transition-colors cursor-pointer",
-                  isActive
-                    ? SKILL_THEME[id].text
-                    : "text-muted-foreground/60 hover:text-foreground",
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
-                {id}
-                {isActive && (
-                  <span
-                    className={cn(
-                      "absolute bottom-[-1px] left-0 right-0 h-[2px] rounded-t-sm",
-                      SKILL_THEME[id].underline,
-                    )}
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <UnderlineTabs
+          items={SKILL_TABS.map(({ id, icon }) => ({
+            key: id,
+            label: id,
+            icon,
+            activeTint: SKILL_THEME[id].text,
+            activeBar: SKILL_THEME[id].underline,
+          }))}
+          active={activeSkill}
+          onSelect={(id) => {
+            setActiveSkill(id as Skill);
+            setActivePart("Full Test");
+          }}
+        />
 
         {/* Search + Part chips */}
         <div className="space-y-3">

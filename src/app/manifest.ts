@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Get9 — Master IELTS by Doing",
-    short_name: "Get9",
+    name: "Imora — Master IELTS by Doing",
+    short_name: "Imora",
     description:
       "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, and AI feedback.",
     start_url: "/",

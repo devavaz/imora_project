@@ -1,7 +1,16 @@
 // Lesson VARIETY toolkit — keeps generated lessons from feeling identical/boring.
 // Each "shape" dictates a genuinely different STRUCTURE (not just a different
 // opening line). gen-lessons.mjs rotates shape + example-domain per lesson, and
-// injects VARIETY_RULES so Gemini varies headings, openings, examples and length.
+// injects VOICE + VARIETY_RULES so the CLI varies headings, openings, examples and length.
+
+/** Warm-coach teacher voice — injected into every lesson generation prompt. */
+export const VOICE = `VOICE — write like a sharp, warm IELTS tutor sitting next to the student:
+- Direct and slightly opinionated. Say what works and what wastes marks.
+- Encouraging without cheerleading. No emoji. No hype ("crush the exam!", "game-changer").
+- Trap nicknames are fine when they help memory (e.g. "the self-correction trap") — keep them short and reusable.
+- Talk to "you". Prefer concrete moves over abstract theory.
+- Never open with "In this lesson we will…", "Welcome to…", or a restatement of the title.
+- British spelling. Exam-serious: personality serves clarity, not entertainment.`;
 
 // 14 distinct structural blueprints. The point is that two consecutive lessons
 // should read as if written by a thoughtful teacher who chose a different way in,
@@ -45,6 +54,6 @@ export const VARIETY_RULES = `VARIETY RULES — these lessons sit in a long cour
 - Headings must be SPECIFIC to this lesson's content (e.g. "Why your first sentence wastes 10 marks"), never generic labels like "Introduction", "Overview", "Key Concept", "Steps", "Common Mistakes", "Conclusion" or "Recap".
 - Never open with a stock phrase like "In this lesson we will…", "Welcome to…", or a restatement of the title. Hook the reader from the first line.
 - Vary your worked example's subject matter (use the suggested domain) so examples don't all cover the same topic.
-- Vary length and rhythm: some sections short and punchy, some a fuller paragraph. Don't make every lesson the same shape on the page.
+- Vary length and rhythm: some sections short and punchy, some a fuller paragraph. Don't make every lesson the same shape on the page. Overview / 101 lessons may run a bit shorter when punchier teaching wins.
 - Use the visual components where they genuinely help (aim for 2-4 across the lesson) but don't use the SAME set in the same order every time.
 - It must still teach ONE core idea clearly, contain at least one concrete worked example, and give actionable tactics — but woven into the chosen approach, not a rigid intro/concept/steps/mistakes/recap skeleton.`;

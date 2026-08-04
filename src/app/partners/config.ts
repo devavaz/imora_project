@@ -53,7 +53,7 @@ export const TEACHER_TIERS: TeacherTier[] = [
     features: [
       "Everything in Independent Tutor",
       "Higher 25% monthly recurring passive income",
-      "Students save 15% on Get9 Pro",
+      "Students save 15% on Imora Pro",
       "Assign Mocks & Drills directly to your classes",
       "Automated Telegram weekly student progress digest",
       "Priority card payouts + direct VIP support",
@@ -70,10 +70,10 @@ export const TEACHER_TIERS: TeacherTier[] = [
     features: [
       "Everything in Master Instructor",
       "Maximum 30% monthly recurring payout per student",
-      "Co-branded student portal (Your logo + Get9 engine)",
+      "Co-branded student portal (Your logo + Imora engine)",
       "Dedicated partner manager on Telegram",
       "Custom payout terms & instant withdrawal option",
-      "Featured placement in Get9 tutor directory",
+      "Featured placement in Imora tutor directory",
     ],
   },
 ];
@@ -107,7 +107,7 @@ export const BUSINESS_TIERS: BusinessTier[] = [
     commissionPct: 20,
     studentDiscountPct: 10,
     seatRange: "Up to 30 seats",
-    cta: "Partner With Get9",
+    cta: "Partner With Imora",
     features: [
       "20% monthly revenue share OR wholesale bulk seat pricing",
       "Students get 10% discount on Pro accounts",
@@ -132,7 +132,7 @@ export const BUSINESS_TIERS: BusinessTier[] = [
       "25% monthly revenue share for your business",
       "Students get 15% discount on Pro accounts",
       "Multi-branch administration & manager controls",
-      "Co-branded student portal (Your Academy Name + Get9)",
+      "Co-branded student portal (Your Academy Name + Imora)",
       "Free staff onboarding session & dedicated account manager",
       "Priority 24/7 direct Telegram line",
     ],

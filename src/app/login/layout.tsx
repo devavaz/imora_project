@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Sign In — Get9",
-  description: "Sign in to Get9 to continue your IELTS preparation. Access your drills, mock tests, progress tracking, and personalised study plan.",
-  alternates: { canonical: "https://get9.uz/login" },
+  title: "Sign In — Imora",
+  description: "Sign in to Imora to continue your IELTS preparation. Access your drills, mock tests, progress tracking, and personalised study plan.",
+  alternates: { canonical: "https://imora.uz/login" },
   robots: { index: false, follow: false },
 };
 

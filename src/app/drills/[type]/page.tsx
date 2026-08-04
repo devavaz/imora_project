@@ -43,18 +43,18 @@ export async function generateMetadata({
   const reading = isListening ? undefined : DRILL_TYPES.find((t) => t.slug === slug);
   const listening = LISTENING_DRILL_TYPES.find((t) => t.slug === slug);
   const matched = reading ?? listening;
-  if (!matched) return { title: "Drills | Get9" };
+  if (!matched) return { title: "Drills | Imora" };
 
   const skillLabel = reading ? "Reading" : "Listening";
   const title = `IELTS ${skillLabel}: ${matched.label} Drills`;
   const description = `Practise IELTS ${skillLabel} ${matched.label} questions with adaptive drills. Improve accuracy and speed for the real exam.`;
-  const url = `https://get9.uz/drills/${slug}${reading ? "" : "?skill=listening"}`;
+  const url = `https://imora.uz/drills/${slug}${reading ? "" : "?skill=listening"}`;
 
   return {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { title: `${title} | Get9`, description, url },
+    openGraph: { title: `${title} | Imora`, description, url },
   };
 }
 
@@ -91,13 +91,13 @@ export default async function DrillTypePage({ params, searchParams }: DrillTypeP
 
   const canonicalMeta = (readingMeta ?? listeningMeta)!;
   const skillLabel = readingMeta ? "Reading" : "Listening";
-  const url = `https://get9.uz/drills/${slug}${readingMeta ? "" : "?skill=listening"}`;
+  const url = `https://imora.uz/drills/${slug}${readingMeta ? "" : "?skill=listening"}`;
   const breadcrumbSchema = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: "https://get9.uz" },
-      { "@type": "ListItem", position: 2, name: "Drills", item: "https://get9.uz/drills" },
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://imora.uz" },
+      { "@type": "ListItem", position: 2, name: "Drills", item: "https://imora.uz/drills" },
       {
         "@type": "ListItem",
         position: 3,

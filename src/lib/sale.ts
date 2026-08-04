@@ -26,9 +26,15 @@ export type Sale = {
   startsAt?: string;
 };
 
+/**
+ * Off while the 50% launch offer runs. That offer lives in the price table
+ * itself (`pricing/config.ts` — list price vs charged price), so a timed sale
+ * on top would discount below the price /pricing promises. Re-enable with a
+ * fresh id only if the launch anchor is retired first.
+ */
 export const SALE: Sale = {
   id: "lock-in-2026-08",
-  enabled: true,
+  enabled: false,
   label: "Lock in sale",
   pct: 25,
   endsAt: "2026-08-09T19:00:00.000Z", // 2026-08-10 00:00 Tashkent (UTC+5)

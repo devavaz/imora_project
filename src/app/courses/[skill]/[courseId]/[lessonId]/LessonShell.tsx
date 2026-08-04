@@ -89,7 +89,7 @@ export default function LessonShell({
 
   if (accessLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="min-h-screen w-full bg-background flex items-center justify-center min-[901px]:-ml-[180px] min-[901px]:w-screen">
         <div className="h-8 w-8 rounded-full border-2 border-brand-primary/30 border-t-brand-primary animate-spin" />
       </div>
     );
@@ -102,7 +102,7 @@ export default function LessonShell({
         <ProPaywall
           variant="page"
           title="Unlock this course"
-          description={`${courseTitle} is included with Get9 Pro. Free accounts get one course from each skill.`}
+          description={`${courseTitle} is included with Imora Pro. Free accounts get one course from each skill.`}
           freeHint="Free: 1 course per skill · Pro: full curriculum"
         />
       </div>
@@ -134,7 +134,11 @@ export default function LessonShell({
                 <Link key={seg.slug} href={`${coursePath}/${seg.slug}`} className="group relative shrink-0">
                   <div
                     className={`h-2 w-7 rounded-full transition-all duration-300 max-sm:w-4 ${
-                      isCurrent ? `${meta.bar}` : segDone ? meta.bar : "bg-border"
+                      isCurrent
+                        ? `${meta.bar} lesson-progress-current`
+                        : segDone
+                          ? meta.bar
+                          : "bg-border"
                     }`}
                   />
                   <span className="absolute -bottom-7 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded bg-foreground px-2 py-1 text-[10px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 max-sm:hidden">
@@ -162,12 +166,12 @@ export default function LessonShell({
 
       <main className="mx-auto max-w-[720px] px-6 pb-24 pt-8 max-md:px-4 max-md:pt-6">
         {/* Article */}
-        <article>
+        <article className="lesson-shell-enter">
           <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className={`text-[11px] font-black uppercase tracking-wider ${meta.tint}`}>{skillTitle}</span>
             <span className="text-[11px] font-medium text-muted">· {courseTitle} · Lesson {index + 1} of {total} · {minutes} min read</span>
           </div>
-          <h1 className="mb-6 text-2xl font-black text-foreground">{lessonTitle}</h1>
+          <h1 className="mb-6 text-2xl font-semibold tracking-tight text-foreground">{lessonTitle}</h1>
 
           <div className="lesson-prose">{children}</div>
         </article>

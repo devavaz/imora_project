@@ -292,7 +292,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
     return (
       <div className="min-h-screen w-full bg-background text-foreground flex flex-col items-center justify-center px-6 min-[901px]:-ml-[180px] min-[901px]:w-screen">
         <div className="max-w-sm text-center space-y-4">
-          <h1 className="text-xl font-black tracking-tight">My words is empty</h1>
+          <h1 className="text-xl font-semibold tracking-tight">My words is empty</h1>
           <p className="text-sm text-muted-foreground">
             Open any deck and tap the bookmark on a word to save it here for personal review.
           </p>
@@ -315,7 +315,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
           <div className="mx-auto h-16 w-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
             <Check className="h-8 w-8" strokeWidth={2.5} />
           </div>
-          <h1 className="text-xl font-black tracking-tight">All caught up</h1>
+          <h1 className="text-xl font-semibold tracking-tight">All caught up</h1>
           <p className="text-sm text-muted-foreground">
             Nothing is due for review right now. Learn new words from any deck, or check back later.
           </p>

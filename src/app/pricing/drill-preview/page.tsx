@@ -5,9 +5,9 @@
 
 import { useState } from "react";
 import {
-  QuestionRenderer,
   type AnswerValue,
 } from "@/app/tests/(exam)/reading/reading-questions";
+import { CdQuestions } from "@/app/tests/(exam)/cd-questions";
 import type { QuestionGroup } from "@/data/cambridge/types";
 import fixtures from "./fixtures.json";
 
@@ -40,7 +40,7 @@ function Sample({
       </p>
       {/* Same width as the drill question column (basis-2/5 of a 1280 viewport) */}
       <div className="border border-slate-200 bg-secondary/15 px-5 py-6">
-        <QuestionRenderer
+        <CdQuestions
           group={group}
           answers={review ? seeded : answers}
           onAnswer={(q, v) => setAnswers((p) => ({ ...p, [q]: v }))}
@@ -51,8 +51,7 @@ function Sample({
           registerQuestionRef={noop}
           submitted={review}
           correctAnswers={correct}
-          inlineMatching
-          dndMatching
+          module="reading"
         />
       </div>
     </section>

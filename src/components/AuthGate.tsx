@@ -32,6 +32,7 @@ function isPublicPath(pathname: string | null): boolean {
   if (!pathname) return false;
   if (PUBLIC_EXACT.has(pathname)) return true;
   if (pathname.startsWith("/pricing/")) return true;
+  if (pathname.startsWith("/admission/")) return true;
   return false;
 }
 
@@ -105,7 +106,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       return <>{children}</>;
     }
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
+      <div className="flex min-h-screen w-full items-center justify-center bg-background min-[901px]:-ml-[180px] min-[901px]:w-screen">
         <div
           className="h-8 w-8 animate-spin rounded-full border-2 border-brand-primary border-t-transparent"
           aria-label="Loading"

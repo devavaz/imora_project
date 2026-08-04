@@ -3,7 +3,7 @@ import { LegalPage, LegalSection } from "@/components/LegalPage";
 
 export const metadata = {
   title: "Terms of Service",
-  description: "The terms that govern your use of the Get9 IELTS preparation platform.",
+  description: "The terms that govern your use of the Imora IELTS preparation platform.",
 };
 
 const LI = "flex gap-2 before:content-['—'] before:text-muted/50";
@@ -13,10 +13,10 @@ export default function TermsPage() {
     <LegalPage title="Terms of Service" updated="23 July 2026">
       <LegalSection title="1. Acceptance of terms">
         <p>
-          These Terms of Service (&ldquo;Terms&rdquo;) govern your access to and use of Get9, an
-          IELTS preparation platform operated by Get9 Education (&ldquo;Get9&rdquo;, &ldquo;we&rdquo;,
-          &ldquo;us&rdquo;), available at get9.uz. By creating an account or using the platform, you
-          agree to these Terms. If you do not agree, please do not use Get9.
+          These Terms of Service (&ldquo;Terms&rdquo;) govern your access to and use of Imora, an
+          IELTS preparation platform operated by Imora Education (&ldquo;Imora&rdquo;, &ldquo;we&rdquo;,
+          &ldquo;us&rdquo;), available at imora.uz. By creating an account or using the platform, you
+          agree to these Terms. If you do not agree, please do not use Imora.
         </p>
       </LegalSection>
 
@@ -24,18 +24,18 @@ export default function TermsPage() {
         <p>
           You may sign in with Google, Telegram, or an email address. You are responsible for keeping
           your account secure and for all activity that happens under it. You must be at least 13
-          years old (or the minimum age of digital consent in your country) to use Get9.
+          years old (or the minimum age of digital consent in your country) to use Imora.
         </p>
         <p>
           Please provide accurate information and let us know at{" "}
-          <a href="mailto:support@get9.uz" className="text-primary hover:underline">support@get9.uz</a>{" "}
+          <a href="mailto:support@imora.uz" className="text-primary hover:underline">support@imora.uz</a>{" "}
           if you believe your account has been used without your permission.
         </p>
       </LegalSection>
 
       <LegalSection title="3. Subscriptions and payments">
         <p>
-          Get9 offers a free tier and paid Pro plans (1, 3, and 6 months). Payments are processed by
+          Imora offers a free tier and paid Pro plans (1, 3, and 6 months). Payments are processed by
           our third-party provider, LemonSqueezy — we do not store your card details. Prices and
           plan features are shown on the pricing page and may change over time; changes do not affect
           a subscription you have already paid for.
@@ -48,7 +48,7 @@ export default function TermsPage() {
       </LegalSection>
 
       <LegalSection title="4. Acceptable use">
-        <p>When using Get9, you agree not to:</p>
+        <p>When using Imora, you agree not to:</p>
         <ul className="space-y-1.5">
           <li className={LI}>share, resell, or redistribute paid content or your account access;</li>
           <li className={LI}>scrape, copy, or download exam content, audio, or transcripts in bulk;</li>
@@ -61,7 +61,7 @@ export default function TermsPage() {
 
       <LegalSection title="5. Content and intellectual property">
         <p>
-          The Get9 platform, its original drills, lessons, and AI feedback are owned by Get9 Education
+          The Imora platform, its original drills, lessons, and AI feedback are owned by Imora Education
           and are provided for your personal, non-commercial study only. Practice materials that
           reference published test books remain the property of their respective rights holders and
           are used for educational practice.
@@ -83,7 +83,7 @@ export default function TermsPage() {
 
       <LegalSection title="7. Not affiliated with IELTS">
         <p>
-          Get9 is an independent study platform. We are not affiliated with, endorsed by, or
+          Imora is an independent study platform. We are not affiliated with, endorsed by, or
           sponsored by Cambridge University Press &amp; Assessment, the British Council, IDP:
           IELTS Australia, or any official IELTS body. &ldquo;IELTS&rdquo; and related names are
           trademarks of their respective owners and are used here only to describe the exam we help
@@ -93,8 +93,8 @@ export default function TermsPage() {
 
       <LegalSection title="8. Disclaimers and liability">
         <p>
-          Get9 is provided &ldquo;as is&rdquo; without warranties of any kind. We do not guarantee
-          any particular band score or exam outcome. To the extent permitted by law, Get9 Education is
+          Imora is provided &ldquo;as is&rdquo; without warranties of any kind. We do not guarantee
+          any particular band score or exam outcome. To the extent permitted by law, Imora Education is
           not liable for indirect or consequential losses arising from your use of the platform.
         </p>
       </LegalSection>
@@ -107,7 +107,7 @@ export default function TermsPage() {
         </p>
         <p>
           Questions? Contact us at{" "}
-          <a href="mailto:support@get9.uz" className="text-primary hover:underline">support@get9.uz</a>.
+          <a href="mailto:support@imora.uz" className="text-primary hover:underline">support@imora.uz</a>.
         </p>
       </LegalSection>
     </LegalPage>

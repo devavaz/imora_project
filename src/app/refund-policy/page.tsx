@@ -2,7 +2,7 @@ import { LegalPage, LegalSection } from "@/components/LegalPage";
 
 export const metadata = {
   title: "Refund Policy",
-  description: "When and how you can request a refund for a Get9 Pro subscription.",
+  description: "When and how you can request a refund for a Imora Pro subscription.",
 };
 
 const LI = "flex gap-2 before:content-['—'] before:text-muted/50";
@@ -12,8 +12,8 @@ export default function RefundPolicyPage() {
     <LegalPage title="Refund Policy" updated="23 July 2026">
       <LegalSection title="Try before you buy">
         <p>
-          Get9 has a free tier so you can explore the platform — mock tests, drills, and features —
-          before purchasing a Pro plan. We encourage you to use it to decide whether Get9 is right for
+          Imora has a free tier so you can explore the platform — mock tests, drills, and features —
+          before purchasing a Pro plan. We encourage you to use it to decide whether Imora is right for
           you.
         </p>
       </LegalSection>
@@ -41,7 +41,7 @@ export default function RefundPolicyPage() {
       <LegalSection title="How to request a refund">
         <p>
           Email{" "}
-          <a href="mailto:support@get9.uz" className="text-primary hover:underline">support@get9.uz</a>{" "}
+          <a href="mailto:support@imora.uz" className="text-primary hover:underline">support@imora.uz</a>{" "}
           from the address on your account, with your order details and the reason for the request.
           We aim to reply within 3 business days.
         </p>

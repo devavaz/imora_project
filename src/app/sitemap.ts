@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 import { getListenEpisodes } from "@/data/bbc/queries";
 
-const siteUrl = "https://get9.uz";
+const siteUrl = "https://imora.uz";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
@@ -21,7 +21,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
 
   // ── Courses by skill ────────────────────────────────────────────────────────
-  const skillPages: MetadataRoute.Sitemap = ["listening", "reading", "writing", "speaking"].map(
+  const skillPages: MetadataRoute.Sitemap = ["start", "listening", "reading", "writing", "speaking"].map(
     (skill) => ({
       url: `${siteUrl}/courses/${skill}`,
       lastModified: now,

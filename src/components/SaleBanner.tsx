@@ -34,6 +34,7 @@ type SaleBarProps = {
   countdown: string;
   href: string;
   onDismiss: () => void;
+  isFullScreen?: boolean;
 };
 
 /**
@@ -49,9 +50,10 @@ export function SaleBar({
   countdown,
   href,
   onDismiss,
+  isFullScreen,
 }: SaleBarProps) {
   return (
-    <div className="relative w-full bg-gradient-to-r from-primary to-primary-hover text-white">
+    <div className={`relative bg-gradient-to-r from-primary to-primary-hover text-white ${isFullScreen ? "w-screen min-[901px]:-ml-[180px]" : "w-full"}`}>
       <div className="mx-auto flex max-w-5xl items-center justify-center gap-2.5 px-10 py-2 sm:gap-3.5 sm:px-12">
         <Tag
           size={15}
@@ -139,6 +141,8 @@ function SaleBannerContent() {
     }
   };
 
+  const isLessonPage = /^\/courses\/[^/]+\/[^/]+\/[^/]+$/.test(pathname ?? "");
+
   return (
     <SaleBar
       label={sale.label}
@@ -147,6 +151,7 @@ function SaleBannerContent() {
       countdown={countdown}
       href={pricingHref(pathname)}
       onDismiss={dismiss}
+      isFullScreen={isLessonPage}
     />
   );
 }

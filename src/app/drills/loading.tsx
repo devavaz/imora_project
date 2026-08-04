@@ -1,4 +1,5 @@
 import Navbar from "@/components/Navbar";
+import { PAGE_SHELL_CLASS } from "@/components/PageShell";
 
 function Bar({ className }: { className?: string }) {
   return <div className={`skeleton rounded ${className ?? ""}`} />;
@@ -6,10 +7,10 @@ function Bar({ className }: { className?: string }) {
 
 export default function DrillsLoading() {
   return (
-    <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
+    <div className="min-h-screen bg-background text-foreground flex-col transition-colors duration-300">
       <Navbar />
 
-      <div className="flex-1 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full p-6 pb-24 md:p-8 max-md:p-4 max-md:pb-28">
+      <div className={PAGE_SHELL_CLASS}>
         {/* Header */}
         <div className="space-y-1">
           <Bar className="h-7 w-28" />
@@ -17,9 +18,9 @@ export default function DrillsLoading() {
         </div>
 
         {/* Category tabs (Cambridge / Daily) */}
-        <div className="flex gap-1 w-fit bg-secondary/30 p-0.5 rounded-lg border border-border/30">
+        <div className="flex gap-1 w-fit rounded-xl border border-border p-1">
           {Array.from({ length: 2 }).map((_, i) => (
-            <Bar key={i} className="h-7 w-24" />
+            <Bar key={i} className="h-9 w-28 rounded-lg" />
           ))}
         </div>
 

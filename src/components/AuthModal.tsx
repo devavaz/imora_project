@@ -236,7 +236,7 @@ export default function AuthModal({
     setError(null);
     setLoading(true);
     try {
-      // Firebase still uses auth.get9.uz/__/auth/handler (not a custom OAuth
+      // Firebase still uses auth.imora.uz/__/auth/handler (not a custom OAuth
       // callback). We request prompt=select_account so Google shows the same
       // account chooser other sites use. Popup blocked → full-page redirect.
       const cred = await signInWithGoogle();
@@ -674,7 +674,7 @@ function friendlyAuthError(err: unknown): string {
     case "auth/network-request-failed":
       return "Network error. Check your connection and try again.";
     case "auth/unauthorized-continue-uri":
-      return "This domain is not allowed for password reset. Add get9.uz in Firebase Authorized domains.";
+      return "This domain is not allowed for password reset. Add imora.uz in Firebase Authorized domains.";
     case "auth/unauthorized-domain":
       return "This domain is not authorized for Google sign-in. Add it under Firebase → Authentication → Settings → Authorized domains.";
     case "auth/internal-error":

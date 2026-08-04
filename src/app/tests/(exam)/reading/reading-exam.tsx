@@ -1,44 +1,36 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { Dialog } from "@base-ui/react/dialog";
 import { toast } from "@/lib/toast";
 import { readingRawToBand as rawToBand } from "@/lib/ielts-bands";
-import {
-  AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
-  FileText,
-  GripVertical,
-  Loader2,
-  StickyNote,
-  Trash2,
-  X,
-} from "lucide-react";
+import { StickyNote, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { useTestsHubHref } from "@/lib/tests-hub";
+import { useAuth } from "@/context/AuthContext";
 import { markTestDone } from "@/lib/completed-tests";
 import type { MockHooks } from "@/lib/mock-exam";
 import {
-  ExamChrome,
-  ExamPartBanner,
-  ExamPauseOverlay,
+  CdExamNav,
+  CdExamShell,
+  CdMenuSegment,
+  CdPartBanner,
+  CdPauseOverlay,
+  CdScoringVeil,
   ExamResultsDialog,
+  candidateIdFrom,
+  type CdNotice,
 } from "@/components/exam";
 import type {
   CambridgeTest,
   ReadingPassage,
 } from "@/data/cambridge/types";
 
-import {
-  QuestionRenderer,
-  isAnswerCorrect,
-  type AnswerValue,
-} from "./reading-questions";
+import { isAnswerCorrect, type AnswerValue } from "./reading-questions";
+import { CdQuestions } from "../cd-questions";
 import { slotId } from "@/data/cambridge/asset-slots";
 import { resolveLayoutProfile } from "@/data/cambridge/layout-profiles";
 
@@ -131,6 +123,7 @@ function splitBodyIntoBlocks(text: string): string[] {
 
 export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
   const testsHubHref = useTestsHubHref();
+  const { user } = useAuth();
   const layout = useMemo(
     () => resolveLayoutProfile(test.bookId),
     [test.bookId],
@@ -188,10 +181,8 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
   const [leftPercent, setLeftPercent] = useState(50);
   const [isDragging, setIsDragging] = useState(false);
   const panesContainerRef = useRef<HTMLDivElement>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [submitConfirmOpen, setSubmitConfirmOpen] = useState(false);
-  const [shownWarnings, setShownWarnings] = useState<Set<string>>(new Set());
-  const [activeWarning, setActiveWarning] = useState<"yellow" | "red" | null>(null);
+  const [notices, setNotices] = useState<CdNotice[]>([]);
 
   // Highlight selection state
   const [selectedText, setSelectedText] = useState("");
@@ -210,7 +201,8 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
   const questionRefs = useRef<Record<number, HTMLElement | null>>({});
   const passageRefs = useRef<Record<number, HTMLElement | null>>({});
 
-  // Timer — freeze while paused, submitting, or already submitted (no pause UI during submit)
+  // Timer — freeze while paused, submitting, or already submitted (no pause
+  // UI during submit).
   useEffect(() => {
     if (isPaused || submitted || submitting) return;
     const timer = setInterval(() => {
@@ -537,17 +529,30 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
     };
   }, [isDragging]);
 
-  // Time warnings — 15 min and 5 min remaining
+  // Time warnings land in the header bell, the way the real player delivers
+  // invigilator messages — no banner stealing height from the passage.
+  const pushNotice = useCallback((notice: CdNotice) => {
+    setNotices((prev) =>
+      prev.some((n) => n.id === notice.id) ? prev : [notice, ...prev],
+    );
+  }, []);
+
   useEffect(() => {
     if (submitted || isPaused) return;
-    if (timeLeft <= 300 && !shownWarnings.has("red")) {
-      setActiveWarning("red");
-      setShownWarnings((prev) => new Set([...prev, "red"]));
-    } else if (timeLeft <= 900 && !shownWarnings.has("yellow")) {
-      setActiveWarning("yellow");
-      setShownWarnings((prev) => new Set([...prev, "yellow"]));
+    if (timeLeft <= 900) {
+      pushNotice({ id: "t-15", tone: "info", text: "You have 15 minutes left." });
     }
-  }, [timeLeft, shownWarnings, submitted, isPaused]);
+    if (timeLeft <= 300) {
+      pushNotice({
+        id: "t-5",
+        tone: "warn",
+        text: "You have 5 minutes left. Please check your answers.",
+      });
+    }
+    if (timeLeft <= 120) {
+      pushNotice({ id: "t-2", tone: "danger", text: "You have 2 minutes left." });
+    }
+  }, [timeLeft, submitted, isPaused, pushNotice]);
 
   // Full-mock: auto-submit when the section clock expires, then advance.
   useEffect(() => {
@@ -573,34 +578,54 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
     return test.reading[0];
   }, [activeQuestion, test.reading, restrictedPassage]);
 
-  // Which numbers belong to the active passage — needed for the "Part N" tag
-  // at the bottom-left of the navigator strip.
-  const activePartLabel = `Part ${currentPassage.number}`;
+  // One ID per candidate, stable across every module — as on test day.
+  const candidateId = useMemo(
+    () => candidateIdFrom(user?.uid ?? "guest"),
+    [user?.uid],
+  );
+
+  const navParts = useMemo(
+    () =>
+      visiblePassages.map((p) => ({
+        number: p.number,
+        label: `Part ${p.number}`,
+        range: p.questionRange,
+      })),
+    [visiblePassages],
+  );
 
   return (
-    <ExamChrome
-      className="bg-background text-foreground"
+    <CdExamShell
+      candidateId={candidateId}
+      timeLeft={timeLeft}
+      notices={notices}
       backHref={testsHubHref}
       onBack={mock?.onQuit}
-      backLabel={mock ? "Quit mock" : "Tests"}
-      moduleLabel="IELTS Academic Reading"
-      title={`${test.bookId.replace("-", " ").replace(/\b\w/g, (c) => c.toUpperCase())} · Test ${test.testNumber}`}
-      titleSuffix={
-        restrictedPassage ? (
-          <span className="ml-1.5 font-mono font-normal text-[10px] uppercase tracking-widest text-slate-600">
-            · Passage {restrictedPassage.number}
-          </span>
-        ) : undefined
-      }
-      timeLeft={timeLeft}
+      backLabel={mock ? "Quit mock" : "Exit test"}
       isPaused={isPaused}
       onTogglePause={() => setIsPaused((p) => !p)}
       pauseDisabled={submitted}
-      onSettings={() => setSettingsOpen(true)}
       isFullscreen={isFullscreen}
       onToggleFullscreen={toggleFullscreen}
+      fontScale={fontSize}
+      onFontScale={setFontSize}
+      fontFamily={fontFamily}
+      onFontFamily={setFontFamily}
+      notesKey={`reading:${test.bookId}:${test.testNumber}`}
+      menuExtra={
+        <CdMenuSegment
+          label="Pane split"
+          value={String(Math.round(leftPercent))}
+          options={[
+            { value: "40", node: "40/60" },
+            { value: "50", node: "50/50" },
+            { value: "60", node: "60/40" },
+          ]}
+          onChange={(v) => setLeftPercent(Number(v))}
+        />
+      }
     >
-      <ExamPartBanner
+      <CdPartBanner
         title={`Part ${currentPassage.number}`}
         description={
           <>
@@ -609,32 +634,6 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
           </>
         }
       />
-
-      {/* Time warning banner */}
-      {activeWarning && (
-        <div
-          className={cn(
-            "shrink-0 px-4 py-2 flex items-center gap-2 text-xs font-medium border-b",
-            activeWarning === "red"
-              ? "bg-rose-50 border-rose-200 text-rose-700"
-              : "bg-amber-50 border-amber-200 text-amber-700",
-          )}
-        >
-          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-          <span>
-            {activeWarning === "red"
-              ? "Less than 5 minutes remaining — complete your answers now."
-              : "Less than 15 minutes remaining."}
-          </span>
-          <button
-            onClick={() => setActiveWarning(null)}
-            className="ml-auto opacity-60 hover:opacity-100"
-            aria-label="Dismiss warning"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
 
       {/* MAIN — two panes with a draggable divider */}
       <div
@@ -730,27 +729,27 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
             </div>
           )}
 
-          <div style={{ zoom: fontZoom }} className={`px-8 md:px-12 py-6 ${fontFamily === "serif" ? "font-serif" : "font-sans"}`}>
+          <div style={{ zoom: fontZoom }} className={`px-4 py-5 ${fontFamily === "serif" ? "font-serif" : ""}`}>
             {visiblePassages.map((passage) => (
               <section
                 key={passage.number}
                 ref={(el) => { passageRefs.current[passage.number] = el; }}
-                className="space-y-5 max-w-2xl mx-auto"
+                className="space-y-[14px]"
               >
-                <header className="space-y-1.5">
-                  <h1 className="font-serif text-xl font-bold tracking-tight text-slate-900 leading-tight">
+                <header className="space-y-1">
+                  <h1 className="text-[19px] font-bold leading-[24px] text-black">
                     {passage.title}
                   </h1>
                   {passage.subtitle && (
-                    <p className="text-sm italic text-slate-500 leading-relaxed whitespace-pre-line">
+                    <p className="text-[16px] italic leading-[22px] text-black whitespace-pre-line">
                       {passage.subtitle}
                     </p>
                   )}
                 </header>
 
-                <div className="space-y-4">
+                <div className="space-y-[14px]">
                   {passage.paragraphs.length === 0 ? (
-                    <p className="text-sm text-slate-400 italic">
+                    <p className="text-[16px] italic text-[#767676]">
                       Passage text is not available for this section.
                     </p>
                   ) : (
@@ -814,11 +813,11 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                               }
                             >
                               {sectionHeading ? (
-                                <p className="font-serif text-[15px] font-bold tracking-tight text-slate-900 leading-snug">
+                                <p className="text-[16px] font-bold leading-[23px] text-black">
                                   {sectionHeading}
                                 </p>
                               ) : letterLabel ? (
-                                <span className="shrink-0 w-6 h-6 flex items-center justify-center font-serif font-bold text-slate-900 text-sm">
+                                <span className="shrink-0 w-6 flex items-start justify-start font-bold text-black text-[16px] leading-[23px]">
                                   {letterLabel}
                                 </span>
                               ) : needsLetterGutter ? (
@@ -830,7 +829,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                                 />
                               ) : null}
                               {only ? (
-                                <p className="flex-1 leading-[1.85] text-justify text-slate-900/95">
+                                <p className="flex-1 text-[16px] leading-[23px] text-black">
                                   {renderTextWithHighlights(only, paraId)}
                                 </p>
                               ) : null}
@@ -841,7 +840,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                           <div
                             key={paraId}
                             id={paraId}
-                            className="space-y-4"
+                            className="space-y-[14px]"
                           >
                             {bodyBlocks.map((block, bIdx) => {
                               const blockId = `${paraId}-b${bIdx}`;
@@ -862,11 +861,11 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                                   }
                                 >
                                   {showHeading ? (
-                                    <p className="font-serif text-[15px] font-bold tracking-tight text-slate-900 leading-snug">
+                                    <p className="text-[16px] font-bold leading-[23px] text-black">
                                       {sectionHeading}
                                     </p>
                                   ) : showLetter ? (
-                                    <span className="shrink-0 w-6 h-6 flex items-center justify-center font-serif font-bold text-slate-900 text-sm">
+                                    <span className="shrink-0 w-6 flex items-start justify-start font-bold text-black text-[16px] leading-[23px]">
                                       {letterLabel}
                                     </span>
                                   ) : showGutter ? (
@@ -875,7 +874,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                                       aria-hidden
                                     />
                                   ) : null}
-                                  <p className="flex-1 leading-[1.85] text-justify text-slate-900/95">
+                                  <p className="flex-1 text-[16px] leading-[23px] text-black">
                                     {renderTextWithHighlights(block, paraId)}
                                   </p>
                                 </div>
@@ -916,35 +915,46 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
             else if (e.key === "End") setLeftPercent(75);
           }}
           className={cn(
-            "relative w-px bg-slate-200 group cursor-col-resize select-none shrink-0 focus:outline-none focus:bg-rose-400",
-            isDragging && "bg-rose-400",
+            "relative w-px bg-[#767676] group cursor-col-resize select-none shrink-0 focus:outline-none",
+            isDragging && "bg-[#568cc3]",
           )}
           title="Drag to resize · double-click to reset · arrow keys to nudge"
         >
           {/* Wider invisible hit area on either side of the 1px divider line */}
           <div className="absolute inset-y-0 -left-1.5 -right-1.5" />
+          {/* The player's handle: a 28px square sitting on the rule, carrying a
+              left-right arrow. Not a grip — that reads as a web splitter. */}
           <span
             className={cn(
-              "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 inline-flex items-center justify-center w-4 h-8 rounded-sm bg-white border text-slate-400 transition-colors",
+              "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center border bg-white text-[13px] leading-none transition-colors",
               isDragging
-                ? "border-rose-400 text-rose-500"
-                : "border-slate-300 group-hover:text-slate-700 group-hover:border-slate-400",
+                ? "border-[#568cc3] text-[#568cc3]"
+                : "border-[#767676] text-black group-hover:bg-[#e9e9e9]",
             )}
+            aria-hidden
           >
-            <GripVertical className="w-3 h-3" />
+            ⟷
           </span>
         </div>
 
-        {/* QUESTIONS PANE */}
+        {/* QUESTIONS PANE — one scroll region (same shape as the passage pane
+            and listening). A nested flex-1 + overflow-y-auto under zoom used to
+            invent phantom white space after short last groups (e.g. Q37–40). */}
         <div
           ref={questionsRef}
           style={{ width: `${rightPercent}%` }}
           className={cn(
-            "flex flex-col h-full relative overflow-y-auto",
+            "relative h-full min-h-0 overflow-y-auto",
             !isDragging && "transition-[width] duration-150",
           )}
         >
-          <div style={{ zoom: fontZoom }} className="flex-1 overflow-y-auto px-8 md:px-10 py-6 space-y-8 pb-24">
+          <div
+            style={{ zoom: fontZoom }}
+            className={cn(
+              "space-y-8 py-5 pl-[18px] pr-6 pb-24",
+              fontFamily === "serif" && "font-serif",
+            )}
+          >
             {/* Question groups per passage */}
             {visiblePassages.map((passage) => {
               // Deduplicate labels — multiple paragraphs can share the same label
@@ -958,9 +968,9 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                 )
               );
               return (
-                <div key={passage.number} className="space-y-8 max-w-2xl">
+                <div key={passage.number} className="space-y-8">
                   {passage.groups.map((group, gi) => (
-                    <QuestionRenderer
+                    <CdQuestions
                       key={`${passage.number}-${gi}`}
                       group={group}
                       answers={answers}
@@ -975,6 +985,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                       paragraphLabels={paraLabels.length > 0 ? paraLabels : undefined}
                       adminSlotId={slotId(test.bookId, test.testNumber, "diagram", passage.number)}
                       layout={layout}
+                      module="reading"
                     />
                   ))}
                 </div>
@@ -984,284 +995,73 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
         </div>
       </div>
 
-      {/* BOTTOM NAV — left: part tabs · center: current part Qs · right: prev/next/submit */}
-      <footer className="border-t border-slate-200 bg-white shrink-0 z-20">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-4 py-2.5 min-h-[44px]">
-          {/* Part tabs — only render in unrestricted mode; restricted mode is locked */}
-          <div className="flex min-w-0 items-center">
-            {!restrictedPassage && (
-              <div className="flex items-stretch h-7 shrink-0 rounded-md border border-slate-200 overflow-hidden bg-slate-50">
-                {test.reading.map((p) => {
-                  const isActive = currentPassage.number === p.number;
-                  return (
-                    <button
-                      key={p.number}
-                      onClick={() => scrollToQuestion(p.questionRange[0])}
-                      className={cn(
-                        "px-2.5 inline-flex items-center text-[11px] font-semibold transition-colors",
-                        isActive
-                          ? "bg-white text-slate-900 shadow-xs"
-                          : "text-slate-500 hover:text-slate-900 hover:bg-white/50",
-                      )}
-                      title={`Part ${p.number} · Q${p.questionRange[0]}–${p.questionRange[1]}`}
-                    >
-                      Part {p.number}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            {restrictedPassage && (
-              <span className="text-xs font-semibold text-slate-700 shrink-0">
-                {activePartLabel}
-              </span>
-            )}
-          </div>
-
-          {/* Question numbers — only the active passage, centered */}
-          <div className="overflow-x-auto max-w-[min(100vw-14rem,28rem)]">
-            <div className="flex items-stretch h-7 justify-center">
-              {Array.from(
-                {
-                  length:
-                    currentPassage.questionRange[1] - currentPassage.questionRange[0] + 1,
-                },
-                (_, i) => currentPassage.questionRange[0] + i,
-              ).map((qNum, idx) => {
-                const v = answers[qNum];
-                const hasAnswer =
-                  v !== undefined &&
-                  ((typeof v === "string" && v.trim().length > 0) ||
-                    (Array.isArray(v) && v.length > 0));
-                const isMarked = !!markedQuestions[qNum];
-                const isCurrent = activeQuestion === qNum;
-                const isWrong =
-                  submitted && !isAnswerCorrect(answers[qNum], correctAnswers[qNum]);
-
-                let textCls = "text-slate-400";
-                if (isCurrent) {
-                  textCls = "text-primary font-semibold";
-                } else if (submitted) {
-                  textCls = isWrong ? "text-rose-600" : "text-slate-700";
-                } else if (hasAnswer) {
-                  textCls = "text-slate-900 font-medium";
-                }
-
-                return (
-                  <React.Fragment key={qNum}>
-                    {idx > 0 && <span className="w-px bg-slate-200 my-1" aria-hidden />}
-                    <button
-                      onClick={() => scrollToQuestion(qNum)}
-                      className={`relative px-2 inline-flex items-center justify-center text-[11px] font-mono shrink-0 hover:bg-slate-50 transition-colors ${textCls}`}
-                      title={`Question ${qNum}${isMarked ? " (flagged for review)" : ""}`}
-                    >
-                      {qNum}
-                      {isMarked && (
-                        <span className="absolute top-0.5 right-0 w-1.5 h-1.5 rounded-full bg-amber-400 border border-white" />
-                      )}
-                    </button>
-                  </React.Fragment>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Prev / Next / Submit — within current part, then adjacent part */}
-          <div className="flex items-center justify-end gap-1 min-w-0">
-            <button
-              onClick={() => {
-                const [lo] = currentPassage.questionRange;
-                if (activeQuestion > lo) {
-                  scrollToQuestion(activeQuestion - 1);
-                  return;
-                }
-                const prev = test.reading.find((p) => p.number === currentPassage.number - 1);
-                if (prev && !restrictedPassage) scrollToQuestion(prev.questionRange[1]);
-              }}
-              disabled={
-                restrictedPassage
-                  ? activeQuestion === currentPassage.questionRange[0]
-                  : currentPassage.number === 1 &&
-                    activeQuestion === currentPassage.questionRange[0]
+      {/* BOTTOM NAV — the test-day navigator: every part on one rail, the
+          active one expanded into numbered blanks. */}
+      <CdExamNav
+        parts={navParts}
+        activePart={currentPassage.number}
+        activeQuestion={activeQuestion}
+        answers={answers}
+        marked={markedQuestions}
+        submitted={submitted}
+        isCorrect={(q) => isAnswerCorrect(answers[q], correctAnswers[q])}
+        onJumpToPart={(n) => {
+          const target = test.reading.find((p) => p.number === n);
+          if (target) scrollToQuestion(target.questionRange[0]);
+        }}
+        onJumpToQuestion={scrollToQuestion}
+        onPrev={() => {
+          const [lo] = currentPassage.questionRange;
+          if (activeQuestion > lo) {
+            scrollToQuestion(activeQuestion - 1);
+            return;
+          }
+          const prev = test.reading.find(
+            (p) => p.number === currentPassage.number - 1,
+          );
+          if (prev && !restrictedPassage) scrollToQuestion(prev.questionRange[1]);
+        }}
+        onNext={() => {
+          const [, hi] = currentPassage.questionRange;
+          if (activeQuestion < hi) {
+            scrollToQuestion(activeQuestion + 1);
+            return;
+          }
+          const next = test.reading.find(
+            (p) => p.number === currentPassage.number + 1,
+          );
+          if (next && !restrictedPassage) scrollToQuestion(next.questionRange[0]);
+        }}
+        prevDisabled={
+          restrictedPassage
+            ? activeQuestion === currentPassage.questionRange[0]
+            : currentPassage.number === 1 &&
+              activeQuestion === currentPassage.questionRange[0]
+        }
+        nextDisabled={
+          restrictedPassage
+            ? activeQuestion === currentPassage.questionRange[1]
+            : currentPassage.number === test.reading.length &&
+              activeQuestion === currentPassage.questionRange[1]
+        }
+        review={
+          submitted
+            ? { label: "Results", onClick: () => setResultsOpen(true), done: true }
+            : {
+                label: submitting ? "Marking…" : "Submit",
+                onClick: () => setSubmitConfirmOpen(true),
+                loading: submitting,
               }
-              className="h-8 w-8 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors"
-              title="Previous question"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              onClick={() => {
-                const [, hi] = currentPassage.questionRange;
-                if (activeQuestion < hi) {
-                  scrollToQuestion(activeQuestion + 1);
-                  return;
-                }
-                const next = test.reading.find((p) => p.number === currentPassage.number + 1);
-                if (next && !restrictedPassage) scrollToQuestion(next.questionRange[0]);
-              }}
-              disabled={
-                restrictedPassage
-                  ? activeQuestion === currentPassage.questionRange[1]
-                  : currentPassage.number === test.reading.length &&
-                    activeQuestion === currentPassage.questionRange[1]
-              }
-              className="h-8 w-8 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center transition-colors"
-              title="Next question"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+        }
+      />
 
-            {!submitted ? (
-              <button
-                onClick={() => setSubmitConfirmOpen(true)}
-                disabled={submitting}
-                className="h-8 ml-1 rounded-md bg-brand-primary text-white text-xs font-semibold px-3.5 hover:bg-brand-wine transition-colors shrink-0 disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
-                title="Submit test"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Scoring…
-                  </>
-                ) : (
-                  "Submit"
-                )}
-              </button>
-            ) : (
-              <button
-                onClick={() => setResultsOpen(true)}
-                className="h-8 ml-1 rounded-md bg-slate-900 text-white text-xs font-semibold px-3.5 hover:bg-slate-800 transition-colors shrink-0"
-                title="View results"
-              >
-                Results
-              </button>
-            )}
-          </div>
-        </div>
-      </footer>
-
-      <ExamPauseOverlay
+      <CdPauseOverlay
         open={isPaused && !submitted && !submitting}
         timeLeft={timeLeft}
         onResume={() => setIsPaused(false)}
       />
 
-      {/* Lightweight scoring veil — never the pause modal */}
-      {submitting && (
-        <div
-          className="absolute inset-0 z-40 flex items-center justify-center p-6 animate-in fade-in duration-150"
-          role="status"
-          aria-live="polite"
-          aria-label="Scoring your answers"
-        >
-          <div className="absolute inset-0 bg-foreground/25 backdrop-blur-[2px]" />
-          <div className="relative flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-[0_16px_48px_rgba(0,0,0,0.12)]">
-            <Loader2 className="h-5 w-5 animate-spin text-brand-primary" />
-            <div>
-              <p className="text-sm font-semibold text-slate-900">Scoring your answers…</p>
-              <p className="text-xs text-slate-500">This only takes a moment</p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Settings dialog */}
-      <Dialog.Root open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" />
-          <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl outline-none">
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(false)}
-              className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              aria-label="Close"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <Dialog.Title className="text-base font-semibold tracking-tight">
-              Display settings
-            </Dialog.Title>
-            <Dialog.Description className="mt-1 text-[11px] text-slate-500">
-              Customize text and layout for this session.
-            </Dialog.Description>
-
-            <div className="mt-5 space-y-4">
-              <div className="space-y-2">
-                <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Font size</label>
-                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-                  {(["sm", "base", "lg"] as const).map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => setFontSize(s)}
-                      className={`flex-1 py-1 text-xs font-semibold rounded-md transition-all ${
-                        fontSize === s ? "bg-white shadow-xs text-slate-900" : "text-slate-500 hover:text-slate-900"
-                      }`}
-                    >
-                      {s === "sm" ? "Small" : s === "lg" ? "Large" : "Normal"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Typeface</label>
-                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-                  {(["serif", "sans"] as const).map((f) => (
-                    <button
-                      key={f}
-                      onClick={() => setFontFamily(f)}
-                      className={`flex-1 py-1 text-xs font-semibold rounded-md transition-all ${
-                        fontFamily === f ? "bg-white shadow-xs text-slate-900" : "text-slate-500 hover:text-slate-900"
-                      } ${f === "serif" ? "font-serif" : "font-sans"}`}
-                    >
-                      {f === "serif" ? "Serif" : "Sans-serif"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-baseline justify-between">
-                  <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                    Pane split
-                  </label>
-                  <span className="text-[10px] font-mono text-slate-400">
-                    {Math.round(leftPercent)} / {Math.round(100 - leftPercent)}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-                  {(
-                    [
-                      ["40-60", 40],
-                      ["50-50", 50],
-                      ["60-40", 60],
-                    ] as const
-                  ).map(([label, value]) => (
-                    <button
-                      key={label}
-                      onClick={() => setLeftPercent(value)}
-                      className={`flex-1 py-1 text-xs font-mono rounded-md transition-all ${
-                        Math.round(leftPercent) === value
-                          ? "bg-white shadow-xs text-slate-900"
-                          : "text-slate-500 hover:text-slate-900"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-[10px] text-slate-400 leading-relaxed">
-                  Or drag the vertical handle between the panes. Double-click to reset.
-                </p>
-              </div>
-            </div>
-
-            <Button onClick={() => setSettingsOpen(false)} className="mt-5 w-full">
-              Done
-            </Button>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <CdScoringVeil open={submitting} />
 
       {/* Submit confirmation dialog */}
       <Dialog.Root open={submitConfirmOpen} onOpenChange={setSubmitConfirmOpen}>
@@ -1334,6 +1134,6 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
         onJumpToQuestion={scrollToQuestion}
         reviewLabel="Close & review answers"
       />
-    </ExamChrome>
+    </CdExamShell>
   );
 }

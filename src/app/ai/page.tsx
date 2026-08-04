@@ -36,7 +36,7 @@ const SUGGESTIONS = [
   { text: "What is the format of the IELTS Listening section?", icon: Headphones, tint: "text-violet-500", bg: "bg-violet-50" },
 ];
 
-const INITIAL_GREETING = "Hello! I'm Get9 AI, your personal IELTS tutor. How can I help you prepare for your exam today? Feel free to ask about writing task feedback, speaking tips, grammar rules, or any practice questions you find challenging!";
+const INITIAL_GREETING = "Hello! I'm Imora AI, your personal IELTS tutor. How can I help you prepare for your exam today? Feel free to ask about writing task feedback, speaking tips, grammar rules, or any practice questions you find challenging!";
 
 export default function AskAiPage() {
   const [messages, setMessages] = useState<Message[]>([
@@ -179,14 +179,14 @@ export default function AskAiPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className="min-h-screen bg-background text-foreground flex-col flex-col">
       <Navbar />
       <main className="flex-1 mx-auto w-full max-w-4xl flex flex-col p-6 md:p-8 chat-page-main overflow-hidden">
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between pb-4 border-b border-border/50 max-[900px]:px-5">
           <div>
 
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Ask Get9 AI</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Ask Imora AI</h1>
             <p className="mt-0.5 max-w-xl text-xs text-muted-foreground leading-relaxed">
               Chat with an expert IELTS tutor trained on writing, speaking, and test structures.
             </p>
@@ -227,7 +227,7 @@ export default function AskAiPage() {
                   <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 border border-white" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-foreground">Get9 AI Tutor</p>
+                  <p className="text-xs font-bold text-foreground">Imora AI Tutor</p>
                   <p className="text-[10px] text-muted-foreground">Always active to guide you</p>
                 </div>
               </div>

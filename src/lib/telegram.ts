@@ -41,7 +41,7 @@ export function teacherPartnerTelegramMessage(opts: {
   city?: string;
 }): string {
   const lines = [
-    `Assalomu alaykum! Get9 teacher partner bo'lmoqchiman.`,
+    `Assalomu alaykum! Imora teacher partner bo'lmoqchiman.`,
     ``,
     `Daraja: ${opts.tierName}`,
   ];
@@ -59,10 +59,29 @@ export function teacherPartnerTelegramMessage(opts: {
   }
   lines.push(
     ``,
-    `Men o'qituvchiman va o'quvchilarimni Get9 ga ulamoqchiman.`,
+    `Men o'qituvchiman va o'quvchilarimni Imora ga ulamoqchiman.`,
     ``,
     `Referral kod va dashboard olish bo'yicha yordam bering.`,
   );
+  return lines.join("\n");
+}
+
+/** Prefill for 1-on-1 admission strategy consultation requests. */
+export function admissionStrategyTelegramMessage(opts?: {
+  /** Human-readable chosen day, e.g. "Wednesday, Aug 6" or "Not sure yet". */
+  dateLabel?: string;
+  /** Chosen time of day, e.g. "Morning". */
+  timeLabel?: string;
+}): string {
+  const lines = [
+    `Assalomu alaykum! 1-on-1 Admission Strategy konsultatsiyasi haqida ma'lumot olmoqchiman.`,
+    ``,
+    `Maqsad universitet(lar) va joriy IELTS bandim bo'yicha maslahat kerak.`,
+  ];
+  if (opts?.dateLabel?.trim()) {
+    const time = opts.timeLabel?.trim() ? ` (${opts.timeLabel.trim()})` : "";
+    lines.push(``, `Menga qulay vaqt: ${opts.dateLabel.trim()}${time}`);
+  }
   return lines.join("\n");
 }
 
@@ -73,11 +92,11 @@ export function businessInquiryTelegramMessage(opts: {
 }): string {
   const seatsLine = opts.seats ? `Talabalar soni: ${opts.seats}\n` : "";
   return (
-    `Assalomu alaykum! Get9 Business bo'yicha bog'lanmoqchiman.\n\n` +
+    `Assalomu alaykum! Imora Business bo'yicha bog'lanmoqchiman.\n\n` +
     `Tarif: ${opts.tierName}\n` +
     seatsLine +
     `Tashkilot (o'quv markazi / akademiya): \n\n` +
-    `Get9 ni o'quvchilarim uchun ulash bo'yicha taklif oling.`
+    `Imora ni o'quvchilarim uchun ulash bo'yicha taklif oling.`
   );
 }
 
@@ -103,7 +122,7 @@ export function proPaymentTelegramMessage(opts: {
     ? `Chegirma: ${opts.discountNote.trim()}\n`
     : "";
   return (
-    `Assalomu alaykum! Get9 Pro to'lov qildim.\n\n` +
+    `Assalomu alaykum! Imora Pro to'lov qildim.\n\n` +
     `Plan: ${opts.planTitle}\n` +
     `Summa: ${opts.amount}\n` +
     promoLine +

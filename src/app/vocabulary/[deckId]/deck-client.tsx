@@ -12,6 +12,7 @@ import {
   Volume2,
 } from "lucide-react";
 
+import { PageShell } from "@/components/PageShell";
 import { Badge } from "@/components/ui/badge";
 import { useSavedWords } from "@/hooks/useSavedWords";
 import { speakWord, useVocabProgress } from "@/hooks/useVocabProgress";
@@ -122,7 +123,7 @@ export function DeckClient({ deckId }: { deckId: string }) {
   });
 
   return (
-    <div className="flex-1 p-5 md:p-8 overflow-y-auto space-y-5 max-w-3xl mx-auto w-full">
+    <PageShell narrow className="space-y-5">
       <Link
         href="/vocabulary"
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-primary transition-colors"
@@ -141,7 +142,7 @@ export function DeckClient({ deckId }: { deckId: string }) {
           </div>
 
           <div className="flex-1 min-w-0">
-            <h1 className="text-xl font-black tracking-tight text-foreground">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
               {deck.title}
             </h1>
             <p className="text-xs text-muted-foreground mt-1 leading-relaxed max-w-md">
@@ -274,7 +275,7 @@ export function DeckClient({ deckId }: { deckId: string }) {
           </div>
         </>
       )}
-    </div>
+    </PageShell>
   );
 }
 

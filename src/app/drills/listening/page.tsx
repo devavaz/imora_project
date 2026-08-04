@@ -7,15 +7,15 @@ import {
 import { DrillsClient } from "../drills-client";
 
 export const metadata: Metadata = {
-  title: "IELTS Listening Drills | Get9",
+  title: "IELTS Listening Drills | Imora",
   description:
     "Sharpen your IELTS skills with targeted drills for every Listening question type: Multiple Choice, Note Completion, Map Labeling, and more.",
-  alternates: { canonical: "https://get9.uz/drills/listening" },
+  alternates: { canonical: "https://imora.uz/drills/listening" },
   openGraph: {
-    title: "IELTS Listening Drills | Get9",
+    title: "IELTS Listening Drills | Imora",
     description:
       "Focus on the exact listening question types you struggle with. Original exam-style audio with British voices.",
-    url: "https://get9.uz/drills/listening",
+    url: "https://imora.uz/drills/listening",
   },
 };
 
@@ -28,7 +28,7 @@ export default async function ListeningDrillsPage() {
   ]);
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
+    <div className="min-h-screen bg-background text-foreground flex-col transition-colors duration-300">
       <Navbar />
       <DrillsClient
         listeningCounts={listeningCounts}

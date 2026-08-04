@@ -12,7 +12,7 @@ import { readListReturnPath } from "@/lib/list-return";
 
 import { ListeningShell } from "./listening-shell";
 
-const SITE = "https://get9.uz";
+const SITE = "https://imora.uz";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { title: `${title} | Get9`, description, url, type: "article" },
+    openGraph: { title: `${title} | Imora`, description, url, type: "article" },
   };
 }
 
@@ -67,7 +67,7 @@ export default async function ListenEpisodePage({ params, searchParams }: Props)
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
+    <div className="min-h-screen bg-background text-foreground flex-col transition-colors duration-300">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(articleSchema) }} />
       <Navbar />

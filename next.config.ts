@@ -80,11 +80,11 @@ const nextConfig: NextConfig = {
       "img-src 'self' data: blob: https://*.r2.dev https://upload.wikimedia.org https://firebasestorage.googleapis.com https://storage.googleapis.com https://lh3.googleusercontent.com https://t.me https://*.google-analytics.com https://www.gstatic.com https://*.googleusercontent.com",
       "media-src 'self' blob: https://*.r2.dev https://*.r2.cloudflarestorage.com",
       // Auth: identitytoolkit / securetoken / OAuth + custom auth host + R2.
-      `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://apis.google.com https://accounts.google.com https://*.firebaseapp.com https://auth.get9.uz https://*.r2.dev https://*.r2.cloudflarestorage.com https://*.google-analytics.com https://www.googletagmanager.com${isDev ? " ws:" : ""}`,
+      `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://apis.google.com https://accounts.google.com https://*.firebaseapp.com https://auth.imora.uz https://*.r2.dev https://*.r2.cloudflarestorage.com https://*.google-analytics.com https://www.googletagmanager.com${isDev ? " ws:" : ""}`,
       "font-src 'self' data: https://fonts.gstatic.com https://www.gstatic.com",
       "worker-src 'self' blob:",
       // Firebase Google sign-in: auth helper iframe + Google accounts.
-      "frame-src 'self' https://accounts.google.com https://apis.google.com https://content.googleapis.com https://*.firebaseapp.com https://auth.get9.uz",
+      "frame-src 'self' https://accounts.google.com https://apis.google.com https://content.googleapis.com https://*.firebaseapp.com https://auth.imora.uz",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",

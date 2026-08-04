@@ -7,15 +7,15 @@ import {
 import { DrillsClient } from "../drills-client";
 
 export const metadata: Metadata = {
-  title: "IELTS Reading Drills | Get9",
+  title: "IELTS Reading Drills | Imora",
   description:
     "Sharpen your IELTS skills with targeted drills for every Reading question type: True/False/Not Given, Matching Headings, Sentence Completion, and more.",
-  alternates: { canonical: "https://get9.uz/drills/reading" },
+  alternates: { canonical: "https://imora.uz/drills/reading" },
   openGraph: {
-    title: "IELTS Reading Drills | Get9",
+    title: "IELTS Reading Drills | Imora",
     description:
       "Focus on the exact reading question types you struggle with. Adaptive IELTS Reading drills, graded by difficulty.",
-    url: "https://get9.uz/drills/reading",
+    url: "https://imora.uz/drills/reading",
   },
 };
 
@@ -28,7 +28,7 @@ export default async function ReadingDrillsPage() {
   ]);
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex transition-colors duration-300">
+    <div className="min-h-screen bg-background text-foreground flex-col transition-colors duration-300">
       <Navbar />
       <DrillsClient
         listeningCounts={listeningCounts}

@@ -14,7 +14,6 @@ import { Dialog } from "@base-ui/react/dialog";
 import { toast } from "@/lib/toast";
 import {
   AlertTriangle,
-  ArrowLeft,
   ArrowLeftRight,
   ImagePlus,
   Loader2,
@@ -22,7 +21,6 @@ import {
   X,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { useTestsHubHref } from "@/lib/tests-hub";
@@ -36,7 +34,14 @@ import { resolveCambridgeAsset } from "@/data/cambridge/assets";
 import { slotId } from "@/data/cambridge/asset-slots";
 import { AdminImageSlot } from "@/components/AdminImageSlot";
 import { useAuth } from "@/context/AuthContext";
-import { ExamChrome, ExamPartBanner, ExamPauseOverlay } from "@/components/exam";
+import {
+  CdExamNav,
+  CdExamShell,
+  CdMenuSegment,
+  CdPartBanner,
+  CdPauseOverlay,
+  candidateIdFrom,
+} from "@/components/exam";
 import type { TipTapEditorHandle } from "./tiptap-editor";
 
 // TipTap + GradePanel are heavy — only needed once the user opens rich text / results.
@@ -100,12 +105,6 @@ function countWords(text: string): number {
   const trimmed = text.trim();
   if (trimmed === "") return 0;
   return trimmed.split(/\s+/).length;
-}
-
-function formatTime(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
 }
 
 /**
@@ -272,6 +271,7 @@ function SampleAnswerBlock({ answer }: { answer: string }) {
 
 export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
   const testsHubHref = useTestsHubHref();
+  const { user } = useAuth();
   const tasks = test.writing;
 
   const totalTime = useMemo(() => {
@@ -291,7 +291,6 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
   const [isPaused, setIsPaused] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [grades, setGrades] = useState<Record<number, { status: GradeStatus; grade: GradeResult | null; error?: string }>>({});
   const [overallBand, setOverallBand] = useState<number | null>(null);
@@ -387,7 +386,6 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
 
   const currentResponse = currentTask ? responses[currentTask.number] : "";
   const currentWords = countWords(currentResponse);
-  const currentChars = currentResponse.length;
   const currentTarget = currentTask ? WORD_TARGET[currentTask.number] : 0;
 
   const tasksForSummary: WritingTask[] = restrictToTask ? visibleTasks : tasks;
@@ -400,8 +398,6 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
 
   const fontSizeClass = fontSize === "sm" ? "text-sm" : "text-base";
   const fontFamilyClass = fontFamily === "serif" ? "font-serif" : "font-sans";
-
-  const bookTitle = test.bookId.replace("-", " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
   const gradeAndRecord = async () => {
     setReportOpen(true);
@@ -524,33 +520,47 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
       : "You should spend about 40 minutes on this task. Write at least 250 words.";
 
   return (
-    <ExamChrome
+    <CdExamShell
+      candidateId={candidateIdFrom(user?.uid ?? "guest")}
+      timeLeft={timeLeft}
       backHref={testsHubHref}
       onBack={mock?.onQuit}
-      backLabel={mock ? "Quit mock" : "Tests"}
-      moduleLabel="IELTS Academic Writing"
-      title={`${bookTitle} · Test ${test.testNumber}`}
-      titleSuffix={
-        restrictToTask ? (
-          <span className="ml-1.5 font-mono font-normal text-[10px] uppercase tracking-widest text-slate-600">
-            · Task {restrictToTask}
-          </span>
-        ) : undefined
-      }
-      timeLeft={timeLeft}
+      backLabel={mock ? "Quit mock" : "Exit test"}
       isPaused={isPaused}
       onTogglePause={() => setIsPaused((p) => !p)}
       pauseDisabled={submitted}
-      onSettings={() => setSettingsOpen(true)}
       isFullscreen={isFullscreen}
       onToggleFullscreen={toggleFullscreen}
-      primaryAction={
-        !submitted
-          ? { label: "Submit", onClick: () => setConfirmOpen(true) }
-          : { label: "Report", onClick: () => setReportOpen(true), variant: "dark" }
+      fontScale={fontSize}
+      onFontScale={setFontSize}
+      fontFamily={fontFamily}
+      onFontFamily={setFontFamily}
+      notesKey={`writing:${test.bookId}:${test.testNumber}`}
+      menuExtra={
+        <>
+          <CdMenuSegment
+            label="Pane split"
+            value={String(Math.round(leftPercent))}
+            options={[
+              { value: "40", node: "40/60" },
+              { value: "48", node: "50/50" },
+              { value: "60", node: "60/40" },
+            ]}
+            onChange={(v) => setLeftPercent(Number(v))}
+          />
+          <CdMenuSegment
+            label="Editor"
+            value={editorMode}
+            options={[
+              { value: "plain", node: "Plain" },
+              { value: "rich", node: "Rich text" },
+            ]}
+            onChange={(v) => updateEditorMode(v as EditorMode)}
+          />
+        </>
       }
     >
-      <ExamPartBanner title={`Task ${currentTask.number}`} description={taskSpend} />
+      <CdPartBanner title={`Part ${currentTask.number}`} description={taskSpend} />
 
       {/* Split: question | response (CDI-style) */}
       <div ref={panesContainerRef} className="relative flex min-h-0 flex-1 overflow-hidden">
@@ -668,152 +678,38 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
         </div>
       </div>
 
-      {/* Bottom task nav — CDI style */}
-      {!restrictToTask && tasks.length > 1 && (
-        <footer className="flex shrink-0 items-center justify-between border-t border-border bg-white px-4 py-2.5 sm:px-6">
-          <div className="flex items-center gap-4">
-            {tasks.map((t) => {
-              const active = t.number === activeTask;
-              const wc = countWords(responses[t.number]);
-              return (
-                <button
-                  key={t.number}
-                  type="button"
-                  onClick={() => setActiveTask(t.number)}
-                  className="flex items-center gap-2 text-xs font-semibold text-muted hover:text-foreground"
-                >
-                  <span>Task {t.number}</span>
-                  <span
-                    className={cn(
-                      "flex h-7 min-w-7 items-center justify-center rounded-md border px-1.5 font-mono text-[12px]",
-                      active
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-border bg-surface text-muted",
-                    )}
-                  >
-                    {t.number}
-                  </span>
-                  {wc > 0 && (
-                    <span className="font-mono text-[10px] font-medium text-primary/80">{wc}w</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={activeTask <= 1}
-              onClick={() => setActiveTask(1)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted hover:bg-surface disabled:opacity-30"
-              aria-label="Task 1"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              disabled={activeTask >= 2}
-              onClick={() => setActiveTask(2)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted hover:bg-surface disabled:opacity-30"
-              aria-label="Task 2"
-            >
-              <ArrowLeft className="h-3.5 w-3.5 rotate-180" />
-            </button>
-          </div>
-        </footer>
-      )}
+      {/* Bottom task nav — same rail as Reading and Listening, but progress is
+          a word count, not a set of blanks. */}
+      <CdExamNav
+        hideNumbers
+        parts={visibleTasks.map((t) => ({
+          number: t.number,
+          label: `Part ${t.number}`,
+          range: [t.number, t.number] as [number, number],
+          meta: `${countWords(responses[t.number])} / ${WORD_TARGET[t.number]} words`,
+        }))}
+        activePart={activeTask}
+        activeQuestion={activeTask}
+        answers={{}}
+        onJumpToPart={(n) => setActiveTask(n as 1 | 2)}
+        onJumpToQuestion={(n) => setActiveTask(n as 1 | 2)}
+        onPrev={() => setActiveTask(1)}
+        onNext={() => setActiveTask(2)}
+        prevDisabled={!!restrictToTask || activeTask <= 1}
+        nextDisabled={!!restrictToTask || activeTask >= visibleTasks.length}
+        review={
+          submitted
+            ? { label: "Report", onClick: () => setReportOpen(true), done: true }
+            : { label: "Submit", onClick: () => setConfirmOpen(true) }
+        }
+      />
 
-      <ExamPauseOverlay
+      <CdPauseOverlay
         open={isPaused && !submitted}
         timeLeft={timeLeft}
         title="Writing paused"
         onResume={() => setIsPaused(false)}
       />
-
-      {/* SETTINGS DIALOG */}
-      <Dialog.Root open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" />
-          <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl outline-none">
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(false)}
-              className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              aria-label="Close"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <Dialog.Title className="text-base font-semibold tracking-tight">
-              Display settings
-            </Dialog.Title>
-            <Dialog.Description className="mt-1 text-[11px] text-slate-500">
-              Customize the writing area for this session.
-            </Dialog.Description>
-
-            <div className="mt-5 space-y-4">
-              <div className="space-y-2">
-                <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Typeface</label>
-                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-                  {(["sans", "serif"] as const).map((f) => (
-                    <button
-                      key={f}
-                      onClick={() => setFontFamily(f)}
-                      className={`flex-1 py-1 text-xs font-semibold rounded-md transition-all ${
-                        fontFamily === f ? "bg-white shadow-xs text-slate-900" : "text-slate-500 hover:text-slate-900"
-                      } ${f === "serif" ? "font-serif" : "font-sans"}`}
-                    >
-                      {f === "serif" ? "Serif" : "Sans-serif"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Font size</label>
-                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-                  {(["sm", "base", "lg"] as const).map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => setFontSize(s)}
-                      className={`flex-1 py-1 text-xs font-semibold rounded-md transition-all ${
-                        fontSize === s ? "bg-white shadow-xs text-slate-900" : "text-slate-500 hover:text-slate-900"
-                      }`}
-                    >
-                      {s === "sm" ? "Small" : s === "lg" ? "Large" : "Normal"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Editor</label>
-                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-                  {(["plain", "rich"] as const).map((m) => (
-                    <button
-                      key={m}
-                      onClick={() => updateEditorMode(m)}
-                      className={`flex-1 py-1 text-xs font-semibold rounded-md transition-all ${
-                        editorMode === m ? "bg-white shadow-xs text-slate-900" : "text-slate-500 hover:text-slate-900"
-                      }`}
-                    >
-                      {m === "plain" ? "Plain" : "Rich"}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-[10px] text-slate-400 leading-snug">
-                  {editorMode === "rich"
-                    ? "Rich text editor (TipTap): supports bold, italic, headings, lists, and quotes."
-                    : "Plain text area — fast and distraction-free. Default."}
-                </p>
-              </div>
-            </div>
-
-            <Button onClick={() => setSettingsOpen(false)} className="mt-5 w-full">
-              Done
-            </Button>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
 
       {/* SUBMIT CONFIRMATION DIALOG */}
       <Dialog.Root open={confirmOpen} onOpenChange={setConfirmOpen}>
@@ -963,6 +859,6 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
-    </ExamChrome>
+    </CdExamShell>
   );
 }

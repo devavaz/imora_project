@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
+import { PageShell } from "@/components/PageShell";
 import TelegramReminderCard from "@/components/TelegramReminderCard";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/lib/toast";
@@ -144,7 +145,7 @@ export default function ProfilePage() {
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
 
-      <main className="mx-auto max-w-[1080px] px-8 pt-7 pb-24 max-md:px-4 max-md:pt-5 max-md:pb-28">
+      <PageShell as="main" width="wide" className="space-y-0">
         {/* Compact identity header */}
         <div className="mb-6 flex items-center gap-4 max-md:mb-5">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-[#1a9f54] text-sm font-black text-white shadow-[0_6px_16px_-6px_rgba(13,140,78,0.55)] max-md:h-11 max-md:w-11 max-md:rounded-lg">
@@ -152,7 +153,7 @@ export default function ProfilePage() {
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-2xl font-black tracking-tight text-foreground max-md:text-xl">
+              <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground max-md:text-xl">
                 {loading ? "My profile" : displayName}
               </h1>
               {!loading && <RoleBadge isPro={isPro} />}
@@ -208,8 +209,8 @@ export default function ProfilePage() {
                   hint={TELEGRAM_SUPPORT_HANDLE}
                   href={TELEGRAM_SUPPORT_URL}
                 />
-                <LinkRow icon={EnvelopeSimple} label="Email" hint="support@get9.uz" href="mailto:support@get9.uz" />
-                <LinkRow icon={Info} label="About" hint="Learn more about Get9" href="/profile/about" />
+                <LinkRow icon={EnvelopeSimple} label="Email" hint="support@imora.uz" href="mailto:support@imora.uz" />
+                <LinkRow icon={Info} label="About" hint="Learn more about Imora" href="/profile/about" />
                 <LinkRow icon={Sparkle} label="Changelog" hint="View updates" href="#" />
                 <LinkRow icon={BookOpen} label="Help Center" hint="Browse articles" href="#" />
                 <LinkRow icon={FileText} label="Privacy Policy" href="/privacy" />
@@ -232,7 +233,7 @@ export default function ProfilePage() {
                         </div>
                       }
                     />
-                    <KeyVal k="Plan" v={<span className="font-semibold text-foreground">Get9 Pro</span>} />
+                    <KeyVal k="Plan" v={<span className="font-semibold text-foreground">Imora Pro</span>} />
                     <p className="rounded-lg bg-surface/60 px-4 py-3 text-center text-xs font-medium text-muted ring-1 ring-border/50">
                       You have full access to all features.
                     </p>
@@ -339,7 +340,7 @@ export default function ProfilePage() {
             </div>
           </div>
         )}
-      </main>
+      </PageShell>
     </div>
   );
 }

@@ -77,7 +77,7 @@ const HIDDEN_ROUTES = [
 
 const PLACEHOLDER: Record<Category, string> = {
   bug: "What happened? Steps to reproduce, what you expected…",
-  idea: "What would make Get9 better for you?",
+  idea: "What would make Imora better for you?",
   praise: "What should we keep doing?",
   other: "Tell us what's on your mind…",
 };

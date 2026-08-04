@@ -24,7 +24,7 @@ describe("pricingHref / readReturnPath", () => {
   it("encodes from and reads it back", () => {
     const href = pricingHref("/tests?skill=Reading");
     expect(href).toContain("/pricing?from=");
-    const from = new URL(href, "https://get9.uz").searchParams.get("from");
+    const from = new URL(href, "https://imora.uz").searchParams.get("from");
     expect(readReturnPath({ get: () => from })).toBe("/tests?skill=Reading");
   });
 

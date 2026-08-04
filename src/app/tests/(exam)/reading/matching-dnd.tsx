@@ -1,11 +1,14 @@
 "use client";
 
 /**
- * Drag-and-drop answering for the three matching drill types
- * (`matching_headings`, `matching_information`, `matching_features`).
+ * Drag-and-drop answering for the question types the real player answers by
+ * dragging: `matching_headings`, `matching_sentence_endings`, and summary
+ * completion from a list of words.
  *
- * Drills only — the full exam keeps its <select> rows so the timed test stays
- * identical to the real computer-delivered IELTS interface.
+ * Shaped after the test-day player: the questions come first, each with a
+ * dashed drop box (blue while it is the current question), and the options sit
+ * underneath as a wrapped row of plain bordered chips. No panel, no titles, no
+ * counters — the paper has none of those.
  *
  * Three equivalent ways to answer, so nothing depends on being able to drag:
  *   1. Drag a chip from the palette onto a question slot (mouse anywhere on the
@@ -18,11 +21,11 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { GripVertical, RotateCcw, X } from "lucide-react";
+import { RotateCcw, X } from "lucide-react";
 import type { Choice, QuestionItem } from "@/data/cambridge/types";
 import { isAnswerCorrect, type AnswerValue } from "@/lib/scoring";
 import { cn } from "@/lib/utils";
-import { ExplainPanel, FlagButton, ReviewIcon } from "./question-chrome";
+import { CD_BODY, ExplainPanel, FlagButton, ReviewIcon } from "./question-chrome";
 import { useChipDrag, type ChipSource, type ChipTarget } from "./use-chip-drag";
 
 /**
@@ -48,7 +51,6 @@ export interface MatchingDragDropProps {
   choices: Choice[];
   items: QuestionItem[];
   poolTitle: string;
-  poolTitleClassName?: string;
   answers: Record<number, AnswerValue>;
   onAnswer: (qNum: number, value: AnswerValue) => void;
   submitted: boolean;
@@ -73,7 +75,6 @@ export function MatchingDragDrop({
   choices,
   items,
   poolTitle,
-  poolTitleClassName,
   answers,
   onAnswer,
   submitted,
@@ -235,95 +236,13 @@ export function MatchingDragDrop({
   }, [answers, items, onAnswer]);
 
   const badgeCls = badgeWidth(variant);
-  const compactPool = variant === "letters";
+  // Bare-letter rows keep a 144px box; wordy endings/headings take the width.
+  const slotWidth = variant === "letters" ? "w-[144px]" : "w-full";
 
   return (
     <div className="space-y-4">
-      {/* ── Palette ─────────────────────────────────────────────────────── */}
-      <div
-        data-chip-pool=""
-        onClick={handlePoolActivate}
-        className={cn(
-          "border border-slate-800 bg-white transition-shadow",
-          // Long heading banks stay in reach while the rows scroll past.
-          !compactPool && "lg:sticky lg:top-0 lg:z-20",
-          drag?.over?.kind === "pool" && drag.source.kind === "slot"
-            ? "ring-2 ring-brand-glow"
-            : "",
-        )}
-      >
-        <div className="flex items-center gap-2 border-b border-slate-800 bg-slate-50 px-4 py-2">
-          <h5
-            className={cn(
-              "flex-1 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-900",
-              poolTitleClassName,
-            )}
-          >
-            {poolTitle}
-          </h5>
-          <span className="shrink-0 font-mono text-[11px] tabular-nums text-slate-500">
-            {placedCount}/{items.length}
-          </span>
-          {!submitted && placedCount > 0 && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                clearAll();
-              }}
-              className="shrink-0 inline-flex items-center gap-1 rounded-[3px] px-1.5 py-0.5 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-800"
-              title="Clear every answer in this group"
-            >
-              <RotateCcw className="h-3 w-3" />
-              Reset
-            </button>
-          )}
-        </div>
-
-        <div
-          className={cn(
-            "px-3 py-3",
-            compactPool ? "flex flex-wrap gap-2" : "space-y-1.5",
-            !compactPool && "max-h-[36vh] overflow-y-auto lg:max-h-[40vh]",
-          )}
-        >
-          {choices.map((choice) => {
-            const at = placements.get(choice.label) ?? [];
-            const consumed = !allowReuse && at.length > 0;
-            const isPicked =
-              picked?.source.kind === "pool" && picked.label === choice.label;
-            const isDragging =
-              drag?.source.kind === "pool" && drag.label === choice.label;
-            return (
-              <PaletteChip
-                key={choice.label}
-                choice={choice}
-                variant={variant}
-                badgeCls={badgeCls}
-                compact={compactPool}
-                consumed={consumed}
-                placedAt={at}
-                picked={isPicked}
-                dragging={isDragging}
-                disabled={submitted}
-                onPointerDown={(e) => startDrag(e, choice.label, { kind: "pool" })}
-                onActivate={() => handleChipActivate(choice.label)}
-              />
-            );
-          })}
-        </div>
-
-        {!submitted && (
-          <p className="border-t border-slate-200 px-4 py-1.5 text-[11px] leading-relaxed text-slate-500">
-            {picked
-              ? "Now choose a question below."
-              : "Drag an option onto a question — or tap it, then tap the question."}
-          </p>
-        )}
-      </div>
-
       {/* ── Question rows ───────────────────────────────────────────────── */}
-      <div className={variant === "headings" ? "space-y-1" : "space-y-2.5"}>
+      <div className="space-y-3">
         {items.map((item) => {
           const value = answerOf(answers, item.number);
           const ok = isAnswerCorrect(answers[item.number], correctAnswers[item.number]);
@@ -342,46 +261,21 @@ export function MatchingDragDrop({
                 chrome.onToggleMark(item.number);
               }}
               className={cn(
-                "-mx-2 rounded-md px-2 py-2 transition-colors",
-                wrong
-                  ? "bg-rose-50/50"
-                  : submitted
-                    ? "bg-emerald-50/40"
-                    : chrome.activeQuestion === item.number
-                      ? "bg-slate-50"
-                      : "",
+                "group/q -mx-2 px-2 py-1 transition-colors",
+                wrong ? "bg-rose-50/50" : submitted ? "bg-emerald-50/40" : "",
               )}
             >
-              <div
-                className={cn(
-                  "flex gap-3",
-                  variant === "headings" ? "items-center" : "items-start",
-                )}
-              >
-                <span className="shrink-0 inline-flex h-6 w-6 items-center justify-center border border-rose-500 font-mono text-xs leading-none text-slate-900">
-                  {item.number}
-                </span>
-
-                <div
-                  className={cn(
-                    "min-w-0 flex-1",
-                    variant === "headings" ? "flex items-center gap-3" : "space-y-2",
-                  )}
-                >
-                  <p
-                    className={cn(
-                      "text-sm leading-relaxed text-slate-900",
-                      variant === "headings" && "w-24 shrink-0 font-medium",
-                    )}
-                  >
-                    {label}
-                  </p>
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className={CD_BODY}>{label}</p>
                   <AnswerSlot
                     qNum={item.number}
                     value={value}
                     choice={value ? choiceByLabel.get(value) : undefined}
                     variant={variant}
                     badgeCls={badgeCls}
+                    width={slotWidth}
+                    current={chrome.activeQuestion === item.number}
                     submitted={submitted}
                     ok={ok}
                     isTarget={isTarget}
@@ -428,6 +322,63 @@ export function MatchingDragDrop({
         })}
       </div>
 
+      {/* ── Option chips ────────────────────────────────────────────────── */}
+      <div
+        data-chip-pool=""
+        onClick={handlePoolActivate}
+        aria-label={poolTitle}
+        className={cn(
+          "group/pool flex flex-wrap items-start gap-2 pt-2",
+          drag?.over?.kind === "pool" && drag.source.kind === "slot"
+            ? "bg-[#f3f7fb]"
+            : "",
+        )}
+      >
+        {choices.map((choice) => {
+          const at = placements.get(choice.label) ?? [];
+          const consumed = !allowReuse && at.length > 0;
+          const isPicked =
+            picked?.source.kind === "pool" && picked.label === choice.label;
+          const isDragging =
+            drag?.source.kind === "pool" && drag.label === choice.label;
+          return (
+            <PaletteChip
+              key={choice.label}
+              choice={choice}
+              variant={variant}
+              badgeCls={badgeCls}
+              consumed={consumed}
+              picked={isPicked}
+              dragging={isDragging}
+              disabled={submitted}
+              onPointerDown={(e) => startDrag(e, choice.label, { kind: "pool" })}
+              onActivate={() => handleChipActivate(choice.label)}
+            />
+          );
+        })}
+
+        {/* Ours, not the paper's: a way out of a half-filled group. Stays
+            invisible until the chip row is hovered. */}
+        {!submitted && placedCount > 0 && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              clearAll();
+            }}
+            className="ml-1 inline-flex items-center gap-1 self-center px-1.5 py-0.5 text-[13px] text-[#767676] opacity-0 transition-opacity hover:text-black focus-visible:opacity-100 group-hover/pool:opacity-100"
+            title="Clear every answer in this group"
+          >
+            <RotateCcw className="h-3 w-3" />
+            Reset
+          </button>
+        )}
+      </div>
+
+      {!submitted && picked && (
+        <p className="text-[13px] text-[#767676]">Now choose a question above.</p>
+      )}
+
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>
@@ -437,14 +388,19 @@ export function MatchingDragDrop({
   );
 }
 
-/** One option in the palette. Root is a button so Tab + Enter picks it up. */
+/**
+ * One option chip.
+ *
+ * On test day these are plain white rectangles with a hairline border and the
+ * wording alone — square corners, no grip, no badge, no usage counter. The
+ * whole chip is the drag handle for touch (`data-chip-grip`), because there is
+ * no grip icon to aim at.
+ */
 function PaletteChip({
   choice,
   variant,
   badgeCls,
-  compact,
   consumed,
-  placedAt,
   picked,
   dragging,
   disabled,
@@ -454,9 +410,7 @@ function PaletteChip({
   choice: Choice;
   variant: MatchingVariant;
   badgeCls: string;
-  compact: boolean;
   consumed: boolean;
-  placedAt: number[];
   picked: boolean;
   dragging: boolean;
   disabled: boolean;
@@ -470,67 +424,54 @@ function PaletteChip({
   return (
     <button
       type="button"
+      data-chip-grip=""
       disabled={disabled}
       aria-pressed={picked}
       onPointerDown={onPointerDown}
       onClick={onActivate}
       className={cn(
-        "group relative flex w-full items-start gap-1.5 rounded-md border px-1.5 py-1.5 text-left text-[13px] leading-snug transition-all",
-        compact && "w-auto min-w-[3.25rem] items-center justify-center px-2",
+        "inline-flex touch-none items-center gap-1.5 border px-2 py-[3px] text-left text-[16px] leading-[22px] transition-colors",
         dragging
-          ? "border-dashed border-slate-300 bg-slate-50 text-slate-400 opacity-50"
+          ? "border-dashed border-[#c1c1c1] bg-white text-[#c1c1c1]"
           : picked
-            ? "border-brand-primary bg-brand-surface text-slate-900 shadow-[0_2px_10px_var(--brand-glow)]"
-            : // Already placed and this type forbids reuse: dimmed, but still
+            ? "border-[#568cc3] bg-[#e9f1f8] text-black shadow-[0_0_0_1px_#568cc3]"
+            : // Already placed and this type forbids reuse: greyed, but still
               // draggable so the answer can be moved without clearing it first.
               consumed
-              ? "border-dashed border-slate-200 bg-slate-50/70 text-slate-400 hover:border-slate-400 hover:text-slate-600"
-              : "border-slate-300 bg-white text-slate-800 hover:border-slate-500 hover:bg-slate-50 active:scale-[0.99]",
+              ? "border-[#dcdcdc] bg-[#f6f6f6] text-[#a0a0a0] hover:text-[#767676]"
+              : "border-[#767676] bg-white text-black hover:bg-[#e9e9e9]",
         !disabled && "cursor-grab",
       )}
     >
-      {!compact && (
-        <span
-          data-chip-grip
-          aria-hidden
-          className="mt-[1px] shrink-0 touch-none text-slate-300 transition-colors group-hover:text-slate-500"
-        >
-          <GripVertical className="h-4 w-4" />
+      {/* Sentence endings print the wording alone. Heading banks keep their
+          roman numeral — the paper prints it, and it is what the answer key
+          refers to. Letter pools are nothing but the letter. */}
+      {(!showText || variant === "headings") && (
+        <span className={cn("shrink-0 text-center font-bold", badgeCls)}>
+          {choice.label}
         </span>
       )}
-      <span
-        data-chip-grip={compact ? "" : undefined}
-        className={cn(
-          "shrink-0 font-mono text-[13px] font-bold",
-          compact && "touch-none",
-          badgeCls,
-          picked ? "text-brand-wine" : consumed ? "text-slate-400" : "text-slate-700",
-        )}
-      >
-        {choice.label}
-      </span>
-      {showText && <span className="min-w-0 flex-1">{choice.text}</span>}
-      {placedAt.length > 0 && (
-        <span
-          className="ml-auto shrink-0 self-center rounded-full bg-slate-200/80 px-1.5 py-0.5 font-mono text-[10px] leading-none text-slate-600"
-          title={`Used in question ${placedAt.join(", ")}`}
-        >
-          {variant === "letters" || placedAt.length > 1
-            ? `×${placedAt.length}`
-            : `Q${placedAt[0]}`}
-        </span>
-      )}
+      {showText && <span className="min-w-0">{choice.text}</span>}
     </button>
   );
 }
 
-/** The drop target on a question row: empty well, or the chip that landed in it. */
+/**
+ * The drop target on a question row.
+ *
+ * Empty, it is a dashed box carrying the question number in bold — dashed blue
+ * while it is the current question, dashed grey otherwise, which is exactly how
+ * the player marks where you are. Filled, it becomes a solid box holding the
+ * option, still draggable so answers can be moved or swapped.
+ */
 function AnswerSlot({
   qNum,
   value,
   choice,
   variant,
   badgeCls,
+  width,
+  current,
   submitted,
   ok,
   isTarget,
@@ -546,6 +487,8 @@ function AnswerSlot({
   choice?: Choice;
   variant: MatchingVariant;
   badgeCls: string;
+  width: string;
+  current: boolean;
   submitted: boolean;
   ok: boolean;
   isTarget: boolean;
@@ -559,13 +502,13 @@ function AnswerSlot({
   const showText =
     !!choice?.text &&
     choice.text.trim().toLowerCase() !== choice.label.trim().toLowerCase();
-  const width = variant === "letters" ? "w-full sm:max-w-[13rem]" : "w-full";
 
   return (
     <div className={cn("relative", width)}>
       <button
         type="button"
         data-chip-slot={qNum}
+        data-chip-grip=""
         disabled={submitted}
         onPointerDown={value ? onPointerDown : undefined}
         onClick={onActivate}
@@ -575,48 +518,38 @@ function AnswerSlot({
             : `Question ${qNum}, no answer yet. Activate to place the selected option.`
         }
         className={cn(
-          "flex min-h-[2.25rem] w-full items-start gap-1.5 rounded-[3px] border px-2 py-1.5 text-left text-[13px] leading-snug transition-all",
-          value ? "pr-7" : "",
+          "flex min-h-[26px] w-full touch-none items-center gap-1.5 border px-2 py-[2px] text-left text-[16px] leading-[22px] transition-colors",
+          value ? "pr-7" : "justify-center",
           submitted
             ? ok
-              ? "border-emerald-500 bg-emerald-50 text-emerald-900"
-              : "border-rose-500 bg-rose-50 text-rose-900"
+              ? "border-emerald-600 bg-emerald-50 text-emerald-900"
+              : "border-rose-600 bg-rose-50 text-rose-900"
             : dragging
-              ? "border-dashed border-slate-300 bg-slate-50 text-slate-400"
-              : isTarget
-                ? "scale-[1.01] border-brand-primary bg-brand-surface text-slate-900 shadow-[0_2px_12px_var(--brand-glow)]"
+              ? "border-dashed border-[#c1c1c1] bg-white text-[#c1c1c1]"
+              : isTarget || armed
+                ? "border-dashed border-[#568cc3] bg-[#e9f1f8] text-black"
                 : lifted
-                  ? "border-dashed border-brand-primary bg-brand-surface/60 text-slate-500"
+                  ? "border-dashed border-[#568cc3] bg-white text-[#767676]"
                   : value
-                    ? "cursor-grab border-slate-400 bg-white text-slate-900 hover:border-slate-600"
-                    : armed
-                      ? "border-dashed border-brand-primary bg-brand-surface/50 text-slate-500 hover:bg-brand-surface"
-                      : "border-dashed border-slate-300 bg-slate-50/70 text-slate-400 hover:border-slate-400 hover:bg-slate-100/70",
+                    ? "cursor-grab border-[#535353] bg-white text-black hover:bg-[#e9e9e9]"
+                    : current
+                      ? "border-dashed border-[#568cc3] bg-white text-black"
+                      : "border-dashed border-[#767676] bg-white text-black hover:bg-[#e9e9e9]",
         )}
       >
         {value ? (
           <>
-            {variant !== "letters" && !submitted && (
-              <span data-chip-grip aria-hidden className="mt-[1px] shrink-0 touch-none opacity-40">
-                <GripVertical className="h-4 w-4" />
+            {(variant === "headings" || !showText) && (
+              <span className={cn("shrink-0 text-center font-bold", badgeCls)}>
+                {value}
               </span>
             )}
-            <span
-              data-chip-grip={variant === "letters" ? "" : undefined}
-              className={cn(
-                "shrink-0 font-mono text-[13px] font-bold",
-                variant === "letters" && "touch-none",
-                badgeCls,
-              )}
-            >
-              {value}
-            </span>
             {showText && <span className="min-w-0 flex-1">{choice!.text}</span>}
           </>
         ) : (
-          <span className="self-center italic">
-            {armed ? "Place here" : isTarget ? "Drop here" : "Drop an option here"}
-          </span>
+          // An empty box shows the question number, the way every other blank
+          // in the player does.
+          <span className="font-bold">{qNum}</span>
         )}
       </button>
 
@@ -629,7 +562,7 @@ function AnswerSlot({
           }}
           title={`Clear question ${qNum}`}
           aria-label={`Clear question ${qNum}`}
-          className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-700"
+          className="absolute right-0.5 top-1/2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center text-[#767676] opacity-0 transition-opacity hover:text-black focus-visible:opacity-100 group-hover/q:opacity-100"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -664,11 +597,13 @@ function DragGhost({
         pointerEvents: "none",
         zIndex: 9999,
       }}
-      className="flex items-start gap-1.5 rounded-md border border-brand-primary bg-white px-2 py-1.5 text-[13px] leading-snug text-slate-900 shadow-[0_10px_28px_rgba(15,23,42,0.22)] rotate-[-1.5deg]"
+      className="flex items-center gap-1.5 border border-[#568cc3] bg-white px-2 py-[3px] text-[16px] leading-[22px] text-black shadow-[0_6px_18px_rgba(15,23,42,0.18)]"
     >
-      <span className={cn("shrink-0 font-mono text-[13px] font-bold text-brand-wine", badgeWidth(variant))}>
-        {drag.label}
-      </span>
+      {(!showText || variant === "headings") && (
+        <span className={cn("shrink-0 text-center font-bold", badgeWidth(variant))}>
+          {drag.label}
+        </span>
+      )}
       {showText && <span className="min-w-0 flex-1">{choice!.text}</span>}
     </div>,
     document.body,

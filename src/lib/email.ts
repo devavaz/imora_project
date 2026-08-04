@@ -1,6 +1,6 @@
 import { Resend } from "resend";
 
-const FROM = "Get9 <noreply@get9.uz>";
+const FROM = "Imora <noreply@imora.uz>";
 
 function getResend(): Resend {
   const key = process.env.RESEND_API_KEY;
@@ -15,7 +15,7 @@ function verificationEmailHtml(verifyUrl: string, displayName?: string): string 
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Verify your email – Get9</title>
+<title>Verify your email – Imora</title>
 </head>
 <body style="margin:0;padding:0;background:#f4f7f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f7f6;padding:40px 16px;">
@@ -24,7 +24,7 @@ function verificationEmailHtml(verifyUrl: string, displayName?: string): string 
 
         <!-- Logo -->
         <tr><td align="center" style="padding-bottom:24px;">
-          <span style="font-size:26px;font-weight:900;letter-spacing:-0.5px;color:#111;">Get9</span>
+          <span style="font-size:26px;font-weight:900;letter-spacing:-0.5px;color:#111;">Imora</span>
         </td></tr>
 
         <!-- Card -->
@@ -53,14 +53,14 @@ function verificationEmailHtml(verifyUrl: string, displayName?: string): string 
           </p>
 
           <p style="margin:20px 0 0;font-size:13px;color:#9ca3af;text-align:center;">
-            If you didn't create a Get9 account, you can ignore this email.
+            If you didn't create a Imora account, you can ignore this email.
           </p>
         </td></tr>
 
         <!-- Footer -->
         <tr><td align="center" style="padding-top:20px;">
           <p style="margin:0;font-size:12px;color:#9ca3af;">
-            © Get9 · <a href="https://get9.uz" style="color:#9ca3af;text-decoration:none;">get9.uz</a>
+            © Imora · <a href="https://imora.uz" style="color:#9ca3af;text-decoration:none;">imora.uz</a>
           </p>
         </td></tr>
 
@@ -77,7 +77,7 @@ function passwordResetEmailHtml(resetUrl: string): string {
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Reset your password – Get9</title>
+<title>Reset your password – Imora</title>
 </head>
 <body style="margin:0;padding:0;background:#f4f7f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f7f6;padding:40px 16px;">
@@ -86,7 +86,7 @@ function passwordResetEmailHtml(resetUrl: string): string {
 
         <!-- Logo -->
         <tr><td align="center" style="padding-bottom:24px;">
-          <span style="font-size:26px;font-weight:900;letter-spacing:-0.5px;color:#111;">Get9</span>
+          <span style="font-size:26px;font-weight:900;letter-spacing:-0.5px;color:#111;">Imora</span>
         </td></tr>
 
         <!-- Card -->
@@ -96,7 +96,7 @@ function passwordResetEmailHtml(resetUrl: string): string {
             Reset your password
           </p>
           <p style="margin:0 0 28px;font-size:15px;color:#6b7280;line-height:1.5;">
-            We received a request to reset your Get9 password. Click the button below to choose a new one.
+            We received a request to reset your Imora password. Click the button below to choose a new one.
           </p>
 
           <!-- CTA -->
@@ -122,7 +122,7 @@ function passwordResetEmailHtml(resetUrl: string): string {
         <!-- Footer -->
         <tr><td align="center" style="padding-top:20px;">
           <p style="margin:0;font-size:12px;color:#9ca3af;">
-            © Get9 · <a href="https://get9.uz" style="color:#9ca3af;text-decoration:none;">get9.uz</a>
+            © Imora · <a href="https://imora.uz" style="color:#9ca3af;text-decoration:none;">imora.uz</a>
           </p>
         </td></tr>
 
@@ -133,7 +133,7 @@ function passwordResetEmailHtml(resetUrl: string): string {
 </html>`;
 }
 
-/** Build a get9.uz/auth/action URL from a raw Firebase action link. */
+/** Build a imora.uz/auth/action URL from a raw Firebase action link. */
 function toCustomActionUrl(firebaseLink: string, origin: string): string {
   const u = new URL(firebaseLink);
   const mode = u.searchParams.get("mode") ?? "";
@@ -146,14 +146,14 @@ export async function sendVerificationEmail(
   firebaseLink: string,
   to: string,
   displayName?: string,
-  origin = "https://get9.uz",
+  origin = "https://imora.uz",
 ): Promise<void> {
   const resend = getResend();
   const verifyUrl = toCustomActionUrl(firebaseLink, origin);
   await resend.emails.send({
     from: FROM,
     to,
-    subject: "Verify your email – Get9",
+    subject: "Verify your email – Imora",
     html: verificationEmailHtml(verifyUrl, displayName),
   });
 }
@@ -161,14 +161,14 @@ export async function sendVerificationEmail(
 export async function sendPasswordResetEmail(
   firebaseLink: string,
   to: string,
-  origin = "https://get9.uz",
+  origin = "https://imora.uz",
 ): Promise<void> {
   const resend = getResend();
   const resetUrl = toCustomActionUrl(firebaseLink, origin);
   await resend.emails.send({
     from: FROM,
     to,
-    subject: "Reset your password – Get9",
+    subject: "Reset your password – Imora",
     html: passwordResetEmailHtml(resetUrl),
   });
 }

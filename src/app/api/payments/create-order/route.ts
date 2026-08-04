@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     const { amount } = PLANS[plan as PlanId];
     const saleAmount =
       salePct > 0 ? applyReferralDiscount(amount, salePct).totalPrice : null;
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://get9.uz";
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://imora.uz";
 
     const variantId =
       plan === "1month"

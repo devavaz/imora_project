@@ -24,7 +24,7 @@ export function LegalPage({
           className="mb-8 inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-primary transition-colors"
         >
           <CaretLeft size={16} weight="bold" />
-          About Get9
+          About Imora
         </Link>
 
         <h1 className="text-3xl font-black tracking-tight max-md:text-2xl">{title}</h1>

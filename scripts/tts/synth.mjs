@@ -28,18 +28,19 @@ import { execFileSync } from "node:child_process";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { PollyClient, SynthesizeSpeechCommand } from "@aws-sdk/client-polly";
 
-function loadEnv(file) {
+function loadEnv(file, { override = false } = {}) {
   try {
     for (const line of readFileSync(resolve(process.cwd(), file), "utf-8").split("\n")) {
       const t = line.trim(); if (!t || t.startsWith("#")) continue;
       const i = t.indexOf("="); if (i === -1) continue;
       const k = t.slice(0, i).trim(); let v = t.slice(i + 1).trim();
       if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
-      if (process.env[k] === undefined) process.env[k] = v;
+      if (override || process.env[k] === undefined) process.env[k] = v;
     }
   } catch {}
 }
-loadEnv(".env"); loadEnv(".env.local");
+// .env.local wins (Next.js convention) so a stale .env key cannot shadow the real one.
+loadEnv(".env"); loadEnv(".env.local", { override: true });
 
 const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.split("=")[1] : d; };
 const scriptId = arg("script", "");

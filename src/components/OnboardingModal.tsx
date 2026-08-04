@@ -134,7 +134,7 @@ export default function OnboardingModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [isSummary, next, finish]);
 
-  const greeting = firstName ? `Welcome, ${firstName}` : "Welcome to Get9";
+  const greeting = firstName ? `Welcome, ${firstName}` : "Welcome to Imora";
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">

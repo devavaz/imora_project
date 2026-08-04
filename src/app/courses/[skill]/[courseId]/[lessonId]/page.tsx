@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { isValidElement, type ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
+import remarkGfm from "remark-gfm";
 import { type SkillKey, SKILL_META } from "@/data/courses/ielts-curriculum";
 import { getLesson, getLessonBody } from "@/data/courses/ielts-curriculum.server";
 import { canAccessCourse } from "@/lib/pro/server";
@@ -17,19 +18,19 @@ interface LessonPageProps {
 export async function generateMetadata({ params }: LessonPageProps): Promise<Metadata> {
   const { skill, courseId, lessonId } = await params;
   const found = await getLesson(skill, courseId, lessonId);
-  if (!found) return { title: "Lesson | Get9" };
+  if (!found) return { title: "Lesson | Imora" };
 
   const { lesson } = found;
   const skillLabel = SKILL_META[skill as SkillKey]?.label ?? skill;
   const title = `${lesson.title} — IELTS ${skillLabel} Lesson`;
-  const description = `${lesson.title}: a structured IELTS ${skillLabel} lesson covering key strategies and examples. Part of the Get9 ${skillLabel} course.`;
-  const url = `https://get9.uz/courses/${skill}/${courseId}/${lessonId}`;
+  const description = `${lesson.title}: a structured IELTS ${skillLabel} lesson covering key strategies and examples. Part of the Imora ${skillLabel} course.`;
+  const url = `https://imora.uz/courses/${skill}/${courseId}/${lessonId}`;
 
   return {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { title: `${title} | Get9`, description, url },
+    openGraph: { title: `${title} | Imora`, description, url },
   };
 }
 
@@ -124,12 +125,23 @@ const mdxComponents = {
   KeyTerm,
   Figure,
   table: (p: React.HTMLAttributes<HTMLTableElement>) => (
-    <div className="my-4 overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-left text-[13px]" {...p} />
+    <div className="my-5 overflow-x-auto rounded-xl border border-border">
+      <table className="w-full min-w-[28rem] border-collapse text-left text-[13px] leading-snug" {...p} />
     </div>
   ),
-  th: (p: React.HTMLAttributes<HTMLTableCellElement>) => <th className="border-b border-border bg-secondary/40 px-3 py-2 font-bold text-foreground" {...p} />,
-  td: (p: React.HTMLAttributes<HTMLTableCellElement>) => <td className="border-b border-border/50 px-3 py-2 text-foreground/80" {...p} />,
+  thead: (p: React.HTMLAttributes<HTMLTableSectionElement>) => (
+    <thead className="bg-secondary/50" {...p} />
+  ),
+  tbody: (p: React.HTMLAttributes<HTMLTableSectionElement>) => <tbody {...p} />,
+  tr: (p: React.HTMLAttributes<HTMLTableRowElement>) => (
+    <tr className="border-b border-border/60 last:border-0" {...p} />
+  ),
+  th: (p: React.HTMLAttributes<HTMLTableCellElement>) => (
+    <th className="px-3 py-2.5 align-top font-bold text-foreground" {...p} />
+  ),
+  td: (p: React.HTMLAttributes<HTMLTableCellElement>) => (
+    <td className="px-3 py-2.5 align-top text-foreground/80" {...p} />
+  ),
   hr: () => <hr className="my-8 border-border/60" />,
   a: (p: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a className="font-medium text-primary hover:underline" {...p} />,
 };
@@ -194,7 +206,7 @@ export default async function LessonPage({ params }: Params) {
     body ?? `${lesson.summary}\n\n> The full explanation for this lesson is being prepared — check back shortly.`,
   );
 
-  const SITE = "https://get9.uz";
+  const SITE = "https://imora.uz";
   const breadcrumbSchema = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -226,7 +238,11 @@ export default async function LessonPage({ params }: Params) {
         quiz={lesson.quiz ?? TEST_QUIZ}
         isFreeContent={access.isFree}
       >
-        <MDXRemote source={mdx} components={mdxComponents} />
+        <MDXRemote
+          source={mdx}
+          components={mdxComponents}
+          options={{ mdxOptions: { remarkPlugins: [remarkGfm] } }}
+        />
       </LessonShell>
     </>
   );
