@@ -48,6 +48,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import type { AnswerValue } from "@/lib/scoring";
+import { useExamClockSeconds, type ExamClock } from "./exam-clock";
 
 /* ------------------------------------------------------------------ */
 /* Measured tokens                                                     */
@@ -368,7 +369,13 @@ export type CdExamShellProps = {
   candidateId?: string;
   /** Second header line. Falls back to the countdown. */
   status?: React.ReactNode;
+  /** Static remaining seconds. Prefer `clock` — a number here means the caller
+   *  re-renders (and so re-renders `children`) once a second. */
   timeLeft?: number;
+  /** Live countdown source (see exam-clock.ts). Takes precedence over
+   *  `timeLeft`: the shell subscribes, so only the header re-renders per tick
+   *  while `children` keeps its element identity and is skipped by React. */
+  clock?: ExamClock;
   /** Header turns pink at or below this many seconds. Default 120. */
   criticalAt?: number;
 
@@ -402,7 +409,8 @@ export type CdExamShellProps = {
 export function CdExamShell({
   candidateId,
   status,
-  timeLeft,
+  timeLeft: timeLeftProp,
+  clock,
   criticalAt = 120,
   notices = [],
   backHref,
@@ -431,6 +439,12 @@ export function CdExamShell({
   const closeBell = useCallback(() => setBellOpen(false), []);
   const menuRef = useDismiss(menuOpen, closeMenu);
   const bellRef = useDismiss(bellOpen, closeBell);
+
+  // Subscribing here re-renders the shell each second, but `children` arrives
+  // as the same element reference (the exam body no longer re-renders), so
+  // React skips the passage + question subtree entirely.
+  const liveSeconds = useExamClockSeconds(clock);
+  const timeLeft = clock ? liveSeconds : timeLeftProp;
 
   const timed = typeof timeLeft === "number";
   const critical = timed && timeLeft <= criticalAt;
@@ -1163,15 +1177,20 @@ function Overlay({
 export function CdPauseOverlay({
   open,
   timeLeft,
+  clock,
   title = "Test paused",
   onResume,
 }: {
   open: boolean;
   timeLeft?: number;
+  /** Live clock — read once on open. It is frozen while the overlay is up, so
+   *  there is nothing to subscribe to. */
+  clock?: ExamClock;
   title?: string;
   onResume: () => void;
 }) {
   if (!open) return null;
+  timeLeft = clock ? clock.get() : timeLeft;
   return (
     <Overlay label={title}>
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#f1f1f1]">

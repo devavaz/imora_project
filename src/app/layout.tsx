@@ -29,7 +29,7 @@ const ogImages = [
     url: ogImageUrl,
     width: 1200,
     height: 682,
-    alt: "Imora — Your IELTS opens the world",
+    alt: "Imora — opens a new world",
     type: "image/jpeg",
   },
 ];

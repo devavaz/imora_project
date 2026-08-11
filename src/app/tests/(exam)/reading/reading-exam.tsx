@@ -24,6 +24,7 @@ import {
   candidateIdFrom,
   type CdNotice,
 } from "@/components/exam";
+import { useExamClock } from "@/components/exam/exam-clock";
 import type {
   CambridgeTest,
   ReadingPassage,
@@ -138,17 +139,16 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
   const inRangeCount = inRangeEnd - inRangeStart + 1;
   const totalTime = restrictedPassage ? 1200 : 3600;
 
-  const [timeLeft, setTimeLeft] = useState(totalTime);
   const [isPaused, setIsPaused] = useState(false);
   const { isFullscreen, toggleFullscreen } = useExamFocus({ active: !isPaused });
 
   const [activeQuestion, setActiveQuestion] = useState(inRangeStart);
 
-  // Real CBT behavior: only ONE passage is on screen at a time. Switching
-  // parts is a discrete page swap via the Part tabs at the bottom, not a
-  // scroll between stacked passages. `visiblePassages` always returns exactly
-  // one passage — either the restricted one (when ?part=N is set) or the one
-  // containing `activeQuestion`.
+  // Real CBT behavior: only ONE passage (+ its questions) is on screen at a
+  // time. Switching parts is a discrete page swap via the Part tabs at the
+  // bottom, not a scroll between stacked passages. `visiblePassages` always
+  // returns exactly one passage — either the restricted one (when ?part=N is
+  // set) or the one containing `activeQuestion`.
   const visiblePassages: ReadingPassage[] = useMemo(() => {
     if (restrictedPassage) return [restrictedPassage];
     for (const passage of test.reading) {
@@ -203,13 +203,38 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
 
   // Timer — freeze while paused, submitting, or already submitted (no pause
   // UI during submit).
-  useEffect(() => {
-    if (isPaused || submitted || submitting) return;
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [isPaused, submitted, submitting]);
+  //
+  // The seconds deliberately live outside React state: only the header clock
+  // subscribes, so a tick no longer re-renders the passage pane and all 40
+  // questions. `onTick` / `onExpire` are read from refs inside the hook, so
+  // referencing the callbacks defined further down is safe — neither can fire
+  // before the first tick, a full second after mount.
+  const clock = useExamClock({
+    total: totalTime,
+    paused: isPaused || submitted || submitting,
+    onTick: (secondsLeft) => {
+      if (secondsLeft <= 900) {
+        pushNotice({ id: "t-15", tone: "info", text: "You have 15 minutes left." });
+      }
+      if (secondsLeft <= 300) {
+        pushNotice({
+          id: "t-5",
+          tone: "warn",
+          text: "You have 5 minutes left. Please check your answers.",
+        });
+      }
+      if (secondsLeft <= 120) {
+        pushNotice({ id: "t-2", tone: "danger", text: "You have 2 minutes left." });
+      }
+    },
+    // Full-mock: auto-submit when the section clock expires, then advance.
+    onExpire: () => {
+      if (mock && !submitted && !submitting) void submitExam();
+    },
+  });
+
+  /** Seconds spent so far — captured at submit, since the clock is not state. */
+  const [timeUsedSeconds, setTimeUsedSeconds] = useState(0);
 
   // Answer key is empty during the exam (stripped server-side) and filled from
   // POST /api/exams/submit after the server scores the paper.
@@ -228,24 +253,31 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
   }, []);
 
   const scrollToQuestion = useCallback((qNum: number) => {
-    const el = questionRefs.current[qNum];
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
+    const targetPassage = test.reading.find((p) => {
+      const [start, end] = p.questionRange;
+      return qNum >= start && qNum <= end;
+    });
+    const switchingPart =
+      !!targetPassage &&
+      (activeQuestion < targetPassage.questionRange[0] ||
+        activeQuestion > targetPassage.questionRange[1]);
+
     setActiveQuestion(qNum);
 
-    // Find which passage this question belongs to and scroll passage to it
-    for (const passage of test.reading) {
-      const [start, end] = passage.questionRange;
-      if (qNum >= start && qNum <= end) {
-        const pEl = passageRefs.current[passage.number];
-        if (pEl) {
-          pEl.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-        break;
-      }
+    // Cross-part jump is a page swap — panes remount for the new passage, so
+    // pin both scrollers to the top. Same-part jumps scroll the question into
+    // view inside the already-mounted pane.
+    if (switchingPart) {
+      requestAnimationFrame(() => {
+        if (passageRef.current) passageRef.current.scrollTop = 0;
+        if (questionsRef.current) questionsRef.current.scrollTop = 0;
+      });
+      return;
     }
-  }, [test.reading]);
+
+    const el = questionRefs.current[qNum];
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [test.reading, activeQuestion]);
 
   // Highlights — selection menu
   const handleMouseUp = (e: React.MouseEvent, paragraphId: string) => {
@@ -420,6 +452,10 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
   }, [answers, inRangeStart, inRangeEnd]);
 
   const submitExam = async () => {
+    // Read the clock once here — it is not React state, so the results dialog
+    // needs the elapsed time captured at submit rather than derived at render.
+    const used = totalTime - clock.get();
+    setTimeUsedSeconds(used);
     // Freeze the timer via `submitting` — never flip `isPaused` or the pause
     // overlay flashes before the results dialog opens.
     setSubmitting(true);
@@ -434,7 +470,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
           testNumber: test.testNumber,
           answers,
           restrictToPart: restrictedPassage?.number,
-          durationSeconds: totalTime - timeLeft,
+          durationSeconds: used,
         }),
       });
       const data = await res.json();
@@ -537,29 +573,8 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
     );
   }, []);
 
-  useEffect(() => {
-    if (submitted || isPaused) return;
-    if (timeLeft <= 900) {
-      pushNotice({ id: "t-15", tone: "info", text: "You have 15 minutes left." });
-    }
-    if (timeLeft <= 300) {
-      pushNotice({
-        id: "t-5",
-        tone: "warn",
-        text: "You have 5 minutes left. Please check your answers.",
-      });
-    }
-    if (timeLeft <= 120) {
-      pushNotice({ id: "t-2", tone: "danger", text: "You have 2 minutes left." });
-    }
-  }, [timeLeft, submitted, isPaused, pushNotice]);
-
-  // Full-mock: auto-submit when the section clock expires, then advance.
-  useEffect(() => {
-    if (!mock || submitted || submitting) return;
-    if (timeLeft <= 0) void submitExam();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mock, timeLeft, submitted, submitting]);
+  // Time warnings and expiry auto-submit are driven by the clock's onTick /
+  // onExpire above — no timeLeft-dependent effects, so no per-second render.
 
 
   // Scale the whole reading pane with `zoom` — the question/passage renderers
@@ -584,20 +599,44 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
     [user?.uid],
   );
 
+  // Deduplicate labels — multiple paragraphs can share the same label (e.g.
+  // section B spans 2 paras, C spans 3). Only the unique set is shown in the
+  // matching_information dropdown.
+  //
+  // Memoised per passage rather than rebuilt inside the render loop: CdQuestions
+  // is memo'd, and handing it a new array every render would re-render all 40
+  // questions on every keystroke regardless.
+  const paragraphLabelsByPassage = useMemo(() => {
+    const map = new Map<number, string[] | undefined>();
+    for (const passage of test.reading) {
+      const labels = Array.from(
+        new Set(
+          passage.paragraphs
+            .map((p) => p.label?.trim())
+            .filter((l): l is string => !!l && l.length > 0),
+        ),
+      );
+      map.set(passage.number, labels.length > 0 ? labels : undefined);
+    }
+    return map;
+  }, [test.reading]);
+
+  // Navigator lists every part on the rail (inactive ones collapse to
+  // "x of n"); only the active part's passage + questions render above.
   const navParts = useMemo(
     () =>
-      visiblePassages.map((p) => ({
+      (restrictedPassage ? [restrictedPassage] : test.reading).map((p) => ({
         number: p.number,
         label: `Part ${p.number}`,
         range: p.questionRange,
       })),
-    [visiblePassages],
+    [restrictedPassage, test.reading],
   );
 
   return (
     <CdExamShell
       candidateId={candidateId}
-      timeLeft={timeLeft}
+      clock={clock}
       notices={notices}
       backHref={testsHubHref}
       onBack={mock?.onQuit}
@@ -955,18 +994,9 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
               fontFamily === "serif" && "font-serif",
             )}
           >
-            {/* Question groups per passage */}
+            {/* Question groups for the active passage only */}
             {visiblePassages.map((passage) => {
-              // Deduplicate labels — multiple paragraphs can share the same label
-              // (e.g. section B spans 2 paras, C spans 3). Only the unique set is
-              // shown in the matching_information dropdown.
-              const paraLabels = Array.from(
-                new Set(
-                  passage.paragraphs
-                    .map((p) => p.label?.trim())
-                    .filter((l): l is string => !!l && l.length > 0)
-                )
-              );
+              const paraLabels = paragraphLabelsByPassage.get(passage.number);
               return (
                 <div key={passage.number} className="space-y-8">
                   {passage.groups.map((group, gi) => (
@@ -982,7 +1012,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                       registerQuestionRef={registerQuestionRef}
                       submitted={submitted}
                       correctAnswers={correctAnswers}
-                      paragraphLabels={paraLabels.length > 0 ? paraLabels : undefined}
+                      paragraphLabels={paraLabels}
                       adminSlotId={slotId(test.bookId, test.testNumber, "diagram", passage.number)}
                       layout={layout}
                       module="reading"
@@ -1057,7 +1087,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
 
       <CdPauseOverlay
         open={isPaused && !submitted && !submitting}
-        timeLeft={timeLeft}
+        clock={clock}
         onResume={() => setIsPaused(false)}
       />
 
@@ -1125,7 +1155,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
         score={score}
         total={restrictedPassage ? inRangeCount : 40}
         band={restrictedPassage || score === null ? null : rawToBand(score)}
-        timeUsedSeconds={totalTime - timeLeft}
+        timeUsedSeconds={timeUsedSeconds}
         markedCount={Object.values(markedQuestions).filter(Boolean).length}
         unansweredCount={inRangeCount - answeredCount}
         questionStart={inRangeStart}

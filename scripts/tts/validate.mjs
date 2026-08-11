@@ -161,6 +161,11 @@ function maxCommaSpellLen(commaMatches) {
   return max;
 }
 
+/** Collapse "H, E, N, D…" → "HEND…" for comparing letter chains. */
+function spellChainKey(match) {
+  return String(match).replace(/[^A-Za-z]/g, "").toUpperCase();
+}
+
 /**
  * Enforce spelling + digit dictation pacing on turns.
  * - Hyphen letter-chains → ERROR (rewrite to comma-space)
@@ -168,7 +173,8 @@ function maxCommaSpellLen(commaMatches) {
  * - Short confirm (2–3 letters) → gapAfterMs ≥ 400 if used (optional; prefer spoken name echo)
  * - Digit-by-digit dictation → gapAfterMs ≥ 500 (numbers OK to confirm / repeat)
  * - When letter spelling appears, previous dialogue should ask for it (warn)
- * - Do not require a second letter re-spell after a full name spell
+ * - ERROR: never re-spell the same 4+ letter chain within 2 turns (makes S1 too easy)
+ * - After a full spell, close with spoken name only (warn if missing)
  */
 function checkSpellingPacing(turns, errs, warns) {
   for (let i = 0; i < turns.length; i++) {
@@ -212,20 +218,47 @@ function checkSpellingPacing(turns, errs, warns) {
           `${label}: spelling appears without a prior "could you spell that?" / letter-confirm request — real IELTS has the listener ask first`,
         );
       }
+      // HARD FAIL: a second full letter-chain (4+) of the same spelling within 2 turns
+      // (e.g. Caller spells → Receptionist re-spells). Real IELTS spells once; confirm spoken name only.
+      // Numbers may still be read back digit-by-digit — that uses COMMA_DIGIT_RE, not letter chains.
+      if (nLetters >= 4 && turn.speaker !== "Narrator") {
+        const myKeys = new Set(comma.map(spellChainKey).filter((k) => k.length >= 4));
+        for (let j = i - 1; j >= 0 && j >= i - 2; j--) {
+          if (turns[j].speaker === "Narrator") continue;
+          // Same speaker continuing a split long name (9+ letters across two turns) is OK.
+          if (turns[j].speaker === turn.speaker) continue;
+          const prev = findSpellMatches(String(turns[j].text || ""));
+          if (maxCommaSpellLen(prev.comma) < 4) continue;
+          for (const p of prev.comma.map(spellChainKey)) {
+            if (p.length < 4) continue;
+            for (const mine of myKeys) {
+              if (mine === p || mine.includes(p) || p.includes(mine)) {
+                errs.push(
+                  `${label}: re-spells letters already spelled in turn ${j} (${turns[j].speaker}) — ` +
+                    `spell ONCE only, then confirm the spoken name (e.g. "Fairchild — thank you"). ` +
+                    `Re-spelling the letter chain makes the blank too easy. Digit read-backs are OK; letter re-spells are not.`,
+                );
+                break;
+              }
+            }
+          }
+        }
+      }
       // After a FULL spell (4+ letters), prefer spoken full-name echo (not letter re-spell).
-      // Product rule: do not require "last 2–3 letters again" — number digit confirm is separate.
       if (nLetters >= 4) {
         let sawNameEcho = false;
         for (let j = i + 1; j < turns.length && j <= i + 4; j++) {
           if (turns[j].speaker === "Narrator") continue;
           const next = String(turns[j].text || "");
+          const nextSpell = findSpellMatches(next);
+          // A following full letter re-spell is already an ERROR above — don't treat it as a valid close.
+          if (maxCommaSpellLen(nextSpell.comma) >= 4) continue;
           // Full-name / acknowledgment close (preferred)
-          if (/got it|thank you|lovely|perfect|right,|ok(ay)?[,.]/i.test(next)) {
+          if (/got it|thank you|lovely|perfect|right[,.]|ok(ay)?[,.]|excellent/i.test(next)) {
             sawNameEcho = true;
             break;
           }
           // Short letter re-confirm still counts if author used it, but not required
-          const nextSpell = findSpellMatches(next);
           if (maxCommaSpellLen(nextSpell.comma) > 0 && maxCommaSpellLen(nextSpell.comma) <= 3) {
             sawNameEcho = true;
             break;

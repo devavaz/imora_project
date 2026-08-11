@@ -28,6 +28,7 @@ import {
   candidateIdFrom,
   type CdNotice,
 } from "@/components/exam";
+import { useExamClock } from "@/components/exam/exam-clock";
 import type {
   CambridgeTest,
   ListeningSection,
@@ -140,7 +141,6 @@ export function ListeningExam({
   const inRangeCount = inRangeEnd - inRangeStart + 1;
   const totalTime = restrictedSection ? 600 : 1800;
 
-  const [timeLeft, setTimeLeft] = useState(totalTime);
   const [isPaused, setIsPaused] = useState(false);
   const { isFullscreen, toggleFullscreen } = useExamFocus({ active: !isPaused });
 
@@ -193,13 +193,36 @@ export function ListeningExam({
 
   // Timer — freeze while paused, submitting, or already submitted (no pause
   // UI during submit).
-  useEffect(() => {
-    if (isPaused || submitted || submitting) return;
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [isPaused, submitted, submitting]);
+  //
+  // Seconds live outside React state so a tick re-renders only the header
+  // clock, not the question pane. See components/exam/exam-clock.ts.
+  const clock = useExamClock({
+    total: totalTime,
+    paused: isPaused || submitted || submitting,
+    onTick: (secondsLeft) => {
+      if (secondsLeft <= 300) {
+        pushNotice({
+          id: "t-5",
+          tone: "warn",
+          text: "You have 5 minutes left. Please check your answers.",
+        });
+      }
+      if (secondsLeft <= 120) {
+        pushNotice({
+          id: "t-2",
+          tone: "danger",
+          text: "You have 2 minutes left.",
+        });
+      }
+    },
+    // Full-mock: auto-submit when the section clock expires, then advance.
+    onExpire: () => {
+      if (mock && !submitted && !submitting) void submitExam();
+    },
+  });
+
+  /** Seconds spent so far — captured at submit, since the clock is not state. */
+  const [timeUsedSeconds, setTimeUsedSeconds] = useState(0);
 
   // When section changes, reset audio to the section start (after any copyright skip).
   useEffect(() => {
@@ -353,23 +376,7 @@ export function ListeningExam({
     );
   }, []);
 
-  useEffect(() => {
-    if (submitted || isPaused) return;
-    if (timeLeft <= 300) {
-      pushNotice({
-        id: "t-5",
-        tone: "warn",
-        text: "You have 5 minutes left. Please check your answers.",
-      });
-    }
-    if (timeLeft <= 120) {
-      pushNotice({
-        id: "t-2",
-        tone: "danger",
-        text: "You have 2 minutes left.",
-      });
-    }
-  }, [timeLeft, submitted, isPaused, pushNotice]);
+  // Time warnings are driven by the clock's onTick above.
 
   // Stats
   const answeredCount = useMemo(() => {
@@ -385,6 +392,10 @@ export function ListeningExam({
   }, [answers, inRangeStart, inRangeEnd]);
 
   const submitExam = async () => {
+    // Read the clock once here — it is not React state, so the results dialog
+    // needs the elapsed time captured at submit rather than derived at render.
+    const used = totalTime - clock.get();
+    setTimeUsedSeconds(used);
     // Freeze timer/audio via `submitting` — never flip `isPaused` or the pause
     // overlay flashes before the results dialog opens.
     setSubmitting(true);
@@ -399,7 +410,7 @@ export function ListeningExam({
           testNumber: test.testNumber,
           answers,
           restrictToSection: restrictedSection?.number,
-          durationSeconds: totalTime - timeLeft,
+          durationSeconds: used,
         }),
       });
       const data = await res.json();
@@ -464,12 +475,7 @@ export function ListeningExam({
     }
   };
 
-  // Full-mock: auto-submit when the section clock expires, then advance.
-  useEffect(() => {
-    if (!mock || submitted || submitting) return;
-    if (timeLeft <= 0) void submitExam();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mock, timeLeft, submitted, submitting]);
+  // Expiry auto-submit is driven by the clock's onExpire above.
 
   // Scale the whole question pane with `zoom` — the question renderer sets its
   // own explicit text-* sizes on prompts/options, so a container text-* class
@@ -511,7 +517,7 @@ export function ListeningExam({
           "Audio paused"
         ) : undefined
       }
-      timeLeft={timeLeft}
+      clock={clock}
       notices={notices}
       backHref={testsHubHref}
       onBack={mock?.onQuit}
@@ -739,7 +745,7 @@ export function ListeningExam({
 
       <CdPauseOverlay
         open={isPaused && !submitted && !submitting}
-        timeLeft={timeLeft}
+        clock={clock}
         onResume={() => setIsPaused(false)}
       />
 
@@ -835,7 +841,7 @@ export function ListeningExam({
         score={score}
         total={restrictedSection ? inRangeCount : 40}
         band={restrictedSection || score === null ? null : rawToBand(score)}
-        timeUsedSeconds={totalTime - timeLeft}
+        timeUsedSeconds={timeUsedSeconds}
         markedCount={Object.values(markedQuestions).filter(Boolean).length}
         unansweredCount={inRangeCount - answeredCount}
         questionStart={inRangeStart}

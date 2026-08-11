@@ -18,3 +18,18 @@ public/drills/audio/**
 # Karaoke timings are served from R2 (bbc/timings/*.json) — keep local copies
 # for authoring but do not ship multi-MB JSON into the deploy artifact.
 src/data/bbc/timings/**
+
+# Unreferenced heavy assets — no import anywhere in src/ (checked 2026-08-07).
+# Kept in the repo pending a call on whether the landing rebuild still wants
+# them, but there is no reason to ship them in the deploy artifact.
+public/hero.png
+public/newhero.png
+# 1024x1536 master for public/imora.webp (the 15KB file the app actually renders).
+public/imora.png
+public/landing/dashboard-demo.webm
+public/landing/dashboard-demo.gif
+public/landing/platform-showcase.png
+
+# OCR scratch (also gitignored)
+.tmp-c17/**
+tmp/**

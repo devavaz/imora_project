@@ -11,7 +11,7 @@
  */
 import { readFileSync, writeFileSync, readdirSync, existsSync, unlinkSync, rmSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const ROOT = resolve(HERE, "../..");
@@ -98,13 +98,41 @@ function removeLocal(id) {
       removed++;
     }
   }
-  for (const seg of [join(TMP_DIR, id), join(TMP_DIR, clean), join(TMP_DIR, `${clean}-kokoro`)]) {
+  for (const seg of [
+    join(TMP_DIR, id),
+    join(TMP_DIR, clean),
+    join(TMP_DIR, `${clean}-kokoro`),
+    // synth.mjs work dir (provider-scoped under /tmp/tts/<id>/…)
+    join("/tmp/tts", id),
+    join("/tmp/tts", clean),
+  ]) {
     if (existsSync(seg)) {
       rmSync(seg, { recursive: true, force: true });
       removed++;
     }
   }
   return removed;
+}
+
+/** Drop legacy R2 keys (tts/*, *-kokoro) so only audio/<cleanId>.mp3 remains. */
+async function purgeLegacyR2(cleanId) {
+  const keys = [
+    `tts/${cleanId}.mp3`,
+    `tts/${cleanId}-kokoro.mp3`,
+    `tts/${cleanId}-edge.mp3`,
+    `audio/${cleanId}-kokoro.mp3`,
+    `audio/${cleanId}-edge.mp3`,
+  ];
+  let n = 0;
+  for (const Key of keys) {
+    try {
+      await r2.send(new DeleteObjectCommand({ Bucket: R2_BUCKET, Key }));
+      n++;
+    } catch {
+      /* ignore missing */
+    }
+  }
+  return n;
 }
 
 function listLocalIds() {
@@ -120,7 +148,8 @@ function listLocalIds() {
 
 const rawArgs = process.argv.slice(2);
 const keepLocal = rawArgs.includes("--keep-local");
-const targets = rawArgs.filter((a) => a !== "--keep-local");
+const purgeLegacy = rawArgs.includes("--purge-legacy");
+const targets = rawArgs.filter((a) => a !== "--keep-local" && a !== "--purge-legacy");
 const ids = targets.length
   ? targets.map((t) => cleanScriptId(t))
   : listLocalIds();
@@ -192,6 +221,11 @@ for (const id of ids) {
   }
   if (!patched) {
     console.warn(`  warn: no manifest entry for ${cleanId} — uploaded audio only`);
+  }
+
+  if (purgeLegacy) {
+    const n = await purgeLegacyR2(cleanId);
+    if (n) console.log(`  🗑  purged ${n} legacy R2 key(s) for ${cleanId}`);
   }
 
   if (!keepLocal) {

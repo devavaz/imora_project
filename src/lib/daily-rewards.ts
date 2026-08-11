@@ -101,15 +101,50 @@ export function rewardChipLabel(def: DailyRewardDef): string {
   return "—";
 }
 
-/** One row of chips for the current phase (days 1…length). */
-export function rewardSlotsForPhase(length: RewardPhaseLength): {
+export type RewardSlot = {
+  /** Absolute day on the 28-day cycle. */
   day: number;
+  /** Position within its week of seven (1…7) — drives icon/colour variety. */
+  position: number;
   def: DailyRewardDef;
   label: string;
-}[] {
-  return Array.from({ length }, (_, i) => {
-    const day = i + 1;
-    const def = rewardForDay(day);
-    return { day, def, label: rewardChipLabel(def) };
-  });
+};
+
+function rewardSlot(day: number): RewardSlot {
+  const def = rewardForDay(day);
+  return { day, position: ((day - 1) % 7) + 1, def, label: rewardChipLabel(def) };
+}
+
+/** One row of chips for the current phase (days 1…length). */
+export function rewardSlotsForPhase(length: RewardPhaseLength): RewardSlot[] {
+  return Array.from({ length }, (_, i) => rewardSlot(i + 1));
+}
+
+/** Days shown in one row of the home track. */
+export const REWARD_WEEK_LENGTH = 7;
+/** Full reward cycle before rewards repeat. */
+export const REWARD_CYCLE_LENGTH = 28;
+
+export type RewardWindow = {
+  /** Current absolute day on the cycle (1…28). */
+  day: number;
+  /** Week of the cycle the row covers (1…4). */
+  week: number;
+  /** Exactly seven slots — the week containing `day`. */
+  slots: RewardSlot[];
+};
+
+/**
+ * The seven days to render for a streak. The row always holds one week, so the
+ * card never grows: streak 10 shows days 8–14, streak 20 shows days 15–21.
+ */
+export function rewardWindowForStreak(streak: number): RewardWindow {
+  const day = rewardPhaseForStreak(streak).rewardDay;
+  const week = Math.floor((day - 1) / REWARD_WEEK_LENGTH) + 1;
+  const start = (week - 1) * REWARD_WEEK_LENGTH + 1;
+  return {
+    day,
+    week,
+    slots: Array.from({ length: REWARD_WEEK_LENGTH }, (_, i) => rewardSlot(start + i)),
+  };
 }

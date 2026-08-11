@@ -8,6 +8,8 @@ import {
   ArrowRight,
   BadgeCheck,
   Check,
+  CheckCircle2,
+  Clock,
   Lock,
   MessageCircle,
   ShieldCheck,
@@ -31,7 +33,22 @@ import { cn } from "@/lib/utils";
  * Anyone can read the first three steps — that's the pitch. Booking a
  * consultant is the Pro half, so the last step swaps the picker for the shared
  * `ProPaywall` when the viewer isn't Pro.
+ *
+ * ── Why it wears the package-card skin ─────────────────────────────────────
+ * The two tabs sell the same thing at different sizes, so they share one
+ * visual system with `package-course-card.tsx`: fanned sheets behind the
+ * surface, a large faint icon watermark, an accent ring, accent check marks on
+ * the lists, and the dashed-circle mentor slot. Read that file before changing
+ * any of it here — the treatments are meant to stay in step.
+ *
+ * The rotations are the one thing that does *not* transfer verbatim. A card is
+ * ~320px wide and can afford 3–5°; this panel is the width of the page, where
+ * the same angle would throw the corners tens of pixels off the grid, so the
+ * leaves sit at well under a degree.
  */
+
+/** Shared with the package cards — the 1-on-1 wears the brand green. */
+const ACCENT = "#2ecc71";
 
 const STEPS = [
   "How it works",
@@ -120,9 +137,39 @@ export function StrategyPanel() {
   );
 
   return (
-    <div className="pt-2">
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
-        <div className="grid lg:grid-cols-[248px_1fr]">
+    <div className="relative pt-2">
+      {/* Bundled sheets behind the panel — same idea as the package cards, at
+          panel scale (see the header note on why the angles are so much
+          smaller). Inset from the top by the wrapper's own pt-2. */}
+      <span
+        aria-hidden
+        className="absolute inset-x-0 bottom-0 top-2 rounded-2xl border border-border/60 bg-card [transform:rotate(-0.25deg)_translate(9px,10px)]"
+      />
+      <span
+        aria-hidden
+        className="absolute inset-x-0 bottom-0 top-2 rounded-2xl border [transform:rotate(0.2deg)_translate(-9px,7px)]"
+        style={{
+          backgroundColor: `color-mix(in oklab, ${ACCENT} 6%, var(--color-card))`,
+          borderColor: `color-mix(in oklab, ${ACCENT} 18%, var(--color-border))`,
+        }}
+      />
+
+      <div
+        className="relative overflow-hidden rounded-2xl border border-transparent bg-card"
+        style={{ boxShadow: `0 0 0 1.5px ${ACCENT}, 0 1px 2px rgb(0 0 0 / 0.06)` }}
+      >
+        {/* Watermark — the tab's own icon as a large tonal mark, the same
+            treatment the package cards give their skill icon. Before the
+            content in DOM order so it stays under the text without z-index. */}
+        <MessageCircle
+          size={250}
+          strokeWidth={1.1}
+          className="pointer-events-none absolute -bottom-12 -right-10 opacity-[0.09]"
+          style={{ color: ACCENT }}
+          aria-hidden
+        />
+
+        <div className="relative grid lg:grid-cols-[248px_1fr]">
           {/* ── Step rail ─────────────────────────────────────────────── */}
           <div className="border-b border-border bg-surface/50 p-6 lg:border-b-0 lg:border-r lg:p-7">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-primary">
@@ -231,12 +278,17 @@ export function StrategyPanel() {
                     You book a call below, talk it through, and keep the line
                     open on Telegram afterwards. They can help you with:
                   </p>
+                  {/* Accent check marks, exactly as the package cards mark
+                      their highlights — the two lists are the same promise. */}
                   <ul className="space-y-2.5">
                     {HELPS_WITH.map((t) => (
                       <li key={t} className="flex items-start gap-2.5">
-                        <span
+                        <CheckCircle2
+                          size={15}
+                          strokeWidth={2.5}
+                          className="mt-[3px] shrink-0"
+                          style={{ color: ACCENT }}
                           aria-hidden
-                          className="mt-[7px] size-1.5 shrink-0 rounded-full bg-primary"
                         />
                         <span className="text-[13.5px] leading-snug text-foreground">
                           {t}
@@ -256,9 +308,13 @@ export function StrategyPanel() {
                   <ul className="space-y-4">
                     {OUTCOMES.map((item) => (
                       <li key={item.title} className="flex gap-3">
-                        <span className="mt-0.5 flex size-[19px] shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary">
-                          <Check size={11} strokeWidth={3.5} aria-hidden />
-                        </span>
+                        <CheckCircle2
+                          size={17}
+                          strokeWidth={2.5}
+                          className="mt-0.5 shrink-0"
+                          style={{ color: ACCENT }}
+                          aria-hidden
+                        />
                         <div className="min-w-0">
                           <p className="text-[14px] font-black leading-tight tracking-tight text-foreground">
                             {item.title}
@@ -279,14 +335,25 @@ export function StrategyPanel() {
                   title="The person on the other end"
                   subtitle="You're matched with one consultant and stay with them — not a support queue where you re-explain yourself every time."
                 >
+                  {/* Mentor slot — the package cards' dashed-circle placeholder,
+                      at the larger size this panel has room for. It stays a
+                      placeholder until real consultant profiles are wired up. */}
                   <div className="flex items-start gap-4 rounded-xl border border-border bg-surface/50 p-4">
                     <span className="relative shrink-0">
-                      <span className="flex size-11 items-center justify-center rounded-full bg-primary/12 text-primary">
+                      <span
+                        className="flex size-11 items-center justify-center rounded-full border border-dashed"
+                        style={{
+                          borderColor: `color-mix(in oklab, ${ACCENT} 45%, var(--color-border))`,
+                          backgroundColor: `color-mix(in oklab, ${ACCENT} 8%, transparent)`,
+                          color: ACCENT,
+                        }}
+                      >
                         <BadgeCheck size={20} strokeWidth={2.25} aria-hidden />
                       </span>
                       <span
                         aria-hidden
-                        className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-card bg-primary"
+                        className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-card"
+                        style={{ backgroundColor: ACCENT }}
                       />
                     </span>
                     <div className="min-w-0">
@@ -424,8 +491,11 @@ export function StrategyPanel() {
                   Back
                 </button>
               ) : (
-                <span className="text-[12px] font-semibold text-muted-foreground">
-                  Takes about a minute
+                /* Same mono meta line the package cards run under their
+                   highlights, so both tabs state their time cost the same way. */
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-muted-foreground/70">
+                  <Clock size={12} aria-hidden />
+                  30-min call · takes a minute to book
                 </span>
               )}
 

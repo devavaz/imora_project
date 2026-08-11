@@ -28,31 +28,44 @@
  * TFNG, …) fall through to the shared `QuestionRenderer`.
  */
 
-import React, { useCallback, useMemo, useState } from "react";
+import React, { memo, useCallback, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { Keyboard } from "lucide-react";
 
 import type { QuestionGroup, QuestionItem } from "@/data/cambridge/types";
 import { cn } from "@/lib/utils";
 import { parseStyledTitle, styledTitleClass } from "@/lib/title-style";
 import { AdminImageSlot } from "@/components/AdminImageSlot";
+// Import helpers from leaf modules — not the `reading-questions` barrel — so
+// tree-shaking never pulls `QuestionRenderer` (and its view graph) into the
+// initial CD chunk. ContextBlock is the common handout path; QuestionRenderer
+// is fallthrough-only and loaded via `next/dynamic` below.
+import { resolveRenderType } from "./reading/question-type";
+import { renderInstructions } from "./reading/instructions";
 import {
-  ContextBlock,
-  QuestionRenderer,
   contextCoveredNumbers,
-  extractStem,
   hasAnswerBlank,
-  isAnswerCorrect,
-  parseFlowChartSteps,
-  renderContextWithBlanks,
-  renderInstructions,
   resolveBlankNumbers,
-  resolveRenderType,
+} from "./reading/blank-resolve";
+import {
+  extractStem,
+  isAnswerCorrect,
+  renderContextWithBlanks,
   type AnswerValue,
-} from "./reading/reading-questions";
+} from "./reading/blank-inputs";
+import { parseFlowChartSteps } from "./reading/flow-chart-parse";
+import { ContextBlock } from "./reading/context-block";
 import {
   DEFAULT_LAYOUT_PROFILE,
   type LayoutProfile,
 } from "@/data/cambridge/layout-profiles";
+
+// Fallthrough for types this file renders no differently from the shared
+// surface (matching, TFNG, …). Dynamic so flow-chart / matching-dnd / map
+// view chunks stay out of the initial CD bundle.
+const QuestionRenderer = dynamic(() =>
+  import("./reading/question-renderer").then((m) => m.QuestionRenderer),
+);
 
 /* ------------------------------------------------------------------ */
 /* Measured tokens                                                     */
@@ -814,7 +827,7 @@ function CdImage({
 /* Renderer                                                            */
 /* ------------------------------------------------------------------ */
 
-export function CdQuestions(props: CdQuestionsProps) {
+function CdQuestionsImpl(props: CdQuestionsProps) {
   const {
     group,
     answers,
@@ -1387,3 +1400,55 @@ export function CdQuestions(props: CdQuestionsProps) {
   // in our shared surface.
   return <QuestionRenderer {...props} />;
 }
+
+
+/**
+ * Everything this component reads out of `answers`, `markedQuestions`,
+ * `correctAnswers` and `activeQuestion` is addressed by question number inside
+ * `group.range` (multiple_choice_multi stores under `group.range[0]`). So two
+ * renders are equivalent whenever nothing in *this group's* range moved — even
+ * though `answers` itself is a fresh object after every keystroke.
+ *
+ * A plain memo would be useless here for exactly that reason: typing one
+ * character replaces the whole answers map, so reference equality fails for
+ * every group on the page. This comparator is what keeps a keystroke in
+ * question 14 from re-rendering questions 1-13 and 15-40.
+ */
+function sameVisibleState(prev: CdQuestionsProps, next: CdQuestionsProps): boolean {
+  if (
+    prev.group !== next.group ||
+    prev.onAnswer !== next.onAnswer ||
+    prev.onToggleMark !== next.onToggleMark ||
+    prev.setActiveQuestion !== next.setActiveQuestion ||
+    prev.registerQuestionRef !== next.registerQuestionRef ||
+    prev.onExplainRequest !== next.onExplainRequest ||
+    prev.submitted !== next.submitted ||
+    prev.mapImageUrl !== next.mapImageUrl ||
+    prev.adminSlotId !== next.adminSlotId ||
+    prev.layout !== next.layout ||
+    prev.module !== next.module ||
+    prev.paragraphLabels !== next.paragraphLabels
+  ) {
+    return false;
+  }
+
+  const [start, end] = next.group.range;
+  const covers = (q: number) => q >= start && q <= end;
+  // The active-question ring only shows inside the owning group, so a move
+  // between two other groups changes nothing here.
+  if (
+    prev.activeQuestion !== next.activeQuestion &&
+    (covers(prev.activeQuestion) || covers(next.activeQuestion))
+  ) {
+    return false;
+  }
+
+  for (let q = start; q <= end; q += 1) {
+    if (prev.answers[q] !== next.answers[q]) return false;
+    if (prev.markedQuestions[q] !== next.markedQuestions[q]) return false;
+    if (prev.correctAnswers[q] !== next.correctAnswers[q]) return false;
+  }
+  return true;
+}
+
+export const CdQuestions = memo(CdQuestionsImpl, sameVisibleState);

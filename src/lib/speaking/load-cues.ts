@@ -6,6 +6,7 @@ import {
   getCambridgeCatalog,
   type CatalogSpeakingSummary,
 } from "@/data/cambridge/queries";
+import { hasLocalCambridgeContent } from "@/data/cambridge/local-loader";
 import type { CueCard } from "./cues";
 import { CUE_CARDS } from "./cues";
 import { isPart2, part2ToCueCard } from "./from-cambridge";
@@ -85,8 +86,10 @@ export async function loadPart2Cues(): Promise<{
     const index = await getCambridgeBookIndex();
     const cues = fromSummaries(index).filter((c) => c.topic.length >= 8);
 
-    // Summaries may still be old (first-line cue only) — if too few real cards, full catalog.
-    if (cues.length < 15) {
+    // Summaries may still be old (first-line cue only). Expand via full catalog
+    // only when local JSON is on disk — Firestore full-catalog scans are too
+    // expensive for a cue bank (prefer static fallback instead).
+    if (cues.length < 15 && hasLocalCambridgeContent()) {
       const full = await fromFullCatalog();
       if (full.length > cues.length) {
         return { cues: dedupe(full), source: "catalog" };
@@ -100,11 +103,13 @@ export async function loadPart2Cues(): Promise<{
     console.error("loadPart2Cues failed", err);
   }
 
-  try {
-    const full = await fromFullCatalog();
-    if (full.length > 0) return { cues: dedupe(full), source: "catalog" };
-  } catch (err) {
-    console.error("loadPart2Cues catalog failed", err);
+  if (hasLocalCambridgeContent()) {
+    try {
+      const full = await fromFullCatalog();
+      if (full.length > 0) return { cues: dedupe(full), source: "catalog" };
+    } catch (err) {
+      console.error("loadPart2Cues catalog failed", err);
+    }
   }
 
   return { cues: CUE_CARDS, source: "fallback" };

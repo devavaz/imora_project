@@ -43,8 +43,8 @@ import { useAuth } from "@/context/AuthContext";
 import { fetchWithSessionRetry } from "@/lib/session-client";
 import { localDateString } from "@/lib/local-day";
 import {
-  rewardPhaseForStreak,
-  rewardSlotsForPhase,
+  REWARD_CYCLE_LENGTH,
+  rewardWindowForStreak,
 } from "@/lib/daily-rewards";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 // Vocabulary library summary (real deck word counts; SRS progress not tracked
@@ -657,24 +657,24 @@ export default function HomeClient({
     (d) => d === todayStr || (typeof d === "string" && d.startsWith(todayStr)),
   );
   const currentStreak = profile?.streak || 1;
-  // Progressive track: 1–7 → /7, 8–14 → /14, 15–28 → /28 (then cycles on 28).
-  const rewardPhase = rewardPhaseForStreak(currentStreak);
-  const currentDayOfWeek = rewardPhase.day;
+  // One week of chips at a time: days 1–7, then 8–14, … so the card never grows.
+  const rewardWindow = rewardWindowForStreak(currentStreak);
+  const currentRewardDay = rewardWindow.day;
 
-  const dynamicLoginRewards = rewardSlotsForPhase(rewardPhase.length).map((slot) => {
-    const isToday = slot.day === currentDayOfWeek;
-    const isPast = slot.day < currentDayOfWeek;
+  const dynamicLoginRewards = rewardWindow.slots.map((slot) => {
+    const isToday = slot.day === currentRewardDay;
+    const isPast = slot.day < currentRewardDay;
     const isClaimed = isPast || (isToday && hasClaimedToday);
     const special = slot.def.special === true;
     const isFreeze = slot.def.freeze === true;
-    const icon = isFreeze ? Shield : special ? Gift : slot.day >= 5 ? Lightning : Star;
+    const icon = isFreeze ? Shield : special ? Gift : slot.position >= 5 ? Lightning : Star;
     const color = isFreeze
       ? "text-blue-500"
       : special
         ? "text-coral"
-        : slot.day >= 6
+        : slot.position >= 6
           ? "text-violet-500"
-          : slot.day >= 3
+          : slot.position >= 3
             ? "text-primary"
             : "text-amber-500";
     return {
@@ -1108,14 +1108,10 @@ export default function HomeClient({
                     <div className="mb-3 flex items-center justify-between max-md:mb-2">
                       <span className="text-xs font-bold text-foreground max-md:text-[11px]">Daily Rewards</span>
                       <span className="text-[10px] font-bold text-muted">
-                        Day {currentDayOfWeek}/{rewardPhase.length}
+                        Day {currentRewardDay}/{REWARD_CYCLE_LENGTH}
                       </span>
                     </div>
-                    <div
-                      className={`grid grid-cols-7 gap-2 max-md:gap-1.5 ${
-                        rewardPhase.length > 7 ? "max-h-[220px] overflow-y-auto pr-0.5" : ""
-                      }`}
-                    >
+                    <div className="grid grid-cols-7 gap-2 max-md:gap-1.5">
                       {dynamicLoginRewards.map((day) => (
                         <div key={day.day} className="flex flex-col items-center">
                           <div className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-all max-md:h-8 max-md:w-8 ${

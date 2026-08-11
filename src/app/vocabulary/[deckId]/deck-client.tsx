@@ -19,7 +19,8 @@ import { speakWord, useVocabProgress } from "@/hooks/useVocabProgress";
 import { cn } from "@/lib/utils";
 import { MY_WORDS_DECK_ID } from "@/lib/vocab/saved";
 import { mergeWordProgress, type VocabWordState } from "@/lib/vocab/srs";
-import { getDeck, getDeckWords, type Word } from "../data";
+import { getDeck, type Word } from "../data";
+import { getDeckWords } from "../pools";
 
 function Ring({
   percent,

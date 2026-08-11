@@ -28,6 +28,9 @@
 
 # one-off scratch/debug output
 scratch-*.json
+.probe.mjs
+scripts/tts/*.log
+scripts/tts/*-queue.json
 
 # debug
 npm-debug.log*
@@ -59,3 +62,10 @@ next-env.d.ts
 # Personal local-only study pages — never deploy (2.7MB+ prerendered HTML each)
 /src/app/bbc/
 /src/app/tts/
+
+# OCR/PDF extraction scratch from the Cambridge import pipeline (~98MB).
+# Intermediates only — the extracted content lives in src/data/cambridge/books.
+# Kept on disk for in-flight extraction work, but never committed or deployed.
+/.tmp-c17/
+/.tmp/
+/tmp/

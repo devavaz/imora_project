@@ -185,7 +185,9 @@ export async function POST(request: Request) {
     if (moduleRaw !== "writing" && moduleRaw !== "speaking") {
       return NextResponse.json({ error: "Invalid module" }, { status: 400 });
     }
-    const module: GradeModule = moduleRaw;
+    // Not `module`: assigning that name shadows the CommonJS binding webpack
+    // wraps every module in (@next/next/no-assign-module-variable).
+    const gradeModule: GradeModule = moduleRaw;
     if (typeof body.text !== "string" || body.text.trim().length < 20) {
       return NextResponse.json(
         { error: "Please provide a response of at least 20 characters." },
@@ -194,7 +196,7 @@ export async function POST(request: Request) {
     }
 
     const input = gradeInputFromBody({
-      module,
+      module: gradeModule,
       taskType: body.taskType,
       prompt: body.prompt,
       text: body.text.trim(),
@@ -227,14 +229,14 @@ export async function POST(request: Request) {
 
     // 4) Billable budget per module (Free 50/month, Pro 6/day) — check only,
     //    count after a successful Gemini call.
-    const quota = await assertGradeQuota(user.uid, isPro, module);
+    const quota = await assertGradeQuota(user.uid, isPro, gradeModule);
     if (!quota.ok) return quota.response;
 
     // 5) Gemini (the expensive part)
     const grade = await gradeWithGemini(input);
     memSet(key, grade);
     void durableSet(key, grade);
-    const used = await incrementGradeQuota(user.uid, module, quota.period);
+    const used = await incrementGradeQuota(user.uid, gradeModule, quota.period);
     const remaining = used < 0 ? -1 : Math.max(0, quota.limit - used);
 
     return NextResponse.json({
@@ -244,7 +246,7 @@ export async function POST(request: Request) {
       // `remainingToday` kept for older clients (now the period's remaining).
       remainingToday: remaining,
       period: quota.period,
-      module,
+      module: gradeModule,
     });
   } catch (error) {
     const msg = (error as Error).message ?? "";

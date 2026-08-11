@@ -1,5 +1,8 @@
 import type { NextConfig } from "next";
 
+/** ~13MB of authoring JSON, read off disk at runtime by local-loader.ts. */
+const CAMBRIDGE_BOOKS = ["./src/data/cambridge/books/**/*"];
+
 const nextConfig: NextConfig = {
   // Don't leak framework fingerprint; tiny response-size win.
   poweredByHeader: false,
@@ -7,6 +10,35 @@ const nextConfig: NextConfig = {
   // Karaoke timings live on R2 (`bbc/timings/<id>.json`) and are fetched at
   // request time — do not bundle src/data/bbc/timings into the serverless
   // function (see src/data/bbc/timings-server.ts).
+
+  // Cambridge books are read at runtime via fs (local-loader.ts), not static
+  // imports — NFT cannot see them. Without this include, Vercel functions fall
+  // back to full Firestore catalog scans (~200 test docs) on every cold path.
+  //
+  // Scoped per route rather than globally: the books are ~13MB, and a `/*` key
+  // copied them into EVERY function — /api/auth/session included. Only these
+  // routes transitively import src/data/cambridge/queries.ts (which is the only
+  // thing that touches local-loader). Regenerate with the import trace if the
+  // graph changes; missing an entry is not a breakage, just a silent fall back
+  // to the Firestore path for that route.
+  outputFileTracingIncludes: {
+    "/tests": CAMBRIDGE_BOOKS,
+    "/tests/**": CAMBRIDGE_BOOKS,
+    "/drills/**": CAMBRIDGE_BOOKS,
+    "/home": CAMBRIDGE_BOOKS,
+    "/courses/[skill]/[courseId]/[lessonId]": CAMBRIDGE_BOOKS,
+    "/api/home": CAMBRIDGE_BOOKS,
+    "/api/exams/**": CAMBRIDGE_BOOKS,
+    "/api/drills/**": CAMBRIDGE_BOOKS,
+    "/api/cambridge-audio": CAMBRIDGE_BOOKS,
+    "/api/admin/cambridge-assets": CAMBRIDGE_BOOKS,
+    "/api/ai": CAMBRIDGE_BOOKS,
+    "/api/grade": CAMBRIDGE_BOOKS,
+    "/api/speaking/**": CAMBRIDGE_BOOKS,
+    "/api/planner/**": CAMBRIDGE_BOOKS,
+    "/api/telegram/**": CAMBRIDGE_BOOKS,
+    "/api/bot/**": CAMBRIDGE_BOOKS,
+  },
 
   // Per-page tree-shaking for icon and SDK barrel imports.
   // Cuts ~30-80KB per icon-heavy route and prunes unused Firebase modules.

@@ -13,6 +13,7 @@
 
 import { execFileSync } from "node:child_process";
 import { db } from "../lib/fb.mjs";
+import { rebuildDrillCounts } from "../lib/rebuild-drill-counts.mjs";
 
 // ── CLI args ────────────────────────────────────────────────────────────────
 const arg  = (k, d) => { const a = process.argv.find(x => x.startsWith(`--${k}=`)); return a ? a.split("=")[1] : d; };
@@ -440,3 +441,12 @@ while (generated < count && attempts < MAX_ATTEMPTS) {
 
 console.log(`\nDone. Generated ${generated}/${count} drill(s).`);
 if (generated < count) console.log(`(${attempts} attempts — some topics/types failed or were skipped)`);
+
+if (generated > 0 && !dryRun) {
+  try {
+    await rebuildDrillCounts();
+    console.log("✓ refreshed drills_meta/daily counts");
+  } catch (err) {
+    console.warn("⚠ drills_meta rebuild failed:", err?.message ?? err);
+  }
+}

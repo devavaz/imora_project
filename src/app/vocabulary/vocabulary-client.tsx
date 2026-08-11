@@ -23,9 +23,11 @@ import { summarizeDeckProgress } from "@/lib/vocab/srs";
 import {
   DECKS,
   FREE_VOCAB_DECK_ID,
-  getDeckWords,
   type Deck,
 } from "./data";
+// Headwords only — this page summarises progress for every deck, and importing
+// the full pools would pull ~600KB of word bodies into the route bundle.
+import { getDeckHeadwords } from "./deck-words";
 
 function deckIsFree(deckId: string) {
   return deckId === FREE_VOCAB_DECK_ID || deckId === MY_WORDS_DECK_ID;
@@ -45,7 +47,7 @@ export function VocabularyClient() {
       const words =
         deck.id === MY_WORDS_DECK_ID
           ? asFlashcards
-          : getDeckWords(deck.id);
+          : getDeckHeadwords(deck.id);
       const summary = summarizeDeckProgress(words, deck.id, entries);
       return {
         deck: {

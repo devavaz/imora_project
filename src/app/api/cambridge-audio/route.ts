@@ -5,6 +5,7 @@ import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getUser } from "@/lib/auth-server";
 import { canAccessAudioPath } from "@/lib/pro/server";
+import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { getR2Client, R2_BUCKET } from "@/lib/r2";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,16 @@ function prefersStream(ua: string): boolean {
 export async function GET(request: Request) {
   const user = await getUser();
   if (!user) return new Response("Unauthorized", { status: 401 });
+
+  // Bound signed-URL minting + Safari proxy bandwidth (abuse / hot-link storms).
+  // Listening exams only need a handful of GETs per section; keep headroom for
+  // retries without letting one client stream-proxy endlessly.
+  const limited = await checkRateLimit(callerKey(request, user.uid), {
+    scope: "cambridge.audio",
+    limit: 90,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   const url = new URL(request.url);
   const raw = url.searchParams.get("p") || "";

@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { PageShell, PAGE_DESCRIPTION_CLASS, PAGE_TITLE_CLASS } from "@/components/PageShell";
-import { ArrowLeft, ArrowRight, CaretRight, Clock, Play } from "@phosphor-icons/react";
-import { findAdmissionPackage } from "@/data/admission/packages";
+import { ArrowLeft, ArrowRight, CaretRight, CheckCircle, Clock, Lock, Play } from "@phosphor-icons/react";
+import { findAdmissionPackage, isLessonPublished } from "@/data/admission/packages";
+import { useAdmissionProgress } from "@/lib/admission/lesson-notes";
 
 function pick(v: string | string[] | undefined): string {
   return Array.isArray(v) ? v[0] ?? "" : v ?? "";
@@ -15,6 +16,8 @@ export default function PackageLessonsPage() {
   const params = useParams();
   const packageId = pick(params.packageId);
   const pkg = findAdmissionPackage(packageId);
+  // Before the not-found return: hooks can't sit behind a conditional.
+  const { isDone } = useAdmissionProgress();
 
   if (!pkg) {
     return (
@@ -31,6 +34,10 @@ export default function PackageLessonsPage() {
   }
 
   const { title, tagline, icon: Icon, accent, lessons } = pkg;
+  const published = lessons.filter(isLessonPublished);
+  const doneCount = published.filter((l) => isDone(pkg.slug, l.slug)).length;
+  /** First unfinished lesson — the one that expands and reads "Start here". */
+  const nextUpSlug = published.find((l) => !isDone(pkg.slug, l.slug))?.slug ?? null;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -65,32 +72,47 @@ export default function PackageLessonsPage() {
             className="rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider"
             style={{ backgroundColor: `color-mix(in oklab, ${accent} 12%, transparent)`, color: accent }}
           >
-            Coming soon
+            {published.length === 0
+              ? "Coming soon"
+              : `${doneCount} of ${published.length} done`}
           </span>
         </div>
 
         {/* Lessons path — mirrors the course lesson timeline: a connecting
-            line behind each node, and only the first lesson expands to
-            preview its summary since packages don't have progress yet. */}
+            line behind each node. Published lessons open the lesson shell;
+            the rest stay inert until their body is written. The first
+            unfinished lesson expands to preview its summary. */}
         <div className="relative">
           <span aria-hidden className="pointer-events-none absolute left-7 top-5 bottom-5 w-px bg-border" />
 
           <div>
-            {lessons.map((lesson, i) => {
-              const expanded = i === 0;
-              return (
-                <div key={lesson.slug} className="relative flex items-start gap-3.5 rounded-lg px-2 py-2.5">
+            {lessons.map((lesson) => {
+              const open = isLessonPublished(lesson);
+              const done = open && isDone(pkg.slug, lesson.slug);
+              const expanded = lesson.slug === nextUpSlug;
+              const highlight = expanded || done;
+
+              const inner = (
+                <>
                   <span
                     className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                      expanded ? "" : "bg-background text-muted-foreground/60 border-border"
+                      highlight ? "" : "bg-background text-muted-foreground/60 border-border"
                     }`}
                     style={
-                      expanded
+                      highlight
                         ? { backgroundColor: `color-mix(in oklab, ${accent} 14%, transparent)`, color: accent, borderColor: "currentColor" }
                         : undefined
                     }
                   >
-                    {expanded ? <Play size={13} weight="fill" /> : <CaretRight size={14} weight="bold" />}
+                    {done ? (
+                      <CheckCircle size={16} weight="fill" />
+                    ) : expanded ? (
+                      <Play size={13} weight="fill" />
+                    ) : open ? (
+                      <CaretRight size={14} weight="bold" />
+                    ) : (
+                      <Lock size={13} weight="bold" />
+                    )}
                   </span>
 
                   <div className="min-w-0 flex-1 pt-1.5">
@@ -102,6 +124,11 @@ export default function PackageLessonsPage() {
                           style={{ backgroundColor: `color-mix(in oklab, ${accent} 12%, transparent)`, color: accent }}
                         >
                           Start here
+                        </span>
+                      )}
+                      {!open && (
+                        <span className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-muted-foreground">
+                          Coming soon
                         </span>
                       )}
                     </div>
@@ -116,6 +143,20 @@ export default function PackageLessonsPage() {
                     <Clock size={10} weight="duotone" />
                     {lesson.minutes}m
                   </span>
+                </>
+              );
+
+              return open ? (
+                <Link
+                  key={lesson.slug}
+                  href={`/admission/packages/${pkg.slug}/${lesson.slug}`}
+                  className="relative flex items-start gap-3.5 rounded-lg px-2 py-2.5 transition-colors hover:bg-surface"
+                >
+                  {inner}
+                </Link>
+              ) : (
+                <div key={lesson.slug} className="relative flex items-start gap-3.5 rounded-lg px-2 py-2.5 opacity-60">
+                  {inner}
                 </div>
               );
             })}
@@ -129,7 +170,9 @@ export default function PackageLessonsPage() {
         >
           <div>
             <p className="text-sm font-bold text-foreground">Want this package?</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">Talk to us to enroll — lesson content unlocks once you&apos;re in.</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              The lessons are free to read — enrolling adds {pkg.mentorRole.toLowerCase()}, feedback on your work, and 1-on-1 sessions.
+            </p>
           </div>
           <Link
             href="/pricing"

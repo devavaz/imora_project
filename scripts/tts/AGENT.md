@@ -790,11 +790,17 @@ rotate — don't reuse the same voice in back-to-back drills.
 - S3: students disagree and build on each other — the disagreement is where answers
   and distractors live. Tutor guides, questions, and corrects.
 
-**Letter spelling (names / places) — do NOT re-spell letters every time:**
+**Letter spelling (names / places) — spell ONCE; never re-spell the letter chain:**
 
 Hyphen chains (`W-H-I-T-F-I-E-L-D`) make Kokoro race through letters. When you *do*
 spell letters, use **comma-space** only (`"F, A, I, R, C, H, I, L, D."`) with
 `"gapAfterMs": 600`. Never hyphens.
+
+**HARD RULE (validator ERROR):** after anyone spells 4+ letters, the next speaker
+must **not** repeat that letter chain. Confirm with the **spoken name/word only**
+(`"Fairchild — thank you."`). Re-spelling letters (Caller spells → Receptionist
+re-spells the same letters) makes the blank too easy. Digit read-backs for phones
+are still OK — that rule is for **letters**, not numbers.
 
 **Default for surnames / place names — no letter re-spell loop:**
 
@@ -818,11 +824,11 @@ spell letters, use **comma-space** only (`"F, A, I, R, C, H, I, L, D."`) with
 
 ✗ Avoid by default:
 - `"last three letters again?"` + `"I, L, D."` re-spell on every S1 form
-- Two full letter-spells of the same name
+- Two full letter-spells of the same name (including confirm-turn re-spells)
 - Spelling out ordinary words that are clear when spoken
 
-Long names (9+ letters): if spelling, may split across two turns — still **no**
-extra 2–3 letter re-confirm after.
+Long names (9+ letters): if spelling, may split across two turns **by the same
+speaker** — still **no** other-speaker letter re-confirm after.
 
 **Digit-by-digit numbers (phone, postcodes with digits, reference codes) — OK to repeat:**
 
@@ -1187,7 +1193,7 @@ The word "Section" must not appear in any Narrator turn.
 13. 3–5 traps (scaled to question count); ~750–1000 words; ~40–55 turns; 4–6 min audio.
 14. `voices`: all Kokoro British; Narrator = `bm_george`; no two speakers share a voice.
 15. Only the Narrator intro has `gapAfterMs: 900`.
-16. Letter spelling is optional (uncommon names only): comma-space letters, **once**, no “last three again” re-spell; default = spoken name + spoken echo.
+16. Letter spelling is optional (uncommon names only): comma-space letters, **once**, then spoken-name echo only — **never** re-spell the letter chain on the confirm turn (validator ERROR).
 17. Digit-by-digit number turns: comma-space digits, `gapAfterMs: 500`, and read-back confirmation is encouraged.
 18. Opening narrator turn has `gapAfterMs: 4000` (prep pause).
 19. Multi-group drills have a “Now look at questions X to Y.” narrator turn with `gapAfterMs: 2500` between groups.

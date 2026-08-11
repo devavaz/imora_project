@@ -9,6 +9,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { db } from "../lib/fb.mjs";
+import { rebuildDrillCounts } from "../lib/rebuild-drill-counts.mjs";
 
 const id        = process.argv[2];
 const dryRun    = process.argv.includes("--dry-run");
@@ -50,4 +51,12 @@ console.log(`✓ Seeded → drills/${docId}`);
 console.log(`  type: ${doc.question_type}  difficulty: ${doc.difficulty}  topic: ${doc.topic}`);
 console.log(`  passage: "${doc.data.passage.title}" (${doc.data.passage.paragraphs.length} paragraphs)`);
 console.log(`  questions: ${doc.data.group.range[0]}–${doc.data.group.range[1]}`);
+
+try {
+  await rebuildDrillCounts();
+  console.log("✓ refreshed drills_meta/daily counts");
+} catch (err) {
+  console.warn("⚠ drills_meta rebuild failed (hub badges may be stale until npm run drills:rebuild-counts):", err?.message ?? err);
+}
+
 console.log(`\nDrill URL: /drills/${doc.question_type}?skill=reading&id=${docId}`);

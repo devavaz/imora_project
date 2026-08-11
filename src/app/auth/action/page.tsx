@@ -432,7 +432,7 @@ export default function AuthActionPage() {
         className="relative mb-10 flex items-center gap-0.5 transition-opacity hover:opacity-80"
       >
         <Image
-          src="/imora.png"
+          src="/imora.webp"
           alt="Imora"
           width={52}
           height={52}

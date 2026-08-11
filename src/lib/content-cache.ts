@@ -11,11 +11,11 @@
 //     Vercel / multi-process hosts, survives cold starts for the revalidate
 //     window. Values must be JSON-serializable (no Set/Map/class instances).
 //
-// Development: short in-process TTL (see DEV_TTL_MS) so admin/seed edits show
-// on the next refresh within a couple of seconds — override with
-// CONTENT_CACHE_DEV_TTL_MS when doing UI work, so hot reloads stop spending
-// Firestore quota. Full bypass is still available via CONTENT_CACHE_BYPASS=1.
-// Production keeps dual-layer TTL.
+// Development: in-process TTL defaults to 2 minutes so hot reloads don't burn
+// Spark Firestore quota. Override with CONTENT_CACHE_DEV_TTL_MS, or set
+// CONTENT_CACHE_LIVE=1 for the old ~2s "content feels live" window. Full
+// bypass is still available via CONTENT_CACHE_BYPASS=1. Production keeps
+// dual-layer TTL.
 //
 // Cross-app invalidation: get9admin POSTs /api/admin/invalidate-content after
 // a save so the learner app drops its Map immediately (see that route).
@@ -30,18 +30,23 @@ const store = new Map<string, { at: number; value: unknown }>();
 const DEFAULT_TTL_MS = 5 * 60 * 1000;
 
 /**
- * In `next dev`, cap TTL so admin edits appear almost immediately without
- * re-hitting Firestore on every HMR/render (still coalesces refresh storms).
+ * In `next dev`, cap TTL so refresh storms coalesce without re-hitting
+ * Firestore on every HMR/render.
  *
- * Raise it with CONTENT_CACHE_DEV_TTL_MS when you are working on UI rather than
- * content: at 2s every render re-reads Firestore, and a full `cambridge_books`
- * fetch is ~33 document reads — enough to burn the Spark plan's 50k/day cap in
- * an afternoon of hot reloads. `CONTENT_CACHE_DEV_TTL_MS=600000 npm run dev`
- * holds content for 10 minutes instead.
+ * Default is 2 minutes (safe for UI work on Spark). For live content authoring
+ * use `CONTENT_CACHE_LIVE=1` (~2s) or set `CONTENT_CACHE_DEV_TTL_MS` explicitly.
+ * `CONTENT_CACHE_BYPASS=1` disables caching entirely (seeding).
  */
 const DEV_TTL_MS = (() => {
   const raw = Number(process.env.CONTENT_CACHE_DEV_TTL_MS);
-  return Number.isFinite(raw) && raw > 0 ? raw : 2_000;
+  if (Number.isFinite(raw) && raw > 0) return raw;
+  if (
+    process.env.CONTENT_CACHE_LIVE === "1" ||
+    process.env.CONTENT_CACHE_LIVE === "true"
+  ) {
+    return 2_000;
+  }
+  return 120_000;
 })();
 
 /** True when running `next dev`. */

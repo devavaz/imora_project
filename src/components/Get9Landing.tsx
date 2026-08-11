@@ -4,7 +4,6 @@ import React, { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import Footer from "@/components/Footer";
 import { ArrowRight } from "lucide-react";
@@ -15,6 +14,9 @@ import {
   StreakTile,
   AiMarkingTile,
 } from "@/components/landing/tiles";
+import { UniversityRow } from "@/components/landing/university-marks";
+import { Pillars } from "@/components/landing/pillars";
+import { Illustration, RowSpot } from "@/components/landing/illustration";
 
 const AuthModal = dynamic(() => import("@/components/AuthModal"), { ssr: false });
 
@@ -45,7 +47,6 @@ const HERO_BLUR_DATA_URL =
   "data:image/webp;base64,UklGRgoBAABXRUJQVlA4IP4AAAAQBgCdASogABYAPu1sq0+ppiOiMBgIATAdiWwAsR80OniAzkciSwQsiCLxg8pnJOJW3nkQ60z9yoAA+eMSDbrCWYRYky34z9r5eHD1ghBD1BupKVRVf5pZHnf0S/7gxwRJxTK//hWtT7xaYg3s/+wHzC0XC6YmpLLv7gnj9z9ALZc4vEiNOf1QW4AJHmEvIEMs3O/zt0Wjxjmzv0SyznccGWBaeMvQvImQlRqLt8FqQxkGp0X40qXqBU01x6M8D4ZCKBffa+nXvCgvTIibrhzqENN7dkFTs0/r6MmPit6XJ4cFOiRnp/VRlqTpg/H9InriZDuhlM7Qve7kXsa0AA==";
 
 export default function ImoraLanding() {
-  const router = useRouter();
   const { user } = useAuth();
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"signin" | "signup">("signin");
@@ -57,7 +58,6 @@ export default function ImoraLanding() {
     setAuthView("signin");
     setAuthOpen(true);
   };
-  const goTo = (href: string) => (user ? router.push(href) : openAuth());
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -66,24 +66,6 @@ export default function ImoraLanding() {
   }, []);
 
   const platformRef = useReveal();
-
-  // Universities — text wordmarks by design; drop a monochrome SVG into
-  // /public/universities and add `logo: "/universities/<file>.svg"` to swap one in.
-  const universities: { name: string; full: string; logo?: string }[] = [
-    { name: "Harvard", full: "Harvard University" },
-    { name: "Stanford", full: "Stanford University" },
-    { name: "Oxford", full: "University of Oxford" },
-    { name: "Cambridge", full: "University of Cambridge" },
-    { name: "MIT", full: "Massachusetts Institute of Technology" },
-    { name: "Imperial College", full: "Imperial College London" },
-    { name: "Carnegie Mellon", full: "Carnegie Mellon University" },
-    { name: "ETH Zürich", full: "ETH Zürich" },
-    { name: "Toronto", full: "University of Toronto" },
-    { name: "Melbourne", full: "University of Melbourne" },
-    { name: "UCL", full: "University College London" },
-    { name: "NUS", full: "National University of Singapore" },
-    { name: "Sydney", full: "University of Sydney" },
-  ];
 
   return (
     <div className="imora-landing relative min-h-screen w-screen overflow-x-hidden min-[901px]:-ml-[180px]">
@@ -96,7 +78,7 @@ export default function ImoraLanding() {
         <div className="container-wide flex h-16 items-center justify-between">
           <Link href="/" className="flex items-center transition-opacity hover:opacity-90">
             <Image
-              src="/imora.png"
+              src="/imora.webp"
               alt="Imora"
               width={56}
               height={56}
@@ -138,7 +120,6 @@ export default function ImoraLanding() {
             the section CSS background; <picture> picks the right file by viewport.
             Page-level <link rel="preload media=...> matches the same breakpoints.
           */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <picture className="absolute inset-0">
             <source media="(max-width: 767px)" srcSet="/newhero-mobile.webp" type="image/webp" />
             <source media="(min-width: 768px)" srcSet="/newhero.webp" type="image/webp" />
@@ -165,19 +146,31 @@ export default function ImoraLanding() {
 
           <div className="container-wide relative flex flex-1 flex-col items-center pb-14 pt-40 text-center sm:pt-48 lg:pt-56">
             <h1 className="rise rise-1 display max-w-4xl text-[clamp(2.8rem,7vw,5rem)] text-white [text-shadow:0_2px_28px_rgba(7,42,28,0.35)]">
-              Your IELTS opens
-              <br className="max-sm:hidden" /> the{" "}
+              Imora opens
+              <br className="max-sm:hidden" /> a new{" "}
               <span className="accent-serif relative inline-block whitespace-nowrap px-1">
                 world
+                {/*
+                  The loop has to clear an *italic* word with two ascenders, so
+                  the box is deliberately much larger than the text: at a tight
+                  inset the curve drops away from the top edge exactly where the
+                  "ld" rise and cuts straight through them. -rotate-2 tilts the
+                  right side up to sit with the italic lean.
+
+                  The path closes the ellipse and then keeps going — the last
+                  curve is the overshoot, and it rides the outside of the top
+                  edge rather than ending over a letter, which is what makes it
+                  read as one hand-drawn stroke instead of a stray slash.
+                */}
                 <svg
                   viewBox="0 0 240 100"
                   fill="none"
                   preserveAspectRatio="none"
-                  className="absolute -inset-x-2 -inset-y-0.5 h-[calc(100%+0.25rem)] w-[calc(100%+1rem)]"
+                  className="absolute -inset-x-5 -inset-y-2 h-[calc(100%+1rem)] w-[calc(100%+2.5rem)] -rotate-2"
                   aria-hidden
                 >
                   <path
-                    d="M168 9 C 216 15, 236 34, 231 55 C 224 82, 162 96, 106 92 C 50 88, 8 70, 9 44 C 10 19, 58 4, 122 6 C 148 7, 176 11, 199 20"
+                    d="M96 6 C 166 2, 235 18, 236 50 C 237 83, 158 97, 95 95 C 33 93, 4 77, 5 49 C 6 21, 40 8, 96 6 C 134 5, 178 9, 212 19"
                     pathLength={1}
                     className="draw-circle"
                     stroke="var(--green)"
@@ -187,43 +180,27 @@ export default function ImoraLanding() {
                   />
                 </svg>
               </span>
-              .
             </h1>
 
             <p className="rise rise-2 mt-6 max-w-2xl rounded-2xl bg-[rgba(3,80,150,0.18)] px-6 py-2.5 text-[16.5px] leading-relaxed text-white backdrop-blur-sm md:rounded-full [text-shadow:0_1px_12px_rgba(3,60,120,0.5)]">
-              200+ real Cambridge mocks, 2,700+ adaptive drills and AI that marks
-              all four skills against the official band descriptors.
+              200+ real Cambridge mocks, 2,700+ adaptive drills and AI marking on
+              all four skills — then a mentor who takes you from your band to the
+              acceptance letter.
             </p>
 
           </div>
 
-          {/* alumni wordmark row — smooth continuous horizontal marquee */}
-          <div className="rise rise-4 relative w-full overflow-hidden pb-10 pt-2 [text-shadow:0_1px_3px_rgba(8,44,24,0.55),0_1px_12px_rgba(8,44,24,0.45)] [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
-            <div className="marquee-strip flex items-center gap-10 whitespace-nowrap">
-              {[...universities, ...universities].map((u, i) => (
-                <span
-                  key={`${u.name}-${i}`}
-                  title={u.full}
-                  className="flex shrink-0 items-center gap-2 text-white/90 transition-colors duration-300 hover:text-white"
-                >
-                  {u.logo ? (
-                    <Image
-                      src={u.logo}
-                      alt={u.full}
-                      width={110}
-                      height={26}
-                      className="h-6 w-auto opacity-80 brightness-0 invert"
-                    />
-                  ) : (
-                    <span className="reading-serif text-[15.5px] font-bold tracking-[0.01em]">
-                      {u.name}
-                    </span>
-                  )}
-                </span>
-              ))}
-            </div>
-          </div>
+          {/* University row — see university-marks.tsx for the logo slot. */}
+          <UniversityRow />
         </section>
+
+        {/* ── What Imora is ───────────────────────────────────────────────
+            Scope before mechanics, and the first thing under the hero: the
+            hero promises a band, this says the platform also carries you
+            through the application, with the gamification layer holding the
+            months between them. The feature rows below then prove each piece
+            of it exists, one frozen interaction at a time. */}
+        <Pillars />
 
         {/* ── Feature rows — one frozen interaction per row ────────────
             Tile and copy swap sides down the page. AI marking leads: it's
@@ -234,6 +211,10 @@ export default function ImoraLanding() {
             className="reveal container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20"
           >
             <div className="max-w-md">
+              {/* Spot mark above the heading — see RowSpot for the sizing rules.
+                  Every feature row carries one; the tile stays the row's focal
+                  point and this reads as a mark on the copy. */}
+              <RowSpot name="row-band-score" />
               <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
                 A band score,
                 <br className="max-sm:hidden" /> with the reasons
@@ -252,6 +233,7 @@ export default function ImoraLanding() {
           <div className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
             <ReadingDecisionTile />
             <div className="max-w-md">
+              <RowSpot name="row-reading-trace" />
               <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
                 Every answer traces
                 <br className="max-sm:hidden" /> back to a line
@@ -268,6 +250,7 @@ export default function ImoraLanding() {
         <section className="bg-white pb-24 sm:pb-32">
           <div className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
             <div className="max-w-md">
+              <RowSpot name="row-listening" />
               <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
                 Nothing goes by
                 <br className="max-sm:hidden" /> too fast
@@ -286,6 +269,7 @@ export default function ImoraLanding() {
           <div className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
             <StudyPlannerTile />
             <div className="max-w-md">
+              <RowSpot name="row-planner" />
               <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
                 A plan that moves
                 <br className="max-sm:hidden" /> when you do
@@ -303,6 +287,7 @@ export default function ImoraLanding() {
         <section className="bg-white pb-24 sm:pb-32">
           <div className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
             <div className="max-w-md">
+              <RowSpot name="row-streak" />
               <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
                 The hard part is
                 <br className="max-sm:hidden" /> showing up daily
@@ -319,33 +304,49 @@ export default function ImoraLanding() {
         </section>
 
         {/* ── Closing CTA ─────────────────────────────────────────────────
-            Full-bleed sage — the same tint as the tiles' trays, so the page
-            ends on the colour it has been using rather than a new one. It's
-            also the only place below the hero that isn't white, which is what
-            makes it read as the end. */}
-        <section className="bg-[#eef4ef] py-24 sm:py-32">
-          <div className="container-wide flex flex-col items-center text-center">
-            <h2 className="max-w-2xl text-[clamp(1.9rem,4vw,3rem)] font-medium leading-[1.12] tracking-[-0.02em] text-neutral-950">
-              Your test date isn&rsquo;t moving.
-            </h2>
-            <p className="mt-5 max-w-lg text-[16px] leading-[1.6] text-neutral-500">
-              Neither should your prep. Start free — your first mock test, drill
-              and lesson are on us, no card needed.
-            </p>
+            A sage tray on the white ground rather than a full-bleed band: the
+            same tint, radius and copy-beside-art rhythm as the feature rows and
+            the concept-card trays up in Pillars, so the page ends inside its own grammar
+            instead of introducing a new surface on the last screen. */}
+        <section className="bg-white pb-24 sm:pb-32">
+          <div className="container-wide">
+            <div className="rounded-2xl bg-[#eef4ef] px-7 py-12 sm:px-14 sm:py-16">
+              {/*
+                Flex, not a 2-col grid, precisely because the art can vanish:
+                `empty:hidden` catches the wrapper when Illustration renders null
+                (see illustration.tsx) and the copy simply takes the tray back —
+                a grid would hold a dead half-row instead.
+              */}
+              <div className="flex flex-col items-start gap-10 lg:flex-row lg:items-center lg:justify-between lg:gap-16">
+                <div className="max-w-xl">
+                  <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
+                    Your test date isn&rsquo;t moving.
+                  </h2>
+                  <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-600">
+                    Neither should your prep. Start free — your first mock test,
+                    drill and lesson are on us, no card needed.
+                  </p>
 
-            {user ? (
-              <Link href="/home" className="cta-primary mt-9 h-12 px-7 text-[15px]">
-                Go to dashboard <ArrowRight className="h-4 w-4" />
-              </Link>
-            ) : (
-              <button onClick={openAuth} className="cta-primary mt-9 h-12 px-7 text-[15px]">
-                Start free <ArrowRight className="h-4 w-4" />
-              </button>
-            )}
+                  {user ? (
+                    <Link href="/home" className="cta-primary mt-8 h-12 px-7 text-[15px]">
+                      Go to dashboard <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  ) : (
+                    <button onClick={openAuth} className="cta-primary mt-8 h-12 px-7 text-[15px]">
+                      Start free <ArrowRight className="h-4 w-4" />
+                    </button>
+                  )}
 
-            <p className="mt-5 text-[13px] text-neutral-400">
-              200+ Cambridge mocks · 2,700+ drills · AI marking on all four skills
-            </p>
+                  <p className="mt-5 text-[13px] text-neutral-500">
+                    200+ Cambridge mocks · 2,700+ drills · AI marking on all four skills
+                  </p>
+                </div>
+
+                <div className="h-[180px] w-full max-w-[300px] shrink-0 self-center empty:hidden sm:h-[230px] lg:max-w-[370px]">
+                  <Illustration name="cta-graduation" alt="" />
+                </div>
+              </div>
+            </div>
           </div>
         </section>
       </main>

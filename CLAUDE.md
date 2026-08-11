@@ -12,7 +12,15 @@ npm run lint         # eslint
 npm run test         # vitest watch mode
 npm run test:run     # vitest single run (CI)
 npx vitest run src/lib/scoring.test.ts   # single test file
+npm run vocab:gen-words                  # regenerate the vocabulary headword index
 ```
+
+`src/app/vocabulary/` is split by weight: `data.ts` holds deck metadata,
+`pools.ts` the ~600KB of word bodies, and the generated `deck-words.ts` a
+headword-only index. The deck list and home dashboard read the light modules —
+importing `pools.ts` from either drags the whole corpus into that route's client
+bundle. After editing a pool, run `npm run vocab:gen-words`; `deck-words.test.ts`
+and `deck-stats.test.ts` fail if either derived copy drifts.
 
 Publish local content JSON to Firestore (the app reads the JSON directly — seed
 only when content is ready to ship):
@@ -108,6 +116,28 @@ so an untouched tree costs one stat sweep.
 checking exactly what production will serve); `CAMBRIDGE_BOOKS_DIR` overrides the
 books path.
 
+`CAMBRIDGE_SOURCE=local` is the opposite: serve JSON and **never** fall back to
+Firestore. Under the default `auto`, a book missing from disk silently falls
+through to a Firestore read — correct for deploys that do not ship the books
+directory, but while content is being authored it burns the Spark read quota
+invisibly and can serve a stale seeded copy over the JSON being edited. In
+`local` mode a missing book is an honest empty result. This is the mode to use
+when editing content through get9admin: the editor writes these JSON files
+directly, so a save is live on the next request with no re-seed. It is set in
+`.env.local` (dev only, gitignored). Do not set it in production unless every
+Cambridge-reading route is in `outputFileTracingIncludes` — without the fallback
+a missing entry serves an empty page instead of degrading to Firestore.
+`local-only.test.ts` guards this by making any Admin SDK call throw.
+
+**Adding a route that reads Cambridge content?** Add it to
+`outputFileTracingIncludes` in `next.config.ts`. The books are read via `fs`, so
+NFT cannot see them, and the include list is scoped per route — a global `/*`
+key copied all 13MB into every serverless function, `/api/auth/session`
+included. Missing an entry is not a breakage: that route silently falls back to
+the Firestore path (slower, more reads). Only local dev hides the mistake, since
+the books directory is always present there — verify against
+`.next/server/**/*.nft.json` after a build.
+
 ### Core data schema
 
 `src/data/cambridge/types.ts` is the single source of truth for all IELTS question structures. **Read this file first** before touching any question rendering or extraction code. Key types:
@@ -122,6 +152,20 @@ books path.
 `src/app/tests/(exam)/reading/reading-questions.tsx` is the **universal question renderer** shared by both the full exam and drills. It handles all 16 `QuestionType` values. `QuestionRenderer` is the main export; `isAnswerCorrect` and `scoreGroup` are re-exported from `src/lib/scoring.ts`.
 
 Scoring lives in `src/lib/scoring.ts` — pure functions, unit-tested. `scoreGroup` handles `multiple_choice_multi` (intersection-based) separately from per-question grading.
+
+**`CdQuestions` is memoised with a custom comparator** (`sameVisibleState` in
+`cd-questions.tsx`). It re-renders only when something inside its own
+`group.range` moves — a plain `memo` would never hit, because one keystroke
+replaces the whole `answers` object and so breaks reference equality for every
+group on screen. Two consequences when adding props:
+
+- Anything the component reads must be addressed by question number **within
+  `group.range`**, or add it to the comparator. `multiple_choice_multi` already
+  relies on this (it stores under `group.range[0]`).
+- Never pass a freshly-allocated prop (array/object/inline arrow). It defeats
+  the memo silently — the UI still works, it just re-renders everything again.
+  `paragraphLabels` is memoised per passage in `reading-exam.tsx` for this
+  reason.
 
 ### Exam shells
 
@@ -159,6 +203,19 @@ header bell as `CdNotice`s rather than an inline banner.
 Speaking deliberately stays on the older `ExamChrome` — there is no computer-delivered
 speaking screen to mirror, and its header carries a stepped primary action instead.
 
+**The countdown must never live in exam component state.** Reading, Listening and
+Writing drive it through `useExamClock` (`src/components/exam/exam-clock.ts`),
+which keeps the seconds in a ref with a subscriber set. Only the header clock
+subscribes, so the exam body does not re-render on a tick — which is what keeps
+the `children` element identity stable and lets React skip the whole question
+subtree. Putting `timeLeft` back into `useState` silently costs ~3,600 full-tree
+renders per paper (measured: 32 renders per 8 idle seconds, versus 0).
+
+Time warnings go through `onTick`, expiry auto-submit through `onExpire`; both
+are read from refs, so callbacks may reference values defined later in the
+component. Elapsed time is captured at submit (`totalTime - clock.get()`) rather
+than derived during render.
+
 ### Freemium / Pro access
 
 Access rules live in `src/lib/pro/access.ts` (pure, no I/O). Server-side enforcement is in `src/lib/pro/server.ts`.
@@ -194,16 +251,12 @@ XP policy is in `src/lib/session-xp.ts`: server-scored exams earn 10 XP/correct 
 1. **In-process Map** — zero-cost hits within a warm instance.
 2. **Next.js Data Cache** (`unstable_cache`) — shared across Vercel instances, survives cold starts.
 
-Default TTL: 5 min. Cambridge catalog: 1h prod. In `next dev` the Data Cache layer is skipped and the in-process TTL is capped at 2s, so re-seeds show up immediately. After a re-seed, use `invalidateContentCache()` or wait for natural TTL expiry.
+Default TTL: 5 min. Cambridge catalog: 1h prod. In `next dev` the Data Cache layer is skipped and the in-process TTL defaults to **2 minutes** (was 2s) so hot reloads don't burn Spark. After a re-seed, use `invalidateContentCache()` or wait for natural TTL expiry. Daily drill hub badges read `drills_meta/daily` — refresh with `npm run drills:rebuild-counts` after bulk drill seeds.
 
-**Firestore quota while developing.** Cambridge content now comes off disk, so
-it no longer spends quota — but the other collections still do. That 2s dev TTL
-means every render re-reads Firestore, and a day of hot reloads can exhaust the
-Spark plan's 50k reads/day and surface as `8 RESOURCE_EXHAUSTED: Quota exceeded`
-(pages still return 200 via fallbacks; the quota resets at midnight US/Pacific).
-When working on UI rather than content, raise the cap:
+**Watch quota while developing.** Cambridge content comes off disk (and is file-traced into serverless via `outputFileTracingIncludes`). Other collections still hit Firestore. For live content authoring use a short TTL; for UI work the 2-minute default is enough:
 
 ```bash
+CONTENT_CACHE_LIVE=1 npm run dev              # ~2s TTL while editing content
 CONTENT_CACHE_DEV_TTL_MS=600000 npm run dev   # hold content for 10 min
 ```
 

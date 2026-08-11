@@ -1002,6 +1002,14 @@ body {
 .marquee-strip:hover { animation-play-state: paused; }
 @keyframes marqueeSlide { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
+/* Stopping the animation would strand the row mid-scroll with no way to reach
+   the names past the fold, so hand the overflow back to the user instead. */
+@media (prefers-reduced-motion: reduce) {
+  .marquee-strip { animation: none; }
+  .university-marquee { overflow-x: auto; scrollbar-width: none; }
+  .university-marquee::-webkit-scrollbar { display: none; }
+}
+
 /* ── Hairline divider ── */
 .hairline {
   height: 1px;
@@ -1287,3 +1295,64 @@ body {
 }
 
 
+
+/* ── Landing: pillar-card diagrams ────────────────────────────────────────
+   The three concept figures (see components/landing/pillars.tsx) animate once,
+   when the section scrolls into view. `pillars-live` is put on the <section>
+   by an IntersectionObserver there — with no class the resting state IS the
+   pre-animation state, which is exactly what the server renders, so nothing
+   flashes into place on hydration.
+
+   Per-element `transition-delay` is set inline in the component (bars stagger,
+   heatmap cells sweep by week), so this file only carries the two states. */
+.imora-landing .pf-grow {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 760ms cubic-bezier(0.22, 0.72, 0.2, 1);
+}
+.imora-landing .pillars-live .pf-grow { transform: scaleX(1); }
+
+.imora-landing .pf-pop {
+  opacity: 0;
+  transform: scale(0.55);
+  transition:
+    opacity 340ms ease-out,
+    transform 340ms cubic-bezier(0.34, 1.5, 0.5, 1);
+}
+.imora-landing .pillars-live .pf-pop {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* One element per figure keeps moving after the reveal settles — whatever is
+   "now": today's practice cell, the open application stage, and the one skill
+   still under target (dim, because that one is a warning rather than a pulse
+   of progress). Slow and low-contrast on purpose; three looping highlights on
+   one screen is as much as the page can carry without becoming a carousel. */
+@keyframes pf-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.5); }
+  55% { box-shadow: 0 0 0 4px rgba(46, 204, 113, 0); }
+}
+@keyframes pf-breathe-dim {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(12, 23, 17, 0.16); }
+  55% { box-shadow: 0 0 0 3px rgba(12, 23, 17, 0); }
+}
+.imora-landing .pillars-live .pf-breathe {
+  animation: pf-breathe 2.8s ease-out 1.2s infinite;
+}
+.imora-landing .pillars-live .pf-breathe-dim {
+  animation: pf-breathe-dim 2.8s ease-out 1.2s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .imora-landing .pf-grow,
+  .imora-landing .pf-pop {
+    transform: none;
+    opacity: 1;
+    transition: none;
+  }
+  .imora-landing .pillars-live .pf-breathe,
+  .imora-landing .pillars-live .pf-breathe-dim {
+    animation: none;
+  }
+}

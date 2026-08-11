@@ -42,6 +42,7 @@ import {
   CdPauseOverlay,
   candidateIdFrom,
 } from "@/components/exam";
+import { useExamClock } from "@/components/exam/exam-clock";
 import type { TipTapEditorHandle } from "./tiptap-editor";
 
 // TipTap + GradePanel are heavy — only needed once the user opens rich text / results.
@@ -287,7 +288,6 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
     if (restrictToTask) setActiveTask(restrictToTask);
   }, [restrictToTask]);
 
-  const [timeLeft, setTimeLeft] = useState(totalTime);
   const [isPaused, setIsPaused] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -310,22 +310,19 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
   // Guards the full-mock auto-grade so it fires exactly once per run.
   const mockGradedRef = useRef(false);
 
-  useEffect(() => {
-    if (isPaused || submitted) return;
-    const id = setInterval(() => {
-      setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(id);
-  }, [isPaused, submitted]);
-
-  useEffect(() => {
-    if (timeLeft === 0 && !submitted) {
+  // Seconds live outside React state so a tick re-renders only the header
+  // clock, not the task pane or the editor. See components/exam/exam-clock.ts.
+  const clock = useExamClock({
+    total: totalTime,
+    paused: isPaused || submitted,
+    onExpire: () => {
+      if (submitted) return;
       setSubmitted(true);
       setIsPaused(true);
       setConfirmOpen(false);
       toast.warning("Time's up — your writing has been auto-submitted.");
-    }
-  }, [timeLeft, submitted]);
+    },
+  });
 
   useEffect(() => {
     if (!isDragging) return;
@@ -469,7 +466,7 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
       source: `${test.bookId}/test-${test.testNumber}`,
       label: restrictToTask ? `Writing · Task ${restrictToTask}` : "Writing test",
       bandEstimate: overall,
-      durationSeconds: totalTime - timeLeft,
+      durationSeconds: totalTime - clock.get(),
       criteria: avgCriteria.length > 0 ? avgCriteria : undefined,
       details: {
         tasks: tasksForSummary.map((t) => ({
@@ -522,7 +519,7 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
   return (
     <CdExamShell
       candidateId={candidateIdFrom(user?.uid ?? "guest")}
-      timeLeft={timeLeft}
+      clock={clock}
       backHref={testsHubHref}
       onBack={mock?.onQuit}
       backLabel={mock ? "Quit mock" : "Exit test"}
@@ -706,7 +703,7 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
 
       <CdPauseOverlay
         open={isPaused && !submitted}
-        timeLeft={timeLeft}
+        clock={clock}
         title="Writing paused"
         onResume={() => setIsPaused(false)}
       />

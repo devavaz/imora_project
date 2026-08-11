@@ -1,0 +1,132 @@
+"use client";
+
+import React, { useCallback, useState } from "react";
+
+/**
+ * An unDraw illustration served straight from `/public`.
+ *
+ * ── Where the files come from ──────────────────────────────────────────────
+ * https://undraw.co — free for commercial use, **no attribution and no credit
+ * line required**, which is why it was chosen over Storyset (whose free tier
+ * legally requires a visible credit on the page).
+ *
+ * Every file here ships recoloured: unDraw's accent is `#6c63ff`, and a plain
+ * string swap to `#2ecc71` is exactly what their own colour picker does, so
+ * downloading at the default and replacing afterwards gives a byte-identical
+ * result to picking the brand green on the site. Do the same when replacing one.
+ *
+ * Note unDraw's licence also restricts automated/scripted downloading. These
+ * came through the site's download button rather than by scraping the CDN, but
+ * do not add a script that pulls them on a schedule.
+ *
+ * Drop each SVG in `public/landing/illustrations/` under the exact name the
+ * consuming section asks for. `ILLUSTRATIONS` below is the manifest — every
+ * entry names its source illustration so a missing or replaced file can be
+ * re-sourced without guessing what it used to be.
+ *
+ * ── Why a plain `<img>` and not `next/image` ───────────────────────────────
+ * `next/image` refuses to optimise SVG unless `dangerouslyAllowSVG` is on, and
+ * next.config.ts scopes that to a host allowlist for remote Wikimedia diagrams.
+ * Widening it for local decoration would be the wrong trade. There is nothing
+ * to optimise anyway: these are a few KB of vector, already the smallest form
+ * they have, and running them through the optimiser would only rasterise them.
+ *
+ * ── Why it can vanish ──────────────────────────────────────────────────────
+ * If a file is missing the component renders nothing rather than a broken-image
+ * glyph, and its section closes up around the gap. The sections are laid out so
+ * that losing an illustration costs decoration, never meaning — the copy still
+ * says everything the page needs to say. That is also what lets this ship
+ * before the SVGs are downloaded.
+ */
+
+/** Manifest: slot name → the unDraw illustration it expects. */
+export const ILLUSTRATIONS = {
+  "cta-graduation": { source: "Graduation", url: "https://undraw.co/illustration/graduation_u7uc" },
+
+  /* Feature-row spot art — see `RowSpot` below for why these are small. */
+  "row-band-score": { source: "Reading Notes", url: "https://undraw.co/illustration/reading-notes_dg9z" },
+  "row-reading-trace": { source: "Reading book", url: "https://undraw.co/illustration/reading-book_qe4h" },
+  "row-listening": { source: "Music", url: "https://undraw.co/illustration/music_3vas" },
+  "row-planner": { source: "Calendar", url: "https://undraw.co/illustration/calendar_8r6s" },
+  "row-streak": { source: "Celebration", url: "https://undraw.co/illustration/celebration_wtm8" },
+} as const;
+
+export type IllustrationName = keyof typeof ILLUSTRATIONS;
+
+export function Illustration({
+  name,
+  alt,
+  className = "",
+}: {
+  name: IllustrationName;
+  /** Empty string marks it decorative — correct when adjacent copy already says it. */
+  alt: string;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  /*
+    `onError` alone is not enough. The browser starts fetching as soon as the
+    markup streams in, so an image can fail *before* React has hydrated and
+    attached the handler — the event fires into the void and the broken glyph
+    stays on screen forever. Which images that hits is a race: the CTA sits far
+    enough down the page to lose it, the three step images do not.
+
+    A finished-but-zero-width image is the DOM's own record of exactly that
+    failure, so checking the node as it attaches catches whatever the event
+    missed. Both paths are needed: this one for failures before hydration,
+    `onError` for anything that fails after.
+
+    Done in a ref callback rather than an effect deliberately — this reads a
+    property of the DOM node at the moment it attaches, which is what ref
+    callbacks are for, and an effect doing the same thing is a setState-in-
+    effect cascade the lint rule (correctly) rejects.
+  */
+  const checkOnAttach = useCallback((el: HTMLImageElement | null) => {
+    if (el?.complete && el.naturalWidth === 0) setFailed(true);
+  }, []);
+
+  if (failed) return null;
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      ref={checkOnAttach}
+      src={`/landing/illustrations/${name}.svg`}
+      alt={alt}
+      aria-hidden={alt === "" || undefined}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+      className={`h-full w-full object-contain ${className}`}
+    />
+  );
+}
+
+/**
+ * The spot mark above a feature-row heading.
+ *
+ * Feature rows already carry a product tile — the frozen UI that proves the
+ * feature is real — so the illustration in that row is the *second* visual and
+ * has to behave like one. At ~104px it reads as a mark on the copy; at tile
+ * scale the row would have two focal points and the weaker one is always the
+ * stock drawing.
+ *
+ * ── Why the box is height-fixed, not square ────────────────────────────────
+ * unDraw art has no common aspect ratio — these five span 0.88 to 1.31. In a
+ * square box with `object-contain` the wide ones render short, so five spots
+ * that should read as one set come out at five different optical weights.
+ * Pinning the *height* and letting width run to a cap normalises them: every
+ * spot is 104px tall, and `object-left` keeps them on the text's left margin
+ * instead of floating in the middle of their box.
+ *
+ * `empty:hidden` collapses the whole thing if the file is missing — no
+ * reserved gap above the heading. See `Illustration`.
+ */
+export function RowSpot({ name }: { name: IllustrationName }) {
+  return (
+    <div className="mb-7 h-[104px] w-full max-w-[150px] empty:hidden">
+      <Illustration name={name} alt="" className="object-left" />
+    </div>
+  );
+}

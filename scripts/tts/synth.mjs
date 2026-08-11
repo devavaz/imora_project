@@ -1,6 +1,7 @@
 /**
- * TTS → IELTS listening audio. Supports three providers:
+ * TTS → IELTS listening audio. Supports four providers:
  *   - gemini      (default) — Gemini 2.5 TTS, accent forced via a style prompt
+ *   - fish                  — Fish Audio (s2.1-pro-free / s2.1-pro), British library voices
  *   - elevenlabs            — ElevenLabs, accent carried by British voices
  *   - polly                 — Amazon Polly Neural British voices
  *
@@ -17,9 +18,11 @@
  *
  * Needs ffmpeg + R2 env, plus the chosen provider's key. Run:
  *   node scripts/tts/synth.mjs --script=<id>                       # gemini
+ *   node scripts/tts/synth.mjs --script=<id> --provider=fish       # fish.audio
  *   node scripts/tts/synth.mjs --script=<id> --provider=elevenlabs # elevenlabs
  *   node scripts/tts/synth.mjs --script=<id> --provider=polly      # amazon polly
  *   GEMINI_TTS_MODEL=gemini-2.5-pro-preview-tts node scripts/tts/synth.mjs --script=<id>
+ *   FISH_TTS_MODEL=s2.1-pro-free FISH_API_KEY=… node scripts/tts/synth.mjs --script=<id> --provider=fish --wire
  */
 
 import { readFileSync, mkdirSync, writeFileSync, existsSync, copyFileSync } from "node:fs";
@@ -28,6 +31,7 @@ import { execFileSync } from "node:child_process";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { PollyClient, SynthesizeSpeechCommand } from "@aws-sdk/client-polly";
 
+const SHELL_ENV_KEYS = new Set(Object.keys(process.env));
 function loadEnv(file, { override = false } = {}) {
   try {
     for (const line of readFileSync(resolve(process.cwd(), file), "utf-8").split("\n")) {
@@ -35,6 +39,7 @@ function loadEnv(file, { override = false } = {}) {
       const i = t.indexOf("="); if (i === -1) continue;
       const k = t.slice(0, i).trim(); let v = t.slice(i + 1).trim();
       if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+      if (SHELL_ENV_KEYS.has(k)) continue;
       if (override || process.env[k] === undefined) process.env[k] = v;
     }
   } catch {}
@@ -46,7 +51,10 @@ const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=
 const scriptId = arg("script", "");
 if (!scriptId) { console.error("✗ --script=<id> required (file in src/data/tts/scripts/)"); process.exit(1); }
 const PROVIDER = (arg("provider", process.env.TTS_PROVIDER || "gemini")).toLowerCase();
-if (!["gemini", "elevenlabs", "polly"].includes(PROVIDER)) { console.error(`✗ unknown --provider "${PROVIDER}" (gemini|elevenlabs|polly)`); process.exit(1); }
+if (!["gemini", "fish", "elevenlabs", "polly"].includes(PROVIDER)) {
+  console.error(`✗ unknown --provider "${PROVIDER}" (gemini|fish|elevenlabs|polly)`);
+  process.exit(1);
+}
 // --wire = product mode: write the render to public/drills/audio/<id>.mp3 and a
 // CLEAN episodes.json entry (drill.id=<id>, source=listening/<id>, no "tts" /
 // no provider name), then leave the R2 upload to scripts/tts/upload-r2.mjs.
@@ -68,6 +76,11 @@ const GEMINI_VOICES = new Set(
 const LEGACY_TO_GEMINI = {
   daniel: "Charon", george: "Puck", eric: "Puck", brian: "Orus",
   lily: "Kore", sarah: "Kore", alice: "Aoede", matilda: "Leda",
+};
+// Kokoro British voice ids → Gemini (so existing scripts re-render without voice edits).
+const KOKORO_TO_GEMINI = {
+  bm_george: "Puck", bm_daniel: "Charon", bm_fable: "Fenrir", bm_lewis: "Orus",
+  bf_alice: "Aoede", bf_emma: "Kore", bf_isabella: "Leda", bf_lily: "Despina",
 };
 // Gemini voice → a British ElevenLabs voice (so Gemini-named scripts render on EL).
 const GEMINI_TO_ELEVEN = {
@@ -95,9 +108,149 @@ const GEMINI_TO_POLLY = {
   kore: "Emma", zephyr: "Amy", aoede: "Amy", leda: "Emma", despina: "Amy",
 };
 
-function resolveGeminiVoice(name) {
+// Kokoro / Gemini / short aliases → Fish Audio British library reference_ids.
+// Scripts may also pass a raw 32-char hex model id.
+const FISH_BRITISH = {
+  // Narrator / formal male
+  bm_george: "65c0b8155c464a648161af8877404f11", // Brian British
+  puck: "65c0b8155c464a648161af8877404f11",
+  brian: "65c0b8155c464a648161af8877404f11",
+  narrator: "65c0b8155c464a648161af8877404f11",
+  // Clear / authoritative female
+  bf_emma: "7da08ad79a8a4492b2c6b54091499922", // british female
+  kore: "7da08ad79a8a4492b2c6b54091499922",
+  lily: "7da08ad79a8a4492b2c6b54091499922",
+  // Warm / younger female
+  bf_alice: "a30df91a10b346b9bcb2512010d2cb44", // British woman 1
+  bf_isabella: "a30df91a10b346b9bcb2512010d2cb44",
+  aoede: "a30df91a10b346b9bcb2512010d2cb44",
+  leda: "a30df91a10b346b9bcb2512010d2cb44",
+  // Soft thoughtful female
+  bf_lily: "8a6bdd6f059f40c4ab33beee0e483f1c", // British Female Assent
+  despina: "8a6bdd6f059f40c4ab33beee0e483f1c",
+  // Neutral / confident male
+  bm_daniel: "ae1ae64ba79a4af59e27996194267529", // Confident British Male
+  charon: "ae1ae64ba79a4af59e27996194267529",
+  // Casual conversational male
+  bm_fable: "538f05d40ae34e25ad563531e1f57e0c", // Conversational British Male
+  fenrir: "538f05d40ae34e25ad563531e1f57e0c",
+  // Measured senior male
+  bm_lewis: "1c591f7947194c7da9f0fc76ea924bc0", // british voice over 2.0
+  orus: "1c591f7947194c7da9f0fc76ea924bc0",
+};
+
+/** Larger British cast pools — rotated per script id so drills don't all sound identical. */
+const FISH_MALE_POOL = [
+  { id: "65c0b8155c464a648161af8877404f11", label: "Brian British" },
+  { id: "ae1ae64ba79a4af59e27996194267529", label: "Confident British Male" },
+  { id: "538f05d40ae34e25ad563531e1f57e0c", label: "Conversational British Male" },
+  { id: "1c591f7947194c7da9f0fc76ea924bc0", label: "british voice over 2.0" },
+  { id: "5e79e8f5d2b345f98baa8c83c947532d", label: "Paddington British narrator" },
+  { id: "72324f5951924b2eb27faaf5630153b4", label: "David British Storyteller" },
+  { id: "55f0cafef00f4e16808bcd75c4b41a6f", label: "Henry British Narrator" },
+  { id: "c7882ea59889473cb667d3c7b16cd6f1", label: "British Reporter" },
+  { id: "e5f3047b09ab468da84ca21e3f511680", label: "british male calm" },
+  { id: "fe2cbfe8efe0440cb80634b2f6c67ab5", label: "man british" },
+];
+const FISH_FEMALE_POOL = [
+  { id: "7da08ad79a8a4492b2c6b54091499922", label: "british female" },
+  { id: "a30df91a10b346b9bcb2512010d2cb44", label: "British woman 1" },
+  { id: "8a6bdd6f059f40c4ab33beee0e483f1c", label: "British Female Assent" },
+  { id: "91f2fedea8bc4465a6c668b2776be809", label: "British Female" },
+  { id: "00866e8eac9f42e8ae7c8ba9a29c6060", label: "British female 1" },
+  { id: "6a4538c3ff9048649b0956519fd5e58c", label: "British Female News Reader" },
+  { id: "aa48618fd40249c3869bef0aa89a0041", label: "British Female Traveller" },
+  { id: "89f41ea230034706881f85a8227d6ab9", label: "British female narrator" },
+  { id: "dfe57d0b70bc4fc786c797ebc1b6e7cd", label: "Young British Female" },
+  { id: "b7e280a9212a46a6874ef9639825bd44", label: "Confident British Female" },
+];
+const GEMINI_MALE_POOL = ["Puck", "Charon", "Fenrir", "Orus", "Algenib", "Iapetus", "Enceladus"];
+const GEMINI_FEMALE_POOL = ["Kore", "Aoede", "Leda", "Despina", "Zephyr"];
+
+function hashId(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function isFemaleVoiceName(name) {
   const n = String(name).trim().toLowerCase();
-  if (GEMINI_VOICES.has(n)) return name;
+  if (/^[a-f0-9]{32}$/i.test(n)) return false; // raw id — gender unknown
+  if (n.startsWith("bf_") || n.startsWith("af_")) return true;
+  if (n.startsWith("bm_") || n.startsWith("am_")) return false;
+  return ["kore", "aoede", "leda", "despina", "zephyr", "emma", "alice", "isabella", "lily"].includes(n);
+}
+
+function pickFromPool(pool, start, used) {
+  for (let k = 0; k < pool.length; k++) {
+    const c = pool[(start + k) % pool.length];
+    const key = typeof c === "string" ? c : c.id;
+    if (!used.has(key)) {
+      used.add(key);
+      return c;
+    }
+  }
+  return pool[start % pool.length];
+}
+
+/** Rotate British casts per script so consecutive drills don't share the same 3 voices. */
+function assignRotatedFishCast(id, voices) {
+  const h = hashId(id);
+  const used = new Set();
+  const out = {};
+  const speakers = Object.keys(voices);
+  speakers.sort((a, b) => (a === "Narrator" ? -1 : b === "Narrator" ? 1 : a.localeCompare(b)));
+  speakers.forEach((sp, idx) => {
+    const name = voices[sp];
+    if (/^[a-f0-9]{32}$/i.test(String(name).trim())) {
+      out[sp] = { id: String(name).trim(), name: String(name) };
+      used.add(out[sp].id);
+      return;
+    }
+    const female = isFemaleVoiceName(name);
+    const pool = female ? FISH_FEMALE_POOL : FISH_MALE_POOL;
+    const start = (h + idx * 41 + hashId(sp)) % pool.length;
+    const pick = pickFromPool(pool, start, used);
+    out[sp] = { id: pick.id, name: pick.label };
+  });
+  return out;
+}
+
+function assignRotatedGeminiCast(id, voices) {
+  const h = hashId(id);
+  const used = new Set();
+  const out = {};
+  const speakers = Object.keys(voices);
+  speakers.sort((a, b) => (a === "Narrator" ? -1 : b === "Narrator" ? 1 : a.localeCompare(b)));
+  speakers.forEach((sp, idx) => {
+    const name = voices[sp];
+    const resolved = resolveGeminiVoice(name);
+    const female =
+      isFemaleVoiceName(name) ||
+      (resolved && GEMINI_FEMALE_POOL.map((x) => x.toLowerCase()).includes(resolved.toLowerCase()));
+    const pool = female ? GEMINI_FEMALE_POOL : GEMINI_MALE_POOL;
+    const start = (h + idx * 37 + hashId(sp)) % pool.length;
+    out[sp] = pickFromPool(pool, start, used);
+  });
+  return out;
+}
+
+function resolveFishVoice(name) {
+  const raw = String(name).trim();
+  const n = raw.toLowerCase();
+  if (/^[a-f0-9]{32}$/i.test(raw)) return raw; // raw Fish model id
+  if (FISH_BRITISH[n]) return FISH_BRITISH[n];
+  return null;
+}
+
+function resolveGeminiVoice(name) {
+  const raw = String(name).trim();
+  const n = raw.toLowerCase();
+  if (GEMINI_VOICES.has(n)) return raw; // already a Gemini voice name
+  if (KOKORO_TO_GEMINI[n]) return KOKORO_TO_GEMINI[n];
   if (LEGACY_TO_GEMINI[n]) return LEGACY_TO_GEMINI[n];
   return null;
 }
@@ -124,19 +277,45 @@ if (!process.argv.includes("--skip-validate")) {
 const DEFAULT_STYLE = { Narrator: "in a calm, clear, authoritative tone, like an IELTS exam announcer" };
 const styleFor = (sp) => (script.styles && script.styles[sp]) || DEFAULT_STYLE[sp] || "in a natural, warm, conversational tone";
 
-const tmp = `/tmp/tts/${scriptId}`; mkdirSync(tmp, { recursive: true });
+// Provider-scoped tmp so Gemini resume wavs never mix into Fish/Polly renders.
+const tmp = `/tmp/tts/${scriptId}/${PROVIDER}`; mkdirSync(tmp, { recursive: true });
 
 // ── resolve voices per provider ─────────────────────────────────────────────
-let GEMINI_KEY, GEMINI_MODEL, EL_KEY, EL_MODEL, pollyClient, voiceRef = {};
-if (PROVIDER === "gemini") {
-  GEMINI_KEY = process.env.GEMINI_API_KEY;
-  GEMINI_MODEL = process.env.GEMINI_TTS_MODEL || "gemini-2.5-flash-preview-tts";
-  if (!GEMINI_KEY) { console.error("✗ GEMINI_API_KEY not set in .env"); process.exit(1); }
-  for (const [sp, name] of Object.entries(script.voices)) {
-    const v = resolveGeminiVoice(name);
-    if (!v) { console.error(`✗ Voice "${name}" (${sp}) is not a Gemini voice or known alias`); process.exit(1); }
-    voiceRef[sp] = v;
+let GEMINI_KEYS = [], geminiKeyIdx = 0, geminiRotateStreak = 0, GEMINI_MODEL;
+let FISH_KEY, FISH_MODEL, EL_KEY, EL_MODEL, pollyClient, voiceRef = {};
+const geminiKey = () => GEMINI_KEYS[geminiKeyIdx];
+/** Rotate to next key on 429. After a full cycle of exhausted keys, cool down before retrying. */
+const rotateGeminiKey = async (reason) => {
+  if (GEMINI_KEYS.length <= 1) return false;
+  const from = geminiKeyIdx;
+  geminiKeyIdx = (geminiKeyIdx + 1) % GEMINI_KEYS.length;
+  geminiRotateStreak += 1;
+  console.log(`    …rotating Gemini key ${from + 1}→${geminiKeyIdx + 1}/${GEMINI_KEYS.length} (${reason})`);
+  if (geminiRotateStreak >= GEMINI_KEYS.length) {
+    geminiRotateStreak = 0;
+    // Don't sit in a long cool-down loop — let the caller fall back to Fish.
+    console.log("    …all keys 429'd this round — aborting Gemini (caller may fall back)");
+    return false;
   }
+  return true;
+};
+if (PROVIDER === "gemini") {
+  const multi = (process.env.GEMINI_API_KEYS || "").split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
+  const single = process.env.GEMINI_API_KEY ? [process.env.GEMINI_API_KEY] : [];
+  GEMINI_KEYS = [...new Set(multi.length ? multi : single)];
+  GEMINI_MODEL = process.env.GEMINI_TTS_MODEL || "gemini-2.5-flash-preview-tts";
+  if (!GEMINI_KEYS.length) { console.error("✗ GEMINI_API_KEY or GEMINI_API_KEYS not set in .env"); process.exit(1); }
+  console.log(`Gemini TTS model=${GEMINI_MODEL} · keys=${GEMINI_KEYS.length}`);
+  if (process.env.TTS_FIXED_CAST === "1") {
+    for (const [sp, name] of Object.entries(script.voices)) {
+      const v = resolveGeminiVoice(name);
+      if (!v) { console.error(`✗ Voice "${name}" (${sp}) is not a Gemini voice or known alias`); process.exit(1); }
+      voiceRef[sp] = v;
+    }
+  } else {
+    voiceRef = assignRotatedGeminiCast(scriptId, script.voices);
+  }
+  console.log(`  Voice mapping: ${Object.entries(voiceRef).map(([k, v]) => `${k}→${v}`).join(", ")}`);
 } else if (PROVIDER === "polly") {
   const region = process.env.AWS_REGION || "us-east-1";
   pollyClient = new PollyClient({ region });
@@ -150,6 +329,24 @@ if (PROVIDER === "gemini") {
   const voices = [...new Set(Object.values(voiceRef))];
   console.log(`  Voice mapping: ${Object.entries(voiceRef).map(([k, v]) => `${k}→${v}`).join(", ")}`);
   console.log(`  Polly voices used: ${voices.join(", ")}`);
+} else if (PROVIDER === "fish") {
+  FISH_KEY = process.env.FISH_API_KEY;
+  FISH_MODEL = process.env.FISH_TTS_MODEL || "s2.1-pro-free";
+  if (!FISH_KEY) { console.error("✗ FISH_API_KEY not set"); process.exit(1); }
+  console.log(`Fish Audio model=${FISH_MODEL}`);
+  if (process.env.TTS_FIXED_CAST === "1") {
+    for (const [sp, name] of Object.entries(script.voices)) {
+      const id = resolveFishVoice(name);
+      if (!id) {
+        console.error(`✗ Voice "${name}" (${sp}) has no Fish British mapping. Pass a 32-char fish model id or a known alias.`);
+        process.exit(1);
+      }
+      voiceRef[sp] = { id, name: String(name) };
+    }
+  } else {
+    voiceRef = assignRotatedFishCast(scriptId, script.voices);
+  }
+  console.log(`  Voice mapping: ${Object.entries(voiceRef).map(([k, v]) => `${k}→${v.name}`).join(", ")}`);
 } else {
   EL_KEY = process.env.ELEVENLABS_API_KEY;
   EL_MODEL = process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2";
@@ -211,45 +408,93 @@ async function ttsTurn(text, ref, style) {
     }
     throw new Error(last);
   }
+  if (PROVIDER === "fish") {
+    // Accent comes from the British library voice; keep delivery measured for IELTS.
+    const body = {
+      text,
+      reference_id: ref.id,
+      format: "mp3",
+      mp3_bitrate: 128,
+      normalize: true,
+      temperature: 0.55,
+      top_p: 0.7,
+      prosody: { speed: 0.95, volume: 0, normalize_loudness: true },
+    };
+    let last = "";
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const r = await fetch("https://api.fish.audio/v1/tts", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${FISH_KEY}`,
+          "Content-Type": "application/json",
+          model: FISH_MODEL,
+        },
+        body: JSON.stringify(body),
+      });
+      if (r.ok) return { buf: Buffer.from(await r.arrayBuffer()), kind: "mp3" };
+      last = `${r.status}: ${(await r.text()).slice(0, 200)}`;
+      if (![429, 500, 503].includes(r.status)) break;
+      const waitMs = r.status === 429 ? 8000 * attempt : 1500 * attempt;
+      console.log(`    …${r.status}, retrying in ${Math.round(waitMs / 1000)}s (attempt ${attempt}/5)`);
+      await new Promise((res) => setTimeout(res, waitMs));
+    }
+    throw new Error(last);
+  }
   // gemini — leading instruction steers accent + delivery (not spoken aloud)
   const prompt = `Read the following line aloud in a natural British English accent, ${style}, at a clear and measured pace. Speak only the line, nothing else:\n\n${text}`;
   const body = {
     contents: [{ parts: [{ text: prompt }] }],
     generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: ref } } } },
   };
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_KEY}`;
   let last = "";
-  for (let attempt = 1; attempt <= 6; attempt++) {
+  // attempts × key rotations — when one key's daily/minute quota is exhausted, try the next.
+  const maxAttempts = 6 * Math.max(1, GEMINI_KEYS.length);
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${geminiKey()}`;
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (r.ok) {
       const j = await r.json();
       const part = (j.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData?.data);
       if (part) {
+        geminiRotateStreak = 0; // success — reset exhaustion streak
         const rate = (part.inlineData.mimeType || "audio/L16;rate=24000").match(/rate=(\d+)/)?.[1] || "24000";
         return { buf: Buffer.from(part.inlineData.data, "base64"), kind: "pcm", rate };
       }
       // 200 but no audio (finishReason OTHER) — transient for very short utterances; retry.
       last = `no audio (finishReason ${j.candidates?.[0]?.finishReason || "?"})`;
-      console.log(`    …${last}, retrying (attempt ${attempt}/6)`);
-      await new Promise((res) => setTimeout(res, 1200 * attempt));
+      console.log(`    …${last}, retrying (attempt ${attempt}/${maxAttempts})`);
+      await new Promise((res) => setTimeout(res, 1200 * Math.min(attempt, 6)));
       continue;
     }
-    last = `${r.status}: ${(await r.text()).slice(0, 200)}`;
+    const errText = await r.text();
+    last = `${r.status}: ${errText.slice(0, 200)}`;
     if (![429, 500, 503].includes(r.status)) break;
-    const waitMs = r.status === 429 ? 15000 * attempt : 1500 * attempt;
-    console.log(`    …${r.status}, retrying in ${Math.round(waitMs / 1000)}s (attempt ${attempt}/6)`);
+    // On 429, rotate to the next key (per-key daily/minute caps).
+    if (r.status === 429 && (await rotateGeminiKey("429 quota"))) {
+      continue;
+    }
+    const waitMs = r.status === 429 ? 15000 * Math.min(attempt, 6) : 1500 * Math.min(attempt, 6);
+    console.log(`    …${r.status}, retrying in ${Math.round(waitMs / 1000)}s (attempt ${attempt}/${maxAttempts})`);
     await new Promise((res) => setTimeout(res, waitMs));
   }
   throw new Error(last);
 }
 
 // ── synth each turn → loudnorm wav (44.1k mono for a clean concat) ───────────
+// Resume: reuse existing loudnorm wavs in /tmp/tts/<id>/ (survives mid-run quota hits).
 const parts = [];
 for (let i = 0; i < script.turns.length; i++) {
   const turn = script.turns[i];
   const ref = voiceRef[turn.speaker];
   if (!ref) { console.error(`✗ Turn ${i} speaker "${turn.speaker}" not in voices map`); process.exit(1); }
   const wav = join(tmp, `${String(i).padStart(3, "0")}.wav`);
+  const label = typeof ref === "string" ? ref : ref.name;
+
+  if (existsSync(wav) && readFileSync(wav).length > 1000) {
+    parts.push({ wav, gapAfterMs: turn.gapAfterMs ?? (turn.speaker === "Narrator" ? 700 : 350) });
+    console.log(`  ↩ ${i + 1}/${script.turns.length}  ${turn.speaker} (${label}): resume existing wav`);
+    continue;
+  }
 
   const out = await ttsTurn(turn.text, ref, styleFor(turn.speaker));
   const inFile = join(tmp, `${String(i).padStart(3, "0")}.${out.kind}`);
@@ -257,10 +502,10 @@ for (let i = 0; i < script.turns.length; i++) {
   const inArgs = out.kind === "pcm" ? ["-f", "s16le", "-ar", out.rate, "-ac", "1", "-i", inFile] : ["-i", inFile];
   execFileSync("ffmpeg", ["-y", ...inArgs, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "44100", "-ac", "1", wav], { stdio: "ignore" });
   parts.push({ wav, gapAfterMs: turn.gapAfterMs ?? (turn.speaker === "Narrator" ? 700 : 350) });
-  const label = typeof ref === "string" ? ref : ref.name;
   console.log(`  ✓ ${i + 1}/${script.turns.length}  ${turn.speaker} (${label}): "${turn.text.slice(0, 48)}…"`);
-  // gentle inter-turn spacing (Gemini free tier per-minute caps); EL needs none
-  const delay = Number(process.env.TTS_TURN_DELAY_MS ?? (PROVIDER === "gemini" ? 4000 : 0));
+  // gentle inter-turn spacing (Gemini / Fish free-tier rate caps); EL/Polly need none
+  const defaultDelay = PROVIDER === "gemini" ? 4000 : PROVIDER === "fish" ? 800 : 0;
+  const delay = Number(process.env.TTS_TURN_DELAY_MS ?? defaultDelay);
   if (delay > 0 && i < script.turns.length - 1) await new Promise((res) => setTimeout(res, delay));
 }
 
@@ -319,10 +564,27 @@ if (WIRE) {
       group, answers: script.drill.answers,
     },
   };
-  // Replace clean row or any legacy tts-… rows for this script.
-  const legacyIds = new Set([scriptId, `tts-${scriptId}`]);
-  const idx = manifest.findIndex((e) => legacyIds.has(e?.id) || legacyIds.has(e?.drill?.id));
-  if (idx >= 0) manifest[idx] = entry; else manifest.push(entry);
+  // Replace clean row or any legacy tts-… / *-kokoro / *-edge rows for this script.
+  const legacyIds = new Set([
+    scriptId,
+    `tts-${scriptId}`,
+    `${scriptId}-kokoro`,
+    `${scriptId}-edge`,
+    `tts-${scriptId}-kokoro`,
+    `tts-${scriptId}-edge`,
+  ]);
+  const matches = [];
+  for (let i = 0; i < manifest.length; i++) {
+    const e = manifest[i];
+    if (legacyIds.has(e?.id) || legacyIds.has(e?.drill?.id)) matches.push(i);
+  }
+  if (matches.length) {
+    // Keep the first match, drop duplicate legacy rows (e.g. clean + -kokoro).
+    manifest[matches[0]] = entry;
+    for (let j = matches.length - 1; j >= 1; j--) manifest.splice(matches[j], 1);
+  } else {
+    manifest.push(entry);
+  }
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
   console.log(`Wrote clean manifest entry → src/data/tts/episodes.json (drill id / source without tts)`);
   console.log(`Next: node scripts/tts/upload-r2.mjs ${scriptId}`);
@@ -344,6 +606,7 @@ if (WIRE) {
   }
   const credit = PROVIDER === "elevenlabs" ? "Synthesized (ElevenLabs) — original script"
     : PROVIDER === "polly" ? "Synthesized (Amazon Polly) — original script"
+    : PROVIDER === "fish" ? "Synthesized (Fish Audio) — original script"
     : "Synthesized (Gemini TTS) — original script";
   const entry = {
     id: scriptId, title: script.title, section: script.section, durationSec: durSec, audioUrl, credit,

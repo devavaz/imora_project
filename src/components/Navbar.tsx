@@ -185,7 +185,7 @@ function NavbarContent() {
           className="flex h-[72px] shrink-0 items-center pl-0 transition-opacity hover:opacity-90"
         >
           <Image
-            src="/imora.png"
+            src="/imora.webp"
             alt="Imora"
             width={72}
             height={72}
@@ -313,7 +313,7 @@ function NavbarContent() {
               className="flex items-center transition-opacity hover:opacity-80"
             >
               <Image
-                src="/imora.png"
+                src="/imora.webp"
                 alt="Logo"
                 width={72}
                 height={56}

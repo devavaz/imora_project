@@ -31,10 +31,10 @@ import {
   FREE_VOCAB_DECK_ID,
   TINTS,
   getDeck,
-  getDeckWords,
   type Deck,
   type Word,
 } from "../../data";
+import { getDeckWords } from "../../pools";
 
 type Rating = VocabRating;
 /** A card in a review session. `deckId` is per-card so the cross-deck "Due
