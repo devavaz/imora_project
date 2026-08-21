@@ -8,6 +8,8 @@ import {
   skillGaps,
   weeksUntilExam,
   weightedSkillRing,
+  intensityFromWeeklyXp,
+  defaultTaskHref,
   type PlanConfig,
   type PlanContentCatalog,
   type Skill,
@@ -122,6 +124,23 @@ describe("generatePlan", () => {
     }
   });
 
+  it("still schedules the start day when onboarding lands on a weekend", () => {
+    // 2026-07-11 is a Saturday. Sunday should stay empty; Monday onwards fill.
+    const map = generatePlan(
+      baseConfig({ startDate: "2026-07-11", weeks: 1, includeWeekends: false }),
+    );
+    expect((map["2026-07-11"] ?? []).length).toBeGreaterThan(0);
+    expect(map["2026-07-12"]).toBeUndefined();
+    expect((map["2026-07-13"] ?? []).length).toBeGreaterThan(0);
+  });
+
+  it("maps onboarding XP picks to intensity", () => {
+    expect(intensityFromWeeklyXp(300)).toBe("light");
+    expect(intensityFromWeeklyXp(500)).toBe("standard");
+    expect(intensityFromWeeklyXp(800)).toBe("intense");
+    expect(intensityFromWeeklyXp(Number.NaN)).toBe("standard");
+  });
+
   it("gives writing more of the stretch slots when writing is the gap", () => {
     const countWriting = (focus: Skill) =>
       Object.values(
@@ -231,5 +250,15 @@ describe("poolsFromCatalog", () => {
     expect(hrefs.includes("cambridge-15") || hrefs.includes("gold-1") || hrefs.includes("rd-1") || hrefs.includes("ld-1")).toBe(
       true,
     );
+  });
+});
+
+describe("defaultTaskHref", () => {
+  it("sends custom tasks to the matching surface", () => {
+    expect(defaultTaskHref("vocab")).toBe("/vocabulary");
+    expect(defaultTaskHref("listening")).toBe("/drills/listening");
+    expect(defaultTaskHref("reading")).toBe("/drills/reading");
+    expect(defaultTaskHref("writing")).toBe("/tests?skill=Writing");
+    expect(defaultTaskHref("speaking")).toBe("/tests?skill=Speaking");
   });
 });

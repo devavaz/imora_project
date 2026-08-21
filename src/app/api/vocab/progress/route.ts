@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { FieldValue } from "firebase-admin/firestore";
-import { adminDb } from "@/lib/firebase/admin";
+import { FieldValue } from "@/lib/db";
+import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { isFirestoreQuotaError, isFirestoreTransientError } from "@/lib/firestore-errors";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import {
   applyRating,
+  migrateProgressKeys,
   wordKey,
   type VocabProgressEntry,
   type VocabRating,
@@ -31,23 +32,23 @@ function isEntry(v: unknown): v is VocabProgressEntry {
   );
 }
 
-/** GET — full progress map (or filter by ?deckId=). Soft-fails on quota. */
-export async function GET(req: Request) {
+/** GET — full progress map. Soft-fails on quota. */
+export async function GET() {
   const user = await getUser();
   if (!user) return NextResponse.json({ entries: {} });
 
-  const deckId = new URL(req.url).searchParams.get("deckId");
-
   try {
-    const snap = await adminDb.collection("vocab_progress").doc(user.uid).get();
+    const snap = await db.collection("vocab_progress").doc(user.uid).get();
     const raw = (snap.data()?.entries ?? {}) as Record<string, unknown>;
     const entries: Record<string, VocabProgressEntry> = {};
     for (const [k, v] of Object.entries(raw)) {
       if (!isEntry(v)) continue;
-      if (deckId && !k.startsWith(`${deckId}:`)) continue;
       entries[k] = v;
     }
-    return NextResponse.json({ entries });
+    // Documents written before progress went deck-independent still hold
+    // `deckId:word` keys; collapse them on read. The stored copy converges as
+    // the client flushes the new `w:word` keys back.
+    return NextResponse.json({ entries: migrateProgressKeys(entries) });
   } catch (e) {
     const quota = isFirestoreQuotaError(e);
     const soft = quota || isFirestoreTransientError(e);
@@ -67,10 +68,10 @@ export async function GET(req: Request) {
  * POST — sync progress (cost-efficient).
  *
  * Preferred batch body (one Firestore read+write for many cards):
- *   { entries: { "deckId:word": { box, dueAt, lapses, state, updatedAt }, ... } }
+ *   { entries: { "w:word": { box, dueAt, lapses, state, updatedAt }, ... } }
  *
  * Legacy single-rating body (still supported):
- *   { deckId, word, rating }
+ *   { deckId, word, rating }  (deckId ignored — progress is per word)
  */
 export async function POST(req: Request) {
   const user = await getUser();
@@ -86,7 +87,6 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json().catch(() => ({}))) as {
       entries?: Record<string, unknown>;
-      deckId?: string;
       word?: string;
       rating?: string;
     };
@@ -111,8 +111,8 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true, merged: 0 });
       }
 
-      const ref = adminDb.collection("vocab_progress").doc(user.uid);
-      const mergedCount = await adminDb.runTransaction(async (tx) => {
+      const ref = db.collection("vocab_progress").doc(user.uid);
+      const mergedCount = await db.runTransaction(async (tx) => {
         const snap = await tx.get(ref);
         const existing = (snap.data()?.entries ?? {}) as Record<string, VocabProgressEntry>;
         const next = { ...existing };
@@ -137,24 +137,23 @@ export async function POST(req: Request) {
     }
 
     // ── Legacy single rating ──
-    const deckId = typeof body.deckId === "string" ? body.deckId.trim() : "";
     const word = typeof body.word === "string" ? body.word.trim() : "";
     const rating = body.rating as VocabRating;
 
-    if (!deckId || !word || !RATINGS.has(rating)) {
+    if (!word || !RATINGS.has(rating)) {
       return NextResponse.json(
         {
           error:
-            "Send { entries: { key: entry } } batch or { deckId, word, rating }",
+            "Send { entries: { key: entry } } batch or { word, rating }",
         },
         { status: 400 },
       );
     }
 
-    const key = wordKey(deckId, word);
-    const ref = adminDb.collection("vocab_progress").doc(user.uid);
+    const key = wordKey(word);
+    const ref = db.collection("vocab_progress").doc(user.uid);
 
-    const entry = await adminDb.runTransaction(async (tx) => {
+    const entry = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const entries = (snap.data()?.entries ?? {}) as Record<string, VocabProgressEntry>;
       const prev = isEntry(entries[key]) ? entries[key] : null;

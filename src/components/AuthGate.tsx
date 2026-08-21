@@ -5,36 +5,12 @@ import { useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { needsEmailVerification } from "@/lib/email-verification";
+import { isPublicPath } from "@/lib/public-path";
 
 const AuthModal = dynamic(() => import("./AuthModal"), { ssr: false });
 
-/**
- * Routes guests may open without signing in.
- * Everything else shows a required AuthModal and hides page content.
- */
-const PUBLIC_EXACT = new Set([
-  "/",
-  "/login",
-  "/pricing",
-  "/admission",
-  // Teacher & academy partner sales page — must be reachable by logged-out visitors
-  "/partners",
-  // Email verification / password reset handler (Firebase action links)
-  "/auth/action",
-  // Marketing / legal surfaces that should stay crawlable
-  "/profile/about",
-]);
-
-const SESSION_STAMP_PREFIX = "get9.sessionMint.";
+const SESSION_STAMP_PREFIX = "imora.sessionMint.";
 const SESSION_STAMP_MAX_AGE_MS = 20 * 60 * 60 * 1000;
-
-function isPublicPath(pathname: string | null): boolean {
-  if (!pathname) return false;
-  if (PUBLIC_EXACT.has(pathname)) return true;
-  if (pathname.startsWith("/pricing/")) return true;
-  if (pathname.startsWith("/admission/")) return true;
-  return false;
-}
 
 /** True if this browser recently minted a session (returning signed-in user). */
 function hasRecentSessionStamp(): boolean {
@@ -64,8 +40,7 @@ function LockedShell({
           frost (same look as Get Started on the landing). Block interaction. */}
       <div
         aria-hidden
-        // @ts-expect-error React 19 supports inert; types may lag in some setups
-        inert=""
+        inert
         className="pointer-events-none min-h-screen select-none"
       >
         {children}
@@ -108,8 +83,9 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background min-[901px]:-ml-[180px] min-[901px]:w-screen">
         <div
+          role="status"
           className="h-8 w-8 animate-spin rounded-full border-2 border-brand-primary border-t-transparent"
-          aria-label="Loading"
+          aria-label="Signing you in"
         />
       </div>
     );

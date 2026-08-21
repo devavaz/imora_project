@@ -12,8 +12,12 @@ import {
 } from "@/lib/session-client";
 import { completeGoogleRedirect } from "@/lib/firebase/google-auth";
 import { localDateString } from "@/lib/local-day";
+import { STREAK_MIN_PROBLEMS } from "@/lib/streak";
 import { needsEmailVerification } from "@/lib/email-verification";
 import { isOwner } from "@/lib/admin";
+// Side effect: renames any leftover `get9.*` browser-storage keys to `imora.*`
+// before the first accessor runs. Must stay above every storage reader.
+import "@/lib/storage-migration";
 
 interface AuthContextValue {
   user: User | null;
@@ -55,7 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
       } catch {}
       const today = localDateString(browserTz);
-      const stampKey = `get9.dailyLogin.${uid}`;
+      const stampKey = `imora.dailyLogin.${uid}`;
       try {
         if (localStorage.getItem(stampKey) === today) return;
       } catch {}
@@ -75,7 +79,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (data.usedFreeze) {
             toast.info("Streak freeze used! Your streak is safe.", { duration: 4000 });
           } else if (data.streakBrokenReason) {
-            toast.warning(`Streak reset: ${data.streakBrokenReason}. Complete 3 activities daily to keep it!`, { duration: 5000 });
+            toast.warning(
+              `Streak reset: ${data.streakBrokenReason}. Complete ${STREAK_MIN_PROBLEMS} ${STREAK_MIN_PROBLEMS === 1 ? "activity" : "activities"} daily to keep it!`,
+              { duration: 5000 },
+            );
           }
         })
         .catch(console.error);

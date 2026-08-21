@@ -1,4 +1,4 @@
-import { adminDb } from "@/lib/firebase/admin";
+import { db, type DocSnap } from "@/lib/db";
 import { isPlanId, isProActive, PLANS } from "@/lib/plans";
 import {
   applyReferralDiscount,
@@ -61,7 +61,7 @@ export async function getReferralCodeDoc(
 ): Promise<ReferralCodeDoc | null> {
   const code = normalizeReferralCode(rawCode);
   if (!isValidReferralCodeFormat(code)) return null;
-  const snap = await adminDb.collection(CODES).doc(code).get();
+  const snap = await db.collection(CODES).doc(code).get();
   if (!snap.exists) return null;
   return snap.data() as ReferralCodeDoc;
 }
@@ -84,7 +84,7 @@ export async function validateReferralCodePublic(
 export async function getTeacherPartner(
   uid: string,
 ): Promise<TeacherPartnerDoc | null> {
-  const snap = await adminDb.collection(PARTNERS).doc(uid).get();
+  const snap = await db.collection(PARTNERS).doc(uid).get();
   if (!snap.exists) return null;
   return snap.data() as TeacherPartnerDoc;
 }
@@ -123,7 +123,7 @@ export async function createTeacherPartner(
   }
 
   // Ensure code not owned by someone else.
-  const codeSnap = await adminDb.collection(CODES).doc(code).get();
+  const codeSnap = await db.collection(CODES).doc(code).get();
   if (codeSnap.exists) {
     const owner = (codeSnap.data() as ReferralCodeDoc).teacherUid;
     if (owner !== uid && !input.force) {
@@ -133,9 +133,9 @@ export async function createTeacherPartner(
 
   // If teacher changes code, remove old mapping.
   if (existing?.code && existing.code !== code) {
-    const old = await adminDb.collection(CODES).doc(existing.code).get();
+    const old = await db.collection(CODES).doc(existing.code).get();
     if (old.exists && (old.data() as ReferralCodeDoc).teacherUid === uid) {
-      await adminDb.collection(CODES).doc(existing.code).delete();
+      await db.collection(CODES).doc(existing.code).delete();
     }
   }
 
@@ -163,11 +163,11 @@ export async function createTeacherPartner(
     updatedAt: ts,
   };
 
-  const batch = adminDb.batch();
-  batch.set(adminDb.collection(PARTNERS).doc(uid), partner, { merge: true });
-  batch.set(adminDb.collection(CODES).doc(code), codeDoc);
+  const batch = db.batch();
+  batch.set(db.collection(PARTNERS).doc(uid), partner, { merge: true });
+  batch.set(db.collection(CODES).doc(code), codeDoc);
   batch.set(
-    adminDb.collection("profiles").doc(uid),
+    db.collection("profiles").doc(uid),
     {
       isTeacherPartner: true,
       teacherPartnerCode: code,
@@ -206,10 +206,10 @@ export async function applyReferralToStudent(opts: {
     return { ok: false, error: "You cannot use your own referral code", status: 400 };
   }
 
-  const profileRef = adminDb.collection("profiles").doc(opts.studentUid);
-  const referralRef = adminDb.collection(REFERRALS).doc(opts.studentUid);
+  const profileRef = db.collection("profiles").doc(opts.studentUid);
+  const referralRef = db.collection(REFERRALS).doc(opts.studentUid);
 
-  return adminDb.runTransaction(async (tx) => {
+  return db.runTransaction(async (tx) => {
     const [profileSnap, referralSnap] = await Promise.all([
       tx.get(profileRef),
       tx.get(referralRef),
@@ -284,8 +284,8 @@ export async function applyReferralToStudent(opts: {
 export async function markReferralConvertedToPro(
   studentUid: string,
 ): Promise<void> {
-  const ref = adminDb.collection(REFERRALS).doc(studentUid);
-  await adminDb.runTransaction(async (tx) => {
+  const ref = db.collection(REFERRALS).doc(studentUid);
+  await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) return;
     const data = snap.data() as ReferralDoc;
@@ -312,14 +312,14 @@ async function listCompletedOrdersForPartner(
 ): Promise<PaidOrder[]> {
   const orders: PaidOrder[] = [];
 
-  const byCode = await adminDb
+  const byCode = await db
     .collection(ORDERS)
     .where("promoCode", "==", code)
     .limit(200)
     .get()
     .catch(() => null);
 
-  const pushDoc = (d: FirebaseFirestore.QueryDocumentSnapshot) => {
+  const pushDoc = (d: DocSnap) => {
     const data = d.data();
     if (data.status && data.status !== "completed") return;
     const amount = Number(data.amount);
@@ -342,7 +342,7 @@ async function listCompletedOrdersForPartner(
 
   // Orders attributed via meta.teacherUid (admin path) without top-level promoCode
   try {
-    const byMeta = await adminDb
+    const byMeta = await db
       .collection(ORDERS)
       .where("meta.teacherUid", "==", teacherUid)
       .limit(100)
@@ -385,7 +385,7 @@ export async function listTeacherStudents(
   const commissionPct = opts?.commissionPct ?? 0;
   const discountPct = opts?.discountPct ?? 0;
 
-  const snap = await adminDb
+  const snap = await db
     .collection(REFERRALS)
     .where("teacherUid", "==", teacherUid)
     .limit(limit)
@@ -394,7 +394,7 @@ export async function listTeacherStudents(
   const studentUids = snap.docs.map((d) => d.id);
   const [profileSnaps, orders] = await Promise.all([
     Promise.all(
-      studentUids.map((id) => adminDb.collection("profiles").doc(id).get()),
+      studentUids.map((id) => db.collection("profiles").doc(id).get()),
     ),
     opts?.code
       ? listCompletedOrdersForPartner(opts.code, teacherUid)
@@ -551,7 +551,7 @@ export async function getStudentReferralState(studentUid: string): Promise<{
   discountPct: number;
   teacherDisplayName: string | null;
 } | null> {
-  const profile = await adminDb.collection("profiles").doc(studentUid).get();
+  const profile = await db.collection("profiles").doc(studentUid).get();
   if (!profile.exists) return null;
   const data = profile.data()!;
   const code =

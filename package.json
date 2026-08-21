@@ -1,5 +1,5 @@
 {
-  "name": "get9",
+  "name": "imora",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -21,6 +21,10 @@
     "courses:gen": "node scripts/gen-lessons.mjs",
     "courses:verify": "node scripts/verify-lessons.mjs",
     "courses:verify:dry": "node scripts/verify-lessons.mjs --dry",
+    "courses:validate": "node scripts/validate-lessons.mjs",
+    "courses:publish": "node scripts/seed-curriculum.mjs && node scripts/seed-lessons.mjs",
+    "seed:curriculum": "node scripts/seed-curriculum.mjs",
+    "seed:lessons": "node scripts/seed-lessons.mjs",
     "rebuild:stats": "tsx scripts/rebuild-stats.ts",
     "backfill:session-tab": "node scripts/backfill-session-tab.mjs",
     "backfill:session-tab:dry": "node scripts/backfill-session-tab.mjs --dry-run",
@@ -35,6 +39,7 @@
     "tts:gen": "node scripts/tts/generate.mjs",
     "tts:rewrite": "node scripts/tts/rewrite.mjs",
     "tts:rewrite:note": "node scripts/tts/batch-rewrite-note.mjs",
+    "tts:rewrite:length": "node scripts/tts/batch-rewrite-length.mjs",
     "tts:regen-gemini": "node scripts/tts/regen-gemini.mjs",
     "drills:layouts": "node scripts/lib/layout-inventory.mjs",
     "drills:rebuild-counts": "node scripts/rebuild-drill-counts.mjs",
@@ -53,18 +58,23 @@
     "cambridge:patch-reading": "node scripts/cambridge/cli.mjs patch-reading",
     "cambridge:seed": "node scripts/cambridge/cli.mjs seed",
     "cambridge:gen-reading": "node scripts/cambridge/gen-reading-drill.mjs",
-    "cambridge:gen-reading:gemini": "node scripts/cambridge/gen-reading-drill-gemini.mjs",
     "cambridge:validate-reading": "node scripts/cambridge/validate-reading-drill.mjs",
     "cambridge:seed-reading": "node scripts/cambridge/seed-reading-drill.mjs",
     "cambridge:tools": "node scripts/cambridge/cli.mjs check-tools",
-    "vocab:gen-words": "tsx scripts/vocab/gen-deck-words.mjs"
+    "vocab:gen-words": "tsx scripts/vocab/gen-deck-words.mjs",
+    "excalidraw:assets": "node scripts/sync-excalidraw-assets.mjs",
+    "db:init": "node scripts/db-init.mjs",
+    "db:copy": "node scripts/migrate-firestore-to-neon.mjs",
+    "db:copy:dry": "node scripts/migrate-firestore-to-neon.mjs --dry-run"
   },
   "dependencies": {
     "@aws-sdk/client-polly": "^3.1093.0",
     "@aws-sdk/client-s3": "^3.1064.0",
     "@aws-sdk/s3-request-presigner": "^3.1064.0",
     "@base-ui/react": "^1.5.0",
+    "@excalidraw/excalidraw": "^0.18.1",
     "@hello-pangea/dnd": "^18.0.1",
+    "@neondatabase/serverless": "^1.1.0",
     "@phosphor-icons/react": "^2.1.10",
     "@tanstack/react-query": "^5.91.3",
     "@tanstack/react-query-devtools": "^5.91.3",
@@ -89,6 +99,7 @@
     "resend": "^6.18.0",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.5.0",
+    "three": "^0.185.1",
     "tw-animate-css": "^1.4.0"
   },
   "devDependencies": {
@@ -98,6 +109,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "^0.185.4",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
     "shadcn": "^4.0.7",

@@ -42,7 +42,7 @@ const SKILL_ICON: Record<MockSkill, LucideIcon> = {
 
 type Phase = "intro" | "stage" | "interstitial" | "summary";
 
-const INTERSTITIAL_SECONDS = 6;
+const INTERSTITIAL_SECONDS = 45;
 
 export function MockRunner({ test }: { test: CambridgeTest }) {
   const router = useRouter();
@@ -245,6 +245,9 @@ function Interstitial({
         <p className="mt-1 text-sm text-slate-500">~{nextMeta.minutes} minutes</p>
       </div>
 
+      <p className="mt-5 text-sm text-slate-500">
+        Stretch, water, then the next paper. Skip whenever you&apos;re ready.
+      </p>
       <Button
         onClick={onContinue}
         className="mt-8 h-12 w-full rounded-xl bg-brand-primary text-sm font-bold text-white hover:bg-brand-wine"

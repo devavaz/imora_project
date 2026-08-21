@@ -20,11 +20,11 @@ export function LegalPage({
 
       <main className="mx-auto w-full max-w-[720px] flex-1 px-8 pt-7 pb-24 max-md:px-4 max-md:pt-5">
         <Link
-          href="/profile/about"
+          href="/"
           className="mb-8 inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-primary transition-colors"
         >
           <CaretLeft size={16} weight="bold" />
-          About Imora
+          Back to Imora
         </Link>
 
         <h1 className="text-3xl font-black tracking-tight max-md:text-2xl">{title}</h1>

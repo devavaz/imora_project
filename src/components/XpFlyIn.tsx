@@ -87,3 +87,33 @@ export function flyXp(payload: FlyXpPayload): void {
     | undefined;
   fn?.(payload);
 }
+
+const PILL_POP: Keyframe[] = [
+  { transform: "scale(1)" },
+  { transform: "scale(1.18)" },
+  { transform: "scale(0.96)" },
+  { transform: "scale(1)" },
+];
+
+/**
+ * Same motion as the home "Claim today's reward" button: a +XP badge arcs
+ * from `source` into `#xp-pill`, then the pill pops. Returns false if the
+ * pill isn't on the page (caller should fall back).
+ */
+export function flyXpToPill(amount: number, source: Element, onArrive?: () => void): boolean {
+  const target = document.getElementById("xp-pill");
+  const launch = (typeof window !== "undefined" && (window as unknown as Record<string, unknown>).__flyXp) as
+    | ((p: FlyXpPayload) => void)
+    | undefined;
+  if (!target || !launch) return false;
+  launch({
+    amount,
+    sourceRect: source.getBoundingClientRect(),
+    targetRect: target.getBoundingClientRect(),
+    onArrive: () => {
+      target.animate(PILL_POP, { duration: 400, easing: "ease-out" });
+      onArrive?.();
+    },
+  });
+  return true;
+}

@@ -3,11 +3,13 @@ import {
   MAX_DISCOUNT_PCT,
   SALE,
   type Sale,
+  checkoutDiscountPct,
   clampDiscountPct,
   countdownParts,
   formatCountdown,
   pickDiscount,
   resolveSale,
+  isFullBleedPath,
   showsSaleBar,
 } from "./sale";
 
@@ -128,9 +130,13 @@ describe("showsSaleBar", () => {
     for (const path of [
       "/home",
       "/tests",
-      "/tests/reading",
-      "/drills/matching-headings",
+      "/drills",
+      "/drills/reading",
+      "/drills/listening",
       "/courses/reading",
+      "/courses/reading/reading-foundations",
+      "/admission",
+      "/admission/packages/ivy-league",
       "/podcast/p09v622k",
       "/profile",
     ]) {
@@ -145,6 +151,7 @@ describe("showsSaleBar", () => {
       "/pricing",
       "/pricing/route-preview",
       "/partners",
+      "/learn",
       "/auth/action",
       "/admin",
       "/admin/tests",
@@ -154,9 +161,27 @@ describe("showsSaleBar", () => {
     }
   });
 
-  it("hides inside a timed exam run", () => {
+  it("hides across the whole exam route group", () => {
     expect(showsSaleBar("/tests/reading/cambridge-19/test-1")).toBe(false);
     expect(showsSaleBar("/tests/listening/cambridge-19/test-2")).toBe(false);
+    expect(showsSaleBar("/tests/mock/cambridge-19/test-1")).toBe(false);
+    // No book/test segments, but still the full-bleed exam shell.
+    expect(showsSaleBar("/tests/speaking")).toBe(false);
+    // Legacy query-string redirects live in the same group.
+    expect(showsSaleBar("/tests/reading")).toBe(false);
+  });
+
+  it("hides inside a lesson shell", () => {
+    expect(showsSaleBar("/courses/reading/reading-foundations/lesson-1")).toBe(false);
+    expect(showsSaleBar("/admission/packages/ivy-league/personal-statement")).toBe(false);
+  });
+
+  it("hides on a drill player (exam shell) but not on the skill hubs", () => {
+    expect(showsSaleBar("/drills/matching-headings")).toBe(false);
+    expect(showsSaleBar("/drills/note-completion")).toBe(false);
+    // Static routes — hubs with the sidebar, never a drill id.
+    expect(showsSaleBar("/drills/reading")).toBe(true);
+    expect(showsSaleBar("/drills/listening")).toBe(true);
   });
 
   it("ignores a trailing slash and handles no path", () => {
@@ -167,6 +192,17 @@ describe("showsSaleBar", () => {
   });
 });
 
+describe("checkoutDiscountPct", () => {
+  it("uses pct when checkoutPct is omitted", () => {
+    expect(checkoutDiscountPct(sale({ pct: 25 }))).toBe(25);
+    expect(checkoutDiscountPct(null)).toBe(0);
+  });
+
+  it("lets checkoutPct be 0 so a launch announcement does not stack", () => {
+    expect(checkoutDiscountPct(sale({ pct: 50, checkoutPct: 0 }))).toBe(0);
+  });
+});
+
 describe("shipped SALE config", () => {
   it("has a payable percent and a parseable end date", () => {
     expect(SALE.pct).toBeGreaterThan(0);
@@ -174,5 +210,31 @@ describe("shipped SALE config", () => {
     expect(Number.isNaN(Date.parse(SALE.endsAt))).toBe(false);
     expect(SALE.id.trim().length).toBeGreaterThan(0);
     expect(SALE.label.trim().length).toBeGreaterThan(0);
+  });
+
+  it("if enabled, has not already ended and does not cut launch prices again", () => {
+    if (!SALE.enabled) return;
+    expect(Date.parse(SALE.endsAt)).toBeGreaterThan(Date.now());
+    expect(checkoutDiscountPct(SALE)).toBe(0);
+  });
+});
+
+describe("isFullBleedPath", () => {
+  it("matches the surfaces that escape the sidebar gutter", () => {
+    expect(isFullBleedPath("/articles/rivers-running-dry")).toBe(true);
+    expect(isFullBleedPath("/articles/rivers-running-dry/")).toBe(true);
+    expect(isFullBleedPath("/vocabulary/academic-1/review")).toBe(true);
+    // Cross-deck "due today" review renders the same full-bleed client.
+    expect(isFullBleedPath("/vocabulary/review")).toBe(true);
+  });
+
+  it("leaves gutter-respecting hub pages alone", () => {
+    expect(isFullBleedPath("/articles")).toBe(false);
+    expect(isFullBleedPath("/vocabulary/academic-1")).toBe(false);
+    expect(isFullBleedPath("/courses/reading/reading-foundations")).toBe(false);
+    // Lesson shells never render the bar, so they are not this predicate's job.
+    expect(isFullBleedPath("/courses/reading/reading-foundations/lesson-1")).toBe(false);
+    expect(isFullBleedPath("/home")).toBe(false);
+    expect(isFullBleedPath(null)).toBe(false);
   });
 });

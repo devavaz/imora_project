@@ -3,7 +3,7 @@
 //   • Feedback — a direct contact channel from the feedback widget.
 // Keep the username/URL here so the auth flow and the feedback widget never
 // drift apart.
-export const TELEGRAM_BOT_USERNAME = "get9uzbot";
+export const TELEGRAM_BOT_USERNAME = "imorauzbot";
 export const TELEGRAM_BOT_URL = `https://t.me/${TELEGRAM_BOT_USERNAME}`;
 /** Opens the bot and auto-sends `/start login` so the webhook mints a code. */
 export const TELEGRAM_LOGIN_URL = `https://t.me/${TELEGRAM_BOT_USERNAME}?start=login`;

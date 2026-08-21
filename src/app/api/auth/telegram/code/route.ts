@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { adminAuth } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 
 /**
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const ref = adminDb.collection("loginCodes").doc(code);
+    const ref = db.collection("loginCodes").doc(code);
 
     // Transaction so a code can only ever be consumed once, even under a race.
     let payload: {
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
       photoUrl?: string;
     };
     try {
-      payload = await adminDb.runTransaction(async (tx) => {
+      payload = await db.runTransaction(async (tx) => {
         const snap = await tx.get(ref);
         if (!snap.exists) throw new Error("INVALID");
 

@@ -4,7 +4,7 @@
  * without waiting for client Firebase auth + a follow-up fetch.
  */
 
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { resolveProfile, type SessionUserLike } from "@/lib/profile-server";
 import { getCourse, getLesson, getAdjacentLessons } from "@/lib/courses";
 import {
@@ -33,10 +33,10 @@ import {
   type SkillMeta,
   type SkillStats,
 } from "@/lib/skill-stats";
-import { localDateString, profileTimeZone } from "@/lib/local-day";
+import { addCalendarDays, localDateString, profileTimeZone } from "@/lib/local-day";
 
 export type HomePayload = {
-  profile: FirebaseFirestore.DocumentData;
+  profile: Record<string, unknown>;
   activeCourse: Record<string, unknown> | null;
   dailyActivity: { problemsSolved: number; lessonsCompleted: number };
   challenges: ReturnType<typeof buildDailyChallenges>;
@@ -91,7 +91,7 @@ function scrubRetiredPlanTasks(
 export async function getHomePayload(user: SessionUserLike): Promise<HomePayload> {
   const uid = user.uid;
 
-  const profileRef = adminDb.collection("profiles").doc(uid);
+  const profileRef = db.collection("profiles").doc(uid);
   const recentRef = profileRef.collection(AGGREGATES_COLLECTION).doc(RECENT_DOC);
   const skillsRef = profileRef.collection(AGGREGATES_COLLECTION).doc(SKILLS_DOC);
 
@@ -104,7 +104,7 @@ export async function getHomePayload(user: SessionUserLike): Promise<HomePayload
     listeningDrillCounts,
   ] = await Promise.all([
     profileRef.get(),
-    adminDb
+    db
       .collection("users")
       .doc(uid)
       .collection("courses")
@@ -124,7 +124,7 @@ export async function getHomePayload(user: SessionUserLike): Promise<HomePayload
   const [profileData, activityDoc, planDoc] = await Promise.all([
     resolveProfile(user, profileDoc),
     profileRef.collection("dailyActivity").doc(todayHint).get(),
-    adminDb.collection("study_plans").doc(uid).get(),
+    db.collection("study_plans").doc(uid).get(),
   ]);
 
   const tz = profileTimeZone(profileData);
@@ -136,6 +136,26 @@ export async function getHomePayload(user: SessionUserLike): Promise<HomePayload
   }
   const problemsSolved: number = activityData.problemsSolved || 0;
   const lessonsCompleted: number = activityData.lessonsCompleted || 0;
+
+  // Course lessons are not timed yet — POST /api/courses/lesson-progress credits
+  // each completion with the curriculum's declared `minutes`. Pull the week's
+  // worth so "Studied · 7 days" counts lesson time alongside practice time.
+  const weekDays: string[] = [];
+  for (let i = 6; i >= 0; i--) weekDays.push(addCalendarDays(today, -i));
+  const lessonSecondsByDay: Record<string, number> = {};
+  try {
+    const weekSnap = await profileRef
+      .collection("dailyActivity")
+      .where("date", "in", weekDays)
+      .get();
+    for (const d of weekSnap.docs) {
+      const data = d.data() ?? {};
+      const day = typeof data.date === "string" ? data.date : d.id;
+      lessonSecondsByDay[day] = (lessonSecondsByDay[day] ?? 0) + (Number(data.lessonSeconds) || 0);
+    }
+  } catch (e) {
+    console.error("dailyActivity week read failed:", e);
+  }
 
   const planData = planDoc.exists
     ? (planDoc.data() as { tasks?: Record<string, unknown>; config?: unknown })
@@ -149,7 +169,7 @@ export async function getHomePayload(user: SessionUserLike): Promise<HomePayload
     ? ((recentDoc.data()?.sessions as SessionFingerprint[]) ?? [])
     : [];
   if (!recentDoc.exists) {
-    const snap = await adminDb
+    const snap = await db
       .collection("practice_sessions")
       .where("user_id", "==", uid)
       .orderBy("completed_at", "desc")
@@ -256,7 +276,7 @@ export async function getHomePayload(user: SessionUserLike): Promise<HomePayload
       });
     }
   }
-  const dailyMinutes = Math.round(dailySeconds / 60);
+  const dailyMinutes = Math.round((dailySeconds + (lessonSecondsByDay[today] ?? 0)) / 60);
 
   const { remaining: challenges, progress: challengeProgress } = resolveChallengeProgress(
     todaysChallenges,
@@ -272,7 +292,7 @@ export async function getHomePayload(user: SessionUserLike): Promise<HomePayload
     dailyStudy.push({
       date: key,
       label: DOW[utc.getUTCDay()],
-      minutes: Math.round((secondsByDay[key] ?? 0) / 60),
+      minutes: Math.round(((secondsByDay[key] ?? 0) + (lessonSecondsByDay[key] ?? 0)) / 60),
     });
   }
 

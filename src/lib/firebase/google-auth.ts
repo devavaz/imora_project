@@ -1,9 +1,8 @@
 /**
  * Google sign-in via Firebase Auth.
  *
- * Firebase always uses /__/auth/handler (auth.imora.uz in prod) — not a custom
- * /auth/google/callback like some apps. We still match the usual Google UX with
- * prompt=select_account so users always pick an account.
+ * Firebase always uses /__/auth/handler (auth.imora.uz) — not a custom
+ * /auth/google/callback. prompt=select_account shows the account picker.
  */
 
 import {

@@ -43,12 +43,11 @@ type Comparison = { label: string; free: boolean | string; pro?: string };
 
 const COMPARISON: Comparison[] = [
   { label: "Full Cambridge & real-exam mock tests (200+)", free: "1 per category" },
-  { label: "Drills on every question type (2,000+)", free: "1 per type" },
+  { label: "Drills on every question type (2,700+)", free: "1 per type" },
   { label: "Skill courses, listening → speaking", free: "1 per skill" },
-  { label: "Band 7+ vocabulary decks with spaced repetition", free: "1 deck" },
+  { label: "Band 7+ vocabulary decks with spaced repetition", free: "1 sample card" },
   { label: "AI Writing band + line-by-line fixes", free: "50/month" },
   { label: "Speaking gym with AI examiner notes", free: "50/month" },
-  { label: "AI tutor chat", free: "20/day" },
   { label: "Real test-day exam interface, server-scored", free: true },
   { label: "Podcast room: BBC audio + karaoke transcripts", free: true },
   { label: "Study plan, band tracker & Telegram nudges", free: true },
@@ -95,7 +94,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Refunds?",
-    a: "Full refund within 30 days — no questions asked.",
+    a: "Full refund within 7 days if you have not substantially used Pro content. Details are in the refund policy.",
   },
 ];
 
@@ -350,7 +349,7 @@ function PricingContent() {
         <p className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-center text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <ShieldCheck size={14} weight="fill" className="text-primary" />
-            30-day money-back
+            7-day money-back
           </span>
           <span className="text-border">·</span>
           <span>Instant activation</span>

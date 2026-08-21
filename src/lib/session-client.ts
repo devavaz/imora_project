@@ -11,7 +11,7 @@
 
 import type { User } from "firebase/auth";
 
-const STAMP_PREFIX = "get9.sessionMint.";
+const STAMP_PREFIX = "imora.sessionMint.";
 // Re-mint daily; the cookie itself lasts 5 days, so this keeps a wide margin.
 const REMINT_AFTER_MS = 20 * 60 * 60 * 1000;
 

@@ -3,8 +3,7 @@
  * POST /api/exams/submit. Keeps XP, daily activity, and home aggregates consistent.
  */
 import { createHash } from "crypto";
-import { FieldValue } from "firebase-admin/firestore";
-import { adminDb } from "@/lib/firebase/admin";
+import { db, FieldValue } from "@/lib/db";
 import {
   AGGREGATES_COLLECTION,
   COMPLETED_DRILLS_DOC,
@@ -20,6 +19,9 @@ import {
 import { computeSkillStats } from "@/lib/skill-stats";
 import { localDateString, profileTimeZone } from "@/lib/local-day";
 import { computeStreakAdvance, STREAK_MIN_PROBLEMS, type StreakData } from "@/lib/streak";
+import { applyRankedXp } from "@/lib/leaderboard/record";
+import { currentSeason, SEASON_TZ } from "@/lib/leaderboard/season";
+import { DEFAULT_TIER } from "@/lib/leaderboard/leagues";
 import {
   computeSessionXp,
   computeXp,
@@ -172,7 +174,7 @@ export async function writePracticeSession(
       ? `${rawModule}|${input.source}|${input.activity_type}|${incomplete ? "i" : "c"}`
       : null);
 
-  const userRef = adminDb.collection("profiles").doc(input.uid);
+  const userRef = db.collection("profiles").doc(input.uid);
   const profileSnap = await userRef.get();
   const tz = profileTimeZone(profileSnap.exists ? profileSnap.data() : null);
   const today = localDateString(tz);
@@ -206,7 +208,7 @@ export async function writePracticeSession(
     completed_at: completedAt,
   };
 
-  const sessionRef = adminDb.collection("practice_sessions").doc();
+  const sessionRef = db.collection("practice_sessions").doc();
   const recentRef = userRef.collection(AGGREGATES_COLLECTION).doc(RECENT_DOC);
   const skillsRef = userRef.collection(AGGREGATES_COLLECTION).doc(SKILLS_DOC);
   const drillsRef = userRef.collection(AGGREGATES_COLLECTION).doc(COMPLETED_DRILLS_DOC);
@@ -216,7 +218,7 @@ export async function writePracticeSession(
         .doc(`dedupe_${dedupeDocId(input.uid, dedupeKey)}`)
     : null;
 
-  return adminDb.runTransaction(async (tx) => {
+  return db.runTransaction(async (tx) => {
     if (dedupeRef) {
       const prev = await tx.get(dedupeRef);
       if (prev.exists) {
@@ -240,7 +242,7 @@ export async function writePracticeSession(
     const fp = toFingerprint(sessionRecord);
     const sessions = prependCapped(existing ?? [], fp, RECENT_SESSIONS_LIMIT);
 
-    // Streak: crossing today's practice bar (≥3 problems) advances the streak in
+    // Streak: crossing today's practice bar advances the streak in
     // this same atomic write. Read profile + today's activity now, before any
     // writes (Firestore forbids reads after writes in a transaction).
     const dailyRef = userRef.collection("dailyActivity").doc(today);
@@ -258,6 +260,28 @@ export async function writePracticeSession(
       today,
       problemsToday >= STREAK_MIN_PROBLEMS,
     );
+
+    // Ranked (leaderboard) XP — same transaction, different number. Profile XP
+    // is private and generous; ranked XP is a public claim about effort, so it
+    // is capped per day (see record.ts). Not wrapped in try/catch on purpose:
+    // a failed write here aborts the surrounding SQL transaction anyway, and a
+    // session that silently awards profile XP but no rank is the harder bug.
+    //
+    // The day key is the *season's* timezone, not the learner's: the season is
+    // a shared object, so a learner in UTC+12 must not open an eighth day on
+    // the week strip or a second daily allowance at the boundary.
+    if (xp_earned > 0) {
+      const profileData = profileTxSnap.exists ? profileTxSnap.data() : {};
+      await applyRankedXp(tx, {
+        uid: input.uid,
+        displayName: String(profileData.displayName || "Student"),
+        tier: String(profileData.leagueTier || DEFAULT_TIER),
+        seasonId: currentSeason().id,
+        xpEarned: xp_earned,
+        today: localDateString(SEASON_TZ),
+        nowIso: completedAt,
+      });
+    }
 
     // Optional trim of completed drills if we're about to grow the list a lot.
     let drillIdsToWrite = drillIds;

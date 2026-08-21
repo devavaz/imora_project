@@ -1,7 +1,6 @@
 import { randomInt } from "node:crypto";
 import { NextResponse } from "next/server";
-import { Timestamp } from "firebase-admin/firestore";
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { bindTelegramChat, findUidByChat } from "@/lib/telegram/link";
 import { sendTodaysPlan } from "@/lib/telegram/daily";
 import {
@@ -51,12 +50,12 @@ async function callTelegram(method: string, body: Record<string, unknown>) {
  * direct read (no Firestore composite index needed).
  */
 async function getOrCreateCode(from: TgUser): Promise<{ code: string; reused: boolean }> {
-  const userRef = adminDb.collection("loginUsers").doc(String(from.id));
+  const userRef = db.collection("loginUsers").doc(String(from.id));
   const userSnap = await userRef.get();
   const active = userSnap.data();
 
   if (active?.code && typeof active.expiresAt === "number" && Date.now() < active.expiresAt) {
-    const codeSnap = await adminDb.collection("loginCodes").doc(active.code).get();
+    const codeSnap = await db.collection("loginCodes").doc(active.code).get();
     if (codeSnap.exists && codeSnap.data()?.consumed === false) {
       return { code: active.code, reused: true };
     }
@@ -66,16 +65,14 @@ async function getOrCreateCode(from: TgUser): Promise<{ code: string; reused: bo
   let code = "";
   for (let i = 0; i < 5; i++) {
     code = String(randomInt(100000, 1000000)); // inclusive 100000 … exclusive 1000000
-    const snap = await adminDb.collection("loginCodes").doc(code).get();
+    const snap = await db.collection("loginCodes").doc(code).get();
     const d = snap.data();
     if (!snap.exists || d?.consumed || (typeof d?.expiresAt === "number" && Date.now() > d.expiresAt)) break;
   }
 
   const expiresAt = Date.now() + CODE_TTL_MS;
-  // `expiresAt` (ms number) drives the auth logic; `ttlAt` (Timestamp) is what
-  // a Firestore TTL policy keys on to auto-delete spent codes. Keep both.
-  const ttlAt = Timestamp.fromMillis(expiresAt);
-  await adminDb.collection("loginCodes").doc(code).set({
+  const ttlAt = new Date(expiresAt).toISOString();
+  await db.collection("loginCodes").doc(code).set({
     telegramId: String(from.id),
     firstName: from.first_name,
     lastName: from.last_name ?? null,
@@ -96,10 +93,10 @@ async function getOrCreateCode(from: TgUser): Promise<{ code: string; reused: bo
  * leaked deep link can't be replayed. Returns true on a successful bind.
  */
 async function consumeLinkToken(token: string, from: TgUser): Promise<boolean> {
-  const ref = adminDb.collection("telegramLinks").doc(token);
+  const ref = db.collection("telegramLinks").doc(token);
   let bound: { uid: string; timezone?: string } | null = null;
   try {
-    bound = await adminDb.runTransaction(async (tx) => {
+    bound = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists) return null;
       const d = snap.data() as Record<string, unknown>;
@@ -146,8 +143,9 @@ function codeMessage({ code, reused }: { code: string; reused: boolean }): strin
 
 export async function POST(request: Request) {
   // Reject anything that isn't Telegram talking to us.
+  const expected = process.env.TELEGRAM_WEBHOOK_SEC;
   const secret = request.headers.get("x-telegram-bot-api-secret-token");
-  if (secret !== process.env.TELEGRAM_WEBHOOK_SEC) {
+  if (!expected || !secret || secret !== expected) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -186,7 +184,7 @@ export async function POST(request: Request) {
         });
         return NextResponse.json({ ok: true });
       }
-      // Site "Open bot" button: t.me/get9uzbot?start=login
+      // Site "Open bot" button: t.me/imorauzbot?start=login
       if (param === "login" || param === "code") {
         const result = await getOrCreateCode(msg.from);
         await callTelegram("sendMessage", {
@@ -224,7 +222,7 @@ export async function POST(request: Request) {
     if (msg?.text && /^\/stop\b/.test(msg.text.trim())) {
       const uid = await findUidByChat(msg.chat.id);
       if (uid) {
-        await adminDb.collection("profiles").doc(uid).set(
+        await db.collection("profiles").doc(uid).set(
           { telegramRemindersEnabled: false },
           { merge: true },
         );

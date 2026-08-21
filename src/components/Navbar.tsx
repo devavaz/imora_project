@@ -6,87 +6,25 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  SunHorizon,
   UserCircle,
-
-  BookOpenText,
-  Cards,
-  Exam,
   Sparkle,
-  ChatTeardropText,
-  CalendarCheck,
-  GraduationCap,
-  Buildings,
-  Headphones,
-  MicrophoneStage,
-  ChartLineUp,
-  Trophy,
   ShieldCheck,
-  Newspaper,
-  type Icon as PhIcon,
 } from "@phosphor-icons/react";
 import BottomNav from "./BottomNav";
 import Banner from "./Banner";
 import { useAuth } from "@/context/AuthContext";
+import MoreMenu from "@/components/track/MoreMenu";
+import {
+  SHARED_SECTIONS,
+  getTrack,
+  trackFromPath,
+  type NavSection,
+} from "@/lib/tracks";
 
 
 // Auth modal is rarely opened — keep it out of the initial nav JS chunk.
 const AuthModal = dynamic(() => import("./AuthModal"), { ssr: false });
 
-type NavItem = {
-  href: string;
-  label: string;
-  icon: PhIcon;
-  tint: string;
-  badge?: "new" | "soon";
-  match?: (path: string, skill: string | null) => boolean;
-};
-
-type NavSection = {
-  header?: string;
-  items: NavItem[];
-};
-
-const navSections: NavSection[] = [
-  {
-    items: [
-      { href: "/home", label: "Today", icon: SunHorizon, tint: "text-amber-500" },
-      { href: "/planner", label: "Study Plan", icon: CalendarCheck, tint: "text-violet-500" },
-    ],
-  },
-  {
-    header: "Practice",
-    items: [
-      { href: "/drills/reading",   label: "Reading Drills",   icon: BookOpenText, tint: "text-primary", match: (p) => p.startsWith("/drills/reading") || (p.startsWith("/drills") && !p.startsWith("/drills/listening") && !p.startsWith("/drills/dictation")) },
-      { href: "/drills/listening", label: "Listening Drills", icon: Headphones,   tint: "text-cyan-500", match: (p) => p.startsWith("/drills/listening") || p.startsWith("/drills/dictation") || p.includes("skill=listening") },
-      { href: "/tests", label: "Mock Tests", icon: Exam, tint: "text-blue", match: (p) => p.startsWith("/tests") },
-    ],
-  },
-  {
-    header: "Learn",
-    items: [
-      { href: "/courses", label: "Lessons", icon: GraduationCap, tint: "text-emerald-500", match: (p) => p.startsWith("/courses") },
-      { href: "/vocabulary", label: "Vocabulary", icon: Cards, tint: "text-amber-500", match: (p) => p.startsWith("/vocabulary") },
-      { href: "/podcast", label: "Podcast Room", icon: MicrophoneStage, tint: "text-cyan-500", match: (p) => p.startsWith("/podcast") },
-      { href: "/articles", label: "Articles", icon: Newspaper, tint: "text-red-500", badge: "soon", match: (p) => p.startsWith("/articles") },
-      { href: "/ai", label: "AI Tutor", icon: ChatTeardropText, tint: "text-blue" },
-    ],
-  },
-  {
-    header: "Progress",
-    items: [
-      { href: "/progress/attempts", label: "My Progress", icon: ChartLineUp, tint: "text-violet-500" },
-      { href: "/leaderboard", label: "Leaderboard", icon: Trophy, tint: "text-amber-500" },
-    ],
-  },
-  {
-    header: "Admission",
-    items: [
-      { href: "/admission", label: "Admission", icon: Buildings, tint: "text-rose-500", badge: "new", match: (p) => p === "/admission" },
-      { href: "/admission/universities", label: "Universities", icon: GraduationCap, tint: "text-amber-500", match: (p) => p.startsWith("/admission/universities") },
-    ],
-  },
-];
 
 function NavbarContent() {
   const pathname = usePathname() ?? "";
@@ -95,9 +33,14 @@ function NavbarContent() {
   const skillParam = searchParams.get("skill");
   const { user, isAdmin } = useAuth();
   const adminUrl = process.env.NEXT_PUBLIC_ADMIN_URL || "http://localhost:3001";
+  const activeTrack = getTrack(trackFromPath(pathname));
+  const trackSections: NavSection[] = [
+    ...activeTrack.sections,
+    ...SHARED_SECTIONS,
+  ];
   const navSectionsForUser: NavSection[] = isAdmin
     ? [
-        ...navSections,
+        ...trackSections,
         {
           header: "Admin",
           items: [
@@ -111,7 +54,7 @@ function NavbarContent() {
           ],
         },
       ]
-    : navSections;
+    : trackSections;
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"signin" | "signup">("signin");
 
@@ -198,8 +141,6 @@ function NavbarContent() {
           </span>
         </Link>
 
-
-
         {/* Nav items */}
         <nav className="flex-1 overflow-y-auto px-2 pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
           {navSectionsForUser.map((section, sIdx) => (
@@ -214,7 +155,9 @@ function NavbarContent() {
                   const isActive = item.match ? item.match(pathname, skillParam) : pathname === item.href;
                   const Icon = item.icon;
                   return (
-                    <li key={item.href}>
+                    /* Keyed by label, not href: several "soon" items in a
+                       section share the track-hub href. */
+                    <li key={item.label}>
                       <Link
                         href={item.href}
                         className={`group flex items-center gap-2 rounded-lg px-2 py-2 text-[15px] font-semibold transition-all ${
@@ -236,7 +179,10 @@ function NavbarContent() {
                             </span>
                           )}
                           {item.badge === "soon" && (
-                            <span className="tag shrink-0 uppercase tracking-wider text-amber-600">
+                            /* 9px, no tracking: at 11px the badge pushed
+                               "Vocabulary" and "Leaderboard" into an ellipsis
+                               on a 180px rail. */
+                            <span className="tag shrink-0 !text-[9px] uppercase text-amber-600">
                               Soon
                             </span>
                           )}
@@ -253,6 +199,9 @@ function NavbarContent() {
 
         {/* Pinned bottom section */}
         <div className="shrink-0 border-t border-border/60 bg-surface/40 px-2.5 pt-2.5 pb-2.5">
+          <div className="pb-1">
+            <MoreMenu active={activeTrack} />
+          </div>
 
           {user ? (
             <Link
@@ -314,7 +263,7 @@ function NavbarContent() {
             >
               <Image
                 src="/imora.webp"
-                alt="Logo"
+                alt="Imora"
                 width={72}
                 height={56}
                 className="-ml-1 -mr-2 h-[56px] w-[72px] object-contain"
@@ -326,16 +275,32 @@ function NavbarContent() {
               </span>
             </Link>
 
-            {user ? (
+            <div className="flex items-center gap-2">
+              <MoreMenu active={activeTrack} variant="compact" />
+
+              {user ? (
               <Link
                 href="/profile"
-                className={`flex h-9 w-9 items-center justify-center rounded-full transition-all ${
+                aria-label="Profile"
+                className={`flex h-9 w-9 items-center justify-center overflow-hidden rounded-full transition-all ${
                   pathname === "/profile"
                     ? "bg-primary/10 text-primary"
                     : "text-muted hover:bg-surface hover:text-foreground"
                 }`}
               >
-                <UserCircle size={24} weight={pathname === "/profile" ? "fill" : "duotone"} />
+                {user.photoURL ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={user.photoURL}
+                    alt=""
+                    width={36}
+                    height={36}
+                    referrerPolicy="no-referrer"
+                    className="h-9 w-9 rounded-full object-cover"
+                  />
+                ) : (
+                  <UserCircle size={24} weight={pathname === "/profile" ? "fill" : "duotone"} />
+                )}
               </Link>
             ) : (
               <button
@@ -344,7 +309,8 @@ function NavbarContent() {
               >
                 Sign in
               </button>
-            )}
+              )}
+            </div>
           </div>
         </nav>
         <Banner />

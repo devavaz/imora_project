@@ -21,10 +21,12 @@ export {
   CdPauseOverlay,
   CdScoringVeil,
   CdStartGate,
+  CdSubmitConfirm,
   ExamNotesPad,
   CD_SHELL,
   CD_FONT,
   candidateIdFrom,
+  focusQuestion,
   formatExamTime,
   formatRemaining,
   hasAnswer,
@@ -35,3 +37,19 @@ export {
   type CdNotice,
   type CdPart,
 } from "./CdExamShell";
+
+/** Crash recovery for a paper in progress. */
+export {
+  useExamDraft,
+  useUnloadGuard,
+  describeSavedAt,
+  type ExamDraft,
+  type ExamDraftMeta,
+} from "./exam-draft";
+
+/** Server-scored submission shared by the Reading and Listening papers. */
+export {
+  useExamSubmission,
+  type ExamSubmission,
+  type ExamModule,
+} from "./use-exam-submission";

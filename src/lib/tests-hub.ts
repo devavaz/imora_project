@@ -10,7 +10,7 @@
 
 import { useSyncExternalStore } from "react";
 
-export const TESTS_HUB_STORAGE_KEY = "get9.tests-hub";
+export const TESTS_HUB_STORAGE_KEY = "imora.tests-hub";
 
 /** True for in-app /tests paths we may restore. */
 export function isSafeTestsHubPath(path: unknown): path is string {

@@ -129,7 +129,7 @@ export const UNIVERSITIES: University[] = [
       },
       {
         q: "Is IELTS the only English test accepted?",
-        a: "Oxford accepts several approved tests (IELTS Academic, TOEFL iBT, Cambridge C1/C2, etc.). IELTS Academic is the most common path for Get9 learners.",
+        a: "Oxford accepts several approved tests (IELTS Academic, TOEFL iBT, Cambridge C1/C2, etc.). IELTS Academic is the most common path for Imora learners.",
       },
       {
         q: "When should I sit IELTS for an Oxford application?",

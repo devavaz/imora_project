@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { resolveProfile } from "@/lib/profile-server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
@@ -21,8 +21,8 @@ export async function GET(req: Request) {
 
     // Parallel reads — one round trip for both profile + today's activity
     const [profileDoc, activityDoc] = await Promise.all([
-      adminDb.collection("profiles").doc(user.uid).get(),
-      adminDb.collection("profiles").doc(user.uid).collection("dailyActivity").doc(today).get(),
+      db.collection("profiles").doc(user.uid).get(),
+      db.collection("profiles").doc(user.uid).collection("dailyActivity").doc(today).get(),
     ]);
 
     const activityData = activityDoc.exists ? activityDoc.data() : {};
@@ -60,6 +60,7 @@ export async function PATCH(request: Request) {
     const allowedKeys = [
       "displayName",
       "satTestDate",
+      "examDate",
       "targetBand",
       "currentBand",
       "focusSkills",
@@ -78,6 +79,12 @@ export async function PATCH(request: Request) {
       if (body[key] !== undefined) {
         updates[key] = body[key];
       }
+    }
+
+    // examDate is the public name; the stored field is still satTestDate.
+    if (updates.examDate !== undefined) {
+      updates.satTestDate = updates.examDate;
+      delete updates.examDate;
     }
 
     // Normalise the onboarding extras so a malformed client can't write junk.
@@ -127,7 +134,7 @@ export async function PATCH(request: Request) {
 
     if (Object.keys(updates).length > 0) {
       // merge: true so first-time patches don't fail when the profile doc is missing
-      await adminDb.collection("profiles").doc(user.uid).set(updates, { merge: true });
+      await db.collection("profiles").doc(user.uid).set(updates, { merge: true });
     }
 
     return NextResponse.json({ ok: true, updates });

@@ -178,7 +178,7 @@ const SECTION_HEADING: Record<Skill, string> = {
   Reading: "Reading Question Sets",
   Listening: "Listening Tests",
   Writing: "Writing Tasks",
-  Speaking: "Speaking Rooms",
+  Speaking: "Speaking Part 2",
 };
 
 // Per-skill color coding — the active skill tab and its part chips carry the
@@ -480,11 +480,14 @@ export function TestsClient({ tests, mockTests }: TestsClientProps) {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search tests by title or content..."
+                aria-label="Search tests"
                 className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground/40 focus:outline-none"
               />
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => setSearchQuery("")}
+                  aria-label="Clear search"
                   className="text-muted-foreground/60 hover:text-foreground cursor-pointer shrink-0"
                 >
                   <X className="h-3 w-3" />
@@ -829,8 +832,7 @@ function EmptyState({
 
   if (totalTests === 0) {
     heading = "No tests yet";
-    body =
-      "Import a Cambridge book via the Gemini CLI workflow, then run `npm run cambridge:seed` to populate this hub.";
+    body = "Tests are loading — check back shortly, or message support on Telegram.";
   } else if (activeCategory === "mock") {
     heading = "AI Mocks coming soon";
     body = "Switch to All or Cambridge to see imported tests.";

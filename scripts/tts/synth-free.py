@@ -30,6 +30,19 @@ from pathlib import Path
 # inserts light beats without dragging. Dialogue stays at speed 1.0.
 SPELL_UTTERANCE_SPEED = 0.92
 DIGIT_UTTERANCE_SPEED = 0.94
+# Delivery rate by difficulty. "easy" drills are Band 5-6 material, so they are
+# spoken a touch slower to give the listener time to locate the answer. Kokoro
+# and Edge both resample at synthesis time (no post-hoc time-stretch), so the
+# voice keeps its pitch and fidelity. Override with TTS_EASY_SPEED / TTS_SPEED.
+EASY_SPEED = float(os.environ.get("TTS_EASY_SPEED") or 0.92)
+BASE_SPEED = 1.0  # set per script in render()
+
+
+def base_speed_for(difficulty: str) -> float:
+    forced = os.environ.get("TTS_SPEED")
+    if forced:
+        return float(forced)
+    return EASY_SPEED if str(difficulty or "").lower() == "easy" else 1.0
 # Tiny breath only before the letter run starts (ms).
 SPELL_PREFIX_GAP_MS = 50
 
@@ -283,21 +296,26 @@ async def synth_turn_paced(
 ):
     """Synth one dialogue turn; letter/digit dictation is split with real pauses."""
     segments = split_paced_segments(text)
+    # Spelling/digit runs are already slowed; take the lower of the two rather
+    # than stacking both, which drags.
+    def rate(seg_speed: float) -> float:
+        return round(min(seg_speed, BASE_SPEED), 3)
+
     if len(segments) == 1:
         utt, _, speed = segments[0]
         if provider == "edge":
-            await synth_edge_turn(utt, voice, out, speed=speed)
+            await synth_edge_turn(utt, voice, out, speed=rate(speed))
         else:
-            synth_kokoro_turn(kokoro, utt, voice, out, speed=speed)
+            synth_kokoro_turn(kokoro, utt, voice, out, speed=rate(speed))
         return "flat"
 
     pieces: list[tuple[Path, int]] = []
     for j, (utt, gap_ms, speed) in enumerate(segments):
         part = work / f"{turn_i:03d}-seg{j:02d}.wav"
         if provider == "edge":
-            await synth_edge_turn(utt, voice, part, speed=speed)
+            await synth_edge_turn(utt, voice, part, speed=rate(speed))
         else:
-            synth_kokoro_turn(kokoro, utt, voice, part, speed=speed)
+            synth_kokoro_turn(kokoro, utt, voice, part, speed=rate(speed))
         pieces.append((part, gap_ms))
     concat_wav_segments(pieces, out, work, tag=f"{turn_i:03d}")
     n_letters = sum(1 for u, _, s in segments if s < 1.0)
@@ -310,6 +328,10 @@ async def render(script_id: str, provider: str, wire: bool, overwrite: bool = Fa
         raise SystemExit(f"✗ No script at {script_path}")
     script = json.loads(script_path.read_text())
     turns = script["turns"]
+    global BASE_SPEED
+    BASE_SPEED = base_speed_for(script.get("difficulty"))
+    if not 0.7 <= BASE_SPEED <= 1.2:
+        raise SystemExit(f"✗ speed {BASE_SPEED} out of range (0.7-1.2)")
     speakers = list(dict.fromkeys(t["speaker"] for t in turns))
 
     kokoro = None
@@ -346,6 +368,8 @@ async def render(script_id: str, provider: str, wire: bool, overwrite: bool = Fa
 
     print(f"▸ {provider}: {script_id}")
     print("  voices:", voice_map)
+    if BASE_SPEED != 1.0:
+        print(f"  pace: {script.get('difficulty')} → {round(BASE_SPEED * 100)}% rate")
 
     work = OUT_DIR / f"{script_id}-{provider}"
     if work.exists():
@@ -416,12 +440,15 @@ async def render(script_id: str, provider: str, wire: bool, overwrite: bool = Fa
             "durationSec": dur,
             "audioUrl": audio_url,
             "credit": credit,
+            "ttsProvider": provider,
             "drill": {
                 "id": entry_id,
                 "skill": "listening",
                 "questionType": qtype,
                 "source": f"listening/{entry_id}",
                 "difficulty": script.get("difficulty") or "medium",
+                # Authoring revision — drill rows surface higher revs first.
+                **({"rev": script["rev"]} if isinstance(script.get("rev"), int) else {}),
                 "listening": {
                     "audioUrl": audio_url,
                     "transcript": "\n".join(f"{t['speaker']}: {t['text']}" for t in turns),

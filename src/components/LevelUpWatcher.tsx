@@ -41,7 +41,7 @@ export default function LevelUpWatcher({ xp, uid }: { xp?: number; uid?: string 
 
   useEffect(() => {
     if (typeof xp !== "number" || !uid) return;
-    const key = `get9:lastLevel:${uid}`;
+    const key = `imora:lastLevel:${uid}`;
     const { level } = levelFromXp(xp);
     const stored = Number(localStorage.getItem(key) || 0);
     if (!stored) {

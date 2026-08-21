@@ -1,4 +1,4 @@
-import { adminDb } from "@/lib/firebase/admin";
+import { db, type Tx } from "@/lib/db";
 import { PLANS, isPlanId, type PlanId } from "@/lib/plans";
 import { markReferralConvertedToPro } from "@/lib/referrals/server";
 
@@ -15,6 +15,71 @@ export function isAdminGrantPlan(plan: unknown): plan is AdminGrantPlan {
 export type ProGrantSource = "admin" | "lemonsqueezy" | "manual" | "system";
 
 /**
+ * Core activation, composable into a caller-owned transaction — the LS webhook
+ * runs this in the SAME transaction as its order idempotency check + status
+ * write, so two concurrent webhook retries can't both activate (the tx.get
+ * takes a row lock). Does NOT stamp referral conversion; callers do that after
+ * their transaction commits.
+ */
+export async function activateSubscriptionInTx(
+  tx: Tx,
+  uid: string,
+  plan: AdminGrantPlan,
+  source: ProGrantSource = "system",
+): Promise<string | null> {
+  if (!isAdminGrantPlan(plan)) {
+    throw new Error("Invalid plan");
+  }
+  const profileRef = db.collection("profiles").doc(uid);
+  // Lifetime is always an admin action even if caller forgot the source.
+  const grantedBy: ProGrantSource =
+    plan === "lifetime" ? "admin" : source;
+
+  const snap = await tx.get(profileRef);
+  const existing = snap.exists ? snap.data() : null;
+  const now = new Date();
+
+  if (plan === "lifetime") {
+    tx.set(
+      profileRef,
+      {
+        isPro: true,
+        proExpiresAt: null,
+        proPlan: "lifetime",
+        proActivatedAt: now.toISOString(),
+        proGrantedBy: grantedBy,
+      },
+      { merge: true },
+    );
+    return null;
+  }
+
+  const { durationDays } = PLANS[plan];
+  const base =
+    existing?.proExpiresAt && new Date(existing.proExpiresAt) > now
+      ? new Date(existing.proExpiresAt)
+      : now;
+
+  const nextExpiry = new Date(
+    base.getTime() + durationDays * 86_400_000,
+  ).toISOString();
+
+  tx.set(
+    profileRef,
+    {
+      isPro: true,
+      proExpiresAt: nextExpiry,
+      proPlan: plan,
+      proActivatedAt: now.toISOString(),
+      proGrantedBy: grantedBy,
+    },
+    { merge: true },
+  );
+
+  return nextExpiry;
+}
+
+/**
  * Activate or extend Pro. Transactional so concurrent webhooks don't race.
  * `lifetime` sets isPro with no expiry (isProActive treats missing expiry as active).
  * Returns expiry ISO string, or null for lifetime.
@@ -24,71 +89,25 @@ export async function activateSubscription(
   plan: AdminGrantPlan,
   source: ProGrantSource = "system",
 ): Promise<string | null> {
-  if (!isAdminGrantPlan(plan)) {
-    throw new Error("Invalid plan");
-  }
-  const profileRef = adminDb.collection("profiles").doc(uid);
-  // Lifetime is always an admin action even if caller forgot the source.
-  const grantedBy: ProGrantSource =
-    plan === "lifetime" ? "admin" : source;
+  const expiresAt = await db.runTransaction((tx) =>
+    activateSubscriptionInTx(tx, uid, plan, source),
+  );
 
-  const expiresAt = await adminDb.runTransaction(async (tx) => {
-    const snap = await tx.get(profileRef);
-    const existing = snap.exists ? snap.data() : null;
-    const now = new Date();
+  stampReferralConversion(uid);
+  return expiresAt;
+}
 
-    if (plan === "lifetime") {
-      tx.set(
-        profileRef,
-        {
-          isPro: true,
-          proExpiresAt: null,
-          proPlan: "lifetime",
-          proActivatedAt: now.toISOString(),
-          proGrantedBy: grantedBy,
-        },
-        { merge: true },
-      );
-      return null;
-    }
-
-    const { durationDays } = PLANS[plan];
-    const base =
-      existing?.proExpiresAt && new Date(existing.proExpiresAt) > now
-        ? new Date(existing.proExpiresAt)
-        : now;
-
-    const nextExpiry = new Date(
-      base.getTime() + durationDays * 86_400_000,
-    ).toISOString();
-
-    tx.set(
-      profileRef,
-      {
-        isPro: true,
-        proExpiresAt: nextExpiry,
-        proPlan: plan,
-        proActivatedAt: now.toISOString(),
-        proGrantedBy: grantedBy,
-      },
-      { merge: true },
-    );
-
-    return nextExpiry;
-  });
-
-  // Best-effort: stamp teacher referral conversion (never block Pro grant).
+/** Best-effort: stamp teacher referral conversion (never block Pro grant). */
+export function stampReferralConversion(uid: string): void {
   void markReferralConvertedToPro(uid).catch((e) =>
     console.error("referral conversion stamp failed:", e),
   );
-
-  return expiresAt;
 }
 
 /** Immediately revoke Pro (free tier). */
 export async function deactivateSubscription(uid: string): Promise<void> {
-  const profileRef = adminDb.collection("profiles").doc(uid);
-  await adminDb.runTransaction(async (tx) => {
+  const profileRef = db.collection("profiles").doc(uid);
+  await db.runTransaction(async (tx) => {
     const snap = await tx.get(profileRef);
     if (!snap.exists) {
       // Still write so a bare grant can be cleared later if profile was partial

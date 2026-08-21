@@ -4,6 +4,7 @@ import { LegalPage, LegalSection } from "@/components/LegalPage";
 export const metadata = {
   title: "Terms of Service",
   description: "The terms that govern your use of the Imora IELTS preparation platform.",
+  alternates: { canonical: "https://imora.uz/terms" },
 };
 
 const LI = "flex gap-2 before:content-['—'] before:text-muted/50";

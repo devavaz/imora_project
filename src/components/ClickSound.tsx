@@ -17,6 +17,7 @@ export default function ClickSound() {
       const el = target?.closest?.(INTERACTIVE) as HTMLElement | null;
       if (!el) return;
       if (el.hasAttribute("disabled") || el.getAttribute("aria-disabled") === "true") return;
+      if (el.closest("[data-click-sound='off']")) return;
       playClick();
     }
     // pointerdown fires before navigation/handlers, so the tick lands instantly.

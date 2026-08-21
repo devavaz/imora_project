@@ -1,10 +1,11 @@
 import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
-import { adminDb, adminStorage } from "@/lib/firebase/admin";
+import { adminStorage } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { cached, invalidateContentCache } from "@/lib/content-cache";
 import { getR2Client, R2_BUCKET } from "@/lib/r2";
 
 // Server-only management of image overrides (maps, diagrams, writing charts).
-// Metadata lives in Firestore `cambridge_assets` (doc id = slot id).
+// Metadata lives in Neon `cambridge_assets` (doc id = slot id).
 // Files live on Cloudflare R2 under `cambridge/overrides/…` and are served via
 // NEXT_PUBLIC_R2_PUBLIC_URL (same public domain as other Cambridge images).
 
@@ -42,7 +43,7 @@ export async function getAssetOverrideUrls(): Promise<Record<string, string>> {
   return cached(
     "cambridge:asset-overrides",
     async () => {
-      const snap = await adminDb.collection("cambridge_assets").get();
+      const snap = await db.collection("cambridge_assets").get();
       const out: Record<string, string> = {};
       snap.docs.forEach((d) => {
         const x = d.data() as AssetOverride;
@@ -57,7 +58,7 @@ export async function getAssetOverrideUrls(): Promise<Record<string, string>> {
 
 /** Full override docs (for the admin manager — includes storage path + time). */
 export async function getAssetOverrideDocs(): Promise<Record<string, AssetOverride>> {
-  const snap = await adminDb.collection("cambridge_assets").get();
+  const snap = await db.collection("cambridge_assets").get();
   const out: Record<string, AssetOverride> = {};
   snap.docs.forEach((d) => {
     out[d.id] = d.data() as AssetOverride;
@@ -118,7 +119,7 @@ export async function uploadAssetOverride(
 
   // Best-effort: remove previous object if extension changed (different key)
   try {
-    const prev = await adminDb.collection("cambridge_assets").doc(slot).get();
+    const prev = await db.collection("cambridge_assets").doc(slot).get();
     if (prev.exists) {
       const old = prev.data() as AssetOverride;
       if (old?.path && old.path !== objectKey) {
@@ -129,7 +130,7 @@ export async function uploadAssetOverride(
     /* ignore */
   }
 
-  await adminDb.collection("cambridge_assets").doc(slot).set(override);
+  await db.collection("cambridge_assets").doc(slot).set(override);
   invalidateForSlot(slot);
   return override;
 }
@@ -166,7 +167,7 @@ async function deleteStoredObject(x: AssetOverride): Promise<void> {
 
 /** Remove an override (revert to the default image). */
 export async function deleteAssetOverride(slot: string): Promise<void> {
-  const ref = adminDb.collection("cambridge_assets").doc(slot);
+  const ref = db.collection("cambridge_assets").doc(slot);
   const doc = await ref.get();
   if (doc.exists) {
     const x = doc.data() as AssetOverride;

@@ -1,29 +1,65 @@
 import { describe, expect, it } from "vitest";
 import {
   applyRating,
+  buildStudyQueue,
+  countAvailable,
   dueLabel,
   intervalMsForBox,
-  isDue,
+  isDueForReview,
+  isNew,
   mergeWordProgress,
+  migrateProgressKeys,
+  needsStudy,
   stateFromBox,
   summarizeDeckProgress,
   wordKey,
+  type VocabProgressEntry,
+  type VocabProgressMap,
 } from "./srs";
 
 const NOW = Date.UTC(2026, 6, 16, 12, 0, 0);
 
+function entry(over: Partial<VocabProgressEntry> = {}): VocabProgressEntry {
+  return {
+    box: 2,
+    dueAt: NOW,
+    lapses: 0,
+    state: "learning",
+    updatedAt: NOW,
+    ...over,
+  };
+}
+
 describe("wordKey", () => {
-  it("normalizes case", () => {
-    expect(wordKey("awl-1", "Mitigate")).toBe("awl-1:mitigate");
+  it("is deck-independent and normalizes case", () => {
+    expect(wordKey("Mitigate")).toBe("w:mitigate");
+    expect(wordKey(" mitigate ")).toBe(wordKey("MITIGATE"));
+  });
+});
+
+describe("migrateProgressKeys", () => {
+  it("collapses legacy deck-scoped keys onto the word", () => {
+    const legacy: VocabProgressMap = {
+      "health:exacerbate": entry({ box: 1, updatedAt: NOW }),
+      "saved:exacerbate": entry({ box: 4, updatedAt: NOW - 1000 }),
+    };
+    const out = migrateProgressKeys(legacy);
+    expect(Object.keys(out)).toEqual(["w:exacerbate"]);
+    // Furthest-along copy wins, not the most recently touched.
+    expect(out["w:exacerbate"].box).toBe(4);
+  });
+
+  it("is idempotent on already-migrated maps", () => {
+    const map: VocabProgressMap = { [wordKey("mitigate")]: entry() };
+    expect(migrateProgressKeys(migrateProgressKeys(map))).toEqual(map);
   });
 });
 
 describe("stateFromBox", () => {
-  it("maps boxes to states", () => {
+  it("only calls box 5 mastered", () => {
     expect(stateFromBox(0)).toBe("new");
     expect(stateFromBox(1)).toBe("learning");
-    expect(stateFromBox(3)).toBe("learning");
-    expect(stateFromBox(4)).toBe("mastered");
+    expect(stateFromBox(4)).toBe("learning");
     expect(stateFromBox(5)).toBe("mastered");
   });
 });
@@ -45,67 +81,112 @@ describe("applyRating", () => {
   });
 
   it("easy jumps two boxes", () => {
-    const next = applyRating({ box: 1, dueAt: NOW, lapses: 0, state: "learning", updatedAt: NOW }, "easy", NOW);
+    const next = applyRating(entry({ box: 1 }), "easy", NOW);
     expect(next.box).toBe(3);
+  });
+
+  it("cannot reach mastered in one sitting", () => {
+    const a = applyRating(null, "easy", NOW);
+    const b = applyRating(a, "easy", NOW);
+    expect(b.box).toBe(4);
+    expect(b.state).toBe("learning");
   });
 });
 
-describe("isDue / dueLabel", () => {
-  it("treats missing progress as due/new", () => {
-    expect(isDue(null, NOW)).toBe(true);
+describe("new vs due", () => {
+  it("does not count an unseen word as due for review", () => {
+    expect(isNew(null)).toBe(true);
+    expect(isDueForReview(null, NOW)).toBe(false);
+    expect(needsStudy(null, NOW)).toBe(true);
     expect(dueLabel(null, NOW)).toBe("New");
   });
 
-  it("labels future due", () => {
+  it("counts a scheduled word as due once its time passes", () => {
     const e = applyRating(null, "good", NOW);
-    expect(isDue(e, NOW)).toBe(false);
+    expect(isDueForReview(e, NOW)).toBe(false);
+    expect(isDueForReview(e, e.dueAt)).toBe(true);
     expect(dueLabel(e, NOW)).toMatch(/^in /);
   });
 });
 
 describe("summarizeDeckProgress", () => {
-  it("counts due and mastery", () => {
+  it("separates new words from scheduled reviews", () => {
     const words = [{ word: "a" }, { word: "b" }, { word: "c" }];
-    const entries = {
-      [wordKey("d", "a")]: {
-        box: 5,
-        dueAt: NOW + 1e9,
-        lapses: 0,
-        state: "mastered" as const,
-        updatedAt: NOW,
-      },
-      [wordKey("d", "b")]: {
-        box: 2,
-        dueAt: NOW - 1,
-        lapses: 0,
-        state: "learning" as const,
-        updatedAt: NOW,
-      },
+    const entries: VocabProgressMap = {
+      [wordKey("a")]: entry({ box: 5, dueAt: NOW + 1e9, state: "mastered" }),
+      [wordKey("b")]: entry({ box: 2, dueAt: NOW - 1 }),
     };
-    const s = summarizeDeckProgress(words, "d", entries, NOW);
+    const s = summarizeDeckProgress(words, entries, NOW);
     expect(s.mastered).toBe(1);
     expect(s.learning).toBe(1);
     expect(s.newCount).toBe(1);
-    expect(s.dueCount).toBe(2); // b due + c new
+    expect(s.started).toBe(2);
+    expect(s.dueCount).toBe(1); // b only — c has never been seen
   });
 });
 
 describe("mergeWordProgress", () => {
   it("overlays progress on static words", () => {
-    const words = [
-      { word: "x", box: 0, state: "new" as const, due: "New" },
-    ];
-    const entries = {
-      [wordKey("d", "x")]: {
-        box: 4,
-        dueAt: NOW - 1,
-        lapses: 0,
-        state: "mastered" as const,
-        updatedAt: NOW,
-      },
+    const words = [{ word: "x", box: 0, state: "new" as const, due: "New" }];
+    const entries: VocabProgressMap = {
+      [wordKey("x")]: entry({ box: 4, dueAt: NOW - 1 }),
     };
-    const m = mergeWordProgress(words, "d", entries, NOW);
-    expect(m[0].state).toBe("mastered");
+    const m = mergeWordProgress(words, entries, NOW);
+    expect(m[0].state).toBe("learning");
     expect(m[0].due).toBe("Due today");
+  });
+});
+
+describe("buildStudyQueue", () => {
+  const pool = [
+    { deckId: "health", w: { word: "alleviate" } },
+    { deckId: "health", w: { word: "chronic" } },
+    { deckId: "saved", w: { word: "Alleviate" } }, // same word, other deck
+    { deckId: "saved", w: { word: "nuanced" } },
+  ];
+
+  it("puts overdue reviews first, then new words, and caps both", () => {
+    const entries: VocabProgressMap = {
+      [wordKey("chronic")]: entry({ box: 2, dueAt: NOW - 5000 }),
+      [wordKey("nuanced")]: entry({ box: 1, dueAt: NOW - 90_000 }),
+    };
+    const q = buildStudyQueue(pool, entries, { newLimit: 1, reviewLimit: 10 }, NOW);
+    expect(q.map((c) => c.w.word)).toEqual(["nuanced", "chronic", "alleviate"]);
+    expect(q.map((c) => c.kind)).toEqual(["review", "review", "new"]);
+  });
+
+  it("asks a duplicated headword once", () => {
+    const q = buildStudyQueue(pool, {}, { newLimit: 10, reviewLimit: 10 }, NOW);
+    expect(q).toHaveLength(3);
+  });
+
+  it("respects an exhausted daily allowance", () => {
+    const q = buildStudyQueue(pool, {}, { newLimit: 0, reviewLimit: 0 }, NOW);
+    expect(q).toEqual([]);
+  });
+
+  it("leaves words scheduled for the future alone", () => {
+    const entries: VocabProgressMap = {
+      [wordKey("chronic")]: entry({ box: 3, dueAt: NOW + 1e9 }),
+    };
+    const q = buildStudyQueue(pool, entries, { newLimit: 10, reviewLimit: 10 }, NOW);
+    expect(q.map((c) => c.w.word)).not.toContain("chronic");
+  });
+});
+
+describe("countAvailable", () => {
+  it("counts each headword once across decks", () => {
+    const pool = [
+      { deckId: "health", w: { word: "alleviate" } },
+      { deckId: "saved", w: { word: "alleviate" } },
+      { deckId: "saved", w: { word: "nuanced" } },
+    ];
+    const entries: VocabProgressMap = {
+      [wordKey("nuanced")]: entry({ box: 2, dueAt: NOW - 1 }),
+    };
+    expect(countAvailable(pool, entries, NOW)).toEqual({
+      newCount: 1,
+      dueCount: 1,
+    });
   });
 });

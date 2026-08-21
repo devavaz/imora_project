@@ -11,12 +11,15 @@
 //   node scripts/verify-lessons.mjs                 # check + auto-fix every lesson
 //   node scripts/verify-lessons.mjs writing         # one skill
 //   node scripts/verify-lessons.mjs writing slug    # one course
+//   node scripts/verify-lessons.mjs writing slug lesson-slug   # one lesson (retry a timeout)
 //   node scripts/verify-lessons.mjs --dry           # report only, write nothing
 import fs from "node:fs";
 import path from "node:path";
 import { pushLesson } from "./lib/fb.mjs";
 import { IELTS_FACTS, ACCURACY_RULES } from "./courses/ielts-facts.mjs";
 import { coursesCliName, runCoursesCli } from "./courses/cli.mjs";
+import { briefBlock, langDirective, lessonBriefBlock } from "./courses/course-lang.mjs";
+import { cleanLessonBody } from "./courses/lesson-clean.mjs";
 
 const root = process.cwd();
 const curriculum = JSON.parse(fs.readFileSync(path.join(root, "src/data/courses/curriculum.json"), "utf8"));
@@ -27,20 +30,28 @@ const dry = args.includes("--dry");
 const positional = args.filter((a) => !a.startsWith("--"));
 const onlySkill = positional[0]?.toLowerCase();
 const onlyCourse = positional[1];
+const onlyLesson = positional[2];
 
 const DELIM = "---LESSON---";
+// Same budget knob as gen-lessons.mjs: a long lesson plus a research brief does
+// not fit the 3-minute default.
+const TIMEOUT_MS = Number(process.env.COURSES_TIMEOUT_MS) || 180_000;
 
 function gen(promptText) {
-  return runCoursesCli(promptText, { timeoutMs: 180_000 });
+  return runCoursesCli(promptText, { timeoutMs: TIMEOUT_MS });
 }
 
 function buildPrompt(meta, body) {
+  // The lesson's own dossier goes in too — without it the checker has no way to
+  // tell a real framework name or study date from a plausible invention, and
+  // "corrects" correct book facts back towards its own recollection.
+  const grounding = `${meta.brief ? briefBlock(meta.brief) : ""}${meta.brief ? lessonBriefBlock(meta.brief, meta.lessonSlug) : ""}${meta.lang ? langDirective(meta.lang) : ""}`;
   return `You are a meticulous IELTS examiner and fact-checker. Check the lesson below for FACTUAL errors only.
 
 ${IELTS_FACTS}
 
 ${ACCURACY_RULES}
-
+${grounding}
 LESSON CONTEXT
 Skill: ${meta.skillTitle}
 Course: ${meta.courseTitle}
@@ -50,6 +61,7 @@ YOUR JOB
 Find every claim that is factually wrong or unverifiable: incorrect timings, question counts, criteria, word counts or format; invented statistics or percentages; fabricated quotes or "official rules"; exact raw-score-to-band claims stated as fixed; guarantees; anything contradicting the facts above.
 - If you find problems, CORRECT them with the minimum change needed. Preserve the lesson's wording, voice, structure, headings, the custom components (<Callout>, <Flow>, <Steps>, <Compare>, <BandScale>, <KeyTerm>, <Figure>), tables, length and formatting EXACTLY — change ONLY the inaccurate words/claims. Do NOT rewrite for style, do NOT reorder, do NOT shorten.
 - If there are NO factual problems, output the lesson completely unchanged.
+- Any correction you make is written in the same language as the lesson. Never translate the lesson.
 
 OUTPUT EXACTLY THIS, nothing else:
 A line beginning "ISSUES:" — either "ISSUES: none" or a brief semicolon-separated list of what you fixed.
@@ -66,6 +78,7 @@ function parse(out) {
   const issuesPart = out.slice(0, i).trim();
   let bodyPart = out.slice(i + DELIM.length).trim();
   bodyPart = bodyPart.replace(/^```(mdx|markdown|md)?\s*/i, "").replace(/```\s*$/i, "").trim();
+  bodyPart = cleanLessonBody(bodyPart).trim();
   const m = issuesPart.match(/ISSUES:\s*([\s\S]*)$/i);
   const issues = (m ? m[1] : issuesPart).trim();
   const clean = /^none\b/i.test(issues);
@@ -82,11 +95,12 @@ for (const s of curriculum.skills) {
   for (const c of s.courses) {
     if (onlyCourse && c.slug !== onlyCourse) continue;
     for (const l of c.lessons) {
+      if (onlyLesson && l.slug !== onlyLesson) continue;
       const file = path.join(outRoot, s.key, c.slug, `${l.slug}.mdx`);
       if (!fs.existsSync(file)) continue;
       checked++;
       const body = fs.readFileSync(file, "utf8");
-      const meta = { skillTitle: s.title, courseTitle: c.title, lessonTitle: l.title };
+      const meta = { skillTitle: s.title, courseTitle: c.title, lessonTitle: l.title, lessonSlug: l.slug, lang: c.lang, brief: c.brief };
       try {
         const parsed = parse(gen(buildPrompt(meta, body)));
         if (!parsed) throw new Error("malformed output");

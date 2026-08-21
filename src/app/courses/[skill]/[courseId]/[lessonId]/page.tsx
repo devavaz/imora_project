@@ -4,7 +4,7 @@ import { isValidElement, type ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import remarkGfm from "remark-gfm";
-import { type SkillKey, SKILL_META } from "@/data/courses/ielts-curriculum";
+import { type SkillKey, skillSeoLabel } from "@/data/courses/ielts-curriculum";
 import { getLesson, getLessonBody } from "@/data/courses/ielts-curriculum.server";
 import { canAccessCourse } from "@/lib/pro/server";
 import { ProExamGate } from "@/components/ProExamGate";
@@ -21,9 +21,9 @@ export async function generateMetadata({ params }: LessonPageProps): Promise<Met
   if (!found) return { title: "Lesson | Imora" };
 
   const { lesson } = found;
-  const skillLabel = SKILL_META[skill as SkillKey]?.label ?? skill;
-  const title = `${lesson.title} — IELTS ${skillLabel} Lesson`;
-  const description = `${lesson.title}: a structured IELTS ${skillLabel} lesson covering key strategies and examples. Part of the Imora ${skillLabel} course.`;
+  const skillLabel = skillSeoLabel(skill);
+  const title = `${lesson.title} — ${skillLabel} Lesson`;
+  const description = `${lesson.title}: a structured ${skillLabel} lesson covering key strategies and examples. Part of the Imora ${skillLabel} course.`;
   const url = `https://imora.uz/courses/${skill}/${courseId}/${lessonId}`;
 
   return {

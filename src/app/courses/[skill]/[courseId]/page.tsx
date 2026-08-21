@@ -86,6 +86,8 @@ export default function CourseLessonsPage() {
             title="Unlock this course"
             description={`${course.title} is included with Imora Pro. Free accounts get one course from each skill.`}
             freeHint="Free: 1 course per skill · Pro: full curriculum"
+            secondaryHref="/courses"
+            secondaryLabel="Browse free courses"
           />
         </PageShell>
       </div>

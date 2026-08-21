@@ -9,10 +9,11 @@
  *   node scripts/tts/rewrite.mjs s1-tool-library-membership --no-synth
  *   node scripts/tts/rewrite.mjs s1-tool-library-membership --profile='{"brief":"..."}'
  */
-import { readFileSync, writeFileSync, existsSync, unlinkSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, unlinkSync, rmSync, mkdirSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
 import { runCoursesCli } from "../courses/cli.mjs";
+import { lengthErrors, nonNarrWords, estimateDurationSec } from "./script-length.mjs";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const ROOT = resolve(HERE, "../..");
@@ -44,12 +45,13 @@ const rawArg = process.argv.find(
 );
 const dry = process.argv.includes("--dry");
 const noSynth = process.argv.includes("--no-synth");
+const forceBeginner = process.argv.includes("--beginner");
 const provider = (argVal("provider") || process.env.TTS_PROVIDER || "fish").toLowerCase();
 const maxAttempts = 6;
 
 if (!rawArg || rawArg === "rewrite.mjs") {
   console.error(
-    "Usage: node scripts/tts/rewrite.mjs <script-id> [--provider=fish|kokoro|gemini] [--dry] [--no-synth] [--profile='{...}']",
+    "Usage: node scripts/tts/rewrite.mjs <script-id> [--provider=fish|kokoro|gemini] [--dry] [--no-synth] [--beginner] [--profile='{...}']",
   );
   process.exit(1);
 }
@@ -89,34 +91,74 @@ const existing = JSON.parse(readFileSync(scriptPath, "utf8"));
 const AGENT = readFileSync(AGENT_PATH, "utf8");
 const currentQ =
   existing.drill?.group?.range?.[1] - existing.drill?.group?.range?.[0] + 1 || 5;
-const targetQ = Math.min(10, currentQ + (currentQ <= 5 ? 5 : 3));
-const sectionHints =
-  existing.section === 4
+const qType = existing.drill?.group?.type || "note_completion";
+
+function targetQuestionCount(script) {
+  const type = script.drill?.group?.type || "";
+  const range = script.drill?.group?.range;
+  const current = range ? range[1] - range[0] + 1 : currentQ;
+  if (forceBeginner) {
+    if (type === "multiple_choice_multi") return 2;
+    if (type === "map_labeling" || type === "diagram_labeling") return 5;
+    if (current <= 5) return Math.max(4, current);
+    return 5;
+  }
+  if (type === "multiple_choice_multi") return current; // "Which TWO" stays 2
+  if (type === "map_labeling" || type === "diagram_labeling") return Math.max(5, Math.min(6, current));
+  if (script.section === 4) return Math.min(6, Math.max(5, current));
+  if (type === "multiple_choice") return Math.min(6, Math.max(4, current));
+  return current; // lengthen audio, do not inflate the paper
+}
+const targetQ = targetQuestionCount(existing);
+
+const existingDifficulty = ["easy", "medium", "hard"].includes(existing.difficulty)
+  ? existing.difficulty
+  : "easy";
+const isEasy = existingDifficulty === "easy";
+const isLegacyLongEasy = isEasy && nonNarrWords(existing) >= 680;
+const beginnerLength = forceBeginner || (isEasy && !isLegacyLongEasy);
+
+const sectionHints = beginnerLength
+  ? [
+      "EASY BEGINNER CONTRACT — do NOT pad to 5–6 minutes:",
+      "- 320–420 non-narrator words (~3–3.5 min). Hard cap 480.",
+      "- 4–5 questions. High-frequency adult English, short sentences.",
+      "- Answer words a beginner can spell (Thursday, kitchen, park, 6.30). Not enrolment/refurbishment.",
+      "- Each completion answer spoken twice. gapAfterMs 600–800 after answer turns.",
+      "- 0–1 obvious trap. Keep difficulty easy. Do not retag medium unless the user asked.",
+    ].join("\n")
+  : existing.section === 4
     ? [
-        "SECTION 4 LECTURE — critical length rules:",
-        "- Single Lecturer monologue but split into 40–60 short turns (not 10 long blocks).",
-        "- Minimum 600 lecturer words; signpost each section (First… / Moving on… / Finally…).",
-        "- Elaborate with examples, dates, names; every answer word appears twice with context.",
-        "- gapAfterMs 600–800 after each answer-bearing turn.",
-        "- wordLimit ONE WORD ONLY for all answers.",
-        "- note_completion layout: use outline-notes or two-block (NOT sectioned-form).",
+        "SECTION 4 LECTURE — 5–6 MINUTE CONTRACT:",
+        "- One Lecturer + Narrator. Split the lecture into 40–60 SHORT turns (one idea each).",
+        "- NEVER one giant monologue turn. Signpost: First… / Moving on… / Finally…",
+        "- 750–950 lecturer words. Dates, names, examples around every answer.",
+        "- wordLimit ONE WORD ONLY. gapAfterMs 600–800 after answer-bearing turns.",
+        "- note_completion layout: outline-notes or two-block (NOT sectioned-form).",
       ].join("\n")
     : existing.section === 3
       ? [
-          "SECTION 3 DISCUSSION — critical length rules:",
-          "- 3–4 speakers, 50+ turns; cooperative academic dialogue with clear confirms.",
-          "- Minimum 500 non-narrator words; tutor probes, students build on each other.",
-          "- Every answer spoken clearly; gapAfterMs 500–700 on answer turns.",
+          "SECTION 3 TUTORIAL — 5–6 MINUTE CONTRACT:",
+          "- 3–4 speakers, 50–70 short turns. Cooperative tutorial — tutor guides, students confirm.",
+          "- 750–950 non-narrator words. Every answer said plainly (no hedging that hides it).",
+          "- gapAfterMs 500–700 on answer turns. Real IELTS S3 register — not baby-talk.",
         ].join("\n")
-      : [
-          "SECTION 1 PHONE CALL — critical length rules:",
-          "- 50–70 dialogue turns; back-and-forth with read-backs, clarifications, small talk.",
-          "- Minimum 500 non-narrator words total across Coordinator + Caller.",
-          "- Every form field answer spoken twice; gapAfterMs 500–700 on answer turns.",
-          "- Phone numbers: speak digit-by-digit with gapAfterMs 500+ AND read back in groups.",
-          "- note_completion layout: use mixed-fill or two-block (NOT sectioned-form — overused).",
-          "- Every answer value MUST appear verbatim in turns (check phone numbers, dates, names).",
-        ].join("\n");
+      : existing.section === 2
+        ? [
+            "SECTION 2 MONOLOGUE — 5–6 MINUTE CONTRACT:",
+            "- One public speaker (Guide/Presenter) + Narrator. 40–60 short turns, NOT one blob.",
+            "- 750–950 spoken words. Tour / announcement / radio-feature pacing with signposts.",
+            "- Maps: cardinals + each place twice. Matching: distinctive clues, unused distractor OK.",
+            "- gapAfterMs 500–700 after answer-bearing turns.",
+          ].join("\n")
+        : [
+            "SECTION 1 TRANSACTION — 5–6 MINUTE CONTRACT:",
+            "- 50–70 dialogue turns. Read-backs, clarifications, a small complication, then resolve.",
+            "- 750–950 non-narrator words. Every completion answer spoken twice.",
+            "- Phones: digit-by-digit ONCE (gapAfterMs 500+), then last 4–5 digits only.",
+            "- Postcodes: full code once, then inward half only (8RX?).",
+            "- note_completion layout: mixed-fill or two-block (NOT sectioned-form).",
+          ].join("\n");
 
 function answerHints(script) {
   const answers = script.drill?.answers || {};
@@ -169,22 +211,99 @@ function diversityBrief() {
   ].join("\n");
 }
 
+function craftBrief() {
+  const shared = beginnerLength
+    ? [
+        "CRAFT — IELTS BEGINNER easy (A2–low B1). NEVER hard. NEVER a 5–6 minute exam paper.",
+        "- Adult UK phone call, SHORT sentences, high-frequency words.",
+        "- Form labels / stems / gaps use the EXACT words the speakers say.",
+        "- 0–1 obvious trap (Tuesday? No — Thursday).",
+        "- Answer words a beginner can spell: Thursday, kitchen, park, hall, swimming, 6.30, fifteen, cash.",
+        "- FORBIDDEN answers: enrolment, refurbishment, questionnaire, laboratory, membership (unless the form label is that word and it is echoed twice).",
+        "- FORBIDDEN: multi-hop inference, maps/matching complexity, academic S3/S4 debate.",
+      ]
+    : [
+        "CRAFT — real IELTS paper, EASY landing (every question type). NEVER hard.",
+        "- Sounds like a Cambridge recording (UK English, narrator, write-pauses, form/table/map UI).",
+        "- Challenge = attention + note-taking, not buried paraphrase or Band-8 traps.",
+        "- Form labels / stems / gaps use the SAME words the speakers say (one light synonym OK).",
+        "- 1–2 obvious traps max (Tuesday? No — Thursday). Never 3-way debates or late buried reveals.",
+        "- Answers are everyday exam words students can spell from the audio.",
+        "- FORBIDDEN: multi-hop inference, all options equally plausible, relative-only map directions,",
+        "  word-limit traps, hedging that hides the answer, S3 position-tracking fights.",
+      ];
+  const byType = {
+    note_completion:
+      "note/form: label ≈ speech; ordinary answers echoed once; phones/postcodes = one dictation + last 4 digits / inward code.",
+    form_completion:
+      "form: label ≈ speech; ordinary answers echoed once; phones/postcodes = one dictation + last 4 digits / inward code.",
+    table_completion:
+      "table: header words appear in the audio; wrong cell value is said then clearly rejected; each answer heard clearly.",
+    sentence_completion:
+      "sentence: the gap word is the EXACT word spoken (S1-style). Do not force a paraphrase.",
+    summary_completion:
+      "summary: notes follow talk order; blank = a clear content word from the audio, not a nominalisation.",
+    multiple_choice:
+      "MC: correct option near-speech; one option explicitly rejected; one weak/absent. 6–12 word options. Not a triple debate.",
+    multiple_choice_multi:
+      "Which TWO: both correct confirmed in plain language; one distractor dismissed; others can be unmentioned.",
+    matching_information:
+      "Matching: each statement has one distinctive fact; choice labels are short and near-speech; 1 unused letter OK.",
+    matching_features:
+      "Matching features: short names → keyword-close descriptors; one clear clue each; 1 unused choice OK.",
+    map_labeling:
+      "Map: place name + a cardinal (north/south/left of entrance). Say each place twice. No relative-only mazes.",
+    diagram_labeling:
+      "Diagram: name the part in the audio the same way as the item prompt; one clear locator.",
+    flow_chart_completion:
+      "Flow chart: first / then / finally. Answer word is spoken verbatim (or a letter if word-bank).",
+    short_answer:
+      "Short answer: the answer phrase is spoken clearly and may be echoed once. No buried inference.",
+  };
+  const typeLine = byType[qType] || "Keep answers near-speech and easy to catch.";
+  return [...shared, "", `This drill is ${qType}: ${typeLine}`].join("\n");
+}
+
 function spellingBrief() {
   return [
-    "IELTS LETTER SPELLING (HARD RULES — validator ERRORs on violations):",
-    "- Default: say the name/place clearly; listener echoes the SPOKEN word only",
-    '  e.g. Caller: "The surname is Fairchild." → Receptionist: "Fairchild — thank you."',
-    "- Optional ONCE per drill (uncommon names only): ask → spell once (comma-space letters,",
-    '  gapAfterMs 600) → confirm with spoken name only. Example close: "Fairchild — got it."',
-    "- FORBIDDEN: second speaker re-spells the same letter chain (H, E, N… again).",
-    '- FORBIDDEN: "last three letters again?" + second letter chain.',
-    "- FORBIDDEN: hyphen spelling (W-E-S-T). Use comma-space only (W, E, S, T).",
-    "- Digits (phone/prices): digit-by-digit + read-back confirmation is OK and encouraged.",
+    "IELTS SPELLING / NUMBERS (HARD RULES — validator ERRORs on violations):",
+    "",
+    "Letters (names / unusual places) — ONE full spell only:",
+    '- Caller: "Sure — F, A, I, R, C, H, I, L, D." (gapAfterMs 600)',
+    '- Receptionist: "Could I just check the last four letters?"',
+    '- Caller: "H, I, L, D."  OR receptionist echoes the spoken name: "Fairchild — thank you."',
+    "- FORBIDDEN: second speaker repeating the FULL letter chain.",
+    "- FORBIDDEN: three-turn loop (spell → full re-spell → spell again).",
+    "- FORBIDDEN: hyphen spelling (W-E-S-T). Use comma-space only.",
+    "",
+    "Phones / booking refs / long numbers — ONE full dictation, then last 4–5 digits:",
+    '- Caller: "zero, seven, seven, zero, zero, nine, zero, zero, four, one, two." (gapAfterMs 500+)',
+    '- Receptionist: "Sorry — could I take the last four digits again?"',
+    '- Caller: "Zero, four, one, two."',
+    "- You MAY write the compact form ONCE (07700 900412) on the first turn or as the clerk types it.",
+    "- FORBIDDEN: receptionist reading back the ENTIRE number.",
+    "- FORBIDDEN: caller then repeating the entire number a third time.",
+    "",
+    "Postcodes — say the full code once, then confirm the inward half only:",
+    '- Caller: "It\'s ME14 8RX."',
+    '- Receptionist: "The second half — 8RX?"',
+    '- Caller: "Yes, 8RX."',
+    "- FORBIDDEN: ME14 8RX said three times in a row.",
+    "",
+    "Ordinary words (Thursday, beginners, showcase) may still be echoed once. Codes are different.",
   ].join("\n");
 }
 
 function buildPrompt(fixNote) {
   return [
+    "You are rewriting a Get9 IELTS Listening drill. Follow /gen-drill exactly.",
+    "BEFORE writing JSON, read these files from disk (this repo):",
+    "  1. .agents/skills/gen-drill/SKILL.md   ← /gen-drill protocol, types, layouts, IELTS standard",
+    "  2. .claude/commands/gen-drill.md       ← how /gen-drill is invoked",
+    "Then obey scripts/tts/AGENT.md (included below) for the exact question JSON shape.",
+    "If you cannot open the skill file, still follow AGENT.md + the length/section contract.",
+    "",
+    "--- scripts/tts/AGENT.md ---",
     AGENT,
     "---",
     "REWRITE TASK — rewrite an EXISTING drill (same id, same topic). Output ONLY raw JSON.",
@@ -192,31 +311,47 @@ function buildPrompt(fixNote) {
     `Script id (MUST stay exactly): ${id}`,
     `Title (keep or lightly polish): ${existing.title}`,
     `Section: ${existing.section}`,
-    `Question type: ${existing.drill?.group?.type || "note_completion"}`,
+    `Question type: ${qType}`,
+    currentQ !== targetQ
+      ? `REDUCE question count from ${currentQ} to ${targetQ} (range [1, ${targetQ}]). Drop extra blanks from context, items, and answers.`
+      : `Keep question count at ${targetQ} (range [1, ${targetQ}]). Do not add extra blanks just to fill time.`,
     "",
     sectionHints,
     "",
+    "AUDIO LENGTH:",
+    beginnerLength
+      ? "- Easy beginner: 320–420 non-Narrator words (~3–3.5 min). Over 480 is an automatic fail. Do NOT pad to 5–6 minutes."
+      : "- Exam practice: 700–950 non-Narrator words. Under 700 words is an automatic fail.",
+    "- Many short turns (one idea each). Never a single 800-word blob.",
+    beginnerLength
+      ? "- Extra write-pauses: gapAfterMs 600–800 on answer turns; narrator open 4000, close 800."
+      : "- IELTS write-pauses: gapAfterMs 500–700 on answer turns; narrator open 4000, close 800.",
+    "",
     diversityBrief(),
+    "",
+    craftBrief(),
     "",
     spellingBrief(),
     "",
     "Goals:",
-    `1. Expand from ${currentQ} to ${targetQ} questions (range [1, ${targetQ}]).`,
-    "2. Lengthen the transcript heavily: minimum 500 non-narrator words; target 6–7 min audio",
-    "   (~40 seconds per question — e.g. ~400s for 10Q). Short scripts fail the rewrite.",
-    "3. Richer dialogue: mini-story arc, 2–4 traps, EVERY completion answer spoken twice",
-    "   (direct statement + echo/read-back) with gapAfterMs 500–700 on answer turns.",
-    "4. Add natural padding: clarifying questions, brief chit-chat, operational details,",
-    "   read-backs of numbers/dates — like a real 6-minute IELTS Section 1 call.",
-    "5. Set difficulty to medium.",
-    "6. VOICES — vary the cast (do NOT default every drill to bm_george/bf_emma/bm_fable).",
-    "   Pick a DISTINCT trio from: bm_george, bm_daniel, bm_fable, bm_lewis,",
-    "   bf_emma, bf_alice, bf_isabella, bf_lily. Narrator = any bm_*.",
-    "   Staff vs caller must differ in gender or voice id. Rotate across rewrites.",
-    "7. note_completion context: sections, bullets, pre-filled fields (see AGENT.md).",
-    "8. Narrator opens with Get9 note completion practice — never say Section.",
-    "9. Use group (singular) not groups.",
-    "10. Fresh proper nouns — do not recycle surnames/phones from other drills.",
+    `1. ${currentQ !== targetQ ? `REDUCE to ${targetQ} questions (range [1, ${targetQ}]) — drop extra blanks.` : `Keep ${targetQ} questions (range [1, ${targetQ}]) unless the type contract forbids that count.`}`,
+    beginnerLength
+      ? "2. Keep beginner length (~3 min, 320–420 non-narrator words). Do not lengthen to 5–6 minutes."
+      : "2. Lengthen speech to 5–6 minutes (700–950 non-narrator words). Short scripts fail.",
+    beginnerLength
+      ? "3. Beginner TASK: 0–1 obvious trap. Labels/stems match the audio. Everyday spellable answers."
+      : "3. Real exam SHAPE, easy TASK: 1–2 obvious traps. Labels/stems match the audio.",
+    "   Ordinary answers may be echoed once. Phones/postcodes/names: one dictation + last 4–5.",
+    "4. Padding is small-talk and signposts — not extra inference.",
+    beginnerLength
+      ? `5. Keep difficulty ${existingDifficulty}. Easy stays beginner-short. Never hard.`
+      : `5. Tag difficulty ${existingDifficulty}. Real exam shape. Never hard. Never bury an answer.`,
+    "6. VOICES — rotate Kokoro British ids (bm_george narrator; do not clone the last cast).",
+    "   Palette: bm_george, bm_daniel, bm_fable, bm_lewis, bf_emma, bf_alice, bf_isabella, bf_lily.",
+    "7. Context JSON must match the type (see /gen-drill + AGENT.md). group (singular) never groups.",
+    "8. Narrator opens with Get9 [type] practice — never say Section.",
+    "9. Fresh proper nouns — do not recycle surnames/phones from other drills.",
+    "10. Do not generate audio. JSON only.",
     "",
     noteLayoutHint(),
     answerHints(existing),
@@ -229,8 +364,9 @@ function buildPrompt(fixNote) {
     "- Read drill.answers; EVERY value must appear verbatim in turns.",
     "- If an existing answer (phone/postcode) cannot be spoken naturally, CHANGE it",
     "  in both answers and transcript — do not keep silent answers.",
-    "- Phone numbers: caller speaks digit-by-digit (zero, seven, seven, zero, zero…)",
-    "  with gapAfterMs 500+, then receptionist read-back in groups.",
+    "- Phone numbers: caller speaks digit-by-digit ONCE (gapAfterMs 500+).",
+    "  Receptionist asks the last four or five digits only. Caller repeats those only.",
+    "  Do NOT have both speakers read the whole number.",
     "- Postcodes: speak as one token or letter+digit chunks that match the answer key.",
     "- Never use hyphen letter spelling (W-E-S-T) — use comma-space (W, E, S, T).",
     fixNote
@@ -244,7 +380,7 @@ function buildPrompt(fixNote) {
 /** Deterministic varied Kokoro cast so scripts don't all ship bm_george/bf_emma/bm_fable. */
 function assignDiverseVoices(scriptId, voices) {
   if (!voices || typeof voices !== "object") return voices;
-  const males = ["bm_george", "bm_daniel", "bm_fable", "bm_lewis"];
+  const males = ["bm_daniel", "bm_fable", "bm_lewis"];
   const females = ["bf_emma", "bf_alice", "bf_isabella", "bf_lily"];
   let h = 2166136261;
   for (let i = 0; i < scriptId.length; i++) {
@@ -252,7 +388,7 @@ function assignDiverseVoices(scriptId, voices) {
     h = Math.imul(h, 16777619);
   }
   h >>>= 0;
-  const used = new Set();
+  const used = new Set(["bm_george"]);
   const pick = (pool, salt) => {
     for (let k = 0; k < pool.length; k++) {
       const v = pool[(salt + k) % pool.length];
@@ -268,6 +404,10 @@ function assignDiverseVoices(scriptId, voices) {
     a === "Narrator" ? -1 : b === "Narrator" ? 1 : a.localeCompare(b),
   );
   speakers.forEach((sp, idx) => {
+    if (sp === "Narrator") {
+      out[sp] = "bm_george";
+      return;
+    }
     const cur = String(out[sp] || "").toLowerCase();
     const female = cur.startsWith("bf_") || ["kore", "aoede", "leda", "despina"].includes(cur);
     out[sp] = pick(female ? females : males, (h + idx * 19) % (female ? females : males).length);
@@ -284,6 +424,7 @@ function extractJson(text) {
   const json = JSON.parse(cleaned.slice(start, end + 1));
   json.id = id;
   json.section = existing.section;
+  json.difficulty = forceBeginner ? "easy" : existingDifficulty;
   if (json.voices) json.voices = assignDiverseVoices(id, json.voices);
   return json;
 }
@@ -306,7 +447,7 @@ function runValidate() {
   }
 }
 
-/** Wipe prior local renders + /tmp work so re-synth never stitches stale clips. */
+/** Wipe prior local renders + studio cache so admin shows Generate, not stale play. */
 function purgeOldAudio() {
   const clean = id.replace(/-(kokoro|edge|both)$/, "");
   const files = [
@@ -316,6 +457,16 @@ function purgeOldAudio() {
     join(ROOT, "public", "tts-free", `${clean}.mp3`),
     join(ROOT, "public", "tts-free", `${clean}-kokoro.mp3`),
     join(ROOT, "public", "tts-free", `${clean}-edge.mp3`),
+    join(ROOT, ".tmp", "tts-studio", `${id}-kokoro.mp3`),
+    join(ROOT, ".tmp", "tts-studio", `${id}-gemini.mp3`),
+    join(ROOT, ".tmp", "tts-studio", `${id}-fish.mp3`),
+    join(ROOT, ".tmp", "tts-studio", `${id}-polly.mp3`),
+    join(ROOT, ".tmp", "tts-studio", `${id}-elevenlabs.mp3`),
+    join(ROOT, ".tmp", "tts-studio", `${clean}-kokoro.mp3`),
+    join(ROOT, ".tmp", "tts-studio", `${clean}-gemini.mp3`),
+    join(ROOT, ".tmp", "tts-studio", `${clean}-fish.mp3`),
+    join(ROOT, ".tmp", "tts-studio", `${clean}-polly.mp3`),
+    join(ROOT, ".tmp", "tts-studio", `${clean}-elevenlabs.mp3`),
   ];
   let n = 0;
   for (const p of files) {
@@ -336,7 +487,51 @@ function purgeOldAudio() {
       n++;
     }
   }
-  console.log(`▸ Purged old local audio/tmp for ${id}${n ? ` (${n} path(s))` : ""}`);
+  console.log(`▸ Purged old local audio/tmp/studio for ${id}${n ? ` (${n} path(s))` : ""}`);
+}
+
+function markNeedsAudio() {
+  const manifestPath = join(ROOT, "src/data/tts/episodes.json");
+  if (existsSync(manifestPath)) {
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    let hits = 0;
+    for (const e of manifest) {
+      const raw = String(e?.id || "");
+      const drill = String(e?.drill?.id || "");
+      if (raw !== id && drill !== id && raw.replace(/-(kokoro|edge)$/, "") !== id) continue;
+      e.needsAudio = true;
+      e.durationSec = null;
+      e.audioUrl = null;
+      delete e.ttsProvider;
+      if (e.drill?.listening) e.drill.listening.audioUrl = null;
+      hits += 1;
+    }
+    if (hits) writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+  }
+
+  const studioDir = join(ROOT, ".tmp", "tts-studio");
+  mkdirSync(studioDir, { recursive: true });
+  const metaPath = join(studioDir, "meta.json");
+  let meta = { version: 1, drills: {} };
+  try {
+    meta = JSON.parse(readFileSync(metaPath, "utf8"));
+    if (!meta.drills || typeof meta.drills !== "object") meta.drills = {};
+  } catch {
+    /* new sidecar */
+  }
+  meta.drills[id] = {
+    ...(meta.drills[id] || {}),
+    needsAudio: true,
+    scriptRewrittenAt: new Date().toISOString(),
+  };
+  delete meta.drills[id].publishedProvider;
+  delete meta.drills[id].kokoro;
+  delete meta.drills[id].gemini;
+  delete meta.drills[id].fish;
+  delete meta.drills[id].polly;
+  delete meta.drills[id].elevenlabs;
+  meta.updatedAt = new Date().toISOString();
+  writeFileSync(metaPath, JSON.stringify(meta, null, 2) + "\n");
 }
 
 function synthAndUpload() {
@@ -422,6 +617,7 @@ if (e?.drill?.groups) process.exit(1);
 
 console.log(
   `▸ Rewriting ${id} via agy (${currentQ} → ${targetQ} questions)` +
+    (forceBeginner ? " · beginner" : "") +
     (profile ? ` · family=${profile.primaryFamily} · surname=${profile.allowSurname}` : ""),
 );
 let fixNote = "";
@@ -438,17 +634,25 @@ for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     continue;
   }
   writeFileSync(scriptPath, JSON.stringify(json, null, 2) + "\n");
+  const short = lengthErrors(
+    beginnerLength ? json : { ...json, difficulty: json.difficulty === "hard" ? "hard" : "medium" },
+  );
   const { ok, errors } = runValidate();
-  if (ok) {
-    console.log(`  attempt ${attempt}: ✓ validation passed`);
+  const allErrors = [...short, ...errors];
+  if (ok && short.length === 0) {
+    const words = nonNarrWords(json);
+    const est = estimateDurationSec(json);
+    console.log(
+      `  attempt ${attempt}: ✓ validation passed · ${words} words · ~${Math.floor(est / 60)}:${String(est % 60).padStart(2, "0")}`,
+    );
     passed = true;
     break;
   }
   console.log(
-    `  attempt ${attempt}: ✗ ${errors.length} error(s)${attempt < maxAttempts ? " — retrying" : ""}`,
+    `  attempt ${attempt}: ✗ ${allErrors.length} error(s)${attempt < maxAttempts ? " — retrying" : ""}`,
   );
-  for (const er of errors) console.log(`      ${er}`);
-  fixNote = errors.join("\n");
+  for (const er of allErrors) console.log(`      ${er}`);
+  fixNote = allErrors.join("\n");
 }
 
 if (!passed) {
@@ -456,15 +660,30 @@ if (!passed) {
   process.exit(1);
 }
 
-const q = JSON.parse(readFileSync(scriptPath, "utf8")).drill?.group?.range;
-console.log(`✓ Wrote ${scriptPath} (Q${q?.[0]}–${q?.[1]})`);
+const written = JSON.parse(readFileSync(scriptPath, "utf8"));
+const q = written.drill?.group?.range;
+const w = nonNarrWords(written);
+const est = estimateDurationSec(written);
+console.log(
+  `✓ Wrote ${scriptPath} (Q${q?.[0]}–${q?.[1]} · ${w} words · ~${Math.floor(est / 60)}:${String(est % 60).padStart(2, "0")})`,
+);
 
 if (dry) {
   console.log("\n(dry) Skipped synth. Run synth + upload manually.");
   process.exit(0);
 }
 
-if (noSynth) process.exit(0);
+if (noSynth) {
+  purgeOldAudio();
+  markNeedsAudio();
+  const script = JSON.parse(readFileSync(scriptPath, "utf8"));
+  const words = nonNarrWords(script);
+  const est = estimateDurationSec(script);
+  console.log(
+    `▸ Marked ${id} needsAudio in episodes.json + studio meta (${words} words, ~${Math.floor(est / 60)}:${String(est % 60).padStart(2, "0")})`,
+  );
+  process.exit(0);
+}
 
 synthAndUpload();
 

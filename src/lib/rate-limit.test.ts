@@ -50,6 +50,27 @@ describe("checkRateLimit", () => {
     expect(await checkRateLimit("u:2", { ...OPTS, scope })).toBeNull();
   });
 
+  it("does not let a short-window sweep loosen a long-window bucket", async () => {
+    // Regression: sweep() used the triggering request's windowMs for every
+    // bucket, so any 60s-scope traffic pruned 5-minute buckets down to 60s.
+    const longScope = freshScope();
+    const shortScope = freshScope();
+    const LONG = { limit: 3, windowMs: 5 * 60_000, scope: longScope };
+    const SHORT = { limit: 100, windowMs: 60_000, scope: shortScope };
+
+    for (let i = 0; i < LONG.limit; i++) {
+      expect(await checkRateLimit("u:1", LONG)).toBeNull();
+    }
+    expect(await checkRateLimit("u:1", LONG)).not.toBeNull();
+
+    // 61s later, short-window traffic triggers the periodic sweep.
+    vi.advanceTimersByTime(61_000);
+    expect(await checkRateLimit("u:2", SHORT)).toBeNull();
+
+    // The 5-minute bucket must still be full — its hits are only 61s old.
+    expect(await checkRateLimit("u:1", LONG)).not.toBeNull();
+  });
+
   it("frees the budget after the window slides past", async () => {
     const scope = freshScope();
     for (let i = 0; i < OPTS.limit; i++) {

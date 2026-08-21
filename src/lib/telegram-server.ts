@@ -21,7 +21,7 @@ export interface SendMessageOptions {
 }
 
 /**
- * Send a message via @get9uzbot. No-ops (returns false) when the token is unset,
+ * Send a message via @imorauzbot. No-ops (returns false) when the token is unset,
  * and never throws — callers shouldn't fail if Telegram does.
  *
  * Defaults to plain text (no parse_mode) so arbitrary user content can't break

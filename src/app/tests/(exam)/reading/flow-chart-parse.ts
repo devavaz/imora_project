@@ -125,7 +125,11 @@ export function parseFlowChartSteps(ctx: string): {
   if (bracketed.length >= 2) return { title: blankSepTitle, steps: bracketed };
 
   // 2) Normalise vertical arrow lines into a splitter token, then split
-  const hasVerticalArrow = /(?:^|\n)\s*(?:↓|▼|⬇|v)\s*(?:\n|$)/i.test(body) || body.includes("↓");
+  // Standalone arrow lines, or an arrow used inline as "step ▼ step" — some
+  // extracts flatten the whole chart onto one line, and treating ▼/⬇ as
+  // ordinary text there collapsed the chart into a single giant step card.
+  const hasVerticalArrow =
+    /(?:^|\n)\s*(?:↓|▼|⬇|v)\s*(?:\n|$)/i.test(body) || /[↓▼⬇]/.test(body);
   if (hasVerticalArrow) {
     const normalised = body
       .split("\n")
@@ -140,7 +144,7 @@ export function parseFlowChartSteps(ctx: string): {
       .join("\n");
     // Also allow inline "text ↓ text"
     const rawChunks = normalised
-      .split(/\s*§§§\s*|\s*↓\s*/)
+      .split(/\s*§§§\s*|\s*[↓▼⬇]\s*/)
       // Keep intra-step newlines (collapse only surrounding spaces) so a
       // process "main key" line — e.g. "Decide on sample:" above its detail —
       // stays separable from its body when we render the step card.

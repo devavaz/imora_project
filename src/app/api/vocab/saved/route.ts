@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { FieldValue } from "firebase-admin/firestore";
-import { adminDb } from "@/lib/firebase/admin";
+import { FieldValue } from "@/lib/db";
+import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { isFirestoreQuotaError } from "@/lib/firestore-errors";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
@@ -56,7 +56,7 @@ export async function GET() {
   if (!user) return NextResponse.json({ words: [] as SavedWord[] });
 
   try {
-    const snap = await adminDb.collection("vocab_saved").doc(user.uid).get();
+    const snap = await db.collection("vocab_saved").doc(user.uid).get();
     const words = mapToList(snap.data()?.words as Record<string, SavedWord> | undefined);
     return NextResponse.json({ words });
   } catch (e) {
@@ -89,9 +89,9 @@ export async function POST(req: Request) {
     }
 
     const key = normalizeWordKey(entry.word);
-    const ref = adminDb.collection("vocab_saved").doc(user.uid);
+    const ref = db.collection("vocab_saved").doc(user.uid);
 
-    await adminDb.runTransaction(async (tx) => {
+    await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const existing = (snap.data()?.words ?? {}) as Record<string, SavedWord>;
       const count = Object.keys(existing).length;
@@ -141,7 +141,7 @@ export async function DELETE(req: Request) {
 
   try {
     const key = normalizeWordKey(word);
-    const ref = adminDb.collection("vocab_saved").doc(user.uid);
+    const ref = db.collection("vocab_saved").doc(user.uid);
     const snap = await ref.get();
     if (!snap.exists) return NextResponse.json({ ok: true });
     await ref.update({

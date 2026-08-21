@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { FieldValue } from "firebase-admin/firestore";
-import { adminDb } from "@/lib/firebase/admin";
+import { FieldValue } from "@/lib/db";
+import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { isFirestoreQuotaError, isFirestoreTransientError } from "@/lib/firestore-errors";
 import {
@@ -50,7 +50,7 @@ function memSet(key: string, grade: GradeResult) {
 
 async function durableGet(key: string): Promise<GradeResult | null> {
   try {
-    const snap = await adminDb.collection("grade_cache").doc(key).get();
+    const snap = await db.collection("grade_cache").doc(key).get();
     if (!snap.exists) return null;
     const d = snap.data() as { grade?: unknown; expiresAt?: number };
     if (typeof d.expiresAt === "number" && d.expiresAt < Date.now()) return null;
@@ -65,7 +65,7 @@ async function durableGet(key: string): Promise<GradeResult | null> {
 
 async function durableSet(key: string, grade: GradeResult): Promise<void> {
   try {
-    await adminDb
+    await db
       .collection("grade_cache")
       .doc(key)
       .set({
@@ -115,7 +115,7 @@ async function assertGradeQuota(
   }
 
   const key = gradePeriodKey(period);
-  const ref = adminDb.collection("grade_usage").doc(uid);
+  const ref = db.collection("grade_usage").doc(uid);
 
   try {
     const snap = await ref.get();
@@ -140,10 +140,15 @@ async function assertGradeQuota(
     }
     return { ok: true, limit, period };
   } catch (e) {
-    // Allow the grade through if Firestore is briefly unavailable after a burst.
     if (isFirestoreQuotaError(e) || isFirestoreTransientError(e)) {
-      console.warn("[grade] quota check skipped (Firestore issue)");
-      return { ok: true, limit, period };
+      console.warn("[grade] quota check failed closed (store issue)");
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { error: "Grading is temporarily unavailable. Try again in a moment." },
+          { status: 503 },
+        ),
+      };
     }
     throw e;
   }
@@ -156,9 +161,9 @@ async function incrementGradeQuota(
   period: GradePeriod,
 ): Promise<number> {
   const key = gradePeriodKey(period);
-  const ref = adminDb.collection("grade_usage").doc(uid);
+  const ref = db.collection("grade_usage").doc(uid);
   try {
-    return await adminDb.runTransaction(async (tx) => {
+    return await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const raw = snap.data() as GradeUsageDoc | undefined;
       const next = nextGradeUsageIn(raw, period, key, module);

@@ -11,17 +11,23 @@
  *   header        55px tall, 1px #c1c1c1 rule, IELTS mark at x15, ID block at x140
  *   part banner   #f1f2ed on #d5d5d5, square corners, 16px inset from the page
  *   navigator     53.5px tall, NO top rule, parts spread edge to edge
- *   tick block    77 x 53.5 #efefef at the far right, flush to both edges
  *   arrows        55px squares, r6, #ddd + #000, fixed at right 32 / bottom 144
  *   type          Arial — the single biggest reason a copy reads as "not it"
  *
- * The one honest deviation: the player's own controls (menu, messages, notes)
- * are ours, because the real ones talk to an invigilator we do not have.
+ * Two honest deviations:
+ *
+ *   - The player's own controls (menu, messages, notes) are ours, because the
+ *     real ones talk to an invigilator we do not have.
+ *   - The player's action block is a bare 77 x 53.5 #efefef tick. Ours is 148px
+ *     and carries a label plus an answered tally: on test day an invigilator
+ *     explains that square, and here nobody does — it read as decoration rather
+ *     than as the one control that ends the paper.
  */
 
 import React, {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -79,7 +85,7 @@ const C = {
 
 /** Exam root: locked viewport, white paper, no page scroll. */
 export const CD_SHELL =
-  "relative flex h-screen min-h-screen flex-col overflow-hidden bg-white";
+  "relative flex h-screen min-h-screen flex-col overflow-hidden bg-white max-md:h-[100dvh] max-md:min-h-[100dvh]";
 
 export function formatExamTime(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
@@ -96,6 +102,31 @@ export function formatRemaining(seconds: number): string {
   return `${mins} ${mins === 1 ? "minute" : "minutes"} remaining`;
 }
 
+/**
+ * What a screen reader should be told about the time, and when.
+ *
+ * The status line updates every second and used to carry `aria-live="polite"`
+ * outright. Above a minute that is harmless — `formatRemaining` rounds — but
+ * inside the last minute it turned into "forty-three seconds remaining, forty-two
+ * seconds remaining…", talking over everything the test taker was trying to read.
+ *
+ * So: announce each whole minute while there is time, then only the landmarks.
+ */
+const SECOND_LANDMARKS = [60, 30, 10, 0];
+
+export function timeAnnouncement(seconds: number | undefined): string {
+  if (typeof seconds !== "number") return "";
+  // Above a minute, round up to the minute: the text is then identical for
+  // sixty consecutive renders, and a live region only speaks when its content
+  // actually changes. Between landmarks the region is empty, which is silent.
+  if (seconds > 60) return formatRemaining(Math.ceil(seconds / 60) * 60);
+  const mark = SECOND_LANDMARKS.find(
+    (s) => seconds <= s && seconds > (s === 0 ? -1 : s - 10),
+  );
+  if (mark === undefined) return "";
+  return mark === 0 ? "Time is up." : formatRemaining(mark);
+}
+
 /** Stable 8-digit test-taker ID, so the header number survives a reopen. */
 export function candidateIdFrom(seed: string): string {
   let h = 2166136261;
@@ -110,6 +141,24 @@ export function hasAnswer(v: AnswerValue | undefined): boolean {
   if (v === undefined || v === null) return false;
   if (typeof v === "string") return v.trim().length > 0;
   return v.some((x) => typeof x === "string" && x.trim().length > 0);
+}
+
+/**
+ * Move the caret into a question after jumping to it.
+ *
+ * Scrolling a question into view is only half of "go to question 14": focus
+ * stayed on the navigator cell, so a keyboard user had to tab back through the
+ * pane to answer the question they had just asked for.
+ *
+ * `preventScroll` keeps the browser from fighting the smooth scroll that the
+ * caller starts; the element is already on its way into view.
+ */
+export function focusQuestion(el: HTMLElement | null | undefined) {
+  if (!el) return;
+  const field = el.querySelector<HTMLElement>(
+    'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled]), [role="radio"], button:not([disabled])',
+  );
+  field?.focus({ preventScroll: true });
 }
 
 /* ------------------------------------------------------------------ */
@@ -183,6 +232,30 @@ function HeaderButton({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * Non-interactive twin of `HeaderButton`. The connection indicator shipped as a
+ * `<button>` with no handler: focusable, announced as a button, and doing
+ * nothing when pressed.
+ */
+function HeaderStatus({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      role="status"
+      aria-label={label}
+      title={label}
+      className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center text-[#262626]"
+    >
+      {children}
+    </span>
   );
 }
 
@@ -361,8 +434,36 @@ export type CdNotice = {
   tone?: "info" | "warn" | "danger";
 };
 
+const DEFAULT_SHORTCUTS = [
+  { keys: "Alt + \u2190 / \u2192", what: "Previous / next question" },
+  { keys: "Alt + F", what: "Flag for review" },
+];
+
 export type CdFontScale = "sm" | "base" | "lg";
 export type CdFontFamily = "sans" | "serif";
+
+/** The A- / A / A+ steps, as a multiplier. Shared so the panes and the shell's
+ *  own body copy cannot drift apart. */
+export const CD_SCALE: Record<CdFontScale, number> = {
+  sm: 0.9,
+  base: 1,
+  lg: 1.2,
+};
+
+/**
+ * Text size, published to the parts of the shell that render body copy.
+ *
+ * The exams applied `zoom` to their own panes and nothing else, so choosing A+
+ * grew the passage while the part banner — the instructions telling you what to
+ * do with it — stayed at 15px. The header and navigator deliberately do NOT
+ * scale: `zoom` on the shell root would push its `h-screen` column past the
+ * viewport, and the chrome is not what anyone is straining to read.
+ */
+const CdScaleContext = React.createContext(1);
+
+export function useCdScale(): number {
+  return React.useContext(CdScaleContext);
+}
 
 export type CdExamShellProps = {
   /** Bold first header line, as on test day. */
@@ -401,6 +502,9 @@ export type CdExamShellProps = {
   notesKey?: string;
   /** Module-specific menu rows (e.g. the reading pane split). */
   menuExtra?: React.ReactNode;
+  /** Shortcut list shown in the menu. Trim it where a shortcut does not apply
+   *  — Writing has no per-question flags, so advertising Alt+F there lies. */
+  shortcuts?: { keys: string; what: string }[] | null;
 
   className?: string;
   children: React.ReactNode;
@@ -427,6 +531,7 @@ export function CdExamShell({
   onFontFamily,
   notesKey,
   menuExtra,
+  shortcuts = DEFAULT_SHORTCUTS,
   className,
   children,
 }: CdExamShellProps) {
@@ -454,13 +559,16 @@ export function CdExamShell({
   const statusLine =
     timed && (critical || status == null) ? formatRemaining(timeLeft) : status;
 
+  const announcement = timeAnnouncement(timed ? timeLeft : undefined);
+
   return (
+    <CdScaleContext.Provider value={CD_SCALE[fontScale ?? "base"]}>
     <div
       className={cn(CD_SHELL, className)}
       style={{ fontFamily: CD_FONT, color: C.ink }}
     >
       <header
-        className="relative z-30 flex shrink-0 items-center transition-colors duration-700"
+        className="relative z-30 flex shrink-0 items-center transition-colors duration-700 max-md:h-[calc(56px+env(safe-area-inset-top))] max-md:pt-[env(safe-area-inset-top)]"
         style={{
           height: 56,
           paddingLeft: 15,
@@ -489,21 +597,26 @@ export function CdExamShell({
                 fontWeight: critical ? 700 : 400,
               }}
               title={timed ? formatExamTime(timeLeft) : undefined}
-              aria-live="polite"
             >
               {statusLine}
             </p>
           )}
         </div>
 
+        {/* The spoken clock. Coarser than the visible one on purpose — see
+            `useTimeAnnouncement`. */}
+        <span className="sr-only" aria-live="polite" role="status">
+          {announcement}
+        </span>
+
         <div className="ml-auto flex shrink-0 items-center" style={{ gap: 12 }}>
-          <HeaderButton label={online ? "Connected" : "No connection"}>
+          <HeaderStatus label={online ? "Connected" : "No connection"}>
             {online ? (
-              <Wifi size={28} strokeWidth={2.6} />
+              <Wifi size={28} strokeWidth={2.6} aria-hidden />
             ) : (
-              <WifiOff size={28} strokeWidth={2.6} color="#c1121f" />
+              <WifiOff size={28} strokeWidth={2.6} color="#c1121f" aria-hidden />
             )}
-          </HeaderButton>
+          </HeaderStatus>
 
           <div className="relative" ref={bellRef}>
             <HeaderButton
@@ -606,6 +719,36 @@ export function CdExamShell({
 
                 {(onFontScale || onFontFamily || menuExtra) && <MenuRule />}
 
+                {shortcuts && shortcuts.length > 0 && (
+                  <>
+                    <div className="px-2.5 pb-1.5 pt-1">
+                      <p
+                        className="mb-1.5 font-bold uppercase tracking-wider"
+                        style={{ fontSize: 11, color: C.inkMuted }}
+                      >
+                        Shortcuts
+                      </p>
+                      <dl style={{ fontSize: 12, color: C.inkSoft }}>
+                        {shortcuts.map((sc) => (
+                          <div
+                            key={sc.keys}
+                            className="flex items-baseline gap-2 py-0.5"
+                          >
+                            <dt
+                              className="shrink-0 rounded px-1.5 py-0.5 font-bold"
+                              style={{ background: "#f1f1f1", fontSize: 11 }}
+                            >
+                              {sc.keys}
+                            </dt>
+                            <dd className="truncate">{sc.what}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                    <MenuRule />
+                  </>
+                )}
+
                 {onToggleFullscreen && (
                   <MenuRow
                     icon={
@@ -692,6 +835,7 @@ export function CdExamShell({
         />
       )}
     </div>
+    </CdScaleContext.Provider>
   );
 }
 
@@ -708,7 +852,7 @@ export function ExamNotesPad({
   open: boolean;
   onClose: () => void;
 }) {
-  const id = `get9:exam-notes:${storageKey}`;
+  const id = `imora:exam-notes:${storageKey}`;
   // Read once at mount. The pad is closed on first paint, so the lazy
   // initialiser can touch storage without a hydration mismatch.
   const [text, setText] = useState(() => {
@@ -826,6 +970,9 @@ export function CdPartBanner({
   description?: React.ReactNode;
   className?: string;
 }) {
+  // Instructions are body copy, so they follow the text-size control with the
+  // passage rather than staying pinned at 15px beside a 19px extract.
+  const scale = useCdScale();
   return (
     <div
       className={className}
@@ -835,14 +982,17 @@ export function CdPartBanner({
         padding: "14px 18px 14px",
       }}
     >
-      <p className="font-bold" style={{ fontSize: 15, lineHeight: "18px" }}>
+      <p
+        className="font-bold"
+        style={{ fontSize: 15 * scale, lineHeight: `${18 * scale}px` }}
+      >
         {title}
       </p>
       {description != null && (
         <p
           style={{
-            fontSize: 15,
-            lineHeight: "20px",
+            fontSize: 15 * scale,
+            lineHeight: `${20 * scale}px`,
             marginTop: 4,
             color: C.inkSoft,
           }}
@@ -883,12 +1033,28 @@ export type CdExamNavProps = {
   nextDisabled?: boolean;
   /** Collapse parts to labelled chips (Writing's two long-form tasks). */
   hideNumbers?: boolean;
-  /** Far-right tick block — submit before marking, results after. */
+  /** Enables the Alt+F flag shortcut. Omit where there is nothing to flag. */
+  onToggleMark?: (qNum: number) => void;
+  /**
+   * Far-right action block — submit before marking, results after.
+   *
+   * The player puts a bare tick here, and a bare tick is what we shipped: a
+   * black square that read as decoration, not as the one control that ends the
+   * paper. It carries its label and a live answered tally now, because guessing
+   * wrong about this button costs a test taker their attempt.
+   */
   review: {
     label: string;
     onClick: () => void;
     loading?: boolean;
     done?: boolean;
+    /** When true the block stays inert (drills: wait until every question is answered). */
+    disabled?: boolean;
+    /** Second line under the label. Defaults to the answered tally; pass
+     *  `null` to drop it (parts that are not question ranges). */
+    hint?: React.ReactNode;
+    /** Glyph in the badge. Defaults to a tick. */
+    icon?: React.ReactNode;
   };
 };
 
@@ -919,8 +1085,42 @@ export function CdExamNav({
   prevDisabled,
   nextDisabled,
   hideNumbers = false,
+  onToggleMark,
   review,
 }: CdExamNavProps) {
+  /**
+   * Keyboard navigation.
+   *
+   * An hour of moving between forty questions with nothing but the mouse is a
+   * poor deal for anyone practising daily. Alt is the modifier because the exam
+   * body is full of text inputs and the reading divider already answers to bare
+   * arrow keys.
+   *
+   * Held back while a gate or confirmation is up: those overlays cover the
+   * paper, and moving underneath one is never what was meant.
+   */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (e.key === "ArrowLeft") {
+        if (prevDisabled) return;
+        e.preventDefault();
+        onPrev();
+      } else if (e.key === "ArrowRight") {
+        if (nextDisabled) return;
+        e.preventDefault();
+        onNext();
+      } else if (e.key === "f" || e.key === "F") {
+        if (!onToggleMark) return;
+        e.preventDefault();
+        onToggleMark(activeQuestion);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onPrev, onNext, prevDisabled, nextDisabled, onToggleMark, activeQuestion]);
+
   const answeredIn = useCallback(
     ([lo, hi]: [number, number]) => {
       let n = 0;
@@ -930,13 +1130,32 @@ export function CdExamNav({
     [answers],
   );
 
+  // Progress phrase for the action block's tooltip and accessible name. A
+  // paper-wide tally is meaningless when the parts are not question ranges
+  // (Writing counts words), so those callers pass their own hint — or `null`.
+  const hint = useMemo(() => {
+    if (review.hint !== undefined) return review.hint;
+    if (hideNumbers) return null;
+    if (review.done) return "View your score";
+    let answered = 0;
+    let total = 0;
+    for (const part of parts) {
+      answered += answeredIn(part.range);
+      total += part.range[1] - part.range[0] + 1;
+    }
+    return `${answered} of ${total} answered`;
+  }, [review.hint, review.done, hideNumbers, parts, answeredIn]);
+
   return (
     <footer
-      className="relative z-20 flex shrink-0 bg-white"
-      style={{ height: 53.5, fontFamily: CD_FONT }}
+      className="relative z-20 flex h-[53.5px] shrink-0 bg-white max-md:h-auto max-md:flex-col max-md:pb-[env(safe-area-inset-bottom)]"
+      style={{ fontFamily: CD_FONT }}
     >
-      {/* Prev / next — the player parks these at right 32 / bottom 144. */}
-      <div className="absolute flex" style={{ right: 32, bottom: 91, gap: 4 }}>
+      {/* Prev / next — parked above the rail on desktop; sit in the footer on phones. */}
+      <div
+        className="absolute flex max-md:static max-md:order-2 max-md:justify-end max-md:px-3 max-md:py-2"
+        style={{ right: 32, bottom: 91, gap: 4 }}
+      >
         <NavArrow
           label="Previous question"
           onClick={onPrev}
@@ -1039,7 +1258,7 @@ export function CdExamNav({
                       type="button"
                       onClick={() => onJumpToQuestion(q)}
                       aria-current={current ? "true" : undefined}
-                      className="relative inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568dc1]"
+                      className="relative inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568dc1] max-md:!h-10 max-md:!min-w-9 max-md:!w-9"
                       style={{
                         width: cell,
                         height: NUM_H,
@@ -1079,28 +1298,56 @@ export function CdExamNav({
         })}
       </div>
 
-      {/* Review block: 77px wide, flush to the right and bottom edges. */}
+      {/* The action block, flush to the right and bottom edges. Icon only, as in
+          the player — the ring around the glyph is the one addition, so it
+          reads as a control rather than as a black corner of the chrome. The
+          label and the answered tally live in its tooltip and its `aria-label`. */}
       <button
         type="button"
         onClick={review.onClick}
-        disabled={review.loading}
-        className="flex shrink-0 items-center justify-center transition-[filter] hover:brightness-95 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#568dc1]"
-        style={{
-          width: 77,
-          background: review.done ? "#e3e3e3" : C.tickBg,
-          color: C.tickIcon,
-        }}
-        title={review.label}
-        aria-label={review.label}
-      >
-        {review.loading ? (
-          <span
-            className="animate-spin rounded-full border-2 border-current border-t-transparent"
-            style={{ width: 20, height: 20 }}
-          />
-        ) : (
-          <Check size={26} strokeWidth={3} />
+        disabled={review.loading || review.disabled}
+        className={cn(
+          "flex shrink-0 items-center justify-center transition-colors",
+          "disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#568dc1]",
+          "max-md:min-h-12 max-md:w-full",
+          !review.done && !review.disabled && "hover:bg-[#2f2f2f]",
+          review.done && "hover:bg-[#d6d6d6]",
         )}
+        style={{
+          width: 68,
+          background: review.done
+            ? "#e3e3e3"
+            : review.disabled
+              ? C.tickBg
+              : C.next,
+          color: review.done || review.disabled ? C.tickIcon : "#ffffff",
+        }}
+        title={
+          review.disabled
+            ? "Answer every question to submit"
+            : hint
+              ? `${review.label} — ${hint}`
+              : review.label
+        }
+        aria-label={hint ? `${review.label}, ${hint}` : review.label}
+      >
+        <span
+          className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full"
+          style={{
+            background:
+              review.done || review.disabled ? "#ffffff" : "rgba(255,255,255,0.16)",
+          }}
+          aria-hidden
+        >
+          {review.loading ? (
+            <span
+              className="animate-spin rounded-full border-2 border-current border-t-transparent"
+              style={{ width: 16, height: 16 }}
+            />
+          ) : (
+            review.icon ?? <Check size={18} strokeWidth={3.2} />
+          )}
+        </span>
       </button>
     </footer>
   );
@@ -1146,26 +1393,80 @@ function NavArrow({
 /* Overlays                                                            */
 /* ------------------------------------------------------------------ */
 
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Modal shell for the pause / start / resume / confirm screens.
+ *
+ * These carried `aria-modal="true"` without any of the behaviour that claims
+ * imply: focus stayed wherever it was, Tab walked straight out into the paper
+ * behind the veil, and nothing restored focus on close. Behind the listening
+ * start gate that meant you could type answers into a test that had not begun.
+ */
 function Overlay({
   label,
   width = 384,
+  onDismiss,
   children,
 }: {
   label: string;
   width?: number;
+  /** Escape and a backdrop click. Omit for gates that must not be dismissed. */
+  onDismiss?: () => void;
   children: React.ReactNode;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const first = panel.querySelector<HTMLElement>(FOCUSABLE);
+    (first ?? panel).focus();
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && onDismiss) {
+        e.stopPropagation();
+        onDismiss();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
+      if (items.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const edge = e.shiftKey ? items[0] : items[items.length - 1];
+      if (document.activeElement === edge || !panel.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? items[items.length - 1] : items[0]).focus();
+      }
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      previous?.focus?.();
+    };
+  }, [onDismiss]);
+
   return (
     <div
       className="absolute inset-0 z-50 flex items-center justify-center p-6 animate-in fade-in duration-200"
-      role="dialog"
-      aria-modal="true"
-      aria-label={label}
       style={{ fontFamily: CD_FONT, color: C.ink }}
     >
-      <div className="absolute inset-0 bg-black/45" />
       <div
-        className="relative w-full rounded-lg bg-white p-7 text-center shadow-[0_24px_80px_rgba(0,0,0,0.2)] animate-in zoom-in-95 duration-200"
+        className="absolute inset-0 bg-black/45"
+        onClick={onDismiss}
+        aria-hidden
+      />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        tabIndex={-1}
+        className="relative w-full rounded-lg bg-white p-7 text-center shadow-[0_24px_80px_rgba(0,0,0,0.2)] outline-none animate-in zoom-in-95 duration-200"
         style={{ maxWidth: width, border: `1px solid ${C.bannerRule}` }}
       >
         {children}
@@ -1236,7 +1537,12 @@ export function CdStartGate({
    * the only reachable place for anything you might want *before* starting —
    * changing the test screen, in practice.
    */
-  secondaryAction?: { label: string; onClick: () => void };
+  secondaryAction?: {
+    label: string;
+    onClick: () => void;
+    /** Defaults to the screen glyph used by the listening start gate. */
+    icon?: React.ReactNode;
+  };
 }) {
   if (!open) return null;
   return (
@@ -1268,10 +1574,92 @@ export function CdStartGate({
           className="mt-3 inline-flex items-center justify-center gap-1.5 underline underline-offset-2 transition-colors hover:text-black"
           style={{ fontSize: 13, color: C.inkMuted }}
         >
-          <Monitor size={14} strokeWidth={2.2} />
+          {secondaryAction.icon ?? <Monitor size={14} strokeWidth={2.2} />}
           {secondaryAction.label}
         </button>
       )}
+    </Overlay>
+  );
+}
+
+/**
+ * Submit confirmation.
+ *
+ * Reading and Listening each carried their own copy of this dialog, identical
+ * down to the wording, and both were styled in the app's rounded/slate language
+ * rather than the player's — a modal that looked like it belonged to a
+ * different product sat on top of the one screen we work hardest to keep
+ * convincing.
+ */
+export function CdSubmitConfirm({
+  open,
+  onCancel,
+  onConfirm,
+  unanswered,
+  markedCount = 0,
+  title = "Submit test?",
+  confirmLabel = "Submit",
+}: {
+  open: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+  unanswered: number;
+  markedCount?: number;
+  title?: string;
+  confirmLabel?: string;
+}) {
+  if (!open) return null;
+  return (
+    <Overlay label={title} width={420} onDismiss={onCancel}>
+      <h3 className="font-bold" style={{ fontSize: 18 }}>
+        {title}
+      </h3>
+      <p className="mt-2" style={{ fontSize: 14, lineHeight: 1.6, color: C.inkSoft }}>
+        {unanswered > 0 ? (
+          <>
+            You have{" "}
+            <strong style={{ color: "#c1121f" }}>
+              {unanswered} {unanswered === 1 ? "question" : "questions"} unanswered
+            </strong>
+            . This cannot be undone.
+          </>
+        ) : (
+          "All questions answered. This cannot be undone."
+        )}
+      </p>
+      {markedCount > 0 && (
+        <p
+          className="mt-3 px-3 py-2 text-left"
+          style={{
+            fontSize: 13,
+            lineHeight: 1.5,
+            color: "#8a5a00",
+            background: "#fdf5e6",
+            border: "1px solid #f0dcb4",
+          }}
+        >
+          {markedCount} {markedCount === 1 ? "question is" : "questions are"} still
+          flagged for review.
+        </p>
+      )}
+      <div className="mt-6 flex gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="h-11 flex-1 font-bold transition-colors hover:bg-black/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568dc1]"
+          style={{ border: `1px solid ${C.bannerRule}`, fontSize: 14, color: C.inkSoft }}
+        >
+          Go back
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          className="h-11 flex-1 font-bold text-white transition-colors hover:bg-[#2f2f2f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568dc1] focus-visible:ring-offset-2"
+          style={{ background: C.next, fontSize: 14 }}
+        >
+          {confirmLabel}
+        </button>
+      </div>
     </Overlay>
   );
 }

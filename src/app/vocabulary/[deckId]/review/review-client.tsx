@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  Bookmark,
+  BookmarkCheck,
   Check,
   List,
   RotateCcw,
@@ -12,17 +14,24 @@ import {
   X,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { ProPaywall } from "@/components/ProPaywall";
 import { usePro } from "@/hooks/usePro";
 import { useSavedWords } from "@/hooks/useSavedWords";
 import { speakWord, useVocabProgress } from "@/hooks/useVocabProgress";
-import { FREE_VOCAB_CARDS, canAccess } from "@/lib/pro/access";
+import { canAccess } from "@/lib/pro/access";
 import { cn } from "@/lib/utils";
 import { MY_WORDS_DECK_ID } from "@/lib/vocab/saved";
 import {
+  bumpDaily,
+  dailyGoal,
+  readDailyLog,
+  remainingToday,
+} from "@/lib/vocab/daily";
+import {
+  buildStudyQueue,
   intervalLabelForBox,
-  isDue,
+  wordKey,
+  type StudyCard,
   type VocabRating,
 } from "@/lib/vocab/srs";
 import {
@@ -37,21 +46,16 @@ import {
 import { getDeckWords } from "../../pools";
 
 type Rating = VocabRating;
-/** A card in a review session. `deckId` is per-card so the cross-deck "Due
- *  today" queue can mix words from many decks and still rate against the right
- *  progress key. */
-type SessionCard = { w: Word; deckId: string; box: number; lapses: number };
+type SessionCard = StudyCard<Word>;
 
-/** Synthetic deck used to theme the cross-deck "Due today" review. */
+/** Synthetic deck used to theme the cross-deck "Today" session. */
 const DUE_REVIEW_DECK: Deck = {
   id: DUE_REVIEW_ID,
-  title: "Due today",
-  blurb: "Every word spaced repetition scheduled for now, across all decks.",
+  title: "Today's session",
+  blurb: "Reviews that came round, plus a measured batch of new words.",
   icon: Sparkles,
   tint: TINTS.green,
   total: 0,
-  mastered: 0,
-  learning: 0,
 };
 
 const RATINGS: Array<{
@@ -66,28 +70,28 @@ const RATINGS: Array<{
     label: "Again",
     key: "1",
     sub: () => "<1 min",
-    cls: "border-coral/30 text-coral hover:bg-coral/10",
+    cls: "border-coral/40 text-coral hover:bg-coral/10 hover:border-coral",
   },
   {
     id: "hard",
     label: "Hard",
     key: "2",
     sub: (b) => intervalLabelForBox(Math.max(1, b)),
-    cls: "border-amber-400/40 text-amber-600 hover:bg-amber-400/10",
+    cls: "border-amber-400/50 text-amber-600 hover:bg-amber-50 hover:border-amber-400",
   },
   {
     id: "good",
     label: "Good",
     key: "3",
     sub: (b) => intervalLabelForBox(Math.min(5, Math.max(1, b) + 1)),
-    cls: "border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/10",
+    cls: "border-emerald-500/50 text-emerald-600 hover:bg-emerald-50 hover:border-emerald-500",
   },
   {
     id: "easy",
     label: "Easy",
     key: "4",
     sub: (b) => intervalLabelForBox(Math.min(5, Math.max(1, b) + 2)),
-    cls: "border-blue/40 text-blue hover:bg-blue/10",
+    cls: "border-blue/50 text-blue hover:bg-blue/10 hover:border-blue",
   },
 ];
 
@@ -95,100 +99,106 @@ export function ReviewClient({ deckId }: { deckId: string }) {
   const isDueMode = deckId === DUE_REVIEW_ID;
   const deck = isDueMode ? DUE_REVIEW_DECK : getDeck(deckId)!;
   const { isPro, loading: proLoading } = usePro();
-  const { entries, loading: progressLoading, rateWord, flushProgress, getEntry } =
-    useVocabProgress();
-  const { asFlashcards, loading: savedLoading } = useSavedWords();
+  const {
+    entries,
+    loading: progressLoading,
+    rateWord,
+    restoreWord,
+    flushProgress,
+  } = useVocabProgress();
+  const {
+    asFlashcards,
+    isSaved,
+    saveWord,
+    unsaveWord,
+    loading: savedLoading,
+  } = useSavedWords();
 
   const isMine = deckId === MY_WORDS_DECK_ID;
   const isFreeDeck = deckId === FREE_VOCAB_DECK_ID;
-  // My words + free sample deck are open; single locked decks and the
-  // cross-deck "Due today" queue need Pro.
-  const deckAllowed = isDueMode ? isPro : canAccess(isPro, isFreeDeck || isMine);
+  // My words + the free sample deck are open; other single decks need Pro.
+  // The mixed session is open to everyone — it simply draws from whatever
+  // decks the learner can actually open, so a free account still gets a real
+  // daily loop out of the Essential deck and their saved words.
+  const deckAllowed = isDueMode || canAccess(isPro, isFreeDeck || isMine);
+  const dataLoading = proLoading || progressLoading || savedLoading;
 
-  const baseWords = useMemo(() => {
-    if (isMine) return asFlashcards as Word[];
-    if (isDueMode) return [];
-    return getDeckWords(deckId);
-  }, [deckId, isMine, isDueMode, asFlashcards]);
-
-  // Candidate cards tagged with their source deck. For "Due today" this spans
-  // every deck (Pro-gated); otherwise it's just the current deck.
-  const sourceCards = useMemo<Array<{ deckId: string; w: Word }>>(() => {
+  // Candidate cards tagged with their source deck. For "Today" this spans
+  // every deck; otherwise it's just this deck.
+  const candidates = useMemo<Array<{ deckId: string; w: Word }>>(() => {
     if (isMine) return (asFlashcards as Word[]).map((w) => ({ deckId, w }));
     if (isDueMode) {
       const out: Array<{ deckId: string; w: Word }> = [];
       for (const d of DECKS) {
+        const free = d.id === FREE_VOCAB_DECK_ID || d.id === MY_WORDS_DECK_ID;
+        if (!canAccess(isPro, free)) continue;
         const words =
           d.id === MY_WORDS_DECK_ID ? (asFlashcards as Word[]) : getDeckWords(d.id);
         for (const w of words) out.push({ deckId: d.id, w });
       }
       return out;
     }
-    return baseWords.map((w) => ({ deckId, w }));
-  }, [deckId, isMine, isDueMode, asFlashcards, baseWords]);
+    return getDeckWords(deckId).map((w) => ({ deckId, w }));
+  }, [deckId, isMine, isDueMode, asFlashcards, isPro]);
 
-  const initial = useMemo<SessionCard[]>(() => {
-    const now = Date.now();
-    let cards = sourceCards.map(({ deckId: dId, w }) => {
-      const e = getEntry(dId, w.word);
-      return {
-        w,
-        deckId: dId,
-        box: e?.box ?? 0,
-        lapses: e?.lapses ?? 0,
-        due: isDue(e, now),
-      };
-    });
-    // "Due today" only surfaces cards that are actually due right now.
-    if (isDueMode) cards = cards.filter((c) => c.due);
-    // Free limit only on the Essential sample deck — not on My words.
-    else if (!isPro && isFreeDeck) cards = cards.slice(0, FREE_VOCAB_CARDS);
-
-    cards.sort((a, b) => Number(b.due) - Number(a.due));
-    return cards.map(({ w, deckId: dId, box, lapses }) => ({ w, deckId: dId, box, lapses }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sourceCards, isDueMode, isPro, isFreeDeck, progressLoading, entries]);
-
-  const total = initial.length;
-  const freeSampleSession = !isPro && isFreeDeck;
-  const emptyMine = isMine && baseWords.length === 0;
-
-  const [queue, setQueue] = useState<SessionCard[]>(initial);
+  /* ── Session state ───────────────────────────────────────────────────────
+   * Seeded exactly once, from a ref-guarded effect. The queue used to be a
+   * useMemo over `entries`, and the seeding effect depended on it — so every
+   * rating rebuilt the queue and reset the counters to zero. The session could
+   * never finish. Session state is now owned by this component and only the
+   * rating handler moves it. */
+  const [queue, setQueue] = useState<SessionCard[]>([]);
+  const [total, setTotal] = useState(0);
+  const [newTotal, setNewTotal] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [graduated, setGraduated] = useState(0);
   const [reviews, setReviews] = useState(0);
   const [lapses, setLapses] = useState(0);
-  const [showFreeUpsell, setShowFreeUpsell] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
+  const seeded = useRef(false);
+  /** Words already counted against today's allowance this session. */
+  const counted = useRef<Set<string>>(new Set());
+  const [undo, setUndo] = useState<{
+    card: SessionCard;
+    prevEntry: ReturnType<typeof rateWord> | null;
+    queue: SessionCard[];
+    graduated: number;
+    reviews: number;
+    lapses: number;
+  } | null>(null);
 
-  // Seed queue once progress has loaded so boxes are real.
-  useEffect(() => {
-    if (proLoading || progressLoading) return;
-    setQueue(initial);
+  const seedSession = useCallback(() => {
+    const goal = dailyGoal(isPro);
+    const left = remainingToday(goal, readDailyLog());
+    const cards = buildStudyQueue(candidates, entries, left);
+    counted.current = new Set();
+    setQueue(cards);
+    setTotal(cards.length);
+    setNewTotal(cards.filter((c) => c.kind === "new").length);
     setFlipped(false);
     setGraduated(0);
     setReviews(0);
     setLapses(0);
-    setShowFreeUpsell(false);
+    setUndo(null);
     setSessionReady(true);
-  }, [initial, proLoading, progressLoading]);
+    // `entries` is read at seed time on purpose — later ratings must not
+    // rebuild the queue.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candidates, isPro]);
+
+  useEffect(() => {
+    if (dataLoading || seeded.current) return;
+    seeded.current = true;
+    seedSession();
+  }, [dataLoading, seedSession]);
+
+  const restart = useCallback(() => seedSession(), [seedSession]);
 
   const current = queue[0];
-  const done = sessionReady && queue.length === 0 && !showFreeUpsell;
-  // Nothing scheduled → show an "all caught up" screen instead of a 0-card
-  // completion modal with confetti.
-  const emptyDue = isDueMode && sessionReady && total === 0;
-  // The word's source deck themes the card (title + accent) in the mixed queue.
+  const done = sessionReady && queue.length === 0;
+  const emptySession = sessionReady && total === 0;
   const currentDeck = current ? getDeck(current.deckId) ?? deck : deck;
-
-  const restart = useCallback(() => {
-    setQueue(initial);
-    setFlipped(false);
-    setGraduated(0);
-    setReviews(0);
-    setLapses(0);
-    setShowFreeUpsell(false);
-  }, [initial]);
+  const currentSaved = current ? isSaved(current.w.word) : false;
 
   const flip = useCallback(() => setFlipped(true), []);
   const toggleFlip = useCallback(() => setFlipped((f) => !f), []);
@@ -196,54 +206,98 @@ export function ReviewClient({ deckId }: { deckId: string }) {
   const rate = useCallback(
     (rating: Rating) => {
       if (!current) return;
+
+      setUndo({
+        card: current,
+        prevEntry: entries[wordKey(current.w.word)] ?? null,
+        queue,
+        graduated,
+        reviews,
+        lapses,
+      });
       setFlipped(false);
       setReviews((r) => r + 1);
 
-      // Local-first + batched server flush (not 1 Firebase write per click).
-      // Rate against the card's own deck so the cross-deck queue writes the
-      // right progress key. Reuse the returned SRS entry for the in-session
-      // requeue so the box/lapse math lives only in applyRating.
-      const nextEntry = rateWord(current.deckId, current.w.word, rating);
+      // Local-first + batched server flush (not one write per click).
+      const nextEntry = rateWord(current.w.word, rating);
 
-      if (freeSampleSession) {
-        if (rating === "good" || rating === "easy") setGraduated((g) => g + 1);
-        else if (rating === "again") setLapses((l) => l + 1);
-        setQueue([]);
-        setShowFreeUpsell(true);
-        void flushProgress();
-        return;
+      // Today's allowance counts each word once, however many times it comes
+      // back round inside the session.
+      const key = wordKey(current.w.word);
+      if (!counted.current.has(key)) {
+        counted.current.add(key);
+        bumpDaily(current.kind);
       }
 
-      setQueue((q) => {
-        if (q.length === 0) return q;
-        const [card, ...rest] = q;
-        if (rating === "good" || rating === "easy") {
-          setGraduated((g) => g + 1);
-          // Session emptied after this rating → flush soon
-          if (rest.length === 0) void flushProgress();
-          return rest;
-        }
-        if (rating === "again") setLapses((l) => l + 1);
-        const updated: SessionCard = {
-          ...card,
-          box: nextEntry.box,
-          lapses: nextEntry.lapses,
-        };
-        const offset = Math.min(rating === "again" ? 2 : 4, rest.length);
-        return [...rest.slice(0, offset), updated, ...rest.slice(offset)];
-      });
+      // Counters are bumped here, not inside a setQueue updater: an updater
+      // must be pure, and StrictMode double-invokes it — which counted every
+      // graduation twice.
+      const [card, ...rest] = queue;
+      if (rating === "good" || rating === "easy") {
+        setGraduated((g) => g + 1);
+        setQueue(rest);
+        if (rest.length === 0) void flushProgress();
+        return;
+      }
+      if (rating === "again") setLapses((l) => l + 1);
+      const updated: SessionCard = {
+        ...card,
+        box: nextEntry.box,
+        lapses: nextEntry.lapses,
+      };
+      // Requeue: "again" comes back almost immediately, "hard" a little later.
+      const offset = Math.min(rating === "again" ? 2 : 5, rest.length);
+      setQueue([...rest.slice(0, offset), updated, ...rest.slice(offset)]);
     },
-    [current, freeSampleSession, rateWord, flushProgress],
+    [current, entries, queue, graduated, reviews, lapses, rateWord, flushProgress],
   );
 
-  // Flush when session completes (completion modal)
+  const undoLast = useCallback(() => {
+    if (!undo) return;
+    restoreWord(undo.card.w.word, undo.prevEntry ?? null);
+    setQueue(undo.queue);
+    setGraduated(undo.graduated);
+    setReviews(undo.reviews);
+    setLapses(undo.lapses);
+    setFlipped(false);
+    setUndo(null);
+  }, [undo, restoreWord]);
+
+  useEffect(() => {
+    if (!undo) return;
+    const t = window.setTimeout(() => setUndo(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [undo]);
+
   useEffect(() => {
     if (done) void flushProgress();
   }, [done, flushProgress]);
 
+  const toggleSave = useCallback(() => {
+    if (!current) return;
+    const w = current.w;
+    if (isSaved(w.word)) void unsaveWord(w.word);
+    else
+      void saveWord({
+        word: w.word,
+        ipa: w.ipa,
+        pos: w.pos,
+        band: w.band,
+        definition: w.definition,
+        example: w.example,
+        collocations: w.collocations,
+        sourceDeckId: current.deckId,
+      });
+  }, [current, isSaved, saveWord, unsaveWord]);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (done || !sessionReady) return;
+      if (e.key === "s" || e.key === "S") {
+        e.preventDefault();
+        toggleSave();
+        return;
+      }
       if (!flipped && (e.code === "Space" || e.key === "Enter")) {
         e.preventDefault();
         flip();
@@ -259,11 +313,12 @@ export function ReviewClient({ deckId }: { deckId: string }) {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [flipped, done, flip, rate, sessionReady]);
+  }, [flipped, done, flip, rate, sessionReady, toggleSave]);
 
   useEffect(() => {
     if (!done || total === 0) return;
     if (typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     import("canvas-confetti")
       .then(({ default: confetti }) =>
         confetti({
@@ -273,6 +328,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
           colors: ["#2ECC71", "#FBBF24", "#F97316", "#3B82F6", "#A855F7"],
           startVelocity: 32,
           zIndex: 9999,
+          disableForReducedMotion: true,
         }),
       )
       .catch(() => {});
@@ -280,112 +336,57 @@ export function ReviewClient({ deckId }: { deckId: string }) {
 
   const progress = total ? Math.round((graduated / total) * 100) : 0;
 
-  if (proLoading || progressLoading || savedLoading || !sessionReady) {
-    return (
-      <div className="min-h-screen w-full bg-background flex items-center justify-center min-[901px]:-ml-[180px] min-[901px]:w-screen">
-        <div className="h-8 w-8 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
-      </div>
-    );
-  }
-
-  if (emptyMine) {
-    return (
-      <div className="min-h-screen w-full bg-background text-foreground flex flex-col items-center justify-center px-6 min-[901px]:-ml-[180px] min-[901px]:w-screen">
-        <div className="max-w-sm text-center space-y-4">
-          <h1 className="text-xl font-semibold tracking-tight">My words is empty</h1>
-          <p className="text-sm text-muted-foreground">
-            Open any deck and tap the bookmark on a word to save it here for personal review.
-          </p>
-          <Link
-            href="/vocabulary"
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white hover:bg-primary-hover"
-          >
-            Browse decks
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  if (emptyDue && deckAllowed) {
-    return (
-      <div className="min-h-screen w-full bg-background text-foreground flex flex-col items-center justify-center px-6 min-[901px]:-ml-[180px] min-[901px]:w-screen">
-        <div className="max-w-sm text-center space-y-4">
-          <div className="mx-auto h-16 w-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-            <Check className="h-8 w-8" strokeWidth={2.5} />
-          </div>
-          <h1 className="text-xl font-semibold tracking-tight">All caught up</h1>
-          <p className="text-sm text-muted-foreground">
-            Nothing is due for review right now. Learn new words from any deck, or check back later.
-          </p>
-          <Link
-            href="/vocabulary"
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white hover:bg-primary-hover"
-          >
-            Browse decks
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  if (dataLoading || !sessionReady) return <FullBleed center><Spinner /></FullBleed>;
 
   if (!deckAllowed) {
     return (
-      <div className="min-h-screen w-full bg-background text-foreground flex flex-col min-[901px]:-ml-[180px] min-[901px]:w-screen">
-        <div className="flex items-center gap-3 px-4 sm:px-6 h-14 border-b border-border/50">
-          <Link
-            href="/vocabulary"
-            className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
-            aria-label="Close review"
-          >
-            <X className="h-4.5 w-4.5" />
-          </Link>
-        </div>
+      <FullBleed>
+        <SessionTopBar />
         <ProPaywall
           variant="page"
           title="Unlock full vocabulary"
-          description="Free includes one sample flashcard. Pro unlocks every deck and spaced-repetition review that remembers what you know."
-          freeHint="Free: 1 vocab card · Pro: all decks + progress"
+          description="Free includes the Essential deck and five new words a day. Pro unlocks all 22 decks and one mixed session that schedules everything you have learned."
+          freeHint="Free: Essential deck · Pro: all decks + daily mixed session"
+          secondaryHref="/vocabulary"
+          secondaryLabel="Browse free decks"
         />
-      </div>
+      </FullBleed>
     );
   }
 
-  if (showFreeUpsell) {
+  if (isMine && candidates.length === 0) {
     return (
-      <div className="min-h-screen w-full bg-background text-foreground flex flex-col min-[901px]:-ml-[180px] min-[901px]:w-screen">
-        <div className="flex items-center gap-3 px-4 sm:px-6 h-14 border-b border-border/50">
-          <Link
-            href="/vocabulary"
-            className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
-            aria-label="Close review"
-          >
-            <X className="h-4.5 w-4.5" />
-          </Link>
-        </div>
-        <ProPaywall
-          variant="page"
-          title="Nice work — that's your free card"
-          description="Upgrade to Pro for every deck, saved progress, and due-today reviews that stick."
-          freeHint="Free: 1 vocab card · Pro: unlimited cards & decks"
+      <FullBleed center>
+        <EmptyState
+          title="You haven't saved any words yet"
+          body="Open any deck and tap the bookmark on a word to keep it here for personal review."
         />
-      </div>
+      </FullBleed>
+    );
+  }
+
+  if (emptySession) {
+    const goal = dailyGoal(isPro);
+    const log = readDailyLog();
+    const spentAllowance = log.newDone >= goal.newPerDay;
+    return (
+      <FullBleed center>
+        <EmptyState
+          icon={<Check className="h-8 w-8" strokeWidth={2.5} />}
+          title={spentAllowance ? "Today's batch is done" : "All caught up"}
+          body={
+            spentAllowance
+              ? `You have met your ${goal.newPerDay} new words for today. Reviews come back on schedule — the spacing is what makes them stick.`
+              : "Nothing is scheduled right now. Check back later, or open a deck to browse."
+          }
+        />
+      </FullBleed>
     );
   }
 
   return (
-    <div className="min-h-screen w-full bg-background text-foreground flex flex-col min-[901px]:-ml-[180px] min-[901px]:w-screen">
-      <div className="flex items-center gap-3 px-4 sm:px-6 h-14 border-b border-border/50 shrink-0">
-        <Link
-          href="/vocabulary"
-          className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
-          aria-label="Close review"
-        >
-          <X className="h-4.5 w-4.5" />
-        </Link>
-
+    <FullBleed>
+      <SessionTopBar>
         <div className="flex-1 max-w-md mx-auto">
           <div className="h-1.5 rounded-full bg-secondary/60 overflow-hidden">
             <div
@@ -394,8 +395,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
             />
           </div>
         </div>
-
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <span className="text-xs font-mono text-muted-foreground/70 tabular-nums">
             {graduated}/{total}
           </span>
@@ -407,12 +407,22 @@ export function ReviewClient({ deckId }: { deckId: string }) {
             <List className="h-4 w-4" />
           </Link>
         </div>
-      </div>
+      </SessionTopBar>
 
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-6">
         {current && (
           <div className="w-full max-w-lg">
             <div className="flex items-center justify-center gap-2 mb-4">
+              <span
+                className={cn(
+                  "text-[10px] font-bold uppercase tracking-widest rounded-full px-2 py-0.5",
+                  current.kind === "new"
+                    ? "bg-primary/10 text-primary"
+                    : "bg-amber-100 text-amber-700",
+                )}
+              >
+                {current.kind === "new" ? "New" : "Review"}
+              </span>
               <span
                 className="text-[11px] font-semibold uppercase tracking-wider"
                 style={{ color: currentDeck.tint.accent }}
@@ -442,12 +452,27 @@ export function ReviewClient({ deckId }: { deckId: string }) {
                   <FrontFace word={current.w} />
                 </div>
                 <div className="absolute inset-0 rounded-2xl bg-white ring-1 ring-border p-6 sm:p-8 flex flex-col overflow-y-auto [backface-visibility:hidden] [-webkit-backface-visibility:hidden] [transform:rotateY(180deg)]">
-                  <BackFace word={current.w} accent={currentDeck.tint.accent} />
+                  <BackFace
+                    word={current.w}
+                    accent={currentDeck.tint.accent}
+                    saved={currentSaved}
+                    onToggleSave={toggleSave}
+                  />
                 </div>
               </div>
             </div>
 
-            <div className="mt-5">
+            <div className="mt-5 space-y-2">
+              {undo && (
+                <button
+                  type="button"
+                  onClick={undoLast}
+                  className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground hover:bg-background transition-colors"
+                >
+                  <RotateCcw className="inline h-3.5 w-3.5 mr-1.5 -mt-0.5" />
+                  Undo “{undo.card.w.word}”
+                </button>
+              )}
               {!flipped ? (
                 <button
                   type="button"
@@ -482,7 +507,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
             <p className="text-center text-[11px] text-muted-foreground/55 mt-4">
               {flipped
                 ? "How well did you recall it? Be honest — it schedules your next review."
-                : "Recall the meaning, then reveal."}
+                : "Recall the meaning, then reveal. Press S to save this word."}
             </p>
           </div>
         )}
@@ -490,16 +515,92 @@ export function ReviewClient({ deckId }: { deckId: string }) {
 
       {done && (
         <CompletionModal
-          deckTitle={deck.title}
+          title={isDueMode ? "Session complete" : `${deck.title} cleared`}
           reviews={reviews}
           lapses={lapses}
+          newTotal={newTotal}
           total={total}
+          isPro={isPro}
           onRestart={restart}
         />
       )}
+    </FullBleed>
+  );
+}
+
+/* ─────────────────────────────── chrome ────────────────────────────────── */
+
+/** Review escapes the app sidebar gutter, like the exam shells do. */
+function FullBleed({
+  children,
+  center,
+}: {
+  children: React.ReactNode;
+  center?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "min-h-screen w-full bg-background text-foreground flex flex-col min-[901px]:-ml-[180px] min-[901px]:w-screen",
+        center && "items-center justify-center px-6",
+      )}
+    >
+      {children}
     </div>
   );
 }
+
+function SessionTopBar({ children }: { children?: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 px-4 sm:px-6 h-14 border-b border-border/50 shrink-0">
+      <Link
+        href="/vocabulary"
+        className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors shrink-0"
+        aria-label="Close review"
+      >
+        <X className="h-4.5 w-4.5" />
+      </Link>
+      {children}
+    </div>
+  );
+}
+
+function Spinner() {
+  return (
+    <div className="h-8 w-8 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+  );
+}
+
+function EmptyState({
+  icon,
+  title,
+  body,
+}: {
+  icon?: React.ReactNode;
+  title: string;
+  body: string;
+}) {
+  return (
+    <div className="max-w-sm text-center space-y-4">
+      {icon && (
+        <div className="mx-auto h-16 w-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
+          {icon}
+        </div>
+      )}
+      <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+      <p className="text-sm text-muted-foreground leading-relaxed">{body}</p>
+      <Link
+        href="/vocabulary"
+        className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white hover:bg-primary-hover transition-colors"
+      >
+        Browse decks
+        <ArrowRight className="h-4 w-4" />
+      </Link>
+    </div>
+  );
+}
+
+/* ──────────────────────────────── card ─────────────────────────────────── */
 
 function FrontFace({ word }: { word: Word }) {
   return (
@@ -528,7 +629,17 @@ function FrontFace({ word }: { word: Word }) {
   );
 }
 
-function BackFace({ word, accent }: { word: Word; accent: string }) {
+function BackFace({
+  word,
+  accent,
+  saved,
+  onToggleSave,
+}: {
+  word: Word;
+  accent: string;
+  saved: boolean;
+  onToggleSave: () => void;
+}) {
   return (
     <div className="flex-1 flex flex-col gap-4">
       <div className="flex items-center gap-2 flex-wrap">
@@ -546,9 +657,29 @@ function BackFace({ word, accent }: { word: Word; accent: string }) {
         </button>
         <span className="text-[11px] text-muted-foreground/60 font-mono">{word.ipa}</span>
         <span className="text-[11px] italic text-muted-foreground/55">{word.pos}</span>
-        <Badge variant="outline" className="border-border/70 ml-auto">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70 rounded-full bg-secondary/60 px-2 py-0.5">
           {word.band}
-        </Badge>
+        </span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleSave();
+          }}
+          className={cn(
+            "ml-auto inline-flex items-center justify-center h-7 w-7 rounded-full transition-colors",
+            saved
+              ? "text-primary bg-primary/10"
+              : "text-muted-foreground hover:text-primary hover:bg-primary/10",
+          )}
+          aria-label={saved ? "Remove from My words" : "Save to My words"}
+        >
+          {saved ? (
+            <BookmarkCheck className="h-4 w-4" />
+          ) : (
+            <Bookmark className="h-4 w-4" />
+          )}
+        </button>
       </div>
 
       <p className="text-base text-foreground/90 leading-snug">{word.definition}</p>
@@ -575,16 +706,20 @@ function BackFace({ word, accent }: { word: Word; accent: string }) {
 }
 
 function CompletionModal({
-  deckTitle,
+  title,
   reviews,
   lapses,
+  newTotal,
   total,
+  isPro,
   onRestart,
 }: {
-  deckTitle: string;
+  title: string;
   reviews: number;
   lapses: number;
+  newTotal: number;
   total: number;
+  isPro: boolean;
   onRestart: () => void;
 }) {
   const recalled = Math.max(0, reviews - lapses);
@@ -604,15 +739,16 @@ function CompletionModal({
             Session complete
           </span>
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight">{deckTitle} cleared</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <p className="text-xs text-muted-foreground mt-1">
-          Progress saved. Cards are scheduled for when you&apos;re most likely to forget them.
+          Progress saved. Each card is scheduled for the day you&apos;re most
+          likely to forget it.
         </p>
 
         <div className="grid grid-cols-3 gap-2.5 mt-6">
-          <Stat value={String(reviews)} label="Reviews" />
+          <Stat value={String(newTotal)} label="New" />
+          <Stat value={String(total - newTotal)} label="Reviews" />
           <Stat value={`${accuracy}%`} label="Recall" />
-          <Stat value={String(total)} label="Cards" />
         </div>
 
         <div className="flex flex-col gap-2.5 mt-7">
@@ -629,8 +765,16 @@ function CompletionModal({
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-white px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:border-primary/30 hover:text-primary cursor-pointer"
           >
             <RotateCcw className="h-4 w-4" />
-            Review again
+            Study again
           </button>
+          {!isPro && (
+            <Link
+              href="/pricing"
+              className="text-[11px] font-semibold text-muted-foreground hover:text-primary transition-colors"
+            >
+              Pro: 12 new words a day across all 22 decks →
+            </Link>
+          )}
         </div>
       </div>
     </div>

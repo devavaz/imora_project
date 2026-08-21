@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "@/lib/toast";
 import {
   Mic,
@@ -16,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { useTestsHubHref } from "@/lib/tests-hub";
 import { recordPracticeSession } from "@/lib/activity/record";
+import { markTestDone } from "@/lib/completed-tests";
 import { useGrade } from "@/hooks/useGrade";
 import GradePanel from "@/components/GradePanel";
 import { ExamChrome } from "@/components/exam";
@@ -33,6 +35,12 @@ function formatTime(sec: number) {
 
 export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
   const testsHubHref = useTestsHubHref();
+  const searchParams = useSearchParams();
+  const bookId = searchParams.get("book");
+  const testNumber = Number(searchParams.get("test"));
+  const partParam = Number(searchParams.get("part"));
+  const speakingPart =
+    partParam === 1 || partParam === 3 ? partParam : 2;
   const [bank, setBank] = useState<CueCard[]>(CUE_CARDS);
   const [cue, setCue] = useState<CueCard>(() => pickCueFrom(CUE_CARDS));
   const [bankSource, setBankSource] = useState<string>("fallback");
@@ -227,15 +235,21 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
 
     // Persist so Daily Challenge (`match.module === "speaking"`) marks the cue-card
     // tile done. Omit correct/total so the progress strip shows Band (not 0/0).
+    const packSource =
+      bookId && Number.isFinite(testNumber) && testNumber > 0
+        ? `${bookId}/test-${testNumber}`
+        : null;
+    const activityType = packSource ? `part-${speakingPart}` : "part-2";
+    const source = packSource ?? `speaking/part-2/${cue.id}`;
     const saved = await recordPracticeSession({
       module: "speaking",
-      activityType: "part-2",
-      source: `speaking/part-2/${cue.id}`,
-      label: `Speaking · Part 2 · ${cue.topic.slice(0, 40)}`,
+      activityType,
+      source,
+      label: `Speaking · Part ${speakingPart} · ${cue.topic.slice(0, 40)}`,
       bandEstimate: g.band,
       durationSeconds: recorder.durationSec,
       criteria: g.criteria?.map((c) => ({ name: c.name, band: c.band })),
-      submitId: `speaking:part-2:${cue.id}`,
+      submitId: `speaking:${source}:${activityType}`,
       details: {
         topic: cue.topic,
         cueId: cue.id,
@@ -245,6 +259,7 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
       },
     });
     if (saved.ok) {
+      if (packSource) markTestDone(`speaking:${packSource}:${activityType}`);
       toast.success(`Submitted — Band ${g.band.toFixed(1)} · Daily Challenge updated`);
     } else {
       toast.error(
@@ -481,7 +496,7 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
               <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                 Transcript{" "}
                 <span className="font-normal normal-case text-slate-400">
-                  ({words} words
+                  (scored from this text, not the recording · {words} words
                   {transcript.trim().length < 20 ? " · min ~20 characters to submit" : ""})
                 </span>
               </label>

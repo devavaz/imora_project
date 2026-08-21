@@ -48,7 +48,7 @@ export default function GradePanel({
           </p>
           <p className="mt-1 text-xs t-faint">
             {notConfigured
-              ? "Add a GEMINI_API_KEY to enable AI band scoring. Your response was still saved."
+              ? "AI marking is temporarily unavailable. Your response was still saved — try again shortly."
               : error || "Please try again in a moment."}
           </p>
         </div>

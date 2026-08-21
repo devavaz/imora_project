@@ -2,20 +2,15 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Dialog } from "@base-ui/react/dialog";
 import { toast } from "@/lib/toast";
 import { listeningRawToBand as rawToBand } from "@/lib/ielts-bands";
 import { AlertTriangle, Headphones, Volume2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { useTestsHubHref } from "@/lib/tests-hub";
-import { markTestDone } from "@/lib/completed-tests";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
 import { slotId } from "@/data/cambridge/asset-slots";
-import { TranscriptView } from "@/app/podcast/[id]/transcript-view";
-import { parseTurns } from "@/data/bbc/transcript";
 import { useAuth } from "@/context/AuthContext";
 import {
   CdExamNav,
@@ -24,8 +19,12 @@ import {
   CdPauseOverlay,
   CdScoringVeil,
   CdStartGate,
+  CdSubmitConfirm,
   ExamResultsDialog,
   candidateIdFrom,
+  focusQuestion,
+  hasAnswer,
+  useExamSubmission,
   type CdNotice,
 } from "@/components/exam";
 import { useExamClock } from "@/components/exam/exam-clock";
@@ -39,6 +38,7 @@ import {
   type AnswerValue,
 } from "../reading/reading-questions";
 import { CdQuestions } from "../cd-questions";
+import { SectionTranscript } from "./section-transcript";
 import { resolveLayoutProfile } from "@/data/cambridge/layout-profiles";
 
 import type { MockHooks } from "@/lib/mock-exam";
@@ -67,55 +67,6 @@ function mapImageUrlFor(test: CambridgeTest, section: ListeningSection): string 
   return `/cambridge/${test.bookId}/test-${test.testNumber}/listening-section-${section.number}-map.png`;
 }
 
-/**
- * Review transcript for one section.
- * - Multi-speaker (Sections 1–3 conversations) → speaker chips via TranscriptView.
- * - Monologue (Section 4 lecture, one/no speaker) → readable body paragraphs,
- *   since chip/narration styling renders a whole lecture as tiny italic text.
- */
-function SectionTranscript({ text }: { text: string }) {
-  const turns = parseTurns(text);
-  const speakers = new Set(
-    turns.map((t) => t.speaker).filter((s): s is string => !!s),
-  );
-
-  if (speakers.size >= 2) {
-    return <TranscriptView transcript={text} vocab={[]} />;
-  }
-
-  // Monologue: split into readable paragraphs (blank lines → single newlines →
-  // sentence groups for one unbroken wall of text) and strip any lone label.
-  const stripLabel = (s: string) =>
-    s.replace(/^[A-Z][A-Za-z .'-]{0,30}:\s*/, "").trim();
-
-  let blocks = text
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter(Boolean);
-  if (blocks.length <= 1) {
-    blocks = text
-      .split(/\n/)
-      .map((p) => p.trim())
-      .filter(Boolean);
-  }
-  if (blocks.length <= 1) {
-    // One long line — chunk into ~3-sentence paragraphs.
-    const sentences = text.match(/[^.!?]+[.!?]+(?:\s|$)/g) ?? [text];
-    blocks = [];
-    for (let i = 0; i < sentences.length; i += 3) {
-      blocks.push(sentences.slice(i, i + 3).join(" ").trim());
-    }
-  }
-
-  return (
-    <div className="space-y-3 text-[15px] leading-[1.85] text-slate-800">
-      {blocks.map((p, i) => (
-        <p key={i}>{i === 0 ? stripLabel(p) : p}</p>
-      ))}
-    </div>
-  );
-}
-
 export function ListeningExam({
   test,
   restrictToSection,
@@ -141,6 +92,26 @@ export function ListeningExam({
   const inRangeCount = inRangeEnd - inRangeStart + 1;
   const totalTime = restrictedSection ? 600 : 1800;
 
+  // Declared before the clock: the clock freezes on `submitted`/`submitting`,
+  // so it cannot be the thing this hook reads its elapsed time from. Keys and
+  // transcripts are stripped from the page payload and arrive in its response.
+  const exam = useExamSubmission({
+    module: "listening",
+    bookId: test.bookId,
+    testNumber: test.testNumber,
+    restrictTo: restrictedSection?.number,
+    inRangeCount,
+    mock,
+  });
+  const {
+    submitted,
+    submitting,
+    score,
+    correctAnswers,
+    transcripts: reviewTranscripts,
+    timeUsedSeconds,
+  } = exam;
+
   const [isPaused, setIsPaused] = useState(false);
   const { isFullscreen, toggleFullscreen } = useExamFocus({ active: !isPaused });
 
@@ -163,9 +134,6 @@ export function ListeningExam({
     setActiveQuestion(inRangeStart);
   }, [inRangeStart]);
 
-  const [submitted, setSubmitted] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [score, setScore] = useState<number | null>(null);
   const [resultsOpen, setResultsOpen] = useState(false);
 
   const [fontSize, setFontSize] = useState<"sm" | "base" | "lg">("base");
@@ -221,8 +189,6 @@ export function ListeningExam({
     },
   });
 
-  /** Seconds spent so far — captured at submit, since the clock is not state. */
-  const [timeUsedSeconds, setTimeUsedSeconds] = useState(0);
 
   // When section changes, reset audio to the section start (after any copyright skip).
   useEffect(() => {
@@ -287,10 +253,6 @@ export function ListeningExam({
     };
   }, []);
 
-  // Keys + transcripts arrive only after POST /api/exams/submit
-  // (stripped from the exam page payload).
-  const [correctAnswers, setCorrectAnswers] = useState<Record<number, AnswerValue>>({});
-  const [reviewTranscripts, setReviewTranscripts] = useState<Record<number, string>>({});
 
   const handleAnswer = useCallback((qNum: number, value: AnswerValue) => {
     setAnswers((prev) => ({ ...prev, [qNum]: value }));
@@ -332,6 +294,7 @@ export function ListeningExam({
       const el = questionRefs.current[qNum];
       if (el) {
         el.scrollIntoView({ behavior: "smooth", block: "center" });
+        focusQuestion(el);
       }
       setActiveQuestion(qNum);
     }
@@ -349,6 +312,7 @@ export function ListeningExam({
       const el = questionRefs.current[target];
       if (el) {
         el.scrollIntoView({ behavior: "smooth", block: "center" });
+        focusQuestion(el);
         setActiveQuestion(target);
         setPendingScrollTo(null);
         return;
@@ -391,89 +355,23 @@ export function ListeningExam({
     return count;
   }, [answers, inRangeStart, inRangeEnd]);
 
-  const submitExam = async () => {
-    // Read the clock once here — it is not React state, so the results dialog
-    // needs the elapsed time captured at submit rather than derived at render.
-    const used = totalTime - clock.get();
-    setTimeUsedSeconds(used);
-    // Freeze timer/audio via `submitting` — never flip `isPaused` or the pause
-    // overlay flashes before the results dialog opens.
-    setSubmitting(true);
-    try {
-      const res = await fetch("/api/exams/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          module: "listening",
-          bookId: test.bookId,
-          testNumber: test.testNumber,
-          answers,
-          restrictToSection: restrictedSection?.number,
-          durationSeconds: used,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Submit failed");
+  const submitExam = useCallback(
+    () => exam.submit(answers, totalTime - clock.get()),
+    [exam, answers, totalTime, clock],
+  );
 
-      const keyMap: Record<number, AnswerValue> = {};
-      if (data.correctAnswers && typeof data.correctAnswers === "object") {
-        for (const [k, v] of Object.entries(data.correctAnswers as Record<string, AnswerValue>)) {
-          keyMap[Number(k)] = v;
-        }
-      }
-      setCorrectAnswers(keyMap);
-
-      // Transcripts are omitted from the page payload; attach post-submit only.
-      const txMap: Record<number, string> = {};
-      if (data.transcripts && typeof data.transcripts === "object") {
-        for (const [k, v] of Object.entries(data.transcripts as Record<string, unknown>)) {
-          if (typeof v === "string" && v) txMap[Number(k)] = v;
-        }
-      }
-      setReviewTranscripts(txMap);
-
-      setScore(typeof data.correct === "number" ? data.correct : 0);
-      setSubmitted(true);
-      // Full mock: no review dialog — report the band and let the runner advance.
-      if (mock) {
-        const correct = typeof data.correct === "number" ? data.correct : 0;
-        const total = typeof data.total === "number" ? data.total : inRangeCount;
-        const band =
-          typeof data.band === "number" ? data.band : rawToBand(correct);
-        mock.onComplete({ skill: "Listening", band, raw: correct, total });
-      } else {
-        setResultsOpen(true);
-      }
-
-      if (typeof data.sessionKey === "string") {
-        markTestDone(data.sessionKey);
-      } else {
-        markTestDone(
-          `listening:${test.bookId}/test-${test.testNumber}:${restrictedSection ? `section-${restrictedSection.number}` : "full"}`,
-        );
-      }
-
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("get9:session-recorded"));
-      }
-
-      const correct = typeof data.correct === "number" ? data.correct : 0;
-      const total = typeof data.total === "number" ? data.total : inRangeCount;
-      if (restrictedSection) {
-        const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
-        toast.success(`Submitted — ${correct}/${total} correct (${pct}% accuracy)`);
-      } else {
-        const band =
-          typeof data.band === "number" ? data.band : rawToBand(correct);
-        toast.success(`Submitted — ${correct}/${total} correct (Band ${band.toFixed(1)})`);
-      }
-    } catch (e) {
-      toast.error((e as Error).message || "Could not submit exam");
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  // The paper is scored — open the review. A full mock reviews at the end
+  // instead, so the runner keeps control of the sitting.
+  //
+  // The ref makes this fire on the transition rather than on the dependency
+  // list: `submitted` stays true for the rest of the sitting, so any re-run
+  // would reopen the dialog the moment the test taker closed it to review.
+  const scoredRef = useRef(false);
+  useEffect(() => {
+    if (!submitted || scoredRef.current) return;
+    scoredRef.current = true;
+    if (!mock) setResultsOpen(true);
+  }, [submitted, mock]);
 
   // Expiry auto-submit is driven by the clock's onExpire above.
 
@@ -694,6 +592,7 @@ export function ListeningExam({
         activeQuestion={activeQuestion}
         answers={answers}
         marked={markedQuestions}
+        onToggleMark={toggleMark}
         submitted={submitted}
         isCorrect={(q) => isAnswerCorrect(answers[q], correctAnswers[q])}
         onJumpToPart={(n) => jumpToSection(n as 1 | 2 | 3 | 4)}
@@ -779,55 +678,16 @@ export function ListeningExam({
         }}
       />
 
-      {/* Submit confirmation dialog */}
-      <Dialog.Root open={submitConfirmOpen} onOpenChange={setSubmitConfirmOpen}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" />
-          <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl outline-none">
-            <Dialog.Title className="text-base font-semibold tracking-tight">
-              Submit test?
-            </Dialog.Title>
-            <Dialog.Description className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-              {inRangeCount - answeredCount > 0 ? (
-                <>
-                  You have{" "}
-                  <span className="font-semibold text-rose-600">
-                    {inRangeCount - answeredCount}{" "}
-                    {inRangeCount - answeredCount === 1 ? "question" : "questions"} unanswered
-                  </span>
-                  . This action cannot be undone.
-                </>
-              ) : (
-                "All questions answered. This action cannot be undone."
-              )}
-            </Dialog.Description>
-            {Object.values(markedQuestions).filter(Boolean).length > 0 && (
-              <p className="mt-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                {Object.values(markedQuestions).filter(Boolean).length} question
-                {Object.values(markedQuestions).filter(Boolean).length > 1 ? "s" : ""} still flagged for review.
-              </p>
-            )}
-            <div className="mt-5 flex gap-2">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => setSubmitConfirmOpen(false)}
-              >
-                Go back
-              </Button>
-              <Button
-                className="flex-1"
-                onClick={() => {
-                  setSubmitConfirmOpen(false);
-                  submitExam();
-                }}
-              >
-                Submit
-              </Button>
-            </div>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <CdSubmitConfirm
+        open={submitConfirmOpen}
+        unanswered={inRangeCount - answeredCount}
+        markedCount={Object.values(markedQuestions).filter(Boolean).length}
+        onCancel={() => setSubmitConfirmOpen(false)}
+        onConfirm={() => {
+          setSubmitConfirmOpen(false);
+          void submitExam();
+        }}
+      />
 
       <ExamResultsDialog
         open={resultsOpen}
@@ -847,6 +707,7 @@ export function ListeningExam({
         questionStart={inRangeStart}
         questionCount={inRangeCount}
         isCorrect={(qNum) => isAnswerCorrect(answers[qNum], correctAnswers[qNum])}
+        hasAnswer={(qNum) => hasAnswer(answers[qNum])}
         onJumpToQuestion={scrollToQuestion}
         reviewLabel="Close & review transcripts"
       />

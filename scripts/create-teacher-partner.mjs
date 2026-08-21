@@ -177,7 +177,7 @@ batch.set(
 );
 await batch.commit();
 
-const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://get9.uz";
+const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://imora.uz";
 console.log(`✓ Teacher partner ready`);
 console.log(`  uid:       ${uid}`);
 console.log(`  email:     ${userRecord.email ?? "(none)"}`);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPlanId, isProActive, PLANS } from "./plans";
+import { isPlanId, isProActive, PLANS, UZS_PER_USD } from "./plans";
 
 describe("plans helpers", () => {
   it("validates plan ids", () => {
@@ -10,6 +10,18 @@ describe("plans helpers", () => {
 
   it("exposes three plans", () => {
     expect(Object.keys(PLANS)).toEqual(["1month", "3month", "6month"]);
+  });
+
+  it("LS underpayment floor is meaningful for every plan", () => {
+    // The webhook rejects payments under 50% of round(amount / UZS_PER_USD)
+    // USD. If the rate drifts far enough that a plan rounds to $0, the floor
+    // silently stops guarding — pin that it never does.
+    for (const [id, { amount }] of Object.entries(PLANS)) {
+      const expectedUsdApprox = Math.round(amount / UZS_PER_USD);
+      expect(expectedUsdApprox, `plan ${id}`).toBeGreaterThan(0);
+    }
+    // Sanity: 1month ≈ $5 at the reviewed rate.
+    expect(Math.round(PLANS["1month"].amount / UZS_PER_USD)).toBe(5);
   });
 
   it("isProActive respects expiry", () => {

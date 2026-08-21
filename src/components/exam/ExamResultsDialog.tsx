@@ -26,6 +26,8 @@ export type ExamResultsDialogProps = {
   questionCount: number;
   /** Return true when the answer for that question number is correct */
   isCorrect: (qNum: number) => boolean;
+  /** Return true when the student entered something for that question */
+  hasAnswer: (qNum: number) => boolean;
   onJumpToQuestion: (qNum: number) => void;
   /** Primary CTA label */
   reviewLabel?: string;
@@ -49,15 +51,15 @@ export function ExamResultsDialog({
   questionStart,
   questionCount,
   isCorrect,
+  hasAnswer,
   onJumpToQuestion,
   reviewLabel = "Close & review answers",
 }: ExamResultsDialogProps) {
   if (score === null) return null;
 
-  const correctCount = Array.from({ length: questionCount }, (_, i) => questionStart + i).filter(
-    (q) => isCorrect(q),
-  ).length;
-  const incorrectCount = questionCount - correctCount;
+  const nums = Array.from({ length: questionCount }, (_, i) => questionStart + i);
+  const correctCount = nums.filter((q) => hasAnswer(q) && isCorrect(q)).length;
+  const incorrectCount = nums.filter((q) => hasAnswer(q) && !isCorrect(q)).length;
   const accuracy = total > 0 ? Math.round((score / total) * 100) : 0;
 
   return (
@@ -157,12 +159,20 @@ export function ExamResultsDialog({
                     <XCircle className="h-3.5 w-3.5" />
                     {incorrectCount} wrong
                   </span>
+                  {unansweredCount > 0 && (
+                    <span className="inline-flex items-center gap-1.5 text-slate-500">
+                      <HelpCircle className="h-3.5 w-3.5" />
+                      {unansweredCount} blank
+                    </span>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-8 gap-1.5 sm:grid-cols-10">
-                {Array.from({ length: questionCount }, (_, i) => questionStart + i).map((qNum) => {
-                  const ok = isCorrect(qNum);
+                {nums.map((qNum) => {
+                  const answered = hasAnswer(qNum);
+                  const ok = answered && isCorrect(qNum);
+                  const label = !answered ? "Unanswered" : ok ? "Correct" : "Incorrect";
                   return (
                     <button
                       key={qNum}
@@ -173,14 +183,26 @@ export function ExamResultsDialog({
                         setTimeout(() => onJumpToQuestion(qNum), 100);
                       }}
                       className={cn(
-                        "flex h-9 items-center justify-center rounded-lg text-[12px] font-mono font-semibold border transition-all",
+                        "flex h-9 items-center justify-center gap-0.5 rounded-lg text-[12px] font-mono font-semibold border transition-all",
                         "hover:scale-[1.04] active:scale-[0.98]",
-                        ok
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                          : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100",
+                        !answered
+                          ? "border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100"
+                          : ok
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                            : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100",
                       )}
-                      title={`Q${qNum}: ${ok ? "Correct" : "Incorrect"}`}
+                      title={`Q${qNum}: ${label}`}
+                      aria-label={`Question ${qNum}, ${label}`}
                     >
+                      {answered ? (
+                        ok ? (
+                          <CheckCircle2 className="h-3 w-3 shrink-0" />
+                        ) : (
+                          <XCircle className="h-3 w-3 shrink-0" />
+                        )
+                      ) : (
+                        <HelpCircle className="h-3 w-3 shrink-0" />
+                      )}
                       {qNum}
                     </button>
                   );

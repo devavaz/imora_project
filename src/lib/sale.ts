@@ -18,8 +18,14 @@ export type Sale = {
   enabled: boolean;
   /** Short headline, e.g. "Lock in sale". */
   label: string;
-  /** Percent off catalog prices. Capped at MAX_DISCOUNT_PCT. */
+  /** Percent shown on the bar. Capped at MAX_DISCOUNT_PCT. */
   pct: number;
+  /**
+   * Extra percent off catalog at checkout. Omit to use `pct` (a real cut).
+   * Set to 0 when the bar only advertises a price already in PLAN_PRICES —
+   * otherwise the sale would stack on the 50% launch offer.
+   */
+  checkoutPct?: number;
   /** ISO instant the sale ends. Inactive everywhere after this. */
   endsAt: string;
   /** Optional ISO instant the sale starts (omit to run from deploy). */
@@ -27,17 +33,19 @@ export type Sale = {
 };
 
 /**
- * Off while the 50% launch offer runs. That offer lives in the price table
- * itself (`pricing/config.ts` — list price vs charged price), so a timed sale
- * on top would discount below the price /pricing promises. Re-enable with a
- * fresh id only if the launch anchor is retired first.
+ * Announces the 50% launch price already baked into PLAN_PRICES.
+ * `checkoutPct: 0` so checkout stays at the launch amount — do not put a
+ * positive checkoutPct on top of that table. Hide the bar by flipping
+ * `enabled` or letting `endsAt` pass; prices stay at launch until the
+ * price table itself changes.
  */
 export const SALE: Sale = {
-  id: "lock-in-2026-08",
-  enabled: false,
+  id: "lock-in-2026-08-24",
+  enabled: true,
   label: "Lock in sale",
-  pct: 25,
-  endsAt: "2026-08-09T19:00:00.000Z", // 2026-08-10 00:00 Tashkent (UTC+5)
+  pct: 50,
+  checkoutPct: 0,
+  endsAt: "2026-08-23T19:00:00.000Z", // 2026-08-24 00:00 Tashkent (UTC+5)
 };
 
 /** Hard ceiling — mirrors the cap in applyReferralDiscount. */
@@ -103,6 +111,7 @@ const SALE_BAR_HIDDEN_EXACT = new Set([
   "/refund-policy",
   "/profile/about",
   "/onboarding-preview",
+  "/learn",
 ]);
 
 const SALE_BAR_HIDDEN_PREFIX = ["/pricing/", "/auth/", "/admin/"];
@@ -115,11 +124,67 @@ export function showsSaleBar(pathname: string | null | undefined): boolean {
   if (SALE_BAR_HIDDEN_EXACT.has(path)) return false;
   if (SALE_BAR_HIDDEN_PREFIX.some((p) => path.startsWith(p))) return false;
 
-  // Full exam runs (/tests/<skill>/<book>/<test>) — never interrupt a timed test.
   const segments = path.split("/").filter(Boolean);
-  if (segments[0] === "tests" && segments.length >= 4) return false;
+
+  // Everything below /tests is the (exam) route group — the timed papers
+  // (/tests/<skill>/<book>/<test>), their legacy query-string redirects and
+  // /tests/speaking, which has no book/test segments. Never interrupt a run.
+  // /tests itself is the catalog hub and keeps the bar.
+  if (segments[0] === "tests" && segments.length >= 2) return false;
+
+  // Lesson shells (course player and admission package player, both
+  // LessonChrome) are immersive study surfaces — no promo bar over a lesson.
+  // /courses/<skill>/<courseId>/<lessonId>
+  if (segments[0] === "courses" && segments.length === 4) return false;
+  // /admission/packages/<packageId>/<lessonSlug>
+  if (
+    segments[0] === "admission" &&
+    segments[1] === "packages" &&
+    segments.length === 4
+  ) {
+    return false;
+  }
+
+  // Reading/listening drill player uses the exam shell — same rule as a paper.
+  // /drills/listening and /drills/reading are hubs, not players: static routes
+  // win over /drills/[type], so they can never be a drill id.
+  if (
+    segments[0] === "drills" &&
+    segments.length >= 2 &&
+    segments[1] !== "listening" &&
+    segments[1] !== "reading"
+  ) {
+    return false;
+  }
 
   return true;
+}
+
+/**
+ * Surfaces that escape the sidebar gutter with `min-[901px]:-ml-[180px]
+ * w-screen` *and* still show the promo bar. The bar sits in the body flow,
+ * which is padded by the sidebar width — on these pages it has to escape too,
+ * or it hangs 180px short of the left edge while the page runs full-bleed.
+ *
+ * The other full-bleed surfaces (exam shells, drill players, lesson shells,
+ * the landing page) hide the bar outright in `showsSaleBar`, so they never
+ * reach here.
+ */
+export function isFullBleedPath(pathname: string | null | undefined): boolean {
+  if (!pathname) return false;
+
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const segments = path.split("/").filter(Boolean);
+
+  // /articles/<articleId>
+  if (segments[0] === "articles" && segments.length === 2) return true;
+  // /vocabulary/<deckId>/review, plus the cross-deck /vocabulary/review —
+  // both render ReviewClient, which escapes the gutter.
+  if (segments[0] === "vocabulary" && segments[segments.length - 1] === "review") {
+    return true;
+  }
+
+  return false;
 }
 
 export type CountdownPart = { value: string; unit: "d" | "h" | "m" | "s" };
@@ -164,10 +229,16 @@ export function activeSale(now: number = Date.now()): Sale | null {
   return resolveSale(SALE, now);
 }
 
+/** Extra catalog cut a live sale actually charges (0 when it is display-only). */
+export function checkoutDiscountPct(sale: Sale | null | undefined): number {
+  if (!sale) return 0;
+  const extra = sale.checkoutPct === undefined ? sale.pct : sale.checkoutPct;
+  return clampDiscountPct(extra);
+}
+
 /** Percent off from the sale alone (0 when no sale is running). */
 export function saleDiscountPct(now: number = Date.now()): number {
-  const sale = activeSale(now);
-  return sale ? clampDiscountPct(sale.pct) : 0;
+  return checkoutDiscountPct(activeSale(now));
 }
 
 /** Milliseconds left in the sale (0 once it has ended). */
@@ -185,7 +256,7 @@ export function bestDiscount(opts?: {
   const now = opts?.now ?? Date.now();
   const sale = activeSale(now);
   const { pct, source } = pickDiscount({
-    salePct: sale ? sale.pct : 0,
+    salePct: checkoutDiscountPct(sale),
     referralPct: opts?.referralPct,
   });
   return { pct, source, sale };

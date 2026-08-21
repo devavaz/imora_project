@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { DateTime } from "luxon";
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { sendTodaysPlan, DEFAULT_HOUR, DEFAULT_TZ } from "@/lib/telegram/daily";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +16,11 @@ export const maxDuration = 60;
  * (Query-string secrets leak via logs/proxies — not accepted.)
  * Idempotent per local day via `telegramLastSentDate`, so a double-fire or a
  * retry won't double-send.
+ *
+ * Scales past the 60s function budget: profiles are paged by id and each page
+ * is sent with bounded concurrency. If the time budget runs out mid-sweep the
+ * response carries `{ done: false, cursor }` — re-invoke with `?cursor=<id>`
+ * to continue where it left off (the per-day stamp makes overlap harmless).
  */
 function authorized(req: Request): boolean {
   const secret = process.env.CRON_SECRET;
@@ -24,52 +29,105 @@ function authorized(req: Request): boolean {
   return auth === `Bearer ${secret}`;
 }
 
+const PAGE_SIZE = 200;
+const CONCURRENCY = 10;
+// Leave headroom under maxDuration for the in-flight batch + response.
+const TIME_BUDGET_MS = 45_000;
+
 async function run(req: Request) {
   if (!authorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Optional ?hour= override for manual testing (ignore the local-hour gate).
-  const forceHour = new URL(req.url).searchParams.get("force") === "1";
+  const url = new URL(req.url);
+  // Optional ?force=1 override for manual testing (ignore the local-hour gate).
+  const forceHour = url.searchParams.get("force") === "1";
+  // Optional ?cursor=<profile id> to resume a sweep the budget cut short.
+  let cursor = url.searchParams.get("cursor") ?? undefined;
 
-  const snap = await adminDb
-    .collection("profiles")
-    .where("telegramRemindersEnabled", "==", true)
-    .get();
-
+  const startedAt = Date.now();
   let considered = 0;
   let sent = 0;
+  let done = true;
   const errors: string[] = [];
 
-  for (const doc of snap.docs) {
-    const p = doc.data() as Record<string, unknown>;
-    if (!p.telegramChatId) continue;
-    considered++;
+  const sendOne = async (uid: string, localDate: string) => {
+    const res = await sendTodaysPlan(uid, { force: false });
+    // Stamp the day even on a quiet (no-task) day so we don't re-check hourly.
+    await db.collection("profiles").doc(uid).set(
+      { telegramLastSentDate: localDate },
+      { merge: true },
+    );
+    return res.sent;
+  };
 
-    const tz = (p.telegramTimezone as string) || DEFAULT_TZ;
-    // Reminders always go out at a single fixed hour (per-user send-time was
-    // removed) — any stored telegramReminderHour is ignored.
-    const now = DateTime.now().setZone(tz);
-    const localDate = now.toISODate() as string;
+  pages: while (true) {
+    let query = db
+      .collection("profiles")
+      .where("telegramRemindersEnabled", "==", true)
+      .orderBy("__name__")
+      .limit(PAGE_SIZE);
+    if (cursor) query = query.startAfter(cursor);
 
-    // Right hour in the user's timezone, and not already sent today.
-    if (!forceHour && now.hour !== DEFAULT_HOUR) continue;
-    if (p.telegramLastSentDate === localDate) continue;
+    const snap = await query.get();
+    if (snap.empty) break;
+    cursor = snap.docs[snap.docs.length - 1].id;
 
-    try {
-      const res = await sendTodaysPlan(doc.id, { force: false });
-      // Stamp the day even on a quiet (no-task) day so we don't re-check hourly.
-      await adminDb.collection("profiles").doc(doc.id).set(
-        { telegramLastSentDate: localDate },
-        { merge: true },
+    // Gate to users who are due right now, before spending any send time.
+    const due: { uid: string; localDate: string }[] = [];
+    for (const doc of snap.docs) {
+      const p = doc.data() as Record<string, unknown>;
+      if (!p.telegramChatId) continue;
+      considered++;
+
+      const tz = (p.telegramTimezone as string) || DEFAULT_TZ;
+      const hour =
+        typeof p.telegramReminderHour === "number" &&
+        p.telegramReminderHour >= 0 &&
+        p.telegramReminderHour <= 23
+          ? Math.floor(p.telegramReminderHour)
+          : DEFAULT_HOUR;
+      const now = DateTime.now().setZone(tz);
+      const localDate = now.toISODate() as string;
+
+      // Right hour in the user's timezone, and not already sent today.
+      if (!forceHour && now.hour !== hour) continue;
+      if (p.telegramLastSentDate === localDate) continue;
+      due.push({ uid: doc.id, localDate });
+    }
+
+    // Send in bounded concurrent batches so one slow Telegram call doesn't
+    // serialize the whole sweep, and one failure doesn't stop the rest.
+    for (let i = 0; i < due.length; i += CONCURRENCY) {
+      if (Date.now() - startedAt > TIME_BUDGET_MS) {
+        done = false;
+        break pages;
+      }
+      const batch = due.slice(i, i + CONCURRENCY);
+      const results = await Promise.allSettled(
+        batch.map(({ uid, localDate }) => sendOne(uid, localDate)),
       );
-      if (res.sent) sent++;
-    } catch (e) {
-      errors.push(`${doc.id}: ${(e as Error).message}`);
+      results.forEach((r, j) => {
+        if (r.status === "fulfilled") {
+          if (r.value) sent++;
+        } else {
+          errors.push(`${batch[j].uid}: ${(r.reason as Error)?.message ?? r.reason}`);
+        }
+      });
+    }
+
+    if (snap.docs.length < PAGE_SIZE) break;
+    if (Date.now() - startedAt > TIME_BUDGET_MS) {
+      done = false;
+      break;
     }
   }
 
-  return NextResponse.json({ ok: true, considered, sent, errors });
+  return NextResponse.json(
+    done
+      ? { ok: true, considered, sent, errors, done }
+      : { ok: true, considered, sent, errors, done, cursor },
+  );
 }
 
 export async function GET(req: Request) {

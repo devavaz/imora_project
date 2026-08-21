@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Get9Landing from "@/components/Get9Landing";
+import ImoraLanding from "@/components/ImoraLanding";
 import { jsonLdString } from "@/lib/json-ld";
 
 const siteUrl = "https://imora.uz";
@@ -136,7 +136,7 @@ export default function Home() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdString(courseSchema) }}
       />
-      <Get9Landing />
+      <ImoraLanding />
     </>
   );
 }

@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "crypto";
-import { adminDb } from "@/lib/firebase/admin";
-import { activateSubscription, isPlanId, PLANS, type PlanId } from "@/lib/payments";
+import { db } from "@/lib/db";
+import {
+  activateSubscriptionInTx,
+  stampReferralConversion,
+  isPlanId,
+  PLANS,
+  type PlanId,
+} from "@/lib/payments";
+import { UZS_PER_USD } from "@/lib/plans";
 import { apiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +26,15 @@ function verifySignature(rawBody: string, signature: string, secret: string): bo
   }
 }
 
+/** What the order transaction decided — mapped to a response after commit. */
+type Outcome =
+  | { kind: "unknown-order" }
+  | { kind: "duplicate" }
+  | { kind: "order-mismatch"; orderUid: unknown; orderPlan: unknown }
+  | { kind: "variant-mismatch"; expected: string; paid: unknown }
+  | { kind: "underpaid"; paidUsd: number; expectedUsdApprox: number }
+  | { kind: "activated"; expiresAt: string | null };
+
 // POST /api/payments/lemonsqueezy — LemonSqueezy webhook
 //
 // Events: order_created | subscription_created
@@ -27,8 +43,9 @@ function verifySignature(rawBody: string, signature: string, secret: string): bo
 // Best practices:
 // - HMAC verification with timing-safe compare
 // - Validate plan against PLANS
-// - Idempotent order status (skip if already completed)
-// - Activate Pro in a transaction (see activateSubscription)
+// - Idempotency check + activation + order status write in ONE transaction,
+//   so concurrent webhook retries can't double-activate (tx.get row-locks
+//   the order; the loser of the race sees status "completed" and no-ops)
 export async function POST(req: Request) {
   const rawBody = await req.text();
   const signature = req.headers.get("x-signature") ?? "";
@@ -63,66 +80,102 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 
+  // Fail closed without our create-order record — prevents spoofed custom_data
+  // activations that never hit the pending payment_orders collection.
+  if (!orderId) {
+    console.error("LS webhook: missing order_id in custom_data", { uid, plan, eventName });
+    return NextResponse.json({ error: "Missing order_id" }, { status: 400 });
+  }
+
+  // Payment attributes are pure payload reads — resolve them up front.
+  const attrs = (payload.data as { attributes?: Record<string, unknown> } | undefined)
+    ?.attributes;
+  const firstItem = attrs?.first_order_item as { variant_id?: unknown } | undefined;
+  const paidVariant = firstItem?.variant_id ?? attrs?.variant_id;
+  const totalCents = attrs?.total;
+
   try {
-    // Prefer our order record when present — verifies uid/plan and prevents
-    // double activation on webhook retries.
-    if (orderId) {
-      const orderRef = adminDb.collection("payment_orders").doc(orderId);
-      const orderSnap = await orderRef.get();
-      if (!orderSnap.exists) {
-        console.error("LS webhook: unknown order_id", orderId);
-        return NextResponse.json({ error: "Unknown order" }, { status: 400 });
-      }
+    const orderRef = db.collection("payment_orders").doc(orderId);
+
+    const outcome = await db.runTransaction<Outcome>(async (tx) => {
+      // Row-locked read: a concurrent retry blocks here until this delivery
+      // commits, then sees status "completed" and returns duplicate.
+      const orderSnap = await tx.get(orderRef);
+      if (!orderSnap.exists) return { kind: "unknown-order" };
+
       const order = orderSnap.data()!;
-      if (order.status === "completed") {
-        return NextResponse.json({ ok: true, duplicate: true });
-      }
+      if (order.status === "completed") return { kind: "duplicate" };
       if (order.uid !== uid || order.plan !== plan) {
-        console.error("LS webhook: custom_data mismatch order", {
-          orderId,
-          orderUid: order.uid,
-          orderPlan: order.plan,
-          uid,
-          plan,
-        });
-        return NextResponse.json({ error: "Order mismatch" }, { status: 400 });
+        return { kind: "order-mismatch", orderUid: order.uid, orderPlan: order.plan };
       }
-      // Amount check when LS sends total (cents). Reject clearly underpaid
-      // orders so a misconfigured variant can't grant full Pro.
-      const attrs = (payload.data as { attributes?: Record<string, unknown> } | undefined)
-        ?.attributes;
-      const totalCents = attrs?.total;
+
+      // Reject a paid variant that isn't the one this order was created for,
+      // so a misconfigured variant can't grant full Pro.
+      if (
+        typeof order.lsVariantId === "string" &&
+        paidVariant != null &&
+        String(paidVariant) !== String(order.lsVariantId)
+      ) {
+        return { kind: "variant-mismatch", expected: order.lsVariantId, paid: paidVariant };
+      }
+
+      // Amount check when LS sends total (cents). Plans are priced in UZS;
+      // convert roughly to USD for the LS checkout. Fail closed below 50% of
+      // expected — ops can re-grant manually.
       if (typeof totalCents === "number" && totalCents > 0) {
-        const expectedUsdApprox = Math.round(PLANS[plan].amount / 12500);
+        const expectedUsdApprox = Math.round(PLANS[plan].amount / UZS_PER_USD);
         const paidUsd = totalCents / 100;
-        // Plans are priced in UZS; convert roughly to USD for the LS checkout.
-        // Fail closed below 50% of expected — ops can re-grant manually.
         if (expectedUsdApprox > 0 && paidUsd < expectedUsdApprox * 0.5) {
-          console.error("LS webhook: paid amount too low — refusing activation", {
-            plan,
-            paidUsd,
-            expectedUsdApprox,
-            orderId,
-          });
-          return NextResponse.json({ error: "Amount mismatch" }, { status: 400 });
+          return { kind: "underpaid", paidUsd, expectedUsdApprox };
         }
       }
 
-      const expiresAt = await activateSubscription(uid, plan, "lemonsqueezy");
-      await orderRef.update({
+      const expiresAt = await activateSubscriptionInTx(tx, uid, plan, "lemonsqueezy");
+      tx.update(orderRef, {
         status: "completed",
         provider: "lemonsqueezy",
         completedAt: new Date().toISOString(),
         proExpiresAt: expiresAt,
         lsEvent: eventName,
       });
-      return NextResponse.json({ ok: true, expiresAt });
-    }
+      return { kind: "activated", expiresAt };
+    });
 
-    // Fail closed without our create-order record — prevents spoofed custom_data
-    // activations that never hit the pending payment_orders collection.
-    console.error("LS webhook: missing order_id in custom_data", { uid, plan, eventName });
-    return NextResponse.json({ error: "Missing order_id" }, { status: 400 });
+    switch (outcome.kind) {
+      case "unknown-order":
+        console.error("LS webhook: unknown order_id", orderId);
+        return NextResponse.json({ error: "Unknown order" }, { status: 400 });
+      case "duplicate":
+        return NextResponse.json({ ok: true, duplicate: true });
+      case "order-mismatch":
+        console.error("LS webhook: custom_data mismatch order", {
+          orderId,
+          orderUid: outcome.orderUid,
+          orderPlan: outcome.orderPlan,
+          uid,
+          plan,
+        });
+        return NextResponse.json({ error: "Order mismatch" }, { status: 400 });
+      case "variant-mismatch":
+        console.error("LS webhook: variant mismatch — refusing activation", {
+          orderId,
+          expected: outcome.expected,
+          paid: outcome.paid,
+        });
+        return NextResponse.json({ error: "Variant mismatch" }, { status: 400 });
+      case "underpaid":
+        console.error("LS webhook: paid amount too low — refusing activation", {
+          plan,
+          paidUsd: outcome.paidUsd,
+          expectedUsdApprox: outcome.expectedUsdApprox,
+          orderId,
+        });
+        return NextResponse.json({ error: "Amount mismatch" }, { status: 400 });
+      case "activated":
+        // Best-effort referral stamp, after the money transaction committed.
+        stampReferralConversion(uid);
+        return NextResponse.json({ ok: true, expiresAt: outcome.expiresAt });
+    }
   } catch (e) {
     return apiError(e, "Activation failed");
   }

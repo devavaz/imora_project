@@ -6,6 +6,7 @@ import { CaretLeft } from "@phosphor-icons/react/dist/ssr";
 export const metadata = {
   title: "About Imora — Master IELTS by Doing",
   description: "Learn more about the mission, features, and active learning philosophy of Imora IELTS.",
+  alternates: { canonical: "https://imora.uz/profile/about" },
 };
 
 const FEATURES = [

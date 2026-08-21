@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { FieldValue } from "firebase-admin/firestore";
-import { adminDb } from "@/lib/firebase/admin";
+import { db, FieldValue } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import {
   aiDailyLimit,
@@ -68,7 +67,7 @@ async function assertDailyQuota(
 ): Promise<{ ok: true; limit: number } | { ok: false; response: NextResponse }> {
   const limit = aiDailyLimit(isPro);
   const today = aiDayKey();
-  const ref = adminDb.collection("ai_usage").doc(uid);
+  const ref = db.collection("ai_usage").doc(uid);
 
   try {
     const snap = await ref.get();
@@ -113,9 +112,9 @@ async function assertDailyQuota(
 
 async function incrementDailyQuota(uid: string): Promise<number> {
   const today = aiDayKey();
-  const ref = adminDb.collection("ai_usage").doc(uid);
+  const ref = db.collection("ai_usage").doc(uid);
   try {
-    return await adminDb.runTransaction(async (tx) => {
+    return await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const raw = snap.data() as AiUsageDoc | undefined;
       const next = nextAiUsage(raw, today);

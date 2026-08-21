@@ -27,7 +27,7 @@ import {
 import { useState, useEffect, useMemo, useRef, Fragment } from "react";
 import dynamic from "next/dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PlanTask, TaskMap } from "@/lib/planner/plan";
+import { intensityFromWeeklyXp, type PlanTask, type TaskMap } from "@/lib/planner/plan";
 import { isUnavailablePlanTaskHref } from "@/data/cambridge/retired";
 import TodayRoute, { SKILL_BORDER, TILE } from "./today-route";
 import AnimatedNumber from "@/components/AnimatedNumber";
@@ -41,11 +41,15 @@ import { levelFromXp } from "@/lib/levels";
 import { useXpPill } from "@/context/XpPillContext";
 import { useAuth } from "@/context/AuthContext";
 import { fetchWithSessionRetry } from "@/lib/session-client";
-import { localDateString } from "@/lib/local-day";
+import { DEFAULT_TZ, localDateString } from "@/lib/local-day";
 import {
+  MAX_STREAK_FREEZES,
   REWARD_CYCLE_LENGTH,
+  resolveReward,
+  rewardForDay,
   rewardWindowForStreak,
 } from "@/lib/daily-rewards";
+import { dailyRewardState } from "@/lib/streak";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 // Vocabulary library summary (real deck word counts; SRS progress not tracked
 // yet) — from deck-stats, not ./data, to keep word lists out of this bundle.
@@ -69,8 +73,13 @@ type HomeProfile = {
   xp?: number;
   coins?: number;
   streak?: number;
+  longest_streak?: number;
   completedLessons?: number;
   claimedRewards?: string[];
+  /** Local day of the last claim — authoritative over `claimedRewards`. */
+  lastClaimDate?: string | null;
+  /** Local day the streak last counted; decides whether today is already earned. */
+  lastLoginDate?: string | null;
   streakFreezes?: number;
   satTestDate?: string;
   targetBand?: number;
@@ -103,10 +112,10 @@ const SKILLS: {
   href: string;
   verb: string;
 }[] = [
-  { key: "listening", label: "Listening", icon: Headphones, tint: "text-violet-500", bar: "bg-violet-500", href: "/tests", verb: "Take a Listening test" },
-  { key: "reading", label: "Reading", icon: BookOpen, tint: "text-blue-500", bar: "bg-blue-500", href: "/drills", verb: "Run Reading drills" },
-  { key: "writing", label: "Writing", icon: PencilLine, tint: "text-coral", bar: "bg-coral", href: "/tests", verb: "Practise a Writing task" },
-  { key: "speaking", label: "Speaking", icon: Microphone, tint: "text-emerald-500", bar: "bg-emerald-500", href: "/tests", verb: "Enter a Speaking room" },
+  { key: "listening", label: "Listening", icon: Headphones, tint: "text-violet-500", bar: "bg-violet-500", href: "/drills/listening", verb: "Run Listening drills" },
+  { key: "reading", label: "Reading", icon: BookOpen, tint: "text-blue-500", bar: "bg-blue-500", href: "/drills/reading", verb: "Run Reading drills" },
+  { key: "writing", label: "Writing", icon: PencilLine, tint: "text-coral", bar: "bg-coral", href: "/tests?skill=Writing", verb: "Practise a Writing task" },
+  { key: "speaking", label: "Speaking", icon: Microphone, tint: "text-emerald-500", bar: "bg-emerald-500", href: "/tests?skill=Speaking", verb: "Practise Speaking Part 2" },
 ];
 
 const CHALLENGE_BORDER: Record<HomeChallenge["category"], string> = SKILL_BORDER;
@@ -337,8 +346,8 @@ export default function HomeClient({
       void queryClient.invalidateQueries({ queryKey: ["profile"] });
       void queryClient.invalidateQueries({ queryKey: ["planner"] });
     };
-    window.addEventListener("get9:session-recorded", onSession);
-    return () => window.removeEventListener("get9:session-recorded", onSession);
+    window.addEventListener("imora:session-recorded", onSession);
+    return () => window.removeEventListener("imora:session-recorded", onSession);
   }, [user, queryClient]);
 
   // Prefer planner embedded in /api/home; fall back to /api/planner only if the
@@ -417,9 +426,8 @@ export default function HomeClient({
   }, [homeData?.practiceAccuracy]);
 
   // ── First-run onboarding ──
-  // Shown once to a new user to personalise their plan (target band, current
-  // level, exam date, focus skills, study commitment). `onboardDismissed` hides
-  // it instantly on finish/skip while the profile refetch lands.
+  // Shown once. Finish and "Use defaults" both write goals then generate a
+  // plan so Today's Route has a tappable task when the modal closes.
   const [onboardDismissed, setOnboardDismissed] = useState(false);
 
   // Rotate the motivational tail once per visit. Start from a stable index for
@@ -436,27 +444,8 @@ export default function HomeClient({
     profile.onboarded !== true &&
     !onboardDismissed;
 
-  const persistOnboarding = async (patch: Record<string, unknown>) => {
-    setOnboardDismissed(true);
-    // Patch the cached profile locally instead of invalidating ["home"], which
-    // would refetch the heaviest endpoint just to reflect a few profile fields.
-    queryClient.setQueryData<HomeQueryData>(["home", user?.uid ?? null], (old) =>
-      old ? { ...old, profile: { ...old.profile, ...patch } } : old,
-    );
-    try {
-      await fetch("/api/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify(patch),
-      });
-    } catch {
-      /* fire-and-forget: a failed write must not trap the user behind the modal */
-    }
-  };
-
-  const handleOnboardComplete = async (v: OnboardingValues) => {
-    await persistOnboarding({
+  const persistOnboarding = async (v: OnboardingValues) => {
+    const patch: Record<string, unknown> = {
       targetBand: v.targetBand,
       currentBand: v.currentBand,
       ...(v.satTestDate ? { satTestDate: v.satTestDate } : {}),
@@ -464,14 +453,78 @@ export default function HomeClient({
       weeklyXpGoal: v.weeklyXpGoal,
       dailyMinGoal: v.dailyMinGoal,
       onboarded: true,
-    });
+    };
+
+    let saved = false;
+    try {
+      const res = await fetchWithSessionRetry("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(patch),
+      });
+      saved = res.ok;
+    } catch {
+      saved = false;
+    }
+    if (!saved) {
+      toast.error("Couldn't save your goals. Try again.");
+      return;
+    }
+
+    const homeKey = ["home", user?.uid ?? null] as const;
+    queryClient.setQueryData<HomeQueryData>(homeKey, (old) =>
+      old ? { ...old, profile: { ...old.profile, ...patch } } : old,
+    );
+
+    let planApplied = false;
+    try {
+      const res = await fetchWithSessionRetry("/api/planner/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          intensity: intensityFromWeeklyXp(v.weeklyXpGoal),
+          startDate: todayStr,
+        }),
+      });
+      if (res.ok) {
+        const generated = (await res.json()) as {
+          tasks?: TaskMap;
+          config?: unknown;
+          path?: { headline?: string | null };
+          profile?: { targetBand?: number | null; examDate?: string | null };
+        };
+        const tasks = generated.tasks ?? {};
+        const config = generated.config ?? null;
+        queryClient.setQueryData<HomeQueryData>(homeKey, (old) =>
+          old ? { ...old, planner: { tasks, config } } : old,
+        );
+        queryClient.setQueryData(["planner"], {
+          tasks,
+          config,
+          weakSkills: [],
+          profile: {
+            targetBand: generated.profile?.targetBand ?? v.targetBand,
+            examDate: generated.profile?.examDate ?? (v.satTestDate || null),
+          },
+        });
+        planApplied = true;
+        toast.success(generated.path?.headline ?? "Today's route is ready — tap Start.");
+      }
+    } catch {
+      /* goals are saved; they can still generate from /planner */
+    }
+
+    if (!planApplied) {
+      toast.error("Goals saved. Open Study Plan if today's route is empty.");
+    }
+    setOnboardDismissed(true);
   };
 
-  const handleOnboardSkip = async () => {
-    await persistOnboarding({ onboarded: true });
-  };
+  const handleOnboardComplete = (v: OnboardingValues) => persistOnboarding(v);
 
-  const targetBand = typeof profile?.targetBand === "number" ? profile.targetBand : 8.0;
+  const targetBand = typeof profile?.targetBand === "number" ? profile.targetBand : 7.0;
   const testDate = profile?.satTestDate || null;
   const daysUntilTest = useMemo<number | null>(() => {
     if (testDate) {
@@ -491,10 +544,8 @@ export default function HomeClient({
   // Skip retired catalog links (e.g. removed "101" books still in old plans).
   const todayTasks = useMemo<PlanTask[]>(() => {
     const tasks = plannerTasks ?? {};
-    const now = new Date();
-    const todayISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    return (tasks[todayISO] ?? []).filter((t) => !isUnavailablePlanTaskHref(t.href));
-  }, [plannerTasks]);
+    return (tasks[todayStr] ?? []).filter((t) => !isUnavailablePlanTaskHref(t.href));
+  }, [plannerTasks, todayStr]);
 
   // Fallback when there's no plan for today — nudge the weakest / unassessed skill.
   const recommended = useMemo(() => {
@@ -509,17 +560,22 @@ export default function HomeClient({
   const weeklyXp = homeData?.weeklyXp ?? 0;
 
   // Always render a 7-day axis; fill each day from real study data (0 if none).
+  // Prefer the server's 7-day axis (profile TZ). Only rebuild if the payload
+  // is missing it — never rebuild with UTC, or "today" can land on the wrong bar.
   const dailyStudy = useMemo(() => {
+    if (homeData?.dailyStudy && homeData.dailyStudy.length === 7) {
+      return homeData.dailyStudy;
+    }
     const byDate = new Map((homeData?.dailyStudy ?? []).map((d) => [d.date, d.minutes]));
     const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const base = new Date();
+    const tz = homeData?.timezone;
     return Array.from({ length: 7 }, (_, idx) => {
       const d = new Date();
-      d.setDate(base.getDate() - (6 - idx));
-      const date = d.toISOString().slice(0, 10);
+      d.setDate(d.getDate() - (6 - idx));
+      const date = localDateString(tz, d);
       return { date, label: DOW[d.getDay()], minutes: byDate.get(date) ?? 0 };
     });
-  }, [homeData?.dailyStudy]);
+  }, [homeData?.dailyStudy, homeData?.timezone]);
 
   const dailyMinutes = homeData?.dailyMinutes ?? 0;
 
@@ -542,7 +598,82 @@ export default function HomeClient({
   const loadingProfile = isHydrating;
   const loadingCourse = isHydrating;
   const loadingChallenges = isHydrating;
-  const streakRequirement = 3;
+
+  // Reward state comes from the same pure function the API grants against, so
+  // the chip the card highlights is always the chip the claim pays out. Deriving
+  // it from `profile.streak` alone was off by one every morning: before today's
+  // practice bar is met the stored streak is still yesterday's number, so the
+  // card re-offered the reward the user had already collected.
+  const rewardState = useMemo(
+    () =>
+      dailyRewardState(
+        {
+          streak: profile?.streak,
+          longest_streak: profile?.longest_streak,
+          streakFreezes: profile?.streakFreezes,
+          lastLoginDate: profile?.lastLoginDate,
+          lastClaimDate: profile?.lastClaimDate,
+          claimedRewards: profile?.claimedRewards,
+        },
+        homeData?.timezone || DEFAULT_TZ,
+        todayStr,
+        problemsSolvedToday,
+      ),
+    [
+      profile?.streak,
+      profile?.longest_streak,
+      profile?.streakFreezes,
+      profile?.lastLoginDate,
+      profile?.lastClaimDate,
+      profile?.claimedRewards,
+      homeData?.timezone,
+      todayStr,
+      problemsSolvedToday,
+    ],
+  );
+  const hasClaimedToday = rewardState.claimedToday;
+  const currentRewardDay = rewardState.rewardDay;
+  const freezesHeld = profile?.streakFreezes || 0;
+  // What today's claim actually pays, freeze ceiling applied — mirrors the
+  // server so a full bank shows "+XP" rather than a freeze it cannot grant.
+  const todayPayout = resolveReward(rewardState.reward, freezesHeld);
+  // Tomorrow's payout, so the "come back" line names a concrete prize. Day 29
+  // wraps to day 1 inside `rewardForDay`, so no bounds check is needed here.
+  const nextPayout = resolveReward(
+    rewardForDay(currentRewardDay + 1),
+    freezesHeld + (todayPayout.freeze ? 1 : 0),
+  );
+
+  // One week of chips at a time: days 1–7, then 8–14, … so the card never grows.
+  const dynamicLoginRewards = useMemo(() => {
+    const slots = rewardWindowForStreak(rewardState.claimableStreak).slots;
+    return slots.map((slot) => {
+      const isToday = slot.day === currentRewardDay;
+      const isPast = slot.day < currentRewardDay;
+      const isClaimed = isPast || (isToday && hasClaimedToday);
+      const special = slot.def.special === true;
+      const isFreeze = slot.def.freeze === true;
+      const icon = isFreeze ? Shield : special ? Gift : slot.position >= 5 ? Lightning : Star;
+      const color = isFreeze
+        ? "text-blue-500"
+        : special
+          ? "text-coral"
+          : slot.position >= 6
+            ? "text-violet-500"
+            : slot.position >= 3
+              ? "text-primary"
+              : "text-amber-500";
+      return {
+        day: slot.day,
+        reward: slot.label,
+        icon,
+        color,
+        special,
+        claimed: isClaimed,
+        today: isToday,
+      };
+    });
+  }, [rewardState.claimableStreak, currentRewardDay, hasClaimedToday]);
 
   const [claiming, setClaiming] = useState(false);
   const [achievementsOpen, setAchievementsOpen] = useState(false);
@@ -602,8 +733,32 @@ export default function HomeClient({
   const levelInfo = levelFromXp(profile?.xp || 0);
 
 
+  /** Mark today claimed in the cache — shared by the success and 409 paths. */
+  const markClaimedLocally = (patch: Partial<HomeProfile> = {}) => {
+    queryClient.setQueryData<HomeQueryData>(["home", user?.uid ?? null], (old) => {
+      if (!old) return old;
+      const history = old.profile?.claimedRewards || [];
+      return {
+        ...old,
+        profile: {
+          ...old.profile,
+          ...patch,
+          lastClaimDate: todayStr,
+          claimedRewards: history.includes(todayStr) ? history : [...history, todayStr],
+        },
+      };
+    });
+  };
+
   const handleClaimReward = async () => {
-    if (claiming || hasClaimedToday) return;
+    if (claiming || !rewardState.canClaim) {
+      if (!claiming && rewardState.problemsRemaining > 0) {
+        toast.error(
+          `Complete ${rewardState.problemsRemaining} more ${rewardState.problemsRemaining === 1 ? "activity" : "activities"} first`,
+        );
+      }
+      return;
+    }
     setClaiming(true);
     try {
       const res = await fetch("/api/profile/daily", {
@@ -614,34 +769,36 @@ export default function HomeClient({
       const data = await res.json();
       if (res.ok) {
         const xpGranted: number = data.xp_claimed ?? 0;
-        queryClient.setQueryData<HomeQueryData>(["home", user?.uid ?? null], (old) => !old ? old : {
-          ...old,
-          profile: {
-            ...old.profile,
-            xp: (old.profile?.xp || 0) + xpGranted,
-            // Claiming now also advances the streak server-side — reflect it.
-            streak: typeof data.streak === "number" ? data.streak : old.profile?.streak,
-            streakFreezes: data.freeze_granted
-              ? (old.profile?.streakFreezes || 0) + 1
-              : old.profile?.streakFreezes,
-            claimedRewards: [...(old.profile?.claimedRewards || []), todayStr],
-          },
+        markClaimedLocally({
+          xp: (profile?.xp || 0) + xpGranted,
+          // Claiming also advances the streak server-side — reflect both it and
+          // the authoritative freeze balance rather than guessing +1 locally.
+          streak: typeof data.streak === "number" ? data.streak : profile?.streak,
+          lastLoginDate: todayStr,
+          streakFreezes:
+            typeof data.streakFreezes === "number"
+              ? data.streakFreezes
+              : profile?.streakFreezes,
         });
         celebrateClaim(xpGranted);
         if (data.freeze_granted) {
-          toast.success("Streak freeze granted!");
+          toast.success(
+            xpGranted ? `Streak freeze +${xpGranted} XP!` : "Streak freeze granted!",
+          );
+        } else if (data.freeze_converted) {
+          toast.success(`Freeze bank full — took +${xpGranted} XP instead`);
         } else {
           showXp(xpGranted, "Daily reward!");
         }
       } else if (data.error === "Already claimed today") {
-        queryClient.setQueryData<HomeQueryData>(["home", user?.uid ?? null], (old) => {
-          if (!old) return old;
-          const rewards = old.profile?.claimedRewards || [];
-          if (rewards.includes(todayStr)) return old;
-          return { ...old, profile: { ...old.profile, claimedRewards: [...rewards, todayStr] } };
-        });
+        // Another tab (or a retried request) got there first — reconcile quietly.
+        markClaimedLocally();
       } else {
-        toast.error("Failed to claim reward");
+        toast.error(
+          data.error === "Practice first"
+            ? "Do a few activities first, then claim"
+            : "Failed to claim reward",
+        );
       }
     } catch (e) {
       console.error(e);
@@ -650,43 +807,6 @@ export default function HomeClient({
       setClaiming(false);
     }
   };
-
-  const claimedRewards = profile?.claimedRewards || [];
-  // claimedRewards are local YYYY-MM-DD; tolerate legacy ISO entries.
-  const hasClaimedToday = claimedRewards.some(
-    (d) => d === todayStr || (typeof d === "string" && d.startsWith(todayStr)),
-  );
-  const currentStreak = profile?.streak || 1;
-  // One week of chips at a time: days 1–7, then 8–14, … so the card never grows.
-  const rewardWindow = rewardWindowForStreak(currentStreak);
-  const currentRewardDay = rewardWindow.day;
-
-  const dynamicLoginRewards = rewardWindow.slots.map((slot) => {
-    const isToday = slot.day === currentRewardDay;
-    const isPast = slot.day < currentRewardDay;
-    const isClaimed = isPast || (isToday && hasClaimedToday);
-    const special = slot.def.special === true;
-    const isFreeze = slot.def.freeze === true;
-    const icon = isFreeze ? Shield : special ? Gift : slot.position >= 5 ? Lightning : Star;
-    const color = isFreeze
-      ? "text-blue-500"
-      : special
-        ? "text-coral"
-        : slot.position >= 6
-          ? "text-violet-500"
-          : slot.position >= 3
-            ? "text-primary"
-            : "text-amber-500";
-    return {
-      day: slot.day,
-      reward: slot.label,
-      icon,
-      color,
-      special,
-      claimed: isClaimed,
-      today: isToday,
-    };
-  });
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -716,7 +836,7 @@ export default function HomeClient({
                   </h1>
                   <RoleBadge isPro={!!profile?.isPro} />
                 </div>
-                <p className="mt-1 text-sm text-muted max-md:hidden">
+                <p className="mt-1 text-sm text-muted max-md:truncate max-md:text-xs">
                   {daysUntilTest != null
                     ? <>{daysUntilTest} day{daysUntilTest !== 1 ? "s" : ""} to test day — {motivation}</>
                     : `Let's build your IELTS band — ${motivation}`}
@@ -748,11 +868,6 @@ export default function HomeClient({
                 <StatPill icon={CheckCircle} iconClass="text-primary">
                   {profile?.completedLessons || 0}
                   <span className="font-medium text-muted max-md:hidden"> lessons</span>
-                </StatPill>
-                <StatDivider />
-                <StatPill icon={ChartLineUp} iconClass="text-blue-500">
-                  {profile?.coins || 0}
-                  <span className="font-medium text-muted max-md:hidden"> pts</span>
                 </StatPill>
                 <StatDivider />
                 <StatPill icon={Flame} iconClass="text-orange-500">
@@ -1082,14 +1197,14 @@ export default function HomeClient({
                       <span className="tag">day streak</span>
                     </div>
                     <p className="mt-2 text-sm text-muted max-md:mt-1 max-md:text-xs">
-                      {problemsSolvedToday >= streakRequirement ? (
+                      {rewardState.problemsRemaining === 0 ? (
                         <span className="flex items-center gap-1.5 font-bold text-primary">
                           <CheckCircle size={14} weight="fill" />
                           Streak secured for today!
                         </span>
                       ) : (
                         <>
-                          Complete <span className="font-bold text-foreground">{streakRequirement - problemsSolvedToday} more activit{streakRequirement - problemsSolvedToday !== 1 ? "ies" : "y"}</span> to keep your streak
+                          Complete <span className="font-bold text-foreground">{rewardState.problemsRemaining} more activit{rewardState.problemsRemaining !== 1 ? "ies" : "y"}</span> to keep your streak
                         </>
                       )}
                     </p>
@@ -1098,7 +1213,9 @@ export default function HomeClient({
                     <div className="mt-3 flex items-center gap-2 text-xs text-muted max-md:mt-2 max-md:text-[11px]">
                       <Sparkle size={14} weight="duotone" className="text-blue" />
                       <span>
-                        <span className="font-bold text-foreground">{profile?.streakFreezes || 0}</span> streak freeze{profile?.streakFreezes === 1 ? '' : 's'} available
+                        <span className="font-bold text-foreground">{freezesHeld}</span>
+                        <span className="text-muted">/{MAX_STREAK_FREEZES}</span> streak freeze{freezesHeld === 1 ? '' : 's'}
+                        {freezesHeld >= MAX_STREAK_FREEZES ? " (bank full)" : " available"}
                       </span>
                     </div>
                   </div>
@@ -1139,23 +1256,35 @@ export default function HomeClient({
                       ))}
                     </div>
 
-                    {dynamicLoginRewards.some(d => d.today && !d.claimed) && (
+                    {!hasClaimedToday ? (
                       <button
                         id="claim-btn"
                         onClick={() => handleClaimReward()}
-                        disabled={claiming}
+                        disabled={claiming || !rewardState.canClaim}
+                        title={
+                          rewardState.problemsRemaining > 0
+                            ? `Complete ${rewardState.problemsRemaining} more ${rewardState.problemsRemaining === 1 ? "activity" : "activities"} first`
+                            : undefined
+                        }
                         className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.98] disabled:opacity-50 max-md:mt-2.5 max-md:py-2 max-md:text-xs"
                       >
-                        {claiming ? "Claiming..." : "Claim Today's Reward"}
+                        {claiming
+                          ? "Claiming..."
+                          : rewardState.problemsRemaining > 0
+                            ? `Practice ${rewardState.problemsRemaining} more to claim`
+                            : todayPayout.freeze
+                              ? `Claim freeze${todayPayout.xp ? ` +${todayPayout.xp} XP` : ""}`
+                              : `Claim +${todayPayout.xp} XP`}
                         <Gift size={16} weight="fill" className="max-md:size-[14px]" />
                       </button>
-                    )}
-
-                    {dynamicLoginRewards.every(d => !d.today || d.claimed) && (
+                    ) : (
                       <p className="mt-2.5 text-center text-[11px] text-muted max-md:mt-2 max-md:text-[10px]">
-                        {hasClaimedToday
-                          ? <>Claimed! Come back tomorrow <span className="font-bold text-primary">for more</span></>
-                          : <>Log in daily to claim rewards</>}
+                        Claimed! Come back tomorrow{" "}
+                        <span className="font-bold text-primary">
+                          {nextPayout.freeze
+                            ? "for a streak freeze"
+                            : `for +${nextPayout.xp} XP`}
+                        </span>
                       </p>
                     )}
                   </div>
@@ -1235,26 +1364,6 @@ export default function HomeClient({
                 </Card>
               </Link>
             )}
-            {/* Leaderboard — coming soon */}
-            <Card>
-              <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
-                <div className="flex items-center gap-2 max-md:gap-1.5">
-                  <Trophy size={16} weight="duotone" className="text-amber-500" />
-                  <span className="text-sm font-bold text-foreground max-md:text-xs">Leaderboard</span>
-                </div>
-                <span className="tag uppercase tracking-wide">Soon</span>
-              </div>
-
-              <div className="flex flex-col items-center gap-3 px-6 py-10 text-center max-md:px-3.5 max-md:py-8">
-                <Trophy size={28} weight="duotone" className="text-amber-500" />
-                <div className="space-y-1">
-                  <p className="text-sm font-bold text-foreground">Coming Soon</p>
-                  <p className="text-xs text-muted leading-relaxed max-w-[180px]">
-                    Compete with other learners and climb the weekly rankings.
-                  </p>
-                </div>
-              </div>
-            </Card>
           </div>
         </div>
       </main>
@@ -1280,7 +1389,7 @@ export default function HomeClient({
             dailyMinGoal: profile?.dailyMinGoal,
           }}
           onComplete={handleOnboardComplete}
-          onSkip={handleOnboardSkip}
+          onSkip={handleOnboardComplete}
         />
       )}
     </div>
@@ -1384,7 +1493,7 @@ function StudyGraph({ data, goal }: { data: { date: string; label: string; minut
 function SetLink({ children }: { children: React.ReactNode }) {
   return (
     <Link
-      href="/profile"
+      href="/profile#goals"
       className="inline-flex items-center gap-1 text-sm font-bold text-primary transition-colors hover:text-primary-hover"
     >
       {children} <ArrowRight size={13} weight="bold" />

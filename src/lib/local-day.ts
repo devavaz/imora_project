@@ -20,6 +20,19 @@ export function localDateString(
   }).format(date);
 }
 
+/** Whole calendar days from `fromYmd` to `toYmd` (YYYY-MM-DD, no timezone). */
+export function calendarDayDiff(fromYmd: string, toYmd: string): number | null {
+  const parse = (ymd: string) => {
+    const [y, m, d] = ymd.split("-").map(Number);
+    if (!y || !m || !d) return null;
+    return Date.UTC(y, m - 1, d);
+  };
+  const a = parse(fromYmd);
+  const b = parse(toYmd);
+  if (a == null || b == null) return null;
+  return Math.round((b - a) / 86_400_000);
+}
+
 /** Pure calendar arithmetic on YYYY-MM-DD (no timezone shift). */
 export function addCalendarDays(ymd: string, delta: number): string {
   const [y, m, d] = ymd.split("-").map(Number);

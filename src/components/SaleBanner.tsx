@@ -1,29 +1,131 @@
 "use client";
 
-import { Suspense, useState, useSyncExternalStore } from "react";
+import {
+  Suspense,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Tag, CaretRight, X } from "@phosphor-icons/react";
+import {
+  CalendarBlank,
+  CalendarCheck,
+  CaretRight,
+  Crown,
+  Tag,
+  X,
+} from "@phosphor-icons/react";
 
 import { usePro } from "@/hooks/usePro";
 import { useSaleCountdown } from "@/hooks/useSaleCountdown";
-import { showsSaleBar, type CountdownPart } from "@/lib/sale";
+import {
+  countdownParts,
+  formatCountdown,
+  isFullBleedPath,
+  showsSaleBar,
+  type CountdownPart,
+} from "@/lib/sale";
+import { pickProNudge, type ProNudge } from "@/lib/pro-nudge";
 import { pricingHref } from "@/lib/pro/return-path";
 
-/** Dismissals are per sale id — a new sale shows the bar again. */
-const DISMISS_KEY = "get9.saleDismissed";
+/** Dismissals are per sale / nudge id — a new one shows the bar again. */
+const SALE_DISMISS_KEY = "imora.saleDismissed";
+const PRO_DISMISS_KEY = "imora.proBarDismissed";
 
-function readDismissed(): string | null {
+function readKey(key: string): string | null {
   try {
-    return localStorage.getItem(DISMISS_KEY);
+    return localStorage.getItem(key);
   } catch {
     return null; // private mode
+  }
+}
+
+function writeKey(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* private mode — bar comes back next load */
   }
 }
 
 /** Read localStorage after hydration only — the server snapshot is always null. */
 const subscribeToDismissal = () => () => {};
 const dismissedServerSnapshot = () => null;
+
+type PromoBarProps = {
+  icon: ReactNode;
+  label: ReactNode;
+  parts?: CountdownPart[];
+  countdown?: string;
+  cta: string;
+  ctaShort?: string;
+  href: string;
+  onDismiss: () => void;
+  dismissLabel: string;
+  isFullScreen?: boolean;
+};
+
+function PromoBar({
+  icon,
+  label,
+  parts,
+  countdown,
+  cta,
+  ctaShort,
+  href,
+  onDismiss,
+  dismissLabel,
+  isFullScreen,
+}: PromoBarProps) {
+  return (
+    <div
+      className={`relative bg-gradient-to-r from-primary to-primary-hover text-white ${isFullScreen ? "w-screen min-[901px]:-ml-[180px]" : "w-full"}`}
+    >
+      <div className="mx-auto flex max-w-5xl items-center justify-center gap-2.5 px-10 py-2 sm:gap-3.5 sm:px-12">
+        {icon}
+
+        <p className="min-w-0 truncate text-[13px] font-semibold max-sm:text-[12px]">
+          {label}
+        </p>
+
+        {parts && countdown && (
+          <span
+            className="flex shrink-0 items-baseline gap-1 tabular-nums text-[13px] font-bold max-sm:text-[12px]"
+            aria-label={countdown}
+          >
+            {parts.map((part) => (
+              <span key={part.unit}>
+                {part.value}
+                <span className="ml-px text-[0.82em] font-semibold text-white/90">
+                  {part.unit}
+                </span>
+              </span>
+            ))}
+          </span>
+        )}
+
+        <Link
+          href={href}
+          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1 text-[12.5px] font-black text-primary-hover shadow-[0_1px_2px_rgba(15,23,42,0.12)] transition-transform hover:scale-[1.03] active:scale-100 max-sm:px-2.5 max-sm:text-[11.5px]"
+        >
+          <span className="max-sm:hidden">{cta}</span>
+          <span className="sm:hidden">{ctaShort ?? cta}</span>
+          <CaretRight size={12} weight="bold" className="shrink-0" />
+        </Link>
+      </div>
+
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label={dismissLabel}
+        className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/20 hover:text-white sm:right-3"
+      >
+        <X size={13} weight="bold" />
+      </button>
+    </div>
+  );
+}
 
 type SaleBarProps = {
   label: string;
@@ -38,7 +140,7 @@ type SaleBarProps = {
 };
 
 /**
- * Presentational bar — exported so design previews can render it directly.
+ * Presentational sale bar — exported so design previews can render it directly.
  *
  * Solid brand green with a white CTA pill: unmistakably get9, and the white pill
  * keeps the call to action readable against it.
@@ -53,107 +155,179 @@ export function SaleBar({
   isFullScreen,
 }: SaleBarProps) {
   return (
-    <div className={`relative bg-gradient-to-r from-primary to-primary-hover text-white ${isFullScreen ? "w-screen min-[901px]:-ml-[180px]" : "w-full"}`}>
-      <div className="mx-auto flex max-w-5xl items-center justify-center gap-2.5 px-10 py-2 sm:gap-3.5 sm:px-12">
+    <PromoBar
+      icon={
         <Tag
           size={15}
           weight="fill"
           className="shrink-0 text-white/80 max-sm:hidden"
         />
-
-        <p className="min-w-0 truncate text-[13px] font-semibold max-sm:text-[12px]">
+      }
+      label={
+        <>
           <span className="max-sm:hidden">{label} </span>
           <span className="font-black">{pct}% off</span>
-        </p>
+        </>
+      }
+      parts={parts}
+      countdown={`Sale ends in ${countdown}`}
+      cta={`Get ${pct}% off`}
+      ctaShort="Get Pro"
+      href={href}
+      onDismiss={onDismiss}
+      dismissLabel="Dismiss sale banner"
+      isFullScreen={isFullScreen}
+    />
+  );
+}
 
-        {/* Screen readers get one calm label instead of a per-second tick. */}
-        <span
-          className="flex shrink-0 items-baseline gap-1 tabular-nums text-[13px] font-bold max-sm:text-[12px]"
-          aria-label={`Sale ends in ${countdown}`}
-        >
-          {parts.map((part) => (
-            <span key={part.unit}>
-              {part.value}
-              <span className="ml-px text-[0.82em] font-semibold text-white/65">
-                {part.unit}
-              </span>
-            </span>
-          ))}
-        </span>
+function ProBar({
+  nudge,
+  onDismiss,
+  isFullScreen,
+}: {
+  nudge: ProNudge;
+  onDismiss: () => void;
+  isFullScreen?: boolean;
+}) {
+  const Icon =
+    nudge.kind === "renew"
+      ? Crown
+      : nudge.kind === "exam"
+        ? CalendarCheck
+        : CalendarBlank;
+  const parts = nudge.msLeft != null ? countdownParts(nudge.msLeft) : undefined;
+  const countdown =
+    nudge.msLeft != null ? `Ends in ${formatCountdown(nudge.msLeft)}` : undefined;
 
-        <Link
-          href={href}
-          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1 text-[12.5px] font-black text-primary-hover shadow-[0_1px_2px_rgba(15,23,42,0.12)] transition-transform hover:scale-[1.03] active:scale-100 max-sm:px-2.5 max-sm:text-[11.5px]"
-        >
-          <span className="max-sm:hidden">Get {pct}% off</span>
-          <span className="sm:hidden">Get Pro</span>
-          <CaretRight size={12} weight="bold" className="shrink-0" />
-        </Link>
-      </div>
-
-      <button
-        type="button"
-        onClick={onDismiss}
-        aria-label="Dismiss sale banner"
-        className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/20 hover:text-white sm:right-3"
-      >
-        <X size={13} weight="bold" />
-      </button>
-    </div>
+  return (
+    <PromoBar
+      icon={
+        <Icon
+          size={15}
+          weight="fill"
+          className="shrink-0 text-white/80 max-sm:hidden"
+        />
+      }
+      label={
+        <>
+          <span>{nudge.label}</span>
+          {nudge.emphasis && (
+            <>
+              {" "}
+              <span className="font-black">{nudge.emphasis}</span>
+            </>
+          )}
+        </>
+      }
+      parts={parts}
+      countdown={countdown}
+      cta={nudge.cta}
+      href={nudge.href}
+      onDismiss={onDismiss}
+      dismissLabel="Dismiss banner"
+      isFullScreen={isFullScreen}
+    />
   );
 }
 
 /**
- * Site-wide limited-time sale bar (app shell, above the page).
+ * Site-wide top bar (app shell, above the page).
  *
- * Renders only for non-Pro users while a sale in `lib/sale.ts` is running — the
- * same config that discounts /pricing and the payment modal, so the percent
- * here is always the percent charged. Sits in the body flow to the right of the
- * fixed sidebar and scrolls away with the page.
+ * Non-Pro: the sale in `lib/sale.ts` while it is running. `pct` on the bar is
+ * the advertised cut; checkout only drops further when that sale's
+ * `checkoutPct` is set (the launch announcement keeps it at 0).
  *
- * Add `?salebar=1` to any in-app URL to see it while signed in as Pro/admin or
- * after dismissing it (review aid — it never changes what anyone is charged).
+ * Pro: exam countdown, or renew when the sub is inside two weeks.
+ *
+ * `?salebar=1` / `?probar=1` force each bar for review (never changes prices).
  */
 function SaleBannerContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const force = searchParams?.get("salebar") === "1";
-  const { isPro, loading } = usePro();
-  const { sale, countdown, parts } = useSaleCountdown();
-  const storedDismissedId = useSyncExternalStore(
+  const forceSale = searchParams?.get("salebar") === "1";
+  const forcePro = searchParams?.get("probar") === "1";
+  const { isPro, loading, profile } = usePro();
+  const { sale, countdown, parts, now } = useSaleCountdown();
+  const storedSaleId = useSyncExternalStore(
     subscribeToDismissal,
-    readDismissed,
+    () => readKey(SALE_DISMISS_KEY),
     dismissedServerSnapshot,
   );
-  const [dismissedNow, setDismissedNow] = useState(false);
-
-  if (!sale) return null;
-  if (!force && (loading || isPro)) return null;
-  if (!force && (dismissedNow || storedDismissedId === sale.id)) return null;
-  if (!showsSaleBar(pathname)) return null;
-
-  const dismiss = () => {
-    setDismissedNow(true);
-    try {
-      localStorage.setItem(DISMISS_KEY, sale.id);
-    } catch {
-      /* private mode — bar comes back next load */
-    }
-  };
-
-  const isLessonPage = /^\/courses\/[^/]+\/[^/]+\/[^/]+$/.test(pathname ?? "");
-
-  return (
-    <SaleBar
-      label={sale.label}
-      pct={sale.pct}
-      parts={parts}
-      countdown={countdown}
-      href={pricingHref(pathname)}
-      onDismiss={dismiss}
-      isFullScreen={isLessonPage}
-    />
+  const storedProId = useSyncExternalStore(
+    subscribeToDismissal,
+    () => readKey(PRO_DISMISS_KEY),
+    dismissedServerSnapshot,
   );
+  const [dismissedSale, setDismissedSale] = useState(false);
+  const [dismissedPro, setDismissedPro] = useState(false);
+
+  const nudge =
+    pickProNudge(
+      profile as { satTestDate?: unknown; proExpiresAt?: unknown } | null,
+      now,
+    ) ??
+    (forcePro
+      ? {
+          id: "preview",
+          kind: "exam" as const,
+          label: "IELTS in",
+          emphasis: "23 days",
+          cta: "Open plan",
+          href: "/planner",
+        }
+      : null);
+
+  if (now === 0) return null;
+  if (!showsSaleBar(pathname) && !forceSale && !forcePro) return null;
+  if (loading && !forceSale && !forcePro) return null;
+
+  const isFullScreen = isFullBleedPath(pathname);
+
+  const showSale =
+    !!sale &&
+    (forceSale ||
+      (!forcePro &&
+        !isPro &&
+        !dismissedSale &&
+        storedSaleId !== sale.id));
+
+  if (showSale && sale) {
+    return (
+      <SaleBar
+        label={sale.label}
+        pct={sale.pct}
+        parts={parts}
+        countdown={countdown}
+        href={pricingHref(pathname)}
+        onDismiss={() => {
+          setDismissedSale(true);
+          writeKey(SALE_DISMISS_KEY, sale.id);
+        }}
+        isFullScreen={isFullScreen}
+      />
+    );
+  }
+
+  const showPro =
+    !!nudge &&
+    (forcePro ||
+      (isPro && !dismissedPro && storedProId !== nudge.id));
+
+  if (showPro && nudge) {
+    return (
+      <ProBar
+        nudge={nudge}
+        onDismiss={() => {
+          setDismissedPro(true);
+          writeKey(PRO_DISMISS_KEY, nudge.id);
+        }}
+        isFullScreen={isFullScreen}
+      />
+    );
+  }
+
+  return null;
 }
 
 /** useSearchParams needs a boundary — the bar renders from the root layout. */

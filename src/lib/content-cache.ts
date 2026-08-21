@@ -108,8 +108,10 @@ export async function cached<T>(
  * entries for related keys (catalog, book-index) are not left stale in prod.
  */
 export function invalidateContentCache(key?: string): void {
-  if (key) store.delete(key);
-  else store.clear();
+  // Always drop the whole process Map. A single-key delete left sibling
+  // catalog entries stale for up to TTL after admin edits.
+  void key;
+  store.clear();
 
   try {
     // Immediate expire so the next request recomputes rather than serving

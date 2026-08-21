@@ -9,7 +9,7 @@
     "redirects": [
       {
         "source": "/__/auth/action",
-        "destination": "https://get9.uz/auth/action",
+        "destination": "https://imora.uz/auth/action",
         "type": 302
       }
     ]

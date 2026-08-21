@@ -36,7 +36,8 @@ const SUGGESTIONS = [
   { text: "What is the format of the IELTS Listening section?", icon: Headphones, tint: "text-violet-500", bg: "bg-violet-50" },
 ];
 
-const INITIAL_GREETING = "Hello! I'm Imora AI, your personal IELTS tutor. How can I help you prepare for your exam today? Feel free to ask about writing task feedback, speaking tips, grammar rules, or any practice questions you find challenging!";
+const INITIAL_GREETING =
+  "The AI tutor is coming soon. Until then, submit a Writing task or a Speaking Part 2 for AI band feedback — those are live now.";
 
 export default function AskAiPage() {
   const [messages, setMessages] = useState<Message[]>([
@@ -65,7 +66,7 @@ export default function AskAiPage() {
       if (cancelled || typeof window === "undefined") return;
       try {
         const stored =
-          localStorage.getItem("get9.ai.conversations") ||
+          localStorage.getItem("imora.ai.conversations") ||
           localStorage.getItem("imora.ai.conversations");
         if (!stored) return;
         const parsed = JSON.parse(stored) as Conversation[];
@@ -87,7 +88,7 @@ export default function AskAiPage() {
 
   const saveConversation = (id: string, updatedMessages: Message[]) => {
     try {
-      const stored = localStorage.getItem("get9.ai.conversations");
+      const stored = localStorage.getItem("imora.ai.conversations");
       const list: Conversation[] = stored ? JSON.parse(stored) : [];
       
       const existingIdx = list.findIndex((c) => c.id === id);
@@ -107,7 +108,7 @@ export default function AskAiPage() {
         });
       }
       
-      localStorage.setItem("get9.ai.conversations", JSON.stringify(list));
+      localStorage.setItem("imora.ai.conversations", JSON.stringify(list));
       setConversations(list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()));
     } catch (e) {
       console.error("Failed to save conversation to localStorage:", e);
@@ -126,10 +127,10 @@ export default function AskAiPage() {
     e.stopPropagation();
     if (confirm("Are you sure you want to delete this conversation?")) {
       try {
-        const stored = localStorage.getItem("get9.ai.conversations");
+        const stored = localStorage.getItem("imora.ai.conversations");
         const list: Conversation[] = stored ? JSON.parse(stored) : [];
         const filtered = list.filter((c) => c.id !== id);
-        localStorage.setItem("get9.ai.conversations", JSON.stringify(filtered));
+        localStorage.setItem("imora.ai.conversations", JSON.stringify(filtered));
         setConversations(filtered.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()));
         
         if (conversationId === id) {
@@ -188,7 +189,7 @@ export default function AskAiPage() {
 
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">Ask Imora AI</h1>
             <p className="mt-0.5 max-w-xl text-xs text-muted-foreground leading-relaxed">
-              Chat with an expert IELTS tutor trained on writing, speaking, and test structures.
+              The AI tutor is not live yet. Use Writing and Speaking grading in mock tests in the meantime.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -224,11 +225,11 @@ export default function AskAiPage() {
               <div className="flex items-center gap-2">
                 <div className="relative flex h-7.5 w-7.5 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <Sparkle size={14} weight="fill" />
-                  <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 border border-white" />
+                  <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white bg-amber-400" />
                 </div>
                 <div>
                   <p className="text-xs font-bold text-foreground">Imora AI Tutor</p>
-                  <p className="text-[10px] text-muted-foreground">Always active to guide you</p>
+                  <p className="text-[10px] text-muted-foreground">Coming soon</p>
                 </div>
               </div>
             </div>

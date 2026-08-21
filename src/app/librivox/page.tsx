@@ -8,7 +8,10 @@ import episodes from "@/data/librivox/episodes.json";
  * Note: LibriVox is classic literature, so it's an accent/listening source, not
  * an IELTS-topical one.
  */
-export const metadata = { title: "LibriVox Listening Drills (British)" };
+export const metadata = {
+  title: "LibriVox Listening Drills",
+  robots: { index: false, follow: false },
+};
 
 export default function LibriVoxPage() {
   const drills = (episodes as unknown as Array<{ drill: Drill | null }>)

@@ -8,6 +8,20 @@ that **renders correctly and looks like the real exam on screen**.
 Read this whole file before writing anything. Pay special attention to the
 **per-type UI guide** — the wrong JSON structure will break rendering silently.
 
+### Get9 listening default (every question type)
+
+This is a practice app. **Easy** is for IELTS **beginners**. **Medium** is a real paper.
+
+| Tag | Do | Don't |
+|---|---|---|
+| **easy** | ~3 min S1 booking; 4–5 Q; everyday words; answers twice; 0–1 obvious trap | Full-length authentic paper; S3/S4; maps/matching/flow; *enrolment / refurbishment* |
+| **medium** | Real Cambridge **shape**, drill length — under 6 min (560–740 words); paraphrase; 2–4 traps | Baby-talk; burying answers; mock-exam length |
+| **hard** | Only if the user asks | Default |
+
+Published drills are not rewritten. Brand-new easy scripts must follow the beginner row.
+
+A beginner who listened carefully should score. Medium is where exam craft lives.
+
 ---
 
 ## Output
@@ -25,7 +39,8 @@ One file: `src/data/tts/scripts/<id>.json`
 **Register:** Completely mundane. Phone calls, enquiry forms, club sign-ups, job
 induction, course booking, equipment hire, visiting a site.  
 **Speakers:** caller/applicant + receptionist/coordinator/interviewer.  
-**Difficulty:** Easy — challenge is attention, not vocabulary.
+**Difficulty:** **easy** by default (IELTS beginner). Keep language high-frequency;
+4–5 questions; ~3 minutes. Tag **medium** only if the user wants authentic exam stretch.
 
 **Structure — almost always two question groups:**
 
@@ -67,7 +82,7 @@ community centre booking, park visit.
 announcement about a community organisation, facility, or local event.  
 **Topics:** voluntary org, housing development, mushroom picking, museum,
 lifeboat volunteering, children's book festival, running club, local park.  
-**Difficulty:** Easy–medium.
+**Difficulty:** **medium** by default. Easy S2 only if the user asks for a very simple tour.
 
 **Structure — always 2–3 mixed groups:**
 
@@ -85,9 +100,9 @@ Never a single completion type for all 10 S2 questions — that is S4.
 **Register:** Students (uncertain, building ideas) + tutor (guiding, probing).  
 **Topics:** Assignment feedback, experiment design, a talk they attended, a
 research project, a reading, documentary analysis.  
-**Difficulty:** easy or medium (per the mix). On easy the correct answer is stated
-clearly and confirmed; easy S3 stays short and cooperative (see Difficulty contract).
-Full position-tracking and multi-hop disagreement are **medium/hard only**.
+**Difficulty:** **medium**. On a new script never tag S3 `easy`. Academic discussion
+needs exam craft (see Difficulty contract). If the user insists on easy S3, keep it
+cooperative campus logistics — not climate-modelling debates.
 
 **Structure — always 2–3 mixed groups. Never 10 plain MC questions.**
 
@@ -104,13 +119,10 @@ Common real-exam patterns:
 **Topics:** Niche and specific. "Pockets in European clothing", "tardigrades",
 "Céide Fields", "space traffic management", "elephant translocation". Avoid
 obvious topics (climate change, social media). The more surprising, the better.  
-**Difficulty:** easy or medium (per the mix). Clear signposting, everyday academic
-vocabulary, answers follow the note structure. Niche topics are fine — difficulty
-comes from attention, not dense lexis. Easy S4: **5 blanks max**, short lecture
-body (see Difficulty contract).
+**Difficulty:** **medium**. Niche topics are fine. Never tag a new S4 `easy`.
 
 **Structure:** Always a single `note_completion` group. Range is Q1–N where N is
-**4–5 for easy**, 5–6 for medium, 6–7 for hard.
+**5–6 for medium**, 6–7 for hard. Do not author a new S4 as easy.
 
 **Word limit: ALWAYS `ONE WORD ONLY`** — all 8 Cambridge 18+19 S4 tests.
 Never `ONE WORD AND/OR A NUMBER` in Section 4.
@@ -767,26 +779,113 @@ rotate — don't reuse the same voice in back-to-back drills.
 
 ## Length & shape
 
-- **5–7 questions per drill** (range covers 1–N where N is 5, 6, or 7). These are drills,
-  not full exam sections — fewer questions keeps sessions focused and less intimidating than
-  a real 10-question test. Default to 6; use 5 for very tight topics, 7 when the dialogue
-  naturally supports it. Answers numbered 1–N in ascending order.
-- **~750–1000 words transcript**, **~40–55 turns** (target **4–6 minutes** of audio).
+**easy (beginner S1):**
+- **4–5 questions** (range [1, 4] or [1, 5]; “Which TWO” stays 2).
+- **320–420 non-narrator words** (~3–3.5 min). Hard cap 480. Many short turns.
+- Extra write-pauses: `gapAfterMs` 600–800 after answer-bearing turns.
+
+**medium / hard (exam practice):**
+- **5–7 questions** typical. **560–740 words**, ~30–45 turns, **4:30–5:45**.
+- **Hard ceiling: six minutes.** These are drills — one focused practice unit a
+  student finishes in a sitting, not a mock exam section. The validator estimates
+  playing time (2.2 words/sec + inter-turn gaps) and errors past 6:00.
+  Going long is a failure, not thoroughness: cut turns, never cut answers.
 - Monologues (S2/S4): split into short turns — one idea per turn. Never one long paragraph.
-- S1/S3 conversations: each answer arrives naturally in dialogue flow. Use more back-and-forth —
-  follow-up questions, brief tangents, natural filler — to reach the word target without
-  padding answers artificially.
+- S1/S3 conversations: more back-and-forth to reach the word target without padding answers.
 
 ---
 
 ## Realism (the top priority)
 
+### Write the conversation first, then hide the answers in it
+
+This is the difference between a script that sounds recorded and one that sounds
+generated. Do it in this order:
+
+1. Decide what these two people actually want from each other, and what makes the
+   situation slightly awkward or interesting.
+2. Write the conversation. Let them describe real things — what the class does,
+   why the room changed, what went wrong last term. Include at least two details
+   that are **not** answers and exist only because they are interesting.
+3. **Then** choose which words already in that conversation become the blanks.
+
+✗ The failure mode: writing an answer list first and padding dialogue between the
+answers. Every line then exists to deliver or confirm an answer, and it reads like
+a form being filled in out loud. Lines like *"It really is a lovely community
+atmosphere"* are padding — cut them.
+
+Real Cambridge, describing a children's workshop (the answer is "egg"):
+
+> They work together to design a special cover that goes round an egg, so that when
+> it's inside they can drop it from a height and it doesn't break. Well, sometimes
+> it does break but that's part of the fun!
+
+The answer falls out of something worth saying. That is the target.
+
+### How often the answer is spoken — HARD RULE, by difficulty
+
+Real Cambridge says each completion answer **once**: 93% of official answers are
+spoken exactly one time. Repeating an answer three or four times is the single
+loudest tell that a script was generated, and it removes the difficulty.
+
+This is a practice app, so `easy` and `medium` are allowed to be kinder than the
+real exam. The thing to kill is the *four-to-six* mentions that made our scripts
+read as generated — not a second mention that helps a learner catch the word.
+
+| difficulty | aim for | allowed | ERROR at |
+|---|---|---|---|
+| **easy** | **2** — state, then one echo | up to 3 | 5+ |
+| **medium** | **1** | up to 2 | 4+ |
+| **hard** | **1** (exam-real) | up to 2 | 3+ |
+
+- Aim for the target; the allowance is headroom, not a licence to echo everything.
+  A drill that repeats *every* answer twice gets a warning even if no single
+  answer trips the ceiling.
+- The echo on `easy` is a short natural confirm (*"Thursday — got it."*), never a
+  full restatement of the sentence.
+- Numbers dictated digit-by-digit (phones, postcodes, refs) follow their own
+  pattern below — one full dictation plus a last-few-digits check.
+
+✗ What we were doing wrong — four mentions of one answer:
+
+> **Receptionist:** …this term the course meets every **Thursday** instead.
+> **Caller:** Tuesday would have clashed, so **Thursday** works out much better.
+> **Receptionist:** That is fortunate! So **Thursday** is confirmed.
+> **Caller:** **Thursday** evenings suit me well.
+
+✓ Medium — once, with the wrong answer sitting next to it:
+
+> **Sarah:** They used to be Mondays, but that didn't give staff enough time to
+> clear up after the first workshop, so we moved them to **Wednesdays**.
+
+### Speech, not prose — HARD RULES
+
+Our speakers were writing English, not speaking it. Real IELTS speakers use
+contractions roughly **eight times more** than our drills did.
+
+- **Contractions are mandatory** in every speaking turn: *I'm, that's, we'll,
+  don't, it's, you've, there's, can't*. Writing *"I am phoning"*, *"That is very
+  handy"*, *"I will pay at the desk"* is an **ERROR**. Full forms are allowed only
+  for genuine emphasis (*"I did NOT say that"*).
+- **Short replies.** In real tests about one line in eight is four words or fewer —
+  *"Right."*, *"Sure."*, *"Oh, lovely."*, *"Sorry?"*. Write plenty of them. A script
+  where every turn is a full polished sentence sounds generated.
+- **People hesitate.** Use *I think*, *maybe*, *probably*, *I'm not sure*, *something
+  like*, *about*. Real speakers hedge ~17x more often than our drills did. At least
+  one speaker should be slightly vague, forgetful, or need something repeated.
+- **Stop gushing.** *perfect / wonderful / excellent / fantastic / brilliant* were
+  used three times more than real tests use them. Two per script, maximum. Nobody
+  says *"That would be wonderful, thank you so much"* to being offered a form.
+- **No admin narration.** ✗ *"Let me mark you down for the beginners group."*
+  ✗ *"So I will log thirty-eight pounds under your account fee."* Real staff just
+  say *"Right, beginners."*
+
 **Conversations (S1 & S3):**
-- Real spoken English: contractions, back-channels ("right", "lovely", "okay then",
-  "I see"), confirmation echoes ("So that's Thursday, half past seven?").
-  Echoing is how IELTS makes answers audible without sounding unnatural.
-- Distinct personalities. Flustered caller, patient receptionist, uncertain student,
-  probing tutor. Natural open ("Good afternoon, Millbrook Centre") and close ("Bye now").
+- Back-channels ("right", "okay then", "I see", "oh, right"), natural open
+  ("Good afternoon, Millbrook Centre") and close ("Bye now").
+- Distinct personalities — and they must sound *different from each other*. A
+  patient expert plus a curious, slightly chatty caller. Give them different
+  sentence lengths. Let one of them make a small joke or an aside.
 - S3: students disagree and build on each other — the disagreement is where answers
   and distractors live. Tutor guides, questions, and corrects.
 
@@ -830,20 +929,37 @@ are still OK — that rule is for **letters**, not numbers.
 Long names (9+ letters): if spelling, may split across two turns **by the same
 speaker** — still **no** other-speaker letter re-confirm after.
 
-**Digit-by-digit numbers (phone, postcodes with digits, reference codes) — OK to repeat:**
+**Digit-by-digit numbers (phone, booking refs) — ONE full dictation, then last 4–5 digits:**
 
-Numbers *should* be confirmed — this is different from letter spelling.
+This is the real Cambridge S1 pattern. Do **not** have both speakers read the whole number.
 
-- Comma-space between spoken digits:
-  `"zero, seven, seven, zero, zero, nine, zero, zero, four, two, one."`
-- `"gapAfterMs": 500` on the number turn.
-- Receiver reads back in natural groups; speaker confirms:
-  `"So that's zero seven seven zero zero — nine zero zero — four two one?"`
-  → `"Yes, that's right."`
+```json
+{ "speaker": "Caller", "text": "Sure, my mobile is zero, seven, seven, zero, zero, nine, zero, zero, four, one, two.", "gapAfterMs": 500 },
+{ "speaker": "Receptionist", "text": "Sorry — could I just take the last four digits again?" },
+{ "speaker": "Caller", "text": "Zero, four, one, two." }
+```
+
+- Comma-space between spoken digits on the **one** full dictation.
+- `"gapAfterMs": 500` on that turn.
+- Compact form (`07700 900412`) may appear **once** (first turn or as the clerk types it). Never three times.
+- ✗ Receptionist reads back all eleven digits.
+- ✗ Caller then repeats the whole number a third time.
+
+**Postcodes — full code once, then the inward half:**
+
+```json
+{ "speaker": "Caller", "text": "It's ME14 8RX." },
+{ "speaker": "Receptionist", "text": "The second half — 8RX?" },
+{ "speaker": "Caller", "text": "Yes, 8RX." }
+```
+
+**Letter last-check (when you do spell a name):** last 3–4 letters only, not the full chain again.
 
 **Confirmed spoken numbers (prices, distances, ages):**
-- Echo with digit dictation is fine: `"a hundred and eighty — so one, eight, zero."`
-  with `"gapAfterMs": 400`.
+- On `easy` only, echo with a short digit check: `"a hundred and eighty — so one,
+  eight, zero."` with `"gapAfterMs": 400`. That echo **is** the answer's second
+  mention — do not add a third.
+- On `medium` / `hard`, state the number once and move on.
 
 **General pacing rules for realism:**
 - Use `"gapAfterMs": 500–700` after any turn where the listener is clearly writing
@@ -885,13 +1001,12 @@ full Cambridge MC craft to easy drills.
 - **Correct option: paraphrase** — change at least 2 key words from the audio. Never a verbatim lift.
 - **Distractor types** (pick 2): reversed fact · rejected option · premature conclusion · misattributed · overstatement.
 
-**Easy MC (default) — short arc, high hit-rate, still fun:**
-- Each option: **6–12 words**, plain language.
-- Correct option: **near-speech** (one synonym OK). Student who caught the line should lock it.
+**Easy MC (beginner) — short arc, high hit-rate:**
+- Each option: **4–8 words**, common words.
+- Correct option: **the same words as the audio** (no synonym hunt).
 - Distractor 1: **explicitly rejected** (“No, actually…”) or clearly wrong.
-- Distractor 2: **never said**, or a soft premature idea killed in the same breath.
-- **Do not** require a full A→B→C debate. One wrong idea → clear correct → brief confirm is enough.
-- Avoid “all three options equally tempting until the last second.”
+- Distractor 2: **never said**.
+- **Do not** require a debate. One wrong idea → clear correct → brief confirm.
 
 **Medium MC trap arc:**
 1. Speaker raises a wrong option → rejected or qualified away
@@ -934,16 +1049,15 @@ full Cambridge MC craft to easy drills.
 
 ### S3 conversation dynamics
 
-Real IELTS Section 3 is academic discussion — but **Get9 easy drills are short practice**, not full tutorial simulations.
+Real IELTS Section 3 is academic discussion — **new S3 drills are medium**, not easy.
 
-**Easy S3 (default):**
+**If the user insists on easy S3:**
 - Warm, cooperative students + helpful tutor.
-- One light “I thought X, but it’s Y” **optional** (max one).
-- Final answers stated **clearly**, preferably **twice**.
-- Topics: poster layout, survey logistics, lab booking, presentation slides — concrete campus life.
+- Concrete campus logistics (library desk, lab booking) — not research debates.
+- Final answers stated **clearly**, **twice**.
 - **Not** multi-hop “who believes what now” tracking.
 
-**Medium / hard S3 (only if requested):**
+**Medium / hard S3 (default for S3):**
 1. **Position change** — “I thought X, but actually Y”; MC targets the FINAL position.
 2. **Genuine disagreement** that resolves.
 3. **Tutor probes** — “How do you know that?” / “Is there another explanation?”
@@ -962,15 +1076,15 @@ Real IELTS Section 3 is academic discussion — but **Get9 easy drills are short
 
 | Difficulty | Trap count | Style |
 |---|---|---|
-| **easy** | **1–2** | Fun, obvious — self-correction or rejected day. Signal words: “sorry”, “no, actually”, “I mean”. |
+| **easy** | **0–1** | One obvious self-correction or rejected day. |
 | **medium** | 2–4 | Mix of reject + confirm + one soft misdirect. |
 | **hard** | 4–6 | Buried inference, word-limit traps, late corrections OK. |
 
 **Completion trap recipes (all levels — scale count by difficulty):**
 - Self-correction: “It starts at seven — sorry, half past seven.” (answer = 7.30)
 - Rejected distractor: “Tuesdays? No, that's full — it's Thursdays now.”
-- Name: say clearly + spoken echo (letter-spell once only if uncommon)
-- Confirmed number: “a hundred and eighty… so one, eight, zero pounds.”
+- Name: say clearly once; on `easy` add one spoken echo (letter-spell only if uncommon)
+- Confirmed number (`easy` only): “a hundred and eighty… so one, eight, zero pounds.”
 
 **Easy MC traps:** one reject, correct near-speech, no triple-threat options.  
 **Medium+ MC traps:** paraphrase key; both distractors grounded in audio.
@@ -983,7 +1097,10 @@ Real IELTS Section 3 is academic discussion — but **Get9 easy drills are short
   - **easy:** 4–5 keys (2 for `multiple_choice_multi` “Which TWO”)
   - **medium:** 5–6 · **hard:** 6–8 · never 10 in a single drill
 - Completion: every answer spoken **verbatim** in a non-Narrator turn; obeys word limit.
-- **easy completion:** each answer spoken **twice** (direct + echo / confirm).
+- **How many times the answer is spoken:** aim for `easy` **2** (state + one short
+  echo) · `medium` and `hard` **1**. Headroom before it errors: easy 3, medium 2,
+  hard 2. Four or five mentions is an ERROR at every level. Digit-by-digit codes
+  follow the dictation pattern instead.
 - Use arrays for variants: `["7.30", "7:30"]`, `["50", "fifty"]`, `["Thursday", "Thursdays"]`.
 - `multiple_choice` answers: a single letter (`"A"`, `"B"`, `"C"`).
 - `multiple_choice_multi` answers: one letter per slot; two slots together select the pair.
@@ -991,97 +1108,96 @@ Real IELTS Section 3 is academic discussion — but **Get9 easy drills are short
 
 ---
 
-## Difficulty contract — real IELTS categories (Get9 product default)
+## Difficulty contract — beginner easy vs exam medium
 
-Drills are **mini practice**, not full mocks — but language and task craft must feel like
-**real Cambridge IELTS Listening**, not graded ESL readers. **Easy** ≈ clearer
-S1–S2 style. **Medium** ≈ full authentic craft. Never write `hard` unless the user asks.
+**Easy** is for **IELTS beginners** (A2–low B1, band ~4.0–5.0). **Medium** is a real
+Cambridge paper. Never write `hard` unless the user asks. Do **not** rewrite published
+drills; the validator enforces beginner limits only on **brand-new** easy scripts
+(not yet in git / episodes).
 
 ### Product bias (always)
 
-1. Default `difficulty` when unset: **easy/medium mix** (~50/50 — see gen-drill SKILL.md “Difficulty mix”).
+1. Default when unset: **easy** for S1 note/table/sentence/MC; **medium** for maps, matching, flow, S3, S4.
 2. **Never write `hard`** unless the user explicitly asks.
-3. Medium is a first-class default — apply the full medium craft, not easy-plus-words.
-4. Easy = **short but fun** — not sterile. Keep UK detail, names, a flustered moment, one gentle joke — just don’t bury the answers.
-5. **Register = real IELTS** for every question type — never baby-talk or oversimplified A2 text.
+3. **Never pad easy to medium length.** Easy is ~3 min; medium is 4:30–5:45. Neither may pass six minutes.
+4. Easy = **short, fair, spellable** — UK detail, one gentle twist a beginner can catch.
+5. Easy language = high-frequency **adult** English (short sentences, common words). Medium+ = authentic IELTS register.
 
-### Language & IELTS level (mandatory — every question type)
+### Language & IELTS level
 
-**Always write real IELTS English** (natural British speech, correct register for the section).
-Difficulty changes *how hard the task is* (paraphrase, traps, inference, how clearly answers land) —
-**not** whether speakers sound like a children’s coursebook.
-
-| Get9 level | Real IELTS analogue | Register / lexis | How answers land |
+| Get9 level | Who it is for | Register / lexis | How answers land |
 |---|---|---|---|
-| **easy** (default) | **Section 1–2** style | Natural IELTS S1–S2 English — everyday but authentic (*membership, enrolment, reception, booking reference, exhibition*). | Near-speech; often repeated; labels match audio; 1–2 obvious traps |
-| **medium** | **Section 2–3** style | Same real IELTS range; more paraphrase; campus/academic talk when S3 | Grounded distractors; answer once OK; moderate inference |
-| **hard** | **Section 3–4** pressure | Denser academic turns, nominalisation — **only if user asks** | Buried cues, multi-hop, harder paraphrase |
+| **easy** | **IELTS beginner** | Everyday adult English. Answer words: *Monday, kitchen, park, hall, swimming, 6.30, fifteen, cash*. Avoid *enrolment, refurbishment, questionnaire, laboratory*. | Exact words from the audio, spoken **twice**; 0–1 obvious trap |
+| **medium** | Students ready for a real paper | Authentic IELTS S1–S3 (*membership, deposit, exhibition, campus*). Paraphrase OK. | Grounded distractors; answer spoken **once** (twice is fine) |
+| **hard** | Stretch | Denser academic turns — **only if user asks** | Answer **once**; buried cues, multi-hop |
 
-**What “easy” is (real IELTS):**
-- Sounds like a **real Cambridge S1 booking** or **S2 tour** — not simplified for A2 learners.
-- Normal IELTS vocabulary is fine: *appointment, membership, deposit, exhibition, volunteer, campus, seminar, available, enquire*.
-- Challenge = **attention + note-taking + light traps**, not decoding unknown words.
-- Answers are words candidates can reasonably spell from the audio (as in real S1).
+**What “easy” is (beginner):**
+- A **short everyday booking / join-a-class / hire** call (~3 minutes).
+- Words a careful beginner can hear and spell.
+- Natural UK speech in **short** turns.
+- Challenge = staying with the call and writing the word.
 
 **What “easy” is not:**
-- ✗ Childish / A2 rewriting for every line
-- ✗ Banning ordinary IELTS words like *purchase, enquire, reception, available*
-- ✗ Fake-simple options no real paper would print
-- ✗ Research-paper density on S1 (save denser academic for S3–S4 / medium+)
+- ✗ A full-length authentic Cambridge recording tagged `easy`
+- ✗ Academic S3 or S4
+- ✗ Maps, matching, and flow charts (tag **medium**)
+- ✗ Answer keys like *refurbishment / questionnaire / enrolment*
+- ✗ Childish baby-talk — keep adult, keep simple
 
-**Section still sets topic register** (as in the real test): S1 transactional · S2 social monologue · S3 campus academic · S4 lecture.
+### Easy hard limits (validator enforces on **new** scripts)
 
-### Easy hard limits (mandatory — validator enforces)
-
-When `difficulty` is `"easy"` or unset:
+When `difficulty` is `"easy"` or unset on a **brand-new** script:
 
 | Rule | Limit |
 |---|---|
-| Questions | **4–5** (maps 5; multi-select “Which TWO” = range size 2) |
-| Non-narrator words | **320–390** target · **ERROR if > 420** (validator) |
-| Completion answers | Spoken **verbatim twice** each |
-| Traps | **1–2** max, signalled clearly |
-| Turns (non-narrator) | Short — **one idea per turn**, ~≤20 words |
-| Vocab / language | **Real IELTS S1–S2 register** (authentic, not dumbed down) |
-| Fun factor | Specific venue or proper name; warm register; one light self-correction or rejected option — not a dry answer dump |
+| Questions | **4–5** (multi-select “Which TWO” = range size 2) |
+| Non-narrator words | **320–420** target · **ERROR if > 480** |
+| Completion answers | Spoken **verbatim twice** each (3 tolerated, never 4+) |
+| Traps | **0–1** max, signalled clearly |
+| Turns (non-narrator) | Short — **one idea per turn**, ~≤16 words |
+| Vocab / language | High-frequency adult English; spellable answer words |
+| Section | **S1** (simple S2 only if asked) |
+| Write-pauses | `gapAfterMs` **600–800** after answer-bearing turns |
+
+**Delivery rate.** `difficulty: "easy"` also renders ~8% slower (Kokoro/Edge
+`speed`, Fish `prosody.speed`, Polly SSML `rate`, a slower-pace Gemini prompt) —
+provider-native rate control, so pitch and fidelity are untouched. No script
+change needed. Override a run with `TTS_SPEED=0.95`, or move the easy default
+with `TTS_EASY_SPEED=0.90`.
 
 ### What “fun” means (easy)
 
-- A real mini-scene students enjoy (boat hire, sandwich history, craft market) — not a blank form read-aloud.
-- Characters with a little personality (nervous caller, cheerful guide).
-- One small twist (“Tuesday? No — Thursday”) that is **easy to catch**, not mean.
-- Skip: dense lectures, 6+ blanks, multi-hop academic debate, 500+ word monologues.
+- A real mini-scene beginners enjoy (swimming class, bike hire, pottery booking).
+- Characters with a little personality (nervous caller, cheerful receptionist).
+- One small twist (“Tuesday? No — Thursday”) that is **impossible to miss**.
+- Skip: lectures, maps, matching, 6+ blanks, 500+ word monologues.
 
 ### Per-type checklist
 
-All levels use **real IELTS English**. Easy = clearer answer landing (S1–S2 craft), not simpler fake English.
+Prefer note / table / sentence / MC / short_answer for easy. Other types → **medium**.
 
-| Type | Easy (default) | Medium | Hard |
+| Type | Easy (beginner) | Medium | Hard |
 |---|---|---|---|
-| `note_completion` / `form_completion` | Real form English; label ≈ speech; answer twice; 1 fun self-correction | Mild paraphrase; answer once OK | Dense lexis; word-limit trap |
-| `table_completion` | Headers ≈ speech; wrong value dismissed; answers twice | Moderate inference | Multiple plausible slots |
-| `sentence_completion` | Gap = exact word heard (S1-style) | Small inference | Nominalisation |
-| `summary_completion` | Order follows talk; clear content words | Light paraphrase | Dense paraphrase |
-| `multiple_choice` | Near-speech correct; 1 reject; 1 absent/weak; 6–12 words; real option phrasing | Full grounded distractors; paraphrase key | All options debated; late resolve |
-| `multiple_choice_multi` | Both confirmed clearly; short dialogue; authentic “Which TWO…?” | Spread confirmations; grounded distractors | All five debated |
-| `matching_features` | Keyword-close choices; distinctive clues | Moderate inference | Near-identical clues |
-| `map_labeling` / `diagram_labeling` | Real venue place names; cardinals; each place **twice** | Mix relative + cardinal | Relative only; once each |
-| `flow_chart_completion` | First/then/finally; verbatim step word | Soft synonym | Implicit signposting |
+| `note_completion` / `form_completion` | Label = speech; answer twice; everyday words (*Thursday, kitchen, 18*) | Mild paraphrase; answer once OK | Dense lexis; word-limit trap |
+| `table_completion` | Headers = speech; wrong value dismissed; answers twice | Moderate inference | Multiple plausible slots |
+| `sentence_completion` | Gap = exact word heard | Small inference | Nominalisation |
+| `multiple_choice` | Correct = audio wording; 1 reject; 1 absent; 4–8 words | Full grounded distractors; paraphrase key | All options debated |
 | `short_answer` | Short answer repeated | Mild paraphrase | Dense + limit trap |
+| matching / maps / flow / `multiple_choice_multi` / summary | **Do not author as easy** | Full exam craft | Stretch |
 
 ### Section baseline
 
-| Section | Default | Without explicit ask |
-|---|---|---|
-| 1 | **easy/medium mix** | easy or medium |
-| 2 | **easy/medium mix** | easy or medium |
-| 3 | **easy/medium mix** | easy or medium |
-| 4 | **easy/medium mix** | easy or medium (hard only if asked) |
+| Section | Default without `difficulty=` |
+|---|---|
+| 1 | **easy** |
+| 2 | **medium** |
+| 3 | **medium** |
+| 4 | **medium** (hard only if asked) |
 
 ### Inventory note
 
-New gen-drill runs default to an **easy/medium mix** (alternating in batch mode). Do not
-pick hard to “balance the set.” Longer authentic scripts should be tagged **medium**.
+New gen-drill runs: S1 beginner types → easy; maps/matching/flow/S3/S4 → medium.
+Do not pick hard to “balance the set.” Do not lengthen easy to match medium.
 
 ---
 
@@ -1187,10 +1303,15 @@ The word "Section" must not appear in any Narrator turn.
 8. `matching_features`: `group.choices` required; items are short names → descriptors.
 8b. `matching_information` (product **Matching**): `group.choices` required; items are **statements**; choices are short labels — never skip this type in a batch in favour of only matching_features.
 9. `sentence_completion`: blank (`_____`) is inside the item `prompt` text.
-10. 5–7 questions total; range is [1, N] where N ∈ {5,6,7}; answers has exactly N keys.
-11. Every completion answer spoken verbatim in a non-Narrator turn.
+10. easy: 4–5 questions, range [1, N]; medium: 5–7. answers has exactly N keys.
+11. Every completion answer spoken verbatim in a non-Narrator turn — aim for **twice on `easy`, once on `medium`/`hard`**. Never four or more.
+11b. Every speaking turn uses contractions where English would (*I'm, that's, we'll, don't*). No *"I am phoning"* / *"That is fine"* / *"I will pay"*.
+11c. At least one line in eight is four words or fewer (*"Right." "Sure." "Sorry?"*).
+11d. At least one speaker hedges (*I think / maybe / probably / not sure*).
+11e. At most two of *perfect / wonderful / excellent / fantastic / brilliant* in the whole script.
+11f. At least two details in the dialogue that are not answers and exist only because they are interesting.
 12. Answers in ascending order.
-13. 3–5 traps (scaled to question count); ~750–1000 words; ~40–55 turns; 4–6 min audio.
+13. easy: 0–1 trap, 320–420 words, ~3 min (ceiling 4:00). medium: 2–4 traps, 560–740 words, 4:30–5:45 (**ceiling 6:00**).
 14. `voices`: all Kokoro British; Narrator = `bm_george`; no two speakers share a voice.
 15. Only the Narrator intro has `gapAfterMs: 900`.
 16. Letter spelling is optional (uncommon names only): comma-space letters, **once**, then spoken-name echo only — **never** re-spell the letter chain on the confirm turn (validator ERROR).
@@ -1201,7 +1322,7 @@ The word "Section" must not appear in any Narrator turn.
 
 **Question quality (MC / matching):**
 21. Every MC option references real audio content — no invented distractors.
-22. Correct MC option paraphrases the audio — does NOT copy exact keywords.
+22. Correct MC option paraphrases the audio on **medium+** — easy MC copies the spoken words.
 23. Both MC distractors are grounded: one rejected/corrected in audio, one premature/misattributed.
 24. All MC options same grammatical form (all noun phrases, all verb phrases, etc.).
 25. `multiple_choice_multi`: all 5 choices grounded in audio; 2 confirmed, 1 explicitly dismissed, 2 traps.

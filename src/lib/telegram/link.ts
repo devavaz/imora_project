@@ -5,7 +5,7 @@
 //   • telegramChats/{chatId}.uid   — reverse lookup so bot commands (/today,
 //                                     /stop) can find the account from a chat.
 
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { DEFAULT_HOUR, DEFAULT_TZ } from "./daily";
 
 export async function bindTelegramChat(
@@ -16,7 +16,7 @@ export async function bindTelegramChat(
   const now = new Date().toISOString();
   const cid = String(chatId);
   await Promise.all([
-    adminDb.collection("profiles").doc(uid).set(
+    db.collection("profiles").doc(uid).set(
       {
         telegramChatId: cid,
         telegramUsername: username ?? null,
@@ -27,19 +27,19 @@ export async function bindTelegramChat(
       },
       { merge: true },
     ),
-    adminDb.collection("telegramChats").doc(cid).set({ uid, updatedAt: now }),
+    db.collection("telegramChats").doc(cid).set({ uid, updatedAt: now }),
   ]);
 }
 
 /** Resolve the account bound to a chat, or null if none. */
 export async function findUidByChat(chatId: string | number): Promise<string | null> {
-  const snap = await adminDb.collection("telegramChats").doc(String(chatId)).get();
+  const snap = await db.collection("telegramChats").doc(String(chatId)).get();
   return snap.exists ? ((snap.data()?.uid as string) ?? null) : null;
 }
 
 /** Forget the chat binding and stop reminders for this account. */
 export async function unbindTelegramChat(uid: string): Promise<void> {
-  const ref = adminDb.collection("profiles").doc(uid);
+  const ref = db.collection("profiles").doc(uid);
   const snap = await ref.get();
   const chatId = snap.data()?.telegramChatId as string | undefined;
   const ops: Promise<unknown>[] = [
@@ -53,6 +53,6 @@ export async function unbindTelegramChat(uid: string): Promise<void> {
       { merge: true },
     ),
   ];
-  if (chatId) ops.push(adminDb.collection("telegramChats").doc(chatId).delete());
+  if (chatId) ops.push(db.collection("telegramChats").doc(chatId).delete());
   await Promise.all(ops);
 }

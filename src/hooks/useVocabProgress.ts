@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import {
   applyRating,
+  migrateProgressKeys,
   wordKey,
   type VocabProgressEntry,
   type VocabRating,
@@ -119,7 +120,8 @@ export function useVocabProgress() {
           entries?: VocabProgressMap;
           degraded?: boolean;
         };
-        const remote = data.entries ?? {};
+        // Remote may still hold legacy `deckId:word` keys — collapse before merge.
+        const remote = migrateProgressKeys(data.entries ?? {});
         // Local wins when degraded, or for dirty keys still pending sync
         const merged =
           data.degraded || !res.ok
@@ -167,8 +169,8 @@ export function useVocabProgress() {
   }, [user, flushProgress]);
 
   const rateWord = useCallback(
-    (deckId: string, word: string, rating: VocabRating) => {
-      const key = wordKey(deckId, word);
+    (word: string, rating: VocabRating) => {
+      const key = wordKey(word);
       const prev = entries[key] ?? null;
       const next = applyRating(prev, rating);
 
@@ -189,14 +191,42 @@ export function useVocabProgress() {
     [entries, scheduleFlush],
   );
 
+  const restoreWord = useCallback(
+    (word: string, prev: VocabProgressEntry | null) => {
+      const key = wordKey(word);
+      // Undoing the first-ever rating restores a box-0 entry rather than
+      // deleting the key: a deletion can never reach the server (the flush
+      // only sends entries it can read locally), so the old value would merge
+      // straight back on the next load.
+      const restored: VocabProgressEntry = prev ?? {
+        box: 0,
+        dueAt: 0,
+        lapses: 0,
+        state: "new",
+        updatedAt: Date.now(),
+      };
+      setEntries((cur) => {
+        const map = { ...cur, [key]: restored };
+        writeLocalProgress(map);
+        return map;
+      });
+      upsertLocalEntry(key, restored);
+      markDirty(key);
+      dirtyCount.current = readDirtyKeys().length;
+      if (userRef.current) scheduleFlush(false);
+    },
+    [scheduleFlush],
+  );
+
   return {
     entries,
     loading: authLoading || loading,
     rateWord,
+    restoreWord,
     /** Call when a review session ends (completion modal / leave deck). */
     flushProgress,
-    getEntry: (deckId: string, word: string): VocabProgressEntry | undefined =>
-      entries[wordKey(deckId, word)],
+    getEntry: (word: string): VocabProgressEntry | undefined =>
+      entries[wordKey(word)],
   };
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   X,
   Eye,
@@ -30,10 +30,26 @@ import { needsEmailVerification } from "@/lib/email-verification";
 import { sendPasswordReset, sendVerification } from "@/lib/auth-action";
 
 async function apiSendVerification(): Promise<void> {
-  const res = await fetch("/api/auth/send-verification", { method: "POST" });
-  if (!res.ok) {
-    const data = await res.json() as { error?: string };
-    throw new Error(data.error ?? "Failed to send verification email.");
+  const user = auth.currentUser;
+  const idToken = user ? await user.getIdToken() : null;
+  const res = await fetch("/api/auth/send-verification", {
+    method: "POST",
+    headers: idToken ? { Authorization: `Bearer ${idToken}` } : {},
+  });
+  if (res.ok) return;
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  throw new Error(data.error ?? "Failed to send verification email.");
+}
+
+/** Prefer branded Resend mail; fall back to Firebase's own sender. */
+async function sendSignupVerification(): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Not signed in.");
+  try {
+    await apiSendVerification();
+  } catch (err) {
+    console.error("Resend verification failed, using Firebase mail:", err);
+    await sendVerification(user, "/home");
   }
 }
 
@@ -85,11 +101,44 @@ export default function AuthModal({
   const [resendCooldown, setResendCooldown] = useState(0);
   const [checkingVerified, setCheckingVerified] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     setView(initialView);
   }, [initialView]);
+
+  // Focus the first field and keep Tab inside the dialog.
+  useEffect(() => {
+    if (!isOpen) return;
+    const root = panelRef.current;
+    if (!root) return;
+    const focusable = () =>
+      Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => !el.hasAttribute("disabled") && el.getAttribute("aria-hidden") !== "true");
+    const first = focusable()[0];
+    first?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const items = focusable();
+      if (items.length === 0) return;
+      const firstEl = items[0];
+      const lastEl = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === firstEl) {
+        e.preventDefault();
+        lastEl.focus();
+      } else if (!e.shiftKey && document.activeElement === lastEl) {
+        e.preventDefault();
+        firstEl.focus();
+      }
+    };
+    root.addEventListener("keydown", onKey);
+    return () => root.removeEventListener("keydown", onKey);
+  }, [isOpen, view]);
 
   // Prefer the signed-in address when landing on verify (AuthGate).
   useEffect(() => {
@@ -135,9 +184,17 @@ export default function AuthModal({
     if (user) {
       await mintSessionCookie(user);
     }
-    router.push("/home");
+    // AuthGate already has the intended page under the modal. Marketing
+    // surfaces (/ and /login) still land on the dashboard.
+    const stayHere =
+      required ||
+      (pathname != null &&
+        pathname !== "/" &&
+        pathname !== "/login" &&
+        pathname !== "/auth/action");
+    if (!stayHere) router.push("/home");
     onClose();
-  }, [router, onClose]);
+  }, [router, onClose, required, pathname]);
 
   // Auto-detect verification while the verify screen is open (tab returns / link clicked).
   useEffect(() => {
@@ -215,12 +272,16 @@ export default function AuthModal({
         // Force token refresh so the session cookie includes the displayName
         await userCred.user.getIdToken(true);
         try {
-          await apiSendVerification();
+          await sendSignupVerification();
+          enterVerify(userCred.user.email ?? email);
+          setInfo("Verification email sent. Check your inbox (and spam).");
         } catch (err) {
           console.error("Failed to send verification email:", err);
-          // Still show verify UI so the user can resend.
+          enterVerify(userCred.user.email ?? email);
+          setError(
+            `Could not send the verification email: ${friendlyAuthError(err)}. Tap Resend.`,
+          );
         }
-        enterVerify(userCred.user.email ?? email);
       } else {
         await apiSendPasswordReset(email);
         setInfo("Check your inbox for a password reset link.");
@@ -260,8 +321,8 @@ export default function AuthModal({
     setInfo(null);
     setLoading(true);
     try {
-      await apiSendVerification();
-      setInfo("Verification email sent. Check your inbox.");
+      await sendSignupVerification();
+      setInfo("Verification email sent. Check your inbox (and spam).");
       setResendCooldown(RESEND_COOLDOWN_SEC);
     } catch (err) {
       setError(friendlyAuthError(err));
@@ -354,6 +415,7 @@ export default function AuthModal({
 
       {/* Modal */}
       <div
+        ref={panelRef}
         className="relative z-10 w-full max-w-[420px] animate-[slideUp_0.3s_ease-out]"
         role="dialog"
         aria-modal="true"
@@ -418,6 +480,7 @@ export default function AuthModal({
             {!isForgot && (
             <div className="flex gap-3">
               <button
+                type="button"
                 onClick={handleGoogleSignIn}
                 className="flex flex-1 items-center justify-center gap-2 rounded-lg border-[1.5px] border-border bg-white py-2.5 text-sm font-semibold text-foreground transition-all hover:border-foreground/20 hover:shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
               >
@@ -425,6 +488,7 @@ export default function AuthModal({
                 Google
               </button>
               <button
+                type="button"
                 onClick={() => goToView("telegram")}
                 className="flex flex-1 items-center justify-center gap-2 min-h-[42px] rounded-lg border-[1.5px] border-[#2AABEE]/40 bg-[#2AABEE]/5 text-sm font-semibold text-[#2AABEE] transition-all hover:border-[#2AABEE]/60 hover:shadow-[0_2px_8px_rgba(42,171,238,0.15)]"
               >
@@ -448,16 +512,21 @@ export default function AuthModal({
               {/* Name (sign up only) */}
               {view === "signup" && (
                 <div className="group relative">
+                  <label htmlFor="auth-name" className="sr-only">
+                    Your name
+                  </label>
                   <User
                     size={18}
                     weight="duotone"
                     className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted transition-colors group-focus-within:text-primary"
                   />
                   <input
+                    id="auth-name"
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your name"
+                    autoComplete="name"
                     className="w-full rounded-lg border-[1.5px] border-border bg-white py-3 pl-10 pr-4 text-sm text-foreground placeholder:text-muted/60 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
                   />
                 </div>
@@ -465,16 +534,21 @@ export default function AuthModal({
 
               {/* Email */}
               <div className="group relative">
+                <label htmlFor="auth-email" className="sr-only">
+                  Email address
+                </label>
                 <Envelope
                   size={18}
                   weight="duotone"
                   className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted transition-colors group-focus-within:text-primary"
                 />
                 <input
+                  id="auth-email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Email address"
+                  autoComplete="email"
                   className="w-full rounded-lg border-[1.5px] border-border bg-white py-3 pl-10 pr-4 text-sm text-foreground placeholder:text-muted/60 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
                 />
               </div>
@@ -487,16 +561,22 @@ export default function AuthModal({
                   weight="duotone"
                   className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted transition-colors group-focus-within:text-primary"
                 />
+                <label htmlFor="auth-password" className="sr-only">
+                  Password
+                </label>
                 <input
+                  id="auth-password"
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Password"
+                  autoComplete={isSignIn ? "current-password" : "new-password"}
                   className="w-full rounded-lg border-[1.5px] border-border bg-white py-3 pl-10 pr-11 text-sm text-foreground placeholder:text-muted/60 transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted transition-colors hover:text-foreground"
                 >
                   {showPassword ? <EyeSlash size={18} /> : <Eye size={18} />}
@@ -533,7 +613,13 @@ export default function AuthModal({
                 disabled={loading}
                 className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                {loading ? "Please wait…" : submitLabel}
+                {loading
+                  ? isForgot
+                    ? "Sending reset link…"
+                    : isSignIn
+                      ? "Signing in…"
+                      : "Creating account…"
+                  : submitLabel}
                 {!loading && <ArrowRight size={16} weight="bold" />}
               </button>
             </form>
@@ -674,14 +760,13 @@ function friendlyAuthError(err: unknown): string {
     case "auth/network-request-failed":
       return "Network error. Check your connection and try again.";
     case "auth/unauthorized-continue-uri":
-      return "This domain is not allowed for password reset. Add imora.uz in Firebase Authorized domains.";
     case "auth/unauthorized-domain":
-      return "This domain is not authorized for Google sign-in. Add it under Firebase → Authentication → Settings → Authorized domains.";
+      return "Google sign-in isn’t available on this domain. Use email or Telegram.";
     case "auth/internal-error":
       return "Google sign-in failed to start. Try again, disable strict tracking blockers for this site, or use email sign-in.";
     case "auth/popup-blocked":
       return "Pop-up was blocked. Allow pop-ups for this site, or try again.";
     default:
-      return err instanceof Error ? err.message : "Something went wrong.";
+      return "Something went wrong. Please try again.";
   }
 }

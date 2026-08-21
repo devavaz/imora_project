@@ -12,12 +12,21 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: siteUrl,                    lastModified: now, changeFrequency: "daily",   priority: 1.0 },
     { url: `${siteUrl}/pricing`,       lastModified: now, changeFrequency: "monthly", priority: 0.9 },
     { url: `${siteUrl}/admission`,     lastModified: now, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${siteUrl}/general`,       lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     { url: `${siteUrl}/partners`,      lastModified: now, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${siteUrl}/learn`,         lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     { url: `${siteUrl}/tests`,         lastModified: now, changeFrequency: "weekly",  priority: 0.9 },
-    { url: `${siteUrl}/drills`,        lastModified: now, changeFrequency: "weekly",  priority: 0.9 },
+    { url: `${siteUrl}/drills`,           lastModified: now, changeFrequency: "weekly",  priority: 0.9 },
+    { url: `${siteUrl}/drills/reading`,   lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
+    { url: `${siteUrl}/drills/listening`, lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
     { url: `${siteUrl}/courses`,       lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
     { url: `${siteUrl}/vocabulary`,    lastModified: now, changeFrequency: "weekly",  priority: 0.7 },
     { url: `${siteUrl}/podcast`,       lastModified: now, changeFrequency: "weekly",  priority: 0.7 },
+    { url: `${siteUrl}/articles`,      lastModified: now, changeFrequency: "weekly",  priority: 0.6 },
+    { url: `${siteUrl}/privacy`,       lastModified: now, changeFrequency: "yearly",  priority: 0.3 },
+    { url: `${siteUrl}/terms`,         lastModified: now, changeFrequency: "yearly",  priority: 0.3 },
+    { url: `${siteUrl}/refund-policy`, lastModified: now, changeFrequency: "yearly",  priority: 0.3 },
+    { url: `${siteUrl}/profile/about`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
   ];
 
   // ── Courses by skill ────────────────────────────────────────────────────────

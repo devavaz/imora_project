@@ -1,6 +1,12 @@
 /**
  * Leitner-style spaced repetition for vocabulary (pure, no I/O).
  * Boxes 0–5; higher box = longer interval until next review.
+ *
+ * Progress is keyed by the WORD, not by deck+word. 94 headwords appear in more
+ * than one deck ("exacerbate" is in both Essential and Health), and a word
+ * saved to "My words" is the same word you met in its home deck — learning it
+ * once should count everywhere. Legacy `deckId:word` keys are collapsed by
+ * `migrateProgressKeys` on read.
  */
 
 export type VocabRating = "again" | "hard" | "good" | "easy";
@@ -16,7 +22,17 @@ export type VocabProgressEntry = {
   updatedAt: number;
 };
 
+export type VocabProgressMap = Record<string, VocabProgressEntry>;
+
 const DAY_MS = 86_400_000;
+
+/**
+ * Box a word must reach to count as mastered. Box 5 is a 30-day interval, so
+ * it takes at least three successful reps spread over weeks — the old bar
+ * (box 4) could be cleared with two taps of "Easy" in the same minute, which
+ * made every "mastered" number on the page meaningless.
+ */
+export const MASTERED_BOX = 5;
 
 /** Interval until next review after landing on this box. */
 export function intervalMsForBox(box: number): number {
@@ -47,37 +63,85 @@ export function intervalLabelForBox(box: number): string {
 }
 
 export function stateFromBox(box: number): VocabWordState {
-  if (box >= 4) return "mastered";
+  if (box >= MASTERED_BOX) return "mastered";
   if (box >= 1) return "learning";
   return "new";
 }
 
-export function wordKey(deckId: string, word: string): string {
-  return `${deckId}:${word.trim().toLowerCase()}`;
+export function normalizeWord(word: string): string {
+  return word.trim().toLowerCase();
 }
 
-export function parseWordKey(key: string): { deckId: string; word: string } | null {
+/** Progress key for a word. Deck-independent — see the module header. */
+export function wordKey(word: string): string {
+  return `w:${normalizeWord(word)}`;
+}
+
+/** Legacy `deckId:word` key written before progress went deck-independent. */
+function legacyWordOf(key: string): string | null {
+  if (key.startsWith("w:")) return null;
   const i = key.indexOf(":");
   if (i <= 0) return null;
-  return { deckId: key.slice(0, i), word: key.slice(i + 1) };
+  return key.slice(i + 1);
 }
 
-export function isDue(
+/**
+ * Collapse legacy `deckId:word` keys onto the global `w:word` key, keeping the
+ * furthest-along entry when the same word was studied in two decks (higher box
+ * wins; ties break on `updatedAt`). Idempotent — safe to run on every read.
+ */
+export function migrateProgressKeys(map: Readonly<VocabProgressMap>): VocabProgressMap {
+  const out: VocabProgressMap = {};
+  for (const [k, v] of Object.entries(map)) {
+    if (!v) continue;
+    const legacy = legacyWordOf(k);
+    const key = legacy === null ? k : wordKey(legacy);
+    const cur = out[key];
+    if (
+      !cur ||
+      v.box > cur.box ||
+      (v.box === cur.box && (v.updatedAt ?? 0) > (cur.updatedAt ?? 0))
+    ) {
+      out[key] = v;
+    }
+  }
+  return out;
+}
+
+/** True when the word has never been rated. */
+export function isNew(entry: VocabProgressEntry | null | undefined): boolean {
+  return !entry || entry.box <= 0;
+}
+
+/** True when the word has been learned and is scheduled for review now. */
+export function isDueForReview(
   entry: VocabProgressEntry | null | undefined,
   now: number = Date.now(),
 ): boolean {
-  // Never reviewed → available to learn.
-  if (!entry) return true;
-  return entry.dueAt <= now;
+  if (isNew(entry)) return false;
+  return entry!.dueAt <= now;
+}
+
+/**
+ * Anything the learner could study right now — a new word, or a review that
+ * has come round. Kept separate from `isDueForReview` on purpose: counting new
+ * words as "due" is what made the hub greet a first-time visitor with
+ * "1,186 words due today".
+ */
+export function needsStudy(
+  entry: VocabProgressEntry | null | undefined,
+  now: number = Date.now(),
+): boolean {
+  return isNew(entry) || isDueForReview(entry, now);
 }
 
 export function dueLabel(
   entry: VocabProgressEntry | null | undefined,
   now: number = Date.now(),
 ): string {
-  if (!entry || entry.box === 0) return "New";
-  if (entry.dueAt <= now) return "Due today";
-  const days = Math.ceil((entry.dueAt - now) / DAY_MS);
+  if (isNew(entry)) return "New";
+  if (entry!.dueAt <= now) return "Due today";
+  const days = Math.ceil((entry!.dueAt - now) / DAY_MS);
   if (days <= 1) return "in 1d";
   if (days < 14) return `in ${days}d`;
   const weeks = Math.round(days / 7);
@@ -141,15 +205,17 @@ export type DeckProgressSummary = {
   mastered: number;
   learning: number;
   newCount: number;
+  /** Learned words scheduled for review now — new words are NOT counted. */
   dueCount: number;
+  /** Words the learner has met at least once. */
+  started: number;
   percent: number;
 };
 
 /** Summarize a deck given its word list and progress map. */
 export function summarizeDeckProgress(
   words: ReadonlyArray<{ word: string }>,
-  deckId: string,
-  entries: Readonly<Record<string, VocabProgressEntry>>,
+  entries: Readonly<VocabProgressMap>,
   now: number = Date.now(),
 ): DeckProgressSummary {
   let mastered = 0;
@@ -158,12 +224,12 @@ export function summarizeDeckProgress(
   let dueCount = 0;
 
   for (const w of words) {
-    const e = entries[wordKey(deckId, w.word)];
+    const e = entries[wordKey(w.word)];
     const state = e?.state ?? "new";
     if (state === "mastered") mastered++;
     else if (state === "learning") learning++;
     else newCount++;
-    if (isDue(e, now)) dueCount++;
+    if (isDueForReview(e, now)) dueCount++;
   }
 
   const total = words.length;
@@ -173,7 +239,10 @@ export function summarizeDeckProgress(
     learning,
     newCount,
     dueCount,
-    percent: total ? Math.round((mastered / total) * 100) : 0,
+    started: total - newCount,
+    // Progress means "met and retained", not "mastered" — a bar that only
+    // moves at box 5 reads as broken for the first three weeks.
+    percent: total ? Math.round(((mastered + learning * 0.5) / total) * 100) : 0,
   };
 }
 
@@ -182,12 +251,11 @@ export function mergeWordProgress<
   T extends { word: string; box: number; state: VocabWordState; due: string },
 >(
   words: T[],
-  deckId: string,
-  entries: Readonly<Record<string, VocabProgressEntry>>,
+  entries: Readonly<VocabProgressMap>,
   now: number = Date.now(),
 ): T[] {
   return words.map((w) => {
-    const e = entries[wordKey(deckId, w.word)];
+    const e = entries[wordKey(w.word)];
     if (!e) return { ...w, box: 0, state: "new" as const, due: "New" };
     return {
       ...w,
@@ -196,4 +264,85 @@ export function mergeWordProgress<
       due: dueLabel(e, now),
     };
   });
+}
+
+/* ─────────────────────────── session building ──────────────────────────── */
+
+export type StudyKind = "new" | "review";
+
+export type StudyCard<T> = {
+  w: T;
+  /** Deck the card was drawn from — themes the card in a mixed session. */
+  deckId: string;
+  kind: StudyKind;
+  box: number;
+  lapses: number;
+};
+
+export type SessionLimits = {
+  /** Max unseen words introduced in this session. */
+  newLimit: number;
+  /** Max scheduled reviews in this session. */
+  reviewLimit: number;
+};
+
+/**
+ * Build a bounded study queue: overdue reviews first (most overdue first),
+ * then new words in deck order. Duplicated headwords collapse to one card, so
+ * a word that sits in two decks is not asked twice in one sitting.
+ *
+ * Bounding the session is the point. Handing someone all 1,186 words and a
+ * "session complete" modal they can never reach is not a study plan.
+ */
+export function buildStudyQueue<T extends { word: string }>(
+  candidates: ReadonlyArray<{ deckId: string; w: T }>,
+  entries: Readonly<VocabProgressMap>,
+  limits: SessionLimits,
+  now: number = Date.now(),
+): Array<StudyCard<T>> {
+  const seen = new Set<string>();
+  const reviews: Array<StudyCard<T> & { dueAt: number }> = [];
+  const fresh: Array<StudyCard<T>> = [];
+
+  for (const { deckId, w } of candidates) {
+    const key = wordKey(w.word);
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const e = entries[key];
+    const base = { w, deckId, box: e?.box ?? 0, lapses: e?.lapses ?? 0 };
+
+    if (isNew(e)) fresh.push({ ...base, kind: "new" });
+    else if (isDueForReview(e, now)) {
+      reviews.push({ ...base, kind: "review", dueAt: e!.dueAt });
+    }
+  }
+
+  reviews.sort((a, b) => a.dueAt - b.dueAt);
+
+  const due: Array<StudyCard<T>> = reviews
+    .slice(0, Math.max(0, limits.reviewLimit))
+    .map((c) => ({ w: c.w, deckId: c.deckId, kind: c.kind, box: c.box, lapses: c.lapses }));
+
+  return [...due, ...fresh.slice(0, Math.max(0, limits.newLimit))];
+}
+
+/** Counts for a candidate pool, before session limits are applied. */
+export function countAvailable<T extends { word: string }>(
+  candidates: ReadonlyArray<{ deckId: string; w: T }>,
+  entries: Readonly<VocabProgressMap>,
+  now: number = Date.now(),
+): { newCount: number; dueCount: number } {
+  const seen = new Set<string>();
+  let newCount = 0;
+  let dueCount = 0;
+  for (const { w } of candidates) {
+    const key = wordKey(w.word);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const e = entries[key];
+    if (isNew(e)) newCount++;
+    else if (isDueForReview(e, now)) dueCount++;
+  }
+  return { newCount, dueCount };
 }

@@ -1,17 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Dialog } from "@base-ui/react/dialog";
-import { toast } from "@/lib/toast";
 import { readingRawToBand as rawToBand } from "@/lib/ielts-bands";
-import { StickyNote, Trash2, X } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { useTestsHubHref } from "@/lib/tests-hub";
 import { useAuth } from "@/context/AuthContext";
-import { markTestDone } from "@/lib/completed-tests";
 import type { MockHooks } from "@/lib/mock-exam";
 import {
   CdExamNav,
@@ -20,15 +15,29 @@ import {
   CdPartBanner,
   CdPauseOverlay,
   CdScoringVeil,
+  CdSubmitConfirm,
+  CdStartGate,
   ExamResultsDialog,
   candidateIdFrom,
+  describeSavedAt,
+  focusQuestion,
+  hasAnswer,
+  useExamDraft,
+  useExamSubmission,
+  useUnloadGuard,
   type CdNotice,
 } from "@/components/exam";
 import { useExamClock } from "@/components/exam/exam-clock";
+import {
+  HighlightControls,
+  usePassageHighlights,
+} from "@/components/exam/passage-highlights";
 import type {
   CambridgeTest,
   ReadingPassage,
 } from "@/data/cambridge/types";
+
+import { RotateCcw, Trash2 } from "lucide-react";
 
 import { isAnswerCorrect, type AnswerValue } from "./reading-questions";
 import { CdQuestions } from "../cd-questions";
@@ -40,44 +49,6 @@ interface ReadingExamProps {
   restrictToPart?: 1 | 2 | 3;
   /** Present when running inside a full-mock; suppresses review + hub exit. */
   mock?: MockHooks;
-}
-
-interface Highlight {
-  id: string;
-  text: string;
-  color: "yellow" | "crimson" | "teal";
-  paragraphId: string;
-  note?: string;
-}
-
-/**
- * Strip inline markup from passage text — `**bold**` and `_italic_` — returning
- * the display string (markers removed) plus the styled ranges in display
- * coordinates. Rendering off the display string keeps highlight text-matching
- * working (the DOM/selection never contains markers). Unmatched markers are left
- * as literal text. Italic uses `_` so it never collides with bold's `**`.
- */
-function stripMarkers(raw: string): {
-  display: string;
-  bold: Array<[number, number]>;
-  italic: Array<[number, number]>;
-} {
-  const bold: Array<[number, number]> = [];
-  const italic: Array<[number, number]> = [];
-  let display = "";
-  let last = 0;
-  const re = /\*\*([\s\S]+?)\*\*|_([\s\S]+?)_/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(raw)) !== null) {
-    display += raw.slice(last, m.index);
-    const start = display.length;
-    const content = m[1] !== undefined ? m[1] : (m[2] as string);
-    display += content;
-    (m[1] !== undefined ? bold : italic).push([start, display.length]);
-    last = re.lastIndex;
-  }
-  display += raw.slice(last);
-  return { display, bold, italic };
 }
 
 /**
@@ -139,10 +110,39 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
   const inRangeCount = inRangeEnd - inRangeStart + 1;
   const totalTime = restrictedPassage ? 1200 : 3600;
 
+  // Declared before the clock: the clock freezes on `submitted`/`submitting`,
+  // so it cannot be the thing this hook reads its elapsed time from.
+  const exam = useExamSubmission({
+    module: "reading",
+    bookId: test.bookId,
+    testNumber: test.testNumber,
+    restrictTo: restrictedPassage?.number,
+    inRangeCount,
+    mock,
+  });
+  const { submitted, submitting, score, correctAnswers, timeUsedSeconds } = exam;
+
   const [isPaused, setIsPaused] = useState(false);
   const { isFullscreen, toggleFullscreen } = useExamFocus({ active: !isPaused });
 
   const [activeQuestion, setActiveQuestion] = useState(inRangeStart);
+
+  /**
+   * Crash recovery. A full paper is an hour of work living only in React state,
+   * so answers, flags, position and the clock are mirrored to localStorage and
+   * offered back on the next mount. Suppressed inside a full mock: the runner
+   * owns that sitting end to end, and a half-finished section is not resumable.
+   */
+  const draftKey = mock
+    ? null
+    : `reading:${test.bookId}:${test.testNumber}:${restrictToPart ?? "full"}`;
+  const [resumeOffer, setResumeOffer] = useState<{
+    answers: Record<number, AnswerValue>;
+    marked: Record<number, boolean>;
+    activeQuestion: number;
+    secondsLeft: number;
+    savedAt: number;
+  } | null>(null);
 
   // Real CBT behavior: only ONE passage (+ its questions) is on screen at a
   // time. Switching parts is a discrete page swap via the Part tabs at the
@@ -167,12 +167,8 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
     setActiveQuestion(inRangeStart);
   }, [inRangeStart]);
 
-  const [submitted, setSubmitted] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [score, setScore] = useState<number | null>(null);
   const [resultsOpen, setResultsOpen] = useState(false);
 
-  const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [fontSize, setFontSize] = useState<"sm" | "base" | "lg">("base");
   const [fontFamily, setFontFamily] = useState<"serif" | "sans">("sans");
   // Left pane width as a percentage of the panes container.
@@ -184,19 +180,13 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
   const [submitConfirmOpen, setSubmitConfirmOpen] = useState(false);
   const [notices, setNotices] = useState<CdNotice[]>([]);
 
-  // Highlight selection state
-  const [selectedText, setSelectedText] = useState("");
-  const [selectedParagraphId, setSelectedParagraphId] = useState("");
-  const [selectionCoordinates, setSelectionCoordinates] = useState<{ x: number; y: number } | null>(null);
-  const [noteMode, setNoteMode] = useState(false);
-  const [noteInput, setNoteInput] = useState("");
-  const [clickedHighlight, setClickedHighlight] = useState<{
-    highlight: Highlight;
-    x: number;
-    y: number;
-  } | null>(null);
-
   const passageRef = useRef<HTMLDivElement>(null);
+  // User highlights — offsets into each `data-hl-block`, so a selection that
+  // spans paragraphs, repeats elsewhere in the text, or overlaps an existing
+  // highlight all behave.
+  const hl = usePassageHighlights(passageRef, {
+    boldClassName: "font-bold text-slate-900",
+  });
   const questionsRef = useRef<HTMLDivElement>(null);
   const questionRefs = useRef<Record<number, HTMLElement | null>>({});
   const passageRefs = useRef<Record<number, HTMLElement | null>>({});
@@ -211,7 +201,8 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
   // before the first tick, a full second after mount.
   const clock = useExamClock({
     total: totalTime,
-    paused: isPaused || submitted || submitting,
+    // The resume prompt covers the paper, so the clock must not run behind it.
+    paused: isPaused || submitted || submitting || resumeOffer !== null,
     onTick: (secondsLeft) => {
       if (secondsLeft <= 900) {
         pushNotice({ id: "t-15", tone: "info", text: "You have 15 minutes left." });
@@ -232,13 +223,6 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
       if (mock && !submitted && !submitting) void submitExam();
     },
   });
-
-  /** Seconds spent so far — captured at submit, since the clock is not state. */
-  const [timeUsedSeconds, setTimeUsedSeconds] = useState(0);
-
-  // Answer key is empty during the exam (stripped server-side) and filled from
-  // POST /api/exams/submit after the server scores the paper.
-  const [correctAnswers, setCorrectAnswers] = useState<Record<number, AnswerValue>>({});
 
   const handleAnswer = useCallback((qNum: number, value: AnswerValue) => {
     setAnswers((prev) => ({ ...prev, [qNum]: value }));
@@ -276,167 +260,11 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
     }
 
     const el = questionRefs.current[qNum];
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      focusQuestion(el);
+    }
   }, [test.reading, activeQuestion]);
-
-  // Highlights — selection menu
-  const handleMouseUp = (e: React.MouseEvent, paragraphId: string) => {
-    if (e.detail >= 2) {
-      window.getSelection()?.removeAllRanges();
-      setSelectionCoordinates(null);
-      setSelectedText("");
-      setSelectedParagraphId("");
-      setClickedHighlight(null);
-      return;
-    }
-
-    const selection = window.getSelection();
-    if (selection && selection.toString().trim().length > 0) {
-      const text = selection.toString();
-      const range = selection.getRangeAt(0);
-      const rect = range.getBoundingClientRect();
-      const container = passageRef.current;
-      if (container) {
-        const containerRect = container.getBoundingClientRect();
-        setSelectedText(text);
-        setSelectedParagraphId(paragraphId);
-        setNoteMode(false);
-        setNoteInput("");
-        setClickedHighlight(null);
-        setSelectionCoordinates({
-          x: Math.max(10, rect.left - containerRect.left + (rect.width / 2) - 80),
-          y: rect.top - containerRect.top + container.scrollTop - 48,
-        });
-      }
-    } else {
-      setSelectionCoordinates(null);
-    }
-  };
-
-  const addHighlight = (color: "yellow" | "crimson" | "teal", noteText?: string) => {
-    if (!selectedText.trim() || !selectedParagraphId) return;
-    const newHl: Highlight = {
-      id: Math.random().toString(36).substring(2, 9),
-      text: selectedText,
-      color,
-      paragraphId: selectedParagraphId,
-      note: noteText || undefined,
-    };
-    setHighlights((prev) => [...prev, newHl]);
-    setSelectionCoordinates(null);
-    setSelectedText("");
-    setNoteMode(false);
-    setNoteInput("");
-    toast.success(noteText ? "Note saved." : "Highlighted.");
-  };
-
-  const clearHighlight = (id: string) => {
-    setHighlights((prev) => prev.filter((h) => h.id !== id));
-  };
-
-  const renderTextWithHighlights = (text: string, paragraphId: string) => {
-    // Passage bold: `**text**` (authoring markup from the admin editor) is
-    // stripped to display text + bold ranges. We render off the display text so
-    // highlight text-matching (which sees the rendered/selected string, no `**`)
-    // keeps working, and bold ranges are applied inside each rendered slice.
-    const { display, bold, italic } = stripMarkers(text);
-    const inRange = (ranges: Array<[number, number]>, i: number) =>
-      ranges.some(([s, e]) => i >= s && i < e);
-    const renderSlice = (from: number, to: number): React.ReactNode => {
-      if (to <= from) return null;
-      // Split the slice at every bold/italic boundary so overlapping styles nest.
-      const pts = new Set<number>([from, to]);
-      for (const [s, e] of [...bold, ...italic]) {
-        if (s > from && s < to) pts.add(s);
-        if (e > from && e < to) pts.add(e);
-      }
-      const bounds = [...pts].sort((a, b) => a - b);
-      const parts: React.ReactNode[] = [];
-      for (let i = 0; i < bounds.length - 1; i++) {
-        const a = bounds[i];
-        const b = bounds[i + 1];
-        let node: React.ReactNode = display.slice(a, b);
-        if (inRange(italic, a)) node = <em>{node}</em>;
-        if (inRange(bold, a)) {
-          node = (
-            <strong className="font-bold text-slate-900 dark:text-slate-100">
-              {node}
-            </strong>
-          );
-        }
-        parts.push(<React.Fragment key={`slice-${a}`}>{node}</React.Fragment>);
-      }
-      return parts;
-    };
-
-    const pHighlights = highlights.filter((h) => h.paragraphId === paragraphId);
-    if (pHighlights.length === 0) return <>{renderSlice(0, display.length)}</>;
-
-    interface Segment { start: number; end: number; highlight: Highlight }
-    const segments: Segment[] = [];
-    pHighlights.forEach((hl) => {
-      let index = display.indexOf(hl.text);
-      while (index !== -1) {
-        segments.push({ start: index, end: index + hl.text.length, highlight: hl });
-        index = display.indexOf(hl.text, index + 1);
-      }
-    });
-    segments.sort((a, b) => a.start - b.start);
-    const nonOverlapping: Segment[] = [];
-    let lastEnd = 0;
-    for (const seg of segments) {
-      if (seg.start >= lastEnd) {
-        nonOverlapping.push(seg);
-        lastEnd = seg.end;
-      }
-    }
-
-    // Every pushed entry is wrapped in a keyed Fragment so React 19 doesn't
-    // warn about un-keyed children when the array mixes raw strings (between
-    // highlights) with keyed <span> elements.
-    const nodes: React.ReactNode[] = [];
-    let cursor = 0;
-    let pushed = 0;
-    const push = (node: React.ReactNode) => {
-      nodes.push(
-        <React.Fragment key={`hl-frag-${pushed++}`}>{node}</React.Fragment>,
-      );
-    };
-    nonOverlapping.forEach((seg, idx) => {
-      if (seg.start > cursor) push(renderSlice(cursor, seg.start));
-      let cls = "bg-amber-100 dark:bg-amber-950/30 border-b-2 border-amber-400 cursor-pointer";
-      if (seg.highlight.color === "crimson") cls = "bg-rose-100 dark:bg-rose-950/30 border-b-2 border-rose-400 cursor-pointer";
-      else if (seg.highlight.color === "teal") cls = "bg-emerald-100 dark:bg-emerald-950/30 border-b-2 border-emerald-400 cursor-pointer";
-      push(
-        <span
-          key={`hl-${seg.highlight.id}-${idx}`}
-          className={cls}
-          onClick={(e) => {
-            e.stopPropagation();
-            const spanRect = e.currentTarget.getBoundingClientRect();
-            const container = passageRef.current;
-            if (container) {
-              const containerRect = container.getBoundingClientRect();
-              setSelectionCoordinates(null);
-              setClickedHighlight({
-                highlight: seg.highlight,
-                x: Math.max(10, spanRect.left - containerRect.left + spanRect.width / 2 - 100),
-                y: spanRect.top - containerRect.top + container.scrollTop - 8,
-              });
-            }
-          }}
-        >
-          {renderSlice(seg.start, seg.end)}
-          {seg.highlight.note && (
-            <span className="ml-0.5 inline-flex items-center"><StickyNote className="w-3 h-3 text-slate-600" /></span>
-          )}
-        </span>,
-      );
-      cursor = seg.end;
-    });
-    if (cursor < display.length) push(renderSlice(cursor, display.length));
-    return <>{nodes}</>;
-  };
 
   // Stats
   const answeredCount = useMemo(() => {
@@ -451,80 +279,62 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
     return count;
   }, [answers, inRangeStart, inRangeEnd]);
 
-  const submitExam = async () => {
-    // Read the clock once here — it is not React state, so the results dialog
-    // needs the elapsed time captured at submit rather than derived at render.
-    const used = totalTime - clock.get();
-    setTimeUsedSeconds(used);
-    // Freeze the timer via `submitting` — never flip `isPaused` or the pause
-    // overlay flashes before the results dialog opens.
-    setSubmitting(true);
-    try {
-      const res = await fetch("/api/exams/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          module: "reading",
-          bookId: test.bookId,
-          testNumber: test.testNumber,
-          answers,
-          restrictToPart: restrictedPassage?.number,
-          durationSeconds: used,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Submit failed");
+  const draft = useExamDraft<{
+    answers: Record<number, AnswerValue>;
+    marked: Record<number, boolean>;
+    activeQuestion: number;
+  }>(draftKey, () => {
+    if (submitted || submitting || resumeOffer) return null;
+    if (answeredCount === 0) return null; // nothing worth restoring yet
+    return {
+      answers,
+      marked: markedQuestions,
+      activeQuestion,
+      secondsLeft: clock.get(),
+    };
+  });
 
-      const keyMap: Record<number, AnswerValue> = {};
-      if (data.correctAnswers && typeof data.correctAnswers === "object") {
-        for (const [k, v] of Object.entries(data.correctAnswers as Record<string, AnswerValue>)) {
-          keyMap[Number(k)] = v;
-        }
-      }
-      setCorrectAnswers(keyMap);
-      setScore(typeof data.correct === "number" ? data.correct : 0);
-      setSubmitted(true);
-      // In a full mock there is no between-section review — report the band up
-      // and let the runner advance. Otherwise open the standard results dialog.
-      if (mock) {
-        const correct = typeof data.correct === "number" ? data.correct : 0;
-        const total = typeof data.total === "number" ? data.total : inRangeCount;
-        const band = typeof data.band === "number" ? data.band : rawToBand(correct);
-        mock.onComplete({ skill: "Reading", band, raw: correct, total });
-      } else {
-        setResultsOpen(true);
-      }
+  // A draft only becomes an offer once — `restored` is read at mount and then
+  // stays put, so this cannot re-fire and stomp on live answers.
+  useEffect(() => {
+    if (!draft.restored) return;
+    setResumeOffer({
+      answers: draft.restored.answers ?? {},
+      marked: draft.restored.marked ?? {},
+      activeQuestion: draft.restored.activeQuestion ?? inRangeStart,
+      secondsLeft: draft.restored.secondsLeft,
+      savedAt: draft.restored.savedAt,
+    });
+  }, [draft.restored, inRangeStart]);
 
-      if (typeof data.sessionKey === "string") {
-        markTestDone(data.sessionKey);
-      } else {
-        markTestDone(
-          `reading:${test.bookId}/test-${test.testNumber}:${restrictedPassage ? `passage-${restrictedPassage.number}` : "full"}`,
-        );
-      }
+  // Write on every answer, flag or move. The hook throttles and re-reads the
+  // clock at write time, so an idle stretch still saves an honest countdown.
+  useEffect(() => {
+    draft.save();
+  }, [draft, answers, markedQuestions, activeQuestion]);
 
-      // Notify home dashboards (session already written server-side).
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("get9:session-recorded"));
-      }
+  // The draft survives a reload; it cannot survive the tab being closed while
+  // the clock runs down, so still ask before leaving a paper in progress.
+  useUnloadGuard(!mock && !submitted && !submitting && answeredCount > 0);
 
-      const correct = typeof data.correct === "number" ? data.correct : 0;
-      const total = typeof data.total === "number" ? data.total : inRangeCount;
-      if (restrictedPassage) {
-        const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
-        toast.success(`Submitted — ${correct}/${total} correct (${pct}% accuracy)`);
-      } else {
-        const band =
-          typeof data.band === "number" ? data.band : rawToBand(correct);
-        toast.success(`Submitted — ${correct}/${total} correct (Band ${band.toFixed(1)})`);
-      }
-    } catch (e) {
-      toast.error((e as Error).message || "Could not submit exam");
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const submitExam = useCallback(
+    () => exam.submit(answers, totalTime - clock.get()),
+    [exam, answers, totalTime, clock],
+  );
+
+  // Scored and recorded — the recovery copy has nothing left to recover, and
+  // the results dialog opens off the same flag (a mock reviews at the end).
+  //
+  // The ref makes this fire on the transition rather than on the dependency
+  // list: `submitted` stays true for the rest of the sitting, so any re-run
+  // would reopen the dialog the moment the test taker closed it to review.
+  const scoredRef = useRef(false);
+  useEffect(() => {
+    if (!submitted || scoredRef.current) return;
+    scoredRef.current = true;
+    draft.clear();
+    if (!mock) setResultsOpen(true);
+  }, [submitted, draft, mock]);
 
   // Real drag-to-resize on the divider. We attach mousemove/mouseup to the
   // document while dragging so the cursor doesn't escape the handle. Touch
@@ -677,96 +487,19 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
       {/* MAIN — two panes with a draggable divider */}
       <div
         ref={panesContainerRef}
-        className="flex-1 flex overflow-hidden relative bg-white"
+        className="flex-1 flex overflow-hidden relative bg-white max-md:flex-col"
       >
         {/* PASSAGE PANE */}
         <div
           ref={passageRef}
           style={{ width: `${leftPercent}%` }}
+          onMouseUp={hl.onMouseUp}
           className={cn(
-            "flex flex-col h-full relative overflow-y-auto",
+            "flex flex-col h-full relative overflow-y-auto max-md:!h-[38%] max-md:!min-h-[160px] max-md:!w-full",
             !isDragging && "transition-[width] duration-150",
           )}
         >
-          {/* Selection menu */}
-          {selectionCoordinates && (
-            <div
-              className="absolute bg-white border border-slate-200 shadow-lg rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 z-40"
-              style={{ top: `${selectionCoordinates.y}px`, left: `${selectionCoordinates.x}px` }}
-              onMouseDown={(e) => e.preventDefault()}
-            >
-              {noteMode ? (
-                <>
-                  <StickyNote className="w-3 h-3 text-slate-500 shrink-0" />
-                  <input
-                    autoFocus
-                    value={noteInput}
-                    onChange={(e) => setNoteInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") addHighlight("yellow", noteInput || undefined);
-                      if (e.key === "Escape") { setNoteMode(false); setNoteInput(""); }
-                    }}
-                    placeholder="Type a note…"
-                    className="text-[11px] w-40 border border-slate-200 rounded px-1.5 py-0.5 outline-none focus:border-slate-400 bg-white"
-                  />
-                  <span className="w-px h-4 bg-slate-200 shrink-0" />
-                  <button onClick={() => addHighlight("yellow", noteInput || undefined)} className="w-4 h-4 rounded-full bg-amber-400 border border-amber-500 hover:scale-125 transition-transform shrink-0" title="Save as yellow" />
-                  <button onClick={() => addHighlight("crimson", noteInput || undefined)} className="w-4 h-4 rounded-full bg-rose-400 border border-rose-500 hover:scale-125 transition-transform shrink-0" title="Save as red" />
-                  <button onClick={() => addHighlight("teal", noteInput || undefined)} className="w-4 h-4 rounded-full bg-emerald-400 border border-emerald-500 hover:scale-125 transition-transform shrink-0" title="Save as teal" />
-                  <button onClick={() => { setNoteMode(false); setNoteInput(""); }} className="ml-0.5 text-slate-400 hover:text-slate-700 transition-colors" title="Cancel">
-                    <X className="w-3 h-3" />
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button onClick={() => addHighlight("yellow")} className="w-4 h-4 rounded-full bg-amber-400 border border-amber-500 hover:scale-125 transition-transform" title="Yellow highlight" />
-                  <button onClick={() => addHighlight("crimson")} className="w-4 h-4 rounded-full bg-rose-400 border border-rose-500 hover:scale-125 transition-transform" title="Red highlight" />
-                  <button onClick={() => addHighlight("teal")} className="w-4 h-4 rounded-full bg-emerald-400 border border-emerald-500 hover:scale-125 transition-transform" title="Teal highlight" />
-                  <span className="w-px h-4 bg-slate-200" />
-                  <button
-                    onClick={() => setNoteMode(true)}
-                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600 hover:text-slate-900 transition-colors"
-                  >
-                    <StickyNote className="w-3 h-3" />
-                    Note
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-
-          {/* Clicked-highlight popover */}
-          {clickedHighlight && (
-            <div
-              className="absolute bg-white border border-slate-200 shadow-lg rounded-lg z-40 min-w-[160px] max-w-[240px]"
-              style={{ top: `${clickedHighlight.y}px`, left: `${clickedHighlight.x}px` }}
-              onMouseDown={(e) => e.preventDefault()}
-            >
-              {clickedHighlight.highlight.note && (
-                <div className="px-3 pt-2.5 pb-2 border-b border-slate-100">
-                  <p className="text-[11px] text-slate-500 font-medium uppercase tracking-wider mb-1">Note</p>
-                  <p className="text-xs text-slate-800 leading-snug">{clickedHighlight.highlight.note}</p>
-                </div>
-              )}
-              <div className="flex items-center gap-1 px-2 py-1.5">
-                <button
-                  onClick={() => { clearHighlight(clickedHighlight.highlight.id); setClickedHighlight(null); }}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 text-[11px] font-medium text-rose-600 hover:bg-rose-50 rounded-md px-2 py-1 transition-colors"
-                >
-                  <Trash2 className="w-3 h-3" />
-                  Remove
-                </button>
-                <span className="w-px h-4 bg-slate-200 shrink-0" />
-                <button
-                  onClick={() => setClickedHighlight(null)}
-                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-50 rounded-md transition-colors"
-                  title="Close"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            </div>
-          )}
+          <HighlightControls api={hl} />
 
           <div style={{ zoom: fontZoom }} className={`px-4 py-5 ${fontFamily === "serif" ? "font-serif" : ""}`}>
             {visiblePassages.map((passage) => (
@@ -844,7 +577,6 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                             <div
                               key={paraId}
                               id={paraId}
-                              onMouseUp={(e) => handleMouseUp(e, paraId)}
                               className={
                                 sectionHeading
                                   ? "flex flex-col gap-1.5"
@@ -868,8 +600,11 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                                 />
                               ) : null}
                               {only ? (
-                                <p className="flex-1 text-[16px] leading-[23px] text-black">
-                                  {renderTextWithHighlights(only, paraId)}
+                                <p
+                                  data-hl-block={paraId}
+                                  className="flex-1 text-[16px] leading-[23px] text-black"
+                                >
+                                  {hl.renderBlock(only, paraId)}
                                 </p>
                               ) : null}
                             </div>
@@ -892,7 +627,6 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                               return (
                                 <div
                                   key={blockId}
-                                  onMouseUp={(e) => handleMouseUp(e, paraId)}
                                   className={
                                     showHeading
                                       ? "flex flex-col gap-1.5"
@@ -913,8 +647,11 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                                       aria-hidden
                                     />
                                   ) : null}
-                                  <p className="flex-1 text-[16px] leading-[23px] text-black">
-                                    {renderTextWithHighlights(block, paraId)}
+                                  <p
+                                    data-hl-block={blockId}
+                                    className="flex-1 text-[16px] leading-[23px] text-black"
+                                  >
+                                    {hl.renderBlock(block, blockId)}
                                   </p>
                                 </div>
                               );
@@ -954,7 +691,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
             else if (e.key === "End") setLeftPercent(75);
           }}
           className={cn(
-            "relative w-px bg-[#767676] group cursor-col-resize select-none shrink-0 focus:outline-none",
+            "relative w-px bg-[#767676] group cursor-col-resize select-none shrink-0 focus:outline-none max-md:h-px max-md:w-full max-md:cursor-row-resize",
             isDragging && "bg-[#568cc3]",
           )}
           title="Drag to resize · double-click to reset · arrow keys to nudge"
@@ -983,7 +720,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
           ref={questionsRef}
           style={{ width: `${rightPercent}%` }}
           className={cn(
-            "relative h-full min-h-0 overflow-y-auto",
+            "relative h-full min-h-0 overflow-y-auto max-md:!h-auto max-md:!min-h-0 max-md:!w-full max-md:flex-1",
             !isDragging && "transition-[width] duration-150",
           )}
         >
@@ -1033,6 +770,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
         activeQuestion={activeQuestion}
         answers={answers}
         marked={markedQuestions}
+        onToggleMark={toggleMark}
         submitted={submitted}
         isCorrect={(q) => isAnswerCorrect(answers[q], correctAnswers[q])}
         onJumpToPart={(n) => {
@@ -1091,57 +829,56 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
         onResume={() => setIsPaused(false)}
       />
 
+      {/* Recovery prompt. Restoring is never automatic — a day-old draft from a
+          different sitting must not quietly overwrite a fresh start. */}
+      <CdStartGate
+        open={resumeOffer !== null}
+        icon={<RotateCcw className="h-6 w-6" />}
+        title="Resume your test?"
+        description={
+          resumeOffer ? (
+            <>
+              We saved this paper {describeSavedAt(resumeOffer.savedAt)} with{" "}
+              <strong>
+                {Object.values(resumeOffer.answers).filter(hasAnswer).length}{" "}
+                answered
+              </strong>{" "}
+              and {Math.floor(resumeOffer.secondsLeft / 60)} minutes left on the
+              clock.
+            </>
+          ) : null
+        }
+        actionLabel="Resume test"
+        onStart={() => {
+          if (!resumeOffer) return;
+          setAnswers(resumeOffer.answers);
+          setMarkedQuestions(resumeOffer.marked);
+          setActiveQuestion(resumeOffer.activeQuestion);
+          clock.restore(resumeOffer.secondsLeft);
+          setResumeOffer(null);
+        }}
+        secondaryAction={{
+          label: "Start over",
+          icon: <Trash2 className="h-3.5 w-3.5" />,
+          onClick: () => {
+            draft.clear();
+            setResumeOffer(null);
+          },
+        }}
+      />
+
       <CdScoringVeil open={submitting} />
 
-      {/* Submit confirmation dialog */}
-      <Dialog.Root open={submitConfirmOpen} onOpenChange={setSubmitConfirmOpen}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" />
-          <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl outline-none">
-            <Dialog.Title className="text-base font-semibold tracking-tight">
-              Submit test?
-            </Dialog.Title>
-            <Dialog.Description className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-              {inRangeCount - answeredCount > 0 ? (
-                <>
-                  You have{" "}
-                  <span className="font-semibold text-rose-600">
-                    {inRangeCount - answeredCount}{" "}
-                    {inRangeCount - answeredCount === 1 ? "question" : "questions"} unanswered
-                  </span>
-                  . This action cannot be undone.
-                </>
-              ) : (
-                "All questions answered. This action cannot be undone."
-              )}
-            </Dialog.Description>
-            {Object.values(markedQuestions).filter(Boolean).length > 0 && (
-              <p className="mt-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                {Object.values(markedQuestions).filter(Boolean).length} question
-                {Object.values(markedQuestions).filter(Boolean).length > 1 ? "s" : ""} still flagged for review.
-              </p>
-            )}
-            <div className="mt-5 flex gap-2">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => setSubmitConfirmOpen(false)}
-              >
-                Go back
-              </Button>
-              <Button
-                className="flex-1"
-                onClick={() => {
-                  setSubmitConfirmOpen(false);
-                  submitExam();
-                }}
-              >
-                Submit
-              </Button>
-            </div>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <CdSubmitConfirm
+        open={submitConfirmOpen}
+        unanswered={inRangeCount - answeredCount}
+        markedCount={Object.values(markedQuestions).filter(Boolean).length}
+        onCancel={() => setSubmitConfirmOpen(false)}
+        onConfirm={() => {
+          setSubmitConfirmOpen(false);
+          void submitExam();
+        }}
+      />
 
       <ExamResultsDialog
         open={resultsOpen}
@@ -1161,6 +898,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
         questionStart={inRangeStart}
         questionCount={inRangeCount}
         isCorrect={(qNum) => isAnswerCorrect(answers[qNum], correctAnswers[qNum])}
+        hasAnswer={(qNum) => hasAnswer(answers[qNum])}
         onJumpToQuestion={scrollToQuestion}
         reviewLabel="Close & review answers"
       />

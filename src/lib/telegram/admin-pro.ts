@@ -14,7 +14,8 @@
  * [plan] = 1month | 3month | 6month | lifetime  (default 1month)
  */
 
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { adminAuth } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { PLANS, isPlanId, isProActive } from "@/lib/plans";
 import {
   activateSubscription,
@@ -63,7 +64,7 @@ export interface ResolvedUser {
 
 function profileSummary(
   uid: string,
-  data: FirebaseFirestore.DocumentData,
+  data: Record<string, unknown>,
 ): ResolvedUser {
   return {
     uid,
@@ -87,25 +88,25 @@ export async function resolveUser(
   const q = token.trim().replace(/^@/, "");
   if (!q) return null;
 
-  const direct = await adminDb.collection("profiles").doc(q).get();
+  const direct = await db.collection("profiles").doc(q).get();
   if (direct.exists) return profileSummary(q, direct.data()!);
 
   if (/^\d{5,}$/.test(q)) {
     const tgUid = `telegram:${q}`;
-    const byTg = await adminDb.collection("profiles").doc(tgUid).get();
+    const byTg = await db.collection("profiles").doc(tgUid).get();
     if (byTg.exists) return profileSummary(tgUid, byTg.data()!);
 
-    const chat = await adminDb.collection("telegramChats").doc(q).get();
+    const chat = await db.collection("telegramChats").doc(q).get();
     if (chat.exists && chat.data()?.uid) {
       const uid = String(chat.data()!.uid);
-      const p = await adminDb.collection("profiles").doc(uid).get();
+      const p = await db.collection("profiles").doc(uid).get();
       if (p.exists) return profileSummary(uid, p.data()!);
     }
   }
 
   if (q.includes("@")) {
     for (const email of [q.toLowerCase(), q]) {
-      const byEmail = await adminDb
+      const byEmail = await db
         .collection("profiles")
         .where("email", "==", email)
         .limit(5)
@@ -117,7 +118,7 @@ export async function resolveUser(
     }
     try {
       const authUser = await adminAuth.getUserByEmail(q);
-      const p = await adminDb.collection("profiles").doc(authUser.uid).get();
+      const p = await db.collection("profiles").doc(authUser.uid).get();
       if (p.exists) return profileSummary(authUser.uid, p.data()!);
       return {
         uid: authUser.uid,
@@ -134,7 +135,7 @@ export async function resolveUser(
 
   try {
     const authUser = await adminAuth.getUser(q);
-    const p = await adminDb.collection("profiles").doc(authUser.uid).get();
+    const p = await db.collection("profiles").doc(authUser.uid).get();
     if (p.exists) return profileSummary(authUser.uid, p.data()!);
     return {
       uid: authUser.uid,
@@ -219,7 +220,7 @@ export async function handleAdminProCommand(text: string): Promise<string> {
     const user = await resolveUser(userToken);
     if (!user) return `❌ User not found: ${userToken}`;
 
-    const ref = adminDb.collection("profiles").doc(user.uid);
+    const ref = db.collection("profiles").doc(user.uid);
     const snap = await ref.get();
     if (!snap.exists) {
       await ref.set(
@@ -245,7 +246,7 @@ export async function handleAdminProCommand(text: string): Promise<string> {
           : plan;
 
     try {
-      await adminDb.collection("payment_orders").doc().set({
+      await db.collection("payment_orders").doc().set({
         uid: user.uid,
         plan,
         amount: 0,
@@ -258,7 +259,7 @@ export async function handleAdminProCommand(text: string): Promise<string> {
           plan === "lifetime"
             ? null
             : (
-                await adminDb.collection("profiles").doc(user.uid).get()
+                await db.collection("profiles").doc(user.uid).get()
               ).data()?.proExpiresAt ?? null,
         meta: { admin_activation: true, via: "telegram_bot" },
       });

@@ -25,7 +25,7 @@
  *   FISH_TTS_MODEL=s2.1-pro-free FISH_API_KEY=… node scripts/tts/synth.mjs --script=<id> --provider=fish --wire
  */
 
-import { readFileSync, mkdirSync, writeFileSync, existsSync, copyFileSync } from "node:fs";
+import { readFileSync, mkdirSync, writeFileSync, existsSync, copyFileSync, rmSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
@@ -88,6 +88,17 @@ const GEMINI_TO_ELEVEN = {
   puck: "George", orus: "Brian", fenrir: "Brian", enceladus: "Brian",
   kore: "Lily", zephyr: "Lily", aoede: "Alice", leda: "Matilda", despina: "Alice",
 };
+// Kokoro British ids → the same ElevenLabs British set.
+const KOKORO_TO_ELEVEN = {
+  bm_george: "George",
+  bm_daniel: "Daniel",
+  bm_fable: "Brian",
+  bm_lewis: "Brian",
+  bf_alice: "Alice",
+  bf_emma: "Lily",
+  bf_isabella: "Matilda",
+  bf_lily: "Lily",
+};
 
 // Kokoro voice → Amazon Polly British Neural voice ID.
 // Polly has 4 British Neural voices: Brian (M), Amy (F), Emma (F), Arthur (M).
@@ -106,6 +117,10 @@ const GEMINI_TO_POLLY = {
   charon: "Brian", algenib: "Brian", iapetus: "Brian", puck: "Brian",
   orus: "Brian", fenrir: "Brian", enceladus: "Brian",
   kore: "Emma", zephyr: "Amy", aoede: "Amy", leda: "Emma", despina: "Amy",
+};
+// Scripts may already name a Polly Neural en-GB voice.
+const POLLY_NEURAL_GB = {
+  brian: "Brian", amy: "Amy", emma: "Emma", arthur: "Arthur",
 };
 
 // Kokoro / Gemini / short aliases → Fish Audio British library reference_ids.
@@ -128,9 +143,9 @@ const FISH_BRITISH = {
   // Soft thoughtful female
   bf_lily: "8a6bdd6f059f40c4ab33beee0e483f1c", // British Female Assent
   despina: "8a6bdd6f059f40c4ab33beee0e483f1c",
-  // Neutral / confident male
-  bm_daniel: "ae1ae64ba79a4af59e27996194267529", // Confident British Male
-  charon: "ae1ae64ba79a4af59e27996194267529",
+  // Neutral / calm male
+  bm_daniel: "e5f3047b09ab468da84ca21e3f511680", // british male calm
+  charon: "e5f3047b09ab468da84ca21e3f511680",
   // Casual conversational male
   bm_fable: "538f05d40ae34e25ad563531e1f57e0c", // Conversational British Male
   fenrir: "538f05d40ae34e25ad563531e1f57e0c",
@@ -142,10 +157,8 @@ const FISH_BRITISH = {
 /** Larger British cast pools — rotated per script id so drills don't all sound identical. */
 const FISH_MALE_POOL = [
   { id: "65c0b8155c464a648161af8877404f11", label: "Brian British" },
-  { id: "ae1ae64ba79a4af59e27996194267529", label: "Confident British Male" },
   { id: "538f05d40ae34e25ad563531e1f57e0c", label: "Conversational British Male" },
   { id: "1c591f7947194c7da9f0fc76ea924bc0", label: "british voice over 2.0" },
-  { id: "5e79e8f5d2b345f98baa8c83c947532d", label: "Paddington British narrator" },
   { id: "72324f5951924b2eb27faaf5630153b4", label: "David British Storyteller" },
   { id: "55f0cafef00f4e16808bcd75c4b41a6f", label: "Henry British Narrator" },
   { id: "c7882ea59889473cb667d3c7b16cd6f1", label: "British Reporter" },
@@ -254,14 +267,94 @@ function resolveGeminiVoice(name) {
   if (LEGACY_TO_GEMINI[n]) return LEGACY_TO_GEMINI[n];
   return null;
 }
+
+// Gemini TTS often returns HTTP 200 + finishReason OTHER and no audio for
+// compact phone numbers ("Yes, 07700 900412 is correct.") and long
+// comma-digit dictation. Same text can succeed on a later attempt. Vary the
+// spoken form (not the script / transcript) and back off like a soft 429.
+const GEMINI_ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+const GEMINI_COMMA_DIGIT_RE = new RegExp(
+  String.raw`\b(?:(?:zero|oh|nought|one|two|three|four|five|six|seven|eight|nine),\s*){2,}(?:zero|oh|nought|one|two|three|four|five|six|seven|eight|nine)\.?\b`,
+  "i",
+);
+
+function extractGeminiAudio(j) {
+  const parts = j.candidates?.[0]?.content?.parts || [];
+  for (const p of parts) {
+    const data = p.inlineData || p.inline_data;
+    if (data?.data) return data;
+  }
+  return null;
+}
+
+function expandDigitRuns(text) {
+  return String(text).replace(/\b\d[\d\s]{5,}\d\b/g, (m) => {
+    const digits = m.replace(/\D/g, "");
+    if (digits.length < 6 || digits.length > 16) return m;
+    const words = [...digits].map((d) => GEMINI_ONES[Number(d)] ?? d);
+    if (digits.length === 11) return `${words.slice(0, 5).join(" ")}, ${words.slice(5).join(" ")}`;
+    return words.join(" ");
+  });
+}
+
+function periodizeCommaDigits(text) {
+  return String(text).replace(new RegExp(GEMINI_COMMA_DIGIT_RE.source, "gi"), (m) => {
+    const words = m.replace(/\./g, "").split(/,\s*/).map((s) => s.trim()).filter(Boolean);
+    return `${words.join(". ")}.`;
+  });
+}
+
+function geminiSpeakVariants(text) {
+  const seen = new Set();
+  const out = [];
+  const add = (s) => {
+    const t = String(s || "").trim();
+    if (!t || seen.has(t)) return;
+    seen.add(t);
+    out.push(t);
+  };
+  add(text);
+  add(periodizeCommaDigits(text));
+  add(expandDigitRuns(text));
+  add(periodizeCommaDigits(expandDigitRuns(text)));
+  return out;
+}
+
+function geminiPromptVariants(line, style) {
+  // Gemini has no numeric rate control — the pace phrase is the knob.
+  const pace = SPEED < 1 ? "at a slow, deliberate pace" : "at a clear and measured pace";
+  return [
+    `Read the following line aloud in a natural British English accent, ${style}, ${pace}. Speak only the line, nothing else:\n\n${line}`,
+    `Read this dialogue line aloud in a natural British English accent, ${style}, clearly and ${pace}. Speak only the line:\n\n${line}`,
+    `Speak the following line in British English, ${style}. Do not add extra words:\n\n${line}`,
+    line,
+  ];
+}
+
 function toElevenName(name) {
   const n = String(name).trim().toLowerCase();
-  return GEMINI_TO_ELEVEN[n] || name; // assume already an ElevenLabs name otherwise
+  return KOKORO_TO_ELEVEN[n] || GEMINI_TO_ELEVEN[n] || name;
 }
 
 const scriptPath = join(process.cwd(), "src/data/tts/scripts", `${scriptId}.json`);
 if (!existsSync(scriptPath)) { console.error(`✗ No script at ${scriptPath}`); process.exit(1); }
 const script = JSON.parse(readFileSync(scriptPath, "utf8"));
+
+// ── delivery rate by difficulty ─────────────────────────────────────────────
+// "easy" drills are Band 5–6 material, so they are spoken a touch slower to give
+// the listener time to locate the answer. This uses each provider's own rate
+// control (Fish prosody, Polly SSML, ElevenLabs voice speed, a Gemini pace
+// prompt) — never a post-hoc ffmpeg time-stretch — so fidelity is untouched.
+// Override per run with TTS_SPEED=0.95, or move the easy default with
+// TTS_EASY_SPEED=0.90.
+const DIFFICULTY = String(script.difficulty || "medium").toLowerCase();
+const EASY_SPEED = Number(process.env.TTS_EASY_SPEED || 0.92);
+const SPEED = Number(process.env.TTS_SPEED || (DIFFICULTY === "easy" ? EASY_SPEED : 1));
+if (!Number.isFinite(SPEED) || SPEED < 0.7 || SPEED > 1.2) {
+  console.error(`✗ speed ${SPEED} out of range (0.7–1.2)`);
+  process.exit(1);
+}
+if (SPEED !== 1) console.log(`▸ ${DIFFICULTY} script → speaking at ${Math.round(SPEED * 100)}% rate`);
 
 // ── gate on the validator (warnings are fine; ERRORs abort) ─────────────────
 if (!process.argv.includes("--skip-validate")) {
@@ -279,6 +372,16 @@ const styleFor = (sp) => (script.styles && script.styles[sp]) || DEFAULT_STYLE[s
 
 // Provider-scoped tmp so Gemini resume wavs never mix into Fish/Polly renders.
 const tmp = `/tmp/tts/${scriptId}/${PROVIDER}`; mkdirSync(tmp, { recursive: true });
+// Resume reuses cached turn wavs — drop them when the speed changed, or a
+// re-render at a new rate would silently stitch old-rate audio back in.
+const speedMarker = join(tmp, ".speed");
+const cachedSpeed = existsSync(speedMarker) ? readFileSync(speedMarker, "utf8").trim() : null;
+if (cachedSpeed !== null && cachedSpeed !== String(SPEED)) {
+  console.log(`▸ speed changed ${cachedSpeed} → ${SPEED}; clearing cached turns`);
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp, { recursive: true });
+}
+writeFileSync(speedMarker, String(SPEED));
 
 // ── resolve voices per provider ─────────────────────────────────────────────
 let GEMINI_KEYS = [], geminiKeyIdx = 0, geminiRotateStreak = 0, GEMINI_MODEL;
@@ -322,7 +425,7 @@ if (PROVIDER === "gemini") {
   console.log(`Using Amazon Polly (region: ${region})`);
   for (const [sp, name] of Object.entries(script.voices)) {
     const n = String(name).trim().toLowerCase();
-    const pollyVoice = KOKORO_TO_POLLY[n] || GEMINI_TO_POLLY[n];
+    const pollyVoice = KOKORO_TO_POLLY[n] || GEMINI_TO_POLLY[n] || POLLY_NEURAL_GB[n];
     if (!pollyVoice) { console.error(`✗ No Polly mapping for voice "${name}" (${sp}). Add it to KOKORO_TO_POLLY.`); process.exit(1); }
     voiceRef[sp] = pollyVoice;
   }
@@ -372,14 +475,24 @@ if (PROVIDER === "gemini") {
   }
 }
 
+function ssmlRate(text, speed) {
+  const escaped = String(text)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+  return `<speak><prosody rate="${Math.round(speed * 100)}%">${escaped}</prosody></speak>`;
+}
+
 // ── one turn → audio buffer (kind: "pcm"+rate for gemini, "mp3" for el/polly) ─
 async function ttsTurn(text, ref, style) {
   if (PROVIDER === "polly") {
     let last = "";
     for (let attempt = 1; attempt <= 4; attempt++) {
       try {
+        // Neural Polly honours <prosody rate> but not pitch — plain text at full rate.
         const cmd = new SynthesizeSpeechCommand({
-          Text: text, OutputFormat: "mp3",
+          Text: SPEED === 1 ? text : ssmlRate(text, SPEED),
+          TextType: SPEED === 1 ? "text" : "ssml",
+          OutputFormat: "mp3",
           VoiceId: ref, Engine: "neural", LanguageCode: "en-GB",
         });
         const res = await pollyClient.send(cmd);
@@ -395,7 +508,14 @@ async function ttsTurn(text, ref, style) {
     throw new Error(last);
   }
   if (PROVIDER === "elevenlabs") {
-    const body = { text, model_id: EL_MODEL, voice_settings: { stability: 0.45, similarity_boost: 0.75, style: 0.15, use_speaker_boost: true } };
+    const body = {
+      text,
+      model_id: EL_MODEL,
+      voice_settings: {
+        stability: 0.45, similarity_boost: 0.75, style: 0.15, use_speaker_boost: true,
+        ...(SPEED === 1 ? {} : { speed: Number(SPEED.toFixed(2)) }),
+      },
+    };
     let last = "";
     for (let attempt = 1; attempt <= 4; attempt++) {
       const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${ref.id}?output_format=mp3_44100_128`, {
@@ -418,7 +538,7 @@ async function ttsTurn(text, ref, style) {
       normalize: true,
       temperature: 0.55,
       top_p: 0.7,
-      prosody: { speed: 0.95, volume: 0, normalize_loudness: true },
+      prosody: { speed: Number((0.95 * SPEED).toFixed(2)), volume: 0, normalize_loudness: true },
     };
     let last = "";
     for (let attempt = 1; attempt <= 5; attempt++) {
@@ -441,40 +561,62 @@ async function ttsTurn(text, ref, style) {
     throw new Error(last);
   }
   // gemini — leading instruction steers accent + delivery (not spoken aloud)
-  const prompt = `Read the following line aloud in a natural British English accent, ${style}, at a clear and measured pace. Speak only the line, nothing else:\n\n${text}`;
-  const body = {
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: ref } } } },
-  };
+  const speakVariants = geminiSpeakVariants(text);
   let last = "";
   // attempts × key rotations — when one key's daily/minute quota is exhausted, try the next.
-  const maxAttempts = 6 * Math.max(1, GEMINI_KEYS.length);
+  const maxAttempts = 8 * Math.max(1, GEMINI_KEYS.length);
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const speak = speakVariants[(attempt - 1) % speakVariants.length];
+    const wraps = geminiPromptVariants(speak, style);
+    const prompt = wraps[Math.floor((attempt - 1) / speakVariants.length) % wraps.length];
+    const body = {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: ref } } } },
+    };
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${geminiKey()}`;
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (r.ok) {
       const j = await r.json();
-      const part = (j.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData?.data);
-      if (part) {
+      const audio = extractGeminiAudio(j);
+      if (audio) {
         geminiRotateStreak = 0; // success — reset exhaustion streak
-        const rate = (part.inlineData.mimeType || "audio/L16;rate=24000").match(/rate=(\d+)/)?.[1] || "24000";
-        return { buf: Buffer.from(part.inlineData.data, "base64"), kind: "pcm", rate };
+        const rate = (audio.mimeType || audio.mime_type || "audio/L16;rate=24000").match(/rate=(\d+)/)?.[1] || "24000";
+        return { buf: Buffer.from(audio.data, "base64"), kind: "pcm", rate };
       }
-      // 200 but no audio (finishReason OTHER) — transient for very short utterances; retry.
-      last = `no audio (finishReason ${j.candidates?.[0]?.finishReason || "?"})`;
-      console.log(`    …${last}, retrying (attempt ${attempt}/${maxAttempts})`);
-      await new Promise((res) => setTimeout(res, 1200 * Math.min(attempt, 6)));
+      // 200 but no audio (finishReason OTHER) — flake / soft rate-limit, especially
+      // on phone numbers and digit dictation. Same request often works after a pause
+      // or with digits expanded to words.
+      const cand = j.candidates?.[0] || {};
+      const reason = cand.finishReason || cand.finish_reason || j.promptFeedback?.blockReason || "?";
+      last = `no audio (finishReason ${reason})`;
+      const waitMs = 5000 * Math.min(attempt, 4);
+      const rewritten = speak !== text ? ", rewritten digits" : "";
+      console.log(`    …${last}, retrying in ${Math.round(waitMs / 1000)}s (attempt ${attempt}/${maxAttempts}${rewritten})`);
+      await new Promise((res) => setTimeout(res, waitMs));
       continue;
     }
     const errText = await r.text();
-    last = `${r.status}: ${errText.slice(0, 200)}`;
+    last = `${r.status}: ${errText.slice(0, 280)}`;
+    if (/prepayment credits are depleted/i.test(errText)) {
+      console.error(
+        "    ✗ Gemini prepaid credits are empty. Add credit at https://ai.studio/projects — then retry Generate.",
+      );
+      break;
+    }
     if (![429, 500, 503].includes(r.status)) break;
     // On 429, rotate to the next key (per-key daily/minute caps).
     if (r.status === 429 && (await rotateGeminiKey("429 quota"))) {
       continue;
     }
     const waitMs = r.status === 429 ? 15000 * Math.min(attempt, 6) : 1500 * Math.min(attempt, 6);
-    console.log(`    …${r.status}, retrying in ${Math.round(waitMs / 1000)}s (attempt ${attempt}/${maxAttempts})`);
+    const waitSec = Math.round(waitMs / 1000);
+    if (r.status === 429) {
+      console.log(
+        `    …Gemini quota (429) — still generating. Waiting ${waitSec}s then retry ${attempt}/${maxAttempts}`,
+      );
+    } else {
+      console.log(`    …${r.status}, retrying in ${waitSec}s (attempt ${attempt}/${maxAttempts})`);
+    }
     await new Promise((res) => setTimeout(res, waitMs));
   }
   throw new Error(last);
@@ -496,6 +638,7 @@ for (let i = 0; i < script.turns.length; i++) {
     continue;
   }
 
+  console.log(`  → ${i + 1}/${script.turns.length}  ${turn.speaker} (${label}): calling ${PROVIDER}…`);
   const out = await ttsTurn(turn.text, ref, styleFor(turn.speaker));
   const inFile = join(tmp, `${String(i).padStart(3, "0")}.${out.kind}`);
   writeFileSync(inFile, out.buf);
@@ -551,9 +694,11 @@ if (WIRE) {
   const entry = {
     id: scriptId, title: script.title, section: script.section, durationSec: durSec, audioUrl,
     credit: "Get9 · original IELTS listening practice",
+    ttsProvider: PROVIDER,
     drill: {
       id: scriptId, skill: "listening", questionType,
       source: `listening/${scriptId}`, difficulty: script.difficulty || "medium",
+      ...(typeof script.rev === "number" ? { rev: script.rev } : {}),
       listening: {
         audioUrl,
         transcript,
@@ -610,6 +755,7 @@ if (WIRE) {
     : "Synthesized (Gemini TTS) — original script";
   const entry = {
     id: scriptId, title: script.title, section: script.section, durationSec: durSec, audioUrl, credit,
+    ttsProvider: PROVIDER,
     drill: {
       id: `tts-${scriptId}`, skill: "listening", questionType,
       source: `tts/${scriptId}`, difficulty: script.difficulty || "medium",

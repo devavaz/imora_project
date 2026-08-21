@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Target } from "lucide-react";
 
 import Navbar from "@/components/Navbar";
+import { useAuth } from "@/context/AuthContext";
 import { PageHeader, PageShell } from "@/components/PageShell";
 import { CARD_CHIP, FreeBadge, ProBadge, ProPaywall } from "@/components/ProPaywall";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +33,8 @@ const DIFFICULTY_CHIP: Record<DrillDifficulty, string> = {
 };
 
 import { DrillRunner } from "./drill-runner";
+
+const AuthModal = dynamic(() => import("@/components/AuthModal"), { ssr: false });
 
 export interface DrillTypeMeta {
   type: QuestionType;
@@ -403,6 +407,8 @@ function DrillRunnerLoader({
             title="Unlock more drills"
             description={`Free includes one ${meta.label} drill. Get Pro for the full set of focused practice.`}
             freeHint="Free: 1 drill per question type · Pro: unlimited drills"
+            secondaryHref={backHref}
+            secondaryLabel="Browse free drills"
           />
         </div>
       </div>
@@ -427,6 +433,7 @@ export function DrillTypeShell({
   initialPage,
   initialDiff,
 }: DrillTypeShellProps) {
+  const { user, loading: authLoading } = useAuth();
   const sp = useSearchParams();
   const pathname = usePathname();
 
@@ -469,6 +476,29 @@ export function DrillTypeShell({
     }
     const backHref = `/drills/${meta.slug}${backQs.toString() ? `?${backQs.toString()}` : ""}`;
     const isFree = freeIds.has(drillId);
+
+    if (authLoading) {
+      return (
+        <div className="min-h-screen bg-background text-foreground">
+          <Navbar />
+        </div>
+      );
+    }
+    if (!user) {
+      return (
+        <div className="min-h-screen bg-background text-foreground">
+          <Navbar />
+          <AuthModal
+            isOpen
+            required
+            initialView="signup"
+            onClose={() => {
+              /* required until sign-in */
+            }}
+          />
+        </div>
+      );
+    }
 
     return (
       <DrillRunnerLoader

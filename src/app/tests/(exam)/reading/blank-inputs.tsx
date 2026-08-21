@@ -54,7 +54,8 @@ export function TextInput({
     : "border-[#535353] bg-white text-black hover:border-black focus:border-[#568cc3] focus:shadow-[0_0_0_1px_#568cc3]";
 
   /** Shape + type of the box itself, independent of its answered state. */
-  const boxCls = "h-[23px] px-1.5 text-[15px] font-bold leading-none";
+  const boxCls =
+    "h-[23px] max-md:h-11 px-1.5 text-[15px] max-md:text-base font-bold leading-none";
 
   // Letter bank → native select with full option text (best for flow charts).
   if (choices && choices.length > 0) {

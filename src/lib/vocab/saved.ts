@@ -33,7 +33,7 @@ export type SavedFlashcard = {
   due: string;
 };
 
-const LS_KEY = "get9:vocab_saved_v1";
+const LS_KEY = "imora:vocab_saved_v1";
 
 export function normalizeWordKey(word: string): string {
   return word.trim().toLowerCase();

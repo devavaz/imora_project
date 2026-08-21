@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   BookOpen,
@@ -99,13 +100,30 @@ export default function TodayRoute({
   targetBand,
   lastSessionLabel,
 }: TodayRouteProps) {
-  // Ticks made in this card, keyed by task id, layered over the saved `done`
-  // flag. UI-only for now — persistence lands with the planner PATCH endpoint,
-  // at which point this overlay goes away.
+  const queryClient = useQueryClient();
+  // Optimistic overlay while PATCH /api/planner is in flight.
   const [doneOverrides, setDoneOverrides] = useState<Record<string, boolean>>({});
   const isTaskDone = (task: PlanTask) => doneOverrides[task.id] ?? task.done ?? false;
-  const toggleTask = (task: PlanTask) =>
-    setDoneOverrides((prev) => ({ ...prev, [task.id]: !(prev[task.id] ?? task.done ?? false) }));
+  const toggleTask = (task: PlanTask) => {
+    const next = !(doneOverrides[task.id] ?? task.done ?? false);
+    setDoneOverrides((prev) => ({ ...prev, [task.id]: next }));
+    void (async () => {
+      try {
+        const res = await fetch("/api/planner", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ taskId: task.id, done: next }),
+        });
+        if (!res.ok) throw new Error("toggle failed");
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["planner"] }),
+          queryClient.invalidateQueries({ queryKey: ["home"] }),
+        ]);
+      } catch {
+        setDoneOverrides((prev) => ({ ...prev, [task.id]: !next }));
+      }
+    })();
+  };
 
   const doneCount = tasks.filter(isTaskDone).length;
   // The first task still open, promoted to the hero slot. Null once all are ticked.

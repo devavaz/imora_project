@@ -23,7 +23,7 @@ Nothing else to do — open the app (Listening → that question type) and it's 
 ```bash
 --section=1|2|3|4      # which IELTS section (default 1)
 --type=note_completion # force a question type (else section-appropriate default)
---difficulty=easy|medium|hard
+--difficulty=easy|medium|hard  # easy = IELTS beginner S1 (~3 min); medium = exam (5–6 min)
 --id=s1-my-slug        # custom id (default s<section>-<slug-of-topic>)
 --dry                  # author + validate only, no audio (preview the script)
 --force                # overwrite an existing script with the same id
@@ -43,11 +43,13 @@ npm run tts:synth -- --script=s1-car-hire
 
 Keep it true to the section (see the table in `AGENT.md`):
 - **S1** everyday transactional: enquiry, booking, registration, complaint, lost
-  property, joining a club, hiring equipment.
+  property, joining a club, hiring equipment. **`--difficulty=easy` (default)** is
+  IELTS beginner: ~3 minutes, 4–5 questions, everyday spellable answers.
 - **S2** a monologue about a place/event/facility: a tour talk, a radio feature,
-  an announcement.
+  an announcement. Default **medium**.
 - **S3** an academic discussion: students + tutor on an assignment, project or reading.
-- **S4** an academic lecture on a single topic.
+  Default **medium**.
+- **S4** an academic lecture on a single topic. Default **medium**.
 
 ## Manual path (if you'd rather drive the model yourself)
 

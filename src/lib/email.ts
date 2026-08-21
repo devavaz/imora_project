@@ -1,6 +1,13 @@
 import { Resend } from "resend";
 
-const FROM = "Imora <noreply@imora.uz>";
+const FROM =
+  process.env.RESEND_FROM?.trim() || "Imora <noreply@imora.uz>";
+
+function assertResendOk(result: { error?: { message?: string } | null }): void {
+  if (result.error) {
+    throw new Error(result.error.message || "Resend rejected the email");
+  }
+}
 
 function getResend(): Resend {
   const key = process.env.RESEND_API_KEY;
@@ -53,7 +60,7 @@ function verificationEmailHtml(verifyUrl: string, displayName?: string): string 
           </p>
 
           <p style="margin:20px 0 0;font-size:13px;color:#9ca3af;text-align:center;">
-            If you didn't create a Imora account, you can ignore this email.
+            If you didn't create an Imora account, you can ignore this email.
           </p>
         </td></tr>
 
@@ -133,13 +140,16 @@ function passwordResetEmailHtml(resetUrl: string): string {
 </html>`;
 }
 
-/** Build a imora.uz/auth/action URL from a raw Firebase action link. */
+/** Build an in-app /auth/action URL from a raw Firebase action link. */
 function toCustomActionUrl(firebaseLink: string, origin: string): string {
   const u = new URL(firebaseLink);
   const mode = u.searchParams.get("mode") ?? "";
   const oobCode = u.searchParams.get("oobCode") ?? "";
   const continueUrl = u.searchParams.get("continueUrl") ?? `${origin}/home`;
-  return `${origin}/auth/action?mode=${mode}&oobCode=${encodeURIComponent(oobCode)}&continueUrl=${encodeURIComponent(continueUrl)}`;
+  if (!mode || !oobCode) {
+    throw new Error("Firebase action link is missing mode or oobCode");
+  }
+  return `${origin.replace(/\/$/, "")}/auth/action?mode=${encodeURIComponent(mode)}&oobCode=${encodeURIComponent(oobCode)}&continueUrl=${encodeURIComponent(continueUrl)}`;
 }
 
 export async function sendVerificationEmail(
@@ -150,12 +160,13 @@ export async function sendVerificationEmail(
 ): Promise<void> {
   const resend = getResend();
   const verifyUrl = toCustomActionUrl(firebaseLink, origin);
-  await resend.emails.send({
+  const result = await resend.emails.send({
     from: FROM,
     to,
     subject: "Verify your email – Imora",
     html: verificationEmailHtml(verifyUrl, displayName),
   });
+  assertResendOk(result);
 }
 
 export async function sendPasswordResetEmail(
@@ -165,10 +176,11 @@ export async function sendPasswordResetEmail(
 ): Promise<void> {
   const resend = getResend();
   const resetUrl = toCustomActionUrl(firebaseLink, origin);
-  await resend.emails.send({
+  const result = await resend.emails.send({
     from: FROM,
     to,
     subject: "Reset your password – Imora",
     html: passwordResetEmailHtml(resetUrl),
   });
+  assertResendOk(result);
 }

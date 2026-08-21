@@ -11,11 +11,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * page reads a single entry rather than one key per lesson.
  */
 
-const NOTES_KEY = "get9.admission.notes.v1";
-const PROGRESS_KEY = "get9.admission.progress.v1";
+const NOTES_KEY = "imora.admission.notes.v1";
+const PROGRESS_KEY = "imora.admission.progress.v1";
 
 /** Same-tab subscribers; the native `storage` event only fires cross-tab. */
-const PROGRESS_EVENT = "get9:admission-progress";
+const PROGRESS_EVENT = "imora:admission-progress";
 
 /** Guards against a runaway paste filling the origin's storage quota. */
 const MAX_NOTE_LENGTH = 20_000;

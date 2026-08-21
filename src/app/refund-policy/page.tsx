@@ -3,6 +3,7 @@ import { LegalPage, LegalSection } from "@/components/LegalPage";
 export const metadata = {
   title: "Refund Policy",
   description: "When and how you can request a refund for a Imora Pro subscription.",
+  alternates: { canonical: "https://imora.uz/refund-policy" },
 };
 
 const LI = "flex gap-2 before:content-['—'] before:text-muted/50";

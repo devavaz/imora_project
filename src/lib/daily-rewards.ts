@@ -7,12 +7,19 @@
  *   Streak 29+  → Day n/28  (repeats the 28-day cycle)
  *
  * Reward payloads are keyed by absolute day 1–28 (then cycle).
+ *
+ * The XP curve is **monotonic by week position**: the day-2 reward in week 3 is
+ * never worth less than the day-2 reward in week 2, and each weekly milestone
+ * beats the last (100 → 175 → 250 → 400). A track that pays less the longer you
+ * hold it is an anti-incentive; the previous table regressed in week 3 (day 20
+ * paid 55 against day 13's 60) and its day-21 "gift" was worth less than day 7's.
+ * `daily-rewards.test.ts` locks the monotonicity in so an edit cannot re-break it.
  */
 
 export type DailyRewardDef = {
   xp?: number;
   freeze?: boolean;
-  /** Big milestone gift (day 7 / 14 / 28). */
+  /** Big milestone gift (day 7 / 14 / 21 / 28). */
   special?: boolean;
 };
 
@@ -22,34 +29,45 @@ export const DAILY_REWARDS: Record<number, DailyRewardDef> = {
   1: { xp: 10 },
   2: { xp: 15 },
   3: { xp: 20 },
-  4: { freeze: true },
+  4: { xp: 25, freeze: true },
   5: { xp: 30 },
   6: { xp: 40 },
   7: { xp: 100, special: true },
   // ── Through day 14 (Day n/14) ───────────────────────────────────────────
-  8: { xp: 25 },
-  9: { xp: 30 },
-  10: { xp: 35 },
-  11: { freeze: true },
-  12: { xp: 50 },
-  13: { xp: 60 },
-  14: { xp: 150, special: true },
+  8: { xp: 30 },
+  9: { xp: 35 },
+  10: { xp: 40 },
+  11: { xp: 45, freeze: true },
+  12: { xp: 55 },
+  13: { xp: 65 },
+  14: { xp: 175, special: true },
   // ── Through day 28 (Day n/28) ───────────────────────────────────────────
-  15: { xp: 30 },
-  16: { xp: 35 },
-  17: { xp: 40 },
-  18: { freeze: true },
-  19: { xp: 50 },
-  20: { xp: 55 },
-  21: { xp: 80, special: true },
-  22: { xp: 45 },
-  23: { xp: 50 },
-  24: { xp: 55 },
-  25: { freeze: true },
-  26: { xp: 70 },
-  27: { xp: 85 },
-  28: { xp: 250, special: true },
+  15: { xp: 45 },
+  16: { xp: 50 },
+  17: { xp: 55 },
+  18: { xp: 60, freeze: true },
+  19: { xp: 70 },
+  20: { xp: 80 },
+  21: { xp: 250, special: true },
+  22: { xp: 60 },
+  23: { xp: 65 },
+  24: { xp: 70 },
+  25: { xp: 75, freeze: true },
+  26: { xp: 85 },
+  27: { xp: 95 },
+  28: { xp: 400, special: true },
 };
+
+/**
+ * Freeze bank ceiling. Four freezes are handed out per 28-day cycle, so without
+ * a cap a long-running account accumulates an unbounded pile and the streak
+ * stops meaning anything. Past the cap the freeze day pays XP instead (see
+ * `resolveReward`) rather than silently granting nothing.
+ */
+export const MAX_STREAK_FREEZES = 5;
+
+/** XP paid in place of a freeze when the bank is already full. */
+export const FREEZE_CONVERSION_XP = 40;
 
 export type RewardPhaseLength = 7 | 14 | 28;
 
@@ -91,6 +109,42 @@ export function rewardDayOfCycle(streak: number): number {
 export function rewardForDay(day: number): DailyRewardDef {
   const d = ((Math.max(1, day) - 1) % 28) + 1;
   return DAILY_REWARDS[d] ?? { xp: 10 };
+}
+
+/** What a claim actually pays out, after the freeze bank ceiling is applied. */
+export type ResolvedReward = {
+  xp: number;
+  /** True only when a freeze is really granted (bank had room). */
+  freeze: boolean;
+  /** True when a freeze day was paid out as XP because the bank was full. */
+  freezeConverted: boolean;
+  special: boolean;
+};
+
+/**
+ * Turn a schedule entry into the payout for a user holding `freezesHeld`.
+ * Keeps the cap decision in one pure, testable place — the API route must not
+ * re-derive it, or the response and the write drift apart.
+ */
+export function resolveReward(def: DailyRewardDef, freezesHeld: number): ResolvedReward {
+  const baseXp = def.xp ?? 0;
+  const wantsFreeze = def.freeze === true;
+  const hasRoom = (freezesHeld || 0) < MAX_STREAK_FREEZES;
+
+  if (wantsFreeze && !hasRoom) {
+    return {
+      xp: baseXp + FREEZE_CONVERSION_XP,
+      freeze: false,
+      freezeConverted: true,
+      special: def.special === true,
+    };
+  }
+  return {
+    xp: baseXp,
+    freeze: wantsFreeze,
+    freezeConverted: false,
+    special: def.special === true,
+  };
 }
 
 /** Short label for the home track chips. */
@@ -137,6 +191,10 @@ export type RewardWindow = {
 /**
  * The seven days to render for a streak. The row always holds one week, so the
  * card never grows: streak 10 shows days 8–14, streak 20 shows days 15–21.
+ *
+ * Pass the *claimable* streak, not the stored one — see `dailyRewardState` in
+ * `@/lib/streak`. Before today is earned the stored streak is still yesterday's
+ * number, and rendering that highlights the reward the user already collected.
  */
 export function rewardWindowForStreak(streak: number): RewardWindow {
   const day = rewardPhaseForStreak(streak).rewardDay;

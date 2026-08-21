@@ -11736,5 +11736,16 @@ const TOPIC_POOLS: Record<string, Omit<Word, "box" | "state" | "due">[]> = {
 export function getDeckWords(deckId: string): Word[] {
   if (deckId === MY_WORDS_DECK_ID) return [];
   const pool = TOPIC_POOLS[deckId] ?? ACADEMIC_POOL;
-  return pool.map((w) => ({ ...w, box: 0, state: "new" as const, due: "New" }));
+  // Thirteen pools repeat a headword (food has ten, wildlife eight). Both
+  // copies share one progress key, so an undeduped deck shows the same card
+  // twice in a session and rating one silently rates the other.
+  const seen = new Set<string>();
+  const out: Word[] = [];
+  for (const w of pool) {
+    const key = w.word.trim().toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ ...w, box: 0, state: "new" as const, due: "New" });
+  }
+  return out;
 }

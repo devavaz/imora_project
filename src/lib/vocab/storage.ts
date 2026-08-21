@@ -3,12 +3,16 @@
  * Dirty keys track entries not yet flushed to the server (batch sync).
  */
 
-import type { VocabProgressEntry } from "./srs";
+import {
+  migrateProgressKeys,
+  type VocabProgressEntry,
+  type VocabProgressMap,
+} from "./srs";
 
-const LS_KEY = "get9:vocab_progress_v1";
-const DIRTY_KEY = "get9:vocab_progress_dirty_v1";
+const LS_KEY = "imora:vocab_progress_v1";
+const DIRTY_KEY = "imora:vocab_progress_dirty_v1";
 
-export type VocabProgressMap = Record<string, VocabProgressEntry>;
+export type { VocabProgressMap };
 
 export function readLocalProgress(): VocabProgressMap {
   if (typeof window === "undefined") return {};
@@ -17,7 +21,8 @@ export function readLocalProgress(): VocabProgressMap {
     if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== "object") return {};
-    return parsed as VocabProgressMap;
+    // Collapse any legacy `deckId:word` keys left by an earlier version.
+    return migrateProgressKeys(parsed as VocabProgressMap);
   } catch {
     return {};
   }

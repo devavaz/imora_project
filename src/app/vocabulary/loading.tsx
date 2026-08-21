@@ -7,7 +7,7 @@ function Bar({ className }: { className?: string }) {
 
 /**
  * Mirrors VocabularyClient (src/app/vocabulary/vocabulary-client.tsx) exactly:
- * header → 3 stat cards → hero CTA → "Word decks" heading → deck grid.
+ * header → today hero → stat strip → filter row → deck grid.
  * Uses the same `bg-white border border-border` card chrome as the
  * real page (and the /home skeleton) so the swap is seamless.
  * Keep in sync if the hub layout changes.
@@ -25,20 +25,10 @@ export default function VocabularyLoading() {
           <Bar className="h-3 w-4/5 max-w-lg" />
         </div>
 
-        {/* Stat cards — Due today · Mastered · My words */}
-        <div className="grid grid-cols-3 gap-2.5">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="pane">
-              <Bar className="h-7 w-7 rounded-lg" />
-              <Bar className="mt-2 h-6 w-10" />
-              <Bar className="mt-1.5 h-2.5 w-16" />
-            </div>
-          ))}
-        </div>
-
-        {/* Hero CTA */}
+        {/* Today hero — ring · copy · CTA */}
         <div className="relative overflow-hidden pane">
-          <div className="relative flex flex-col sm:flex-row sm:items-center gap-4 p-5 sm:p-6">
+          <div className="relative flex flex-col sm:flex-row sm:items-center gap-5 p-5 sm:p-6">
+            <Bar className="h-[72px] w-[72px] rounded-full shrink-0" />
             <div className="flex-1 min-w-0 space-y-2.5">
               <Bar className="h-5 w-56 max-w-full" />
               <Bar className="h-3 w-full max-w-md" />
@@ -48,10 +38,21 @@ export default function VocabularyLoading() {
           </div>
         </div>
 
-        {/* Word decks heading */}
-        <div className="flex items-center gap-2">
-          <Bar className="h-4 w-4 rounded" />
-          <Bar className="h-4 w-28" />
+        {/* Stat strip — Learning · Mastered · My words */}
+        <div className="pane grid grid-cols-3 divide-x divide-border/50 p-0 overflow-hidden">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-2.5 px-4 py-3">
+              <Bar className="h-3.5 w-3.5 rounded" />
+              <Bar className="h-4 w-6" />
+              <Bar className="h-2.5 w-14" />
+            </div>
+          ))}
+        </div>
+
+        {/* Filter tabs + deck search */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <Bar className="h-9 w-64 rounded-lg shrink-0" />
+          <Bar className="h-9 flex-1 rounded-lg" />
         </div>
 
         {/* Deck card grid — matches DeckCard chrome */}

@@ -3,8 +3,8 @@
 // UI tap sounds — Web Audio only (no assets). Dry, short, percussive clicks.
 // Profile → Preferences lets the user pick a tone; ClickSound plays it globally.
 
-const ENABLED_KEY = "get9.sound";
-const TONE_KEY = "get9.sound.tone";
+const ENABLED_KEY = "imora.sound";
+const TONE_KEY = "imora.sound.tone";
 
 type Tap = {
   id: string;
@@ -113,7 +113,7 @@ function load() {
   if (loaded || typeof window === "undefined") return;
   loaded = true;
   try {
-    enabled = window.localStorage.getItem(ENABLED_KEY) !== "off";
+    enabled = window.localStorage.getItem(ENABLED_KEY) === "on";
     const t = window.localStorage.getItem(TONE_KEY);
     // Fall back to default if stored id was from the old set.
     if (t && TAPS.some((x) => x.id === t)) toneId = t;
@@ -257,6 +257,11 @@ export function setClickTone(id: string): void {
 export function playClick(): void {
   load();
   if (!enabled) return;
+  try {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  } catch {
+    /* ignore */
+  }
   taps([0]);
 }
 
@@ -274,11 +279,18 @@ export function playLevelUp(): void {
   taps([0, 0.065, 0.13]);
 }
 
-/** Double-tap for XP / rewards. */
+/** Coin-sparkle arpeggio — XP granted / reward collected. */
 export function playReward(): void {
   load();
   if (!enabled) return;
-  taps([0, 0.07]);
+  const ac = getCtx();
+  if (!ac) return;
+  const now = ac.currentTime;
+  const notes = [783.99, 1046.5, 1318.51]; // G5 · C6 · E6
+  notes.forEach((f, i) => {
+    const last = i === notes.length - 1;
+    scheduleBell(ac, f, now + i * 0.055, last ? 0.42 : 0.2, last ? 0.13 : 0.09);
+  });
 }
 
 /**
@@ -297,4 +309,38 @@ export function playStreakUp(): void {
     const last = i === notes.length - 1;
     scheduleBell(ac, f, now + 0.02 + i * 0.072, last ? 0.55 : 0.24, last ? 0.13 : 0.1);
   });
+}
+
+/** Bright major-third ding — correct quiz pick. */
+export function playCorrect(): void {
+  load();
+  if (!enabled) return;
+  const ac = getCtx();
+  if (!ac) return;
+  const now = ac.currentTime;
+  scheduleTap(ac, currentTap(), now);
+  scheduleBell(ac, 523.25, now + 0.012, 0.18, 0.1); // C5
+  scheduleBell(ac, 659.25, now + 0.07, 0.28, 0.12); // E5
+}
+
+/** Low falling thud — wrong quiz pick. */
+export function playWrong(): void {
+  load();
+  if (!enabled) return;
+  const ac = getCtx();
+  if (!ac) return;
+  const now = ac.currentTime;
+  scheduleTap(ac, currentTap(), now);
+
+  const o = ac.createOscillator();
+  o.type = "triangle";
+  o.frequency.setValueAtTime(196, now);
+  o.frequency.exponentialRampToValueAtTime(110, now + 0.16);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(0.12, now + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+  o.connect(g).connect(ac.destination);
+  o.start(now);
+  o.stop(now + 0.22);
 }

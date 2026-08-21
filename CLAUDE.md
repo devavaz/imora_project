@@ -29,7 +29,11 @@ npm run seed:firestore               # seed everything (new cambridge tests only
 npm run seed:firestore:dry           # dry-run preview
 node scripts/seed-firestore.mjs --only=cambridge   # one collection
 node scripts/seed-firestore.mjs --only=cambridge --books=cambridge-19 --force  # push JSON edits over Firestore
-node scripts/seed-firestore.mjs --only=lessons
+node scripts/seed-firestore.mjs --only=lessons   # Firestore copy (fallback only)
+node scripts/seed-lessons.mjs                   # lesson MDX → Neon (what the lesson page reads)
+npm run seed:curriculum                         # curriculum.json → Neon (what /courses reads)
+npm run courses:publish                         # both of the above
+node scripts/seed-lessons.mjs --dry-run         # show which lesson bodies drifted
 ```
 
 Cambridge content pipeline (PDF → JSON):
@@ -80,7 +84,7 @@ npm run r2:upload:dry    # dry-run preview
 ## Architecture
 
 ### Tech stack
-Next.js 16 (App Router) + React 19, TypeScript, Tailwind CSS v4, Firebase (Auth + Firestore Admin SDK), Cloudflare R2 for media assets, LemonSqueezy for payments, Telegram login + reminders, Vitest for unit tests.
+Next.js 16 (App Router) + React 19, TypeScript, Tailwind CSS v4, Firebase Auth (session cookie), **Neon Postgres** as the product document store (`src/lib/db` — Firestore-shaped wrapper over a `documents` table), Firebase Admin **only** as the Cambridge catalog fallback, Cloudflare R2 for media, LemonSqueezy + UzCard for payments, Telegram login + reminders, Vitest for unit tests.
 
 ### Data flow: content pipeline
 
@@ -96,10 +100,12 @@ get9admin test editor ────────────┴→ src/data/cambri
                     src/data/cambridge/queries.ts ←── + cambridge_tests (fallback)
                         (server only, TTL-cached)
                                           ↓
-                          page.tsx (server component, generateStaticParams)
+                          page.tsx (server component, force-dynamic)
                                           ↓
                                  exam client component
 ```
+
+Exam pages are `export const dynamic = "force-dynamic"` (Next 16 + `cookies()` for Pro gating cannot be statically generated). Do not add `generateStaticParams` + `revalidate` back.
 
 Fix content in the JSON first, then seed. Both halves of every query — catalog,
 book index and single test — prefer local JSON, so `/tests`, the exam pages and
@@ -171,7 +177,7 @@ group on screen. Two consequences when adding props:
 
 There are two exam contexts, each with its own shell:
 
-1. **Full test** (`src/app/tests/(exam)/listening/listening-exam.tsx` and `reading-exam.tsx`) — 40 questions, timer, section navigation, submit + results dialog. Pages at `/tests/listening/<book>/<test>` and `/tests/reading/<book>/<test>`. Routes use `generateStaticParams` + `revalidate = 3600`. Exam answer keys and listening transcripts are **stripped from page payloads** and returned only by `POST /api/exams/submit` (server-side scoring).
+1. **Full test** (`src/app/tests/(exam)/listening/listening-exam.tsx` and `reading-exam.tsx`) — 40 questions, timer, section navigation, submit + results dialog. Pages at `/tests/listening/<book>/<test>` and `/tests/reading/<book>/<test>`. Routes are **force-dynamic** (Pro gate reads the session cookie). Exam answer keys and listening transcripts are **stripped from page payloads** and returned only by `POST /api/exams/submit` (server-side scoring).
 
 2. **Drills** (`src/app/drills/[type]/`) — one question group at a time, orchestrated by `DrillTypeShell`. Two tiers:
    - **Tier 1**: sliced on-the-fly from the Cambridge catalog (local JSON, Firestore fallback — no `drills` doc, id derived from source coords).
@@ -216,6 +222,32 @@ are read from refs, so callbacks may reference values defined later in the
 component. Elapsed time is captured at submit (`totalTime - clock.get()`) rather
 than derived during render.
 
+### Planner canvas (Excalidraw)
+
+`/planner` has a **Canvas** tab — an embedded Excalidraw scratchpad for outlines
+and notes. It is deliberately *beside* the structured plan, not a replacement:
+`study_plans` is read by `src/lib/home-data.ts` and `src/lib/telegram/daily.ts`,
+and a bag of shapes cannot feed the dashboard or the daily reminder. Scenes live
+in their own `planner_canvas` collection so that hot doc stays small.
+
+- `src/components/planner/PlannerCanvas.tsx` — dynamic (`ssr: false`) boundary.
+  Excalidraw touches `window` at module scope, and its ~1.8MB chunk must stay
+  out of the planner's initial payload (verify: the chunk id must not appear in
+  `.next/server/app/planner/**` after a build).
+- `src/components/planner/canvas-editor.tsx` — the editor, autosave, `UIOptions`.
+- `npm run excalidraw:assets` — re-run after any `@excalidraw/excalidraw` bump.
+  Font filenames are content-hashed, so a stale `public/excalidraw` 404s and the
+  editor silently falls back to Excalidraw's CDN, which our CSP then blocks.
+
+**`EXCALIDRAW_ASSET_PATH` must be origin-absolute.** Excalidraw normalises a
+root-relative value with `new URL(path.replace(/^\/+/, ""), location.href)`, so
+`/excalidraw/` resolves to `/planner/excalidraw/` and every font 404s.
+
+Image insertion is off (`tools: { image: false }`) — Excalidraw inlines images as
+base64 into the scene, which would blow past the row size cap. Turning it on
+means routing uploads to R2 first. The library trigger is hidden in
+`globals.css` because it fetches shape packs from `libraries.excalidraw.com`.
+
 ### Freemium / Pro access
 
 Access rules live in `src/lib/pro/access.ts` (pure, no I/O). Server-side enforcement is in `src/lib/pro/server.ts`.
@@ -237,23 +269,23 @@ Admin image overrides (per-slot URL replacements) live in Firestore (`cambridge_
 
 Firebase Auth on the client (`src/lib/firebase/client.ts`). `AuthContext` (`src/context/AuthContext.tsx`) listens to `onIdTokenChanged`, POSTs the ID token to `/api/auth/session` to set an HttpOnly `__session` cookie, and stamps `localStorage` to avoid re-hitting Firestore on every token refresh. Server components use `getUser()` from `src/lib/auth-server.ts` — pass `{ checkRevoked: true }` only on sensitive routes (payments, admin) to avoid double-latency on routine reads.
 
-Telegram login is supported alongside Firebase. Telegram messages are sent via bot (`src/lib/telegram-server.ts`, reads `TELEGRAM_BOT_TOKEN`). Daily reminders are dispatched by the `/api/telegram/daily` cron endpoint (GET or POST) secured with `Authorization: Bearer <CRON_SECRET>` — run it **hourly** (each user is gated to their local reminder hour; idempotent per local day via `telegramLastSentDate`). We schedule it from **cron-job.org** (there are no `vercel.json` crons). `/api/telegram/reminders` is the *user-facing* link/settings endpoint (session-auth), **not** the cron.
+Telegram login is supported alongside Firebase. Telegram messages are sent via bot (`src/lib/telegram-server.ts`, reads `TELEGRAM_BOT_TOKEN`). Daily reminders are dispatched by the `/api/telegram/daily` cron endpoint (GET or POST) secured with `Authorization: Bearer <CRON_SECRET>` — run it **hourly** (each user is gated to their local `telegramReminderHour`, default 08:00; idempotent per local day via `telegramLastSentDate`). We schedule it from **cron-job.org** (there are no `vercel.json` crons). `/api/telegram/reminders` is the *user-facing* link/settings endpoint (session-auth), **not** the cron.
 
 ### Session recording
 
-After any exam or drill submission, call `recordPracticeSession()` from `src/lib/activity/record.ts` (client-side). This hits `POST /api/sessions`, which saves to Firestore (`user_sessions`, `user_aggregates`), awards XP, and updates streaks. Full reading/listening exams use `POST /api/exams/submit` instead (server-scored, higher XP rate). Always pass `module`, `correct`, `total`, and `source`.
+After any exam or drill submission, call `recordPracticeSession()` from `src/lib/activity/record.ts` (client-side). This hits `POST /api/sessions`, which writes `practice_sessions` (plus `profiles/{uid}/aggregates/*`) through the Neon document store, awards XP, and updates streaks. Full reading/listening exams use `POST /api/exams/submit` instead (server-scored, higher XP rate). Always pass `module`, `correct`, `total`, and `source`.
 
 XP policy is in `src/lib/session-xp.ts`: server-scored exams earn 10 XP/correct (max 200), client-reported drills earn 5 XP/correct (max 50) to limit farming. Levels are computed from XP in `src/lib/levels.ts` (threshold = 100 × (level-1)²).
 
 ### Content cache
 
-`src/lib/content-cache.ts` — dual-layer TTL cache wrapping all Firestore reads:
+`src/lib/content-cache.ts` — dual-layer TTL cache wrapping content reads (local JSON + Neon/Firestore fallbacks):
 1. **In-process Map** — zero-cost hits within a warm instance.
 2. **Next.js Data Cache** (`unstable_cache`) — shared across Vercel instances, survives cold starts.
 
 Default TTL: 5 min. Cambridge catalog: 1h prod. In `next dev` the Data Cache layer is skipped and the in-process TTL defaults to **2 minutes** (was 2s) so hot reloads don't burn Spark. After a re-seed, use `invalidateContentCache()` or wait for natural TTL expiry. Daily drill hub badges read `drills_meta/daily` — refresh with `npm run drills:rebuild-counts` after bulk drill seeds.
 
-**Watch quota while developing.** Cambridge content comes off disk (and is file-traced into serverless via `outputFileTracingIncludes`). Other collections still hit Firestore. For live content authoring use a short TTL; for UI work the 2-minute default is enough:
+**Watch quota while developing.** Cambridge content comes off disk (and is file-traced into serverless via `outputFileTracingIncludes`). Product data goes to Neon (`DATABASE_URL`). The Firestore Admin path is only the Cambridge catalog fallback when local books are missing. For live content authoring use a short TTL; for UI work the 2-minute default is enough:
 
 ```bash
 CONTENT_CACHE_LIVE=1 npm run dev              # ~2s TTL while editing content
@@ -286,34 +318,46 @@ All one-off data scripts are in `scripts/`. They load `.env.local` themselves an
 ### Required environment variables
 
 ```
+NEXT_PUBLIC_APP_URL                # https://imora.uz
 NEXT_PUBLIC_FIREBASE_PROJECT_ID
 NEXT_PUBLIC_FIREBASE_API_KEY
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN   # auth.imora.uz (Hosting helper)
 NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
 FIREBASE_CLIENT_EMAIL
 FIREBASE_PRIVATE_KEY
+DATABASE_URL                       # Neon — product store (profiles, sessions, plans)
 NEXT_PUBLIC_R2_PUBLIC_URL          # Cloudflare R2 public domain for images
-R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_BUCKET_NAME
+R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_BUCKET
 UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN   # rate limiting (prod)
 CRON_SECRET                        # Bearer token for /api/telegram/daily (hourly cron)
 TELEGRAM_BOT_TOKEN                 # bot token for sending reminder messages
+TELEGRAM_WEBHOOK_SEC               # required — webhook fails closed if unset
+GEMINI_API_KEY                     # writing/speaking grade
+LEMONSQUEEZY_WEBHOOK_SECRET + LS_VARIANT_*
+GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET   # calendar sync
 ```
 
-### Firestore collections
+See `.env.example` for the full list.
 
-| Collection | Contents |
+### Product store (Neon) vs Firestore fallback
+
+`src/lib/db` is a Firestore-shaped API over Neon (`documents` table). Almost every product collection (`profiles`, `practice_sessions`, `study_plans`, `drills`, `curriculum`, payment orders, aggregates) lives there. Scripts named `seed-firestore` still work — they talk to this wrapper.
+
+Firebase Admin (`adminDb`) is used **only** as the Cambridge catalog fallback when local JSON is missing (`cambridge_books` / `cambridge_tests`).
+
+| Collection (logical) | Contents |
 |---|---|
-| `cambridge_books` | Book metadata (id, title, publishedYear, testNumbers, testSummaries) — seeded mirror of `books/<id>/book.json`, fallback only |
-| `cambridge_tests` | Full `CambridgeTest` docs, keyed `<bookId>__test-<n>` — seeded mirror of the local JSON, fallback only |
-| `drills` | AI-generated daily drills with difficulty tags |
-| `curriculum` / `lessons` | Course structure + MDX lesson bodies |
-| `user_sessions` | Per-user practice history |
-| `user_aggregates` | Per-user XP, streaks, accuracy stats |
-| `cambridge_assets` | Admin image overrides (slot id → R2 public URL under `cambridge/overrides/`) |
-| `profiles` | Pro subscription state (`isPro`, `proExpiresAt`, `proPlan`) |
+| `cambridge_books` | Book metadata — local JSON first, Firestore fallback |
+| `cambridge_tests` | Full `CambridgeTest` — local JSON first, Firestore fallback |
+| `drills` | AI-generated daily drills with difficulty tags (Neon) |
+| `curriculum` / `lessons` | Course structure + MDX lesson bodies (Neon) |
+| `practice_sessions` | Per-user practice history (Neon) |
+| `profiles/{uid}/aggregates/*` | Recent sessions, skill bands, completed tests/drills |
+| `cambridge_assets` | Admin image overrides |
+| `profiles` | XP, streak, Pro (`isPro`, `proExpiresAt`, `proPlan`) |
 
 ### Firestore operations
 
 Deploy rule changes: `firebase deploy --only firestore:rules`
 
-Content reads happen only in server components/API routes — off disk for Cambridge content, otherwise through the Admin SDK. Firestore client SDK rules are a second line of defense only. Never expose answer keys to the client before exam submission.
+Content reads happen only in server components/API routes — off disk for Cambridge content, otherwise through `src/lib/db` (Neon). Never expose answer keys to the client before exam submission.

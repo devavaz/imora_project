@@ -143,7 +143,7 @@ export async function recordPracticeSession(
     // Notify live dashboards (home Skill shape, Daily Challenge, accuracy) so
     // they refetch without waiting for staleTime. Keep name stable — home listens.
     if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("get9:session-recorded"));
+      window.dispatchEvent(new CustomEvent("imora:session-recorded"));
     }
 
     return { ok: true };
@@ -156,4 +156,4 @@ export async function recordPracticeSession(
 }
 
 /** CustomEvent name fired after a successful practice session write. */
-export const SESSION_RECORDED_EVENT = "get9:session-recorded";
+export const SESSION_RECORDED_EVENT = "imora:session-recorded";

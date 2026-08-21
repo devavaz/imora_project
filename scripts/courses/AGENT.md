@@ -6,12 +6,24 @@ pinned facts contract and fact-checked by a verification pass. Goal: **detailed,
 genuinely useful, factually correct lessons in a warm-coach teacher voice — no
 hallucination, no filler, and not formulaic.**
 
-Firestore is the runtime source of truth; every script keeps the local files and
-Firestore in sync.
+The files under `src/data/courses/` are the authoring source of truth. **Neon is
+what the app reads** (`curriculum/ielts` + `lessons/<skill>__<course>__<lesson>`),
+so nothing ships until step 5 below; the Firestore copies the generators write
+are a fallback only.
 
 **Pilot course:** `start` / `ielts-101` (**IELTS 101**) — whole-exam beginner
 path under the Start here skill. Do not mass-regenerate the other ~270 lessons
 unless asked.
+
+**Uzbek courses:**
+- `start` / `til-organish-metodikasi` (**Til o'rganish fani**) — the evidence-based
+  science of language learning, grounded in `briefs/til-organish-metodikasi.md`.
+- `start` / `eng-yaxshi-kitoblar` (**Eng yaxshi kitoblar: til va o'rganish**) —
+  20 lessons, one famous book each (Adler, Krashen, Nation, Make It Stick, Peak,
+  Atomic Habits…), grounded in the per-lesson dossiers under
+  `briefs/eng-yaxshi-kitoblar/`.
+
+See *Non-English courses* below before touching either.
 
 ---
 
@@ -33,7 +45,19 @@ npm run courses:gen -- start ielts-101
 # 3. Fact-check every lesson, auto-fixing factual errors (report to verify-report.json)
 npm run courses:verify -- start ielts-101
 # or  npm run courses:verify:dry
+
+# 4. Static-check the MDX (unclosed tags, unknown components, braces, LaTeX)
+npm run courses:validate -- start ielts-101
+
+# 5. Publish to Neon — what the app actually reads
+npm run courses:publish            # curriculum + every changed lesson body
+npm run seed:curriculum -- --dry-run
 ```
+
+**Steps 4 and 5 are not optional.** `pushCurriculum` / `pushLesson` inside the
+generators write the *Firestore* copy, which is fallback only: `/courses` reads
+`curriculum/ielts` and each lesson body from **Neon** via `src/lib/db`. A course
+that is generated but never published simply does not exist in the app.
 
 Default CLI is **`agy`** (`COURSES_CLI=agy`). To use Gemini instead:
 
@@ -57,6 +81,13 @@ only for runtime AI grading).
 | `scripts/courses/cli.mjs` | Shared `runCoursesCli` — `agy` (default) or `gemini` via `COURSES_CLI` |
 | `scripts/courses/ielts-facts.mjs` | **Ground truth** — `IELTS_FACTS` + `ACCURACY_RULES`, injected into every prompt |
 | `scripts/courses/lesson-style.mjs` | `VOICE` + `LESSON_SHAPES` (14) + `EXAMPLE_DOMAINS` + `VARIETY_RULES` |
+| `scripts/courses/course-lang.mjs` | Per-course `lang` + research-`brief` grounding blocks |
+| `scripts/courses/briefs/*.md` | Research briefs — a course's own evidence contract |
+| `scripts/courses/briefs/<course>/` | Per-lesson brief directory: `_contract.md` + one dossier per lesson slug |
+| `scripts/courses/lesson-clean.mjs` | `cleanLessonBody` — strips generator commentary **and** LaTeX |
+| `scripts/validate-lessons.mjs` | Static MDX check (run before publishing) |
+| `scripts/seed-curriculum.mjs` | curriculum.json → Neon `curriculum/ielts` |
+| `scripts/seed-lessons.mjs` | lesson MDX → Neon `lessons` |
 
 ---
 
@@ -86,12 +117,92 @@ conservative; an error there infects every lesson.
 
 ---
 
+## Non-English courses + research briefs
+
+A course object in `curriculum.json` may carry two extra fields:
+
+```json
+{ "slug": "til-organish-metodikasi", "lang": "uz", "brief": "til-organish-metodikasi.md" }
+```
+
+- **`lang`** — the whole course (titles, summaries, every lesson body) is written
+  in that language. Directives live in `course-lang.mjs`; `uz` is Uzbek Latin.
+  Slugs stay ASCII kebab-case, and researcher/exam names keep their spelling.
+- **`brief`** — a file **or a directory** under `scripts/courses/briefs/`. This is
+  the course's own ground truth *in addition to* `IELTS_FACTS`: a compiled evidence
+  base plus a teaching contract for that course. The generator must teach from it,
+  name the researcher and year, and present anything marked CONTESTED as contested.
+- **`words`** — per-lesson word range for `gen-lessons.mjs` (default `800-1000`).
+  A book-per-lesson course needs more room; `eng-yaxshi-kitoblar` uses `1100-1400`.
+
+### File brief vs. directory brief
+
+A **file** brief is one evidence base shared by every lesson — right when the whole
+course teaches one body of research.
+
+A **directory** brief splits it:
+
+```
+briefs/eng-yaxshi-kitoblar/
+  _contract.md              # course-wide: what the course is, the honesty rules, the lesson↔book map
+  krashen-tushunarli-input.md   # ONE lesson's dossier, named for its lesson slug
+  nation-tort-strand.md
+  …
+```
+
+`briefBlock()` reads `_contract.md`; `lessonBriefBlock(brief, lessonSlug)` adds
+`<lesson-slug>.md`. Both generation and verification get the pair, so the
+fact-checker sees the same evidence the writer did — otherwise it "corrects"
+correct book facts back towards its own recollection.
+
+Why split at all: twenty book dossiers is ~300KB. Pushed through every prompt the
+model reads all of it to write 1,200 words, blows the CLI timeout, and blurs the
+books together because they all sit in the same context. A lesson missing its
+dossier file is not an error — it just falls back to the contract alone.
+
+Both are set once, at design time, and are then read automatically by
+`gen-lessons.mjs` and `verify-lessons.mjs` — so a regeneration or a fact-check
+never silently drifts back into English:
+
+```bash
+npm run courses:add -- start "theme…" \
+  --slug=til-organish-metodikasi --title="Til o'rganish metodikasi" \
+  --lang=uz --brief=til-organish-metodikasi.md
+COURSES_TIMEOUT_MS=420000 npm run courses:gen -- start til-organish-metodikasi
+
+# 20 lessons, longer bodies, per-lesson dossiers:
+npm run courses:add -- start "theme…" --slug=eng-yaxshi-kitoblar \
+  --lessons=20 --words=1100-1400 --lang=uz --brief=eng-yaxshi-kitoblar
+COURSES_TIMEOUT_MS=540000 npm run courses:gen -- start eng-yaxshi-kitoblar
+```
+
+`--lessons` accepts 8–20 (default 15).
+
+`COURSES_TIMEOUT_MS` raises the per-lesson CLI budget (default 180s) — a lesson
+grounded in a 25KB brief needs it.
+
+### LaTeX is a hard failure, not a typo
+
+Briefs are academic markdown, so a model will happily copy `$d = 0.50\text{--}0.80$`
+into a lesson. MDX parses `{` as the start of a JS expression, so that one span
+throws at render time and the lesson 500s. `cleanLessonBody` flattens maths on
+every write path (generate, verify, seed) and `courses:validate` fails the build
+if any survives. Keep briefs LaTeX-free too.
+
 ## Voice + variety
 
 - **`VOICE`** — warm coach: direct, slightly opinionated, trap nicknames OK, no
   emoji/hype, British spelling.
-- **Shapes + domains** — `gen-lessons.mjs` rotates 14 structural blueprints and
-  12 example domains so consecutive lessons don't feel stamped.
+- **Shapes + domains** — `gen-lessons.mjs` rotates structural blueprints and 12
+  example domains so consecutive lessons don't feel stamped. Shapes rotate
+  **within** a course, so a course whose bank is at least as long as its lesson
+  list uses each shape exactly once.
+- **Per-course shape banks** — `COURSE_SHAPES` in `lesson-style.mjs`, keyed by
+  course slug. The default `LESSON_SHAPES` are written for exam-technique courses
+  ("descriptor-backwards", "examiner's eye"); a course on another subject has to
+  bend every one of them, and bent shapes converge — which is how twenty lessons
+  end up reading like one lesson twenty times. `eng-yaxshi-kitoblar` ships its own
+  bank of 20.
 - Verification must **not** rewrite for style.
 
 ---
@@ -104,7 +215,10 @@ ONLY: `<Callout type="tip|note|warning|example">`, `<Flow steps="A|B|C" />`,
 `<BandScale band="7" />`, `<KeyTerm>…</KeyTerm>`,
 `<Figure src="…" alt="…" caption="…" />` (self-closing; original teaching images
 under `public/courses/…`, matched via `public/courses/writing/task-1/manifest.json`).
-Always closed; no other HTML; no code fences; avoid stray `<`/`>` outside components.
+Always closed; no other HTML; **no code fences anywhere** (models like to draw ASCII
+boxes — use a table or `<Flow>` instead); `<Step>`/`<Do>`/`<Dont>`/`<Callout>` hold a
+single one-line paragraph, never a bullet list; avoid stray `<`/`>` outside components.
+`courses:validate` fails on all of these.
 
 ---
 

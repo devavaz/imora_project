@@ -17,7 +17,7 @@ import GoogleAnalytics from "@/components/GoogleAnalytics";
 
 // Only the app UI font on every page. Exam display/reading fonts load in
 // tests/(exam)/layout.tsx so home/drills/courses don't pay for serif files.
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+const geist = Geist({ subsets: ["latin", "latin-ext"], variable: "--font-sans", display: "swap" });
 
 const siteUrl = "https://imora.uz";
 
@@ -62,9 +62,6 @@ export const metadata: Metadata = {
   authors: [{ name: "Imora Education" }],
   creator: "Imora",
   publisher: "Imora Education",
-  alternates: {
-    canonical: siteUrl,
-  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "32x32" },
@@ -75,7 +72,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    locale: "en_US",
+    locale: "en_GB",
     url: siteUrl,
     siteName: "Imora",
     title: "Imora — Master IELTS by Doing",
@@ -105,6 +102,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#2ecc71",
+  viewportFit: "cover",
+  colorScheme: "light",
 };
 
 const organizationSchema = {
@@ -113,7 +112,7 @@ const organizationSchema = {
   name: "Imora",
   url: siteUrl,
   logo: `${siteUrl}/icon-512.png`,
-  sameAs: [],
+  sameAs: ["https://t.me/imorauzbot", "https://t.me/askget9"],
   description: "IELTS preparation platform offering adaptive drills, Cambridge mock tests, AI writing feedback, and BBC podcast listening practice.",
 };
 
@@ -122,11 +121,6 @@ const websiteSchema = {
   "@type": "WebSite",
   name: "Imora",
   url: siteUrl,
-  potentialAction: {
-    "@type": "SearchAction",
-    target: { "@type": "EntryPoint", urlTemplate: `${siteUrl}/drills?q={search_term_string}` },
-    "query-input": "required name=search_term_string",
-  },
 };
 
 const r2PublicHost = (() => {
@@ -149,8 +143,12 @@ export default function RootLayout({
         {/* Body-ok resource hints — warm auth + media origins before first request. */}
         <link rel="preconnect" href="https://identitytoolkit.googleapis.com" />
         <link rel="dns-prefetch" href="https://identitytoolkit.googleapis.com" />
-        <link rel="preconnect" href="https://firestore.googleapis.com" />
-        <link rel="dns-prefetch" href="https://firestore.googleapis.com" />
+        <a
+          href="#app-main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:shadow-lg"
+        >
+          Skip to content
+        </a>
         {r2PublicHost && (
           <>
             <link rel="preconnect" href={r2PublicHost} crossOrigin="anonymous" />
@@ -172,7 +170,7 @@ export default function RootLayout({
               <XpPillProvider>
                 {/* Promo bar sits in the body flow, right of the fixed sidebar. */}
                 <SaleBanner />
-                {children}
+                <div id="app-main">{children}</div>
               </XpPillProvider>
             </AuthGate>
             {/* Outside AuthGate so it can pop in on sign-in and never sits under the locked inert shell. */}

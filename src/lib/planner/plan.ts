@@ -41,6 +41,22 @@ export interface PlanConfig {
 
 export type TaskMap = Record<string, PlanTask[]>;
 
+/** Default deep-link for a custom planner task of this type. */
+export function defaultTaskHref(type: TaskType): string {
+  switch (type) {
+    case "vocab":
+      return "/vocabulary";
+    case "speaking":
+      return "/tests?skill=Speaking";
+    case "writing":
+      return "/tests?skill=Writing";
+    case "listening":
+      return "/drills/listening";
+    case "reading":
+      return "/drills/reading";
+  }
+}
+
 /** Live catalog item: one full book test (R/L/W). */
 export interface PlanCatalogTest {
   bookId: string;
@@ -266,6 +282,17 @@ const INTENSITY_MIN_MULT: Record<PlanConfig["intensity"], number> = {
   intense: 1.35,
 };
 
+/**
+ * Map the onboarding weekly-XP pick (Casual 300 / Steady 500 / Intense 800)
+ * onto a plan intensity. Anything in between lands on standard.
+ */
+export function intensityFromWeeklyXp(xp: number): PlanConfig["intensity"] {
+  if (!Number.isFinite(xp)) return "standard";
+  if (xp >= 800) return "intense";
+  if (xp <= 300) return "light";
+  return "standard";
+}
+
 const DEFAULT_DAILY_MIN = 30;
 const MIN_WEEKS = 1;
 const MAX_WEEKS = 8;
@@ -397,7 +424,9 @@ export function generatePlan(
   const studyDays: DateTime[] = [];
   for (let i = 0; i < totalDays; i++) {
     const d = start.plus({ days: i });
-    if (d.weekday >= 6 && !config.includeWeekends) continue;
+    // Always keep the start day so onboarding on a Saturday still puts a
+    // task on Today's Route. Later weekends stay off unless opted in.
+    if (d.weekday >= 6 && !config.includeWeekends && i !== 0) continue;
     studyDays.push(d);
   }
   if (studyDays.length === 0) return {};

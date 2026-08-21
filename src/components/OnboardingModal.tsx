@@ -19,8 +19,8 @@ import {
 
 // ── First-run onboarding: a 5-question welcome that personalises the learner's
 //    study plan. Target band, current level, exam date, focus skills, and study
-//    commitment. Defaults are pre-selected so a user can breeze through, and the
-//    whole thing is skippable. ──────────────────────────────────────────────────
+//    commitment. Defaults are pre-selected so a user can breeze through.
+//    Skip writes those defaults (never empty goals) and still builds a plan. ──
 
 export type FocusSkill = "reading" | "listening" | "writing" | "speaking";
 
@@ -81,10 +81,10 @@ export default function OnboardingModal({
 }: {
   firstName?: string;
   initial?: Partial<OnboardingValues>;
-  /** Persist the collected values + mark onboarded. */
+  /** Persist the collected values, generate a plan, mark onboarded. */
   onComplete: (values: OnboardingValues) => Promise<void> | void;
-  /** Dismiss without setting goals (still marks onboarded). */
-  onSkip: () => Promise<void> | void;
+  /** Same persist path using the current selections (visible defaults). */
+  onSkip: (values: OnboardingValues) => Promise<void> | void;
 }) {
   const [step, setStep] = useState(0); // 0..4 questions, 5 = summary
   const [saving, setSaving] = useState(false);
@@ -105,30 +105,45 @@ export default function OnboardingModal({
     setSkills((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));
   }, []);
 
+  const values = useCallback(
+    (): OnboardingValues => ({
+      targetBand: band,
+      currentBand: level,
+      satTestDate: date,
+      focusSkills: skills,
+      weeklyXpGoal: xp,
+      dailyMinGoal: mins,
+    }),
+    [band, level, date, skills, xp, mins],
+  );
+
   const finish = useCallback(async () => {
     setSaving(true);
     try {
-      await onComplete({
-        targetBand: band,
-        currentBand: level,
-        satTestDate: date,
-        focusSkills: skills,
-        weeklyXpGoal: xp,
-        dailyMinGoal: mins,
-      });
+      await onComplete(values());
     } finally {
       setSaving(false);
     }
-  }, [band, level, date, skills, xp, mins, onComplete]);
+  }, [onComplete, values]);
+
+  const skip = useCallback(async () => {
+    setSaving(true);
+    try {
+      await onSkip(values());
+    } finally {
+      setSaving(false);
+    }
+  }, [onSkip, values]);
 
   // Enter advances; the summary's Enter finishes.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        if (isSummary) void finish();
-        else next();
-      }
+      if (e.key !== "Enter") return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      e.preventDefault();
+      if (isSummary) void finish();
+      else next();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -140,7 +155,12 @@ export default function OnboardingModal({
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-foreground/40 backdrop-blur-[3px] animate-[fadeIn_0.2s_ease-out]" />
 
-      <div className="relative z-10 w-full max-w-[460px] animate-[slideUp_0.3s_ease-out]">
+      <div
+        className="relative z-10 w-full max-w-[460px] animate-[slideUp_0.3s_ease-out]"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="onboarding-title"
+      >
         <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-[0_24px_80px_rgba(0,0,0,0.14)]">
           {/* Progress rail */}
           <div className="flex gap-1.5 px-7 pt-6">
@@ -161,7 +181,7 @@ export default function OnboardingModal({
                 icon={<Target size={22} weight="duotone" className="text-primary" />}
                 eyebrow={greeting}
                 title="What band are you aiming for?"
-                subtitle="We'll size every plan and prediction around this goal."
+                subtitle="We'll size today's route and every later plan around this goal."
               >
                 <div className="flex flex-wrap gap-2">
                   {BAND_OPTIONS.map((b) => (
@@ -338,7 +358,7 @@ export default function OnboardingModal({
                 icon={<Sparkle size={22} weight="fill" className="text-primary" />}
                 eyebrow="You're all set"
                 title="Your plan, locked in"
-                subtitle="We've tuned your dashboard and practice around these. Tweak them anytime in your profile."
+                subtitle="We'll put today's first task on your home route. Tweak these anytime in your profile."
               >
                 <div className="divide-y divide-border/60 rounded-lg border border-border bg-surface/40">
                   <SummaryRow icon={<Target size={16} weight="duotone" className="text-primary" />} label="Target band" value={`Band ${band.toFixed(1)}`} />
@@ -351,27 +371,43 @@ export default function OnboardingModal({
                   />
                   <SummaryRow icon={<Lightning size={16} weight="duotone" className="text-primary" />} label="Study goal" value={`${mins} min · ${xp} XP/wk`} />
                 </div>
+                {level > band && (
+                  <p className="mt-3 text-xs font-medium text-amber-700">
+                    Current level is above your target. You can still continue — or go back and raise the goal.
+                  </p>
+                )}
               </Step>
             )}
 
             {/* Footer controls */}
             <div className="mt-7 flex items-center justify-between gap-3">
               {step > 0 ? (
-                <button
-                  onClick={back}
-                  disabled={saving}
-                  className="flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-sm font-bold text-muted transition-colors hover:text-foreground disabled:opacity-50"
-                >
-                  <ArrowLeft size={15} weight="bold" />
-                  Back
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={back}
+                    disabled={saving}
+                    className="flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-sm font-bold text-muted transition-colors hover:text-foreground disabled:opacity-50"
+                  >
+                    <ArrowLeft size={15} weight="bold" />
+                    Back
+                  </button>
+                  {!isSummary && (
+                    <button
+                      onClick={() => void skip()}
+                      disabled={saving}
+                      className="rounded-lg px-3 py-2.5 text-sm font-semibold text-muted transition-colors hover:text-foreground disabled:opacity-50"
+                    >
+                      Skip
+                    </button>
+                  )}
+                </div>
               ) : (
                 <button
-                  onClick={() => void onSkip()}
+                  onClick={() => void skip()}
                   disabled={saving}
                   className="rounded-lg px-3 py-2.5 text-sm font-semibold text-muted transition-colors hover:text-foreground disabled:opacity-50"
                 >
-                  Skip for now
+                  Use defaults
                 </button>
               )}
 
@@ -381,7 +417,7 @@ export default function OnboardingModal({
                   disabled={saving}
                   className="flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98] disabled:opacity-60"
                 >
-                  {saving ? "Saving…" : "Start learning"}
+                  {saving ? "Building your plan…" : "Start learning"}
                   {!saving && <Check size={16} weight="bold" />}
                 </button>
               ) : (
@@ -418,7 +454,7 @@ function Step({
     <div key={title} className="animate-[onb-step-in_0.28s_ease-out]">
       <div className="flex h-11 w-11 items-center justify-center text-primary">{icon}</div>
       <p className="mt-3.5 text-[11px] font-black uppercase tracking-[0.16em] text-primary">{eyebrow}</p>
-      <h2 className="mt-1 text-xl font-black tracking-tight text-foreground">{title}</h2>
+      <h2 id="onboarding-title" className="mt-1 text-xl font-black tracking-tight text-foreground">{title}</h2>
       <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{subtitle}</p>
       {/* Reserve height so the card doesn't visibly collapse/jump between
           steps with different option counts. */}

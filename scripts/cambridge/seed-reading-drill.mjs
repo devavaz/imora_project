@@ -59,4 +59,7 @@ try {
   console.warn("⚠ drills_meta rebuild failed (hub badges may be stale until npm run drills:rebuild-counts):", err?.message ?? err);
 }
 
-console.log(`\nDrill URL: /drills/${doc.question_type}?skill=reading&id=${docId}`);
+// The route matches DRILL_TYPES[].slug, which is hyphenated — printing the
+// raw question_type gave a URL that silently falls through to not-found.
+const slug = doc.question_type.replace(/_/g, "-");
+console.log(`\nDrill URL: /drills/${slug}?skill=reading&id=${docId}`);

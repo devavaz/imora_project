@@ -14,15 +14,19 @@ export interface RateLimitOptions {
   scope: string;
 }
 
-type Bucket = { hits: number[] };
+type Bucket = { hits: number[]; windowMs: number };
 const buckets = new Map<string, Bucket>();
 let lastSweep = 0;
 
-function sweep(now: number, windowMs: number) {
+// Prune each bucket by its OWN window. Using the triggering request's window
+// for every bucket let a short-window scope (e.g. drills.list, 60s) wipe hits
+// out of long-window buckets (e.g. send-password-reset, 5min), silently
+// loosening those limits to the shortest window in play.
+function sweep(now: number) {
   if (now - lastSweep < 60_000) return;
   lastSweep = now;
   for (const [key, b] of buckets) {
-    b.hits = b.hits.filter((t) => now - t < windowMs);
+    b.hits = b.hits.filter((t) => now - t < b.windowMs);
     if (b.hits.length === 0) buckets.delete(key);
   }
 }
@@ -46,9 +50,10 @@ function memoryLimit(
   { limit, windowMs, scope }: RateLimitOptions,
 ): NextResponse | null {
   const now = Date.now();
-  sweep(now, windowMs);
+  sweep(now);
   const key = `${scope}:${id}`;
-  const bucket = buckets.get(key) ?? { hits: [] };
+  const bucket = buckets.get(key) ?? { hits: [], windowMs };
+  bucket.windowMs = windowMs;
   bucket.hits = bucket.hits.filter((t) => now - t < windowMs);
 
   if (bucket.hits.length >= limit) {
@@ -106,6 +111,18 @@ async function upstashLimit(
         : 0,
     );
     if (count > limit) {
+      // Remove the member we just added so blocked attempts don't extend the
+      // window — mirrors the memory limiter, which never records blocked hits.
+      // Best-effort: a failure here only makes the limit slightly stricter.
+      void fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(["ZREM", key, member]),
+        signal: AbortSignal.timeout(800),
+      }).catch(() => {});
       return limitedResponse(limit, Math.max(1, Math.ceil(windowMs / 1000)));
     }
     return null;

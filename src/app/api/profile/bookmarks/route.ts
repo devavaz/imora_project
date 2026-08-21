@@ -1,26 +1,40 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue } from "@/lib/db";
+import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import { apiError, apiUnauthorized } from "@/lib/api-error";
 
 // GET /api/profile/bookmarks — fetch user's bookmarked questions
-export async function GET() {
+export async function GET(req: Request) {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return apiUnauthorized();
+  const limited = await checkRateLimit(callerKey(req, user.uid), {
+    scope: "bookmarks.get",
+    limit: 40,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   try {
-    const doc = await adminDb.collection("profiles").doc(user.uid).get();
+    const doc = await db.collection("profiles").doc(user.uid).get();
     const bookmarks = doc.exists ? doc.data()?.bookmarks || [] : [];
     return NextResponse.json(bookmarks);
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return apiError(error, "Could not load bookmarks");
   }
 }
 
 // POST /api/profile/bookmarks — add a bookmark
 export async function POST(request: Request) {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return apiUnauthorized();
+  const limited = await checkRateLimit(callerKey(request, user.uid), {
+    scope: "bookmarks.post",
+    limit: 30,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   try {
     const body = await request.json();
@@ -38,20 +52,26 @@ export async function POST(request: Request) {
       bookmarked_at: new Date().toISOString(),
     };
 
-    await adminDb.collection("profiles").doc(user.uid).update({
+    await db.collection("profiles").doc(user.uid).update({
       bookmarks: FieldValue.arrayUnion(bookmark),
     });
 
     return NextResponse.json({ ok: true, bookmark });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return apiError(error, "Could not save bookmark");
   }
 }
 
 // DELETE /api/profile/bookmarks — remove a bookmark
 export async function DELETE(request: Request) {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return apiUnauthorized();
+  const limited = await checkRateLimit(callerKey(request, user.uid), {
+    scope: "bookmarks.delete",
+    limit: 30,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   try {
     const { searchParams } = new URL(request.url);
@@ -62,14 +82,14 @@ export async function DELETE(request: Request) {
     }
 
     // Fetch current bookmarks and remove the one with matching id
-    const doc = await adminDb.collection("profiles").doc(user.uid).get();
+    const doc = await db.collection("profiles").doc(user.uid).get();
     const bookmarks = doc.exists ? doc.data()?.bookmarks || [] : [];
     const updated = bookmarks.filter((b: { id: string | number }) => String(b.id) !== String(questionId));
 
-    await adminDb.collection("profiles").doc(user.uid).update({ bookmarks: updated });
+    await db.collection("profiles").doc(user.uid).update({ bookmarks: updated });
 
     return NextResponse.json({ ok: true });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return apiError(error, "Could not remove bookmark");
   }
 }

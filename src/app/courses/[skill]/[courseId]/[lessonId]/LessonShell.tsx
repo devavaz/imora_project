@@ -1,24 +1,20 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useXpPill } from "@/context/XpPillContext";
+import { useQueryClient } from "@tanstack/react-query";
 import { useProfile } from "@/hooks/useProfile";
-import {
-  CaretLeft,
-  CaretRight,
-  Lightning,
-  CheckCircle,
-  Check,
-} from "@phosphor-icons/react";
+import { CaretRight, Lightning, CheckCircle, Check, Sparkle } from "@phosphor-icons/react";
 import Navbar from "@/components/Navbar";
+import AnimatedNumber from "@/components/AnimatedNumber";
 import { LessonChrome, type LessonSegment } from "@/components/lesson/LessonChrome";
 import { ProPaywall } from "@/components/ProPaywall";
+import { flyXpToPill } from "@/components/XpFlyIn";
 import { SKILL_META, XP_PER_LESSON, type SkillKey } from "@/data/courses/ielts-curriculum";
 import { useCourseProgress, lessonKey } from "@/data/courses/progress";
 import type { LessonQuizQuestion } from "@/data/courses/types";
 import { useFreeCourses } from "@/hooks/useFreeCourses";
+import { playReward } from "@/lib/sound";
 import LessonQuiz from "./LessonQuiz";
 
 interface NavLesson {
@@ -61,30 +57,53 @@ export default function LessonShell({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const { showXp } = useXpPill();
+  const qc = useQueryClient();
   const { progress, markDone } = useCourseProgress();
   const { data: profile } = useProfile();
   const streak = profile?.streak || 0;
+  const xp = profile?.xp || 0;
   const { canOpenCourse, loading: accessLoading } = useFreeCourses();
 
   const meta = SKILL_META[skill];
   const done = progress[lessonKey(skill, courseId, lessonId)] === true;
   const isLast = !next;
   const coursePath = `/courses/${skill}/${courseId}`;
-  // Server page already refuses locked MDX; this is a secondary client check.
   const courseAllowed = isFreeContent || canOpenCourse(skill, courseId);
 
   const quizQuestions = quiz ?? [];
   const hasQuiz = quizQuestions.length > 0;
-  // Already-completed lessons aren't re-gated.
-  const [quizAnswered, setQuizAnswered] = useState(false);
-  const quizLocked = hasQuiz && !quizAnswered && !done;
+  const [quizCorrect, setQuizCorrect] = useState<number | null>(null);
+  const [completing, setCompleting] = useState(false);
+  const navigated = useRef(false);
+  const passedQuiz = !hasQuiz || quizCorrect !== null;
+  const quizLocked = hasQuiz && !passedQuiz && !done;
 
-  const complete = () => {
-    if (quizLocked) return;
-    if (!done) showXp(XP_PER_LESSON, "Lesson complete");
-    markDone(skill, courseId, lessonId);
+  const goNext = () => {
+    if (navigated.current) return;
+    navigated.current = true;
     router.push(next ? `${coursePath}/${next.slug}` : coursePath);
+  };
+
+  const complete = (source: HTMLElement) => {
+    if (quizLocked || completing) return;
+    setCompleting(true);
+
+    if (done) {
+      goNext();
+      return;
+    }
+
+    playReward();
+    qc.setQueryData<{ xp?: number }>(["profile"], (old) =>
+      old ? { ...old, xp: (old.xp || 0) + XP_PER_LESSON } : old,
+    );
+    markDone(skill, courseId, lessonId);
+
+    const flew = flyXpToPill(XP_PER_LESSON, source, () => {
+      window.setTimeout(goNext, 280);
+    });
+    // Safety: flyXp no-ops if the overlay isn't mounted.
+    window.setTimeout(goNext, flew ? 1200 : 0);
   };
 
   if (accessLoading) {
@@ -104,6 +123,8 @@ export default function LessonShell({
           title="Unlock this course"
           description={`${courseTitle} is included with Imora Pro. Free accounts get one course from each skill.`}
           freeHint="Free: 1 course per skill · Pro: full curriculum"
+          secondaryHref="/courses"
+          secondaryLabel="Browse free courses"
         />
       </div>
     );
@@ -122,66 +143,80 @@ export default function LessonShell({
 
   return (
     <LessonChrome
+      variant="split"
       closeHref={coursePath}
       prevHref={prev ? `${coursePath}/${prev.slug}` : null}
-      nextHref={next ? `${coursePath}/${next.slug}` : null}
+      nextHref={quizLocked ? null : next ? `${coursePath}/${next.slug}` : null}
       segments={segments}
       barClass={meta.bar}
+      asideLabel="Check"
       headerRight={
-        <div className="flex flex-none items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1">
-          <span className="text-sm font-black text-amber-600">{streak}</span>
-          <Lightning size={16} weight="fill" className="text-amber-500" />
+        /* Counters, not chips — the player header carries one accent (the
+           track), so the amber pills would fight it for attention. */
+        <div className="flex flex-none items-center gap-3 max-sm:gap-2">
+          <div id="xp-pill" className="flex items-center gap-1" title={`${xp} XP`}>
+            <AnimatedNumber value={xp} className="text-sm font-bold tabular-nums text-muted" />
+            <Sparkle size={18} className="text-muted" />
+          </div>
+          <div className="flex items-center gap-1" title={`${streak}-day streak`}>
+            {streak > 0 && (
+              <span className="text-sm font-bold tabular-nums text-muted">{streak}</span>
+            )}
+            <Lightning size={18} weight="fill" className="text-brand-primary" />
+          </div>
         </div>
       }
       eyebrow={
         <>
           <span className={`text-[11px] font-black uppercase tracking-wider ${meta.tint}`}>{skillTitle}</span>
-          <span className="text-[11px] font-medium text-muted">· {courseTitle} · Lesson {index + 1} of {total} · {minutes} min read</span>
+          <span className="text-[11px] font-medium text-muted">
+            · {courseTitle} · Lesson {index + 1} of {total} · {minutes} min read
+          </span>
         </>
       }
       title={lessonTitle}
-      /* Knowledge-check quiz — must be answered before finishing */
-      belowArticle={
+      aside={
         hasQuiz ? (
           <LessonQuiz
             questions={quizQuestions}
             barClass={meta.bar}
             tintClass={meta.tint}
-            onAllAnswered={setQuizAnswered}
+            onResult={setQuizCorrect}
           />
-        ) : null
+        ) : (
+          <div>
+            <p className="text-[11px] font-black uppercase tracking-wider text-muted">Ready to continue</p>
+            <h2 className="mt-2 text-lg font-semibold tracking-tight text-foreground">
+              {done ? "Lesson complete" : "No knowledge check on this lesson"}
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              {done
+                ? "You can jump to the next lesson whenever you're ready."
+                : "Mark it complete when you’ve finished reading."}
+            </p>
+          </div>
+        )
       }
       footer={
-        <>
-          {prev ? (
-            <Link
-              href={`${coursePath}/${prev.slug}`}
-              className="flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-muted transition-all hover:bg-surface hover:text-foreground"
-            >
-              <CaretLeft size={14} weight="bold" className="opacity-60" />
-              Previous
-            </Link>
-          ) : (
-            <div />
-          )}
-
-          <button
-            onClick={complete}
-            disabled={quizLocked}
-            title={quizLocked ? "Answer the knowledge check to finish" : undefined}
-            className={`flex items-center gap-2 rounded-lg px-6 py-3 text-sm font-bold transition-all active:scale-[0.98] ${
-              quizLocked
-                ? "cursor-not-allowed bg-border/60 text-muted shadow-none"
-                : done
-                  ? "bg-primary/10 text-primary ring-1 ring-primary/20 hover:brightness-105"
-                  : "bg-primary text-white hover:brightness-105"
-            }`}
-          >
-            {done ? <CheckCircle size={18} weight="fill" /> : <Check size={18} weight="bold" />}
-            {isLast ? (done ? "Finish" : "Complete & Finish") : "Complete & Continue"}
-            {!isLast && <CaretRight size={14} weight="bold" />}
-          </button>
-        </>
+        <button
+          onClick={(e) => complete(e.currentTarget)}
+          disabled={quizLocked || completing}
+          data-click-sound={done ? undefined : "off"}
+          title={
+            quizLocked ? "Answer the knowledge check to finish" : undefined
+          }
+          className={`flex items-center gap-2 rounded-lg px-6 py-3 text-sm font-bold transition-all active:scale-[0.98] ${
+            quizLocked || completing
+              ? "cursor-not-allowed bg-border/60 text-muted shadow-none"
+              : done
+                ? "bg-primary/10 text-primary ring-1 ring-primary/20 hover:brightness-105"
+                : "bg-primary text-white hover:brightness-105"
+          }`}
+        >
+          {done ? <CheckCircle size={18} weight="fill" /> : <Check size={18} weight="bold" />}
+          {isLast ? (done ? "Finish" : "Complete & Finish") : "Complete & Continue"}
+          {!isLast && <CaretRight size={14} weight="bold" />}
+        </button>
       }
     >
       <div className="lesson-prose">{children}</div>

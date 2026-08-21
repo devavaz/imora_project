@@ -4,7 +4,7 @@
  */
 
 import { cache } from "react";
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { getCambridgeBookIndex, orderCatalogRows } from "@/data/cambridge/queries";
 import { getDrillById, isDrillIdFree } from "@/data/drills/queries";
@@ -61,7 +61,7 @@ export async function getSessionIsPro(): Promise<boolean> {
 /** Per-request dedupe — exam shell + audio gate often both need Pro status. */
 export const getUserIsPro = cache(async (uid: string): Promise<boolean> => {
   try {
-    const snap = await adminDb.collection("profiles").doc(uid).get();
+    const snap = await db.collection("profiles").doc(uid).get();
     if (!snap.exists) return false;
     return isProActive(snap.data());
   } catch {

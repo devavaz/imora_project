@@ -1,5 +1,13 @@
+import type { Metadata } from "next";
 import { Fraunces, Newsreader } from "next/font/google";
 import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = {
+  title: "IELTS Reading Articles",
+  description:
+    "Long-form reading practice with exam-style questions. A small preview library — more pieces are on the way.",
+  alternates: { canonical: "https://imora.uz/articles" },
+};
 
 /**
  * Articles is the second surface that needs the serif pair — mastheads and

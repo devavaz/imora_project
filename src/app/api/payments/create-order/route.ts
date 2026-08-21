@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { PLANS, isPlanId, type PlanId } from "@/lib/payments";
@@ -58,16 +58,17 @@ export async function POST(req: Request) {
     }
 
     // Snapshot any teacher referral already on the profile (for ops / future coupons).
-    const profileSnap = await adminDb.collection("profiles").doc(user.uid).get();
+    const profileSnap = await db.collection("profiles").doc(user.uid).get();
     const profile = profileSnap.exists ? profileSnap.data() : null;
     const promoCode =
       typeof profile?.promoCode === "string" ? profile.promoCode : null;
 
-    const orderRef = adminDb.collection("payment_orders").doc();
+    const orderRef = db.collection("payment_orders").doc();
     await orderRef.set({
       uid: user.uid,
       plan,
       amount,
+      lsVariantId: variantId,
       provider: "lemonsqueezy",
       status: "pending",
       promoCode,

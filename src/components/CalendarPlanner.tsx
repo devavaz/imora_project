@@ -7,13 +7,14 @@ import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea
 import {
   CaretLeft, CaretRight, SquaresFour, Circle, CheckCircle,
   Plus, X, PencilSimple, Trash, Check, Sparkle, Target, CalendarBlank,
-  Lightning, ArrowRight, Confetti, Path as PathIcon, Columns, Clock,
+  Lightning, ArrowRight, Confetti, Path as PathIcon, Columns, Clock, NotePencil,
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { PlanTask, TaskType, TaskMap, PlanConfig, Skill } from "@/lib/planner/plan";
-import { INTENSITY_LABELS } from "@/lib/planner/plan";
+import { INTENSITY_LABELS, defaultTaskHref } from "@/lib/planner/plan";
+import PlannerCanvas from "@/components/planner/PlannerCanvas";
 
 // Re-exported alias so existing imports keep working.
 export type StudyTask = PlanTask;
@@ -97,7 +98,7 @@ function TaskModal({ initial, onSave, onDelete, onClose }: {
     const unit: PlanTask["unit"] = type === "vocab" ? "words" : type === "writing" || type === "speaking" ? "tasks" : "questions";
     onSave({
       title: title.trim(), type, timeEstimate: time, count, unit,
-      href: type === "vocab" ? "/drills" : type === "speaking" ? "/tests/speaking" : "/tests",
+      href: defaultTaskHref(type),
     });
   };
 
@@ -229,12 +230,6 @@ const TaskRow = memo(function TaskRow({ task, index, dateKey, onEdit, onToggle }
                 </span>
               ))}
             </p>
-            {task.reason && (
-              <p className="mt-1 line-clamp-1 text-[11px] leading-snug text-muted-foreground/80 max-md:hidden">
-                {task.reason}
-              </p>
-            )}
-
             {/* Phone action row — the desktop button has no room next to the title. */}
             <Link href={task.href ?? "/tests"} onClick={e => e.stopPropagation()}
               className="mt-2.5 hidden w-fit items-center gap-1 rounded-lg bg-surface px-3 py-1.5 text-[12.5px] font-semibold text-muted-foreground transition-colors active:bg-secondary/60 max-md:inline-flex">
@@ -417,7 +412,7 @@ export default function CalendarPlanner() {
     setConfig(planner.config);
   }
 
-  const [activeTab, setActiveTab] = useState<"week" | "kanban" | "roadmap">("week");
+  const [activeTab, setActiveTab] = useState<"week" | "kanban" | "canvas" | "roadmap">("week");
   const [weekStart, setWeekStart] = useState<DateTime>(() => DateTime.now().startOf("week"));
   // Captured once at mount — "today" doesn't need to tick live, and impure
   // clock reads during render break React Compiler memoization.
@@ -470,6 +465,14 @@ export default function CalendarPlanner() {
       setConfig(next.config);
       setSeeded(true);
       qc.setQueryData(["planner"], next);
+      // Today's Route reads the plan from the home cache — keep it in lockstep.
+      qc.setQueriesData<{ planner?: { tasks?: TaskMap; config?: unknown } }>(
+        { queryKey: ["home"] },
+        (old) =>
+          old
+            ? { ...old, planner: { tasks: next.tasks, config: next.config } }
+            : old,
+      );
       setWeekStart(DateTime.now().startOf("week"));
       setActiveTab("week");
       const n = Object.values(next.tasks).reduce((a, t) => a + t.length, 0);
@@ -538,23 +541,6 @@ export default function CalendarPlanner() {
   const targetBand = planner.profile?.targetBand ?? config?.targetBand ?? null;
   const daysToExam = examDate ? Math.max(0, Math.ceil((new Date(examDate).getTime() - today.toMillis()) / 86_400_000)) : null;
 
-  // "Week 3 of 12" — index of the shown week within the generated plan.
-  const weekOfLabel = (() => {
-    if (!config?.startDate || !config.weeks) return null;
-    const planStart = DateTime.fromISO(config.startDate).startOf("week");
-    const index = Math.round(weekStart.diff(planStart, "weeks").weeks) + 1;
-    if (index < 1 || index > config.weeks) return null;
-    return `Week ${index} of ${config.weeks}`;
-  })();
-
-  // This week's load, for the header line + progress bar.
-  const weekTasks = days.flatMap((d) => tasks[d.toISODate() as string] ?? []);
-  const weekDone = weekTasks.filter((t) => t.done).length;
-  const weekPct = weekTasks.length ? Math.round((weekDone / weekTasks.length) * 100) : 0;
-  const weekMinutes = weekTasks
-    .filter((t) => !t.done)
-    .reduce((sum, t) => sum + taskMinutes(t), 0);
-
   // Earliest unfinished task in the whole plan — always actionable, even while
   // looking at another week. Overdue work surfaces first (and says so) rather
   // than being skipped for something scheduled later.
@@ -573,31 +559,63 @@ export default function CalendarPlanner() {
     };
   })();
 
+  const [syncing, setSyncing] = useState(false);
+
   const syncToGoogleCalendar = useCallback(async () => {
+    setSyncing(true);
     try {
       const res = await fetch("/api/calendar/sync", { method: "POST" });
-      if (res.status === 401) {
-        // Needs authorization, redirect to connect route
+      const data = (await res.json().catch(() => ({}))) as {
+        needsAuth?: boolean;
+        created?: number;
+        updated?: number;
+        deleted?: number;
+        total?: number;
+        error?: string;
+      };
+
+      // `needsAuth` distinguishes "never connected / grant revoked" from a
+      // plain 401. Only the former should bounce the user through consent.
+      if (res.status === 401 && data.needsAuth) {
         window.location.href = "/api/calendar/connect";
         return;
       }
-      if (!res.ok) throw new Error("Sync failed");
-      toast.success("Successfully synced to Google Calendar!");
-    } catch (err) {
-      toast.error("Failed to sync to Google Calendar.");
+      if (!res.ok) throw new Error(data.error || "Sync failed");
+
+      const changed = (data.created ?? 0) + (data.updated ?? 0) + (data.deleted ?? 0);
+      toast.success(
+        changed === 0
+          ? "Google Calendar is already up to date."
+          : `Synced ${data.total ?? 0} day${data.total === 1 ? "" : "s"} to Google Calendar.`,
+      );
+    } catch {
+      toast.error("Could not sync to Google Calendar.");
+    } finally {
+      setSyncing(false);
     }
   }, []);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.location.search.includes("calendarSync=success")) {
-      toast.success("Connected to Google Calendar! Syncing...");
-      // Clean up URL
-      const newUrl = window.location.pathname;
-      window.history.replaceState({}, document.title, newUrl);
-      
-      // Perform the actual sync now that we are connected
+    if (typeof window === "undefined") return;
+    const status = new URLSearchParams(window.location.search).get("calendarSync");
+    if (!status) return;
+
+    // Strip the param first so a refresh does not replay the toast or re-sync.
+    window.history.replaceState({}, document.title, window.location.pathname);
+
+    if (status === "success") {
+      toast.success("Connected to Google Calendar. Syncing…");
       syncToGoogleCalendar();
+      return;
     }
+    if (status === "cancelled") return; // user backed out of consent, say nothing
+    toast.error(
+      status === "unconfigured"
+        ? "Google Calendar is not configured on this deployment yet."
+        : status === "expired"
+          ? "That connect link expired. Please try again."
+          : "Could not connect Google Calendar.",
+    );
   }, [syncToGoogleCalendar]);
 
   if (isLoading) {
@@ -616,19 +634,19 @@ export default function CalendarPlanner() {
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your path to target</h1>
           {hasPlan && (
-            <button onClick={syncToGoogleCalendar}
-              className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground">
-              <CalendarBlank size={16} /> Sync to Google Calendar
+            <button onClick={syncToGoogleCalendar} disabled={syncing}
+              className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60">
+              <CalendarBlank size={16} /> {syncing ? "Syncing…" : "Sync to Google Calendar"}
             </button>
           )}
         </div>
 
         {/* ── TAB BAR — same segmented control as the Practice Exams hub ── */}
         <div className="flex w-fit flex-wrap gap-1 rounded-lg border border-border p-1">
-          {(["week", "kanban", "roadmap"] as const).map((t) => {
+          {(["week", "kanban", "canvas", "roadmap"] as const).map((t) => {
             const isActive = activeTab === t;
-            const Icon = t === "week" ? SquaresFour : t === "kanban" ? Columns : Sparkle;
-            const label = t === "week" ? "Week View" : t === "kanban" ? "Kanban Board" : "Roadmap & Setup";
+            const Icon = t === "week" ? SquaresFour : t === "kanban" ? Columns : t === "canvas" ? NotePencil : Sparkle;
+            const label = t === "week" ? "Week View" : t === "kanban" ? "Kanban Board" : t === "canvas" ? "Canvas" : "Roadmap & Setup";
             return (
               <button key={t} onClick={() => setActiveTab(t)}
                 className={cn(
@@ -653,17 +671,7 @@ export default function CalendarPlanner() {
             {/* Week header + nav */}
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="min-w-0">
-                {weekOfLabel && (
-                  <p className="text-[13px] font-medium text-muted-foreground">{weekOfLabel}</p>
-                )}
-                <h2 className="mt-0.5 text-2xl font-semibold tracking-tight text-foreground">{weekLabel}</h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {weekTasks.length === 0
-                    ? "Nothing scheduled this week"
-                    : weekDone === weekTasks.length
-                      ? `All ${weekTasks.length} tasks done — nice week 🎉`
-                      : `${weekDone} of ${weekTasks.length} done · ${weekPct}% · ~${timeLabel(weekMinutes)} left`}
-                </p>
+                <h2 className="text-2xl font-semibold tracking-tight text-foreground">{weekLabel}</h2>
               </div>
 
               <div className="flex items-center gap-2">
@@ -720,17 +728,7 @@ export default function CalendarPlanner() {
             {/* Week header + nav */}
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="min-w-0">
-                {weekOfLabel && (
-                  <p className="text-[13px] font-medium text-muted-foreground">{weekOfLabel}</p>
-                )}
-                <h2 className="mt-0.5 text-2xl font-semibold tracking-tight text-foreground">{weekLabel}</h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {weekTasks.length === 0
-                    ? "Nothing scheduled this week"
-                    : weekDone === weekTasks.length
-                      ? `All ${weekTasks.length} tasks done — nice week 🎉`
-                      : `${weekDone} of ${weekTasks.length} done · ${weekPct}% · ~${timeLabel(weekMinutes)} left`}
-                </p>
+                <h2 className="text-2xl font-semibold tracking-tight text-foreground">{weekLabel}</h2>
               </div>
 
               <div className="flex items-center gap-2">
@@ -845,9 +843,6 @@ export default function CalendarPlanner() {
                                         </button>
                                         <div className="min-w-0">
                                           <p className={`text-[11px] font-bold leading-tight ${s.title} ${isTaskDone ? "line-through decoration-1" : ""}`}>{task.title}</p>
-                                          {task.reason && (
-                                            <p className="mt-0.5 text-[9px] leading-snug text-muted-foreground/90 line-clamp-2">{task.reason}</p>
-                                          )}
                                         </div>
                                       </div>
 
@@ -912,6 +907,9 @@ export default function CalendarPlanner() {
             </div>
           </div>
           )
+        ) : activeTab === "canvas" ? (
+          /* ── CANVAS — a scratchpad, deliberately not gated on hasPlan ── */
+          <PlannerCanvas />
         ) : (
           /* ── ROADMAP & SETUP ── */
           <RoadmapSetup
@@ -1199,7 +1197,7 @@ function RoadmapSetup({
                           <Link
                             key={t.id}
                             href={t.href || "/tests"}
-                            title={t.reason ?? t.title}
+                            title={t.title}
                             className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-transform hover:scale-[1.02] ${s.card} ${s.title} ${t.done ? "opacity-55 saturate-50" : ""}`}
                           >
                             {t.done ? (

@@ -67,7 +67,10 @@ function AuthActionInner() {
       if (continueUrl.startsWith("/")) return continueUrl;
       const u = new URL(continueUrl);
       const host = u.hostname;
-      if (host === "partner.imora.uz" || host === "www.partner.imora.uz") {
+      if (
+        host === "partner.imora.uz" ||
+        host === "www.partner.imora.uz"
+      ) {
         return u.toString();
       }
       if (host === "localhost" || host === "127.0.0.1") {
@@ -350,10 +353,9 @@ function AuthActionInner() {
               >
                 {mode === "resetPassword"
                   ? "Sign in"
-                  : safeContinue.includes("partner.imora.uz") ||
-                      safeContinue.includes("localhost")
+                  : safeContinue.includes("partner.")
                     ? "Continue to Partner"
-                    : "Continue to Imora"}
+                    : "Continue"}
                 <ArrowRight size={16} weight="bold" />
               </button>
               {mode === "verifyEmail" && (

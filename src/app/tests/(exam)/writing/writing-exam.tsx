@@ -18,6 +18,8 @@ import {
   ImagePlus,
   Loader2,
   Maximize2,
+  RotateCcw,
+  Trash2,
   X,
 } from "lucide-react";
 
@@ -40,7 +42,11 @@ import {
   CdMenuSegment,
   CdPartBanner,
   CdPauseOverlay,
+  CdStartGate,
   candidateIdFrom,
+  describeSavedAt,
+  useExamDraft,
+  useUnloadGuard,
 } from "@/components/exam";
 import { useExamClock } from "@/components/exam/exam-clock";
 import type { TipTapEditorHandle } from "./tiptap-editor";
@@ -223,7 +229,18 @@ function WritingTaskImage({
       </div>
     );
   }
-  if (!isAdmin) return null;
+  if (!isAdmin) {
+    return (
+      <div className="flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center">
+        <p className="text-[13px] font-medium text-slate-600">
+          Task 1 figure isn&apos;t available
+        </p>
+        <p className="max-w-[280px] text-[12px] leading-relaxed text-slate-500">
+          You can still write from the prompt. If this should have a chart, message support on Telegram.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <AdminImageSlot slotId={slot} alwaysShowControls allowDelete={false}>
@@ -290,6 +307,21 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
 
   const [isPaused, setIsPaused] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+
+  /**
+   * Crash recovery. Forty minutes of essay lives only in React state, and a
+   * refresh or a killed tab used to take all of it. Suppressed inside a full
+   * mock, where the runner owns the sitting end to end.
+   */
+  const draftKey = mock
+    ? null
+    : `writing:${test.bookId}:${test.testNumber}:${restrictToTask ?? "full"}`;
+  const [resumeOffer, setResumeOffer] = useState<{
+    responses: Record<TaskNumber, string>;
+    activeTask: TaskNumber;
+    secondsLeft: number;
+    savedAt: number;
+  } | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [grades, setGrades] = useState<Record<number, { status: GradeStatus; grade: GradeResult | null; error?: string }>>({});
@@ -314,12 +346,16 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
   // clock, not the task pane or the editor. See components/exam/exam-clock.ts.
   const clock = useExamClock({
     total: totalTime,
-    paused: isPaused || submitted,
+    // The resume prompt covers the paper, so the clock must not run behind it.
+    paused: isPaused || submitted || resumeOffer !== null,
     onExpire: () => {
       if (submitted) return;
       setSubmitted(true);
       setIsPaused(true);
       setConfirmOpen(false);
+      // Declared below; this only ever runs after mount. Without it the spent
+      // paper would still offer itself back on the next visit.
+      draft.clear();
       toast.warning("Time's up — your writing has been auto-submitted.");
     },
   });
@@ -384,6 +420,37 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
   const currentResponse = currentTask ? responses[currentTask.number] : "";
   const currentWords = countWords(currentResponse);
   const currentTarget = currentTask ? WORD_TARGET[currentTask.number] : 0;
+
+  const draft = useExamDraft<{
+    responses: Record<TaskNumber, string>;
+    activeTask: TaskNumber;
+  }>(draftKey, () => {
+    if (submitted || resumeOffer) return null;
+    const written = Object.values(responses).some((r) => r.trim().length > 0);
+    if (!written) return null;
+    return { responses, activeTask, secondsLeft: clock.get() };
+  });
+
+  // `restored` is read once at mount and then stays put, so this cannot
+  // re-fire and stomp on an essay in progress.
+  useEffect(() => {
+    if (!draft.restored) return;
+    setResumeOffer({
+      responses: draft.restored.responses ?? { 1: "", 2: "" },
+      activeTask: draft.restored.activeTask ?? restrictToTask ?? 1,
+      secondsLeft: draft.restored.secondsLeft,
+      savedAt: draft.restored.savedAt,
+    });
+  }, [draft.restored, restrictToTask]);
+
+  useEffect(() => {
+    draft.save();
+  }, [draft, responses, activeTask]);
+
+  const anyWritten = Object.values(responses).some((r) => r.trim().length > 0);
+  // The draft survives a reload; it cannot survive the tab being closed while
+  // the clock runs down, so still ask before leaving an essay in progress.
+  useUnloadGuard(!mock && !submitted && anyWritten);
 
   const tasksForSummary: WritingTask[] = restrictToTask ? visibleTasks : tasks;
 
@@ -485,6 +552,8 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
   };
 
   const handleSubmit = () => {
+    // Submitted — the recovery copy has nothing left to recover.
+    draft.clear();
     setConfirmOpen(false);
     setSubmitted(true);
     setIsPaused(true);
@@ -533,6 +602,9 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
       fontFamily={fontFamily}
       onFontFamily={setFontFamily}
       notesKey={`writing:${test.bookId}:${test.testNumber}`}
+      shortcuts={[
+        { keys: "Alt + \u2190 / \u2192", what: "Previous / next task" },
+      ]}
       menuExtra={
         <>
           <CdMenuSegment
@@ -696,8 +768,22 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
         nextDisabled={!!restrictToTask || activeTask >= visibleTasks.length}
         review={
           submitted
-            ? { label: "Report", onClick: () => setReportOpen(true), done: true }
-            : { label: "Submit", onClick: () => setConfirmOpen(true) }
+            ? {
+                label: "Report",
+                onClick: () => setReportOpen(true),
+                done: true,
+                hint: "Band + examiner notes",
+              }
+            : {
+                label: "Submit",
+                onClick: () => setConfirmOpen(true),
+                // The nav's default tally counts answer boxes, and Writing has
+                // none — the parts carry word counts instead.
+                hint: `${tasksForSummary.reduce(
+                  (n, t) => n + countWords(responses[t.number]),
+                  0,
+                )} words written`,
+              }
         }
       />
 
@@ -706,6 +792,46 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
         clock={clock}
         title="Writing paused"
         onResume={() => setIsPaused(false)}
+      />
+
+      {/* Recovery prompt. Restoring is never automatic — a day-old draft from a
+          different sitting must not quietly overwrite a fresh start. */}
+      <CdStartGate
+        open={resumeOffer !== null}
+        icon={<RotateCcw className="h-6 w-6" />}
+        title="Resume your writing?"
+        description={
+          resumeOffer ? (
+            <>
+              We saved this paper {describeSavedAt(resumeOffer.savedAt)} with{" "}
+              <strong>
+                {Object.values(resumeOffer.responses).reduce(
+                  (n, r) => n + countWords(r),
+                  0,
+                )}{" "}
+                words
+              </strong>{" "}
+              written and {Math.floor(resumeOffer.secondsLeft / 60)} minutes left
+              on the clock.
+            </>
+          ) : null
+        }
+        actionLabel="Resume writing"
+        onStart={() => {
+          if (!resumeOffer) return;
+          setResponses(resumeOffer.responses);
+          setActiveTask(resumeOffer.activeTask);
+          clock.restore(resumeOffer.secondsLeft);
+          setResumeOffer(null);
+        }}
+        secondaryAction={{
+          label: "Start over",
+          icon: <Trash2 className="h-3.5 w-3.5" />,
+          onClick: () => {
+            draft.clear();
+            setResumeOffer(null);
+          },
+        }}
       />
 
       {/* SUBMIT CONFIRMATION DIALOG */}

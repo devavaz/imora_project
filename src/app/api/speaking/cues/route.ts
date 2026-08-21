@@ -1,12 +1,19 @@
 import { NextResponse } from "next/server";
 import { loadPart2Cues } from "@/lib/speaking/load-cues";
+import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/speaking/cues — Part 2 cue cards from Cambridge catalog (Firestore).
  */
-export async function GET() {
+export async function GET(req: Request) {
+  const limited = await checkRateLimit(callerKey(req), {
+    scope: "speaking.cues",
+    limit: 40,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
   try {
     const { cues, source } = await loadPart2Cues();
     return NextResponse.json(

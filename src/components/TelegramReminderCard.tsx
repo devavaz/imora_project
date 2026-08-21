@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PaperPlaneTilt, CheckCircle, ArrowSquareOut } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
+import { TELEGRAM_BOT_URL } from "@/lib/telegram";
 
 const CARD =
   "rounded-2xl bg-white ring-1 ring-black/[0.03] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.03)] max-md:rounded-lg";
@@ -63,7 +64,10 @@ export default function TelegramReminderCard({ enabled }: { enabled: boolean }) 
           return;
         }
       }
-      if (tries >= 40) stopPolling(); // ~2 min then give up quietly
+      if (tries >= 40) {
+        stopPolling();
+        toast.error("Didn’t finish linking? Open the bot again and tap Start.");
+      }
     }, 3000);
   }, [qc, stopPolling]);
 
@@ -160,9 +164,24 @@ export default function TelegramReminderCard({ enabled }: { enabled: boolean }) 
           </div>
 
           {status.enabled && (
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <p className="text-sm font-semibold text-foreground">Send at</p>
-              <span className="text-sm font-semibold text-muted-foreground">08:00</span>
+              <label className="sr-only" htmlFor="telegram-hour">
+                Reminder hour
+              </label>
+              <select
+                id="telegram-hour"
+                value={status.hour}
+                onChange={(e) => patch.mutate({ hour: Number(e.target.value) })}
+                disabled={patch.isPending}
+                className="rounded-lg border border-border bg-white px-2.5 py-1.5 text-sm font-semibold text-foreground"
+              >
+                {Array.from({ length: 24 }, (_, h) => (
+                  <option key={h} value={h}>
+                    {String(h).padStart(2, "0")}:00
+                  </option>
+                ))}
+              </select>
             </div>
           )}
 
@@ -182,6 +201,14 @@ export default function TelegramReminderCard({ enabled }: { enabled: boolean }) 
               Waiting for you to tap <b>Start</b> in Telegram…
             </p>
           </div>
+          <a
+            href={TELEGRAM_BOT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs font-bold text-primary hover:underline"
+          >
+            Didn’t open? Tap here to open the bot
+          </a>
           <button
             onClick={stopPolling}
             className="text-xs font-bold text-muted transition-colors hover:text-foreground"
@@ -217,6 +244,7 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (c: boolean
       onClick={() => onChange(!checked)}
       className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ${checked ? "bg-primary" : "bg-slate-300"}`}
       aria-pressed={checked}
+      aria-label={checked ? "Turn reminders off" : "Turn reminders on"}
     >
       <span
         className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform duration-200 ${checked ? "translate-x-5" : "translate-x-0"}`}

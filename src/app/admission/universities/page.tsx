@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   title: "Universities — Coming Soon",
   description:
     "Browse universities by IELTS band — entry requirements, acceptance rates, tuition and intakes for international applicants.",
+  alternates: { canonical: "https://imora.uz/admission/universities" },
+  robots: { index: false, follow: false },
 };
 
 export default function UniversitiesPage() {

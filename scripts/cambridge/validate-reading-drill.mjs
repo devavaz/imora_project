@@ -128,7 +128,10 @@ else {
     });
   }
   if (["sentence_completion","summary_completion","note_completion","short_answer","table_completion","flow_chart_completion"].includes(group.type)) {
-    if (!group.wordLimit) warn(`wordLimit recommended for type "${group.type}"`);
+    // Word-bank variants are answered with a letter from group.choices, so a
+    // word limit does not apply to them.
+    const isWordBank = Array.isArray(group.choices) && group.choices.length > 0;
+    if (!group.wordLimit && !isWordBank) warn(`wordLimit recommended for type "${group.type}"`);
   }
   // For context-based types, verify the highest numbered blank in context matches range[1]
   if (group.context) {
@@ -245,6 +248,120 @@ else {
     Object.entries(answers).forEach(([k, v]) => {
       if (!yngnValues.includes(v)) err(`answers[${k}]="${v}" — must be YES/NO/NOT GIVEN`);
     });
+  }
+}
+
+// ── Answerability ──────────────────────────────────────────────────────────
+// Shape checks above prove the drill renders. These prove it can be *solved*:
+// a completion key that never appears in the passage, or one longer than the
+// word limit the instructions state, is unanswerable no matter what the
+// student writes.
+
+const COMPLETION_TYPES = [
+  "sentence_completion","summary_completion","note_completion","table_completion",
+  "flow_chart_completion","short_answer","diagram_labeling",
+];
+
+const normText = (s) =>
+  String(s ?? "")
+    .replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
+    .replace(/[–—]/g, "-").replace(/ /g, " ")
+    .replace(/\s+/g, " ").trim().toLowerCase();
+
+const passageBody = normText((passage?.paragraphs ?? []).map((p) => p.text ?? "").join(" "));
+
+/** Max words allowed, and whether a bare number rides free on top. */
+function parseWordLimit(wl) {
+  const t = String(wl ?? "").toUpperCase();
+  if (!t) return null;
+  const words = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4 };
+  const allowsNumber = /(AND\/OR|AND|OR)\s+A\s+NUMBER/.test(t);
+  const m = t.match(/NO MORE THAN (ONE|TWO|THREE|FOUR|\d+)\s+WORDS?/);
+  if (m) return { max: words[m[1]] ?? parseInt(m[1], 10), allowsNumber };
+  if (/ONE WORD ONLY|\bONE WORD\b/.test(t)) return { max: 1, allowsNumber };
+  return null;
+}
+
+/** Split alternates: arrays, "a / b", "a OR b". */
+const answerVariants = (a) =>
+  (Array.isArray(a) ? a : [a]).flatMap((v) => String(v).split(/\s*\/\s*|\s+OR\s+/i));
+
+if (group && passageBody && answers && typeof answers === "object") {
+  const limit = parseWordLimit(group.wordLimit);
+
+  for (const [num, raw] of Object.entries(answers)) {
+    const variants = answerVariants(raw);
+
+    if (COMPLETION_TYPES.includes(group.type)) {
+      if (!variants.some((v) => normText(v) && passageBody.includes(normText(v)))) {
+        err(`answers[${num}]=${JSON.stringify(raw)} does not occur in the passage — completion answers must be lifted verbatim`);
+      }
+      if (limit) {
+        const count = (v) => {
+          let toks = normText(v).split(" ").filter(Boolean);
+          if (limit.allowsNumber) toks = toks.filter((t) => !/^[\d.,%-]+$/.test(t));
+          return toks.length;
+        };
+        if (variants.every((v) => count(v) > limit.max)) {
+          err(`answers[${num}]=${JSON.stringify(raw)} exceeds wordLimit "${group.wordLimit}" — a student obeying the instructions cannot produce it`);
+        }
+      }
+    }
+
+    if (TYPES_NEEDING_CHOICES.includes(group.type)) {
+      const labels = new Set((group.choices ?? []).map((c) => String(c.label).toUpperCase()));
+      if (labels.size && variants.every((v) => !labels.has(String(v).trim().toUpperCase())))
+        err(`answers[${num}]=${JSON.stringify(raw)} is not one of group.choices`);
+    }
+
+    if (group.type === "multiple_choice") {
+      const item = (group.items ?? []).find((it) => String(it.number) === String(num));
+      const opts = new Set((item?.options ?? []).map((o) => String(o.label ?? o).toUpperCase()));
+      if (opts.size && variants.every((v) => !opts.has(String(v).trim().toUpperCase())))
+        err(`answers[${num}]=${JSON.stringify(raw)} is not one of the options for Q${num}`);
+    }
+  }
+
+  // Evidence drives the "Show evidence" highlight, which is a plain substring
+  // match. Mirror drill-runner's ellipsis split so authored "A… B" quotes pass.
+  for (const item of group.items ?? []) {
+    const evs = Array.isArray(item.evidence) ? item.evidence : item.evidence ? [item.evidence] : [];
+    for (const ev of evs) {
+      const parts = String(ev).split(/\s*(?:\.\.\.|…)\s*/);
+      const terms = parts.length === 1
+        ? [String(ev).trim()]
+        : parts.map((x) => x.trim().replace(/^[.,;:—-]+|[.,;:]+$/g, "").trim()).filter((x) => x.length >= 8);
+      if (terms.length && !terms.some((t) => passageBody.includes(normText(t))))
+        warn(`items Q${item.number} evidence is not findable in the passage — "Show evidence" will highlight nothing`);
+    }
+  }
+
+  // Matching headings must over-supply, or the last one falls out by elimination.
+  if (group.type === "matching_headings") {
+    const nc = (group.choices ?? []).length, ni = (group.items ?? []).length;
+    if (nc && ni && nc <= ni)
+      err(`matching_headings offers ${nc} headings for ${ni} paragraphs — supply at least one distractor`);
+  }
+
+  // TFNG/YNNG lose their point without a spread of verdicts.
+  if (group.type === "true_false_not_given" || group.type === "yes_no_not_given") {
+    const vals = Object.values(answers).map((v) => String(v).toUpperCase());
+    if (vals.length >= 4 && new Set(vals).size === 1) err(`all ${vals.length} answers are "${vals[0]}"`);
+    else if (vals.length >= 5 && !vals.includes("NOT GIVEN"))
+      warn(`${vals.length} items and no NOT GIVEN — the NOT GIVEN judgement is the whole point of the type`);
+  }
+}
+
+// Another drill already using this exact passage makes the second one a freebie.
+{
+  const dir = join(process.cwd(), "src/data/reading-drills");
+  for (const f of readdirSync(dir)) {
+    if (!f.endsWith(".json") || f === `${id}.json`) continue;
+    try {
+      const other = JSON.parse(readFileSync(join(dir, f), "utf8"));
+      const body = normText((other.data?.passage?.paragraphs ?? []).map((p) => p.text ?? "").join(" "));
+      if (body && body === passageBody) warn(`passage is identical to ${f.replace(/\.json$/, "")}`);
+    } catch { /* that file has its own validation run */ }
   }
 }
 

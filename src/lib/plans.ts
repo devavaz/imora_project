@@ -3,6 +3,14 @@
  * Safe to import from client and unit tests.
  */
 
+/**
+ * Rough UZS→USD rate used ONLY by the LemonSqueezy webhook's underpayment
+ * floor (reject payments under 50% of the expected USD price). Not a display
+ * rate. Revisit when the som moves meaningfully.
+ * Last reviewed: 2026-08-20 (~12,500 UZS/USD).
+ */
+export const UZS_PER_USD = 12500;
+
 export const PLANS = {
   "1month": { amount: 59000, durationDays: 30, label: "1 Month" },
   "3month": { amount: 149000, durationDays: 90, label: "3 Months" },

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
+import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import { apiUnauthorized } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +19,13 @@ const PAGE_SIZE = 8;
 // page's boundary row: the last row for `dir=next`, the first for `dir=prev`.
 export async function GET(req: Request) {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return apiUnauthorized();
+  const limited = await checkRateLimit(callerKey(req, user.uid), {
+    scope: "progress.attempts",
+    limit: 40,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   const url = new URL(req.url);
   const moduleParam = url.searchParams.get("module") ?? "reading";
@@ -28,7 +36,7 @@ export async function GET(req: Request) {
   const dir = url.searchParams.get("dir") === "prev" ? "prev" : "next";
 
   try {
-    const col = adminDb.collection("practice_sessions");
+    const col = db.collection("practice_sessions");
 
     // ?counts=1 → tab badge counts only (4 aggregation reads). The client
     // caches these separately so pagination clicks don't re-pay for them.

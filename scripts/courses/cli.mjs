@@ -21,10 +21,20 @@ export function runCoursesCli(promptText, opts = {}) {
       killSignal: "SIGKILL",
     });
   }
-  // agy = antigravity-cli (print mode)
+  // agy = antigravity-cli (print mode). Default print-timeout is 5m — too short
+  // for a full IELTS script rewrite, so pass the same budget as the node timeout.
+  const printTimeout = `${Math.max(1, Math.ceil(timeout / 60_000))}m`;
   return execFileSync(
     "agy",
-    ["-p", promptText, "--dangerously-skip-permissions"],
+    [
+      "-p",
+      promptText,
+      "--dangerously-skip-permissions",
+      "--add-dir",
+      process.cwd(),
+      "--print-timeout",
+      printTimeout,
+    ],
     {
       encoding: "utf8",
       maxBuffer: 10 * 1024 * 1024,

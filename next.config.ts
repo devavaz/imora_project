@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   // Don't leak framework fingerprint; tiny response-size win.
   poweredByHeader: false,
 
+  // Neon HTTP/websocket driver must stay external — bundling it breaks TLS.
+  serverExternalPackages: ["@neondatabase/serverless"],
+
   // Karaoke timings live on R2 (`bbc/timings/<id>.json`) and are fetched at
   // request time — do not bundle src/data/bbc/timings into the serverless
   // function (see src/data/bbc/timings-server.ts).
@@ -145,7 +148,7 @@ const nextConfig: NextConfig = {
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "X-Frame-Options", value: "SAMEORIGIN" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-      { key: "Permissions-Policy", value: "camera=(), geolocation=(), payment=()" },
+      { key: "Permissions-Policy", value: "camera=(), geolocation=(), payment=(), microphone=(self)" },
     ];
     return [
       {

@@ -4,29 +4,34 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/lib/toast";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Eye,
-  EyeOff,
-  RefreshCcw,
-  Sparkles,
-  StickyNote,
-  Target,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ArrowRight, Eye, EyeOff, RefreshCcw, Sparkles } from "lucide-react";
 
-import { CARD_CHIP } from "@/components/ProPaywall";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import type { QuestionType } from "@/data/cambridge/types";
+import { useExamFocus } from "@/lib/hooks/use-exam-focus";
+import type { QuestionGroup, QuestionType } from "@/data/cambridge/types";
 import {
+  isAnswerCorrect,
   type AnswerValue,
 } from "@/app/tests/(exam)/reading/reading-questions";
 import { CdQuestions } from "@/app/tests/(exam)/cd-questions";
+import {
+  CdExamNav,
+  CdExamShell,
+  CdMenuSegment,
+  CdPartBanner,
+  CdScoringVeil,
+  candidateIdFrom,
+  hasAnswer,
+  type CdFontFamily,
+  type CdFontScale,
+} from "@/components/exam";
+import {
+  HighlightControls,
+  usePassageHighlights,
+} from "@/components/exam/passage-highlights";
+import { contextCoveredNumbers } from "@/app/tests/(exam)/reading/blank-resolve";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
 import { slotIdForDrill } from "@/data/cambridge/asset-slots";
 import { resolveLayoutProfile } from "@/data/cambridge/layout-profiles";
@@ -35,7 +40,7 @@ import { ListeningExam } from "./listening-exam-view";
 
 import { recordPracticeSession } from "@/lib/activity/record";
 
-import type { Drill, DrillDifficulty } from "@/data/drills/types";
+import type { Drill } from "@/data/drills/types";
 import { DRILL_SKILL_STORAGE_KEY } from "@/data/drills/constants";
 import { typeImproveNudge } from "@/data/drills/type-coaching";
 import { drillRemark } from "@/lib/drill-remark";
@@ -52,44 +57,27 @@ function isLabelAnswer(term: string): boolean {
 }
 
 /**
- * Strip inline markup (`**bold**`, `_italic_`) from passage text → display
- * string plus styled ranges in display coordinates. Mirrors the exam passage
- * renderer so reading drills show emphasis consistently; rendering off the
- * display string keeps highlight text-matching working (no markers in the DOM).
+ * Authored evidence routinely abridges a quote with an ellipsis — "Despite
+ * occupying less than 0.1%… reefs support a quarter of marine species". Matching
+ * is a plain indexOf, so the joined string never appears in the passage and the
+ * highlight silently does nothing. Split on the ellipsis and highlight each
+ * fragment; short shards are dropped so a stray "and" cannot paint the page.
  */
-function stripMarkers(raw: string): {
-  display: string;
-  bold: Array<[number, number]>;
-  italic: Array<[number, number]>;
-} {
-  const bold: Array<[number, number]> = [];
-  const italic: Array<[number, number]> = [];
-  let display = "";
-  let last = 0;
-  const re = /\*\*([\s\S]+?)\*\*|_([\s\S]+?)_/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(raw)) !== null) {
-    display += raw.slice(last, m.index);
-    const start = display.length;
-    const content = m[1] !== undefined ? m[1] : (m[2] as string);
-    display += content;
-    (m[1] !== undefined ? bold : italic).push([start, display.length]);
-    last = re.lastIndex;
-  }
-  display += raw.slice(last);
-  return { display, bold, italic };
-}
-
-interface Highlight {
-  id: string;
-  text: string;
-  color: "yellow" | "crimson" | "teal";
-  paragraphId: string;
-  note?: string;
+function expandEvidenceTerms(terms: string | string[]): string[] {
+  return (Array.isArray(terms) ? terms : [terms]).filter(Boolean).flatMap((raw) => {
+    const t = String(raw);
+    const parts = t.split(/\s*(?:\.\.\.|…)\s*/);
+    // Untouched when there was no ellipsis — this function also receives plain
+    // answer text ("London"), which must survive whole.
+    if (parts.length === 1) return [t.trim()].filter(Boolean);
+    return parts
+      .map((p) => p.trim().replace(/^[.,;:—-]+|[.,;:]+$/g, "").trim())
+      .filter((p) => p.length >= 8);
+  });
 }
 
 function highlightPassageText(text: string, terms: string | string[]): React.ReactNode {
-  const termList = (Array.isArray(terms) ? terms : [terms]).filter(Boolean);
+  const termList = expandEvidenceTerms(terms);
   if (!termList.length) return text;
   const lower = text.toLowerCase();
   // Find the earliest match of any term
@@ -117,17 +105,6 @@ interface DrillRunnerProps {
   backHref?: string;
 }
 
-/**
- * Difficulty is a three-step state, so it reads as coloured text on the bare
- * card — the filled-and-bordered pills this replaced stacked a third boxed
- * element next to the Pro and Free badges.
- */
-const DIFFICULTY_CHIP: Record<DrillDifficulty, string> = {
-  easy: "border-transparent bg-transparent text-emerald-600 uppercase",
-  medium: "border-transparent bg-transparent text-amber-600 uppercase",
-  hard: "border-transparent bg-transparent text-rose-600 uppercase",
-};
-
 // Turn a raw drill source into a clean attribution. Daily drills carry
 // "ai-gen:<provider>:<url>:<date>" — show just "Adapted from <Provider>".
 function formatSource(src: string | null | undefined): string {
@@ -141,13 +118,50 @@ function formatSource(src: string | null | undefined): string {
 }
 
 function isAnswered(v: AnswerValue | undefined): boolean {
-  if (v == null) return false;
-  return Array.isArray(v) ? v.length > 0 : String(v).trim() !== "";
+  return hasAnswer(v);
+}
+
+function parseGroupRange(range: unknown): [number, number] | null {
+  if (Array.isArray(range) && range.length >= 2) {
+    const from = Number(range[0]);
+    const to = Number(range[1]);
+    if (Number.isFinite(from) && Number.isFinite(to) && to >= from) return [from, to];
+  }
+  if (typeof range === "string") {
+    const m = range.match(/^(\d+)\s*[-–]\s*(\d+)$/);
+    if (m) return [Number(m[1]), Number(m[2])];
+  }
+  return null;
+}
+
+/** Question numbers the student can actually fill — not empty range slots. */
+function expectedQuestionNumbers(group: QuestionGroup): number[] {
+  const parsed = parseGroupRange(group.range);
+  const lo = parsed?.[0] ?? 1;
+  const hi = parsed?.[1] ?? lo;
+  if (group.type === "multiple_choice_multi") {
+    return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+  }
+  const nums = new Set<number>();
+  for (const item of group.items ?? []) {
+    if (typeof item.number === "number" && Number.isFinite(item.number)) {
+      nums.add(item.number);
+    }
+    if (item.prompt) {
+      for (const n of contextCoveredNumbers(item.prompt, [lo, hi])) nums.add(n);
+    }
+  }
+  if (group.context) {
+    for (const n of contextCoveredNumbers(group.context, [lo, hi])) nums.add(n);
+  }
+  const inRange = [...nums].filter((n) => n >= lo && n <= hi).sort((a, b) => a - b);
+  if (inRange.length) return inRange;
+  return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
 }
 
 /**
- * Single-pane, no-timer drill UX. Intentionally different from the exam
- * shell — this is practice, not assessment.
+ * Reading drills render inside CdExamShell — same type, split, and navigator
+ * as the computer-delivered paper. Listening keeps its own player.
  *
  * TODO(tier-3): when AI-generated drills land and the `drills` table is
  * populated, write per-question rows into `drill_attempts` on submit.
@@ -171,8 +185,6 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   const [reviewTranscripts, setReviewTranscripts] = useState<Record<number, string>>({});
   const [submitted, setSubmitted] = useState<Set<number>>(new Set());
   const [submitting, setSubmitting] = useState(false);
-  // Which listening drills have their transcript revealed (per index).
-  const [openTranscripts, setOpenTranscripts] = useState<Set<number>>(new Set());
   const [showCompletionModal, setShowCompletionModal] = useState(false);
   // Guards the one-time session log on completion (see effect below).
   const hasRecordedRef = useRef(false);
@@ -180,20 +192,27 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   const [passageHighlight, setPassageHighlight] = useState<string | string[] | null>(null);
   // Auto-evidence terms computed on submission (stored so user can re-show after hiding).
   const [autoEvidenceTerms, setAutoEvidenceTerms] = useState<string[] | null>(null);
-  const passagePaneRef = useRef<HTMLElement | null>(null);
+  const passagePaneRef = useRef<HTMLDivElement | null>(null);
 
-  // User-driven highlights (multi-color, with optional notes)
-  const [highlights, setHighlights] = useState<Highlight[]>([]);
-  const [selectedText, setSelectedText] = useState("");
-  const [selectedParagraphId, setSelectedParagraphId] = useState("");
-  const [selectionCoordinates, setSelectionCoordinates] = useState<{ x: number; y: number } | null>(null);
-  const [noteMode, setNoteMode] = useState(false);
-  const [noteInput, setNoteInput] = useState("");
-  const [clickedHighlight, setClickedHighlight] = useState<{
-    highlight: Highlight;
-    x: number;
-    y: number;
-  } | null>(null);
+  // User-driven highlights (multi-color, with optional notes) — offsets into
+  // each `data-hl-block`, so cross-paragraph selections and overlaps work.
+  const hl = usePassageHighlights(passagePaneRef, {
+    boldClassName: "font-bold text-foreground",
+  });
+
+  const [fontSize, setFontSize] = useState<CdFontScale>("base");
+  const [fontFamily, setFontFamily] = useState<CdFontFamily>("sans");
+  const [leftPercent, setLeftPercent] = useState(50);
+  const [isDragging, setIsDragging] = useState(false);
+  const [activeQuestion, setActiveQuestion] = useState(
+    () => drills[0]?.group.range[0] ?? 1,
+  );
+  const [markedQuestions, setMarkedQuestions] = useState<Record<number, boolean>>(
+    {},
+  );
+  const { isFullscreen, toggleFullscreen } = useExamFocus();
+  const panesContainerRef = useRef<HTMLDivElement>(null);
+  const questionsRef = useRef<HTMLDivElement>(null);
 
   const current = drills[currentIndex];
 
@@ -237,151 +256,6 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     if (!label || isLabelAnswer(String(label))) { setPassageHighlight(null); return; }
     setPassageHighlight(String(label).trim());
   }, [currentIndex, reviewKeys, current]);
-  const handleMouseUp = (e: React.MouseEvent, paragraphId: string) => {
-    if (e.detail >= 2) {
-      window.getSelection()?.removeAllRanges();
-      setSelectionCoordinates(null);
-      setSelectedText("");
-      setSelectedParagraphId("");
-      setClickedHighlight(null);
-      return;
-    }
-    const selection = window.getSelection();
-    if (selection && selection.toString().trim().length > 0) {
-      const text = selection.toString();
-      const range = selection.getRangeAt(0);
-      const rect = range.getBoundingClientRect();
-      const container = passagePaneRef.current;
-      if (container) {
-        const containerRect = container.getBoundingClientRect();
-        setSelectedText(text);
-        setSelectedParagraphId(paragraphId);
-        setNoteMode(false);
-        setNoteInput("");
-        setClickedHighlight(null);
-        setSelectionCoordinates({
-          x: Math.max(10, rect.left - containerRect.left + rect.width / 2 - 80),
-          y: rect.top - containerRect.top + container.scrollTop - 48,
-        });
-      }
-    } else {
-      setSelectionCoordinates(null);
-    }
-  };
-
-  const addHighlight = (color: "yellow" | "crimson" | "teal", noteText?: string) => {
-    if (!selectedText.trim() || !selectedParagraphId) return;
-    const newHl: Highlight = {
-      id: Math.random().toString(36).substring(2, 9),
-      text: selectedText,
-      color,
-      paragraphId: selectedParagraphId,
-      note: noteText || undefined,
-    };
-    setHighlights((prev) => [...prev, newHl]);
-    setSelectionCoordinates(null);
-    setSelectedText("");
-    setNoteMode(false);
-    setNoteInput("");
-    toast.success(noteText ? "Note saved." : "Highlighted.");
-  };
-
-  const clearHighlight = (id: string) => {
-    setHighlights((prev) => prev.filter((h) => h.id !== id));
-  };
-
-  const renderTextWithHighlights = (text: string, paragraphId: string) => {
-    const { display, bold, italic } = stripMarkers(text);
-    const inRange = (ranges: Array<[number, number]>, i: number) =>
-      ranges.some(([s, e]) => i >= s && i < e);
-    const renderSlice = (from: number, to: number): React.ReactNode => {
-      if (to <= from) return null;
-      const pts = new Set<number>([from, to]);
-      for (const [s, e] of [...bold, ...italic]) {
-        if (s > from && s < to) pts.add(s);
-        if (e > from && e < to) pts.add(e);
-      }
-      const bounds = [...pts].sort((a, b) => a - b);
-      const parts: React.ReactNode[] = [];
-      for (let i = 0; i < bounds.length - 1; i++) {
-        const a = bounds[i];
-        const b = bounds[i + 1];
-        let node: React.ReactNode = display.slice(a, b);
-        if (inRange(italic, a)) node = <em>{node}</em>;
-        if (inRange(bold, a)) {
-          node = <strong className="font-bold text-foreground">{node}</strong>;
-        }
-        parts.push(<React.Fragment key={`slice-${a}`}>{node}</React.Fragment>);
-      }
-      return parts;
-    };
-
-    const pHighlights = highlights.filter((h) => h.paragraphId === paragraphId);
-    if (pHighlights.length === 0) return <>{renderSlice(0, display.length)}</>;
-
-    interface Segment { start: number; end: number; highlight: Highlight }
-    const segments: Segment[] = [];
-    pHighlights.forEach((hl) => {
-      let index = display.indexOf(hl.text);
-      while (index !== -1) {
-        segments.push({ start: index, end: index + hl.text.length, highlight: hl });
-        index = display.indexOf(hl.text, index + 1);
-      }
-    });
-    segments.sort((a, b) => a.start - b.start);
-    const nonOverlapping: Segment[] = [];
-    let lastEnd = 0;
-    for (const seg of segments) {
-      if (seg.start >= lastEnd) {
-        nonOverlapping.push(seg);
-        lastEnd = seg.end;
-      }
-    }
-
-    const nodes: React.ReactNode[] = [];
-    let cursor = 0;
-    let pushed = 0;
-    const push = (node: React.ReactNode) => {
-      nodes.push(<React.Fragment key={`hl-frag-${pushed++}`}>{node}</React.Fragment>);
-    };
-    nonOverlapping.forEach((seg, idx) => {
-      if (seg.start > cursor) push(renderSlice(cursor, seg.start));
-      let cls = "bg-amber-100 border-b-2 border-amber-400 cursor-pointer";
-      if (seg.highlight.color === "crimson") cls = "bg-rose-100 border-b-2 border-rose-400 cursor-pointer";
-      else if (seg.highlight.color === "teal") cls = "bg-emerald-100 border-b-2 border-emerald-400 cursor-pointer";
-      push(
-        <span
-          key={`hl-${seg.highlight.id}-${idx}`}
-          className={cls}
-          onClick={(e) => {
-            e.stopPropagation();
-            const spanRect = e.currentTarget.getBoundingClientRect();
-            const container = passagePaneRef.current;
-            if (container) {
-              const containerRect = container.getBoundingClientRect();
-              setSelectionCoordinates(null);
-              setClickedHighlight({
-                highlight: seg.highlight,
-                x: Math.max(10, spanRect.left - containerRect.left + spanRect.width / 2 - 100),
-                y: spanRect.top - containerRect.top + container.scrollTop - 8,
-              });
-            }
-          }}
-        >
-          {renderSlice(seg.start, seg.end)}
-          {seg.highlight.note && (
-            <span className="ml-0.5 inline-flex items-center">
-              <StickyNote className="w-3 h-3 text-slate-600" />
-            </span>
-          )}
-        </span>,
-      );
-      cursor = seg.end;
-    });
-    if (cursor < display.length) push(renderSlice(cursor, display.length));
-    return <>{nodes}</>;
-  };
-
   const backHref =
     backHrefProp ??
     (current?.skill === "listening" ? "/drills/listening" : "/drills/reading");
@@ -399,11 +273,9 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   useEffect(() => {
     setPassageHighlight(null);
     setAutoEvidenceTerms(null);
-    setHighlights([]);
-    setSelectionCoordinates(null);
-    setClickedHighlight(null);
-    setSelectedText("");
-    setSelectedParagraphId("");
+    hl.reset();
+    setMarkedQuestions({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentIndex]);
 
   // Scroll the first highlighted mark into view after highlight renders.
@@ -430,11 +302,6 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     setAnswers((prev) => ({ ...prev, [currentIndex]: { ...(prev[currentIndex] ?? {}), [qNum]: value } }));
   }, [currentIndex]);
 
-  // CdQuestions needs these but they're a no-op in the drill UX (no
-  // marking-for-review, no question-strip nav, no per-question focus state).
-  const noopMark = useCallback(() => {}, []);
-  const noopActive = useCallback(() => {}, []);
-  const noopRegister = useCallback(() => {}, []);
   const questionRefs = useRef<Record<number, HTMLElement | null>>({});
   const registerQuestionRef = useCallback(
     (qNum: number, el: HTMLElement | null) => {
@@ -442,6 +309,14 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     },
     [],
   );
+  const toggleMark = useCallback((qNum: number) => {
+    setMarkedQuestions((prev) => ({ ...prev, [qNum]: !prev[qNum] }));
+  }, []);
+  const scrollToQuestion = useCallback((qNum: number) => {
+    setActiveQuestion(qNum);
+    const el = questionRefs.current[qNum];
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
 
   const submitCurrent = useCallback(async () => {
     if (!current || submitting || submitted.has(currentIndex)) return;
@@ -537,9 +412,21 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
 
   const goNext = useCallback(() => {
     if (currentIndex < drills.length - 1) {
+      const next = drills[currentIndex + 1];
       setCurrentIndex((i) => i + 1);
+      setActiveQuestion(next.group.range[0]);
+      setMarkedQuestions({});
     }
-  }, [currentIndex, drills.length]);
+  }, [currentIndex, drills]);
+
+  const goPrevDrill = useCallback(() => {
+    if (currentIndex > 0) {
+      const prev = drills[currentIndex - 1];
+      setCurrentIndex((i) => i - 1);
+      setActiveQuestion(prev.group.range[1]);
+      setMarkedQuestions({});
+    }
+  }, [currentIndex, drills]);
 
   const reset = useCallback(() => {
     setAnswers({});
@@ -660,10 +547,42 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!isDragging) return;
+    const container = panesContainerRef.current;
+    if (!container) return;
+    const update = (clientX: number) => {
+      const rect = container.getBoundingClientRect();
+      const raw = ((clientX - rect.left) / rect.width) * 100;
+      setLeftPercent(Math.min(75, Math.max(25, raw)));
+    };
+    const onMove = (e: MouseEvent) => update(e.clientX);
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches[0]) update(e.touches[0].clientX);
+    };
+    const stop = () => setIsDragging(false);
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", stop);
+    document.addEventListener("touchmove", onTouchMove, { passive: true });
+    document.addEventListener("touchend", stop);
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    return () => {
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", stop);
+      document.removeEventListener("touchmove", onTouchMove);
+      document.removeEventListener("touchend", stop);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+  }, [isDragging]);
+
   // Completion screen is now handled as an overlay modal
 
   // Active drill (either pre-submit or in review mode).
-  const drillTotal = current.group.range[1] - current.group.range[0] + 1;
+  const parsedRange =
+    parseGroupRange(current.group.range) ??
+    ([1, Math.max(1, current.group.items?.length ?? 1)] as [number, number]);
   const currentScore = perDrillScores[currentIndex];
   // Per-drill remark shown on the card once this drill is submitted.
   const currentRemark =
@@ -671,13 +590,19 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
       ? drillRemark(currentScore.correct, currentScore.total)
       : null;
 
-  // Submit is only enabled once every question in the current drill is answered.
+  // Submit is only enabled once every fillable question is answered.
   const curAnswers = answers[currentIndex] ?? {};
+  const expectedNums = expectedQuestionNumbers(current.group);
   let answeredCount = 0;
-  for (let q = current.group.range[0]; q <= current.group.range[1]; q++) {
+  for (const q of expectedNums) {
     if (isAnswered(curAnswers[q])) answeredCount += 1;
   }
-  const allAnswered = answeredCount >= drillTotal;
+  const allAnswered = expectedNums.length > 0 && answeredCount >= expectedNums.length;
+  const fontZoom = fontSize === "sm" ? 0.9 : fontSize === "lg" ? 1.2 : 1;
+  const rightPercent = 100 - leftPercent;
+  const [rangeLo, rangeHi] = parsedRange;
+  const candidateId = candidateIdFrom(current.id);
+  const reviewKeysForDrill = reviewKeys[currentIndex] ?? {};
 
   if (!current) {
     return null;
@@ -699,16 +624,8 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
           score={currentScore}
           onSubmit={() => void submitCurrent()}
           onNext={goNext}
+          onPrevDrill={goPrevDrill}
           onSeeResults={() => setShowCompletionModal(true)}
-          transcriptOpen={openTranscripts.has(currentIndex)}
-          onToggleTranscript={() =>
-            setOpenTranscripts((prev) => {
-              const next = new Set(prev);
-              if (next.has(currentIndex)) next.delete(currentIndex);
-              else next.add(currentIndex);
-              return next;
-            })
-          }
           questionType={type}
           correctAnswers={reviewKeys[currentIndex] ?? {}}
           reviewTranscript={reviewTranscripts[currentIndex]}
@@ -716,380 +633,371 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
           backHref={backHref}
         />
       ) : (
-      <div className="h-screen w-screen bg-background text-foreground flex overflow-hidden min-[901px]:-ml-[180px]">
-        <main className="flex-1 flex flex-col min-w-0">
-          {/* ─── Compact top bar ─── */}
-          <header className="border-b border-border/45 px-5 md:px-7 py-3 flex items-center justify-between gap-3 flex-wrap shrink-0 bg-card/40">
-            <Link
-              href={backHref}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors"
-            >
-              <ArrowLeft className="h-3 w-3" />
-              All drills
-            </Link>
-          <div className="flex items-center gap-2 flex-wrap">
-            <Badge variant="brandSurface" className="text-xsmall">
-              <Target className="h-3 w-3" />
-              {label}
-            </Badge>
-            {current.difficulty && (
-              <Badge
-                variant="outline"
-                className={cn(CARD_CHIP, DIFFICULTY_CHIP[current.difficulty])}
-              >
-                {current.difficulty}
-              </Badge>
-            )}
-            <span className="text-[11px] font-mono text-muted-foreground">
-              {currentIndex + 1} / {drills.length}
-            </span>
-          </div>
-        </header>
+      <div className="h-screen w-screen min-[901px]:-ml-[180px]">
+        <CdExamShell
+          candidateId={candidateId}
+          status={
+            drills.length > 1
+              ? `Drill ${currentIndex + 1} of ${drills.length}`
+              : label
+          }
+          backHref={backHref}
+          backLabel="Exit drill"
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={toggleFullscreen}
+          fontScale={fontSize}
+          onFontScale={setFontSize}
+          fontFamily={fontFamily}
+          onFontFamily={setFontFamily}
+          notesKey={`drill:${current.id}`}
+          menuExtra={
+            <CdMenuSegment
+              label="Pane split"
+              value={String(Math.round(leftPercent))}
+              options={[
+                { value: "40", node: "40/60" },
+                { value: "50", node: "50/50" },
+                { value: "60", node: "60/40" },
+              ]}
+              onChange={(v) => setLeftPercent(Number(v))}
+            />
+          }
+        >
+          <CdPartBanner
+            title={drills.length > 1 ? `Drill ${currentIndex + 1}` : "Part 1"}
+            description={
+              <>
+                Read the text and answer questions {rangeLo}&ndash;{rangeHi}.
+              </>
+            }
+          />
 
-        {/* ─── Progress dots ─── */}
-        <div className="border-b border-border/40 px-5 md:px-7 py-2.5 shrink-0 flex items-center gap-1.5">
-          {drills.map((_, idx) => {
-            const isCurrent = idx === currentIndex;
-            const isDone = submitted.has(idx);
-            return (
-              <span
-                key={idx}
+          <div
+            ref={panesContainerRef}
+            className="flex-1 flex overflow-hidden relative bg-white"
+          >
+            {current.passage ? (
+              <div
+                ref={passagePaneRef}
+                style={{ width: `${leftPercent}%` }}
+                onMouseUp={hl.onMouseUp}
                 className={cn(
-                  "h-1.5 rounded-full transition-all",
-                  isCurrent ? "w-8 bg-brand-primary" : "w-4",
-                  !isCurrent && isDone && "bg-emerald-500/70",
-                  !isCurrent && !isDone && "bg-border",
+                  "flex flex-col h-full relative overflow-y-auto",
+                  !isDragging && "transition-[width] duration-150",
                 )}
-                aria-label={`Drill ${idx + 1}${isDone ? " (submitted)" : ""}`}
-              />
-            );
-          })}
-        </div>
+              >
+                <HighlightControls api={hl} />
 
-        {/* ─── Split panes ─── */}
-        <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
-          {/* Context (left, 60% on desktop, scrollable) */}
-          {current.passage ? (
-            <article ref={passagePaneRef} className="relative md:basis-3/5 md:max-w-[760px] overflow-y-auto px-5 md:px-8 py-6 md:py-8 md:border-r border-b md:border-b-0 border-border/45">
-              {/* Selection menu */}
-              {selectionCoordinates && (
-                <div
-                  className="absolute bg-white border border-slate-200 shadow-lg rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 z-40"
-                  style={{ top: `${selectionCoordinates.y}px`, left: `${selectionCoordinates.x}px` }}
-                  onMouseDown={(e) => e.preventDefault()}
-                >
-                  {noteMode ? (
-                    <>
-                      <StickyNote className="w-3 h-3 text-slate-500 shrink-0" />
-                      <input
-                        autoFocus
-                        value={noteInput}
-                        onChange={(e) => setNoteInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") addHighlight("yellow", noteInput || undefined);
-                          if (e.key === "Escape") { setNoteMode(false); setNoteInput(""); }
-                        }}
-                        placeholder="Type a note…"
-                        className="text-[11px] w-40 border border-slate-200 rounded px-1.5 py-0.5 outline-none focus:border-slate-400 bg-white"
-                      />
-                      <span className="w-px h-4 bg-slate-200 shrink-0" />
-                      <button onClick={() => addHighlight("yellow", noteInput || undefined)} className="w-4 h-4 rounded-full bg-amber-400 border border-amber-500 hover:scale-125 transition-transform shrink-0" title="Save as yellow" />
-                      <button onClick={() => addHighlight("crimson", noteInput || undefined)} className="w-4 h-4 rounded-full bg-rose-400 border border-rose-500 hover:scale-125 transition-transform shrink-0" title="Save as red" />
-                      <button onClick={() => addHighlight("teal", noteInput || undefined)} className="w-4 h-4 rounded-full bg-emerald-400 border border-emerald-500 hover:scale-125 transition-transform shrink-0" title="Save as teal" />
-                      <button onClick={() => { setNoteMode(false); setNoteInput(""); }} className="ml-0.5 text-slate-400 hover:text-slate-700 transition-colors" title="Cancel">
-                        <X className="w-3 h-3" />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button onClick={() => addHighlight("yellow")} className="w-4 h-4 rounded-full bg-amber-400 border border-amber-500 hover:scale-125 transition-transform" title="Yellow highlight" />
-                      <button onClick={() => addHighlight("crimson")} className="w-4 h-4 rounded-full bg-rose-400 border border-rose-500 hover:scale-125 transition-transform" title="Red highlight" />
-                      <button onClick={() => addHighlight("teal")} className="w-4 h-4 rounded-full bg-emerald-400 border border-emerald-500 hover:scale-125 transition-transform" title="Teal highlight" />
-                      <span className="w-px h-4 bg-slate-200" />
-                      <button
-                        onClick={() => setNoteMode(true)}
-                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600 hover:text-slate-900 transition-colors"
-                      >
-                        <StickyNote className="w-3 h-3" />
-                        Note
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {/* Clicked-highlight popover */}
-              {clickedHighlight && (
-                <div
-                  className="absolute bg-white border border-slate-200 shadow-lg rounded-lg z-40 min-w-[160px] max-w-[240px]"
-                  style={{ top: `${clickedHighlight.y}px`, left: `${clickedHighlight.x}px` }}
-                  onMouseDown={(e) => e.preventDefault()}
-                >
-                  {clickedHighlight.highlight.note && (
-                    <div className="px-3 pt-2.5 pb-2 border-b border-slate-100">
-                      <p className="text-[11px] text-slate-500 font-medium uppercase tracking-wider mb-1">Note</p>
-                      <p className="text-xs text-slate-800 leading-snug">{clickedHighlight.highlight.note}</p>
-                    </div>
-                  )}
-                  <div className="flex items-center gap-1 px-2 py-1.5">
-                    <button
-                      onClick={() => { clearHighlight(clickedHighlight.highlight.id); setClickedHighlight(null); }}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 text-[11px] font-medium text-rose-600 hover:bg-rose-50 rounded-lg px-2 py-1 transition-colors"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      Remove
-                    </button>
-                    <span className="w-px h-4 bg-slate-200 shrink-0" />
-                    <button
-                      onClick={() => setClickedHighlight(null)}
-                      className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-50 rounded-lg transition-colors"
-                      title="Close"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <header className="mb-6">
-                <div className="flex items-start justify-between gap-3">
-                  <h2 className="font-serif text-2xl md:text-[26px] font-bold tracking-tight text-foreground leading-tight">
-                    {current.passage.title}
-                  </h2>
-                  {autoEvidenceTerms && autoEvidenceTerms.length > 0 && (
-                    <button
-                      onClick={() =>
-                        setPassageHighlight(passageHighlight ? null : autoEvidenceTerms)
-                      }
-                      className="shrink-0 mt-1 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      {passageHighlight ? (
-                        <><EyeOff className="w-3.5 h-3.5" /> Hide evidence</>
-                      ) : (
-                        <><Eye className="w-3.5 h-3.5" /> Show evidence</>
-                      )}
-                    </button>
-                  )}
-                </div>
-                {current.passage.subtitle && (
-                  <p className="mt-1.5 text-sm italic text-muted-foreground leading-relaxed">
-                    {current.passage.subtitle}
-                  </p>
-                )}
-              </header>
-
-              <div className="space-y-4">
-                {current.passage.paragraphs.map((para, idx) => {
-                  const paraId = `drill-${currentIndex}-p-${idx}`;
-                  if (para.spacer) {
-                    return <div key={paraId} className="h-5" aria-hidden />;
-                  }
-                  const labelHeading =
-                    para.label && para.label.length > 2 ? para.label : null;
-                  const letterLabel =
-                    para.label && para.label.length <= 2 ? para.label : null;
-                  // Inline first-line titles (gated by layout profile)
-                  const raw = para.text ?? "";
-                  const nl = raw.indexOf("\n");
-                  let inlineHeading: string | null = null;
-                  let bodyText = raw;
-                  if (
-                    layout.passage.inlineSectionHeadings &&
-                    !labelHeading &&
-                    nl > 0
-                  ) {
-                    const first = raw.slice(0, nl).trim();
-                    const rest = raw.slice(nl + 1).replace(/^\n+/, "").trimStart();
-                    if (
-                      rest &&
-                      first.length >= 2 &&
-                      first.length <= 80 &&
-                      !/[.!?:;,]$/.test(first) &&
-                      first.split(/\s+/).length <= 12 &&
-                      /^[A-Za-zÀ-ÖØ-öø-ÿ“"']/.test(first)
-                    ) {
-                      inlineHeading = first;
-                      bodyText = rest;
-                    }
-                  }
-                  const sectionHeading = labelHeading ?? inlineHeading;
-                  if (labelHeading) bodyText = raw;
-                  // Blank lines (`\n\n`) inside one stored para → separate blocks
-                  // so admin/OCR open-space edits show as real paragraph breaks.
-                  const bodyBlocks = (bodyText || "")
-                    .replace(/\r\n/g, "\n")
-                    .trim()
-                    .split(/\n\s*\n+/)
-                    .map((b) => b.replace(/\n+/g, " ").replace(/ {2,}/g, " ").trim())
-                    .filter(Boolean);
-                  const usesLetterLabels = current.passage!.paragraphs.some(
-                    (p) => !!p.label && p.label.trim().length > 0 && p.label.trim().length <= 2,
-                  );
-                  if (bodyBlocks.length <= 1) {
-                    const only = bodyBlocks[0] ?? "";
-                    return (
-                      <div
-                        key={paraId}
-                        className={
-                          sectionHeading ? "flex flex-col gap-1.5" : "flex gap-3"
-                        }
-                        onMouseUp={(e) => handleMouseUp(e, paraId)}
-                      >
-                        {sectionHeading ? (
-                          <p className="font-serif text-[15px] font-bold tracking-tight text-foreground leading-snug">
-                            {sectionHeading}
-                          </p>
-                        ) : letterLabel ? (
-                          <span className="shrink-0 w-6 h-6 flex items-center justify-center font-serif font-bold text-foreground text-sm">
-                            {letterLabel}
-                          </span>
-                        ) : null}
-                        {only ? (
-                          <p className="flex-1 leading-[1.85] text-justify text-foreground/95 text-[15px]">
-                            {passageHighlight
-                              ? highlightPassageText(only, passageHighlight)
-                              : renderTextWithHighlights(only, paraId)}
-                          </p>
-                        ) : null}
-                      </div>
-                    );
-                  }
-                  return (
-                    <div key={paraId} className="space-y-4">
-                      {bodyBlocks.map((block, bIdx) => {
-                        const showHeading = bIdx === 0 && sectionHeading;
-                        const showLetter = bIdx === 0 && letterLabel;
-                        const showGutter =
-                          !showHeading && usesLetterLabels && !showLetter;
-                        return (
-                          <div
-                            key={`${paraId}-b${bIdx}`}
-                            className={
-                              showHeading ? "flex flex-col gap-1.5" : "flex gap-3"
+                <div style={{ zoom: fontZoom }} className={cn("px-4 py-5", fontFamily === "serif" && "font-serif")}>
+                  <section className="space-y-[14px]">
+                    <header className="space-y-1">
+                      <div className="flex items-start justify-between gap-3">
+                        <h1 className="text-[19px] font-bold leading-[24px] text-black">
+                          {current.passage.title}
+                        </h1>
+                        {autoEvidenceTerms && autoEvidenceTerms.length > 0 && (
+                          <button
+                            onClick={() =>
+                              setPassageHighlight(passageHighlight ? null : autoEvidenceTerms)
                             }
-                            onMouseUp={(e) => handleMouseUp(e, paraId)}
+                            className="shrink-0 mt-1 flex items-center gap-1.5 text-[13px] text-[#767676] hover:text-black"
                           >
-                            {showHeading ? (
-                              <p className="font-serif text-[15px] font-bold tracking-tight text-foreground leading-snug">
-                                {sectionHeading}
-                              </p>
-                            ) : showLetter ? (
-                              <span className="shrink-0 w-6 h-6 flex items-center justify-center font-serif font-bold text-foreground text-sm">
-                                {letterLabel}
-                              </span>
-                            ) : showGutter ? (
-                              <span className="shrink-0 w-6 h-6" aria-hidden />
-                            ) : null}
-                            <p className="flex-1 leading-[1.85] text-justify text-foreground/95 text-[15px]">
-                              {passageHighlight
-                                ? highlightPassageText(block, passageHighlight)
-                                : renderTextWithHighlights(block, paraId)}
-                            </p>
+                            {passageHighlight ? (
+                              <><EyeOff className="w-3.5 h-3.5" /> Hide evidence</>
+                            ) : (
+                              <><Eye className="w-3.5 h-3.5" /> Show evidence</>
+                            )}
+                          </button>
+                        )}
+                      </div>
+                      {current.passage.subtitle && (
+                        <p className="text-[16px] italic leading-[22px] text-black whitespace-pre-line">
+                          {current.passage.subtitle}
+                        </p>
+                      )}
+                    </header>
+
+                    <div className="space-y-[14px]">
+                      {current.passage.paragraphs.map((para, idx) => {
+                        const paraId = `drill-${currentIndex}-p-${idx}`;
+                        if (para.spacer) {
+                          return <div key={paraId} className="h-5" aria-hidden />;
+                        }
+                        const labelHeading =
+                          para.label && para.label.length > 2 ? para.label : null;
+                        const letterLabel =
+                          para.label && para.label.length <= 2 ? para.label : null;
+                        const raw = para.text ?? "";
+                        const nl = raw.indexOf("\n");
+                        let inlineHeading: string | null = null;
+                        let bodyText = raw;
+                        if (
+                          layout.passage.inlineSectionHeadings &&
+                          !labelHeading &&
+                          nl > 0
+                        ) {
+                          const first = raw.slice(0, nl).trim();
+                          const rest = raw.slice(nl + 1).replace(/^\n+/, "").trimStart();
+                          if (
+                            rest &&
+                            first.length >= 2 &&
+                            first.length <= 80 &&
+                            !/[.!?:;,]$/.test(first) &&
+                            first.split(/\s+/).length <= 12 &&
+                            /^[A-Za-zÀ-ÖØ-öø-ÿ“"']/.test(first)
+                          ) {
+                            inlineHeading = first;
+                            bodyText = rest;
+                          }
+                        }
+                        const sectionHeading = labelHeading ?? inlineHeading;
+                        if (labelHeading) bodyText = raw;
+                        const bodyBlocks = (bodyText || "")
+                          .replace(/\r\n/g, "\n")
+                          .trim()
+                          .split(/\n\s*\n+/)
+                          .map((b) => b.replace(/\n+/g, " ").replace(/ {2,}/g, " ").trim())
+                          .filter(Boolean);
+                        const usesLetterLabels = current.passage!.paragraphs.some(
+                          (p) => !!p.label && p.label.trim().length > 0 && p.label.trim().length <= 2,
+                        );
+                        if (bodyBlocks.length <= 1) {
+                          const only = bodyBlocks[0] ?? "";
+                          return (
+                            <div
+                              key={paraId}
+                              className={
+                                sectionHeading ? "flex flex-col gap-1.5" : "flex gap-3"
+                              }
+                            >
+                              {sectionHeading ? (
+                                <p className="text-[16px] font-bold leading-[23px] text-black">
+                                  {sectionHeading}
+                                </p>
+                              ) : letterLabel ? (
+                                <span className="shrink-0 w-6 flex items-start justify-start font-bold text-black text-[16px] leading-[23px]">
+                                  {letterLabel}
+                                </span>
+                              ) : usesLetterLabels ? (
+                                <span className="shrink-0 w-6 h-6" aria-hidden />
+                              ) : null}
+                              {only ? (
+                                <p
+                                  data-hl-block={paraId}
+                                  className="flex-1 text-[16px] leading-[23px] text-black"
+                                >
+                                  {passageHighlight
+                                    ? highlightPassageText(only, passageHighlight)
+                                    : hl.renderBlock(only, paraId)}
+                                </p>
+                              ) : null}
+                            </div>
+                          );
+                        }
+                        return (
+                          <div key={paraId} className="space-y-[14px]">
+                            {bodyBlocks.map((block, bIdx) => {
+                              const showHeading = bIdx === 0 && sectionHeading;
+                              const showLetter = bIdx === 0 && letterLabel;
+                              const showGutter =
+                                !showHeading && usesLetterLabels && !showLetter;
+                              return (
+                                <div
+                                  key={`${paraId}-b${bIdx}`}
+                                  className={
+                                    showHeading ? "flex flex-col gap-1.5" : "flex gap-3"
+                                  }
+                                >
+                                  {showHeading ? (
+                                    <p className="text-[16px] font-bold leading-[23px] text-black">
+                                      {sectionHeading}
+                                    </p>
+                                  ) : showLetter ? (
+                                    <span className="shrink-0 w-6 flex items-start justify-start font-bold text-black text-[16px] leading-[23px]">
+                                      {letterLabel}
+                                    </span>
+                                  ) : showGutter ? (
+                                    <span className="shrink-0 w-6 h-6" aria-hidden />
+                                  ) : null}
+                                  <p
+                                    data-hl-block={`${paraId}-b${bIdx}`}
+                                    className="flex-1 text-[16px] leading-[23px] text-black"
+                                  >
+                                    {passageHighlight
+                                      ? highlightPassageText(block, passageHighlight)
+                                      : hl.renderBlock(block, `${paraId}-b${bIdx}`)}
+                                  </p>
+                                </div>
+                              );
+                            })}
                           </div>
                         );
                       })}
                     </div>
-                  );
-                })}
-              </div>
 
-              {/* CC-BY attribution at the bottom of the passage */}
-              <p className="mt-10 pt-4 border-t border-border/30 text-[11px] italic text-muted-foreground/55">
-                {formatSource(current.source)}
-              </p>
-            </article>
-          ) : null}
-
-          {/* Questions (right, 40%, scrollable, sticky CTA) */}
-          <section className="md:basis-2/5 flex-1 flex flex-col min-h-0 bg-secondary/15">
-            <div className="flex-1 overflow-y-auto px-5 md:px-6 py-6">
-              {currentRemark && currentScore && (
-                <div className="mb-5 rounded-lg border border-brand-primary/20 bg-brand-primary/5 p-4 flex items-center gap-4">
-                  <div className="flex flex-col items-center justify-center w-16 h-16 rounded-lg bg-card border border-border/60 shrink-0">
-                    <span className="text-lg font-bold font-mono text-brand-primary leading-none">
-                      {currentRemark.accuracy}%
-                    </span>
-                    <span className="text-[10px] font-mono text-muted-foreground/60 mt-0.5">
-                      {currentScore.correct}/{currentScore.total}
-                    </span>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground">{currentRemark.title}</p>
-                    <p className="text-xs text-muted-foreground leading-relaxed">{currentRemark.message}</p>
-                  </div>
+                    {formatSource(current.source) ? (
+                      <p className="pt-4 text-[13px] italic text-[#767676]">
+                        {formatSource(current.source)}
+                      </p>
+                    ) : null}
+                  </section>
                 </div>
+              </div>
+            ) : null}
+
+            {current.passage ? (
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-valuenow={Math.round(leftPercent)}
+                aria-valuemin={25}
+                aria-valuemax={75}
+                tabIndex={0}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onTouchStart={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDoubleClick={() => setLeftPercent(50)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowLeft") setLeftPercent((p) => Math.max(25, p - 2));
+                  else if (e.key === "ArrowRight") setLeftPercent((p) => Math.min(75, p + 2));
+                  else if (e.key === "Home") setLeftPercent(25);
+                  else if (e.key === "End") setLeftPercent(75);
+                }}
+                className={cn(
+                  "relative w-px bg-[#767676] group cursor-col-resize select-none shrink-0 focus:outline-none",
+                  isDragging && "bg-[#568cc3]",
+                )}
+                title="Drag to resize · double-click to reset · arrow keys to nudge"
+              >
+                <div className="absolute inset-y-0 -left-1.5 -right-1.5" />
+                <span
+                  className={cn(
+                    "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center border bg-white text-[13px] leading-none transition-colors",
+                    isDragging
+                      ? "border-[#568cc3] text-[#568cc3]"
+                      : "border-[#767676] text-black group-hover:bg-[#e9e9e9]",
+                  )}
+                  aria-hidden
+                >
+                  ⟷
+                </span>
+              </div>
+            ) : null}
+
+            <div
+              ref={questionsRef}
+              style={{ width: current.passage ? `${rightPercent}%` : "100%" }}
+              className={cn(
+                "relative h-full min-h-0 overflow-y-auto",
+                !isDragging && "transition-[width] duration-150",
               )}
-              <CdQuestions
-                key={`${currentIndex}-${type}`}
-                group={current.group}
-                answers={answers[currentIndex] ?? {}}
-                onAnswer={handleAnswer}
-                markedQuestions={{}}
-                onToggleMark={noopMark}
-                activeQuestion={current.group.range[0]}
-                setActiveQuestion={noopActive}
-                registerQuestionRef={
-                  isSubmitted ? noopRegister : registerQuestionRef
-                }
-                submitted={isSubmitted}
-                correctAnswers={reviewKeys[currentIndex] ?? {}}
-                paragraphLabels={paragraphLabels}
-                onExplainRequest={isSubmitted ? handleExplainRequest : undefined}
-                mapImageUrl={
-                  current.skill === "listening" && current.listening?.mapImageUrl
-                    ? resolveCambridgeAsset(current.listening.mapImageUrl)
-                    : current.group.imageUrl
+            >
+              <div
+                style={{ zoom: fontZoom }}
+                className={cn(
+                  "space-y-8 py-5 pl-[18px] pr-6 pb-24",
+                  fontFamily === "serif" && "font-serif",
+                )}
+              >
+                {currentRemark && currentScore && (
+                  <div className="border border-[#d5d5d5] bg-[#f1f2ed] px-4 py-3">
+                    <p className="text-[15px] font-bold leading-[18px] text-black">
+                      {currentRemark.title} · {currentScore.correct}/{currentScore.total}
+                    </p>
+                    <p className="mt-1 text-[14px] leading-[20px] text-[#333333]">
+                      {currentRemark.message}
+                    </p>
+                  </div>
+                )}
+                <CdQuestions
+                  key={`${currentIndex}-${type}`}
+                  group={current.group}
+                  answers={curAnswers}
+                  onAnswer={handleAnswer}
+                  markedQuestions={markedQuestions}
+                  onToggleMark={toggleMark}
+                  activeQuestion={activeQuestion}
+                  setActiveQuestion={setActiveQuestion}
+                  registerQuestionRef={registerQuestionRef}
+                  submitted={isSubmitted}
+                  correctAnswers={reviewKeysForDrill}
+                  paragraphLabels={paragraphLabels}
+                  onExplainRequest={isSubmitted ? handleExplainRequest : undefined}
+                  mapImageUrl={
+                    current.group.imageUrl
                       ? resolveCambridgeAsset(current.group.imageUrl)
                       : undefined
-                }
-                adminSlotId={slotIdForDrill(current)}
-                layout={layout}
-                module={current.skill === "reading" ? "reading" : "listening"}
-              />
+                  }
+                  adminSlotId={slotIdForDrill(current)}
+                  layout={layout}
+                  module="reading"
+                />
+              </div>
             </div>
+          </div>
 
-            {/* Sticky CTA pinned to the bottom of the question column */}
-            <div className="border-t border-border/45 px-5 md:px-6 py-3 bg-card/80 backdrop-blur shrink-0 flex items-center justify-between gap-3">
-              {!isSubmitted ? (
-                <>
-                  <p className="text-[11px] text-muted-foreground">
-                    {answeredCount}/{drillTotal} answered
-                  </p>
-                  <Button
-                    onClick={() => void submitCurrent()}
-                    disabled={!allAnswered || submitting}
-                    title={allAnswered ? undefined : "Answer every question to submit"}
-                  >
-                    {submitting ? "Scoring…" : "Submit"}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <p className="text-[11px] text-muted-foreground">
-                    Drill {currentIndex + 1} reviewed
-                  </p>
-                  {isLast ? (
-                    <Button
-                      onClick={() => {
-                        setShowCompletionModal(true);
-                      }}
-                      className="font-semibold"
-                    >
-                      See results
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Button>
-                  ) : (
-                    <Button onClick={goNext}>
-                      Next drill
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Button>
-                  )}
-                </>
-              )}
-            </div>
-          </section>
-        </div>
-      </main>
+          <CdExamNav
+            parts={[
+              {
+                number: 1,
+                label: drills.length > 1 ? `Drill ${currentIndex + 1}` : "Part 1",
+                range: parsedRange,
+              },
+            ]}
+            activePart={1}
+            activeQuestion={activeQuestion}
+            answers={curAnswers}
+            marked={markedQuestions}
+            submitted={isSubmitted}
+            isCorrect={(q) => isAnswerCorrect(curAnswers[q], reviewKeysForDrill[q])}
+            onJumpToPart={() => scrollToQuestion(rangeLo)}
+            onJumpToQuestion={scrollToQuestion}
+            onPrev={() => {
+              if (activeQuestion > rangeLo) scrollToQuestion(activeQuestion - 1);
+              else goPrevDrill();
+            }}
+            onNext={() => {
+              if (activeQuestion < rangeHi) scrollToQuestion(activeQuestion + 1);
+              else if (isSubmitted && !isLast) goNext();
+            }}
+            prevDisabled={currentIndex === 0 && activeQuestion === rangeLo}
+            nextDisabled={
+              isSubmitted
+                ? isLast && activeQuestion === rangeHi
+                : activeQuestion === rangeHi
+            }
+            review={
+              !isSubmitted
+                ? {
+                    label: submitting ? "Scoring…" : "Submit",
+                    onClick: () => {
+                      if (!allAnswered) return;
+                      void submitCurrent();
+                    },
+                    loading: submitting,
+                    disabled: !allAnswered,
+                  }
+                : isLast
+                  ? {
+                      label: "Results",
+                      onClick: () => setShowCompletionModal(true),
+                      done: true,
+                    }
+                  : {
+                      label: "Next",
+                      onClick: goNext,
+                      icon: <ArrowRight size={16} strokeWidth={3.2} />,
+                    }
+            }
+          />
+
+          <CdScoringVeil open={submitting} />
+        </CdExamShell>
       </div>
       )}
 

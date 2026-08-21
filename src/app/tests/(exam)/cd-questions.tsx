@@ -175,7 +175,13 @@ function CdHeading({
   return (
     <div className="text-[16px] leading-[22px] text-black">
       <h4 className="font-bold">
-        Questions {group.range[0]}&ndash;{group.range[1]}
+        {group.range[0] === group.range[1] ? (
+          <>Question {group.range[0]}</>
+        ) : (
+          <>
+            Questions {group.range[0]}&ndash;{group.range[1]}
+          </>
+        )}
       </h4>
       {group.instructions && (
         <p className="mt-[6px] whitespace-pre-line">
@@ -379,7 +385,7 @@ function CdGap({
         }}
         aria-label={`Gap ${qNum}${choice ? ` — ${chipText(choice)}` : ""}`}
         className={cn(
-          "inline-flex h-[23px] min-w-[104px] items-center justify-center px-[6px] text-[15px] font-bold leading-none text-black transition-colors",
+          "inline-flex h-[23px] min-w-[104px] items-center justify-center px-[6px] text-[15px] font-bold leading-none text-black transition-colors max-md:h-11 max-md:min-w-[10rem] max-md:text-base",
           choice ? "border" : "border border-dashed",
           !disabled && "cursor-pointer",
           over && "bg-[#eaf2fa]",

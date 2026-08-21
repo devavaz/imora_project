@@ -1,4 +1,4 @@
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { cached } from "@/lib/content-cache";
 
 const COLORS = [
@@ -26,7 +26,7 @@ export async function getCachedLeaderboard(currentUid: string) {
   const data = await cached<CachedEntry[]>(
     "leaderboard:top10",
     async () => {
-      const snapshot = await adminDb
+      const snapshot = await db
         .collection("profiles")
         .orderBy("xp", "desc")
         .limit(10)

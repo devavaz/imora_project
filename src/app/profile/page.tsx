@@ -19,7 +19,6 @@ import {
   FileText,
   EnvelopeSimple,
   Sparkle,
-  BookOpen,
   CaretRight,
   SignOut,
   Lightning,
@@ -37,6 +36,8 @@ interface Profile {
   satTestDate?: string;
   joined_date?: string;
   isPro?: boolean;
+  proExpiresAt?: string;
+  proPlan?: string;
 }
 
 interface DailyQuota {
@@ -91,7 +92,7 @@ export default function ProfilePage() {
   const loading = authLoading || sessionSyncing || isLoading || (!!user && isFetching);
 
   // ── Local preferences (persisted to localStorage) ──
-  const [sound, setSound] = useState(true);
+  const [sound, setSound] = useState(false);
   const [tone, setTone] = useState(CLICK_TONES[0].id);
 
   useEffect(() => {
@@ -170,7 +171,7 @@ export default function ProfilePage() {
           <div className="grid grid-cols-[1fr_320px] gap-5 max-lg:grid-cols-1 max-md:gap-4">
             {/* ── LEFT COLUMN ── */}
             <div className="flex flex-col gap-5 max-md:gap-4">
-              <SectionCard icon={UserCircle} title="Profile">
+              <SectionCard id="goals" icon={UserCircle} title="Profile">
                 <EditableRow
                   label="Name"
                   value={displayName}
@@ -211,8 +212,6 @@ export default function ProfilePage() {
                 />
                 <LinkRow icon={EnvelopeSimple} label="Email" hint="support@imora.uz" href="mailto:support@imora.uz" />
                 <LinkRow icon={Info} label="About" hint="Learn more about Imora" href="/profile/about" />
-                <LinkRow icon={Sparkle} label="Changelog" hint="View updates" href="#" />
-                <LinkRow icon={BookOpen} label="Help Center" hint="Browse articles" href="#" />
                 <LinkRow icon={FileText} label="Privacy Policy" href="/privacy" />
                 <LinkRow icon={FileText} label="Terms of Service" href="/terms" />
                 <LinkRow icon={FileText} label="Refund Policy" href="/refund-policy" last />
@@ -233,9 +232,40 @@ export default function ProfilePage() {
                         </div>
                       }
                     />
-                    <KeyVal k="Plan" v={<span className="font-semibold text-foreground">Imora Pro</span>} />
+                    <KeyVal
+                      k="Plan"
+                      v={
+                        <span className="font-semibold text-foreground">
+                          {profile?.proPlan === "1month"
+                            ? "1 month"
+                            : profile?.proPlan === "3month"
+                              ? "3 months"
+                              : profile?.proPlan === "6month"
+                                ? "6 months"
+                                : profile?.proPlan === "lifetime"
+                                  ? "Lifetime"
+                                  : "Imora Pro"}
+                        </span>
+                      }
+                    />
+                    {profile?.proExpiresAt && (
+                      <KeyVal
+                        k="Until"
+                        v={
+                          <span className="font-semibold text-foreground">
+                            {new Date(profile.proExpiresAt).toLocaleDateString("en-GB", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </span>
+                        }
+                      />
+                    )}
                     <p className="rounded-lg bg-surface/60 px-4 py-3 text-center text-xs font-medium text-muted ring-1 ring-border/50">
-                      You have full access to all features.
+                      {profile?.proExpiresAt
+                        ? "Full access until the date above."
+                        : "You have full access to all features."}
                     </p>
                   </div>
                 ) : (
@@ -255,7 +285,7 @@ export default function ProfilePage() {
                     >
                       <div>
                         <p className="text-sm font-black leading-tight">Upgrade to Pro</p>
-                        <p className="text-[11px] font-medium text-white/80">Unlock everything · $9/mo</p>
+                        <p className="text-[11px] font-medium text-white/80">Unlock everything · from 59 000 so&apos;m/mo</p>
                       </div>
                       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20">
                         <Lightning size={15} weight="fill" />
@@ -351,13 +381,15 @@ function SectionCard({
   icon: Icon,
   title,
   children,
+  id,
 }: {
   icon: React.ElementType;
   title: string;
   children: React.ReactNode;
+  id?: string;
 }) {
   return (
-    <section className={`${CARD} p-5 max-md:p-4`}>
+    <section id={id} className={`${CARD} p-5 max-md:p-4`}>
       <div className="mb-3.5 flex items-center gap-2.5 border-b border-border/40 pb-3.5">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
           <Icon size={16} weight="duotone" className="text-primary" />

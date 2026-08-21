@@ -12,6 +12,7 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync, unlinkSync, rmSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { withLock } from "./lock.mjs";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const ROOT = resolve(HERE, "../..");
@@ -159,7 +160,50 @@ if (!ids.length) {
   process.exit(1);
 }
 
-const manifest = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, "utf8")) : [];
+function patchManifest(id, cleanId, url) {
+  withLock(join(ROOT, ".tmp", "episodes.json.lock"), () => {
+    const manifest = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, "utf8")) : [];
+    const legacyIds = new Set([
+      cleanId,
+      id,
+      `${cleanId}-kokoro`,
+      `${cleanId}-edge`,
+      `tts-${cleanId}`,
+      `tts-${cleanId}-kokoro`,
+      `tts-${cleanId}-edge`,
+    ]);
+    let patched = false;
+    for (let i = 0; i < manifest.length; i++) {
+      const e = manifest[i];
+      const did = e?.drill?.id;
+      if (legacyIds.has(e?.id) || legacyIds.has(did)) {
+        e.id = cleanId;
+        e.audioUrl = url;
+        e.credit = e.credit?.includes("Get9")
+          ? "Get9 · original IELTS listening practice"
+          : e.credit;
+        if (e.title) {
+          e.title = String(e.title)
+            .replace(/\s*·\s*Get9\s+(Kokoro|Edge)\s*$/i, "")
+            .replace(/\s+Kokoro\s*$/i, "")
+            .trim();
+        }
+        if (e.drill) {
+          e.drill.id = cleanId;
+          e.drill.source = `listening/${cleanId}`;
+          if (e.drill.listening) e.drill.listening.audioUrl = url;
+        }
+        if (process.env.TTS_STUDIO_PROVIDER) {
+          e.ttsProvider = process.env.TTS_STUDIO_PROVIDER;
+        }
+        delete e.needsAudio;
+        patched = true;
+      }
+    }
+    writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + "\n");
+    return patched;
+  });
+}
 
 for (const id of ids) {
   const mp3 = findLocalMp3(id);
@@ -185,40 +229,7 @@ for (const id of ids) {
   const url = `${publicBase}/${key}`;
   console.log(`✓  ${url}`);
 
-  // Patch manifest: clean id first, then legacy tts-*-kokoro rows
-  const legacyIds = new Set([
-    cleanId,
-    id,
-    `${cleanId}-kokoro`,
-    `${cleanId}-edge`,
-    `tts-${cleanId}`,
-    `tts-${cleanId}-kokoro`,
-    `tts-${cleanId}-edge`,
-  ]);
-  let patched = false;
-  for (let i = 0; i < manifest.length; i++) {
-    const e = manifest[i];
-    const did = e?.drill?.id;
-    if (legacyIds.has(e?.id) || legacyIds.has(did)) {
-      e.id = cleanId;
-      e.audioUrl = url;
-      e.credit = e.credit?.includes("Get9")
-        ? "Get9 · original IELTS listening practice"
-        : e.credit;
-      if (e.title) {
-        e.title = String(e.title)
-          .replace(/\s*·\s*Get9\s+(Kokoro|Edge)\s*$/i, "")
-          .replace(/\s+Kokoro\s*$/i, "")
-          .trim();
-      }
-      if (e.drill) {
-        e.drill.id = cleanId;
-        e.drill.source = `listening/${cleanId}`;
-        if (e.drill.listening) e.drill.listening.audioUrl = url;
-      }
-      patched = true;
-    }
-  }
+  const patched = patchManifest(id, cleanId, url);
   if (!patched) {
     console.warn(`  warn: no manifest entry for ${cleanId} — uploaded audio only`);
   }
@@ -234,5 +245,4 @@ for (const id of ids) {
   }
 }
 
-writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + "\n");
 console.log(`\nManifest updated → ${MANIFEST}`);

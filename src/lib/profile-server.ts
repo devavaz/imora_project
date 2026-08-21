@@ -3,7 +3,8 @@
 // with *different* default field sets, so which fields a new profile started
 // with depended on which page the user happened to load first.
 
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { adminAuth } from "@/lib/firebase/admin";
+import { db, type DocSnap } from "@/lib/db";
 import { isProActive } from "@/lib/plans";
 
 export interface SessionUserLike {
@@ -47,8 +48,8 @@ function defaultProfile(displayName: string, email: string) {
  */
 export async function resolveProfile(
   user: SessionUserLike,
-  profileDoc: FirebaseFirestore.DocumentSnapshot,
-): Promise<FirebaseFirestore.DocumentData> {
+  profileDoc: Pick<DocSnap, "exists" | "data">,
+): Promise<Record<string, unknown>> {
   if (!profileDoc.exists) {
     // Session cookie may not carry displayName yet if the account was just
     // created — the Auth record is fresher.
@@ -57,7 +58,7 @@ export async function resolveProfile(
       freshUser.displayName || user.name || "Student",
       user.email || "",
     );
-    await adminDb.collection("profiles").doc(user.uid).set(profileData);
+    await db.collection("profiles").doc(user.uid).set(profileData);
     return profileData;
   }
 
@@ -67,7 +68,7 @@ export async function resolveProfile(
     const freshUser = await adminAuth.getUser(user.uid);
     if (freshUser.displayName) {
       profileData.displayName = freshUser.displayName;
-      await adminDb
+      await db
         .collection("profiles")
         .doc(user.uid)
         .update({ displayName: freshUser.displayName });
@@ -80,7 +81,7 @@ export async function resolveProfile(
   if (profileData.isPro === true && !active) {
     profileData.isPro = false;
     // Best-effort clear so the next read is cheap; never block profile resolution.
-    adminDb
+    db
       .collection("profiles")
       .doc(user.uid)
       .set({ isPro: false }, { merge: true })
@@ -88,6 +89,18 @@ export async function resolveProfile(
   } else {
     profileData.isPro = active;
   }
+
+  // Public alias — UI/API can read examDate; stored field remains satTestDate.
+  if (typeof profileData.satTestDate === "string") {
+    profileData.examDate = profileData.satTestDate;
+  }
+
+  // Every caller of this function ships the result straight to the browser, so
+  // anything secret on the profile doc leaks by default. Google Calendar
+  // tokens used to be stored here and were served with each profile read; they
+  // now live encrypted in `calendar_tokens`. This strip covers the docs written
+  // before that change, until `loadCalendarTokens` migrates them on next sync.
+  delete profileData.calendarTokens;
 
   return profileData;
 }

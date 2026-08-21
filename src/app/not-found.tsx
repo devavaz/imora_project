@@ -51,7 +51,7 @@ export default function NotFound() {
 
         {/* Back home */}
         <Link
-          href="/"
+          href="/home"
           className="inline-flex items-center gap-2 rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-foreground hover:bg-surface transition-colors"
         >
           <ArrowLeft size={14} weight="bold" />

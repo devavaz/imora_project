@@ -889,8 +889,12 @@ export function ContextBlock({
         return false;
       }
       if (/:\s*$/.test(trimmed) && trimmed.length < 90) return true;
-      if (trimmed.length > 80 || /[.!?]$/.test(trimmed)) return false;
+      if (trimmed.length > 80 || /[.!]$/.test(trimmed)) return false;
       const nxt = nextNonEmpty(i);
+      // Cambridge heads sections with a question as readily as with a noun
+      // phrase — "What is maple syrup?" (C17 T4) prints bold on the paper.
+      // Require a bullet underneath so a question inside prose stays prose.
+      if (/\?$/.test(trimmed) && !(nxt && isBulletLine(nxt))) return false;
       if (nxt && isBulletLine(nxt)) return true;
       // Paper stacks often go "Regular activities" → "Beach" → bullets. The middle
       // line is a section head even though the next line is not yet a bullet.
@@ -913,6 +917,24 @@ export function ContextBlock({
       // lower-case word) is not a heading — bolding it split one sentence in two.
       const runsOn = !!nxt && (/^[a-z]/.test(nxt) || /^\d{0,2}\s*_{3,}/.test(nxt));
       if (i === firstContentIdx && trimmed.length <= 80 && !runsOn) return true;
+      // Bullet-free handouts (Cambridge 12 T1 "Collaboration" / "Creativity")
+      // head each section with a short line of its own after a blank line, and
+      // the notes beneath are full sentences — there is no bullet to key off.
+      // Sentences are already excluded above by the terminal-punctuation and
+      // answer-blank guards, so a short unpunctuated line here is a heading.
+      // No colon: a trailing-colon head is already handled above, and a
+      // `Label: value` form row (including `**Phone number:** 875934`) must
+      // keep its two-column treatment rather than bolding into a heading.
+      const prevBlank = !(lines[i - 1] ?? "").trim();
+      if (
+        prevBlank &&
+        !!nxt &&
+        trimmed.length <= 48 &&
+        !trimmed.includes(":") &&
+        !runsOn
+      ) {
+        return true;
+      }
       return false;
     };
 

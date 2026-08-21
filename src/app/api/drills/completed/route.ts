@@ -1,18 +1,25 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { AGGREGATES_COLLECTION, COMPLETED_DRILLS_DOC } from "@/lib/aggregates";
+import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 
 // GET /api/drills/completed — the current user's completed drill ids, read from
 // the single per-user aggregate doc. Used to hydrate "done" checkmarks on the
 // drills list across devices. Anonymous callers get an empty set (not an error)
 // so the list renders normally without auth.
-export async function GET() {
+export async function GET(req: Request) {
   const user = await getUser();
   if (!user) return NextResponse.json({ ids: [] });
+  const limited = await checkRateLimit(callerKey(req, user.uid), {
+    scope: "drills.completed",
+    limit: 60,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   try {
-    const snap = await adminDb
+    const snap = await db
       .collection("profiles")
       .doc(user.uid)
       .collection(AGGREGATES_COLLECTION)

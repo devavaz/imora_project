@@ -5,6 +5,7 @@
 // Because it replaces the whole document, it must render its own <html>/<body>.
 
 import { useEffect } from "react";
+import { reportClientError } from "@/lib/report-error";
 
 export default function GlobalError({
   error,
@@ -14,7 +15,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("Global error boundary:", error);
+    reportClientError(error);
   }, [error]);
 
   return (

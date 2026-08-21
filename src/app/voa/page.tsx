@@ -10,7 +10,10 @@ import episodes from "@/data/voa/science-technology/episodes.json";
  * same engine as Cambridge drills, and the whisper transcript is revealed on
  * submit. Content credit: Voice of America (public domain).
  */
-export const metadata = { title: "VOA Listening Drills (test)" };
+export const metadata = {
+  title: "VOA Listening Drills",
+  robots: { index: false, follow: false },
+};
 
 export default function VoaTestPage() {
   const drills = (episodes as unknown as Array<{ drill: Drill | null }>)

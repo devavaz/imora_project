@@ -49,8 +49,8 @@ async function requireAdmin(): Promise<
       response: NextResponse.json(
         {
           error: isOwner(user.email)
-            ? "Owner email matched but session has no admin claim — run: node scripts/set-admin.mjs avazbeksj@gmail.com then sign out/in"
-            : `Forbidden — signed in as ${user.email ?? user.uid}, not admin. Grant with: node scripts/set-admin.mjs <email-or-uid>`,
+            ? "Owner email matched but session has no admin claim. Sign out and back in after granting admin."
+            : "Forbidden",
         },
         { status: 403 },
       ),

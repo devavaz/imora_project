@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { sendTelegramMessage } from "@/lib/telegram-server";
@@ -94,7 +94,7 @@ export async function POST(req: Request) {
   // Schema is the one the get9-admin dashboard reads (snake_case fields,
   // status workflow, ISO created_at). See get9-admin/src/app/api/admin/feedback/route.ts.
   try {
-    await adminDb.collection("feedback").add({
+    await db.collection("feedback").add({
       user_id: user?.uid ?? null,
       user_email: user?.email ?? null,
       displayName: user?.name ?? null,
@@ -111,7 +111,7 @@ export async function POST(req: Request) {
       created_at: new Date().toISOString(),
     });
 
-    // Notify the owner in Telegram (private DM via @get9uzbot). Fail-safe:
+    // Notify the owner in Telegram (private DM via @imorauzbot). Fail-safe:
     // a Telegram hiccup must never fail an already-saved submission.
     const chatId = process.env.TELEGRAM_FEEDBACK_CHAT_ID;
     if (chatId) {

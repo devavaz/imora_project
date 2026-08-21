@@ -51,6 +51,8 @@ export function useSaleCountdown(): {
   /** Same countdown split into value/unit pairs for styled rendering. */
   parts: CountdownPart[];
   msLeft: number;
+  /** 0 on the server / first paint so SSR HTML matches. */
+  now: number;
 } {
   const now = useSyncExternalStore(
     subscribeToClock,
@@ -65,5 +67,6 @@ export function useSaleCountdown(): {
     countdown: formatCountdown(msLeft),
     parts: countdownParts(msLeft),
     msLeft,
+    now,
   };
 }

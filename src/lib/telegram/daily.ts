@@ -3,7 +3,7 @@
 //   • the bot webhook (/api/bot/telegram)   — the on-demand /today reply
 
 import { DateTime } from "luxon";
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { sendTelegramMessage } from "@/lib/telegram-server";
 import { formatDailyPlanMessage } from "@/lib/planner/format-telegram";
 import type { TaskMap } from "@/lib/planner/plan";
@@ -22,7 +22,7 @@ import { AGGREGATES_COLLECTION, SKILLS_DOC } from "@/lib/aggregates";
 import { computeSkillStats } from "@/lib/skill-stats";
 
 export const DEFAULT_TZ = "Asia/Tashkent";
-/** Fixed daily send hour (local). Per-user send-time selection was removed. */
+/** Default daily send hour (local) when the user has not picked one. */
 export const DEFAULT_HOUR = 8;
 
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://imora.uz").replace(/\/$/, "");
@@ -51,7 +51,7 @@ async function loadChallengePools(): Promise<ChallengePools> {
 
 async function loadPersonalization(uid: string): Promise<ChallengePersonalization> {
   try {
-    const snap = await adminDb
+    const snap = await db
       .collection("profiles")
       .doc(uid)
       .collection(AGGREGATES_COLLECTION)
@@ -75,8 +75,8 @@ export async function sendTodaysPlan(
   { force = false }: { force?: boolean } = {},
 ): Promise<SendResult> {
   const [planSnap, profileSnap, pools, personalization] = await Promise.all([
-    adminDb.collection("study_plans").doc(uid).get(),
-    adminDb.collection("profiles").doc(uid).get(),
+    db.collection("study_plans").doc(uid).get(),
+    db.collection("profiles").doc(uid).get(),
     loadChallengePools(),
     loadPersonalization(uid),
   ]);

@@ -42,7 +42,7 @@ export const CONTROL_QUIET = cn(
 /** Selected control surface. */
 export const CONTROL_ACTIVE = "bg-foreground text-background hover:bg-foreground/90";
 
-const SAVED_KEY = "get9:saved-universities";
+const SAVED_KEY = "imora:saved-universities";
 
 /* ── Saved (bookmarked) universities ───────────────────────────────── */
 

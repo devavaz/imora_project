@@ -30,7 +30,7 @@ node scripts/voa/import.mjs --zone=1579 --limit=5 --sort=short
 #        1581 american-stories · 3521 as-it-is · 1689 learning-english-podcast
 ```
 Writes `src/data/voa/<show>/episodes.json` and uploads each MP3 to
-`r2://get9-assets/voa/<show>/<date>-<id>.mp3`.
+`r2://imora-assets/voa/<show>/<date>-<id>.mp3`.
 
 ### 2. Generate transcripts + drills (Gemini)
 ```bash

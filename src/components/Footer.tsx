@@ -1,9 +1,6 @@
-"use client";
-
 import Link from "next/link";
 import Image from "next/image";
-import { TelegramLogo } from "@phosphor-icons/react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowSquareOut, TelegramLogo } from "@phosphor-icons/react/dist/ssr";
 import { TELEGRAM_SUPPORT_HANDLE, TELEGRAM_SUPPORT_URL } from "@/lib/telegram";
 
 /**
@@ -34,6 +31,7 @@ const COMPANY = [
   { href: "/pricing", label: "Pricing" },
   { href: "/pricing#faq", label: "FAQ" },
   { href: "/articles", label: "Articles" },
+  { href: "/learn", label: "How learning works" },
   { href: "/profile/about", label: "About" },
 ] as const;
 
@@ -115,7 +113,7 @@ export default function Footer() {
                 Support on Telegram
               </span>
               <span className="text-[13px] text-neutral-400">{TELEGRAM_SUPPORT_HANDLE}</span>
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-neutral-300 transition-colors duration-200 group-hover:text-neutral-900" />
+              <ArrowSquareOut size={14} weight="bold" className="h-3.5 w-3.5 shrink-0 text-neutral-300 transition-colors duration-200 group-hover:text-neutral-900" />
             </a>
           </div>
 

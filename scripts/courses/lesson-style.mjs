@@ -57,3 +57,71 @@ export const VARIETY_RULES = `VARIETY RULES — these lessons sit in a long cour
 - Vary length and rhythm: some sections short and punchy, some a fuller paragraph. Don't make every lesson the same shape on the page. Overview / 101 lessons may run a bit shorter when punchier teaching wins.
 - Use the visual components where they genuinely help (aim for 2-4 across the lesson) but don't use the SAME set in the same order every time.
 - It must still teach ONE core idea clearly, contain at least one concrete worked example, and give actionable tactics — but woven into the chosen approach, not a rigid intro/concept/steps/mistakes/recap skeleton.`;
+
+// ---------------------------------------------------------------------------
+// Per-course shape banks
+// ---------------------------------------------------------------------------
+// LESSON_SHAPES above is written for exam-technique courses ("descriptor-
+// backwards", "examiner's eye"). A course with a different subject has to bend
+// every one of those out of shape, and bent shapes converge — which is exactly
+// how twenty lessons end up reading like one lesson twenty times. So a course
+// may bring its own bank. A bank with at least as many entries as the course has
+// lessons means every lesson gets a structure no other lesson in that course uses.
+export const COURSE_SHAPES = {
+  // Book-per-lesson course: each lesson is built around ONE famous book.
+  "eng-yaxshi-kitoblar": [
+    "MUALLIF MUAMMOSI: open with the problem in the author's own life that forced them to write this book, then let the book's answer unfold out of that problem.",
+    "SUDDA: put the book's central claim on trial — first argue it at its strongest, then cross-examine it with the evidence, then deliver a working verdict the reader can act on.",
+    "RAMKANI SO'KISH: take the book's named framework apart component by component, showing what each part does, and rebuild it as something the reader can run this week.",
+    "TAJRIBA: build the whole lesson around the single landmark study or experiment the book is famous for — retell it as a story, then extract the method from it.",
+    "IKKI KITOB BAHSLASHADI: set this book against the rival book that disagrees with it, run the disagreement honestly, and show which one to follow in which situation.",
+    "KITOB AYTMAGAN NARSA: start from the gap — what this book leaves out for someone learning English in Uzbekistan — and teach the book by filling that gap.",
+    "O'QUVCHI KUNDALIGI: follow one learner's log across three or four weeks of applying this book, and mine each entry for what the book actually teaches.",
+    "TARJIMA JADVALI: convert the book's rules one by one into concrete English-study actions, explaining what each rule assumes and what it changes.",
+    "BIRINCHI 25 DAQIQA: reconstruct a single study session designed entirely by this book, minute by minute, teaching each principle at the moment it is used.",
+    "BESH JUMLA: take five short ideas or lines the book is known for and unpack each one into a usable technique.",
+    "DAFTAR OLDI-KEYIN: show a learner's real material — a vocabulary page, an essay paragraph, a listening note — before and after this book's rules are applied.",
+    "TESKARI MISOL: begin with a learner for whom this book fails, diagnose exactly why, and rebuild the method so it works for them.",
+    "TISHLI CHEKLIST: a checklist where every item carries its own failure condition — how you know you are doing it wrong.",
+    "RAQAMLAR: take the book's key numbers, explain where each came from, what it does not mean, and how to use it without turning it into superstition.",
+    "USTOZ IZOHLARI: teach the book through how an experienced tutor uses it with a real student — what they assign, what they ignore, what they watch for.",
+    "BIR HAFTALIK REJA: seven days built from this one book, each day teaching a different part of its argument.",
+    "NAZARIYADAN MASHQQA: start from the book's abstract idea and build one drill out of it in stages, tightening it until it is exam-ready.",
+    "DALILLAR MAHKAMASI: sort the book's claims into what is well supported, what is partly supported and what is contested, and teach the reader to act accordingly.",
+    "MUALLIF BILAN SUHBAT: the questions a sceptical adult learner would put to this author, each answered from what the book and the research actually say.",
+    "KUTUBXONA XARITASI: place this book among its neighbours — what it answers that the others do not — and teach its distinctive contribution through those contrasts.",
+  ],
+};
+
+/** The shape bank a course draws on: its own when it has one, else the default. */
+export function shapesForCourse(courseSlug) {
+  return COURSE_SHAPES[courseSlug] || LESSON_SHAPES;
+}
+
+// ---------------------------------------------------------------------------
+// Component palettes
+// ---------------------------------------------------------------------------
+// Left to itself the model reaches for one of each component, every lesson:
+// a Callout, a Compare, a Flow, a Steps. The prose can be completely different
+// and the page still *looks* stamped, because the furniture never moves. So the
+// palette is assigned per lesson and is a hard constraint, not a suggestion —
+// the "do not use" half matters more than the "use" half.
+export const COMPONENT_PALETTES = [
+  "Use <Steps> once, ONE <Callout type=\"tip\">, and <KeyTerm> a few times. Do NOT use <Compare>, <Flow> or a markdown table in this lesson.",
+  "Use <Compare> once and ONE markdown table that carries a real comparison. Do NOT use <Steps>, <Flow> or <Callout>.",
+  "Use <Flow> once and TWO <Callout>s of different types (e.g. note and warning). Do NOT use <Steps> or <Compare>.",
+  "Build the lesson's core contrast into ONE markdown table, and add a single <Callout type=\"warning\">. Use no other components.",
+  "Use <Steps> once and <Compare> once. Do NOT use <Callout>, <Flow> or a table.",
+  "Use THREE <Callout>s — one note, one example, one warning — spread across the lesson, plus <KeyTerm>. Do NOT use <Steps>, <Compare> or <Flow>.",
+  "Use <Flow> once and <Steps> once. Do NOT use <Callout> or <Compare>.",
+  "Use <Compare> once, ONE <Callout type=\"example\">, and <BandScale> where a band level is genuinely being illustrated. Do NOT use <Steps> or <Flow>.",
+  "Use ONE markdown table, <Flow> once, and <KeyTerm>. Do NOT use <Steps>, <Compare> or <Callout>.",
+  "Use TWO <Callout>s (tip and note) and <Compare> once. Do NOT use <Steps>, <Flow> or a table.",
+  "Use <Steps> once and ONE markdown table. Do NOT use <Callout>, <Compare> or <Flow>.",
+  "Use <Flow> once, <Compare> once and <KeyTerm>. Do NOT use <Steps> or <Callout>.",
+];
+
+/** The component palette for lesson `i` (0-based) of a course. */
+export function paletteFor(i) {
+  return COMPONENT_PALETTES[i % COMPONENT_PALETTES.length];
+}

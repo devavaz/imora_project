@@ -23,6 +23,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve, join, basename } from "node:path";
 import admin from "firebase-admin";
+import { cleanLessonBody } from "./courses/lesson-clean.mjs";
 
 // ── env (.env then .env.local, first wins) ──────────────────────────────────
 function loadEnv(file) {
@@ -380,7 +381,11 @@ async function seedLessons() {
     const courseId = parts[parts.length - 2];
     const skill = parts[parts.length - 3];
     if (!skill || !courseId) continue;
-    const body = readFileSync(file, "utf8");
+    const raw = readFileSync(file, "utf8");
+    // Last-line defence: never ship a generator sign-off ("Summary of Work
+    // Done…") as lesson copy, even if it slipped past gen/verify.
+    const body = cleanLessonBody(raw);
+    if (body !== raw) console.log(`    stripped generator commentary: ${skill}/${courseId}/${lessonId}`);
     await w.set(db.collection("lessons").doc(`${skill}__${courseId}__${lessonId}`), {
       skill, courseId, lessonId, body,
     });

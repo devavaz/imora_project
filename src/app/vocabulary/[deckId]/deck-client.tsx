@@ -92,7 +92,7 @@ export function DeckClient({ deckId }: { deckId: string }) {
 
   const words = useMemo(() => {
     const base = isMine ? (asFlashcards as Word[]) : getDeckWords(deckId);
-    return mergeWordProgress(base, deckId, entries);
+    return mergeWordProgress(base, entries);
   }, [deckId, entries, isMine, asFlashcards]);
 
   const [filter, setFilter] = useState<FilterId>("all");
@@ -102,12 +102,14 @@ export function DeckClient({ deckId }: { deckId: string }) {
   const learning = words.filter((w) => w.state === "learning").length;
   const newCount = words.filter((w) => w.state === "new").length;
   const percent = words.length ? Math.round((mastered / words.length) * 100) : 0;
+  // "Due" means a learned word whose review has come round. New words are
+  // their own bucket — lumping them in is what made every fresh deck claim
+  // sixty cards were "due".
   const strictlyDue = words.filter((w) => w.due === "Due today").length;
-  const dueCount = strictlyDue + newCount;
 
   const FILTERS: Array<{ id: FilterId; label: string; n: number }> = [
     { id: "all", label: "All", n: words.length },
-    { id: "due", label: "Due", n: strictlyDue + newCount },
+    { id: "due", label: "Due", n: strictlyDue },
     { id: "learning", label: "Learning", n: learning },
     { id: "mastered", label: "Mastered", n: mastered },
     { id: "new", label: "New", n: newCount },
@@ -116,7 +118,7 @@ export function DeckClient({ deckId }: { deckId: string }) {
   const visible = words.filter((w) => {
     const matchesFilter =
       filter === "all" ||
-      (filter === "due" && (w.due === "Due today" || w.state === "new")) ||
+      (filter === "due" && w.due === "Due today") ||
       filter === w.state;
     const matchesQuery =
       !query || w.word.toLowerCase().includes(query.trim().toLowerCase());
@@ -188,9 +190,11 @@ export function DeckClient({ deckId }: { deckId: string }) {
               href={`/vocabulary/${deck.id}/review`}
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-white transition-all hover:bg-primary-hover active:scale-[0.98]"
             >
-              {dueCount > 0
-                ? `Review ${strictlyDue + newCount} ready`
-                : "Practice with flashcards"}
+              {strictlyDue > 0
+                ? `Review ${strictlyDue} due`
+                : newCount > 0
+                  ? "Learn new words"
+                  : "Practice with flashcards"}
               <ArrowRight className="h-4 w-4" />
             </Link>
           ) : isMine ? (

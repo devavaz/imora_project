@@ -24,8 +24,7 @@ export const COMPLETED_DRILLS_DOC = "completed_drills";
 // the /tests hub; keys are `${module}:${source}:${activity_type}`.
 export const COMPLETED_TESTS_DOC = "completed_tests";
 // Session modules that map to a /tests card (drives the completed_tests write).
-// Speaking is excluded — its exam only records a partial (part-2) session.
-export const TEST_COMPLETION_MODULES = new Set(["reading", "listening", "writing"]);
+export const TEST_COMPLETION_MODULES = new Set(["reading", "listening", "writing", "speaking"]);
 
 /** The subset of a practice_sessions doc the home dashboard derives from. */
 export interface SessionFingerprint {

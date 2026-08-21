@@ -7,7 +7,7 @@ export const BASE_MONTHLY_PRICE = 59000;
 export const USD_EXCHANGE_RATE = 12500;
 
 /** sessionStorage key for a code entered before sign-in. */
-export const PENDING_REFERRAL_KEY = "get9.pendingReferralCode";
+export const PENDING_REFERRAL_KEY = "imora.pendingReferralCode";
 
 /**
  * "249 000" — space-grouped so'm.

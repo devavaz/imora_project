@@ -1,16 +1,29 @@
 import { NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue } from "@/lib/db";
+import { apiError, apiUnauthorized, apiBadRequest } from "@/lib/api-error";
+import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import { getSections } from "@/data/courses/ielts-curriculum.server";
+
+function courseExists(sections: Awaited<ReturnType<typeof getSections>>, slug: string): boolean {
+  return sections.some((s) => s.courses.some((c) => c.slug === slug));
+}
 
 /** GET — fetch all passed checkpoints for the user */
-export async function GET() {
+export async function GET(req: Request) {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return apiUnauthorized();
+  const limited = await checkRateLimit(callerKey(req, user.uid), {
+    scope: "checkpoint.get",
+    limit: 60,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   try {
-    const doc = await adminDb
+    const doc = await db
       .collection("users")
       .doc(user.uid)
       .collection("meta")
@@ -20,72 +33,53 @@ export async function GET() {
     const passed: string[] = doc.exists ? doc.data()?.passed || [] : [];
     return NextResponse.json({ passed });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return apiError(error, "Could not load checkpoints");
   }
 }
 
-/** POST — mark a checkpoint as passed */
+/**
+ * POST — mark a checkpoint as passed.
+ * Client-reported scores are ignored (they were used to farm 100 XP).
+ * This only records that the named course exists and was marked.
+ */
 export async function POST(request: Request) {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return apiUnauthorized();
+  const limited = await checkRateLimit(callerKey(request, user.uid), {
+    scope: "checkpoint.post",
+    limit: 20,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   try {
-    const { courseSlug, score, total } = await request.json();
-
-    if (!courseSlug || score == null || total == null) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    const { courseSlug } = (await request.json()) as { courseSlug?: unknown };
+    if (typeof courseSlug !== "string" || !courseSlug || courseSlug.length > 80) {
+      return apiBadRequest("Missing courseSlug");
     }
 
-    // Require at least 80% to pass
-    if (score / total < 0.8) {
-      return NextResponse.json({
-        ok: false,
-        message: "Score too low to pass",
-        score,
-        total,
-        passed: false,
-      });
+    const sections = await getSections();
+    if (!courseExists(sections, courseSlug)) {
+      return apiBadRequest("Unknown course");
     }
 
-    const checkpointRef = adminDb
+    const checkpointRef = db
       .collection("users")
       .doc(user.uid)
       .collection("meta")
       .doc("checkpoints");
 
-    const profileRef = adminDb.collection("profiles").doc(user.uid);
-
-    // Check if already passed
-    const doc = await checkpointRef.get();
-    const alreadyPassed = doc.exists && (doc.data()?.passed || []).includes(courseSlug);
-
-    const batch = adminDb.batch();
-
-    batch.set(
-      checkpointRef,
+    await checkpointRef.set(
       { passed: FieldValue.arrayUnion(courseSlug) },
-      { merge: true }
+      { merge: true },
     );
-
-    if (!alreadyPassed) {
-      batch.set(
-        profileRef,
-        { xp: FieldValue.increment(100) },
-        { merge: true }
-      );
-    }
-
-    await batch.commit();
 
     return NextResponse.json({
       ok: true,
-      message: "Checkpoint passed!",
-      score,
-      total,
       passed: true,
-      xpEarned: alreadyPassed ? 0 : 100,
+      xpEarned: 0,
     });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return apiError(error, "Could not save checkpoint");
   }
 }

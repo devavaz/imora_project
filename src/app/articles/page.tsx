@@ -13,7 +13,7 @@ export default function ArticlesPage() {
       <PageShell as="main">
         <PageHeader
           title="Articles"
-          description="Real journalism from top publications (The Economist, The Guardian, National Geographic) paired with authentic exam-style IELTS Reading questions."
+          description="Long-form reading practice with exam-style questions. Preview library — more pieces are on the way."
         />
 
         <div className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">

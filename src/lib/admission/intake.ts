@@ -65,7 +65,7 @@ export const TIMING_OPTIONS: Array<{
   { value: "exploring", label: "Just exploring", hint: "no date yet" },
 ];
 
-const STORAGE_KEY = "get9.admission.intake.v1";
+const STORAGE_KEY = "imora.admission.intake.v1";
 
 const VALID_STATUS = new Set<string>(TEST_STATUS_OPTIONS.map((o) => o.value));
 const VALID_TIMING = new Set<string>(TIMING_OPTIONS.map((o) => o.value));
@@ -111,7 +111,7 @@ export function sanitizeIntake(raw: unknown): AdmissionIntake | null {
 }
 
 /** Notifies same-tab subscribers; the native `storage` event only fires cross-tab. */
-const INTAKE_EVENT = "get9:admission-intake";
+const INTAKE_EVENT = "imora:admission-intake";
 
 function parseRaw(raw: string | null): AdmissionIntake | null {
   if (!raw) return null;

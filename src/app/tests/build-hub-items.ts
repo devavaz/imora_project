@@ -219,6 +219,7 @@ function buildTestItems(
       aiTag: "Three speaking parts",
       description: "Parts 1, 2, 3 — interviewer-led discussion. ~15 minutes.",
       href: hrefFull("speaking"),
+      sessionKey: keyFor("speaking", "full"),
     }),
   );
   (data.speaking ?? []).forEach((part, idx) => {
@@ -239,6 +240,7 @@ function buildTestItems(
         aiTag: `Part ${n} — ${part.topic}`,
         description: truncate(summary ?? `Part ${n}`, 110),
         href: hrefPart("speaking", n),
+        sessionKey: keyFor("speaking", `part-${n}`),
       }),
     );
   });

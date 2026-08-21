@@ -30,6 +30,8 @@ interface ProPaywallProps {
   variant?: Variant;
   className?: string;
   onClose?: () => void;
+  secondaryHref?: string;
+  secondaryLabel?: string;
 }
 
 const DEFAULT_TITLE = "This is a Pro feature";
@@ -43,6 +45,8 @@ export function ProPaywall({
   variant = "page",
   className,
   onClose,
+  secondaryHref = "/tests",
+  secondaryLabel = "Browse free tests",
 }: ProPaywallProps) {
   const pricingUrl = usePricingHref();
 
@@ -136,6 +140,9 @@ export function ProPaywall({
             {freeHint}
           </p>
         )}
+        <p className="mt-3 text-xs text-muted-foreground">
+          From 59 000 so&apos;m/month · 7-day refund
+        </p>
         <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2">
           <Link
             href={pricingUrl}
@@ -145,10 +152,10 @@ export function ProPaywall({
             Unlock everything
           </Link>
           <Link
-            href="/tests"
+            href={secondaryHref}
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-5 py-3 text-sm font-semibold text-foreground hover:bg-secondary/40 transition-colors"
           >
-            Browse free tests
+            {secondaryLabel}
           </Link>
         </div>
       </div>

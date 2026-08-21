@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { isAdminUser } from "@/lib/admin";
 
@@ -13,7 +13,7 @@ export async function GET() {
     }
 
     // Fetch latest 100 practice sessions
-    const sessionsSnap = await adminDb
+    const sessionsSnap = await db
       .collection("practice_sessions")
       .orderBy("completed_at", "desc")
       .limit(100)
@@ -22,7 +22,7 @@ export async function GET() {
     const sessions = sessionsSnap.docs.map((doc) => ({
       id: doc.id,
       ...doc.data(),
-    })) as ({ id: string; user_id?: string } & FirebaseFirestore.DocumentData)[];
+    })) as ({ id: string; user_id?: string } & Record<string, unknown>)[];
 
     // Collect unique user IDs
     const userIds = Array.from(new Set(sessions.map((s) => s.user_id).filter((u): u is string => Boolean(u))));
@@ -32,7 +32,7 @@ export async function GET() {
     const chunkSize = 10;
     for (let i = 0; i < userIds.length; i += chunkSize) {
       const chunk = userIds.slice(i, i + chunkSize);
-      const profilesSnap = await adminDb
+      const profilesSnap = await db
         .collection("profiles")
         .where("__name__", "in", chunk)
         .get();

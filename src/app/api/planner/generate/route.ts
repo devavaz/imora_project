@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import {
   AGGREGATES_COLLECTION,
@@ -9,6 +9,7 @@ import {
 } from "@/lib/aggregates";
 import {
   generatePlan,
+  intensityFromWeeklyXp,
   pathHeadline,
   skillGaps,
   weeksUntilExam,
@@ -18,6 +19,9 @@ import {
 } from "@/lib/planner/plan";
 import { loadPlanContentCatalog } from "@/lib/planner/content";
 import { computePracticeAccuracy, computeSkillStats } from "@/lib/skill-stats";
+import { localDateString, profileTimeZone } from "@/lib/local-day";
+import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import { apiUnauthorized } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -46,8 +50,8 @@ async function loadSignals(uid: string): Promise<{
 
   try {
     const [skillsSnap, recentSnap] = await Promise.all([
-      adminDb.collection("profiles").doc(uid).collection(AGGREGATES_COLLECTION).doc(SKILLS_DOC).get(),
-      adminDb.collection("profiles").doc(uid).collection(AGGREGATES_COLLECTION).doc(RECENT_DOC).get(),
+      db.collection("profiles").doc(uid).collection(AGGREGATES_COLLECTION).doc(SKILLS_DOC).get(),
+      db.collection("profiles").doc(uid).collection(AGGREGATES_COLLECTION).doc(RECENT_DOC).get(),
     ]);
 
     let skillBands: Partial<Record<Skill, number | null>> = {};
@@ -124,7 +128,13 @@ async function loadSignals(uid: string): Promise<{
 // POST /api/planner/generate — exam-horizon band-gap plan.
 export async function POST(req: Request) {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return apiUnauthorized();
+  const limited = await checkRateLimit(callerKey(req, user.uid), {
+    scope: "planner.generate",
+    limit: 8,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
   try {
     const body = (await req.json().catch(() => ({}))) as {
       includeWeekends?: boolean;
@@ -132,7 +142,7 @@ export async function POST(req: Request) {
       startDate?: string;
     };
 
-    const profileSnap = await adminDb.collection("profiles").doc(user.uid).get();
+    const profileSnap = await db.collection("profiles").doc(user.uid).get();
     const profile = profileSnap.exists ? (profileSnap.data() as Record<string, unknown>) : {};
     const targetBand = typeof profile.targetBand === "number" ? profile.targetBand : null;
     const examDate = typeof profile.satTestDate === "string" ? profile.satTestDate : null;
@@ -146,14 +156,23 @@ export async function POST(req: Request) {
       loadSignals(user.uid),
       loadPlanContentCatalog(),
     ]);
-    const startDate = body.startDate ?? new Date().toISOString().slice(0, 10);
+    const startDate =
+      typeof body.startDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.startDate)
+        ? body.startDate
+        : localDateString(profileTimeZone(profile));
     const weeks = weeksUntilExam(startDate, examDate);
+    const intensity: PlanConfig["intensity"] =
+      body.intensity === "light" || body.intensity === "standard" || body.intensity === "intense"
+        ? body.intensity
+        : intensityFromWeeklyXp(
+            typeof profile.weeklyXpGoal === "number" ? profile.weeklyXpGoal : 500,
+          );
 
     const config: PlanConfig = {
       targetBand,
       examDate,
       includeWeekends: body.includeWeekends ?? false,
-      intensity: body.intensity ?? "standard",
+      intensity,
       startDate,
       weeks,
       dailyMinutes,
@@ -212,7 +231,7 @@ export async function POST(req: Request) {
       listeningDrills: catalog.listeningDrills.length,
     };
 
-    await adminDb.collection("study_plans").doc(user.uid).set(
+    await db.collection("study_plans").doc(user.uid).set(
       {
         config,
         tasks,

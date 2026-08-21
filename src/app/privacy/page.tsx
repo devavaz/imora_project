@@ -3,6 +3,7 @@ import { LegalPage, LegalSection } from "@/components/LegalPage";
 export const metadata = {
   title: "Privacy Policy",
   description: "How Imora collects, uses, and protects your personal data.",
+  alternates: { canonical: "https://imora.uz/privacy" },
 };
 
 const LI = "flex gap-2 before:content-['—'] before:text-muted/50";

@@ -64,9 +64,8 @@ export type Deck = {
   blurb: string;
   icon: React.ElementType;
   tint: Tint;
+  /** Deduped headword count — kept in sync by scripts/vocab/gen-deck-words.mjs. */
   total: number;
-  mastered: number;
-  learning: number;
   pinned?: boolean;
 };
 
@@ -87,8 +86,6 @@ export const DECKS: Deck[] = [
     icon: Bookmark,
     tint: TINTS.green,
     total: 0,
-    mastered: 0,
-    learning: 0,
     pinned: true,
   },
   {
@@ -98,8 +95,6 @@ export const DECKS: Deck[] = [
     icon: BookText,
     tint: TINTS.green,
     total: 38,
-    mastered: 0,
-    learning: 0,
   },
   {
     id: "awl-1",
@@ -108,8 +103,6 @@ export const DECKS: Deck[] = [
     icon: GraduationCap,
     tint: TINTS.blue,
     total: 60,
-    mastered: 0,
-    learning: 0,
   },
   {
     id: "environment",
@@ -118,8 +111,6 @@ export const DECKS: Deck[] = [
     icon: Leaf,
     tint: TINTS.emerald,
     total: 70,
-    mastered: 0,
-    learning: 0,
   },
   {
     id: "technology",
@@ -127,9 +118,7 @@ export const DECKS: Deck[] = [
     blurb: "Automation, data, the digital world. High-yield for Task 2.",
     icon: Cpu,
     tint: TINTS.violet,
-    total: 77,
-    mastered: 0,
-    learning: 0,
+    total: 76,
   },
   {
     id: "education",
@@ -138,8 +127,6 @@ export const DECKS: Deck[] = [
     icon: BookText,
     tint: TINTS.amber,
     total: 66,
-    mastered: 0,
-    learning: 0,
   },
   {
     id: "health",
@@ -148,8 +135,6 @@ export const DECKS: Deck[] = [
     icon: Heart,
     tint: TINTS.coral,
     total: 64,
-    mastered: 0,
-    learning: 0,
   },
   {
     id: "work",
@@ -158,8 +143,6 @@ export const DECKS: Deck[] = [
     icon: Briefcase,
     tint: TINTS.blue,
     total: 60,
-    mastered: 0,
-    learning: 0,
   },
   {
     id: "society",
@@ -168,8 +151,6 @@ export const DECKS: Deck[] = [
     icon: Users,
     tint: TINTS.violet,
     total: 63,
-    mastered: 0,
-    learning: 0,
   },
   {
     id: "crime",
@@ -178,8 +159,6 @@ export const DECKS: Deck[] = [
     icon: Scale,
     tint: TINTS.amber,
     total: 63,
-    mastered: 0,
-    learning: 0,
   },
   {
     id: "media",
@@ -188,8 +167,6 @@ export const DECKS: Deck[] = [
     icon: Newspaper,
     tint: TINTS.coral,
     total: 53,
-    mastered: 0,
-    learning: 0,
   },
   {
     id: "travel",
@@ -198,8 +175,6 @@ export const DECKS: Deck[] = [
     icon: Plane,
     tint: TINTS.blue,
     total: 61,
-    mastered: 0,
-    learning: 0,
   },
   {
     id: "government",
@@ -207,9 +182,7 @@ export const DECKS: Deck[] = [
     blurb: "Policy, governance, public spending. Formal Task 2 lexis.",
     icon: Landmark,
     tint: TINTS.violet,
-    total: 65,
-    mastered: 0,
-    learning: 0,
+    total: 64,
   },
   {
     id: "science",
@@ -217,9 +190,7 @@ export const DECKS: Deck[] = [
     blurb: "Discovery, experiments, evidence. Precise academic vocabulary.",
     icon: FlaskConical,
     tint: TINTS.emerald,
-    total: 69,
-    mastered: 0,
-    learning: 0,
+    total: 68,
   },
   {
     id: "art",
@@ -227,9 +198,7 @@ export const DECKS: Deck[] = [
     blurb: "Creativity, heritage, the arts. Adds colour to Speaking answers.",
     icon: Palette,
     tint: TINTS.amber,
-    total: 64,
-    mastered: 0,
-    learning: 0,
+    total: 62,
   },
   {
     id: "family",
@@ -237,9 +206,7 @@ export const DECKS: Deck[] = [
     blurb: "Upbringing, generations, social bonds. Everyday-to-formal range.",
     icon: HeartHandshake,
     tint: TINTS.coral,
-    total: 52,
-    mastered: 0,
-    learning: 0,
+    total: 48,
   },
   {
     id: "globalisation",
@@ -247,9 +214,7 @@ export const DECKS: Deck[] = [
     blurb: "World economy, trade, interdependence. Strong Task 2 backbone.",
     icon: Globe,
     tint: TINTS.blue,
-    total: 53,
-    mastered: 0,
-    learning: 0,
+    total: 48,
   },
   {
     id: "urban",
@@ -257,9 +222,7 @@ export const DECKS: Deck[] = [
     blurb: "Cities, infrastructure, planning. A recurring development topic.",
     icon: Building2,
     tint: TINTS.violet,
-    total: 52,
-    mastered: 0,
-    learning: 0,
+    total: 47,
   },
   {
     id: "transport",
@@ -267,9 +230,7 @@ export const DECKS: Deck[] = [
     blurb: "Roads, rail, aviation, logistics. Frequent Task 1 & Task 2 topic.",
     icon: Train,
     tint: TINTS.blue,
-    total: 51,
-    mastered: 0,
-    learning: 0,
+    total: 45,
   },
   {
     id: "food",
@@ -277,9 +238,7 @@ export const DECKS: Deck[] = [
     blurb: "Diet, agriculture, food security. Versatile everyday-to-academic range.",
     icon: Utensils,
     tint: TINTS.amber,
-    total: 52,
-    mastered: 0,
-    learning: 0,
+    total: 42,
   },
   {
     id: "psychology",
@@ -287,9 +246,7 @@ export const DECKS: Deck[] = [
     blurb: "Mental health, behaviour, motivation. Growing IELTS essay topic.",
     icon: Brain,
     tint: TINTS.violet,
-    total: 51,
-    mastered: 0,
-    learning: 0,
+    total: 43,
   },
   {
     id: "wildlife",
@@ -297,9 +254,7 @@ export const DECKS: Deck[] = [
     blurb: "Animals, ecosystems, conservation. Distinct from general environment vocab.",
     icon: Bird,
     tint: TINTS.emerald,
-    total: 48,
-    mastered: 0,
-    learning: 0,
+    total: 40,
   },
   {
     id: "language",
@@ -307,9 +262,7 @@ export const DECKS: Deck[] = [
     blurb: "Linguistics, multilingualism, discourse. Precise academic register.",
     icon: Languages,
     tint: TINTS.coral,
-    total: 50,
-    mastered: 0,
-    learning: 0,
+    total: 44,
   },
 ];
 

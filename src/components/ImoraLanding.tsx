@@ -52,10 +52,8 @@ export default function ImoraLanding() {
   const [authView, setAuthView] = useState<"signin" | "signup">("signin");
   const [scrolled, setScrolled] = useState(false);
 
-  // Both CTAs land on Sign in; the modal carries its own link across to
-  // Sign up for people who don't have an account yet.
-  const openAuth = () => {
-    setAuthView("signin");
+  const openAuth = (view: "signin" | "signup" = "signup") => {
+    setAuthView(view);
     setAuthOpen(true);
   };
 
@@ -100,7 +98,11 @@ export default function ImoraLanding() {
                 Go to dashboard <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             ) : (
-              <button onClick={openAuth} className="cta-primary h-9 px-4 text-[13px]">
+              <button
+                type="button"
+                onClick={() => openAuth("signup")}
+                className="cta-primary h-9 px-4 text-[13px]"
+              >
                 Get started <ArrowRight className="h-3.5 w-3.5" />
               </button>
             )}
@@ -332,7 +334,11 @@ export default function ImoraLanding() {
                       Go to dashboard <ArrowRight className="h-4 w-4" />
                     </Link>
                   ) : (
-                    <button onClick={openAuth} className="cta-primary mt-8 h-12 px-7 text-[15px]">
+                    <button
+                      type="button"
+                      onClick={() => openAuth("signup")}
+                      className="cta-primary mt-8 h-12 px-7 text-[15px]"
+                    >
                       Start free <ArrowRight className="h-4 w-4" />
                     </button>
                   )}

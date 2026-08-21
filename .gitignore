@@ -31,6 +31,8 @@ scratch-*.json
 .probe.mjs
 scripts/tts/*.log
 scripts/tts/*-queue.json
+scripts/tts/*.state.json
+scripts/tts/__pycache__/
 
 # debug
 npm-debug.log*
@@ -38,8 +40,9 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files — only the empty template is committed
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -69,3 +72,28 @@ next-env.d.ts
 /.tmp-c17/
 /.tmp/
 /tmp/
+
+# One-off authoring scratch dumped at the repo root
+/ant.json
+/battery.json
+/coffee.json
+/gbr.json
+/iss.json
+/jwst.json
+/kyoto.json
+/mt.json
+/silk.json
+/test.json
+/vol.json
+/wiki_data.json
+/articles.txt
+/reading fixes.md
+/test_p9.png
+/aq-shot.tmp.mjs
+/fetch_articles.py
+/fix_drills.py
+/gen_drills.py
+/gen_tc_drills.py
+/generate_drills.py
+/inspect_wiki.py
+/write_drills.py

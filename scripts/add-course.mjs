@@ -1,8 +1,14 @@
-// Add ONE new course (15 lessons) to a skill via the courses CLI (agy by default),
+// Add ONE new course to a skill via the courses CLI (agy by default),
 // web-grounded in the latest official IELTS info, then append it to curriculum.json.
 //
 // Usage:
-//   node scripts/add-course.mjs <skill> ["optional course theme/title hint"]
+//   node scripts/add-course.mjs <skill> ["optional course theme/title hint"] \
+//     [--slug=… --title=…]        force the course identity
+//     [--lang=uz]                 write the whole course in another language
+//     [--brief=file.md]           ground it in scripts/courses/briefs/<file.md>
+//                                 (or a directory of per-lesson dossiers)
+//     [--lessons=20]              how many lessons (default 15, max 20)
+//     [--words=1100-1400]         per-lesson word range for gen-lessons.mjs
 //   # then fill the lesson MDX (resumable):
 //   node scripts/gen-lessons.mjs
 //
@@ -12,13 +18,30 @@ import path from "node:path";
 import { pushCurriculum } from "./lib/fb.mjs";
 import { IELTS_FACTS } from "./courses/ielts-facts.mjs";
 import { coursesCliName, runCoursesCli } from "./courses/cli.mjs";
+import { briefBlock, langDirective } from "./courses/course-lang.mjs";
 
 const root = process.cwd();
 const file = path.join(root, "src/data/courses/curriculum.json");
 const curriculum = JSON.parse(fs.readFileSync(file, "utf8"));
 
-const skillKey = (process.argv[2] || "").toLowerCase();
-const hint = process.argv[3] || "";
+const argv = process.argv.slice(2);
+const flag = (name) => {
+  const hit = argv.find((a) => a.startsWith(`--${name}=`));
+  return hit ? hit.slice(name.length + 3) : "";
+};
+const positional = argv.filter((a) => !a.startsWith("--"));
+const skillKey = (positional[0] || "").toLowerCase();
+const hint = positional[1] || "";
+// Optional: write the course in another language / ground it in a research brief.
+const lang = flag("lang");
+const brief = flag("brief");
+// Force the identity of the course rather than hoping the model obeys the hint.
+const forcedSlug = flag("slug");
+const forcedTitle = flag("title");
+// A course whose lessons are one-per-book needs more than 15 slots; keep a
+// ceiling so a typo cannot ask the CLI for a 200-lesson course.
+const lessonCount = Math.min(20, Math.max(8, Number(flag("lessons")) || 15));
+const words = flag("words");
 const skill = curriculum.skills.find((s) => s.key === skillKey);
 if (!skill) {
   console.error(`Unknown skill "${skillKey}". Use one of: ${curriculum.skills.map((s) => s.key).join(", ")}`);
@@ -35,7 +58,7 @@ const forced101 =
 const prompt = `You are an IELTS curriculum designer. Use the authoritative facts below as ground truth; for anything beyond them, prefer official sources (ielts.org, British Council, IDP IELTS, Cambridge) and browse the web to verify. Everything must reflect the real, current test — invent no fake question types, criteria, or format details.
 
 ${IELTS_FACTS}
-
+${langDirective(lang)}${brief ? briefBlock(brief) : ""}
 Design ONE NEW course for the "${skill.title}" section of an IELTS Academic prep app.${hint ? `\nDesired theme/angle: ${hint}` : ""}
 Every lesson must teach a real, distinct, genuinely useful sub-skill for "${skill.title}" — grounded in the format and criteria above, not invented.
 ${forced101 ? `
@@ -59,7 +82,8 @@ Output RAW JSON ONLY (no markdown, no fences) for a single course object:
 }
 
 Requirements:
-- EXACTLY 15 lessons, ordered foundational -> advanced, each distinct and genuinely useful for this skill.
+- EXACTLY ${lessonCount} lessons, ordered foundational -> advanced, each distinct and genuinely useful for this skill.
+- The JSON KEYS stay in English; every VALUE except "slug" is written in the course language above (slugs are always ASCII kebab-case).
 - slug must be unique vs the existing course slugs.
 - minutes between 7 and 15.
 - Valid JSON, no trailing commas. RAW JSON ONLY.`;
@@ -75,13 +99,20 @@ if (forced101) {
   course.slug = "ielts-101";
   course.title = "IELTS 101";
 }
+if (forcedSlug) course.slug = forcedSlug;
+if (forcedTitle) course.title = forcedTitle;
 
-if (!course.slug || !course.title || !Array.isArray(course.lessons) || course.lessons.length < 15) {
+if (!course.slug || !course.title || !Array.isArray(course.lessons) || course.lessons.length < lessonCount) {
   console.error("Generated course failed validation:", JSON.stringify(course).slice(0, 200));
   process.exit(1);
 }
-// Keep exactly 15 if the model overshoots.
-course.lessons = course.lessons.slice(0, 15);
+// Keep exactly the requested count if the model overshoots.
+course.lessons = course.lessons.slice(0, lessonCount);
+// Persist the language + brief so gen/verify regenerate this course the same way.
+if (lang) course.lang = lang;
+if (brief) course.brief = brief;
+if (words) course.words = words;
+
 if (skill.courses.some((c) => c.slug === course.slug)) {
   console.error(`Course slug "${course.slug}" already exists for ${skill.key}. Re-run for a different one.`);
   process.exit(1);

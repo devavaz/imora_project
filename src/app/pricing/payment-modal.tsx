@@ -365,7 +365,7 @@ export function PaymentModal({ plan, onClose, referral = null }: Props) {
           {step === "methods" && (
             <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
               <ShieldCheck size={12} weight="fill" className="text-primary" />
-              Secure · 30-day money-back
+              Secure · 7-day money-back
             </p>
           )}
         </div>

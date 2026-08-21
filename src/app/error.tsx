@@ -6,6 +6,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { reportClientError } from "@/lib/report-error";
 
 export default function Error({
   error,
@@ -15,9 +16,7 @@ export default function Error({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Surfaces in browser console + server logs. Hook for Sentry/PostHog later:
-    // if (typeof window !== "undefined" && window.Sentry) window.Sentry.captureException(error);
-    console.error("Route error boundary:", error);
+    reportClientError(error);
   }, [error]);
 
   return (
@@ -30,8 +29,8 @@ export default function Error({
           This page hit an unexpected error
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-slate-600">
-          Your progress is safe. Try again, and if it keeps happening, let us
-          know via the feedback button.
+          Your progress is safe. Try again, and if it keeps happening, message
+          support on Telegram.
         </p>
         {error.digest ? (
           <p className="mt-2 font-mono text-[11px] text-slate-400">
@@ -41,13 +40,13 @@ export default function Error({
         <div className="mt-6 flex items-center justify-center gap-3">
           <button
             onClick={reset}
-            className="rounded-md bg-slate-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-900"
+            className="rounded-md bg-brand-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-wine"
           >
             Try again
           </button>
           <Link
             href="/home"
-            className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+            className="rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface"
           >
             Go home
           </Link>

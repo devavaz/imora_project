@@ -2,37 +2,42 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  GraduationCap,
-  SunHorizon,
-  UserCircle,
-  Headphones,
-  Exam,
-} from "@phosphor-icons/react";
+import { UserCircle } from "@phosphor-icons/react";
+import { getTrack, trackFromPath } from "@/lib/tracks";
 
-const navItems = [
-  { href: "/home", label: "Today", icon: SunHorizon },
-  { href: "/tests", label: "Practice", icon: Exam, match: (p: string) => p.startsWith("/tests") || p.startsWith("/drills") },
-  { href: "/courses", label: "Lessons", icon: GraduationCap, match: (p: string) => p.startsWith("/courses") },
-  { href: "/podcast", label: "Podcast", icon: Headphones, match: (p: string) => p.startsWith("/podcast") },
-  { href: "/profile", label: "Profile", icon: UserCircle },
-];
-
+/**
+ * Mobile bottom bar. Items come from the active track so switching exams does
+ * not leave IELTS destinations sitting under a DTM sidebar; Profile is always
+ * last. Laid out with flex rather than a fixed column count because tracks
+ * carry different numbers of items.
+ */
 export default function BottomNav() {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "";
+  const track = getTrack(trackFromPath(pathname));
+
+  const items = [
+    ...track.mobileItems,
+    { href: "/profile", label: "Profile", icon: UserCircle, tint: "", match: undefined },
+  ];
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border/80 bg-white/95 px-3 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2 backdrop-blur-xl min-[901px]:hidden">
-      <div className="mx-auto grid max-w-[430px] grid-cols-5 gap-1">
-        {navItems.map((item) => {
-          const isActive = item.match ? item.match(pathname) : pathname === item.href;
+    <nav
+      aria-label="Primary"
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-border/80 bg-white/95 px-3 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2 backdrop-blur-xl min-[901px]:hidden"
+    >
+      <div className="mx-auto flex max-w-[430px] gap-1">
+        {items.map((item) => {
+          const isActive = item.match
+            ? item.match(pathname, null)
+            : pathname === item.href;
           const Icon = item.icon;
 
           return (
             <Link
-              key={item.href}
+              key={item.label}
               href={item.href}
-              className={`flex flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2.5 text-[10px] font-bold transition-all ${
+              aria-current={isActive ? "page" : undefined}
+              className={`flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2.5 text-[10px] font-bold transition-all ${
                 isActive
                   ? "bg-primary/10 text-primary"
                   : "text-muted hover:bg-surface hover:text-foreground"

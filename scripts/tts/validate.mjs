@@ -15,8 +15,8 @@
  *   - voices resolve; turns reference declared speakers
  *   - spelling uses comma-space letters (never A-B-C hyphens) with gapAfterMs ≥ 600
  *   - digit-by-digit dictation turns have gapAfterMs ≥ 500
- *   - difficulty=easy hard limits: ≤5 questions, ≤750 non-narrator words (≈4+ min),
- *     completion answers spoken twice (short-but-fun practice drills)
+ *   - brand-new untracked easy = IELTS beginner: ≤5 questions, ≤480 non-narrator words (~3 min)
+ *   - git-tracked / published easy inventory is not rewritten; medium is 5–6 min (700–950 words)
  *
  * Usage:
  *   node scripts/tts/validate.mjs <id|file.json> [more ...]
@@ -26,6 +26,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import {
   FLOW_CHART_LAYOUTS,
   TABLE_LAYOUTS,
@@ -53,6 +54,17 @@ const ALLOWED_TYPES = new Set([
   ...FROM_TRANSCRIPT,
   "multiple_choice", "multiple_choice_multi",
   "matching", "matching_information", "matching_features",
+]);
+
+/** Types that are a stretch for IELTS beginners — warn on new easy scripts. */
+const HARDER_BEGINNER_TYPES = new Set([
+  "map_labeling",
+  "diagram_labeling",
+  "matching_features",
+  "matching_information",
+  "flow_chart_completion",
+  "summary_completion",
+  "multiple_choice_multi",
 ]);
 
 // ── voice resolution (kept in sync with synth.mjs) ──────────────────────────
@@ -142,7 +154,57 @@ const COMMA_DIGIT_RE = new RegExp(
   "i",
 );
 const SPELL_ASK_RE =
-  /\b(spell|spelling|go through it|how do you (write|spell)|could you (spell|go through)|last (two|three|few) letters|was that [A-Z]|double [A-Z]|at the end|did that start|give me the last)\b/i;
+  /\b(spell|spelling|go through it|how do you (write|spell)|could you (spell|go through)|last (two|three|four|five|few) (letters|digits)|was that [A-Z]|double [A-Z]|at the end|did that start|give me the last|second half)\b/i;
+
+const DIGIT_WORD_MAP = {
+  zero: "0", oh: "0", nought: "0", one: "1", two: "2", three: "3", four: "4",
+  five: "5", six: "6", seven: "7", eight: "8", nine: "9",
+};
+
+/** Compact phone/code digits spoken in a turn (words, 0,7,7 form, or 07700 900412). */
+function extractDigitRun(text) {
+  const raw = String(text || "");
+  const words = [];
+  for (const m of raw.toLowerCase().matchAll(
+    /\b(zero|oh|nought|one|two|three|four|five|six|seven|eight|nine)\b/g,
+  )) {
+    words.push(DIGIT_WORD_MAP[m[1]]);
+  }
+  const singles = [];
+  for (const m of raw.matchAll(/\b(\d)(?=\s*,\s*\d)/g)) singles.push(m[1]);
+  const tail = raw.match(/,\s*(\d)\b[^.]*$/);
+  if (singles.length >= 5 && tail) singles.push(tail[1]);
+  const compact = [];
+  for (const m of raw.matchAll(/\b0?\d[\d\s]{7,}\d\b/g)) {
+    compact.push(m[0].replace(/\D/g, ""));
+  }
+  return {
+    wordDigits: words.join(""),
+    singleDigits: singles.join(""),
+    compact,
+  };
+}
+
+function longestDigitKey(run) {
+  const cands = [run.wordDigits, run.singleDigits, ...run.compact].filter((s) => s.length >= 6);
+  cands.sort((a, b) => b.length - a.length);
+  return cands[0] || "";
+}
+
+function isFullDigitDictation(run) {
+  return run.wordDigits.length >= 8 || run.singleDigits.length >= 8 || run.compact.some((c) => c.length >= 10);
+}
+
+/** Last 2–5 letters of a longer chain is the real IELTS check — not a re-spell. */
+function isForbiddenLetterRespell(prevKey, myKey) {
+  if (!prevKey || !myKey) return false;
+  if (prevKey === myKey && myKey.length >= 4) return true;
+  if (myKey.length <= 5 && prevKey.length >= myKey.length + 1 && prevKey.endsWith(myKey)) return false;
+  if (myKey.length >= 6 && prevKey.length >= 6 && (myKey.includes(prevKey) || prevKey.includes(myKey))) {
+    return true;
+  }
+  return false;
+}
 
 /** Collect every hyphen / comma spelling match in a turn's text. */
 function findSpellMatches(text) {
@@ -232,11 +294,11 @@ function checkSpellingPacing(turns, errs, warns) {
           for (const p of prev.comma.map(spellChainKey)) {
             if (p.length < 4) continue;
             for (const mine of myKeys) {
-              if (mine === p || mine.includes(p) || p.includes(mine)) {
+              if (isForbiddenLetterRespell(p, mine)) {
                 errs.push(
-                  `${label}: re-spells letters already spelled in turn ${j} (${turns[j].speaker}) — ` +
-                    `spell ONCE only, then confirm the spoken name (e.g. "Fairchild — thank you"). ` +
-                    `Re-spelling the letter chain makes the blank too easy. Digit read-backs are OK; letter re-spells are not.`,
+                  `${label}: re-spells the full letter chain from turn ${j} (${turns[j].speaker}) — ` +
+                    `spell ONCE, then the other speaker asks the last 3–4 letters only (or echoes the spoken name). ` +
+                    `A second full A, B, C… chain is not IELTS.`,
                 );
                 break;
               }
@@ -279,6 +341,82 @@ function checkSpellingPacing(turns, errs, warns) {
           `${label}: digit-by-digit number needs "gapAfterMs": 500+ (got ${gap == null ? "none" : gap}) so the listener can write`,
         );
       }
+    }
+  }
+
+  checkCodeEcho(turns, errs);
+}
+
+/**
+ * Real IELTS: one full phone/postcode dictation, then last 4–5 digits / inward
+ * postcode. Triple "I spell — you spell — I spell again" is not the exam.
+ */
+function checkCodeEcho(turns, errs) {
+  const fullRuns = [];
+  for (let i = 0; i < turns.length; i++) {
+    if (turns[i].speaker === "Narrator") continue;
+    const run = extractDigitRun(turns[i].text);
+    if (!isFullDigitDictation(run)) continue;
+    const digits = longestDigitKey(run);
+    if (!digits) continue;
+    fullRuns.push({
+      i,
+      speaker: turns[i].speaker,
+      digits,
+      wordLen: Math.max(run.wordDigits.length, run.singleDigits.length),
+    });
+  }
+
+  const byPhone = new Map();
+  for (const r of fullRuns) {
+    const k = r.digits.replace(/^0+/, "").slice(-10);
+    if (!k) continue;
+    if (!byPhone.has(k)) byPhone.set(k, []);
+    byPhone.get(k).push(r);
+  }
+  for (const [, runs] of byPhone) {
+    const fullWord = runs.filter((r) => r.wordLen >= 8);
+    if (fullWord.length >= 2) {
+      const speakers = new Set(fullWord.map((r) => r.speaker));
+      if (speakers.size >= 2 || fullWord.length >= 3) {
+        errs.push(
+          `turns ${fullWord.map((r) => r.i).join(", ")}: full phone/number dictated ${fullWord.length} times — ` +
+            `IELTS spells ONCE, then the other speaker asks the last 4–5 digits only (not a second full read-back)`,
+        );
+      }
+    }
+    if (runs.length >= 3) {
+      errs.push(
+        `turns ${runs.map((r) => r.i).join(", ")}: same phone/code appears ${runs.length} times — ` +
+          `one dictation + last-digit check, not a triple echo`,
+      );
+    }
+  }
+
+  const pcRe = /\b[A-Z]{1,2}\d{1,2}[A-Z]?\s*\d[A-Z]{2}\b/gi;
+  const pcs = [];
+  for (let i = 0; i < turns.length; i++) {
+    if (turns[i].speaker === "Narrator") continue;
+    for (const m of String(turns[i].text || "").matchAll(pcRe)) {
+      pcs.push({
+        i,
+        speaker: turns[i].speaker,
+        key: m[0].replace(/\s+/g, "").toUpperCase(),
+      });
+    }
+  }
+  const pcBy = new Map();
+  for (const p of pcs) {
+    if (!pcBy.has(p.key)) pcBy.set(p.key, []);
+    pcBy.get(p.key).push(p);
+  }
+  for (const [k, hits] of pcBy) {
+    if (hits.length >= 3) {
+      const inward = k.slice(-3);
+      errs.push(
+        `turns ${hits.map((h) => h.i).join(", ")}: postcode ${k} said ${hits.length} times — ` +
+          `say it once, then confirm the inward code only (e.g. "${inward}?")`,
+      );
     }
   }
 }
@@ -408,6 +546,38 @@ function isListeningDrillPublished(scriptId) {
   } catch {
     return false;
   }
+}
+
+/** Script ids already committed under src/data/tts/scripts/ (legacy inventory). */
+let trackedScriptIds = undefined;
+function loadTrackedScriptIds() {
+  if (trackedScriptIds !== undefined) return trackedScriptIds;
+  try {
+    const out = execFileSync("git", ["-C", ROOT, "ls-files", "src/data/tts/scripts/"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    trackedScriptIds = new Set(
+      out
+        .split("\n")
+        .filter((l) => l.endsWith(".json"))
+        .map((l) => path.basename(l, ".json")),
+    );
+  } catch {
+    trackedScriptIds = null;
+  }
+  return trackedScriptIds;
+}
+
+/**
+ * Beginner easy ERRORs apply only to brand-new untracked scripts.
+ * Published + already-git-tracked easy drills stay as they are.
+ */
+function isLegacyEasyInventory(scriptId) {
+  if (isListeningDrillPublished(scriptId)) return true;
+  const tracked = loadTrackedScriptIds();
+  if (tracked == null) return true;
+  return tracked.has(scriptId);
 }
 
 /** Other map/diagram imagePrompts in the scripts folder (for uniqueness). */
@@ -631,24 +801,44 @@ function validate(file) {
   const words = transcript.split(/\s+/).filter(Boolean).length;
   const nonNarrWords = answerText.split(/\s+/).filter(Boolean).length;
   const difficulty = ["easy", "medium", "hard"].includes(s.difficulty) ? s.difficulty : "easy";
+  const scriptId = path.basename(file, ".json");
+  const isBeginnerGate = difficulty === "easy" && !isLegacyEasyInventory(scriptId);
+  // Quality rules added after the Cambridge 14-19 study gate on this: brand-new
+  // scripts must meet them, existing published/tracked inventory only warns.
+  const isNewScript = !isLegacyEasyInventory(scriptId);
+  /** Per-answer spoken counts, for the script-level repetition nudge below. */
+  const answerHits = [];
 
-  // Length targets are difficulty-aware. Easy drills target ~4+ minutes with IELTS dictation craft.
+  // Brand-new easy scripts = IELTS beginner ~3 min. Git-tracked / published easy stay as-is.
+  // medium = 5–6 min exam practice.
   if (difficulty === "easy") {
-    if (nonNarrWords > 750) {
+    if (isBeginnerGate) {
+      if (nonNarrWords > 480) {
+        errs.push(
+          `easy: non-narrator transcript is ${nonNarrWords} words (max 480 for new beginner drills) — trim toward 320–420 or tag medium`,
+        );
+      } else if (nonNarrWords && nonNarrWords < 320) {
+        warns.push(`easy: non-narrator only ${nonNarrWords} words — target 320–420 (~3 min)`);
+      }
+      if (s.section === 3 || s.section === 4) {
+        errs.push(
+          `easy: Section ${s.section} is too hard for IELTS beginners — tag medium (easy is S1 everyday, or a simple S2 tour)`,
+        );
+      }
+    } else if (nonNarrWords > 1100) {
       errs.push(
-        `easy: non-narrator transcript is ${nonNarrWords} words (max 750) — shorten the scene or tag medium`,
+        `easy: non-narrator transcript is ${nonNarrWords} words (max 1100) — trim toward 750–950 or tag medium`,
       );
-    } else if (nonNarrWords > 700) {
-      warns.push(`easy: non-narrator ${nonNarrWords} words — target 520–680 for ≈4+ min`);
-    } else if (nonNarrWords && nonNarrWords < 480) {
-      warns.push(`easy: non-narrator only ${nonNarrWords} words — may feel thin (target 520–680 to achieve ≥4:00)`);
     }
   } else if (difficulty === "medium") {
-    if (words && words < 320) warns.push(`medium: transcript is ${words} words — thin (target ~350–500)`);
-    if (words > 650) warns.push(`medium: transcript is ${words} words — long (consider hard or trim)`);
+    if (nonNarrWords && nonNarrWords < 480) {
+      warns.push(`medium: non-narrator only ${nonNarrWords} words — thin for a drill (target 560–740)`);
+    }
   } else {
-    if (words && words < 400) warns.push(`hard: transcript is ${words} words — thin (target ~450–650)`);
-    if (words > 800) warns.push(`hard: transcript is ${words} words — long`);
+    if (nonNarrWords && nonNarrWords < 680) {
+      warns.push(`hard: non-narrator only ${nonNarrWords} words — thin for 5–6 min`);
+    }
+    if (nonNarrWords > 1200) warns.push(`hard: non-narrator ${nonNarrWords} words — long`);
   }
 
   // Spelling / digit dictation pacing (hyphen letter-chains fail; comma form needs write gaps)
@@ -680,6 +870,19 @@ function validate(file) {
       checkMapDiagramGroup(s, g, answers, type, errs, warns, file);
     }
 
+    // Sentence completion prints a bold handout heading above the sentences, the
+    // way the paper does. Every other completion type carries that title as the
+    // first line of `context`; sentence completion has no context to hold it, so
+    // it must set `group.title` or the drill renders headless.
+    if (type === "sentence_completion") {
+      const hasContextTitle = /\S/.test(String(g.context || ""));
+      if (!String(g.title || "").trim() && !hasContextTitle) {
+        errs.push(
+          'sentence_completion: missing group.title — the paper prints a heading above the sentences (e.g. "Bird Sanctuary Tour")',
+        );
+      }
+    }
+
     // Completion UI layout variety — stop every flow chart / summary looking identical.
     if (
       type === "flow_chart_completion" ||
@@ -703,10 +906,20 @@ function validate(file) {
 
     const rangeSize = range[1] - range[0] + 1;
 
-    // Easy hard limit: mini-drills stay short (multi "Which TWO" is range size 2 — fine).
+    // New easy = beginner 4–5 Q. Published inventory may be longer.
     if (difficulty === "easy" && rangeSize > 5) {
-      errs.push(
-        `easy: ${rangeSize} questions in range [${range[0]},${range[1]}] — max 5 (or retag difficulty medium)`,
+      const msg = `easy: ${rangeSize} questions in range [${range[0]},${range[1]}] — max 5 for beginner drills (or tag medium)`;
+      if (isBeginnerGate) errs.push(msg);
+      else if (rangeSize > 10) {
+        errs.push(`easy: ${rangeSize} questions in range [${range[0]},${range[1]}] — max 10`);
+      } else {
+        warns.push(`${msg} — existing inventory kept`);
+      }
+    }
+
+    if (isBeginnerGate && HARDER_BEGINNER_TYPES.has(type)) {
+      warns.push(
+        `easy + ${type}: a stretch for beginners — prefer note/table/sentence/MC, or tag medium`,
       );
     }
 
@@ -731,9 +944,11 @@ function validate(file) {
         if (difficulty === "easy") {
           for (const o of it.options || []) {
             const ow = wordCount(o.text || "");
-            if (ow > 14) {
+            const cap = isBeginnerGate ? 10 : 14;
+            const target = isBeginnerGate ? "4–8" : "6–12";
+            if (ow > cap) {
               warns.push(
-                `easy MC Q${it.number} option ${o.label} is ${ow} words — target 6–12 for short fun drills`,
+                `easy MC Q${it.number} option ${o.label} is ${ow} words — target ${target} for beginner drills`,
               );
             }
           }
@@ -777,22 +992,29 @@ function validate(file) {
           errs.push(`answer ${n} ("${vals.join('" / "')}") exceeds the word limit (${g.wordLimit})`);
         }
 
-        // Easy: each completion answer should be heard twice (state + echo/confirm).
-        // Skip pure letter answers (maps) and multi-word phrases longer than 3 words
-        // (hard to double-echo cleanly). Numeric-only uses digit / word forms.
-        if (difficulty === "easy" && type !== "map_labeling" && type !== "diagram_labeling") {
+        // How many times the answer is spoken — graded by difficulty.
+        //
+        // Real Cambridge says each completion answer ONCE (93% of official
+        // answers, measured across Cambridge 14-19). Repeating it three or four
+        // times is the loudest "this was generated" tell and it removes the
+        // difficulty, so over-repetition is an ERROR, not a style note.
+        //   easy   -> exactly 2 (state + one short echo; beginners get a net)
+        //   medium -> exactly 1   hard -> exactly 1
+        // Codes dictated digit-by-digit (phones, postcodes, refs) use the
+        // last-few-digits confirm pattern instead, so they are exempt.
+        if (type !== "map_labeling" && type !== "diagram_labeling") {
           const letterOnly = vals.every((one) => /^[A-Ha-h]$/.test(String(one).trim()));
-          if (!letterOnly) {
+          const looksLikeCode = vals.some(
+            (one) => /\d{4,}/.test(String(one)) || /[A-Z]{1,2}\d/i.test(String(one)),
+          );
+          if (!letterOnly && !looksLikeCode) {
             let bestHits = 0;
             for (const one of vals) {
               const raw = String(one).trim();
               if (!raw || wordCount(raw) > 3) continue;
-              // Count whole-token occurrences in non-narrator text (case-insensitive).
               const escaped = raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-              const re = new RegExp(`\\b${escaped}\\b`, "gi");
-              const hits = (answerText.match(re) || []).length;
+              const hits = (answerText.match(new RegExp(`\\b${escaped}\\b`, "gi")) || []).length;
               if (hits > bestHits) bestHits = hits;
-              // Numeric: also count digit form occurrences
               if (hasDigit(raw)) {
                 const d = digitsOf(raw);
                 if (d) {
@@ -801,10 +1023,32 @@ function validate(file) {
                 }
               }
             }
-            if (bestHits === 1) {
-              errs.push(
-                `easy: answer ${n} ("${vals.join('" / "')}") is spoken only once — say it twice (state + echo) or retag medium`,
-              );
+            // This is a practice app, not the exam. Cambridge says an answer once
+            // (92.7% of official answers), but easy and medium are allowed to be
+            // kinder than that — the problem being fixed here is the 4-6x
+            // repetition that made scripts read as generated, not a second
+            // mention that helps a learner catch the word.
+            //
+            //   easy   target 2, free up to 3, ERROR at 5+
+            //   medium target 1, free up to 2, ERROR at 4+
+            //   hard   target 1, free up to 2, ERROR at 3+   (exam-real)
+            const want = difficulty === "easy" ? 2 : 1;
+            const ceiling = difficulty === "easy" ? 4 : difficulty === "medium" ? 3 : 2;
+            const label = `answer ${n} ("${vals.join('" / "')}")`;
+            answerHits.push(bestHits);
+            if (bestHits > ceiling) {
+              const msg =
+                `${difficulty}: ${label} is spoken ${bestHits}x — at most ${ceiling}x. ` +
+                `Repeating an answer four or five times is the loudest generated-script tell; ` +
+                `state it, let one speaker react, move on.`;
+              (isNewScript ? errs : warns).push(msg);
+            } else if (bestHits > 0 && bestHits < want) {
+              const msg = `easy: ${label} is spoken only once`;
+              if (isBeginnerGate) {
+                errs.push(`${msg} — add one short echo so beginners can catch it`);
+              } else {
+                warns.push(`${msg} — prefer one clear echo for ordinary words`);
+              }
             }
           }
         }
@@ -839,17 +1083,129 @@ function validate(file) {
     COMMA_SPELL_RE,                                                              // spelled-out word (B, R, E, N…)
     /\bnot\b.+\b(it'?s|but)\b/i,                                                 // rejected distractor
   ];
+  // A drill can stay under the per-answer ceiling and still repeat everything.
+  // Nudge (warn only) when the whole script sits well above its target.
+  if (answerHits.length >= 3) {
+    const avg = answerHits.reduce((a, b) => a + b, 0) / answerHits.length;
+    const target = difficulty === "easy" ? 2 : 1;
+    if (avg > target + 1) {
+      warns.push(
+        `answers are repeated ${avg.toFixed(1)}x on average (target ~${target}x for ${difficulty}) — ` +
+          `real IELTS says each answer about once; trim the extra echoes`,
+      );
+    }
+  }
+
+  // ── Length band — a drill is not a mock section, and not a snippet ────────
+  //
+  // Both ends are errors. Enforcing only the ceiling made scripts collapse to
+  // 1:28; enforcing only the floor made them pad to 7:02. The retry loop reacts
+  // to errors, so a drill needs a floor AND a ceiling to land in the band.
+  //
+  // Measured as playing time the way the pipeline does it — 2.2 words/sec plus
+  // inter-turn gaps plus the intro — because that is what the student sits through.
+  //     easy   2:15 – 4:00   (aim ~3:00)
+  //     medium 4:00 – 6:00   (aim ~5:00)
+  {
+    const gapSec = turns.reduce((n, t) => n + (Number(t.gapAfterMs) || 350) / 1000, 0);
+    const estSec = Math.round(nonNarrWords / 2.2 + gapSec + 8);
+    const mmss = (x) => `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
+    const floor = difficulty === "easy" ? 135 : 240;
+    const ceiling = difficulty === "easy" ? 240 : 360;
+    if (estSec > ceiling) {
+      (isNewScript ? errs : warns).push(
+        `${difficulty}: drill runs about ${mmss(estSec)} — over the ${mmss(ceiling)} ceiling. ` +
+          `A drill is one practice unit, not a mock section; cut turns, do not cut answers`,
+      );
+    } else if (estSec < floor) {
+      (isNewScript ? errs : warns).push(
+        `${difficulty}: drill runs about ${mmss(estSec)} — under the ${mmss(floor)} floor. ` +
+          `Too thin to practise with; add conversation and detail, not more questions`,
+      );
+    } else if (estSec > ceiling - 30) {
+      warns.push(`${difficulty}: drill runs about ${mmss(estSec)} — close to the ${mmss(ceiling)} ceiling`);
+    } else if (estSec < floor + 30) {
+      warns.push(`${difficulty}: drill runs about ${mmss(estSec)} — close to the ${mmss(floor)} floor`);
+    }
+  }
+
+  // ── Speech texture — does this sound spoken, or written? ──────────────────
+  //
+  // Baselines measured across Cambridge 14-19 (96 official sections, 34k spoken
+  // words) against our generated inventory:
+  //     contractions   official 50.3 / 1000 words   ours was  6.6
+  //     short replies  official 13% of turns        ours was  2%
+  //     hedging        official 45.7 / 10k words    ours was  2.7
+  //     gush words     official  8.8 / 10k words    ours was 24.1
+  // Thresholds sit well below the official figure so a good script passes
+  // comfortably and only prose-in-disguise trips them.
+  if (nonNarrWords >= 120) {
+    const contractions = (answerText.match(/\b[A-Za-z]+['\u2019](?:s|t|re|ve|ll|d|m)\b/g) || []).length;
+    const per1000 = (1000 * contractions) / nonNarrWords;
+    if (per1000 < 18) {
+      const msg =
+        `speech reads as written prose — ${per1000.toFixed(1)} contractions per 1000 words ` +
+        `(real IELTS ~50, floor 18). Use I'm / that's / we'll / don't instead of ` +
+        `"I am phoning", "That is fine", "I will pay"`;
+      (isNewScript ? errs : warns).push(msg);
+    } else if (per1000 < 28) {
+      warns.push(`only ${per1000.toFixed(1)} contractions per 1000 words — real IELTS speech runs ~50`);
+    }
+
+    // Uncontracted formal forms in dialogue are the specific offenders.
+    const stiff = (answerText.match(/\b(?:I am|that is|it is|I will|we will|you are|do not|does not|cannot|I have|we have)\b/g) || []).length;
+    if (1000 * stiff / nonNarrWords > 12) {
+      warns.push(
+        `${stiff} uncontracted forms ("I am", "that is", "I will") — contract them unless the speaker is emphasising`,
+      );
+    }
+
+    // Real conversations breathe: about one turn in eight is a short reply.
+    if (nonNarrTurns.length >= 12) {
+      const short = nonNarrTurns.filter(
+        (t) => String(t.text || "").trim().split(/\s+/).filter(Boolean).length <= 4,
+      ).length;
+      const pct = (100 * short) / nonNarrTurns.length;
+      if (pct < 5) {
+        warns.push(
+          `only ${pct.toFixed(0)}% of turns are short replies (real IELTS ~13%) — ` +
+            `add "Right.", "Sure.", "Oh, lovely.", "Sorry?"`,
+        );
+      }
+    }
+
+    // Nobody in a real recording is certain about everything.
+    const hedges = (answerText.match(/\b(?:I think|I'?m not sure|maybe|probably|perhaps|presumably|I suppose|I'?d say|sort of|kind of|roughly|something like|or so|a bit|quite a|more or less|I guess)\b/gi) || []).length;
+    if (hedges === 0) {
+      warns.push('no hedging anywhere ("I think", "maybe", "about") — every speaker sounds scripted');
+    }
+
+    // Over-enthusiasm is a generated-script signature.
+    const gush = (answerText.match(/\b(?:perfect|wonderful|excellent|fantastic|brilliant)\b/gi) || []).length;
+    if (gush > 2) {
+      warns.push(
+        `${gush}x "perfect/wonderful/excellent/fantastic/brilliant" — real IELTS uses these sparingly, keep to 2`,
+      );
+    }
+
+    // Staff narrating their own paperwork never happens in real recordings.
+    const adminNarration = (answerText.match(/\blet me (?:mark|log|put you down|note|record) \b/gi) || []).length;
+    if (adminNarration) {
+      warns.push(`${adminNarration}x admin narration ("Let me mark you down…") — real staff just say "Right, beginners."`);
+    }
+  }
+
   const hasTranscriptTarget = groups.some(g => FROM_TRANSCRIPT.has(g.type) || g.type === "multiple_choice");
   if (hasTranscriptTarget) {
     const trapCount = trapSignals.filter((re) => re.test(transcript)).length;
     if (trapCount === 0) {
       warns.push(
         difficulty === "easy"
-          ? "no listening traps detected — easy drills still want 1–2 fun ones (self-correction / rejected option)"
+          ? "no listening traps detected — 0 is OK on beginner easy; one obvious self-correction is nicer"
           : "no listening traps detected (self-correction / spelled-out / rejected option)",
       );
-    } else if (difficulty === "easy" && trapCount > 3) {
-      warns.push(`easy: ${trapCount} trap signals — keep to 1–2 fun traps so the drill stays light`);
+    } else if (difficulty === "easy" && trapCount > (isBeginnerGate ? 2 : 3)) {
+      warns.push(`easy: ${trapCount} trap signals — keep to ${isBeginnerGate ? "0–1" : "1–2"} so the drill stays light`);
     }
   }
 

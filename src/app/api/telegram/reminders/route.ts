@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
-import { Timestamp } from "firebase-admin/firestore";
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { deriveTelegramChatId } from "@/lib/telegram-server";
@@ -37,7 +36,7 @@ function readStatus(p: Record<string, unknown>): ReminderStatus {
 export async function GET() {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const snap = await adminDb.collection("profiles").doc(user.uid).get();
+  const snap = await db.collection("profiles").doc(user.uid).get();
   return NextResponse.json(readStatus(snap.data() ?? {}));
 }
 
@@ -68,11 +67,11 @@ export async function POST(req: Request) {
   // Slow path: mint a token bound to this uid; the bot burns it on /start.
   const token = randomBytes(16).toString("hex");
   const expiresAt = Date.now() + LINK_TTL_MS;
-  await adminDb.collection("telegramLinks").doc(token).set({
+  await db.collection("telegramLinks").doc(token).set({
     uid: user.uid,
     timezone,
     expiresAt,
-    ttlAt: Timestamp.fromMillis(expiresAt), // Firestore TTL policy auto-cleans
+    ttlAt: new Date(expiresAt).toISOString(),
     consumed: false,
   });
 
@@ -88,6 +87,12 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const limited = await checkRateLimit(callerKey(req, user.uid), {
+    scope: "telegram.reminders.patch",
+    limit: 20,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   const body = (await req.json().catch(() => ({}))) as {
     enabled?: boolean;
@@ -106,15 +111,21 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
   }
 
-  await adminDb.collection("profiles").doc(user.uid).set(updates, { merge: true });
-  const snap = await adminDb.collection("profiles").doc(user.uid).get();
+  await db.collection("profiles").doc(user.uid).set(updates, { merge: true });
+  const snap = await db.collection("profiles").doc(user.uid).get();
   return NextResponse.json(readStatus(snap.data() ?? {}));
 }
 
 // DELETE — unlink: forget the chat id and stop all reminders.
-export async function DELETE() {
+export async function DELETE(req: Request) {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const limited = await checkRateLimit(callerKey(req, user.uid), {
+    scope: "telegram.reminders.delete",
+    limit: 10,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   await unbindTelegramChat(user.uid);
   return NextResponse.json({ linked: false });

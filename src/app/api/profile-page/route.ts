@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebase/admin";
+import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { resolveProfile } from "@/lib/profile-server";
 import { getCourse } from "@/lib/courses";
@@ -13,23 +13,31 @@ import {
   type GradeUsageDoc,
 } from "@/lib/grade-quota";
 import { isProActive } from "@/lib/plans";
+import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import { apiUnauthorized } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return apiUnauthorized();
+  const limited = await checkRateLimit(callerKey(req, user.uid), {
+    scope: "profile-page.get",
+    limit: 40,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   try {
     const uid = user.uid;
-    const profileRef = adminDb.collection("profiles").doc(uid);
+    const profileRef = db.collection("profiles").doc(uid);
 
     // ── Parallel reads ────────────────────────────────────────────────────────
     const [profileDoc, coursesSnapshot, aiUsageSnap, gradeUsageSnap] = await Promise.all([
       profileRef.get(),
-      adminDb.collection("users").doc(uid).collection("courses").get(),
-      adminDb.collection("ai_usage").doc(uid).get(),
-      adminDb.collection("grade_usage").doc(uid).get(),
+      db.collection("users").doc(uid).collection("courses").get(),
+      db.collection("ai_usage").doc(uid).get(),
+      db.collection("grade_usage").doc(uid).get(),
     ]);
 
     // ── Profile ───────────────────────────────────────────────────────────────
@@ -37,7 +45,9 @@ export async function GET() {
     const isPro = isProActive(profileData);
 
     // Bookmarks live in the profile doc — no extra read needed
-    const bookmarks: unknown[] = profileData.bookmarks || [];
+    const bookmarks: unknown[] = Array.isArray(profileData.bookmarks)
+      ? profileData.bookmarks
+      : [];
 
     // ── AI quotas: chat is daily; grades are Free 50/month or Pro 6/day ────────
     const today = aiDayKey();

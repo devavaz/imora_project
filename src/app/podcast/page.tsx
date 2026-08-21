@@ -102,11 +102,7 @@ export default async function PodcastPage({ searchParams }: Props) {
           <div className="py-16 text-center space-y-2">
             <p className="text-sm font-semibold text-foreground">No episodes yet</p>
             <p className="text-xs text-muted-foreground">
-              Run{" "}
-              <code className="bg-secondary px-1 py-0.5 rounded text-[11px]">
-                npm run bbc:sync -- --show={activeShow === "all" ? "6min" : activeShow} --latest=5
-              </code>{" "}
-              to sync episodes.
+              New episodes land weekly. Try another show, or check back soon.
             </p>
           </div>
         )}
