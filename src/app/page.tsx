@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import ImoraLanding from "@/components/ImoraLanding";
 import { jsonLdString } from "@/lib/json-ld";
+import { ogImages, ogImageUrl } from "@/lib/og";
 
 const siteUrl = "https://imora.uz";
 
@@ -8,11 +9,6 @@ const siteUrl = "https://imora.uz";
 // /home in proxy.ts (edge) so this HTML stays cacheable and the hero LCP
 // image can paint without waiting on a dynamic server render.
 export const dynamic = "force-static";
-
-// Homepage share card: full landing screenshot on R2 (see layout.tsx for the
-// site-wide default). Re-declare here so the homepage OG description wins
-// while still attaching the same image.
-const ogImageUrl = `${(process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? "https://pub-8ded9935e6554ec6883dd8184b1e8e0f.r2.dev").replace(/\/+$/, "")}/site/og-home.jpg`;
 
 export const metadata: Metadata = {
   title: "Imora — Master IELTS by Doing",
@@ -25,15 +21,7 @@ export const metadata: Metadata = {
       "Real Cambridge tests · Adaptive drills · AI writing feedback · BBC Podcast listening. The fastest way to a higher IELTS band score.",
     url: siteUrl,
     type: "website",
-    images: [
-      {
-        url: ogImageUrl,
-        width: 1200,
-        height: 682,
-        alt: "Imora — opens a new world",
-        type: "image/jpeg",
-      },
-    ],
+    images: ogImages,
   },
   twitter: {
     card: "summary_large_image",
