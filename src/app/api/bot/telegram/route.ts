@@ -22,7 +22,14 @@ import {
  *
  * Setup (run once): point Telegram at this route, with a shared secret so
  * randoms can't POST fake updates:
- *   https://api.telegram.org/bot<TOKEN>/setWebhook?url=<APP_URL>/api/bot/telegram&secret_token=<TELEGRAM_WEBHOOK_SEC>
+ *   https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://www.imora.uz/api/bot/telegram&secret_token=<TELEGRAM_WEBHOOK_SEC>
+ *
+ * Use the canonical www host, NOT NEXT_PUBLIC_APP_URL (the apex imora.uz).
+ * The apex 308-redirects to www and Telegram does not follow redirects, so a
+ * webhook registered on the apex never delivers an update. Verify with
+ * getWebhookInfo: `url` must be the www host and `last_error_message` null.
+ * A stale local tunnel here (trycloudflare.com etc.) silently breaks login for
+ * everyone — re-run setWebhook against production when done debugging.
  */
 
 const CODE_TTL_MS = 2 * 60_000; // a code is good for 2 minutes
