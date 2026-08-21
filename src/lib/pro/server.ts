@@ -64,7 +64,13 @@ export const getUserIsPro = cache(async (uid: string): Promise<boolean> => {
     const snap = await db.collection("profiles").doc(uid).get();
     if (!snap.exists) return false;
     return isProActive(snap.data());
-  } catch {
+  } catch (error) {
+    // A read failure is NOT proof the user is free — it downgrades a paying
+    // customer to the paywall. We still fail closed (never hand out paid
+    // content on an error), but it must be visible in logs, because the
+    // symptom users report is "I'm Pro and the app is locked" with nothing
+    // recorded anywhere to explain it.
+    console.error("[pro.getUserIsPro] profile read failed; denying Pro for", uid, error);
     return false;
   }
 });
