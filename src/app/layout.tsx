@@ -14,6 +14,7 @@ import { ToastHub } from "@/lib/toast";
 import XpFlyIn from "@/components/XpFlyIn";
 import SaleBanner from "@/components/SaleBanner";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
+import { ogImages, ogImageUrl } from "@/lib/og";
 
 // Only the app UI font on every page. Exam display/reading fonts load in
 // tests/(exam)/layout.tsx so home/drills/courses don't pay for serif files.
@@ -21,18 +22,6 @@ const geist = Geist({ subsets: ["latin", "latin-ext"], variable: "--font-sans", 
 
 const siteUrl = "https://imora.uz";
 
-// Full homepage screenshot hosted on R2 (not in the repo). Used for Telegram,
-// iMessage, Twitter/X, Slack, etc. when someone shares imora.uz.
-const ogImageUrl = `${(process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? "https://pub-8ded9935e6554ec6883dd8184b1e8e0f.r2.dev").replace(/\/+$/, "")}/site/og-home.jpg`;
-const ogImages = [
-  {
-    url: ogImageUrl,
-    width: 1200,
-    height: 682,
-    alt: "Imora — opens a new world",
-    type: "image/jpeg",
-  },
-];
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

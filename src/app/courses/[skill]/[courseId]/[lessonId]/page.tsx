@@ -10,6 +10,7 @@ import { canAccessCourse } from "@/lib/pro/server";
 import { ProExamGate } from "@/components/ProExamGate";
 import LessonShell from "./LessonShell";
 import { Callout, Flow, Steps, Step, Compare, Do, Dont, BandScale, KeyTerm, Figure, type CalloutType } from "@/components/lesson/blocks";
+import { ogImages } from "@/lib/og";
 
 interface LessonPageProps {
   params: Promise<{ skill: string; courseId: string; lessonId: string }>;
@@ -30,7 +31,8 @@ export async function generateMetadata({ params }: LessonPageProps): Promise<Met
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { title: `${title} | Imora`, description, url },
+    openGraph: {
+      images: ogImages, title: `${title} | Imora`, description, url },
   };
 }
 

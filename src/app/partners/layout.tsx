@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ogImages } from "@/lib/og";
 
 export const metadata: Metadata = {
   title: "Partners — Teachers & Academies | Imora",
@@ -6,6 +7,7 @@ export const metadata: Metadata = {
     "Teach with Imora and earn recurring commission on every student, or bring Imora to your academy with volume seat rates, a teacher dashboard, and co-branding. Contract with schools, tutors, and study-abroad agencies.",
   alternates: { canonical: "https://imora.uz/partners" },
   openGraph: {
+    images: ogImages,
     title: "Imora for Teachers & Academies",
     description:
       "Earn as your students learn, or equip your whole academy with IELTS prep. Volume rates, teacher tools, and progress you can prove.",

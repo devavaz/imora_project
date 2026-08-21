@@ -13,6 +13,7 @@ import {
 import { isDrillDifficulty } from "@/data/drills/types";
 
 import { DrillTypeShell, type DrillTypeMeta } from "./drill-type-shell";
+import { ogImages } from "@/lib/og";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +55,8 @@ export async function generateMetadata({
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { title: `${title} | Imora`, description, url },
+    openGraph: {
+      images: ogImages, title: `${title} | Imora`, description, url },
   };
 }
 

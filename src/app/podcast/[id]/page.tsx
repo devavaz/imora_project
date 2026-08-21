@@ -11,6 +11,7 @@ import { jsonLdString } from "@/lib/json-ld";
 import { readListReturnPath } from "@/lib/list-return";
 
 import { ListeningShell } from "./listening-shell";
+import { ogImages } from "@/lib/og";
 
 const SITE = "https://imora.uz";
 
@@ -32,7 +33,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { title: `${title} | Imora`, description, url, type: "article" },
+    openGraph: {
+      images: ogImages, title: `${title} | Imora`, description, url, type: "article" },
   };
 }
 

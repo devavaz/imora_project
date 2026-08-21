@@ -5,6 +5,7 @@ import {
   getListeningDrillTypeCounts,
 } from "@/data/drills/queries";
 import { DrillsClient } from "../drills-client";
+import { ogImages } from "@/lib/og";
 
 export const metadata: Metadata = {
   title: "IELTS Reading Drills | Imora",
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
     "Sharpen your IELTS skills with targeted drills for every Reading question type: True/False/Not Given, Matching Headings, Sentence Completion, and more.",
   alternates: { canonical: "https://imora.uz/drills/reading" },
   openGraph: {
+    images: ogImages,
     title: "IELTS Reading Drills | Imora",
     description:
       "Focus on the exact reading question types you struggle with. Adaptive IELTS Reading drills, graded by difficulty.",

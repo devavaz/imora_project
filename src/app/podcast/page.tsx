@@ -7,6 +7,7 @@ import { getListenEpisodes } from "@/data/bbc/queries";
 import { SHOW_META, SHOW_KEYS, toEpisodeSummary, type ShowKey } from "@/data/bbc/meta";
 import { buildPodcastListPath } from "@/lib/list-return";
 import { EpisodeCard, PodcastPagination } from "./episode-card";
+import { ogImages } from "@/lib/og";
 
 export const metadata = {
   title: "IELTS Listening — BBC Learning English Podcast Room",
@@ -14,6 +15,7 @@ export const metadata = {
     "Improve your IELTS Listening with authentic BBC Learning English audio. 6 Minute English, news, workplace conversations and more — with transcripts and vocabulary.",
   alternates: { canonical: "https://imora.uz/podcast" },
   openGraph: {
+    images: ogImages,
     title: "IELTS Listening — BBC Learning English Podcast Room | Imora",
     description:
       "Listen to BBC Learning English episodes, read transcripts, and practise IELTS Listening. Real authentic audio for Band 7+ prep.",

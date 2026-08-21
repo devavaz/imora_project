@@ -5,6 +5,7 @@ import {
   getListeningDrillTypeCounts,
 } from "@/data/drills/queries";
 import { DrillsClient } from "../drills-client";
+import { ogImages } from "@/lib/og";
 
 export const metadata: Metadata = {
   title: "IELTS Listening Drills | Imora",
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
     "Sharpen your IELTS skills with targeted drills for every Listening question type: Multiple Choice, Note Completion, Map Labeling, and more.",
   alternates: { canonical: "https://imora.uz/drills/listening" },
   openGraph: {
+    images: ogImages,
     title: "IELTS Listening Drills | Imora",
     description:
       "Focus on the exact listening question types you struggle with. Original exam-style audio with British voices.",

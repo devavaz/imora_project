@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getCourse } from "@/data/courses/ielts-curriculum.server";
 import { skillSeoLabel } from "@/data/courses/ielts-curriculum";
+import { ogImages } from "@/lib/og";
 
 interface Props {
   params: Promise<{ skill: string; courseId: string }>;
@@ -25,6 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description,
     alternates: { canonical: url },
     openGraph: {
+      images: ogImages,
       title: `${title} | Imora`,
       description,
       url,
