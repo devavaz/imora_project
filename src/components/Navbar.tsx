@@ -15,8 +15,8 @@ import Banner from "./Banner";
 import { useAuth } from "@/context/AuthContext";
 import MoreMenu from "@/components/track/MoreMenu";
 import {
-  SHARED_SECTIONS,
   getTrack,
+  navSectionsFor,
   trackFromPath,
   type NavSection,
 } from "@/lib/tracks";
@@ -34,10 +34,7 @@ function NavbarContent() {
   const { user, isAdmin } = useAuth();
   const adminUrl = process.env.NEXT_PUBLIC_ADMIN_URL || "http://localhost:3001";
   const activeTrack = getTrack(trackFromPath(pathname));
-  const trackSections: NavSection[] = [
-    ...activeTrack.sections,
-    ...SHARED_SECTIONS,
-  ];
+  const trackSections: NavSection[] = navSectionsFor(activeTrack);
   const navSectionsForUser: NavSection[] = isAdmin
     ? [
         ...trackSections,
@@ -160,7 +157,7 @@ function NavbarContent() {
                     <li key={item.label}>
                       <Link
                         href={item.href}
-                        className={`group flex items-center gap-2 rounded-lg px-2 py-2 text-[15px] font-semibold transition-all ${
+                        className={`group flex items-center gap-2 rounded-lg py-2 pl-2 pr-1 text-[15px] font-semibold transition-all ${
                           isActive
                             ? "bg-primary/10 text-primary"
                             : "text-foreground/80 hover:bg-surface hover:text-foreground"
@@ -171,7 +168,7 @@ function NavbarContent() {
                           weight={isActive ? "fill" : "duotone"}
                           className={isActive ? "text-primary" : item.tint}
                         />
-                        <div className="flex flex-1 items-center gap-1.5 min-w-0">
+                        <div className="flex flex-1 items-center gap-1 min-w-0">
                           <span className="truncate">{item.label}</span>
                           {item.badge === "new" && (
                             <span className="tag shrink-0 uppercase tracking-wider text-blue">
@@ -181,7 +178,12 @@ function NavbarContent() {
                           {item.badge === "soon" && (
                             /* 9px, no tracking: at 11px the badge pushed
                                "Vocabulary" and "Leaderboard" into an ellipsis
-                               on a 180px rail. */
+                               on a 180px rail. 9px alone was still 5px short
+                               for "Leaderboard" — hence the row's pr-1 and the
+                               gap-1 above. "Leaderboard" + "Soon" is now the
+                               widest pairing the rail fits, with ~1px spare:
+                               a longer badged label needs a wider rail, not
+                               another shave here. */
                             <span className="tag shrink-0 !text-[9px] uppercase text-amber-600">
                               Soon
                             </span>

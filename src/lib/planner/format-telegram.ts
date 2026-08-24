@@ -62,8 +62,60 @@ export interface DailyMessageOptions {
 }
 
 /**
+ * Strip a skill prefix the emoji already conveys.
+ *
+ * Titles arrive as "Reading: Cambridge 18 Test 1", and the line renders with a
+ * 📖 in front of it — so the word "Reading" is said twice before the reader
+ * reaches anything specific to the task. Only ever strips a prefix that matches
+ * the item's OWN type, so "Reading: ..." on a listening task (a cross-skill
+ * drill) keeps its label, and a title that is nothing but its prefix is left
+ * alone rather than reduced to an empty link.
+ */
+const PREFIX: Record<string, RegExp> = {
+  listening: /^listening\s*[:\u2014-]\s*/i,
+  reading: /^reading\s*[:\u2014-]\s*/i,
+  writing: /^writing\s*[:\u2014-]\s*/i,
+  speaking: /^speaking\s*[:\u2014-]\s*/i,
+  vocab: /^vocab(ulary)?\s*[:\u2014-]\s*/i,
+};
+
+function trimLabel(title: string, kind?: string): string {
+  const re = kind ? PREFIX[kind] : undefined;
+  if (!re) return title;
+  const short = title.replace(re, "").trim();
+  return short.length > 0 ? short : title;
+}
+
+/** `emoji <a>title</a> · time` — one tappable line per thing to do. */
+function itemLine(opts: {
+  emoji: string;
+  title: string;
+  href: string;
+  kind?: string;
+  time?: string;
+}): string {
+  const title = escapeHtml(trimLabel(opts.title, opts.kind));
+  const time = opts.time ? ` · ${escapeHtml(opts.time)}` : "";
+  return `${opts.emoji} <a href="${absolute(opts.href)}">${title}</a>${time}`;
+}
+
+/**
  * Build the HTML morning message. Returns `null` only when there are neither
  * plan tasks nor challenges (caller may send a rest-day note).
+ *
+ * Shape is deliberately flat. This is read on a phone, half-awake, and its only
+ * job is to get one thing tapped — so the layout leans on what Telegram renders
+ * natively rather than on characters pretending to be layout:
+ *
+ *   • Titles are links (blue) and reasons are italic (grey). That contrast
+ *     already separates them, so neither needs a number, a bullet or leading
+ *     spaces — Telegram collapses fake indentation inconsistently across
+ *     clients anyway.
+ *   • The per-item emoji IS the marker. Numbering as well as an icon indexes
+ *     the same line twice, and with two lists both restarting at 1 the numbers
+ *     stopped identifying anything.
+ *   • Counts live in the section header, where they set expectations, and
+ *     nowhere else.
  */
 export function formatDailyPlanMessage(
   tasks: PlanTask[],
@@ -74,60 +126,75 @@ export function formatDailyPlanMessage(
   if (planTasks.length === 0 && challenges.length === 0) return null;
 
   const lines: string[] = [];
-  const hi = opts.name ? `, ${escapeHtml(opts.name.split(" ")[0])}` : "";
-  lines.push(`☀️ <b>Good morning${hi}!</b>`);
 
+  const hi = opts.name ? `, ${escapeHtml(opts.name.split(" ")[0])}` : "";
+  lines.push(`☀️ <b>Good morning${hi}</b>`);
+
+  // One quiet context line instead of three. Date, target and countdown are
+  // reference, not instruction — they earn a single grey row between them.
   const meta: string[] = [];
   if (opts.dateLabel) meta.push(escapeHtml(opts.dateLabel));
+  if (opts.targetBand) meta.push(`Band ${opts.targetBand.toFixed(1)}`);
   if (typeof opts.daysToExam === "number" && opts.daysToExam >= 0) {
     meta.push(
-      opts.daysToExam === 0
-        ? "🎯 Exam is today!"
-        : `🎯 ${opts.daysToExam} days to your exam`,
+      opts.daysToExam === 0 ? "🎯 exam today" : `🎯 ${opts.daysToExam} days to exam`,
     );
   }
-  if (opts.targetBand) meta.push(`Band ${opts.targetBand.toFixed(1)}`);
   if (meta.length) lines.push(`<i>${meta.join(" · ")}</i>`);
-  if (opts.pathHeadline) {
-    lines.push(`🧭 <i>${escapeHtml(opts.pathHeadline)}</i>`);
-  }
 
   if (planTasks.length > 0) {
-    const totalMins = planTasks.reduce(
-      (sum, t) => sum + parseMinutes(t.timeEstimate),
-      0,
-    );
+    // "1 task · 30m" above a single line that already reads "· 30m" is the
+    // header describing itself. The summary only informs once there is more
+    // than one thing to add up.
+    const totalMins = planTasks.reduce((sum, t) => sum + parseMinutes(t.timeEstimate), 0);
+    const summary =
+      planTasks.length > 1
+        ? ` <i>· ${planTasks.length} tasks${totalMins ? ` · ${formatMinutes(totalMins)}` : ""}</i>`
+        : "";
     lines.push("");
-    lines.push(
-      `📋 <b>Study plan · ${planTasks.length} task${planTasks.length === 1 ? "" : "s"}${
-        totalMins ? ` · ~${formatMinutes(totalMins)}` : ""
-      }</b>`,
-    );
-
-    planTasks.forEach((t, i) => {
-      const emoji = TYPE_EMOJI[t.type] ?? "•";
-      const time = t.timeEstimate ? ` <i>· ${escapeHtml(t.timeEstimate)}</i>` : "";
+    lines.push(`📋 <b>Today</b>${summary}`);
+    for (const t of planTasks) {
       lines.push(
-        `${i + 1}. ${emoji} <a href="${absolute(t.href)}">${escapeHtml(t.title)}</a>${time}`,
+        itemLine({
+          emoji: TYPE_EMOJI[t.type] ?? "•",
+          title: t.title,
+          href: t.href,
+          kind: t.type,
+          time: t.timeEstimate,
+        }),
       );
-      if (t.reason) lines.push(`   <i>${escapeHtml(t.reason)}</i>`);
-    });
+      if (t.reason) lines.push(`<i>${escapeHtml(t.reason)}</i>`);
+    }
   }
 
   if (challenges.length > 0) {
     lines.push("");
-    lines.push(`⚡ <b>Daily challenges · ${challenges.length}</b>`);
-    challenges.forEach((c, i) => {
-      const emoji = CHALLENGE_EMOJI[c.category ?? ""] ?? "•";
+    lines.push(planTasks.length > 0 ? "⚡ <b>Also today</b>" : "📋 <b>Today</b>");
+    for (const c of challenges) {
       lines.push(
-        `${i + 1}. ${emoji} <a href="${absolute(c.href)}">${escapeHtml(c.title)}</a>`,
+        itemLine({
+          emoji: CHALLENGE_EMOJI[c.category ?? ""] ?? "•",
+          title: c.title,
+          href: c.href,
+          kind: c.category,
+        }),
       );
-      if (c.desc) lines.push(`   <i>${escapeHtml(c.desc)}</i>`);
-    });
+      if (c.desc) lines.push(`<i>${escapeHtml(c.desc)}</i>`);
+    }
   }
 
+  // The path headline is the one piece of narrative worth keeping, and it reads
+  // as encouragement at the end where the old fixed sign-off used to sit.
+  if (opts.pathHeadline) {
+    lines.push("");
+    lines.push(`🧭 <i>${escapeHtml(opts.pathHeadline)}</i>`);
+  }
+
+  // The inline keyboard already carries an "Open Imora" button, but a button is
+  // easy to miss under a long message and does not survive a forward. A plain
+  // link costs one line and always travels with the text.
   lines.push("");
-  lines.push("<i>You've got this — one task at a time.</i>");
+  lines.push(`📚 <a href="${absolute("/home")}">Open Imora</a>`);
 
   return lines.join("\n");
 }

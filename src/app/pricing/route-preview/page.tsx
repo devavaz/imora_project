@@ -3,6 +3,7 @@
 // TEMPORARY design preview for the Today's Route card. Lives under /pricing so
 // AuthGate lets it through without a session. Delete once the design is signed off.
 
+import { useState } from "react";
 import { BookOpen } from "@phosphor-icons/react";
 import type { PlanTask } from "@/lib/planner/plan";
 import TodayRoute, { type RouteFallback } from "@/app/home/today-route";
@@ -36,26 +37,42 @@ const complete: PlanTask[] = partial.map((t) => ({ ...t, id: `c${t.id}`, done: t
 
 const single: PlanTask[] = [partial[1]];
 
+/**
+ * The card is presentational — the real one is ticked by `usePlanTaskToggle`,
+ * which writes the plan cache and PATCHes the server. The preview keeps the
+ * same contract against local state, so clicking a checkbox here shows the
+ * design without touching an account that has no such tasks.
+ */
+function PreviewCard({ label, tasks: initial }: { label: string; tasks: PlanTask[] }) {
+  const [tasks, setTasks] = useState(initial);
+  return (
+    <section>
+      <p className="mb-3 text-xs font-black uppercase tracking-wide text-muted">{label}</p>
+      <TodayRoute
+        loading={false}
+        tasks={tasks}
+        fallback={fallback}
+        targetBand={7.5}
+        lastSessionLabel="Reading drill · Matching Headings"
+        onToggle={(task, done) =>
+          setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, done } : t)))
+        }
+      />
+    </section>
+  );
+}
+
 export default function RoutePreviewPage() {
   return (
     <main className="min-h-screen bg-surface/30 px-6 py-12">
       <div className="mx-auto flex max-w-3xl flex-col gap-10">
-        {[
+        {([
           ["Mid-route — 2 of 4 done", partial],
           ["All done", complete],
           ["Single task (no list)", single],
           ["No plan for today (unchanged fallback)", [] as PlanTask[]],
-        ].map(([label, tasks]) => (
-          <section key={label as string}>
-            <p className="mb-3 text-xs font-black uppercase tracking-wide text-muted">{label as string}</p>
-            <TodayRoute
-              loading={false}
-              tasks={tasks as PlanTask[]}
-              fallback={fallback}
-              targetBand={7.5}
-              lastSessionLabel="Reading drill · Matching Headings"
-            />
-          </section>
+        ] as [string, PlanTask[]][]).map(([label, tasks]) => (
+          <PreviewCard key={label} label={label} tasks={tasks} />
         ))}
       </div>
     </main>

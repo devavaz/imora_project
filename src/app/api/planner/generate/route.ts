@@ -32,6 +32,25 @@ function asSkill(s: unknown): s is Skill {
 }
 
 /**
+ * The four section bands from a previous official sitting, if the profile
+ * carries one. Read defensively rather than cast: this doc predates the
+ * field, so most profiles have nothing here, and a partial record written
+ * before the route validated it must weight nothing rather than weight a
+ * `NaN`. Returns null unless all four are usable.
+ */
+function readLastTest(raw: unknown): Partial<Record<Skill, number>> | null {
+  if (!raw || typeof raw !== "object") return null;
+  const v = raw as Record<string, unknown>;
+  const out: Partial<Record<Skill, number>> = {};
+  for (const s of SKILLS) {
+    const n = Number(v[s]);
+    if (!Number.isFinite(n) || n < 0 || n > 9) return null;
+    out[s] = n;
+  }
+  return out;
+}
+
+/**
  * Lowest-band skills + question types for plan weighting.
  * Prefer materialised aggregates/skills; fall back to recent sessions.
  */
@@ -147,6 +166,7 @@ export async function POST(req: Request) {
     const targetBand = typeof profile.targetBand === "number" ? profile.targetBand : null;
     const examDate = typeof profile.satTestDate === "string" ? profile.satTestDate : null;
     const currentBand = typeof profile.currentBand === "number" ? profile.currentBand : null;
+    const lastTest = readLastTest(profile.lastTest);
     const dailyMinutes = typeof profile.dailyMinGoal === "number" ? profile.dailyMinGoal : 30;
     const focusSkills = Array.isArray(profile.focusSkills)
       ? (profile.focusSkills as unknown[]).filter(asSkill)
@@ -184,13 +204,14 @@ export async function POST(req: Request) {
       focusSkills,
       weakTypes: signals.weakTypes,
       currentBand,
+      lastTest,
       dailyMinutes,
       catalog,
     };
 
     const tasks = generatePlan(config, signals.weakSkills, ctx);
 
-    const gaps = skillGaps(targetBand, signals.skillBands, currentBand, focusSkills);
+    const gaps = skillGaps(targetBand, signals.skillBands, currentBand, focusSkills, lastTest);
     const topSkill = ([...SKILLS] as Skill[]).sort((a, b) => gaps[b] - gaps[a])[0] ?? null;
     const daysToExam =
       examDate != null
@@ -231,6 +252,7 @@ export async function POST(req: Request) {
       listeningDrills: catalog.listeningDrills.length,
     };
 
+    const now = new Date().toISOString();
     await db.collection("study_plans").doc(user.uid).set(
       {
         config,
@@ -238,7 +260,11 @@ export async function POST(req: Request) {
         weakSkills: signals.weakSkills,
         path,
         contentMeta,
-        generated_at: new Date().toISOString(),
+        generated_at: now,
+        // The version stamp Today's Route compares across devices — see
+        // `src/lib/planner/stamp.ts`. A regenerated plan must move it, or a
+        // phone holding the old week never learns the week changed.
+        updated_at: now,
       },
       { merge: true },
     );

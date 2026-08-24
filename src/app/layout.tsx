@@ -26,7 +26,7 @@ const siteUrl = "https://imora.uz";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Imora — Master IELTS by Doing",
+    default: "Imora — Master English by Doing",
     template: "%s | Imora",
   },
   description:
@@ -64,14 +64,14 @@ export const metadata: Metadata = {
     locale: "en_GB",
     url: siteUrl,
     siteName: "Imora",
-    title: "Imora — Master IELTS by Doing",
+    title: "Imora — Master English by Doing",
     description:
       "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, and AI feedback.",
     images: ogImages,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Imora — Master IELTS by Doing",
+    title: "Imora — Master English by Doing",
     description:
       "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, and AI feedback.",
     images: [ogImageUrl],

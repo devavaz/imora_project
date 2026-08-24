@@ -1,8 +1,9 @@
 /**
  * Google sign-in via Firebase Auth.
  *
- * Firebase always uses /__/auth/handler (auth.imora.uz) — not a custom
- * /auth/google/callback. prompt=select_account shows the account picker.
+ * Firebase always uses /__/auth/handler on the configured authDomain — not a
+ * custom /auth/google/callback. See resolveAuthDomain in ./client.
+ * prompt=select_account shows the account picker.
  */
 
 import {

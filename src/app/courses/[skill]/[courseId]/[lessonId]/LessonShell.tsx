@@ -15,6 +15,8 @@ import { useCourseProgress, lessonKey } from "@/data/courses/progress";
 import type { LessonQuizQuestion } from "@/data/courses/types";
 import { useFreeCourses } from "@/hooks/useFreeCourses";
 import { playReward } from "@/lib/sound";
+import LessonProvenance from "@/components/lesson/LessonProvenance";
+import type { LessonSource } from "@/data/courses/sources";
 import LessonQuiz from "./LessonQuiz";
 
 interface NavLesson {
@@ -36,6 +38,8 @@ export default function LessonShell({
   prev,
   next,
   quiz,
+  sources = [],
+  courseLang,
   /** Server already gated; free sample skips client paywall flash. */
   isFreeContent = false,
   children,
@@ -53,6 +57,9 @@ export default function LessonShell({
   prev: NavLesson | null;
   next: NavLesson | null;
   quiz?: LessonQuizQuestion[];
+  /** Citations behind this lesson, shown in the provenance modal. */
+  sources?: LessonSource[];
+  courseLang?: "uz";
   isFreeContent?: boolean;
   children: React.ReactNode;
 }) {
@@ -172,6 +179,9 @@ export default function LessonShell({
           <span className="text-[11px] font-medium text-muted">
             · {courseTitle} · Lesson {index + 1} of {total} · {minutes} min read
           </span>
+          {sources.length > 0 && (
+            <LessonProvenance sources={sources} lang={courseLang ?? "en"} />
+          )}
         </>
       }
       title={lessonTitle}

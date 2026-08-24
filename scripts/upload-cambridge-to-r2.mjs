@@ -74,8 +74,9 @@ const CONTENT_TYPE = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
+  ".svg": "image/svg+xml",
 };
-const IMG_EXT = new Set([".png", ".jpg", ".jpeg", ".webp"]);
+const IMG_EXT = new Set([".png", ".jpg", ".jpeg", ".webp", ".svg"]);
 
 function wanted(ext) {
   if (only === "mp3") return ext === ".mp3";
@@ -86,7 +87,13 @@ function wanted(ext) {
 // ── collect files under public/cambridge ────────────────────────────────────
 const ROOT = process.cwd();
 const PUBLIC = join(ROOT, "public");
-const ASSET_ROOT = join(PUBLIC, "cambridge");
+// Which public/ subtree to walk. Cambridge media is the default; drill plans and
+// diagrams (public/drills/**) are generated assets that need the same trip to
+// R2, because resolveCambridgeAsset sends every image to the public bucket as
+// soon as NEXT_PUBLIC_R2_PUBLIC_URL is set — the /public copy is the upload
+// source, never a runtime fallback.
+const rootArg = (process.argv.find((a) => a.startsWith("--root=")) || "").split("=")[1] || "cambridge";
+const ASSET_ROOT = join(PUBLIC, rootArg);
 
 function walk(dir) {
   const out = [];

@@ -11,12 +11,12 @@ const siteUrl = "https://imora.uz";
 export const dynamic = "force-static";
 
 export const metadata: Metadata = {
-  title: "Imora — Master IELTS by Doing",
+  title: "Imora — Master English by Doing",
   description:
     "Practise IELTS Listening, Reading, Writing and Speaking with real Cambridge tests, adaptive drills, AI writing feedback, and BBC podcast episodes. Raise your band score with Imora.",
   alternates: { canonical: siteUrl },
   openGraph: {
-    title: "Imora — Master IELTS by Doing",
+    title: "Imora — Master English by Doing",
     description:
       "Real Cambridge tests · Adaptive drills · AI writing feedback · BBC Podcast listening. The fastest way to a higher IELTS band score.",
     url: siteUrl,

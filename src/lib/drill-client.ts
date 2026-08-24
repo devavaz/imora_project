@@ -21,6 +21,17 @@ export function forClientDrill(drill: Drill): Drill {
       ...drill.group,
       items: stripItems(drill.group?.items),
     },
+    // A reading drill's passage repeats the question groups; strip their
+    // items too, or a per-item `answer` survives on that copy of the group.
+    passage: drill.passage
+      ? {
+          ...drill.passage,
+          groups: (drill.passage.groups ?? []).map((group) => ({
+            ...group,
+            items: stripItems(group.items),
+          })),
+        }
+      : undefined,
     listening: drill.listening
       ? {
           ...drill.listening,

@@ -6,6 +6,7 @@ import { MDXRemote } from "next-mdx-remote/rsc";
 import remarkGfm from "remark-gfm";
 import { type SkillKey, skillSeoLabel } from "@/data/courses/ielts-curriculum";
 import { getLesson, getLessonBody } from "@/data/courses/ielts-curriculum.server";
+import { getLessonSources } from "@/data/courses/sources";
 import { canAccessCourse } from "@/lib/pro/server";
 import { ProExamGate } from "@/components/ProExamGate";
 import LessonShell from "./LessonShell";
@@ -148,39 +149,6 @@ const mdxComponents = {
   a: (p: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a className="font-medium text-primary hover:underline" {...p} />,
 };
 
-// Temporary 3-question test quiz, shown until real per-lesson questions are
-// authored in the curriculum (`lesson.quiz`). Remove once content is seeded.
-const TEST_QUIZ = [
-  {
-    q: "What is the most reliable way to retain what a lesson teaches?",
-    choices: [
-      "Read it once and move on",
-      "Actively recall the idea and apply it on a real question",
-      "Memorise every sentence word-for-word",
-      "Skip ahead to the test",
-    ],
-    answer: 1,
-    explanation: "Active recall and applied practice beat passive re-reading for long-term retention.",
-  },
-  {
-    q: "Each IELTS skill is reported on a band scale of:",
-    choices: ["0 to 9", "1 to 10", "0 to 100", "A to F"],
-    answer: 0,
-    explanation: "Every skill — and the overall score — uses the 0–9 band scale.",
-  },
-  {
-    q: "After learning a new technique, the best next step is to:",
-    choices: [
-      "Wait until exam day to try it",
-      "Practise it immediately while it's fresh",
-      "Tell a friend about it",
-      "Move straight to the next lesson",
-    ],
-    answer: 1,
-    explanation: "Practising a technique right away, on a real task, turns it into a habit.",
-  },
-];
-
 interface Params {
   params: Promise<{ skill: string; courseId: string; lessonId: string }>;
 }
@@ -237,7 +205,9 @@ export default async function LessonPage({ params }: Params) {
         lessons={course.lessons.map((l) => ({ slug: l.slug, title: l.title }))}
         prev={prev ? { slug: prev.slug, title: prev.title } : null}
         next={next ? { slug: next.slug, title: next.title } : null}
-        quiz={lesson.quiz ?? TEST_QUIZ}
+        quiz={lesson.quiz}
+        sources={getLessonSources(skill, courseId, lessonId)}
+        courseLang={course.lang}
         isFreeContent={access.isFree}
       >
         <MDXRemote

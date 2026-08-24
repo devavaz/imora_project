@@ -1,9 +1,11 @@
 // Deterministic answer scoring for Reading/Listening exams and drills.
 // Pure functions — no React, no I/O — so the marking rules are unit-testable.
 
-import type { QuestionGroup } from "@/data/cambridge/types";
+import type { AnswerValue, QuestionGroup } from "./drills-wire";
 
-export type AnswerValue = string | string[];
+// Declared in the wire contract now; re-exported so existing importers
+// (`@/lib/scoring` is where most of the app gets it) stay put.
+export type { AnswerValue } from "./drills-wire";
 
 /** Case/whitespace-insensitive comparison form of a typed answer. */
 export function normalize(value: string): string {

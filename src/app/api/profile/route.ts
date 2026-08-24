@@ -63,6 +63,7 @@ export async function PATCH(request: Request) {
       "examDate",
       "targetBand",
       "currentBand",
+      "lastTest",
       "focusSkills",
       "notes",
       "todos",
@@ -70,7 +71,8 @@ export async function PATCH(request: Request) {
       "dailyMinGoal",
       "emailNewsletter",
       "onboarded",
-      "admissionIntake"
+      "admissionIntake",
+      "timezone"
     ];
 
     const updates: Record<string, unknown> = {};
@@ -94,6 +96,39 @@ export async function PATCH(request: Request) {
         ? [...new Set(updates.focusSkills)].filter((s) => VALID_SKILLS.includes(s as string)).slice(0, 4)
         : [];
     }
+    // A previous official sitting: four section bands and the month.
+    // Validated all-or-nothing, and on the server rather than only in the
+    // onboarding modal — the client is not the only writer, and a three-
+    // quarters record is one the UI cannot draw honestly, so it must not be
+    // storable at all.
+    if (updates.lastTest !== undefined) {
+      const v = updates.lastTest as Record<string, unknown> | null;
+      const band = (x: unknown) => {
+        const n = Number(x);
+        return Number.isFinite(n) && n >= 0 && n <= 9 ? Math.round(n * 2) / 2 : null;
+      };
+      const listening = band(v?.listening);
+      const reading = band(v?.reading);
+      const writing = band(v?.writing);
+      const speaking = band(v?.speaking);
+      // A future month is the one fat-finger value that renders as a
+      // confident lie, so it is refused beside the band range.
+      const raw = typeof v?.takenOn === "string" ? v.takenOn : "";
+      const takenOn =
+        /^\d{4}-\d{2}$/.test(raw) && raw <= new Date().toISOString().slice(0, 7) ? raw : null;
+
+      if (
+        listening == null ||
+        reading == null ||
+        writing == null ||
+        speaking == null ||
+        takenOn == null
+      ) {
+        delete updates.lastTest;
+      } else {
+        updates.lastTest = { listening, reading, writing, speaking, takenOn };
+      }
+    }
     if (updates.currentBand !== undefined) {
       const n = Number(updates.currentBand);
       if (!Number.isFinite(n) || n < 0 || n > 9) delete updates.currentBand;
@@ -103,6 +138,24 @@ export async function PATCH(request: Request) {
       const n = Number(updates.targetBand);
       if (!Number.isFinite(n) || n < 0 || n > 9) delete updates.targetBand;
       else updates.targetBand = Math.round(n * 2) / 2;
+    }
+    // The device's IANA zone, reported by clients so every day-keyed readout
+    // (localDate, streak, daily challenge, which plan day is "today") rolls
+    // over on the reader's own midnight instead of the Asia/Tashkent default.
+    // Refuse anything Intl does not recognise: a junk zone stored here would
+    // throw inside every `localDateString` that reads it back.
+    if (updates.timezone !== undefined) {
+      const tz = updates.timezone;
+      let valid = false;
+      if (typeof tz === "string" && tz.length > 0 && tz.length <= 64) {
+        try {
+          new Intl.DateTimeFormat("en-US", { timeZone: tz });
+          valid = true;
+        } catch {
+          /* not an IANA zone */
+        }
+      }
+      if (!valid) delete updates.timezone;
     }
     if (updates.displayName !== undefined) {
       if (typeof updates.displayName !== "string") delete updates.displayName;

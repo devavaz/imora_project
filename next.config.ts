@@ -89,7 +89,8 @@ const nextConfig: NextConfig = {
 
   // Baseline security headers on every response. SAMEORIGIN (not DENY) because
   // the Firebase auth helper proxied at /__/auth/* is embedded as a same-origin
-  // iframe during Google sign-in (authDomain is the custom domain).
+  // iframe during Google sign-in (authDomain is the app's own domain, so the
+  // helper is served through the /__/auth/* rewrite below).
   //
   // CSP origin inventory (update when adding an external service):
   //  - Firebase Auth/Firestore client SDK → connect-src googleapis hosts
@@ -106,6 +107,12 @@ const nextConfig: NextConfig = {
   // nonce-based strict CSP needs per-request nonces in proxy.ts (future work).
   async headers() {
     const isDev = process.env.NODE_ENV === "development";
+    // The Firebase auth helper origin — must mirror resolveAuthDomain() in
+    // src/lib/firebase/client.ts. In production it equals the page origin, so
+    // 'self' would cover it; from localhost it is cross-origin, and the sign-in
+    // iframe is blocked unless it is named here. Derived from the env var so the
+    // two declarations cannot drift.
+    const authOrigin = `https://${(process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "").trim() || "www.imora.uz"}`;
     const csp = [
       "default-src 'self'",
       // Dev: react-refresh needs eval; never shipped in production.
@@ -114,12 +121,12 @@ const nextConfig: NextConfig = {
       "style-src 'self' 'unsafe-inline' https://www.gstatic.com https://fonts.googleapis.com",
       "img-src 'self' data: blob: https://*.r2.dev https://upload.wikimedia.org https://firebasestorage.googleapis.com https://storage.googleapis.com https://lh3.googleusercontent.com https://t.me https://*.google-analytics.com https://www.gstatic.com https://*.googleusercontent.com",
       "media-src 'self' blob: https://*.r2.dev https://*.r2.cloudflarestorage.com",
-      // Auth: identitytoolkit / securetoken / OAuth + custom auth host + R2.
-      `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://apis.google.com https://accounts.google.com https://*.firebaseapp.com https://auth.imora.uz https://*.r2.dev https://*.r2.cloudflarestorage.com https://*.google-analytics.com https://www.googletagmanager.com${isDev ? " ws:" : ""}`,
+      // Auth: identitytoolkit / securetoken / OAuth + the auth helper host + R2.
+      `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://apis.google.com https://accounts.google.com https://*.firebaseapp.com ${authOrigin} https://*.r2.dev https://*.r2.cloudflarestorage.com https://*.google-analytics.com https://www.googletagmanager.com${isDev ? " ws:" : ""}`,
       "font-src 'self' data: https://fonts.gstatic.com https://www.gstatic.com",
       "worker-src 'self' blob:",
       // Firebase Google sign-in: auth helper iframe + Google accounts.
-      "frame-src 'self' https://accounts.google.com https://apis.google.com https://content.googleapis.com https://*.firebaseapp.com https://auth.imora.uz",
+      `frame-src 'self' https://accounts.google.com https://apis.google.com https://content.googleapis.com https://*.firebaseapp.com ${authOrigin}`,
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",

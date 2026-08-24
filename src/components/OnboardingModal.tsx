@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import {
   Target,
   Gauge,
@@ -24,6 +24,23 @@ import {
 
 export type FocusSkill = "reading" | "listening" | "writing" | "speaking";
 
+/**
+ * A previous official IELTS sitting, as it appears on the Test Report Form.
+ *
+ * This is the one place the app holds four *per-skill* numbers it did not
+ * measure, and it is worth being clear about why they are allowed: they are
+ * an examiner's, not a guess. `currentBand` below is derived from them, so
+ * everything downstream keeps reading one field.
+ */
+export interface LastTest {
+  listening: number;
+  reading: number;
+  writing: number;
+  speaking: number;
+  /** "YYYY-MM" — month precision. Nobody remembers the day. */
+  takenOn: string;
+}
+
 export interface OnboardingValues {
   targetBand: number;
   currentBand: number;
@@ -31,6 +48,8 @@ export interface OnboardingValues {
   focusSkills: FocusSkill[];
   weeklyXpGoal: number;
   dailyMinGoal: number;
+  /** Null unless they said they have sat the exam *and* filled all four. */
+  lastTest: LastTest | null;
 }
 
 const BAND_OPTIONS = [6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0];
@@ -55,6 +74,45 @@ const XP_OPTIONS = [
   { label: "Intense", value: 800, hint: "daily grind" },
 ];
 const MIN_OPTIONS = [15, 30, 45, 60];
+
+/**
+ * Exact half-bands for a reported score. Deliberately NOT `LEVEL_OPTIONS`:
+ * its "Below 5.0" and "7.0+" buckets are anchors for someone guessing, and a
+ * Test Report Form carries a precise number. Offering a bucket here would
+ * throw away the accuracy that made asking worthwhile.
+ */
+const SECTION_BANDS = [4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0];
+
+/** The order the four sections appear on the Test Report Form. */
+const SECTIONS: { key: FocusSkill; label: string }[] = [
+  { key: "listening", label: "Listening" },
+  { key: "reading", label: "Reading" },
+  { key: "writing", label: "Writing" },
+  { key: "speaking", label: "Speaking" },
+];
+
+/** Current month as "YYYY-MM" — the ceiling for `takenOn`. */
+function thisMonth(): string {
+  return new Date().toISOString().slice(0, 7);
+}
+
+/**
+ * The IELTS overall rule: mean of the four, rounded to the nearest half band.
+ * `.25` goes up to the next half and `.75` up to the next whole, which is
+ * what `Math.round` already does with half-away-from-zero — 6.25 → 6.5 and
+ * 6.75 → 7.0 need no special case. Same half-step normalisation the profile
+ * route applies to `currentBand`.
+ */
+function overallOf(t: LastTest): number {
+  return Math.round(((t.listening + t.reading + t.writing + t.speaking) / 4) * 2) / 2;
+}
+
+function prettyMonth(ym: string): string {
+  if (!/^\d{4}-\d{2}$/.test(ym)) return "";
+  const d = new Date(`${ym}-01T00:00:00`);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+}
 
 function isoInMonths(months: number): string {
   const d = new Date();
@@ -94,9 +152,55 @@ export default function OnboardingModal({
   const [skills, setSkills] = useState<FocusSkill[]>(initial?.focusSkills ?? []);
   const [xp, setXp] = useState<number>(initial?.weeklyXpGoal ?? 500);
   const [mins, setMins] = useState<number>(initial?.dailyMinGoal ?? 30);
+  // Defaults to "no", which keeps the modal's breeze-through promise intact:
+  // the mandatory gate below only ever bites someone who actively said yes.
+  const [takenBefore, setTakenBefore] = useState<boolean>(initial?.lastTest != null);
+  const [lastBands, setLastBands] = useState<Partial<Record<FocusSkill, number>>>(() =>
+    initial?.lastTest
+      ? {
+          listening: initial.lastTest.listening,
+          reading: initial.lastTest.reading,
+          writing: initial.lastTest.writing,
+          speaking: initial.lastTest.speaking,
+        }
+      : {},
+  );
+  const [takenOn, setTakenOn] = useState<string>(initial?.lastTest?.takenOn ?? "");
 
   const TOTAL = 5; // question steps
   const isSummary = step === TOTAL;
+
+  /**
+   * All four sections and a month. Anything less is not a score.
+   *
+   * Memoised because `values()` closes over it and the keydown effect closes
+   * over that: a fresh object each render would re-bind the window listener
+   * on every keystroke in the month field.
+   */
+  const lastTest = useMemo<LastTest | null>(
+    () =>
+      lastBands.listening != null &&
+      lastBands.reading != null &&
+      lastBands.writing != null &&
+      lastBands.speaking != null &&
+      /^\d{4}-\d{2}$/.test(takenOn)
+        ? {
+            listening: lastBands.listening,
+            reading: lastBands.reading,
+            writing: lastBands.writing,
+            speaking: lastBands.speaking,
+            takenOn,
+          }
+        : null,
+    [lastBands, takenOn],
+  );
+
+  /**
+   * The one mandatory field set in the flow — and only on the branch that
+   * claims to have the numbers. A partial score set is worse than none: it
+   * cannot be drawn honestly, so it must not be reachable.
+   */
+  const canContinue = step !== 1 || !takenBefore || lastTest != null;
 
   const next = useCallback(() => setStep((s) => Math.min(s + 1, TOTAL)), []);
   const back = useCallback(() => setStep((s) => Math.max(s - 1, 0)), []);
@@ -105,17 +209,23 @@ export default function OnboardingModal({
     setSkills((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));
   }, []);
 
-  const values = useCallback(
-    (): OnboardingValues => ({
+  const values = useCallback((): OnboardingValues => {
+    // Included only on the "yes" branch *and* only when complete — one rule
+    // for Skip and Finish alike, so no exit path can persist a half record.
+    const reported = takenBefore ? lastTest : null;
+    return {
       targetBand: band,
-      currentBand: level,
+      // Derived when a real sitting is on file, so every downstream reader —
+      // the planner, the home headline, `skillGaps` — keeps reading one
+      // field and simply gets a better number in it.
+      currentBand: reported ? overallOf(reported) : level,
       satTestDate: date,
       focusSkills: skills,
       weeklyXpGoal: xp,
       dailyMinGoal: mins,
-    }),
-    [band, level, date, skills, xp, mins],
-  );
+      lastTest: reported,
+    };
+  }, [band, level, date, skills, xp, mins, takenBefore, lastTest]);
 
   const finish = useCallback(async () => {
     setSaving(true);
@@ -142,12 +252,19 @@ export default function OnboardingModal({
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       e.preventDefault();
-      if (isSummary) void finish();
-      else next();
+      if (isSummary) {
+        void finish();
+        return;
+      }
+      // Gated too, not only the button: this handler called `next()`
+      // unconditionally, so Enter walked straight through the gate the
+      // disabled Continue button was holding.
+      if (!canContinue) return;
+      next();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isSummary, next, finish]);
+  }, [isSummary, next, finish, canContinue]);
 
   const greeting = firstName ? `Welcome, ${firstName}` : "Welcome to Imora";
 
@@ -201,22 +318,32 @@ export default function OnboardingModal({
               </Step>
             )}
 
-            {/* ── Step 1: Current level ── */}
+            {/* ── Step 1: Where you are now ──
+                A fork, not one question. A first-timer does not know their
+                Listening level and would put the same number in four boxes —
+                four guesses drawn as four confident bars. A retaker has a
+                Test Report Form, which is better evidence than this app can
+                produce from a handful of drills. So ask who they are first,
+                then ask them only what they can answer. */}
             {step === 1 && (
               <Step
                 icon={<Gauge size={22} weight="duotone" className="text-primary" />}
                 eyebrow={`Step 2 of ${TOTAL}`}
                 title="Where are you now?"
-                subtitle="Your honest current level. We'll pitch difficulty and the gap to your goal around it."
+                subtitle="This sets the gap we plan against — and which skill gets pushed first."
               >
                 <div className="flex flex-wrap gap-2">
-                  {LEVEL_OPTIONS.map((opt) => (
+                  {[
+                    { label: "First time", v: false },
+                    { label: "I've taken IELTS", v: true },
+                  ].map((opt) => (
                     <button
                       key={opt.label}
-                      onClick={() => setLevel(opt.value)}
-                      className={`min-w-[4rem] rounded-lg border-[1.5px] px-3 py-2.5 text-sm font-black tabular-nums transition-all ${
-                        level === opt.value
-                          ? "border-primary bg-primary/10 text-primary shadow-[0_0_0_3px_rgba(46,204,113,0.10)]"
+                      onClick={() => setTakenBefore(opt.v)}
+                      aria-pressed={takenBefore === opt.v}
+                      className={`rounded-lg border-[1.5px] px-3.5 py-2 text-[13px] font-bold transition-all ${
+                        takenBefore === opt.v
+                          ? "border-primary bg-primary/10 text-primary"
                           : "border-border bg-white text-foreground hover:border-primary/40"
                       }`}
                     >
@@ -224,6 +351,79 @@ export default function OnboardingModal({
                     </button>
                   ))}
                 </div>
+
+                {!takenBefore ? (
+                  <div className="mt-4">
+                    <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-muted">
+                      Your honest current level
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {LEVEL_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.label}
+                          onClick={() => setLevel(opt.value)}
+                          className={`min-w-[4rem] rounded-lg border-[1.5px] px-3 py-2.5 text-sm font-black tabular-nums transition-all ${
+                            level === opt.value
+                              ? "border-primary bg-primary/10 text-primary shadow-[0_0_0_3px_rgba(46,204,113,0.10)]"
+                              : "border-border bg-white text-foreground hover:border-primary/40"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-4">
+                    <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-muted">
+                      Your last Test Report Form
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {SECTIONS.map((sec) => (
+                        <label key={sec.key} className="flex flex-col gap-1">
+                          <span className="text-[11px] font-bold text-muted">{sec.label}</span>
+                          <select
+                            value={lastBands[sec.key] ?? ""}
+                            onChange={(e) =>
+                              setLastBands((prev) => ({
+                                ...prev,
+                                [sec.key]: e.target.value === "" ? undefined : Number(e.target.value),
+                              }))
+                            }
+                            className="w-full rounded-lg border-[1.5px] border-border bg-white px-2.5 py-2 text-sm font-black tabular-nums text-foreground transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
+                          >
+                            <option value="">—</option>
+                            {SECTION_BANDS.map((b) => (
+                              <option key={b} value={b}>
+                                {b.toFixed(1)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                    <div className="mt-2.5">
+                      <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-muted">
+                        When did you sit it?
+                      </label>
+                      <input
+                        type="month"
+                        value={takenOn}
+                        max={thisMonth()}
+                        onChange={(e) => setTakenOn(e.target.value)}
+                        className="w-full rounded-lg border-[1.5px] border-border bg-white px-3.5 py-2.5 text-sm font-semibold text-foreground transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
+                      />
+                    </div>
+                    {/* Stated before they reach the gate, not after they hit
+                        it — a disabled button with no reason beside it reads
+                        as a broken page. */}
+                    {lastTest == null && (
+                      <p className="mt-2.5 text-xs font-medium text-muted">
+                        Enter all four scores and the month to continue — or choose “First time”.
+                      </p>
+                    )}
+                  </div>
+                )}
               </Step>
             )}
 
@@ -362,7 +562,15 @@ export default function OnboardingModal({
               >
                 <div className="divide-y divide-border/60 rounded-lg border border-border bg-surface/40">
                   <SummaryRow icon={<Target size={16} weight="duotone" className="text-primary" />} label="Target band" value={`Band ${band.toFixed(1)}`} />
-                  <SummaryRow icon={<Gauge size={16} weight="duotone" className="text-primary" />} label="Current level" value={levelLabel(level)} />
+                  <SummaryRow
+                    icon={<Gauge size={16} weight="duotone" className="text-primary" />}
+                    label={takenBefore && lastTest ? "Last test" : "Current level"}
+                    value={
+                      takenBefore && lastTest
+                        ? `Band ${overallOf(lastTest).toFixed(1)} · ${prettyMonth(lastTest.takenOn)}`
+                        : levelLabel(level)
+                    }
+                  />
                   <SummaryRow icon={<CalendarBlank size={16} weight="duotone" className="text-primary" />} label="Exam date" value={prettyDate(date)} />
                   <SummaryRow
                     icon={<Books size={16} weight="duotone" className="text-primary" />}
@@ -371,7 +579,7 @@ export default function OnboardingModal({
                   />
                   <SummaryRow icon={<Lightning size={16} weight="duotone" className="text-primary" />} label="Study goal" value={`${mins} min · ${xp} XP/wk`} />
                 </div>
-                {level > band && (
+                {(takenBefore && lastTest ? overallOf(lastTest) : level) > band && (
                   <p className="mt-3 text-xs font-medium text-amber-700">
                     Current level is above your target. You can still continue — or go back and raise the goal.
                   </p>
@@ -423,7 +631,8 @@ export default function OnboardingModal({
               ) : (
                 <button
                   onClick={next}
-                  className="flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98]"
+                  disabled={!canContinue}
+                  className="flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-primary disabled:hover:shadow-none disabled:active:scale-100"
                 >
                   Continue
                   <ArrowRight size={16} weight="bold" />

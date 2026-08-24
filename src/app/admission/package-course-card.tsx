@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import type { AdmissionPackage } from "@/data/admission/packages";
 
 export function PackageCourseCard({ pkg }: { pkg: AdmissionPackage }) {
-  const { title, tagline, icon: Icon, accent, duration, highlights, featured, mentorRole, lessons, slug } = pkg;
+  const { title, tagline, icon: Icon, accent, duration, highlights, featured, mentorRole, mentorImage, lessons, slug } = pkg;
 
   return (
     <Link href={`/admission/packages/${slug}`} className="group relative block">
@@ -31,7 +31,7 @@ export function PackageCourseCard({ pkg }: { pkg: AdmissionPackage }) {
       {/* Front card */}
       <div
         className={cn(
-          "relative flex h-full flex-col overflow-hidden rounded-2xl border bg-card p-5 shadow-[0_1px_2px_rgb(0_0_0/0.06)]",
+          "relative flex h-full flex-col overflow-hidden rounded-2xl border bg-card p-6 shadow-[0_1px_2px_rgb(0_0_0/0.06)]",
           "transition-all duration-300 ease-out group-hover:-translate-y-1 group-hover:shadow-[0_16px_28px_-16px_rgb(0_0_0/0.28)]",
           featured ? "border-transparent" : "border-border",
         )}
@@ -50,30 +50,30 @@ export function PackageCourseCard({ pkg }: { pkg: AdmissionPackage }) {
             lift's transform would otherwise scope per-frame — keeps it under
             the text at all times. */}
         <Icon
-          size={220}
+          size={240}
           strokeWidth={1.1}
           className="pointer-events-none absolute -bottom-10 -right-10 opacity-[0.09]"
           style={{ color: accent }}
           aria-hidden
         />
 
-        <div className="relative flex flex-1 flex-col gap-4">
+        <div className="relative flex flex-1 flex-col gap-5">
           <div className="min-w-0">
-            <h3 className="text-sm font-black leading-tight tracking-tight text-foreground">
+            <h3 className="text-base font-black leading-tight tracking-tight text-foreground">
               {title}
             </h3>
-            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
               {tagline}
             </p>
           </div>
 
           <span aria-hidden className="block h-px bg-border" />
 
-          <ul className="space-y-1.5">
+          <ul className="space-y-2">
             {highlights.map((item) => (
-              <li key={item} className="flex items-start gap-1.5 text-xs text-foreground/85">
+              <li key={item} className="flex items-start gap-2 text-[13px] text-foreground/85">
                 <CheckCircle2
-                  size={13}
+                  size={14}
                   strokeWidth={2.5}
                   className="mt-0.5 shrink-0"
                   style={{ color: accent }}
@@ -86,36 +86,50 @@ export function PackageCourseCard({ pkg }: { pkg: AdmissionPackage }) {
 
           <span aria-hidden className="block h-px bg-border" />
 
-          {/* Teacher slot — a rounded, dashed placeholder standing in for the
-              mentor's photo until real profiles are wired up. */}
-          <div className="flex items-center gap-2.5">
-            <span
-              className="flex size-9 shrink-0 items-center justify-center rounded-full border border-dashed"
-              style={{
-                borderColor: `color-mix(in oklab, ${accent} 45%, var(--color-border))`,
-                backgroundColor: `color-mix(in oklab, ${accent} 8%, transparent)`,
-                color: accent,
-              }}
-            >
-              <User size={15} strokeWidth={2.25} aria-hidden />
-            </span>
+          {/* Teacher slot — the tutor's photo when the package has one, else a
+              rounded, dashed placeholder holding the same footprint. */}
+          <div className="flex items-center gap-3.5">
+            {mentorImage ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={mentorImage}
+                alt={mentorRole}
+                className="size-14 shrink-0 rounded-full object-cover"
+                style={{
+                  boxShadow: `0 0 0 2px var(--color-card), 0 0 0 3.5px color-mix(in oklab, ${accent} 55%, var(--color-border))`,
+                }}
+              />
+            ) : (
+              <span
+                className="flex size-14 shrink-0 items-center justify-center rounded-full border border-dashed"
+                style={{
+                  borderColor: `color-mix(in oklab, ${accent} 45%, var(--color-border))`,
+                  backgroundColor: `color-mix(in oklab, ${accent} 8%, transparent)`,
+                  color: accent,
+                }}
+              >
+                <User size={22} strokeWidth={2} aria-hidden />
+              </span>
+            )}
             <div className="min-w-0">
-              <p className="text-[11px] font-bold leading-tight text-foreground">{mentorRole}</p>
-              <p className="text-[10px] leading-tight text-muted-foreground/70">Assigned at enrollment</p>
+              <p className="text-[13px] font-bold leading-tight text-foreground">{mentorRole}</p>
+              <p className="mt-0.5 text-[11px] leading-tight text-muted-foreground/70">
+                {mentorImage ? "Teaches this package" : "Assigned at enrollment"}
+              </p>
             </div>
           </div>
 
           <div className="mt-auto flex items-center justify-between pt-1">
-            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-muted-foreground/70">
-              <Clock size={11} aria-hidden />
+            <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-muted-foreground/70">
+              <Clock size={12} aria-hidden />
               {duration}
             </span>
             <span
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide text-white"
+              className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-white"
               style={{ backgroundColor: accent }}
             >
               {lessons.length} lessons
-              <ArrowRight size={10} strokeWidth={2.5} className="transition-transform group-hover:translate-x-0.5" aria-hidden />
+              <ArrowRight size={11} strokeWidth={2.5} className="transition-transform group-hover:translate-x-0.5" aria-hidden />
             </span>
           </div>
         </div>
