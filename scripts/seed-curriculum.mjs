@@ -12,6 +12,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { neon } from "@neondatabase/serverless";
+import { bustContentCache } from "./lib/bust-content-cache.mjs";
 
 function loadEnv(file) {
   try {
@@ -79,4 +80,7 @@ if (!same && !dry) {
     [JSON.stringify({ skills })],
   );
   console.log("✓ published curriculum → Neon (curriculum/ielts)");
+  // Curriculum is held for an hour in prod; without this the new content is
+  // invisible until the TTL rolls over.
+  await bustContentCache(["curriculum:ielts"]);
 }

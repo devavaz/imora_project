@@ -416,7 +416,8 @@ All one-off data scripts are in `scripts/`. They load `.env.local` themselves an
 NEXT_PUBLIC_APP_URL                # https://imora.uz
 NEXT_PUBLIC_FIREBASE_PROJECT_ID
 NEXT_PUBLIC_FIREBASE_API_KEY
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN   # auth.imora.uz (Hosting helper)
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN   # www.imora.uz (/__/auth/* is rewritten
+                                   # to <project>.firebaseapp.com)
 NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
 FIREBASE_CLIENT_EMAIL
 FIREBASE_PRIVATE_KEY

@@ -88,6 +88,8 @@ export interface PlanContext {
   focusSkills?: Skill[];
   weakTypes?: string[];
   currentBand?: number | null;
+  /** Per-skill bands from a previous official sitting, when one is on file. */
+  lastTest?: Partial<Record<Skill, number>> | null;
   dailyMinutes?: number;
   /** Real books + drills; prefer over hardcoded pools. */
   catalog?: PlanContentCatalog;
@@ -322,18 +324,39 @@ export function phaseForDay(dayIdx: number, totalStudyDays: number): Phase {
   return "taper";
 }
 
+/**
+ * How far each skill is from the target, weighted by declared focus.
+ *
+ * The chain matters more than it looks: **measured → last test → self-
+ * reported → target − 1**. Without the second link one number is spread
+ * across all four skills, so the plan cannot tell Writing from Reading until
+ * enough work has revealed the gap — backwards, since a plan should be
+ * sharpest at the start, when the student knows least. A reported sitting
+ * gives it four numbers on day one.
+ *
+ * `target - 1` is the last resort and is deliberately never displayed
+ * anywhere: it is a weighting assumption, not a claim about the student.
+ */
 export function skillGaps(
   targetBand: number | null,
   skillBands: Partial<Record<Skill, number | null>> = {},
   currentBand: number | null = null,
   focusSkills: Skill[] = [],
+  lastTest: Partial<Record<Skill, number>> | null = null,
 ): Record<Skill, number> {
   const target = targetBand ?? 7;
   const gaps = {} as Record<Skill, number>;
   for (const s of SKILLS) {
     const band = skillBands[s];
+    const reported = lastTest?.[s];
     const current =
-      typeof band === "number" ? band : currentBand != null ? currentBand : target - 1;
+      typeof band === "number"
+        ? band
+        : typeof reported === "number"
+          ? reported
+          : currentBand != null
+            ? currentBand
+            : target - 1;
     const raw = Math.max(0, target - current);
     const boost = focusSkills.includes(s) ? 1.4 : 1;
     gaps[s] = Math.max(0.15, raw * boost);
@@ -436,6 +459,7 @@ export function generatePlan(
     ctx.skillBands,
     ctx.currentBand ?? null,
     ctx.focusSkills ?? [],
+    ctx.lastTest ?? null,
   );
   for (const s of weakSkills) {
     if (SKILLS.includes(s)) gaps[s] = Math.max(gaps[s], gaps[s] * 1.2 + 0.3);

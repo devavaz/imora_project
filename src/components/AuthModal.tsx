@@ -297,9 +297,10 @@ export default function AuthModal({
     setError(null);
     setLoading(true);
     try {
-      // Firebase still uses auth.imora.uz/__/auth/handler (not a custom OAuth
-      // callback). We request prompt=select_account so Google shows the same
-      // account chooser other sites use. Popup blocked → full-page redirect.
+      // Firebase uses /__/auth/handler on the authDomain host (not a custom
+      // OAuth callback). We request prompt=select_account so Google shows the
+      // same account chooser other sites use. Popup blocked → full-page
+      // redirect.
       const cred = await signInWithGoogle();
       if (!cred) {
         // User cancelled, or browser started a redirect sign-in.

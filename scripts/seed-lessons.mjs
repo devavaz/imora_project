@@ -14,6 +14,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, basename, resolve } from "node:path";
 import { neon } from "@neondatabase/serverless";
+import { bustContentCache } from "./lib/bust-content-cache.mjs";
 import { cleanLessonBody } from "./courses/lesson-clean.mjs";
 
 function loadEnv(file) {
@@ -91,4 +92,7 @@ if (!dry && changed.length) {
     );
   }
   console.log(`✓ published ${changed.length} lesson${changed.length === 1 ? "" : "s"}`);
+  // Lesson bodies are held for an hour in prod. Clear the whole content cache
+  // rather than 300-odd individual keys — the route caps `keys` at 50.
+  await bustContentCache();
 }

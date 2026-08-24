@@ -1,8 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   BookOpen,
@@ -87,6 +85,14 @@ type TodayRouteProps = {
   targetBand: number | null;
   /** Label of the most recent practice session, for the coach line. */
   lastSessionLabel: string | null;
+  /**
+   * Persist a tick. The card is presentational: it does not own the plan, so
+   * it does not own the write either — the owner patches the query cache
+   * synchronously and `tasks` comes back with `done` already flipped, which is
+   * what makes the checkbox move in the same frame as the click. See
+   * `usePlanTaskToggle` in `plan-sync.ts`.
+   */
+  onToggle: (task: PlanTask, done: boolean) => void;
 };
 
 function Card({ children }: { children: React.ReactNode }) {
@@ -99,31 +105,10 @@ export default function TodayRoute({
   fallback,
   targetBand,
   lastSessionLabel,
+  onToggle,
 }: TodayRouteProps) {
-  const queryClient = useQueryClient();
-  // Optimistic overlay while PATCH /api/planner is in flight.
-  const [doneOverrides, setDoneOverrides] = useState<Record<string, boolean>>({});
-  const isTaskDone = (task: PlanTask) => doneOverrides[task.id] ?? task.done ?? false;
-  const toggleTask = (task: PlanTask) => {
-    const next = !(doneOverrides[task.id] ?? task.done ?? false);
-    setDoneOverrides((prev) => ({ ...prev, [task.id]: next }));
-    void (async () => {
-      try {
-        const res = await fetch("/api/planner", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ taskId: task.id, done: next }),
-        });
-        if (!res.ok) throw new Error("toggle failed");
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ["planner"] }),
-          queryClient.invalidateQueries({ queryKey: ["home"] }),
-        ]);
-      } catch {
-        setDoneOverrides((prev) => ({ ...prev, [task.id]: !next }));
-      }
-    })();
-  };
+  const isTaskDone = (task: PlanTask) => task.done ?? false;
+  const toggleTask = (task: PlanTask) => onToggle(task, !isTaskDone(task));
 
   const doneCount = tasks.filter(isTaskDone).length;
   // The first task still open, promoted to the hero slot. Null once all are ticked.

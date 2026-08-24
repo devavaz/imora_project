@@ -77,6 +77,27 @@ describe("skillGaps", () => {
     const gaps = skillGaps(7, {}, 5.5);
     expect(gaps.writing).toBeCloseTo(1.5);
   });
+
+  it("prefers a reported section band over the single currentBand", () => {
+    // The whole point of asking for four numbers: one self-reported level
+    // spreads flat across the skills, so the plan cannot tell Writing from
+    // Reading until measured data eventually arrives.
+    const gaps = skillGaps(7, {}, 6, [], { writing: 5, reading: 7 });
+    expect(gaps.writing).toBeCloseTo(2);
+    expect(gaps.reading).toBe(0.15);
+  });
+
+  it("still prefers a measured band over a reported one", () => {
+    // A drill-measured band is this app's own evidence and outranks the
+    // report form, however recent the sitting was.
+    const gaps = skillGaps(7, { writing: 6.5 }, null, [], { writing: 5 });
+    expect(gaps.writing).toBeCloseTo(0.5);
+  });
+
+  it("falls back to currentBand for a section the report omits", () => {
+    const gaps = skillGaps(7, {}, 6, [], { writing: 5 });
+    expect(gaps.reading).toBeCloseTo(1);
+  });
 });
 
 describe("weightedSkillRing", () => {

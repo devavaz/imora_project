@@ -22,6 +22,7 @@ import {
   CalendarBlank,
   Polygon,
   Trophy,
+  WarningCircle,
 } from "@phosphor-icons/react";
 
 import { useState, useEffect, useMemo, useRef, Fragment } from "react";
@@ -30,6 +31,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { intensityFromWeeklyXp, type PlanTask, type TaskMap } from "@/lib/planner/plan";
 import { isUnavailablePlanTaskHref } from "@/data/cambridge/retired";
 import TodayRoute, { SKILL_BORDER, TILE } from "./today-route";
+import { homeQueryKey, usePlanSync, usePlanTaskToggle } from "./plan-sync";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import StreakCounter from "@/components/StreakCounter";
 import { flyXp } from "@/components/XpFlyIn";
@@ -239,8 +241,10 @@ type HomeQueryData = {
   /** Server's tz-aware calendar day + zone — authoritative for streak/claim state. */
   localDate?: string;
   timezone?: string;
-  /** Embedded so Today's Route doesn't wait on a second /api/planner fetch. */
-  planner?: { tasks?: TaskMap; config?: unknown };
+  /** Embedded so Today's Route doesn't wait on a second /api/planner fetch.
+   *  `updatedAt` is the plan's revision — the baseline `usePlanSync`
+   *  compares against to tell "another device ticked" from "this is my copy". */
+  planner?: { tasks?: TaskMap; config?: unknown; updatedAt?: string | null };
 };
 
 type HomeClientProps = {
@@ -248,6 +252,16 @@ type HomeClientProps = {
   initialData?: HomeQueryData | null;
   initialUid?: string | null;
 };
+
+/** `/api/home` answered, but not with a payload. Carries the status so the
+ *  query can tell "retry is worth it" (5xx, network) from "it will say the
+ *  same thing again" (401, after the session re-mint already ran). */
+class HomeLoadError extends Error {
+  constructor(readonly status: number) {
+    super(`/api/home failed: ${status}`);
+    this.name = "HomeLoadError";
+  }
+}
 
 function seedRelatedCaches(
   queryClient: ReturnType<typeof useQueryClient>,
@@ -266,6 +280,7 @@ function seedRelatedCaches(
     queryClient.setQueryData(["planner"], {
       tasks: data.planner.tasks ?? {},
       config: data.planner.config ?? null,
+      updatedAt: data.planner.updatedAt ?? null,
       weakSkills: [],
       profile: {
         targetBand:
@@ -309,7 +324,13 @@ export default function HomeClient({
 
   const homeUid = user?.uid ?? initialUid ?? null;
 
-  const { data: homeData, isLoading, isFetching } = useQuery({
+  const {
+    data: homeData,
+    isLoading,
+    isFetching,
+    isError: homeFailed,
+    refetch: refetchHome,
+  } = useQuery({
     queryKey: ["home", homeUid],
     queryFn: async () => {
       // Session-retrying fetch: if the localStorage mint stamp is fresh but
@@ -319,7 +340,15 @@ export default function HomeClient({
         cache: "no-store",
         headers: { "Cache-Control": "no-cache" },
       });
-      if (!res.ok) return null;
+      // Throw, never `return null`. A resolved `null` is recorded as a
+      // *success*, so the query stops retrying, `isError` stays false, and the
+      // page paints its every-field-missing fallbacks — target band 7.0, streak
+      // 0, an empty plan — as though the server had said so. It also silently
+      // switches off the first-run onboarding modal, which is gated on the
+      // profile being present: a brand-new account whose dashboard failed to
+      // load never gets asked for a target band, and then reads the 7.0
+      // fallback back as if it were data it had entered.
+      if (!res.ok) throw new HomeLoadError(res.status);
       const data = (await res.json()) as HomeQueryData;
       seedRelatedCaches(queryClient, data);
       return data;
@@ -329,6 +358,10 @@ export default function HomeClient({
     initialDataUpdatedAt: initialData && homeUid === initialUid ? Date.now() : undefined,
     enabled: !!homeUid && (!!user ? !sessionSyncing : !!initialData),
     staleTime: 5 * 60 * 1000,
+    // A 401 here already survived `fetchWithSessionRetry`'s re-mint, so the
+    // cookie is not the problem and retrying only burns the route's limiter.
+    retry: (count, error) =>
+      !(error instanceof HomeLoadError && error.status === 401) && count < 2,
     // Instant paint when revisiting home with cached data (stale is fine).
     placeholderData: (prev) => prev,
     refetchOnWindowFocus: false,
@@ -352,7 +385,7 @@ export default function HomeClient({
 
   // Prefer planner embedded in /api/home; fall back to /api/planner only if the
   // home payload is old/cached without `planner` (transition / partial cache).
-  const { data: plannerData } = useQuery<{ tasks?: TaskMap }>({
+  const { data: plannerData } = useQuery<{ tasks?: TaskMap; updatedAt?: string | null }>({
     queryKey: ["planner"],
     queryFn: async () => {
       const res = await fetchWithSessionRetry("/api/planner");
@@ -370,6 +403,57 @@ export default function HomeClient({
       ({} as TaskMap)
     );
   }, [homeData?.planner?.tasks, plannerData?.tasks]);
+
+  // A tick is written straight into both plan caches; the PATCH follows and a
+  // failure puts it back. No refetch — the old path invalidated all of
+  // /api/home for a boolean it had already painted.
+  const toggleTask = usePlanTaskToggle(homeUid);
+
+  // The other half: while this tab is visible, and again whenever the reader
+  // comes back to it, ask which revision the plan is on and refetch only if
+  // their phone moved it. One ~40-byte request per check, and nothing at all
+  // while the tab sits in the background. See `plan-sync.ts` for why this is
+  // not a socket.
+  usePlanSync({
+    uid: homeUid,
+    updatedAt: homeData?.planner?.updatedAt ?? plannerData?.updatedAt ?? null,
+    enabled: !!user && !sessionSyncing,
+  });
+
+  // Which calendar day is "today" depends on `profile.timezone`, and an unset
+  // one falls back to Asia/Tashkent — so a reader whose device lives in
+  // another zone watches yesterday's route here while their phone (which keys
+  // days by the device clock) ticks today's. Report the device zone when the
+  // profile disagrees, then refetch so localDate and the plan day move
+  // together. A `telegramTimezone` set by reminder prefs still outranks this
+  // server-side, deliberately — hence the extra profileTz check, which stops
+  // an overridden account from re-reporting on every load. Once per mount;
+  // the PATCH is idempotent and a failure is retried by the next visit.
+  const tzReported = useRef(false);
+  useEffect(() => {
+    if (!user || sessionSyncing || !homeData || tzReported.current) return;
+    let deviceTz: string | null = null;
+    try {
+      deviceTz = Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+    } catch {
+      /* no zone to report */
+    }
+    if (!deviceTz) return;
+    const profileTz = (homeData.profile as { timezone?: unknown } | undefined)?.timezone;
+    if (homeData.timezone === deviceTz || profileTz === deviceTz) return;
+    tzReported.current = true;
+    void fetchWithSessionRetry("/api/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ timezone: deviceTz }),
+    })
+      .then((res) => {
+        if (res.ok) void queryClient.invalidateQueries({ queryKey: homeQueryKey(homeUid) });
+      })
+      .catch(() => {
+        /* offline — the next load retries */
+      });
+  }, [user, sessionSyncing, homeData, homeUid, queryClient]);
 
   const profile = homeData?.profile ?? null;
   // Server's tz-aware calendar day (Asia/Tashkent by default) — must match how
@@ -437,6 +521,13 @@ export default function HomeClient({
     setQuoteIdx(Math.floor(Math.random() * MOTIVATION_QUOTES.length));
   }, []);
   const motivation = MOTIVATION_QUOTES[quoteIdx];
+  // `profile` is genuinely required — without the payload we do not know
+  // whether this account has onboarded, and guessing either way is worse than
+  // waiting. What must never happen again is that gap being *silent*: the
+  // query used to resolve `null` on a failed fetch, so a first-run account
+  // whose dashboard 401'd simply never saw the modal, and read the page's
+  // fallbacks back as data it had entered. `homeUnavailable` now renders in
+  // its place, with a retry.
   const needsOnboarding =
     !!user &&
     !sessionSyncing &&
@@ -452,6 +543,10 @@ export default function HomeClient({
       focusSkills: v.focusSkills,
       weeklyXpGoal: v.weeklyXpGoal,
       dailyMinGoal: v.dailyMinGoal,
+      // Only when they reported a real sitting. Omitted rather than nulled:
+      // the route's allowlist copies what is present, so sending nothing
+      // leaves any existing record alone.
+      ...(v.lastTest ? { lastTest: v.lastTest } : {}),
       onboarded: true,
     };
 
@@ -595,7 +690,13 @@ export default function HomeClient({
   const isHydrating =
     !homeData &&
     (authLoading || sessionSyncing || (!!user && (isLoading || isFetching)));
-  const loadingProfile = isHydrating;
+  // The dashboard asked and was refused, and there is no cached copy to fall
+  // back on. Every readout below has a fallback for a missing field — target
+  // band 7.0, streak 0, an empty plan — and rendering them here would report
+  // a failed request as a description of the account. Hold the skeletons and
+  // say so instead; the banner is what stops that reading as a hang.
+  const homeUnavailable = !homeData && homeFailed;
+  const loadingProfile = isHydrating || homeUnavailable;
   const loadingCourse = isHydrating;
   const loadingChallenges = isHydrating;
 
@@ -813,6 +914,25 @@ export default function HomeClient({
       <Navbar />
 
       <main className="mx-auto relative max-w-[1200px] px-8 pt-6 pb-24 max-md:px-4 max-md:pt-4 max-md:pb-28">
+        {homeUnavailable && (
+          <div
+            role="alert"
+            className="mb-5 flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 max-md:mb-4 max-md:px-3.5"
+          >
+            <WarningCircle size={20} weight="duotone" className="shrink-0 text-amber-500" />
+            <p className="flex-1 text-sm text-foreground max-md:text-xs">
+              We couldn&rsquo;t load your dashboard. Nothing below is your data yet.
+            </p>
+            <button
+              type="button"
+              onClick={() => void refetchHome()}
+              className="shrink-0 rounded-full border border-amber-500/40 px-3 py-1.5 text-xs font-bold text-amber-600 transition hover:bg-amber-500/15 dark:text-amber-400"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
         {/* Greeting + Stats */}
         <div className="mb-5 flex items-center justify-between gap-4 max-md:mb-4 max-md:flex-col max-md:items-start max-md:gap-2">
           {loadingProfile ? (
@@ -960,6 +1080,7 @@ export default function HomeClient({
               fallback={recommended}
               targetBand={targetBand}
               lastSessionLabel={recentSessions[0]?.label ?? null}
+              onToggle={toggleTask}
             />
 
             {/* Daily Challenge */}

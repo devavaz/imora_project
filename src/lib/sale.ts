@@ -40,12 +40,12 @@ export type Sale = {
  * price table itself changes.
  */
 export const SALE: Sale = {
-  id: "lock-in-2026-08-24",
+  id: "lock-in-2026-08-31",
   enabled: true,
   label: "Lock in sale",
   pct: 50,
   checkoutPct: 0,
-  endsAt: "2026-08-23T19:00:00.000Z", // 2026-08-24 00:00 Tashkent (UTC+5)
+  endsAt: "2026-08-30T19:00:00.000Z", // 2026-08-31 00:00 Tashkent (UTC+5)
 };
 
 /** Hard ceiling — mirrors the cap in applyReferralDiscount. */

@@ -62,6 +62,10 @@ npm run courses:validate -- start ielts-101
 # 4b. Brief-grounded courses: every study-attached number must trace to a dossier
 npm run courses:numbers -- start aniq-fikrlash
 
+# 4c. Author each lesson's knowledge check from its own finished body (resumable)
+npm run courses:quizzes -- start aniq-fikrlash
+npm run courses:quizzes -- --merge-only        # re-fold quizzes/*.json → curriculum.json
+
 # 5. Publish to Neon — what the app actually reads
 npm run courses:publish            # curriculum + every changed lesson body
 npm run seed:curriculum -- --dry-run
@@ -99,6 +103,7 @@ only for runtime AI grading).
 | `scripts/courses/briefs/<course>/` | Per-lesson brief directory: `_contract.md` + one dossier per lesson slug |
 | `scripts/courses/gen-dossiers.mjs` | Researches one dossier per lesson into a brief directory (web-grounded, resumable) |
 | `scripts/courses/check-numbers.mjs` | Flags numbers a lesson attaches to a study that its dossier does not support |
+| `scripts/courses/gen-quizzes.mjs` | Authors each lesson's knowledge check → `src/data/courses/quizzes/` + `curriculum.json` |
 | `scripts/courses/gen-sources.mjs` | Lifts each lesson's citations out of its dossier → `src/data/courses/sources/` |
 | `scripts/courses/lesson-clean.mjs` | `cleanLessonBody` — strips generator commentary **and** LaTeX |
 | `scripts/validate-lessons.mjs` | Static MDX check (run before publishing) |
@@ -229,6 +234,44 @@ into a lesson. MDX parses `{` as the start of a JS expression, so that one span
 throws at render time and the lesson 500s. `cleanLessonBody` flattens maths on
 every write path (generate, verify, seed) and `courses:validate` fails the build
 if any survives. Keep briefs LaTeX-free too.
+
+## Knowledge checks
+
+Every lesson closes with a four-question knowledge check, rendered in the
+lesson's right-hand pane and **required to finish the lesson** — `LessonShell`
+disables the complete button until the reader answers it. It is authored *after*
+the body, by `gen-quizzes.mjs`, from that lesson's finished MDX and nothing else:
+the body is the only source the prompt is allowed to test, so a quiz cannot
+introduce a fact the lesson never taught.
+
+The bar is not "four questions about this topic" — it is **a reader who skipped
+the body cannot pass**. A question a competent IELTS candidate answers cold
+trains nothing and quietly makes the gate meaningless, so the prompt pushes
+towards the lesson's own distinctions, traps and cited studies, with the
+lesson's own named mistakes as distractors.
+
+Three things the generator enforces that a prompt alone does not:
+
+- **Language follows the course.** An Uzbek course gets an Uzbek quiz. A model
+  handed an Uzbek body still drifts into English on the JSON tail, so a `uz`
+  course whose quiz does not read as Uzbek is rejected and re-asked.
+- **The correct option is shuffled.** Models park the answer in slot A far more
+  often than chance, and a reader spots that long before they spot the teaching.
+  Each quiz is permuted on a seed derived from `skill/course/lesson`, so the
+  shuffle is stable — a re-merge must never reshuffle answers under a reader
+  mid-course.
+- **No meta-references.** "According to the lesson…" tests whether someone
+  remembers a document, not whether they understood the mechanism. Rejected.
+
+**Why quizzes live in two places.** Each is written to
+`src/data/courses/quizzes/<skill>/<course>/<lesson>.json` and *also* folded into
+`curriculum.json`, which is what ships to Neon and what the page reads as
+`lesson.quiz`. The per-lesson file is what makes the job shardable: 342 lessons
+at ~1 CLI minute each is a working day sequentially, and shards that each wrote
+`curriculum.json` directly would have the last one to finish silently drop
+everything the others authored. Every run re-merges the whole directory at the
+end, and `src/data/courses/quizzes.test.ts` fails if the two copies drift —
+only the `curriculum.json` copy is ever served, so drift is invisible in the app.
 
 ## Voice + variety
 

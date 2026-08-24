@@ -25,6 +25,7 @@ import {
   toFingerprint,
   type SessionFingerprint,
 } from "@/lib/aggregates";
+import { planStamp } from "@/lib/planner/stamp";
 import { isUnavailablePlanTaskHref } from "@/data/cambridge/retired";
 import {
   computePracticeAccuracy,
@@ -61,7 +62,7 @@ export type HomePayload = {
   dailyStudy: { date: string; label: string; minutes: number }[];
   timezone: string;
   localDate: string;
-  planner: { tasks: Record<string, unknown>; config: unknown };
+  planner: { tasks: Record<string, unknown>; config: unknown; updatedAt: string | null };
 };
 
 /** JSON-safe clone for RSC props (strips Firestore Timestamps etc.). */
@@ -163,6 +164,11 @@ export async function getHomePayload(user: SessionUserLike): Promise<HomePayload
   const planner = {
     tasks: scrubRetiredPlanTasks((planData?.tasks ?? {}) as Record<string, unknown>),
     config: planData?.config ?? null,
+    // Baseline for the cross-device version check: the home payload is where
+    // the web's Today's Route gets its plan, so it is where the client learns
+    // which revision it is holding. Without it, the first focus check after a
+    // long idle has nothing to compare against and silently does nothing.
+    updatedAt: planStamp(planData as Record<string, unknown> | null),
   };
 
   let sessionDatas: SessionFingerprint[] = recentDoc.exists
