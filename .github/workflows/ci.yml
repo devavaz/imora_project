@@ -23,15 +23,13 @@ jobs:
       - name: Lint
         run: npm run lint -- --max-warnings 9999
 
-      # Checking this program takes ~2.07GB of heap (measured with
-      # --extendedDiagnostics: ~4M lines of .d.ts plus the generated content),
-      # and the runner's default V8 ceiling is ~2GB — it OOMed here at 2044MB
-      # while fitting on dev machines. No single input dominates (dropping the
-      # largest JSON import saved 16MB), so the fix is headroom.
+      # This once OOMed at the runner's ~2GB default heap: `googleapis` alone
+      # was 3.4M of the program's 4.1M lines of types, for a calendar-sync
+      # button. The feature is gone and typecheck measures ~1.0GB now — if
+      # this step ever OOMs again, find the package to blame with
+      # `tsc --listFilesOnly` before reaching for NODE_OPTIONS headroom.
       - name: Typecheck
         run: npm run typecheck
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
 
       - name: Test
         run: npm run test:run
