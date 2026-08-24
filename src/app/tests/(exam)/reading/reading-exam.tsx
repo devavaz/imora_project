@@ -702,7 +702,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
               left-right arrow. Not a grip — that reads as a web splitter. */}
           <span
             className={cn(
-              "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center border bg-white text-[13px] leading-none transition-colors",
+              "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center border bg-white text-[13px] leading-none transition-colors max-md:hidden",
               isDragging
                 ? "border-[#568cc3] text-[#568cc3]"
                 : "border-[#767676] text-black group-hover:bg-[#e9e9e9]",

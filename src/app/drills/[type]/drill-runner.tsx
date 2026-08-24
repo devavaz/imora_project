@@ -7,7 +7,6 @@ import { toast } from "@/lib/toast";
 import { ArrowRight, Eye, EyeOff, RefreshCcw, Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import type { QuestionGroup, QuestionType } from "@/data/cambridge/types";
@@ -1007,7 +1006,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
             className="absolute inset-0 bg-black/45 backdrop-blur-[3px] animate-in fade-in duration-150"
             onClick={() => setShowCompletionModal(false)}
           />
-          <div className="relative z-10 w-full max-w-lg rounded-2xl border border-border dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-[0_20px_60px_rgba(0,0,0,0.14)] p-6 space-y-6 animate-in zoom-in-95 duration-150">
+          <div className="relative z-10 w-full max-w-xl rounded-2xl border border-border dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-[0_24px_80px_rgba(0,0,0,0.18)] p-6 sm:p-7 space-y-6 animate-in zoom-in-95 duration-150">
             {/* Header */}
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-brand-primary mb-1">
@@ -1034,64 +1033,71 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
               </p>
             </div>
 
-            {/* Summary card */}
-            <Card>
-              <CardContent className="py-5 space-y-5">
-                <div className="flex items-center gap-5">
-                  <div className="flex flex-col items-center justify-center w-24 h-24 rounded-lg bg-brand-surface border border-brand-primary/15">
-                    <span className="text-xsmall font-mono uppercase text-brand-primary/70">
-                      Correct
-                    </span>
-                    <span className="text-2xl font-bold text-brand-primary font-mono">
-                      {totals.correct}/{totals.total}
-                    </span>
-                  </div>
-                  <div className="flex flex-col items-center justify-center w-24 h-24 rounded-lg bg-brand-primary text-white">
-                    <span className="text-xsmall font-mono uppercase opacity-80">
-                      Accuracy
-                    </span>
-                    <span className="text-2xl font-bold font-mono">
-                      {totals.total === 0
-                        ? "0%"
-                        : `${Math.round((totals.correct / totals.total) * 100)}%`}
-                    </span>
-                  </div>
-                  <div className="flex-1 space-y-1 text-xs text-muted-foreground">
-                    <p>
-                      <strong className="text-foreground font-semibold">
-                        {drills.length}
-                      </strong>{" "}
-                      drill{drills.length === 1 ? "" : "s"} completed.
-                    </p>
-                    <p>
-                      One question type, focused practice — that&apos;s how the
-                      6.5→7.5 gap closes.
-                    </p>
-                  </div>
+            {/* Summary */}
+            <div className="space-y-4">
+              <div className="flex items-stretch gap-3">
+                <div className="flex w-28 shrink-0 flex-col items-center justify-center rounded-xl bg-brand-primary py-4 text-white shadow-lg shadow-brand-primary/25">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider opacity-80">
+                    Accuracy
+                  </span>
+                  <span className="mt-0.5 text-3xl font-bold font-mono">
+                    {totals.total === 0
+                      ? "0%"
+                      : `${Math.round((totals.correct / totals.total) * 100)}%`}
+                  </span>
                 </div>
+                <div className="flex w-28 shrink-0 flex-col items-center justify-center rounded-xl border border-brand-primary/15 bg-brand-surface py-4">
+                  <span className="text-[11px] font-mono uppercase text-brand-primary/70">
+                    Correct
+                  </span>
+                  <span className="mt-0.5 text-3xl font-bold text-brand-primary font-mono">
+                    {totals.correct}/{totals.total}
+                  </span>
+                </div>
+                <div className="flex-1 space-y-1 self-center text-xs text-muted-foreground">
+                  <p>
+                    <strong className="text-foreground font-semibold">
+                      {drills.length}
+                    </strong>{" "}
+                    drill{drills.length === 1 ? "" : "s"} completed.
+                  </p>
+                  <p>
+                    One question type, focused practice — that&apos;s how the
+                    6.5→7.5 gap closes.
+                  </p>
+                </div>
+              </div>
 
-                <div className="space-y-1.5">
-                  <h4 className="text-xsmall uppercase font-bold tracking-widest text-muted-foreground">
-                    Per-drill breakdown
-                  </h4>
-                  <div className="flex flex-wrap gap-2 text-[11px]">
-                    {perDrillScores.map((s, idx) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1 font-mono"
-                      >
-                        <span className="text-muted-foreground">
-                          Drill {idx + 1}
-                        </span>
-                        <span className="text-foreground font-semibold">
-                          {s.correct}/{s.total}
-                        </span>
+              <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+                <div
+                  className="h-full rounded-full bg-brand-primary transition-all"
+                  style={{
+                    width: `${totals.total === 0 ? 0 : Math.round((totals.correct / totals.total) * 100)}%`,
+                  }}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <h4 className="text-xsmall uppercase font-bold tracking-widest text-muted-foreground">
+                  Per-drill breakdown
+                </h4>
+                <div className="flex flex-wrap gap-2 text-[11px]">
+                  {perDrillScores.map((s, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1 font-mono"
+                    >
+                      <span className="text-muted-foreground">
+                        Drill {idx + 1}
                       </span>
-                    ))}
-                  </div>
+                      <span className="text-foreground font-semibold">
+                        {s.correct}/{s.total}
+                      </span>
+                    </span>
+                  ))}
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </div>
 
             {/* Buttons */}
             <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-border">

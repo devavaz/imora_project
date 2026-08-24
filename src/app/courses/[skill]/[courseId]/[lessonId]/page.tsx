@@ -6,6 +6,7 @@ import { MDXRemote } from "next-mdx-remote/rsc";
 import remarkGfm from "remark-gfm";
 import { type SkillKey, skillSeoLabel } from "@/data/courses/ielts-curriculum";
 import { getLesson, getLessonBody } from "@/data/courses/ielts-curriculum.server";
+import { getLessonSources } from "@/data/courses/sources";
 import { canAccessCourse } from "@/lib/pro/server";
 import { ProExamGate } from "@/components/ProExamGate";
 import LessonShell from "./LessonShell";
@@ -238,6 +239,8 @@ export default async function LessonPage({ params }: Params) {
         prev={prev ? { slug: prev.slug, title: prev.title } : null}
         next={next ? { slug: next.slug, title: next.title } : null}
         quiz={lesson.quiz ?? TEST_QUIZ}
+        sources={getLessonSources(skill, courseId, lessonId)}
+        courseLang={course.lang}
         isFreeContent={access.isFree}
       >
         <MDXRemote

@@ -83,6 +83,29 @@ npm run r2:upload:dry    # dry-run preview
 
 ## Architecture
 
+### The mobile app compiles against this repo
+
+`../imoramobile` (the native iOS/Android app) is a second consumer of this
+codebase, in two ways that are invisible from here unless you know to look:
+
+- **`src/lib` is aliased into its bundle as `@shared`.** Pure modules only —
+  `vocab/srs.ts` and `curriculum-core.ts` today. React Native evaluates these
+  files: an import of `fs`, `next/*`, React, or anything reading
+  `localStorage` breaks the other app at *its* build, not yours.
+  `curriculum-core.ts` is the single declaration of the curriculum types, the
+  quiz shape, and `XP_PER_LESSON` — it exists because that constant was once
+  declared four times across three repos and drifted (mobile paid 20 against
+  the web's 25). Shared truth goes there, once; renames need both repos
+  typechecking in the same sitting.
+- **Its course content is generated from the same Neon rows this app serves**
+  (`documents` collections `curriculum` and `lessons`), by
+  `imoramobile/scripts/gen-courses.mjs`. Reshaping those documents or the MDX
+  block vocabulary means regenerating and re-shipping the mobile catalogue,
+  not just redeploying here.
+
+(`../ImoraAdmin` still carries its own copy of `ielts-curriculum.ts` — not yet
+on the shared module.)
+
 ### Tech stack
 Next.js 16 (App Router) + React 19, TypeScript, Tailwind CSS v4, Firebase Auth (session cookie), **Neon Postgres** as the product document store (`src/lib/db` — Firestore-shaped wrapper over a `documents` table), Firebase Admin **only** as the Cambridge catalog fallback, Cloudflare R2 for media, LemonSqueezy + UzCard for payments, Telegram login + reminders, Vitest for unit tests.
 

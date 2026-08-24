@@ -91,6 +91,31 @@ export const COURSE_SHAPES = {
     "MUALLIF BILAN SUHBAT: the questions a sceptical adult learner would put to this author, each answered from what the book and the research actually say.",
     "KUTUBXONA XARITASI: place this book among its neighbours — what it answers that the others do not — and teach its distinctive contribution through those contrasts.",
   ],
+  // Mechanism-per-lesson course: each lesson is ONE way reasoning fails, plus
+  // the evidence for the fix. The default exam-technique shapes do not fit a
+  // subject with no question types, so this bank replaces them outright.
+  "aniq-fikrlash": [
+    "TAJRIBA XONASI: put the reader inside the landmark experiment as a participant — give them the task and let them answer — before anything is named or explained.",
+    "IKKI EKSPERT: two competent researchers who disagree about this effect; run the disagreement honestly at full strength on both sides, then say what survives it.",
+    "RAQAM TARIXI: build the lesson around a single number — where it came from, what it does not mean, and how to use it without turning it into superstition.",
+    "QAROR KUNDALIGI: follow one adult's decision log across three or four weeks, and mine each entry for the mechanism at work in it.",
+    "TAKRORLANISH HISOBOTI: the effect's replication history is the spine — the original result, the doubts, the re-analysis, and its standing today.",
+    "TESKARI MISOL: open with a case where this so-called bias gives the RIGHT answer, then find the conditions under which it genuinely fails.",
+    "SUD: put the claim on trial — argue it at its strongest, cross-examine it with the evidence, then deliver a working verdict the reader can act on.",
+    "INSHO USTIDA: take one Task 2 paragraph quietly corrupted by this mechanism and repair it in stages, teaching the mechanism through each repair.",
+    "YANGILIK LENTASI: start from a statistic as it is met in the wild — a headline, a graph, an advert — and take it apart piece by piece.",
+    "SAVOL-JAVOB: the questions a sceptical adult would put to this research, each answered from what the studies actually found.",
+    "MEXANIZM: show how the effect works step by step, then teach the reader exactly where the chain can be broken.",
+    "TARIXIY VOQEA: one documented episode where this mechanism cost real money, time or lives — the story first, the principle extracted from it.",
+    "TISHLI CHEKLIST: a checklist where every item carries its own failure condition — how the reader knows they are doing it wrong.",
+    "UCH SINOV: three short self-tests the reader takes as they read, each one revealing a different face of the mechanism.",
+    "PUL: teach the mechanism first in money decisions, where it is easiest to feel, then transfer it to studying and to the exam.",
+    "XARITA: place this effect among its neighbours — what it explains that the nearby ones do not — and teach it through those contrasts.",
+    "USTOZ IZOHLARI: how an experienced tutor spots this mechanism in a student's essay or speaking answer, and what they do about it.",
+    "BIR HAFTALIK KUZATUV: seven days of noticing, each day pointed at a different facet of the same mechanism.",
+    "NAZARIYADAN MASHQQA: start from the abstract finding and build one drill out of it in stages, tightening it until it is exam-ready.",
+    "NIMA ISHLAMAYDI: begin with the debiasing fixes that FAILED under testing, and arrive at the few that actually hold up.",
+  ],
 };
 
 /** The shape bank a course draws on: its own when it has one, else the default. */

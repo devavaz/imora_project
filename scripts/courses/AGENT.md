@@ -22,6 +22,12 @@ unless asked.
   20 lessons, one famous book each (Adler, Krashen, Nation, Make It Stick, Peak,
   Atomic Habits…), grounded in the per-lesson dossiers under
   `briefs/eng-yaxshi-kitoblar/`.
+- `start` / `aniq-fikrlash` (**Aniq fikrlash: dalilga asoslangan fikrlash**) —
+  20 lessons, one reasoning mechanism each (base rates, anchoring, regression to
+  the mean, survivorship, forecasting…), grounded in the per-lesson dossiers
+  under `briefs/aniq-fikrlash/`. Every lesson must carry the effect's
+  **replication status**, not just its famous experiment — that requirement is
+  what separates it from a bias listicle, and it is enforced by the contract.
 
 See *Non-English courses* below before touching either.
 
@@ -36,6 +42,10 @@ npm run courses:add -- <start|listening|reading|writing|speaking> ["theme hint"]
 # Example — IELTS 101 under Start here:
 npm run courses:add -- start "IELTS 101 — beginner whole-exam overview; slug ielts-101; title exactly IELTS 101"
 
+# 1b. Research the per-lesson dossiers of a directory-brief course (resumable)
+npm run courses:dossiers -- start aniq-fikrlash
+npm run courses:dossiers -- start aniq-fikrlash --only=bazaviy-daraja --force
+
 # 2. Write the MDX body for every lesson missing one (resumable)
 npm run courses:gen
 
@@ -48,6 +58,9 @@ npm run courses:verify -- start ielts-101
 
 # 4. Static-check the MDX (unclosed tags, unknown components, braces, LaTeX)
 npm run courses:validate -- start ielts-101
+
+# 4b. Brief-grounded courses: every study-attached number must trace to a dossier
+npm run courses:numbers -- start aniq-fikrlash
 
 # 5. Publish to Neon — what the app actually reads
 npm run courses:publish            # curriculum + every changed lesson body
@@ -84,6 +97,9 @@ only for runtime AI grading).
 | `scripts/courses/course-lang.mjs` | Per-course `lang` + research-`brief` grounding blocks |
 | `scripts/courses/briefs/*.md` | Research briefs — a course's own evidence contract |
 | `scripts/courses/briefs/<course>/` | Per-lesson brief directory: `_contract.md` + one dossier per lesson slug |
+| `scripts/courses/gen-dossiers.mjs` | Researches one dossier per lesson into a brief directory (web-grounded, resumable) |
+| `scripts/courses/check-numbers.mjs` | Flags numbers a lesson attaches to a study that its dossier does not support |
+| `scripts/courses/gen-sources.mjs` | Lifts each lesson's citations out of its dossier → `src/data/courses/sources/` |
 | `scripts/courses/lesson-clean.mjs` | `cleanLessonBody` — strips generator commentary **and** LaTeX |
 | `scripts/validate-lessons.mjs` | Static MDX check (run before publishing) |
 | `scripts/seed-curriculum.mjs` | curriculum.json → Neon `curriculum/ielts` |
@@ -150,6 +166,31 @@ briefs/eng-yaxshi-kitoblar/
   …
 ```
 
+Dossiers are written either by hand (as `eng-yaxshi-kitoblar`'s were) or by
+`npm run courses:dossiers -- <skill> <course>`, which runs one web-grounded
+research pass per lesson into `<slug>.md`. Its output contract is deliberately
+strict in two places: a **section 9** listing every number with its source and a
+**section 10** of UNVERIFIED claims and folklore. Any figure absent from section
+9 must not appear anywhere in the dossier — without that rule an unsourced
+percentage drifts into a prose section and the writer, quite reasonably, teaches
+it as fact. Budget with `COURSES_DOSSIER_TIMEOUT_MS` (default 600s; research
+browses before it drafts).
+
+A generated lesson does not usually invent a study — it sharpens a number inside
+a real one (a sample of 144 written as 120, a range of -0.33..-0.44 narrowed to
+-0.38..-0.42). Prose reads identically either way, so `courses:numbers` checks
+figures **in context**: for each researcher named in a lesson sentence, every
+number in that sentence must appear near that study in the dossier, anchored on
+the cited year where there is one. Checking whether a number appears *anywhere*
+in the dossier is worthless — a 2,000-word dossier contains nearly every
+two-digit number by accident.
+
+Re-running `--force` over an existing dossier can legitimately change its facts:
+a second research pass may cite a different paper by the same author in the same
+year, with a different sample and different results. Neither dossier is wrong,
+but a lesson written against the old one is. Regenerate the lesson too, or do not
+force the dossier.
+
 `briefBlock()` reads `_contract.md`; `lessonBriefBlock(brief, lessonSlug)` adds
 `<lesson-slug>.md`. Both generation and verification get the pair, so the
 fact-checker sees the same evidence the writer did — otherwise it "corrects"
@@ -201,8 +242,8 @@ if any survives. Keep briefs LaTeX-free too.
   course slug. The default `LESSON_SHAPES` are written for exam-technique courses
   ("descriptor-backwards", "examiner's eye"); a course on another subject has to
   bend every one of them, and bent shapes converge — which is how twenty lessons
-  end up reading like one lesson twenty times. `eng-yaxshi-kitoblar` ships its own
-  bank of 20.
+  end up reading like one lesson twenty times. `eng-yaxshi-kitoblar` and
+  `aniq-fikrlash` each ship their own bank of 20.
 - Verification must **not** rewrite for style.
 
 ---
@@ -225,7 +266,15 @@ single one-line paragraph, never a bullet list; avoid stray `<`/`>` outside comp
 ## Rules
 
 - **No visible citations** — grounding/verification happen during generation, but
-  lessons ship clean (no "Sources" footer).
+  lessons ship clean (no "Sources" footer). For brief-grounded courses the
+  citations are shown *beside* the prose instead: `npm run courses:sources --
+  <skill> <course>` lifts them out of each dossier into
+  `src/data/courses/sources/<skill>__<course>.json`, and the lesson shell renders
+  them in a provenance modal (`LessonProvenance.tsx`) behind a "Manbalar" button.
+  Two traps, both hit in the first run: a source title the model *paraphrases* is
+  a fabricated reference, so any title not present in the dossier is recovered
+  from it or dropped — and a dossier frequently cites a study by author and year
+  with **no** title, so requiring one silently discards most of the list.
 - **Resumable** — `gen-lessons.mjs` skips lessons whose `.mdx` already exists
   (>300 bytes). `verify-lessons.mjs` is idempotent (a clean lesson is left
   byte-for-byte unchanged).

@@ -632,12 +632,12 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
       <CdPartBanner title={`Part ${currentTask.number}`} description={taskSpend} />
 
       {/* Split: question | response (CDI-style) */}
-      <div ref={panesContainerRef} className="relative flex min-h-0 flex-1 overflow-hidden">
+      <div ref={panesContainerRef} className="relative flex min-h-0 flex-1 overflow-hidden max-md:flex-col">
         {/* LEFT — prompt */}
         <div
           style={{ width: `${leftPercent}%` }}
           className={cn(
-            "flex h-full min-w-0 flex-col overflow-y-auto bg-white",
+            "flex h-full min-w-0 flex-col overflow-y-auto bg-white max-md:!h-[35%] max-md:!min-h-[140px] max-md:!w-full",
             !isDragging && "transition-[width] duration-150",
           )}
         >
@@ -681,14 +681,14 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
           }}
           onDoubleClick={() => setLeftPercent(48)}
           className={cn(
-            "relative w-px shrink-0 cursor-col-resize select-none bg-border focus:outline-none",
+            "relative w-px shrink-0 cursor-col-resize select-none bg-border focus:outline-none max-md:h-px max-md:w-full max-md:cursor-row-resize",
             isDragging && "bg-primary",
           )}
         >
           <div className="absolute inset-y-0 -left-2 -right-2" />
           <span
             className={cn(
-              "absolute top-1/2 left-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md border border-border bg-white text-muted shadow-sm",
+              "absolute top-1/2 left-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md border border-border bg-white text-muted shadow-sm max-md:hidden",
               isDragging && "border-primary text-primary",
             )}
           >
@@ -700,7 +700,7 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
         <div
           style={{ width: `${100 - leftPercent}%` }}
           className={cn(
-            "flex h-full min-w-0 flex-col bg-white",
+            "flex h-full min-w-0 flex-col bg-white max-md:!h-auto max-md:!min-h-0 max-md:!w-full max-md:flex-1",
             !isDragging && "transition-[width] duration-150",
           )}
         >

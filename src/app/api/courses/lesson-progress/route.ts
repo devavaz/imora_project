@@ -9,8 +9,7 @@ import { localDateString, profileTimeZone } from "@/lib/local-day";
 
 export const dynamic = "force-dynamic";
 
-// XP granted the first time a curriculum lesson is completed.
-const XP_PER_LESSON = 25;
+import { XP_PER_LESSON } from "@/lib/curriculum-core";
 
 // Study time credited per lesson. Lessons are not timed yet, so the curriculum's
 // declared `minutes` stands in — this is what feeds the home "Studied · 7 days"

@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock } from "lucide-react";
+import { useRef, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { CaretRight, Check, CheckCircle, Lightning, Sparkle } from "@phosphor-icons/react";
 
 import Navbar from "@/components/Navbar";
+import AnimatedNumber from "@/components/AnimatedNumber";
 import { PageShell } from "@/components/PageShell";
 import { LessonChrome, type LessonSegment } from "@/components/lesson/LessonChrome";
 import { LessonBody } from "@/components/admission/LessonBody";
@@ -12,6 +14,8 @@ import { LessonNotes } from "@/components/admission/LessonNotes";
 import { LessonVideo } from "@/components/admission/LessonVideo";
 import { findAdmissionLesson, isLessonPublished } from "@/data/admission/packages";
 import { useAdmissionProgress } from "@/lib/admission/lesson-notes";
+import { useProfile } from "@/hooks/useProfile";
+import { playReward } from "@/lib/sound";
 
 function pick(v: string | string[] | undefined): string {
   return Array.isArray(v) ? v[0] ?? "" : v ?? "";
@@ -20,17 +24,27 @@ function pick(v: string | string[] | undefined): string {
 /**
  * Lesson shell for admission packages: watch, read, take notes.
  *
- * Uses the same `LessonChrome` as course lessons — sticky header, segment bar,
- * 720px column — so the two learning surfaces read as one product. Unwritten
- * lessons stay inert segments rather than dead links.
+ * Same `LessonChrome` player as course lessons (`variant="split"`) so the two
+ * learning surfaces are one product — reading pane on the left, a working pane
+ * on the right, one forward button in the footer. Courses put a knowledge check
+ * in that right pane; packages have no quiz, so it holds the note pad.
+ *
+ * The header counters read XP and streak like courses do, but completing a
+ * package lesson awards no XP: progress here is localStorage-only (see
+ * `lib/admission/lesson-notes`) and there is no server surface to score it.
+ * Unwritten lessons stay inert segments rather than dead links.
  */
 export default function AdmissionLessonPage() {
   const params = useParams();
   const packageId = pick(params.packageId);
   const lessonSlug = pick(params.lessonSlug);
 
+  const router = useRouter();
   const found = findAdmissionLesson(packageId, lessonSlug);
   const { isDone, toggleDone } = useAdmissionProgress();
+  const { data: profile } = useProfile();
+  const [completing, setCompleting] = useState(false);
+  const navigated = useRef(false);
 
   if (!found || !isLessonPublished(found.lesson)) {
     return (
@@ -56,6 +70,29 @@ export default function AdmissionLessonPage() {
   const packagePath = `/admission/packages/${pkg.slug}`;
   const done = isDone(pkg.slug, lesson.slug);
   const isLast = !next;
+  const streak = profile?.streak || 0;
+  const xp = profile?.xp || 0;
+
+  const goNext = () => {
+    if (navigated.current) return;
+    navigated.current = true;
+    router.push(next ? `${packagePath}/${next.slug}` : packagePath);
+  };
+
+  const complete = () => {
+    if (completing) return;
+    setCompleting(true);
+
+    if (done) {
+      goNext();
+      return;
+    }
+
+    playReward();
+    toggleDone(pkg.slug, lesson.slug, true);
+    // Let the tick land before the route changes.
+    window.setTimeout(goNext, 280);
+  };
 
   const segments: LessonSegment[] = lessons.map((seg) => ({
     href: isLessonPublished(seg) ? `${packagePath}/${seg.slug}` : null,
@@ -70,16 +107,28 @@ export default function AdmissionLessonPage() {
 
   return (
     <LessonChrome
+      variant="split"
       closeHref={packagePath}
       prevHref={prev ? `${packagePath}/${prev.slug}` : null}
       nextHref={next ? `${packagePath}/${next.slug}` : null}
       segments={segments}
       barColor={accent}
+      asideLabel="Notes"
       headerRight={
-        <span className="flex flex-none items-center gap-1 rounded-full border border-border px-2.5 py-1 font-mono text-[11px] font-semibold text-muted-foreground">
-          <Clock size={12} strokeWidth={2.25} aria-hidden />
-          {lesson.minutes}m
-        </span>
+        /* Counters, not chips — the player header carries one accent (the
+           track), so pills would fight it for attention. */
+        <div className="flex flex-none items-center gap-3 max-sm:gap-2">
+          <div className="flex items-center gap-1" title={`${xp} XP`}>
+            <AnimatedNumber value={xp} className="text-sm font-bold tabular-nums text-muted" />
+            <Sparkle size={18} className="text-muted" />
+          </div>
+          <div className="flex items-center gap-1" title={`${streak}-day streak`}>
+            {streak > 0 && (
+              <span className="text-sm font-bold tabular-nums text-muted">{streak}</span>
+            )}
+            <Lightning size={18} weight="fill" className="text-brand-primary" />
+          </div>
+        </div>
       }
       eyebrow={
         <>
@@ -89,68 +138,40 @@ export default function AdmissionLessonPage() {
           <span className="text-[11px] font-medium text-muted">
             · Lesson {index + 1} of {lessons.length} · {lesson.minutes} min
           </span>
-          {done && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-primary">
-              <CheckCircle2 size={12} strokeWidth={2.5} aria-hidden /> Completed
-            </span>
-          )}
         </>
       }
       title={lesson.title}
-      belowArticle={
-        <LessonNotes
-          packageSlug={pkg.slug}
-          lessonSlug={lesson.slug}
-          accent={accent}
-          className="mt-8"
-        />
+      aside={
+        <LessonNotes packageSlug={pkg.slug} lessonSlug={lesson.slug} accent={accent} />
       }
       footer={
-        <>
-          {prev ? (
-            <Link
-              href={`${packagePath}/${prev.slug}`}
-              className="flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-muted transition-all hover:bg-surface hover:text-foreground"
-            >
-              <ArrowLeft size={14} strokeWidth={2.5} className="opacity-60" />
-              Previous
-            </Link>
-          ) : (
-            <div />
-          )}
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => toggleDone(pkg.slug, lesson.slug, !done)}
-              aria-pressed={done}
-              className="flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-bold transition-all active:scale-[0.98]"
-              style={
-                done
-                  ? {
-                      borderColor: `color-mix(in oklab, ${accent} 35%, var(--color-border))`,
-                      backgroundColor: `color-mix(in oklab, ${accent} 10%, transparent)`,
-                      color: accent,
-                    }
-                  : { borderColor: "var(--color-border)" }
-              }
-            >
-              {done ? <CheckCircle2 size={16} strokeWidth={2.5} /> : <Check size={16} strokeWidth={2.5} />}
-              {done ? "Completed" : "Mark complete"}
-            </button>
-
-            {!isLast && (
-              <Link
-                href={`${packagePath}/${next.slug}`}
-                className="flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.98]"
-                style={{ backgroundColor: accent }}
-              >
-                Next lesson
-                <ArrowRight size={14} strokeWidth={2.5} />
-              </Link>
-            )}
-          </div>
-        </>
+        <button
+          type="button"
+          onClick={complete}
+          disabled={completing}
+          data-click-sound={done ? undefined : "off"}
+          className={`flex items-center gap-2 rounded-lg px-6 py-3 text-sm font-bold transition-all active:scale-[0.98] ${
+            completing ? "cursor-not-allowed bg-border/60 text-muted shadow-none" : "hover:brightness-105"
+          }`}
+          /* Colour comes from the package accent, so it is inline rather than a
+             utility — otherwise the disabled `text-muted` and a `text-white`
+             class would collide on source order. */
+          style={
+            completing
+              ? undefined
+              : done
+                ? {
+                    backgroundColor: `color-mix(in oklab, ${accent} 12%, transparent)`,
+                    color: accent,
+                    boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${accent} 25%, transparent)`,
+                  }
+                : { backgroundColor: accent, color: "#fff" }
+          }
+        >
+          {done ? <CheckCircle size={18} weight="fill" /> : <Check size={18} weight="bold" />}
+          {isLast ? (done ? "Finish" : "Complete & Finish") : "Complete & Continue"}
+          {!isLast && <CaretRight size={14} weight="bold" />}
+        </button>
       }
     >
       <div className="space-y-6">
