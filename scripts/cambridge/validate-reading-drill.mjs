@@ -99,7 +99,16 @@ else {
       err(`group.range[1]=${end} but highest item number is ${maxItemNum} — they must match`);
     group.items.forEach((item, i) => {
       if (typeof item.number !== "number") err(`items[${i}].number missing`);
-      if (!item.prompt) err(`items[${i}].prompt missing`);
+      // Diagram/map labelling is the one type where a blank prompt is correct:
+      // the gap belongs *on* the drawing, referenced by its number, and the
+      // question-number badge beside the answer box is the label. A written
+      // prompt here is a definition of the answer ("transparent, curved outer
+      // part at the front of the eye"), which turns the task into a vocabulary
+      // quiz that needs neither the diagram nor the passage. Only excused once
+      // a drawing actually exists to carry the numbers.
+      const labelsOnImage =
+        (group.type === "diagram_labeling" || group.type === "map_labeling") && !!group.imageUrl;
+      if (!item.prompt && !labelsOnImage) err(`items[${i}].prompt missing`);
       // Evidence not required for NOT GIVEN / NOT GIVEN answers (nothing to highlight).
       const answer = raw.data?.answers?.[String(item.number)];
       const isNotGiven = typeof answer === "string" && answer.includes("NOT GIVEN");

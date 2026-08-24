@@ -75,6 +75,78 @@ run `node scripts/lib/layout-inventory.mjs <kind>` and pick an underused layout.
 New drills that pile onto the dominant shape fail validate (`scripts/lib/context-layout.mjs`).
 Layout banks live in `.grok/skills/gen-drill/SKILL.md` and `gen-reading-drill/SKILL.md`.
 
+**Map / plan and diagram labelling need a picture, and it has to reach R2.**
+Both types are defined by relating a description to a visual: "assesses the
+ability to understand … a description of a place, and to relate this to a
+visual representation … language expressing spatial relationships and
+directions" (ielts.org). A drill of either type with no image is not a hard
+drill, it is an unanswerable one — all 35 map drills shipped that way once.
+
+The drawings are generated, not hand-drawn. Specs live in
+`src/data/drill-maps/<id>.json` (plans, keyed to a listening episode) and
+`src/data/drill-diagrams/<id>.json` (cross-sections, keyed to a reading drill);
+`scripts/lib/plan-svg.mjs` renders them.
+
+```bash
+npm run drills:build-maps        # specs → public/drills/maps/*.svg + patch episodes.json
+npm run drills:build-diagrams    # specs → public/drills/diagrams/*.svg + patch reading drills
+npm run drills:validate-visual   # enforce the task-type rules (see below)
+npm run r2:upload:drills         # public/drills/** → R2 (required — see below)
+```
+
+The build derives the answer key *from the drawing*: a letter not on the plan
+fails the build. That is deliberate — the old keys were written with no picture
+to be consistent with, and eight drills ended up keyed A B C D E, scoreable
+without playing the audio. `build-maps` also rewrites `group.choices` to bare
+position letters; option text that repeats a question's place name is the
+answer key sitting in the payload.
+
+`validate-visual.mjs` encodes the published rules, each traceable to a source in
+its header: an image that resolves, more lettered positions than questions
+(the UCLES sample plan offers 9 for 5), a key that does not run in alphabetical
+order, and audio that never names the letter.
+
+**Twelve drills whose audio reads the key aloud are staged, not live.** Their
+rewritten narration sits in `src/data/tts/scripts-pending/<id>.json` and their
+re-lettered plan in `src/data/drill-maps/<id>.pending.json`; `build-maps` skips
+`.pending.json`, so the live audio, transcript and key stay consistent with each
+other until someone chooses to spend the TTS credits. Promote one at a time:
+
+```bash
+npm run drills:apply-rewrite -- <id>          # staged files → live (refuses if a letter is still read aloud)
+npm run tts:synth -- --script=<id> --provider=<the episode's ttsProvider>
+npm run drills:build-maps -- <id>
+npm run r2:upload:drills
+npm run drills:validate-visual -- <id>
+```
+
+The order is not negotiable: `synth.mjs` reads the script and writes the episode
+— transcript and drill included — into the manifest, so the staged script has to
+be in place first.
+
+`drills:relabel-plans` is what produced the `.pending.json` specs. It does not
+shuffle: letters go on in reading order across the plan while the questions stay
+in the order the recording visits them, and the key scrambles because those two
+orders differ — the same mechanism that gives UCLES's library plan its H G D B F.
+Where a recording happens to tour the site in reading order the two coincide, so
+a spec can set `letterOrder: "clockwise"` to letter round from the entrance
+instead.
+
+**Checking a plan is a human job — use the console.** `drills:validate-visual`
+proves a letter exists on the drawing; only a person can say whether the ticket
+office is really in the south-west corner the recording describes. get9admin's
+**Visuals** tab (`/visuals`) shows every map and diagram with its key and its
+rule findings on one screen, reading this repo through `GET9_REPO_DIR`. It
+imports `scripts/lib/visual-rules.mjs` directly, so the page and the CLI can
+never disagree — add a rule there, not in the admin app.
+
+**Upload after every build.** `resolveCambridgeAsset` rewrites every image path
+onto the R2 public domain as soon as `NEXT_PUBLIC_R2_PUBLIC_URL` is set — which
+it is in `.env.local` too — so the `public/` copy is the *upload source*, never
+a runtime fallback. A drill image that exists only under `public/` 404s in dev
+and in production alike. That is how two diagram drills pointed at JPGs nobody
+could see.
+
 R2 asset upload:
 ```bash
 npm run r2:upload        # upload Cambridge audio/images to R2
