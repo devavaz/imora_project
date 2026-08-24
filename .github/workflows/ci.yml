@@ -23,6 +23,11 @@ jobs:
       - name: Lint
         run: npm run lint -- --max-warnings 9999
 
+      # This once OOMed at the runner's ~2GB default heap: `googleapis` alone
+      # was 3.4M of the program's 4.1M lines of types, for a calendar-sync
+      # button. The feature is gone and typecheck measures ~1.0GB now — if
+      # this step ever OOMs again, find the package to blame with
+      # `tsc --listFilesOnly` before reaching for NODE_OPTIONS headroom.
       - name: Typecheck
         run: npm run typecheck
 

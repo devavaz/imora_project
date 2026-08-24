@@ -430,7 +430,6 @@ TELEGRAM_BOT_TOKEN                 # bot token for sending reminder messages
 TELEGRAM_WEBHOOK_SEC               # required — webhook fails closed if unset
 GEMINI_API_KEY                     # writing/speaking grade
 LEMONSQUEEZY_WEBHOOK_SECRET + LS_VARIANT_*
-GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET   # calendar sync
 ```
 
 See `.env.example` for the full list.

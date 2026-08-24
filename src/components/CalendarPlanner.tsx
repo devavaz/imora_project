@@ -559,65 +559,6 @@ export default function CalendarPlanner() {
     };
   })();
 
-  const [syncing, setSyncing] = useState(false);
-
-  const syncToGoogleCalendar = useCallback(async () => {
-    setSyncing(true);
-    try {
-      const res = await fetch("/api/calendar/sync", { method: "POST" });
-      const data = (await res.json().catch(() => ({}))) as {
-        needsAuth?: boolean;
-        created?: number;
-        updated?: number;
-        deleted?: number;
-        total?: number;
-        error?: string;
-      };
-
-      // `needsAuth` distinguishes "never connected / grant revoked" from a
-      // plain 401. Only the former should bounce the user through consent.
-      if (res.status === 401 && data.needsAuth) {
-        window.location.href = "/api/calendar/connect";
-        return;
-      }
-      if (!res.ok) throw new Error(data.error || "Sync failed");
-
-      const changed = (data.created ?? 0) + (data.updated ?? 0) + (data.deleted ?? 0);
-      toast.success(
-        changed === 0
-          ? "Google Calendar is already up to date."
-          : `Synced ${data.total ?? 0} day${data.total === 1 ? "" : "s"} to Google Calendar.`,
-      );
-    } catch {
-      toast.error("Could not sync to Google Calendar.");
-    } finally {
-      setSyncing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const status = new URLSearchParams(window.location.search).get("calendarSync");
-    if (!status) return;
-
-    // Strip the param first so a refresh does not replay the toast or re-sync.
-    window.history.replaceState({}, document.title, window.location.pathname);
-
-    if (status === "success") {
-      toast.success("Connected to Google Calendar. Syncing…");
-      syncToGoogleCalendar();
-      return;
-    }
-    if (status === "cancelled") return; // user backed out of consent, say nothing
-    toast.error(
-      status === "unconfigured"
-        ? "Google Calendar is not configured on this deployment yet."
-        : status === "expired"
-          ? "That connect link expired. Please try again."
-          : "Could not connect Google Calendar.",
-    );
-  }, [syncToGoogleCalendar]);
-
   if (isLoading) {
     return (
       <div className="w-full">
@@ -633,12 +574,6 @@ export default function CalendarPlanner() {
         {/* ── HEADER ── */}
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your path to target</h1>
-          {hasPlan && (
-            <button onClick={syncToGoogleCalendar} disabled={syncing}
-              className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60">
-              <CalendarBlank size={16} /> {syncing ? "Syncing…" : "Sync to Google Calendar"}
-            </button>
-          )}
         </div>
 
         {/* ── TAB BAR — same segmented control as the Practice Exams hub ── */}
