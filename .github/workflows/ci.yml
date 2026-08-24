@@ -23,8 +23,15 @@ jobs:
       - name: Lint
         run: npm run lint -- --max-warnings 9999
 
+      # Checking this program takes ~2.07GB of heap (measured with
+      # --extendedDiagnostics: ~4M lines of .d.ts plus the generated content),
+      # and the runner's default V8 ceiling is ~2GB — it OOMed here at 2044MB
+      # while fitting on dev machines. No single input dominates (dropping the
+      # largest JSON import saved 16MB), so the fix is headroom.
       - name: Typecheck
         run: npm run typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
 
       - name: Test
         run: npm run test:run
