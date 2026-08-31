@@ -25,6 +25,16 @@ export const COMPLETED_DRILLS_DOC = "completed_drills";
 export const COMPLETED_TESTS_DOC = "completed_tests";
 // Session modules that map to a /tests card (drives the completed_tests write).
 export const TEST_COMPLETION_MODULES = new Set(["reading", "listening", "writing", "speaking"]);
+// profiles/{uid}/aggregates/completed_episodes — { ids: string[] }. Podcast
+// episodes the learner has finished (dictation to the last sentence, or the
+// practice paper marked). Unlike drills and tests this is NOT derived from a
+// practice session: dictation records a session every few sentences, so "has a
+// podcast session" would light the check a third of the way in. The clients
+// post the id at the same moment they show the finish screen — see
+// POST /api/podcast/completed.
+export const COMPLETED_EPISODES_DOC = "completed_episodes";
+/** Soft cap on episode ids retained in the aggregate doc. */
+export const MAX_COMPLETED_EPISODE_IDS = 500;
 
 /** The subset of a practice_sessions doc the home dashboard derives from. */
 export interface SessionFingerprint {

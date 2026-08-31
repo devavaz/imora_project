@@ -34,7 +34,7 @@ const RECOMMENDED: ModalPlan = "6month";
 /* ─── What you get ───────────────────────────────────────────────────────────
    Stated once, in a Free vs Pro table. Free values are the real shipped limits
    — access.ts for content (1 pack per category, 1 drill per type, 1 course per
-   skill, the "saved" vocab deck), grade-quota.ts for AI marking (50/month per
+   skill, the Essential vocab deck, 1 podcast episode per show), grade-quota.ts for AI marking (50/month per
    module) and ai-quota.ts for tutor chat (20/day). Quoting them honestly sells
    Pro better than a column of crosses, so keep them in sync with those files
    rather than rounding them down. */
@@ -45,11 +45,11 @@ const COMPARISON: Comparison[] = [
   { label: "Full Cambridge & real-exam mock tests (200+)", free: "1 per category" },
   { label: "Drills on every question type (2,700+)", free: "1 per type" },
   { label: "Skill courses, listening → speaking", free: "1 per skill" },
-  { label: "Band 7+ vocabulary decks with spaced repetition", free: "1 sample card" },
+  { label: "Band 7+ vocabulary decks with spaced repetition", free: "Essential deck" },
   { label: "AI Writing band + line-by-line fixes", free: "50/month" },
   { label: "Speaking gym with AI examiner notes", free: "50/month" },
   { label: "Real test-day exam interface, server-scored", free: true },
-  { label: "Podcast room: BBC audio + karaoke transcripts", free: true },
+  { label: "Podcast room: BBC audio + karaoke transcripts", free: "1 per show" },
   { label: "Study plan, band tracker & Telegram nudges", free: true },
   {
     label: "Admission Center: consultant call, packages, shortlist",
@@ -86,7 +86,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "How do I pay?",
-    a: "UzCard/Humo transfer, then send your receipt to @askget9 on Telegram — Pro activates in about 5 minutes. International Visa/Mastercard checkout is also available.",
+    a: "UzCard/Humo transfer, then send your receipt to @imorasupport on Telegram — Pro activates in about 5 minutes. International Visa/Mastercard checkout is also available.",
   },
   {
     q: "Can I upgrade later?",

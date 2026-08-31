@@ -5,9 +5,12 @@ import { getUser } from "@/lib/auth-server";
 import { FieldValue } from "@/lib/db";
 import { apiError, apiUnauthorized, apiBadRequest } from "@/lib/api-error";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
-import { getSections } from "@/data/courses/ielts-curriculum.server";
+import { getCurriculumIndex } from "@/data/courses/ielts-curriculum.server";
 
-function courseExists(sections: Awaited<ReturnType<typeof getSections>>, slug: string): boolean {
+function courseExists(
+  sections: Awaited<ReturnType<typeof getCurriculumIndex>>,
+  slug: string,
+): boolean {
   return sections.some((s) => s.courses.some((c) => c.slug === slug));
 }
 
@@ -58,7 +61,7 @@ export async function POST(request: Request) {
       return apiBadRequest("Missing courseSlug");
     }
 
-    const sections = await getSections();
+    const sections = await getCurriculumIndex();
     if (!courseExists(sections, courseSlug)) {
       return apiBadRequest("Unknown course");
     }

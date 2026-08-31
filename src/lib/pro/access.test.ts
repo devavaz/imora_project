@@ -7,10 +7,15 @@ import {
   isFreeCourse,
   isFreeTestPack,
   isFreeVocabCard,
+  isFreeVocabDeck,
+  isFreeGrammarLesson,
+  hasAdmissionAccess,
+  isFreeAdmissionLesson,
   packKey,
   parsePackFromPath,
   selectFreeCourseKeys,
   selectFreeDrillIds,
+  selectFreePodcastIds,
   selectFreeTestPacks,
 } from "./access";
 
@@ -78,6 +83,54 @@ describe("drill + vocab free slots", () => {
   it("frees the first vocab card only", () => {
     expect(isFreeVocabCard(0)).toBe(true);
     expect(isFreeVocabCard(1)).toBe(false);
+  });
+
+  it("frees the Essential and My words decks", () => {
+    expect(isFreeVocabDeck("saved")).toBe(true);
+    expect(isFreeVocabDeck("mine")).toBe(true);
+    expect(isFreeVocabDeck("awl-1")).toBe(false);
+  });
+
+  it("frees the first grammar lesson only", () => {
+    expect(isFreeGrammarLesson(0)).toBe(true);
+    expect(isFreeGrammarLesson(1)).toBe(false);
+  });
+});
+
+describe("selectFreePodcastIds", () => {
+  it("picks one episode per show in catalog order", () => {
+    const free = selectFreePodcastIds([
+      { id: "6min-new", show: "6min" },
+      { id: "6min-old", show: "6min" },
+      { id: "news-new", show: "news" },
+      { id: "work-new", show: "work" },
+      { id: "news-old", show: "news" },
+    ]);
+    expect(free).toEqual(new Set(["6min-new", "news-new", "work-new"]));
+  });
+});
+
+describe("hasAdmissionAccess", () => {
+  const future = "2099-01-01T00:00:00.000Z";
+  it("allows 6-month and lifetime Pro", () => {
+    expect(hasAdmissionAccess({ isPro: true, proPlan: "6month", proExpiresAt: future })).toBe(true);
+    expect(hasAdmissionAccess({ isPro: true, proPlan: "lifetime" })).toBe(true);
+    expect(hasAdmissionAccess({ isPro: true })).toBe(true);
+  });
+  it("denies free, 1-month and 3-month", () => {
+    expect(hasAdmissionAccess({ isPro: false })).toBe(false);
+    expect(hasAdmissionAccess({ isPro: true, proPlan: "1month", proExpiresAt: future })).toBe(false);
+    expect(hasAdmissionAccess({ isPro: true, proPlan: "3month", proExpiresAt: future })).toBe(false);
+    expect(hasAdmissionAccess(null)).toBe(false);
+  });
+});
+
+describe("isFreeAdmissionLesson", () => {
+  it("opens the first two foundation lessons only", () => {
+    expect(isFreeAdmissionLesson("foundation", 0)).toBe(true);
+    expect(isFreeAdmissionLesson("foundation", 1)).toBe(true);
+    expect(isFreeAdmissionLesson("foundation", 2)).toBe(false);
+    expect(isFreeAdmissionLesson("italy", 0)).toBe(false);
   });
 });
 

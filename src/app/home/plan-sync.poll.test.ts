@@ -16,12 +16,11 @@ vi.mock("@/lib/session-client", () => ({
   fetchWithSessionRetry: (...args: unknown[]) => fetchWithSessionRetry(...args),
 }));
 
-const { usePlanSync } = await import("./plan-sync");
+import { POLL_MS, usePlanSync } from "./plan-sync";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
 const UID = "u1";
-const POLL_MS = 7_000;
 
 function versionAnswer(updatedAt: string) {
   fetchWithSessionRetry.mockResolvedValue({ ok: true, json: async () => ({ updatedAt }) });
@@ -79,7 +78,10 @@ describe("usePlanSync polling", () => {
     expect(fetchWithSessionRetry).not.toHaveBeenCalled();
     await tick();
     expect(fetchWithSessionRetry).toHaveBeenCalledTimes(1);
-    expect(fetchWithSessionRetry).toHaveBeenCalledWith("/api/planner/version", { cache: "no-store" });
+    expect(fetchWithSessionRetry).toHaveBeenCalledWith("/api/planner/version", {
+      cache: "no-store",
+      headers: { "If-None-Match": "v1" },
+    });
     await tick();
     expect(fetchWithSessionRetry).toHaveBeenCalledTimes(2);
   });

@@ -9,11 +9,15 @@ import { getListenEpisode } from "@/data/bbc/queries";
 import { getEpisodeTimings } from "@/data/bbc/timings-server";
 import { jsonLdString } from "@/lib/json-ld";
 import { readListReturnPath } from "@/lib/list-return";
+import { canAccessPodcast } from "@/lib/pro/podcasts";
+import { ProExamGate } from "@/components/ProExamGate";
 
 import { ListeningShell } from "./listening-shell";
 import { ogImages } from "@/lib/og";
 
 const SITE = "https://imora.uz";
+
+export const dynamic = "force-dynamic";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -43,6 +47,21 @@ export default async function ListenEpisodePage({ params, searchParams }: Props)
   const sp = await searchParams;
   const episode = getListenEpisode(id);
   if (!episode) redirect("/podcast");
+
+  const access = await canAccessPodcast(id);
+  if (!access.allowed) {
+    return (
+      <ProExamGate
+        isFreeContent={false}
+        title="Unlock Podcast Room"
+        description="This episode is included with Imora Pro. Free accounts get one episode from every BBC show."
+        freeHint="Free: 1 episode per show · Pro: the full library"
+      >
+        {null}
+      </ProExamGate>
+    );
+  }
+
   const timings = await getEpisodeTimings(id);
   const backHref = readListReturnPath(sp, "/podcast") ?? "/podcast";
 
@@ -73,7 +92,10 @@ export default async function ListenEpisodePage({ params, searchParams }: Props)
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(articleSchema) }} />
       <Navbar />
-      <PageShell>
+      {/* `overflow-y-visible` undoes PageShell's default `overflow-y-auto`: that
+          auto-height scrollport never scrolls, so it would leave the player's
+          `position: sticky` with nothing to stick to. */}
+      <PageShell className="overflow-y-visible">
         <Link
           href={backHref}
           className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors"

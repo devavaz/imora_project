@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, BookOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { COUNTRIES, FlagChip } from "@/components/admission/country-flags";
+import { FreeBadge, ProBadge } from "@/components/ProPaywall";
 import { packageAccent, type AdmissionPackage } from "@/data/admission/packages";
 
 /**
@@ -39,12 +40,21 @@ import { packageAccent, type AdmissionPackage } from "@/data/admission/packages"
  * `featured` gets a badge next to the endonym rather than only a ring, since a
  * ring alone does not say *why* the card is different.
  */
-export function PackageCourseCard({ pkg }: { pkg: AdmissionPackage }) {
+export function PackageCourseCard({
+  pkg,
+  locked = false,
+  isFree = false,
+}: {
+  pkg: AdmissionPackage;
+  locked?: boolean;
+  isFree?: boolean;
+}) {
   const { title, country, tagline, icon: Icon, duration, stats, featured, lessons, slug } = pkg;
 
   const accent = packageAccent(pkg);
   const meta = country ? COUNTRIES[country] : null;
   const Motif = meta?.Motif;
+  const target = `/admission/packages/${slug}`;
 
   /** The country's own name for itself, or a kicker for the one card without a flag. */
   const eyebrow = meta ? meta.endonym : "Boshlang’ich";
@@ -56,7 +66,7 @@ export function PackageCourseCard({ pkg }: { pkg: AdmissionPackage }) {
   const [hero, ...facts] = stats;
 
   return (
-    <Link href={`/admission/packages/${slug}`} className="group relative block">
+    <Link href={target} className="group relative block">
       {/* Bundled sheets behind the card — a couple of offset, accent-tinted
           leaves that fan out slightly on hover to read as a "package" of
           several things rather than one flat card. */}
@@ -110,7 +120,7 @@ export function PackageCourseCard({ pkg }: { pkg: AdmissionPackage }) {
               carries the same tilt as the sheets and straightens on hover. */}
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <p
                   className="truncate text-[9.5px] font-semibold uppercase leading-none tracking-[0.14em]"
                   style={{ color: `color-mix(in oklab, ${accent} 72%, var(--color-muted))` }}
@@ -125,6 +135,7 @@ export function PackageCourseCard({ pkg }: { pkg: AdmissionPackage }) {
                     Eng ommabop
                   </span>
                 ) : null}
+                {locked ? <ProBadge /> : isFree ? <FreeBadge /> : null}
               </div>
               <h3 className="mt-2 text-[19px] font-bold leading-[1.15] tracking-[-0.025em] text-foreground">
                 {headline}

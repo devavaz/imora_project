@@ -4,10 +4,12 @@ import { getUser } from "@/lib/auth-server";
 import { resolveProfile } from "@/lib/profile-server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { sanitizeIntake } from "@/lib/admission/intake";
+import { invalidateHomePayload } from "@/lib/home-data";
+import { apiBadRequest, apiError, apiUnauthorized } from "@/lib/api-error";
 
 export async function GET(req: Request) {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return apiUnauthorized();
 
   const limited = await checkRateLimit(callerKey(req, user.uid), {
     scope: "profile.get",
@@ -34,14 +36,13 @@ export async function GET(req: Request) {
     const profileData = await resolveProfile(user, profileDoc);
     return NextResponse.json({ ...profileData, dailyActivity });
   } catch (error) {
-    console.error("[profile.get] failed:", error);
-    return NextResponse.json({ error: "Could not load profile" }, { status: 500 });
+    return apiError(error, "Could not load profile");
   }
 }
 
 export async function PATCH(request: Request) {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return apiUnauthorized();
 
   const limited = await checkRateLimit(callerKey(request, user.uid), {
     scope: "profile.patch",
@@ -53,7 +54,7 @@ export async function PATCH(request: Request) {
   try {
     const body = await request.json();
     if (!body || Object.keys(body).length === 0) {
-      return NextResponse.json({ error: "Empty payload" }, { status: 400 });
+      return apiBadRequest("Empty payload");
     }
 
     // Explicit allowlist of fields the client is permitted to update
@@ -188,11 +189,11 @@ export async function PATCH(request: Request) {
     if (Object.keys(updates).length > 0) {
       // merge: true so first-time patches don't fail when the profile doc is missing
       await db.collection("profiles").doc(user.uid).set(updates, { merge: true });
+      invalidateHomePayload(user.uid);
     }
 
     return NextResponse.json({ ok: true, updates });
   } catch (error) {
-    console.error("[profile.patch] failed:", error);
-    return NextResponse.json({ error: "Could not update profile" }, { status: 500 });
+    return apiError(error, "Could not update profile");
   }
 }

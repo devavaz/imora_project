@@ -18,10 +18,11 @@ import {
   type Skill,
 } from "@/lib/planner/plan";
 import { loadPlanContentCatalog } from "@/lib/planner/content";
+import { invalidateHomePayload } from "@/lib/home-data";
 import { computePracticeAccuracy, computeSkillStats } from "@/lib/skill-stats";
 import { localDateString, profileTimeZone } from "@/lib/local-day";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
-import { apiUnauthorized } from "@/lib/api-error";
+import { apiError, apiUnauthorized } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -269,15 +270,14 @@ export async function POST(req: Request) {
       { merge: true },
     );
 
+    invalidateHomePayload(user.uid);
+
     return NextResponse.json({
-      config,
-      tasks,
-      weakSkills: signals.weakSkills,
       path,
       contentMeta,
       profile: { targetBand, examDate },
     });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return apiError(error, "Could not generate plan");
   }
 }

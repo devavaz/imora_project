@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { getSections } from "@/data/courses/ielts-curriculum.server";
+import { getCurriculumIndex } from "@/data/courses/ielts-curriculum.server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import { apiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
-// GET /api/curriculum — the full IELTS curriculum (skills → courses → lessons)
-// for client course pages. Public content; no auth required.
+// GET /api/curriculum — course listing (skills → courses → lessons, no quizzes).
+// Public content; no auth required. Quizzes stay on the lesson RSC.
 export async function GET(req: Request) {
   const limited = await checkRateLimit(callerKey(req), {
     scope: "curriculum.get",
@@ -14,10 +15,16 @@ export async function GET(req: Request) {
   });
   if (limited) return limited;
   try {
-    const skills = await getSections();
-    return NextResponse.json({ skills });
+    const skills = await getCurriculumIndex();
+    return NextResponse.json(
+      { skills },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+        },
+      },
+    );
   } catch (error) {
-    console.error("[curriculum] failed:", error);
-    return NextResponse.json({ error: "Could not load curriculum" }, { status: 500 });
+    return apiError(error, "Could not load curriculum");
   }
 }

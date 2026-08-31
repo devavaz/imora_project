@@ -1,22 +1,43 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { ArrowLeftRight, Check } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import {
+  focusSnapshot,
+  ROUND,
+  serverFocusSnapshot,
+  subscribeFocus,
+} from "@/lib/vocab/focus";
 import { buildMatchBoards, pickGameWords, shuffle } from "@/lib/vocab/games";
+import type { RoundReceipt } from "@/lib/vocab/practice";
 import { markSeen, readSeen } from "@/lib/vocab/seen";
 import type { Word } from "../data";
-import { GameResults, accuracyOf, useGameProgress } from "../game-kit";
+import { focusTitle, sessionTopic } from "../focus-sets";
 import {
-  EmptyState,
+  FocusEmpty,
+  GameResults,
+  accuracyBenchmark,
+  roundFootnote,
+  useGameProgress,
+  useRoundLog,
+} from "../game-kit";
+import {
   FullBleed,
   ProgressRail,
   SessionExit,
   SessionTopBar,
   Spinner,
 } from "../session-chrome";
-import { useWordPool } from "../word-pool";
+import { useFocusPool } from "../word-pool";
 
 /**
  * Match — recognition, against the clock.
@@ -40,20 +61,35 @@ import { useWordPool } from "../word-pool";
 const GAME = "match" as const;
 
 const PER_BOARD = 5;
-const BOARDS = 2;
 /** How long a wrong pair stays lit before the board resets. */
 const FLASH_MS = 420;
 
 type Wrong = { chip: string; meaning: string };
 
 export function MatchClient() {
-  const { words, isPro, loading: poolLoading } = useWordPool();
   const {
     entries,
     loading: progressLoading,
     penalise,
     flushProgress,
   } = useGameProgress();
+  // Read through the external store so the server render and the hydrated one
+  // agree; the picker lives on the board behind this page, so it cannot change
+  // mid-round.
+  const focus = useSyncExternalStore(
+    subscribeFocus,
+    focusSnapshot,
+    serverFocusSnapshot,
+  );
+  // Questions from the focus, and there are no distractors to draw here —
+  // every meaning on a board belongs to a word on the same board, which is why
+  // this is the one game that does not also hold the wider corpus.
+  const { pool: words, isPro, loading: poolLoading } = useFocusPool(
+    focus.id,
+    entries,
+  );
+  const boardCount = ROUND.match[focus.length];
+  const log = useRoundLog("match", focus.id, focus.length, entries);
   const loading = poolLoading || progressLoading;
 
   // Read at deal time, never a dependency: a rating mid-round must not redeal
@@ -73,17 +109,21 @@ export function MatchClient() {
   const [wrong, setWrong] = useState<Wrong | null>(null);
   const [matched, setMatched] = useState(0);
   const [misses, setMisses] = useState(0);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<RoundReceipt | null>(null);
   const [ready, setReady] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const startedAt = useRef(0);
   const seeded = useRef(false);
 
   const deal = useCallback(() => {
-    const picked = pickGameWords(words, entriesRef.current, PER_BOARD * BOARDS, {
-      seen: readSeen(GAME),
-    });
-    const dealt = buildMatchBoards(picked, PER_BOARD);
+    log.reset();
+    const picked = pickGameWords(
+      words,
+      entriesRef.current,
+      PER_BOARD * boardCount,
+      { seen: readSeen(GAME) },
+    );
+    const dealt = buildMatchBoards(picked, PER_BOARD).slice(0, boardCount);
     // Only what is actually on the boards counts as asked — a short tail that
     // never reached one should stay in rotation.
     markSeen(GAME, dealt.flat().map((w) => w.word));
@@ -96,11 +136,11 @@ export function MatchClient() {
     setWrong(null);
     setMatched(0);
     setMisses(0);
-    setDone(false);
+    setDone(null);
     setElapsed(0);
     startedAt.current = Date.now();
     setReady(true);
-  }, [words]);
+  }, [words, boardCount, log]);
 
   useEffect(() => {
     if (loading || seeded.current) return;
@@ -134,15 +174,20 @@ export function MatchClient() {
       if (chip === meaning) {
         setMatched((m) => m + 1);
         setSolved((s) => new Set(s).add(chip));
+        log.hit(chip);
         return;
       }
       setMisses((m) => m + 1);
       // The chip is the word they were placing; that is the one they missed.
       penalise(chip);
+      // Looked up rather than passed: `settle` is keyed by headword, and the
+      // receipt wants the body so it can print what the word actually meant.
+      const body = boards.flat().find((w) => w.word === chip);
+      if (body) log.miss(body);
       setWrong({ chip, meaning });
       window.setTimeout(() => setWrong(null), FLASH_MS);
     },
-    [penalise],
+    [penalise, boards, log],
   );
 
   const chooseWord = useCallback(
@@ -175,7 +220,18 @@ export function MatchClient() {
     const t = window.setTimeout(() => {
       const next = boardIndex + 1;
       if (next >= boards.length) {
-        setDone(true);
+        const dealt = boards.length * PER_BOARD;
+        setDone(
+          log.close({
+            asked: dealt,
+            // Every pair is found in the end, so the round's accuracy is the
+            // share of *turns* that landed — pairs over pairs could never drop
+            // below 100%.
+            attempts: dealt + misses,
+            right: dealt,
+            score: dealt - misses,
+          }),
+        );
         return;
       }
       setBoardIndex(next);
@@ -183,7 +239,10 @@ export function MatchClient() {
       setSolved(new Set());
     }, 520);
     return () => window.clearTimeout(t);
-  }, [solved, board, boardIndex, boards, done]);
+    // `misses` is a dependency because the score written above reads it. The
+    // effect only fires with a board fully solved, so no miss can land between
+    // the timeout being set and it firing.
+  }, [solved, board, boardIndex, boards, done, misses, log]);
 
   if (loading || !ready) {
     return (
@@ -196,10 +255,10 @@ export function MatchClient() {
   if (boards.length === 0) {
     return (
       <SessionExit>
-        <EmptyState
+        <FocusEmpty
           icon={<ArrowLeftRight className="h-8 w-8" strokeWidth={2} />}
-          title="Not enough words to pair"
-          body={`A board needs ${PER_BOARD} words. Open a deck or run today's session and they turn up here.`}
+          focusTitle={focusTitle(focus.id)}
+          need={PER_BOARD}
         />
       </SessionExit>
     );
@@ -207,7 +266,7 @@ export function MatchClient() {
 
   return (
     <FullBleed>
-      <SessionTopBar closeLabel="Close match">
+      <SessionTopBar closeLabel="Close match" topic={sessionTopic(focus.id)}>
         <ProgressRail percent={(matched / Math.max(1, total)) * 100} />
         <div className="flex shrink-0 items-center gap-2.5">
           <span className="font-mono text-xs tabular-nums text-muted-foreground/70">
@@ -221,8 +280,8 @@ export function MatchClient() {
 
       <div
         className="flex flex-1 flex-col items-center justify-center px-4 py-6"
-        aria-hidden={done || undefined}
-        inert={done}
+        aria-hidden={done ? true : undefined}
+        inert={done !== null}
       >
         <div className="w-full max-w-lg">
           <p className="mb-4 text-center text-[11px] font-semibold uppercase tracking-widest text-amber-600">
@@ -305,14 +364,17 @@ export function MatchClient() {
         <GameResults
           title={misses === 0 ? "Cleared, no misses" : "Round over"}
           blurb={`${total} pairs in ${formatClock(elapsed)}. Recognition is the easy half — the review session is where you have to produce them cold.`}
+          accuracy={total / Math.max(1, total + misses)}
+          benchmark={accuracyBenchmark(done.priorAccuracy)}
           stats={[
             { value: String(matched), label: "Paired" },
             { value: String(misses), label: "Misses" },
-            {
-              value: `${accuracyOf(matched, matched + misses)}%`,
-              label: "First try",
-            },
+            { value: formatClock(elapsed), label: "Time" },
           ]}
+          missed={log.missed()}
+          footnote={roundFootnote(done)}
+          personalBest={done.isBest && misses === 0}
+          from={GAME}
           replayLabel="New board"
           onReplay={deal}
           isPro={isPro}

@@ -7,7 +7,7 @@ import remarkGfm from "remark-gfm";
 import { type SkillKey, skillSeoLabel } from "@/data/courses/ielts-curriculum";
 import { getLesson, getLessonBody } from "@/data/courses/ielts-curriculum.server";
 import { getLessonSources } from "@/data/courses/sources";
-import { canAccessCourse } from "@/lib/pro/server";
+import { canAccessCourse } from "@/lib/pro/courses";
 import { ProExamGate } from "@/components/ProExamGate";
 import LessonShell from "./LessonShell";
 import { Callout, Flow, Steps, Step, Compare, Do, Dont, BandScale, KeyTerm, Figure, type CalloutType } from "@/components/lesson/blocks";

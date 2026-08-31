@@ -6,7 +6,6 @@
 
 import { db } from "@/lib/db";
 import { resolveProfile, type SessionUserLike } from "@/lib/profile-server";
-import { getCourse, getLesson, getAdjacentLessons } from "@/lib/courses";
 import {
   buildDailyChallenges,
   resolveChallengeProgress,
@@ -16,7 +15,7 @@ import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 import {
   getDailyDrillTypeCounts,
   getListeningDrillTypeCounts,
-} from "@/data/drills/queries";
+} from "@/data/drills/counts";
 import {
   AGGREGATES_COLLECTION,
   RECENT_DOC,
@@ -89,7 +88,44 @@ function scrubRetiredPlanTasks(
   return out;
 }
 
+/** In-process only. Per-user, 30s: coalesces the home RSC + `/api/home`
+ *  double-fetch on one instance, and a refresh storm, without holding a
+ *  dashboard that just recorded a session. Next.js Data Cache is the wrong
+ *  layer — a write on this instance would still serve a stale copy from
+ *  another. Call `invalidateHomePayload` after any write the dashboard reads. */
+const HOME_TTL_MS = 30_000;
+const HOME_MAX = 256;
+const homeStore = new Map<string, { at: number; value: HomePayload }>();
+
+export function invalidateHomePayload(uid: string): void {
+  homeStore.delete(uid);
+}
+
+function pruneHomeStore(now: number): void {
+  for (const [uid, hit] of homeStore) {
+    if (now - hit.at >= HOME_TTL_MS) homeStore.delete(uid);
+  }
+  if (homeStore.size <= HOME_MAX) return;
+  const extra = homeStore.size - HOME_MAX;
+  let dropped = 0;
+  for (const uid of homeStore.keys()) {
+    homeStore.delete(uid);
+    dropped += 1;
+    if (dropped >= extra) break;
+  }
+}
+
 export async function getHomePayload(user: SessionUserLike): Promise<HomePayload> {
+  const now = Date.now();
+  pruneHomeStore(now);
+  const hit = homeStore.get(user.uid);
+  if (hit && now - hit.at < HOME_TTL_MS) return hit.value;
+  const value = await loadHomePayload(user);
+  homeStore.set(user.uid, { at: Date.now(), value });
+  return value;
+}
+
+async function loadHomePayload(user: SessionUserLike): Promise<HomePayload> {
   const uid = user.uid;
 
   const profileRef = db.collection("profiles").doc(uid);
@@ -98,20 +134,12 @@ export async function getHomePayload(user: SessionUserLike): Promise<HomePayload
 
   const [
     profileDoc,
-    courseSnapshot,
     recentDoc,
     skillsDoc,
     dailyDrillCounts,
     listeningDrillCounts,
   ] = await Promise.all([
     profileRef.get(),
-    db
-      .collection("users")
-      .doc(uid)
-      .collection("courses")
-      .orderBy("lastAccessedAt", "desc")
-      .limit(1)
-      .get(),
     recentRef.get(),
     skillsRef.get(),
     getDailyDrillTypeCounts(),
@@ -197,40 +225,10 @@ export async function getHomePayload(user: SessionUserLike): Promise<HomePayload
     (t) => (listeningDrillCounts[t] ?? 0) > 0,
   );
 
-  let activeCourse: Record<string, unknown> | null = null;
-  if (!courseSnapshot.empty) {
-    const pd = courseSnapshot.docs[0].data();
-    const course = getCourse(pd.courseSlug);
-    if (course) {
-      const currentLesson = getLesson(pd.courseSlug, pd.lastLessonSlug);
-      const adjacent = getAdjacentLessons(pd.courseSlug, pd.lastLessonSlug);
-      const completedCount = pd.completedLessons?.length || 0;
-      const totalCount = course.lessons.length;
-      activeCourse = {
-        courseSlug: pd.courseSlug,
-        lastLessonSlug: pd.lastLessonSlug,
-        completedLessons: pd.completedLessons ?? [],
-        courseTitle: course.title,
-        lessonTitle: currentLesson?.title || "Next Lesson",
-        lessonDuration: currentLesson?.duration || null,
-        progressPercent: Math.round((completedCount / totalCount) * 100),
-        completedCount,
-        totalCount,
-        remainingLessons: totalCount - completedCount,
-        lastAccessedAt: pd.lastAccessedAt?.toDate?.()?.toISOString() ?? null,
-        nextLesson: adjacent.next
-          ? { slug: adjacent.next.lessonSlug, title: adjacent.next.title }
-          : null,
-      };
-    } else {
-      activeCourse = {
-        courseSlug: pd.courseSlug,
-        lastLessonSlug: pd.lastLessonSlug,
-        completedLessons: pd.completedLessons ?? [],
-        lastAccessedAt: pd.lastAccessedAt?.toDate?.()?.toISOString() ?? null,
-      };
-    }
-  }
+  // Always null: the dashboard never draws this, and the lookup hit a dead
+  // `lessons/` tree (`lib/courses.ts`) plus a Neon collection nothing writes.
+  // Keep the field so the wire shape does not drift under cached clients.
+  const activeCourse: Record<string, unknown> | null = null;
 
   const liveSkillStats: SkillStats = computeSkillStats(sessionDatas);
   void skillsDoc;

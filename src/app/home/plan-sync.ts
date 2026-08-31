@@ -38,10 +38,11 @@ export const homeQueryKey = (uid: string | null) => ["home", uid] as const;
  *  them repeatedly. One check per gap is plenty for a checkbox. */
 const CHECK_GAP_MS = 5_000;
 
-/** How often a *visible* tab asks on its own. Seven seconds keeps a tick from
- *  another device feeling live and spends ~8.5 requests a minute against
- *  `planner.version`'s 120/min limit; a hidden tab spends nothing. */
-const POLL_MS = 7_000;
+/** How often a *visible* tab asks on its own. Twenty seconds is enough for a
+ *  tick from the phone to land on an already-open laptop, and spends ~3
+ *  requests a minute against `planner.version`'s 120/min limit; a hidden tab
+ *  spends nothing. */
+export const POLL_MS = 20_000;
 
 type PlanShape = { tasks?: TaskMap; updatedAt?: string | null };
 type HomeShape = { planner?: PlanShape | null };
@@ -140,7 +141,11 @@ export async function checkPlanVersion(
   uid: string | null,
   seen: string | null,
 ): Promise<string | null> {
-  const res = await fetchWithSessionRetry("/api/planner/version", { cache: "no-store" });
+  const res = await fetchWithSessionRetry("/api/planner/version", {
+    cache: "no-store",
+    headers: seen ? { "If-None-Match": seen } : undefined,
+  });
+  if (res.status === 304) return seen;
   if (!res.ok) return seen;
   const body = (await res.json().catch(() => ({}))) as { updatedAt?: unknown };
   const remote = typeof body.updatedAt === "string" ? body.updatedAt : null;

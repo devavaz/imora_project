@@ -17,7 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { runCoursesCli, coursesCliName } from "../courses/cli.mjs";
 import { stripMath, stripArrows } from "../courses/lesson-clean.mjs";
-import { loadPlan, briefDirFor, parseArgs, applyShard } from "./plan.mjs";
+import { loadPlan, briefDirFor, parseArgs, applyShard, premiseOf } from "./plan.mjs";
 
 // Research is far slower than writing: the CLI browses a dozen official portals
 // before it drafts, and several of them are slow government sites.
@@ -43,7 +43,7 @@ function cleanDossier(raw) {
 
 function promptFor(lesson, index) {
   return `You are a research assistant compiling an evidence dossier for a lesson that will help an
-Uzbek 18-year-old choose which university abroad to apply to. Browse the web and verify
+Uzbek 18-year-old ${premiseOf(plan)}. Browse the web and verify
 everything against PRIMARY sources: the university's or ministry's own page, the national
 statistics agency, the immigration authority, the ranking body's own published methodology,
 the peer-reviewed paper itself. A blog, a study-abroad agency, a listicle and an AI summary

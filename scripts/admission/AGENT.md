@@ -8,8 +8,19 @@ data instead of an agent's pitch — and can check every figure themselves.**
 This is a sibling of `scripts/courses/`, not a flag on it. It shares only
 `courses/cli.mjs` (so `COURSES_CLI=gemini` switches both) and `lesson-clean.mjs`.
 
-**Live package:** `foundation` — *Tanlashdan oldin*, 15 lessons on **how to
-choose a university**, at `/admission/packages/foundation`.
+**Live packages:**
+- `foundation` — *Tanlashdan oldin*, 15 lessons on **how to choose a
+  university**, at `/admission/packages/foundation`.
+- `italy` — *Italiyada o’qish*, 10 lessons on **how to apply to Italy**, at
+  `/admission/packages/italy`. The template for the five remaining country
+  tracks.
+
+A country track is not the primer with a flag on it. Foundation teaches the
+decision; a country track teaches an application system — four bodies that do
+not talk to each other (university, region, consulate, questura) and a calendar
+that does not move. `plan.premise` is what carries that difference into the
+prompts; without it the writer is told to teach "how to choose" while holding a
+dossier about the permesso di soggiorno, and writes neither.
 
 ---
 
@@ -73,7 +84,7 @@ government portals first), `ADMISSION_TIMEOUT_MS` (600s),
 
 | File | Role |
 |---|---|
-| `plan/<pkg>.json` | **The spine** — lesson order, slugs, titles, summaries, minutes, and each lesson's `shape` / `domain` / `must` |
+| `plan/<pkg>.json` | **The spine** — lesson order, slugs, titles, summaries, minutes, each lesson's `shape` / `domain` / `must`, and the package's `premise` |
 | `briefs/<pkg>/_contract.md` | The package's teaching + honesty contract, injected into every prompt |
 | `briefs/<pkg>/<slug>.md` | One lesson's evidence dossier |
 | `plan.mjs` | Shared plumbing — plan loading, sharding, `BLOCK_KINDS` |
@@ -149,6 +160,16 @@ current numbers can be trusted.
   Statistics Agency (HESA)"; matching whichever sorted first searched the wrong
   half of the dossier. All names in a sentence are now checked. Together the two
   fixes took the run from 34 flags to 4, and all 4 verified correct by hand.
+
+- **The word floor is a coin flip at the boundary.** Writing Italy's ten
+  lessons, five passed at 104–135 words per declared minute and five failed at
+  96–99 — same prompts, same package, split right on the 100 floor. Four of the
+  five cleared it on a re-run. Two never did: `how-isee-fees-work` and
+  `entry-requirements-and-documents` landed at ~1,350 words across four attempts
+  each, because their dossiers are dense but narrow and the re-ask forbids
+  padding. The fix there is the declared `minutes`, not the prose — both were
+  cut to 13, which is what 1,350 Uzbek words actually reads as. Lower the
+  estimate; never inflate the lesson to meet it.
 
 ### What the tracer actually caught
 

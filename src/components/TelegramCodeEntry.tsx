@@ -9,6 +9,7 @@ import {
   CircleNotch,
   Keyboard,
   CheckCircle,
+  ArrowLeft,
 } from "@phosphor-icons/react";
 import { TELEGRAM_LOGIN_URL, TELEGRAM_BOT_USERNAME } from "@/lib/telegram";
 
@@ -26,7 +27,13 @@ const POLL_MS = 1500;
  *     (desktop with no Telegram installed, in-app webviews). Still needed:
  *     the deep link is useless if `t.me` can't open.
  */
-export default function TelegramCodeEntry({ onSuccess }: { onSuccess: () => void }) {
+export default function TelegramCodeEntry({
+  onSuccess,
+  onOtherWays,
+}: {
+  onSuccess: () => void;
+  onOtherWays?: () => void;
+}) {
   const [link, setLink] = useState<{ nonce: string; url: string } | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [approved, setApproved] = useState(false);
@@ -85,8 +92,8 @@ export default function TelegramCodeEntry({ onSuccess }: { onSuccess: () => void
           setWaiting(false);
           setTapError(
             body.status === "denied"
-              ? "Telegramda bekor qilindi. / Cancelled in Telegram."
-              : "So'rov muddati tugadi. Qaytadan urining. / That request expired — try again.",
+              ? "Cancelled in Telegram. Try again if that was you."
+              : "That request expired. Open Telegram again.",
           );
           void mintLink(); // a burnt nonce is dead; hand the button a fresh one
         }
@@ -118,73 +125,121 @@ export default function TelegramCodeEntry({ onSuccess }: { onSuccess: () => void
 
   if (approved) {
     return (
-      <div className="flex flex-col items-center py-6">
-        <CheckCircle size={40} weight="fill" className="text-[#2AABEE]" />
-        <p className="mt-3 text-sm font-semibold text-foreground">
-          Kirildi / Signed in
-        </p>
+      <div className="flex flex-col items-center py-8">
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#2AABEE]/10">
+          <CheckCircle size={32} weight="fill" className="text-[#2AABEE]" />
+        </span>
+        <p className="mt-4 text-base font-bold text-foreground">Signed in</p>
+        <p className="mt-1 text-sm text-muted">Taking you through…</p>
       </div>
     );
   }
 
+  if (showCode) {
+    return (
+      <CodeEntry
+        onSuccess={onSuccess}
+        onBack={() => setShowCode(false)}
+      />
+    );
+  }
+
   return (
-    <div className="flex flex-col items-center">
-      {/* One tap — open the bot on a nonce deep link */}
+    <div className="flex w-full flex-col">
       <a
         href={link?.url ?? TELEGRAM_LOGIN_URL}
         target="_blank"
         rel="noreferrer"
         onClick={link ? onTap : undefined}
         aria-disabled={!link}
-        className={`group flex w-full items-center justify-center gap-2 rounded-xl bg-[#2AABEE] py-3 text-sm font-bold text-white transition-all hover:bg-[#1c9ce0] hover:shadow-[0_8px_24px_rgba(42,171,238,0.35)] active:scale-[0.98] ${
+        aria-busy={!link}
+        className={`group flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#2AABEE] py-3.5 text-[15px] font-bold text-white shadow-[0_1px_0_rgba(255,255,255,0.2)_inset] transition-all hover:bg-[#1c9ce0] hover:shadow-[0_10px_28px_rgba(42,171,238,0.32)] active:scale-[0.98] ${
           link ? "" : "pointer-events-none opacity-60"
         }`}
       >
-        <PaperPlaneTilt size={18} weight="fill" />
-        Telegram bilan kirish / Sign in with Telegram
-        <ArrowSquareOut size={15} weight="bold" className="opacity-70 transition-transform group-hover:translate-x-0.5" />
+        {waiting ? (
+          <CircleNotch size={18} weight="bold" className="animate-spin" />
+        ) : (
+          <PaperPlaneTilt size={18} weight="fill" />
+        )}
+        {waiting ? "Reopen Telegram" : "Open Telegram"}
+        {!waiting && (
+          <ArrowSquareOut
+            size={15}
+            weight="bold"
+            className="opacity-70 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+          />
+        )}
       </a>
 
       {waiting ? (
-        <div className="mt-3.5 flex flex-col items-center gap-1.5">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <CircleNotch size={14} weight="bold" className="animate-spin text-[#2AABEE]" />
-            Telegramda tasdiqlang / Waiting for your confirmation
-          </span>
-          <p className="text-center text-xs leading-relaxed text-muted">
-            Telegramda{" "}
-            <span className="font-semibold text-foreground">Start</span> (agar chiqsa) va{" "}
-            <span className="font-semibold text-foreground">✅ Ha, bu men</span> tugmalarini bosing — keyin shu sahifaga qayting.
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-5 rounded-2xl bg-[#2AABEE]/[0.07] px-4 py-4 text-center ring-1 ring-[#2AABEE]/15"
+        >
+          <p className="flex items-center justify-center gap-1.5 text-xs font-semibold text-[#1a8fd1]">
+            <span className="relative flex h-1.5 w-1.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#2AABEE] opacity-60" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#2AABEE]" />
+            </span>
+            Waiting — tap this in Telegram, then come back
           </p>
+          <div className="mt-3 flex justify-center">
+            <ConfirmChip size="lg" />
+          </div>
         </div>
       ) : (
-        <p className="mt-2.5 text-center text-xs leading-relaxed text-muted">
-          Tugmani bosing, so&apos;ng Telegramda{" "}
-          <span className="rounded bg-surface px-1 py-0.5 font-semibold text-foreground">
-            ✅ Ha, bu men
-          </span>{" "}
-          tugmasini bosing. Kod kiritish shart emas — sayt o&apos;zi kiritadi.
+        <p className="mt-4 text-center text-[13px] leading-relaxed text-muted">
+          You&apos;ll tap <ConfirmChip /> in the chat.
         </p>
       )}
 
       {tapError && (
-        <p className="mt-2 text-center text-xs font-medium text-red-500">{tapError}</p>
+        <p role="alert" className="mt-3 text-center text-xs font-medium text-red-500">
+          {tapError}
+        </p>
       )}
 
-      {/* Fallback — the original 6-digit code path */}
-      {showCode ? (
-        <CodeEntry onSuccess={onSuccess} />
-      ) : (
+      <div className="mt-5 flex items-center gap-3">
+        <span className="h-px flex-1 bg-border" />
+        <span className="text-[11px] font-medium uppercase tracking-wider text-muted">or</span>
+        <span className="h-px flex-1 bg-border" />
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setShowCode(true)}
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold text-muted transition-colors hover:bg-surface hover:text-foreground"
+      >
+        <Keyboard size={16} weight="bold" />
+        Use a 6-digit code
+      </button>
+      {onOtherWays && (
         <button
           type="button"
-          onClick={() => setShowCode(true)}
-          className="mt-5 flex items-center justify-center gap-1.5 text-xs font-semibold text-muted transition-colors hover:text-foreground"
+          onClick={onOtherWays}
+          className="mt-2 flex w-full items-center justify-center gap-1.5 py-2 text-xs font-semibold text-muted transition-colors hover:text-foreground"
         >
-          <Keyboard size={15} weight="bold" />
-          Kod bilan kirish / Use a 6-digit code instead
+          <ArrowLeft size={15} weight="bold" />
+          Other ways to sign in
         </button>
       )}
     </div>
+  );
+}
+
+function ConfirmChip({ size = "sm" }: { size?: "sm" | "lg" }) {
+  const large = size === "lg";
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-lg border border-border bg-white align-middle font-semibold tracking-tight text-foreground shadow-[0_1px_0_rgba(0,0,0,0.04)] ${
+        large ? "px-3.5 py-2 text-sm" : "px-1.5 py-0.5 text-[11px]"
+      }`}
+    >
+      <span aria-hidden>✅</span>
+      Ha, bu men
+    </span>
   );
 }
 
@@ -192,7 +247,13 @@ export default function TelegramCodeEntry({ onSuccess }: { onSuccess: () => void
  * The 6-digit fallback: open the bot → /login → get a code → type it.
  * Kept because the deep link needs a browser that can hand off to Telegram.
  */
-function CodeEntry({ onSuccess }: { onSuccess: () => void }) {
+function CodeEntry({
+  onSuccess,
+  onBack,
+}: {
+  onSuccess: () => void;
+  onBack: () => void;
+}) {
   const [digits, setDigits] = useState<string[]>(Array(LEN).fill(""));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -257,8 +318,13 @@ function CodeEntry({ onSuccess }: { onSuccess: () => void }) {
   };
 
   return (
-    <div className="mt-6 flex w-full flex-col items-center border-t border-border pt-5">
-      <p className="text-center text-xs leading-relaxed text-muted">
+    <div className="flex w-full flex-col">
+      <p className="text-center text-sm leading-relaxed text-muted">
+        Message{" "}
+        <span className="rounded-md bg-surface px-1.5 py-0.5 font-mono text-[13px] font-semibold text-foreground">
+          /login
+        </span>{" "}
+        to{" "}
         <a
           href={TELEGRAM_LOGIN_URL}
           target="_blank"
@@ -266,11 +332,11 @@ function CodeEntry({ onSuccess }: { onSuccess: () => void }) {
           className="font-semibold text-[#2AABEE] hover:underline"
         >
           @{TELEGRAM_BOT_USERNAME}
-        </a>{" "}
-        botiga <span className="rounded bg-surface px-1 py-0.5 font-mono font-semibold text-foreground">/login</span> yuboring va 6 xonali kodni kiriting
+        </a>
+        , then enter the code.
       </p>
 
-      <div className="mt-4 flex items-center gap-2" dir="ltr">
+      <div className="mt-5 flex items-center justify-center gap-1.5 sm:gap-2" dir="ltr">
         {digits.map((d, i) => (
           <input
             key={i}
@@ -284,10 +350,9 @@ function CodeEntry({ onSuccess }: { onSuccess: () => void }) {
             maxLength={LEN}
             disabled={submitting}
             aria-label={`Digit ${i + 1}`}
-            className={`h-13 w-11 rounded-xl border-[1.5px] bg-white text-center font-mono text-xl font-bold text-foreground transition-all focus:outline-none focus:ring-2 focus:ring-[#2AABEE]/20 disabled:opacity-50 ${
+            className={`h-12 w-10 rounded-xl border-[1.5px] bg-white text-center font-mono text-xl font-bold text-foreground transition-all focus:outline-none focus:ring-2 focus:ring-[#2AABEE]/20 disabled:opacity-50 sm:h-[3.25rem] sm:w-11 ${
               d ? "border-[#2AABEE]" : "border-border"
             } focus:border-[#2AABEE]`}
-            style={{ height: "3.25rem" }}
           />
         ))}
       </div>
@@ -302,6 +367,15 @@ function CodeEntry({ onSuccess }: { onSuccess: () => void }) {
           <p className="text-xs font-medium text-red-500">{error}</p>
         ) : null}
       </div>
+
+      <button
+        type="button"
+        onClick={onBack}
+        className="mt-4 flex w-full items-center justify-center gap-1.5 text-sm font-semibold text-muted transition-colors hover:text-foreground"
+      >
+        <ArrowLeft size={15} weight="bold" />
+        Back to one-tap
+      </button>
     </div>
   );
 }

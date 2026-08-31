@@ -19,6 +19,7 @@ import {
   parseArgs,
   applyShard,
   wordBounds,
+  premiseOf,
   BLOCK_KINDS,
 } from "./plan.mjs";
 import { checkBlocks, wordCount } from "./lesson-check.mjs";
@@ -84,7 +85,7 @@ function promptFor(lesson, index, contract) {
     .join("\n");
 
   return `You are writing lesson ${index + 1} of ${plan.lessons.length} of an Uzbek-language package that
-teaches a school leaver how to CHOOSE which university abroad to apply to. Write the lesson
+teaches a school leaver how to ${premiseOf(plan)}. Write the lesson
 body and nothing else.
 
 === THE TEACHING CONTRACT FOR THIS PACKAGE ===

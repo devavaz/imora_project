@@ -3,13 +3,12 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
+import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 import {
-  DRILL_TYPES,
-  LISTENING_DRILL_TYPES,
   getDailyDrillsListPage,
   getListeningDrillsListPage,
   type DrillListPage,
-} from "@/data/drills/queries";
+} from "@/data/drills/list";
 import { isDrillDifficulty } from "@/data/drills/types";
 
 import { DrillTypeShell, type DrillTypeMeta } from "./drill-type-shell";

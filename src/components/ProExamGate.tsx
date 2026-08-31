@@ -10,9 +10,17 @@ import { canAccess } from "@/lib/pro/access";
 interface ProExamGateProps {
   /** True when this pack is the free sample for its category. */
   isFreeContent: boolean;
+  /**
+   * When set, used instead of `isPro || isFreeContent`. Admission packages
+   * need this — 1-month Pro is Pro, but still outside the 6-month exclusive.
+   */
+  allowed?: boolean;
   children: ReactNode;
   /** Optional skill label for the paywall copy. */
   skillLabel?: string;
+  title?: string;
+  description?: string;
+  freeHint?: string;
 }
 
 /**
@@ -22,12 +30,17 @@ interface ProExamGateProps {
  */
 export function ProExamGate({
   isFreeContent,
+  allowed,
   children,
   skillLabel = "this test",
+  title,
+  description,
+  freeHint,
 }: ProExamGateProps) {
   const { isPro, loading } = usePro();
+  const open = allowed !== undefined ? allowed : canAccess(isPro, isFreeContent);
 
-  if (canAccess(isPro, isFreeContent)) {
+  if (open) {
     return <>{children}</>;
   }
 
@@ -48,19 +61,22 @@ export function ProExamGate({
           variant="page"
           className="min-h-screen"
           title={
-            skillLabel.includes("course") || skillLabel.includes("lesson")
+            title ??
+            (skillLabel.includes("course") || skillLabel.includes("lesson")
               ? "Unlock this course"
-              : "Unlock the full exam library"
+              : "Unlock the full exam library")
           }
           description={
-            skillLabel.includes("course") || skillLabel.includes("lesson")
+            description ??
+            (skillLabel.includes("course") || skillLabel.includes("lesson")
               ? "This course is included with Imora Pro. Free accounts get one course from each skill — upgrade for the full curriculum."
-              : `This ${skillLabel} is included with Imora Pro. Free accounts get one full test from every category — upgrade for unlimited practice.`
+              : `This ${skillLabel} is included with Imora Pro. Free accounts get one full test from every category — upgrade for unlimited practice.`)
           }
           freeHint={
-            skillLabel.includes("course") || skillLabel.includes("lesson")
+            freeHint ??
+            (skillLabel.includes("course") || skillLabel.includes("lesson")
               ? "Free: 1 course per skill · Pro: full curriculum"
-              : "Free: 1 full test per category · Pro: every paper, every skill"
+              : "Free: 1 full test per category · Pro: every paper, every skill")
           }
         />
       </div>

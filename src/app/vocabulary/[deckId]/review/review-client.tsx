@@ -18,7 +18,7 @@ import { ProPaywall } from "@/components/ProPaywall";
 import { usePro } from "@/hooks/usePro";
 import { useSavedWords } from "@/hooks/useSavedWords";
 import { speakWord, useVocabProgress } from "@/hooks/useVocabProgress";
-import { canAccess } from "@/lib/pro/access";
+import { canAccess, isFreeVocabDeck } from "@/lib/pro/access";
 import { cn } from "@/lib/utils";
 import { MY_WORDS_DECK_ID } from "@/lib/vocab/saved";
 import {
@@ -27,6 +27,7 @@ import {
   readDailyLog,
   remainingToday,
 } from "@/lib/vocab/daily";
+import { metFrom, noteStudied, practiceSnapshot } from "@/lib/vocab/practice";
 import {
   PRACTICE_SESSION_SIZE,
   buildPracticeQueue,
@@ -77,6 +78,22 @@ const DUE_REVIEW_DECK: Deck = {
   tint: TINTS.green,
   total: 0,
 };
+
+/**
+ * Put the words the learner keeps meeting in the games at the front of the
+ * *unseen* queue — see the note on `seedSession`.
+ */
+function orderByMet<T extends { word: string }>(
+  candidates: ReadonlyArray<{ deckId: string; w: T }>,
+  entries: Readonly<Record<string, unknown>>,
+): Array<{ deckId: string; w: T }> {
+  const met = metFrom(practiceSnapshot());
+  const rank = (c: { w: T }) => {
+    const key = wordKey(c.w.word);
+    return entries[key] ? 0 : (met[key] ?? 0);
+  };
+  return [...candidates].sort((a, b) => rank(b) - rank(a));
+}
 
 const RATINGS: Array<{
   id: Rating;
@@ -135,12 +152,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
   } = useSavedWords();
 
   const isMine = deckId === MY_WORDS_DECK_ID;
-  const isFreeDeck = deckId === FREE_VOCAB_DECK_ID;
-  // My words + the free sample deck are open; other single decks need Pro.
-  // The mixed session is open to everyone — it simply draws from whatever
-  // decks the learner can actually open, so a free account still gets a real
-  // daily loop out of the Essential deck and their saved words.
-  const deckAllowed = isDueMode || canAccess(isPro, isFreeDeck || isMine);
+  const deckAllowed = isDueMode || canAccess(isPro, isFreeVocabDeck(deckId));
   const dataLoading = proLoading || progressLoading || savedLoading;
 
   // Candidate cards tagged with their source deck. For "Today" this spans
@@ -150,8 +162,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
     if (isDueMode) {
       const out: Array<{ deckId: string; w: Word }> = [];
       for (const d of DECKS) {
-        const free = d.id === FREE_VOCAB_DECK_ID || d.id === MY_WORDS_DECK_ID;
-        if (!canAccess(isPro, free)) continue;
+        if (!canAccess(isPro, isFreeVocabDeck(d.id))) continue;
         const words =
           d.id === MY_WORDS_DECK_ID ? (asFlashcards as Word[]) : getDeckWords(d.id);
         for (const w of words) out.push({ deckId: d.id, w });
@@ -161,6 +172,24 @@ export function ReviewClient({ deckId }: { deckId: string }) {
     return getDeckWords(deckId).map((w) => ({ deckId, w }));
   }, [deckId, isMine, isDueMode, asFlashcards, isPro]);
 
+  /**
+   * Put the words the learner keeps meeting in the games at the front of the
+   * *unseen* queue.
+   *
+   * This is the join between the games and the schedule. Without it the two run
+   * on parallel tracks: a learner can meet "ubiquitous" in Match on Monday, get
+   * it right twice in Speed Round on Tuesday, and still be introduced to it on
+   * Thursday as though for the first time, behind two hundred words they have
+   * never laid eyes on.
+   *
+   * It changes only the *order* of the unseen, never their eligibility and
+   * never a box — a recognition is a reason to teach a word next, not a claim
+   * to have learned it. Words already in a box rank 0 and keep their relative
+   * order, so `buildStudyQueue`'s review bucket (sorted by due date, not by
+   * candidate order) is untouched, and a headword sitting in two decks keeps
+   * the deck it was going to be attributed to: the sort is stable and both
+   * copies carry the same rank.
+   */
   /* ── Session state ───────────────────────────────────────────────────────
    * Seeded exactly once, from a ref-guarded effect. The queue used to be a
    * useMemo over `entries`, and the seeding effect depended on it — so every
@@ -214,7 +243,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
   const seedSession = useCallback(() => {
     const goal = dailyGoal(isPro);
     const left = remainingToday(goal, readDailyLog());
-    deal(buildStudyQueue(candidates, entries, left), "scheduled");
+    deal(buildStudyQueue(orderByMet(candidates, entries), entries, left), "scheduled");
     // `entries` is read at seed time on purpose — later ratings must not
     // rebuild the queue.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -295,13 +324,18 @@ export function ReviewClient({ deckId }: { deckId: string }) {
       });
 
       // Today's allowance counts each word once, however many times it comes
-      // back round inside the session. An extra round introduces nothing new,
-      // so it spends nothing.
-      if (!isPractice) {
+      // back round inside the session.
+      {
         const key = wordKey(current.w.word);
         if (!counted.current.has(key)) {
           counted.current.add(key);
-          bumpDaily(current.kind);
+          // The day is recorded either way: an extra round is still work, and
+          // without this the streak would count matching games and ignore the
+          // very session it exists to encourage (`lib/vocab/practice`). The
+          // *allowance* is the part an extra round does not spend — it
+          // introduces nothing new — so `bumpDaily` stays behind the guard.
+          noteStudied();
+          if (!isPractice) bumpDaily(current.kind);
         }
       }
 

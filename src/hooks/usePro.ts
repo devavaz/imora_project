@@ -2,7 +2,7 @@
 
 import { useAuth } from "@/context/AuthContext";
 import { useProfile } from "@/hooks/useProfile";
-import { profileIsPro } from "@/lib/pro/access";
+import { profileIsPro, hasAdmissionAccess } from "@/lib/pro/access";
 
 /**
  * Client Pro status from the shared profile query.
@@ -22,17 +22,20 @@ export function usePro(): {
   loading: boolean;
   failed: boolean;
   profile: unknown;
+  hasAdmission: boolean;
 } {
   const { user, loading: authLoading, sessionSyncing } = useAuth();
   const { data, isLoading, isFetching, isPending, isError } = useProfile();
 
   const isPro = profileIsPro(data);
+  const hasAdmission = hasAdmissionAccess(data);
   const resolving =
     !!user && !isError && (isPending || isLoading || isFetching || data === undefined);
   const loading = authLoading || sessionSyncing || resolving;
 
   return {
     isPro,
+    hasAdmission,
     loading,
     // Verification could not be completed — the caller may prefer a retry
     // prompt over a paywall, since this user may well be Pro.

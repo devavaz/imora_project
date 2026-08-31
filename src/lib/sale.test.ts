@@ -176,6 +176,7 @@ describe("showsSaleBar", () => {
     expect(showsSaleBar("/admission/packages/ivy-league/personal-statement")).toBe(false);
     expect(showsSaleBar("/general")).toBe(false);
     expect(showsSaleBar("/general/grammar")).toBe(false);
+    expect(showsSaleBar("/curriculum")).toBe(false);
   });
 
   it("hides on a drill player (exam shell) but not on the skill hubs", () => {
@@ -223,8 +224,6 @@ describe("shipped SALE config", () => {
 
 describe("isFullBleedPath", () => {
   it("matches the surfaces that escape the sidebar gutter", () => {
-    expect(isFullBleedPath("/articles/rivers-running-dry")).toBe(true);
-    expect(isFullBleedPath("/articles/rivers-running-dry/")).toBe(true);
     expect(isFullBleedPath("/vocabulary/academic-1/review")).toBe(true);
     // Cross-deck "due today" review renders the same full-bleed client.
     expect(isFullBleedPath("/vocabulary/review")).toBe(true);
@@ -239,7 +238,6 @@ describe("isFullBleedPath", () => {
   });
 
   it("leaves gutter-respecting hub pages alone", () => {
-    expect(isFullBleedPath("/articles")).toBe(false);
     expect(isFullBleedPath("/vocabulary/academic-1")).toBe(false);
     // The hub itself, and a deck that happens to be named like a game.
     expect(isFullBleedPath("/vocabulary")).toBe(false);

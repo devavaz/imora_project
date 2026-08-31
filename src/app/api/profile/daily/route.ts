@@ -19,6 +19,7 @@ import {
   resolveReward,
 } from "@/lib/daily-rewards";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import { invalidateHomePayload } from "@/lib/home-data";
 
 /**
  * Days of claim history kept on the profile. `lastClaimDate` is the
@@ -251,6 +252,7 @@ export async function POST(request: Request) {
       const tz = profileTimeZone(tzDoc.data());
       const today = localDateString(tz);
       const result = await claimDailyReward(profileRef, tz, today);
+      invalidateHomePayload(user.uid);
       return result.ok
         ? NextResponse.json(result.body)
         : NextResponse.json(result.body, { status: result.status });
@@ -283,6 +285,7 @@ export async function POST(request: Request) {
       if (outcome.freezeDelta) updates.streakFreezes = FieldValue.increment(outcome.freezeDelta);
 
       await profileRef.update(updates);
+      invalidateHomePayload(user.uid);
 
       return NextResponse.json({
         streak: outcome.streak,

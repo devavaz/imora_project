@@ -91,7 +91,9 @@ export function SyncedTranscript({
                     key={wi}
                     ref={active ? activeRef : null}
                     onClick={() => onSeek(w.start)}
-                    className={`cursor-pointer rounded px-0.5 transition-colors ${
+                    // Scroll margins keep the auto-scrolled word clear of the
+                    // pinned player above and the mobile nav bar below.
+                    className={`cursor-pointer scroll-mb-24 scroll-mt-36 rounded px-0.5 transition-colors ${
                       active
                         ? "bg-brand-primary text-white"
                         : upcoming

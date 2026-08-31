@@ -2,8 +2,14 @@ import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth-server";
 import { gradeSpeakingAudio } from "@/lib/grade-audio";
 import { assertGradeQuota, incrementGradeQuota } from "@/lib/grade-quota-server";
-import { getUserIsPro } from "@/lib/pro/server";
+import { getUserIsPro } from "@/lib/pro/session";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import {
+  apiBadRequest,
+  apiError,
+  apiUnauthorized,
+  apiUnavailable,
+} from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 // Gemini has to hear two minutes of audio before it can answer; the default
@@ -54,22 +60,19 @@ const MIME_MAP: Record<string, string> = {
  */
 export async function POST(request: Request) {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return apiUnauthorized();
 
   try {
     let form: FormData;
     try {
       form = await request.formData();
     } catch {
-      return NextResponse.json(
-        { error: "Send the recording as multipart/form-data." },
-        { status: 400 },
-      );
+      return apiBadRequest("Send the recording as multipart/form-data.");
     }
 
     const audio = form.get("audio");
     if (!(audio instanceof File) || audio.size === 0) {
-      return NextResponse.json({ error: "Missing audio recording." }, { status: 400 });
+      return apiBadRequest("Missing audio recording.");
     }
     if (audio.size > MAX_AUDIO_BYTES) {
       return NextResponse.json(
@@ -136,9 +139,8 @@ export async function POST(request: Request) {
   } catch (error) {
     const msg = (error as Error).message ?? "";
     if (msg.includes("not configured")) {
-      return NextResponse.json({ error: "Grading is not configured" }, { status: 503 });
+      return apiUnavailable("Grading is not configured");
     }
-    console.error("[speaking.grade-audio] failed:", error);
-    return NextResponse.json({ error: "Could not grade the recording" }, { status: 500 });
+    return apiError(error, "Could not grade the recording");
   }
 }

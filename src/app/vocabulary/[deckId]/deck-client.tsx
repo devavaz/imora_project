@@ -17,11 +17,14 @@ import { PageShell } from "@/components/PageShell";
 import { Badge } from "@/components/ui/badge";
 import { useSavedWords } from "@/hooks/useSavedWords";
 import { speakWord, useVocabProgress } from "@/hooks/useVocabProgress";
+import { canAccess, isFreeVocabDeck } from "@/lib/pro/access";
 import { cn } from "@/lib/utils";
 import { MY_WORDS_DECK_ID } from "@/lib/vocab/saved";
 import { mergeWordProgress, type VocabWordState } from "@/lib/vocab/srs";
 import { FREE_VOCAB_DECK_ID, getDeck, type Word } from "../data";
 import { getDeckWords } from "../pools";
+import { ProPaywall } from "@/components/ProPaywall";
+import { usePro } from "@/hooks/usePro";
 
 function Ring({
   percent,
@@ -80,6 +83,7 @@ type FilterId = "all" | "due" | "learning" | "mastered" | "new";
 
 export function DeckClient({ deckId }: { deckId: string }) {
   const deck = getDeck(deckId)!;
+  const { isPro, loading: proLoading } = usePro();
   const { entries, loading: progressLoading } = useVocabProgress();
   const {
     asFlashcards,
@@ -89,7 +93,8 @@ export function DeckClient({ deckId }: { deckId: string }) {
     loading: savedLoading,
   } = useSavedWords();
   const isMine = deckId === MY_WORDS_DECK_ID;
-  const loading = progressLoading || (isMine && savedLoading);
+  const loading = progressLoading || proLoading || (isMine && savedLoading);
+  const allowed = canAccess(isPro, isFreeVocabDeck(deckId));
 
   const words = useMemo(() => {
     const base = isMine ? (asFlashcards as Word[]) : getDeckWords(deckId);
@@ -126,6 +131,21 @@ export function DeckClient({ deckId }: { deckId: string }) {
       !query || w.word.toLowerCase().includes(query.trim().toLowerCase());
     return matchesFilter && matchesQuery;
   });
+
+  if (!allowed) {
+    return (
+      <PageShell narrow className="space-y-5">
+        <ProPaywall
+          variant="page"
+          title="Unlock this deck"
+          description="This vocabulary deck is included with Imora Pro. Free accounts get the Essential deck and the words they save."
+          freeHint="Free: Essential deck · Pro: all 22 decks"
+          secondaryHref="/vocabulary"
+          secondaryLabel="Back to Vocabulary"
+        />
+      </PageShell>
+    );
+  }
 
   return (
     <PageShell narrow className="space-y-5">

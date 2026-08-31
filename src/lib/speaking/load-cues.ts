@@ -7,6 +7,7 @@ import {
   type CatalogSpeakingSummary,
 } from "@/data/cambridge/queries";
 import { hasLocalCambridgeContent } from "@/data/cambridge/local-loader";
+import { cached } from "@/lib/content-cache";
 import type { CueCard } from "./cues";
 import { CUE_CARDS } from "./cues";
 import { isPart2, part2ToCueCard } from "./from-cambridge";
@@ -77,8 +78,20 @@ async function fromFullCatalog(): Promise<CueCard[]> {
 
 /**
  * Live Part 2 bank. Prefers book summaries; falls back to full tests, then static.
+ *
+ * Cached for an hour: the bank only changes on a Cambridge re-seed, and the
+ * uncached path can walk the full catalog. Admin invalidate still drops it.
  */
 export async function loadPart2Cues(): Promise<{
+  cues: CueCard[];
+  source: "summaries" | "catalog" | "fallback";
+}> {
+  return cached("speaking:part2-cues", loadPart2CuesUncached, 60 * 60 * 1000, [
+    "cambridge-content",
+  ]);
+}
+
+async function loadPart2CuesUncached(): Promise<{
   cues: CueCard[];
   source: "summaries" | "catalog" | "fallback";
 }> {

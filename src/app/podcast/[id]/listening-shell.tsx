@@ -12,6 +12,7 @@ import { TranscriptView } from "./transcript-view";
 import { SyncedTranscript } from "./synced-transcript";
 import { ClozePractice } from "./cloze-practice";
 import { DictationPractice } from "./dictation-practice";
+import { PodcastPlayer } from "./audio-player";
 
 type Tab = "transcript" | "practice" | "dictation" | "listen";
 
@@ -47,20 +48,9 @@ export function ListeningShell({
 
   return (
     <div className="space-y-5">
-      {/* Sticky player */}
-      <div className="sticky top-0 z-10 -mx-1 rounded-lg border border-border bg-card/95 backdrop-blur p-4 space-y-2">
-        <p className="text-xs text-muted-foreground">{episode.hook}</p>
-        <audio
-          ref={audioRef}
-          controls
-          preload="metadata"
-          src={episode.audioUrl}
-          onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-          className="w-full"
-        >
-          Your browser does not support audio playback.
-        </audio>
-      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">{episode.hook}</p>
+
+      <PodcastPlayer audioRef={audioRef} src={episode.audioUrl} onTimeUpdate={setCurrentTime} />
 
       {/* Tabs */}
       <div className="flex gap-1 rounded-lg border border-border bg-secondary/70 p-1 w-fit">

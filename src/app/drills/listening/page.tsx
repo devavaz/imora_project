@@ -3,7 +3,7 @@ import Navbar from "@/components/Navbar";
 import {
   getDailyLevelMatrix,
   getListeningDrillTypeCounts,
-} from "@/data/drills/queries";
+} from "@/data/drills/counts";
 import { DrillsClient } from "../drills-client";
 import { ogImages } from "@/lib/og";
 

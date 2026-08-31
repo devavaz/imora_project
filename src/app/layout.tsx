@@ -101,7 +101,7 @@ const organizationSchema = {
   name: "Imora",
   url: siteUrl,
   logo: `${siteUrl}/icon-512.png`,
-  sameAs: ["https://t.me/imorauzbot", "https://t.me/askget9"],
+  sameAs: ["https://t.me/imorauzbot", "https://t.me/imorasupport"],
   description: "IELTS preparation platform offering adaptive drills, Cambridge mock tests, AI writing feedback, and BBC podcast listening practice.",
 };
 

@@ -113,7 +113,7 @@ const subscribeNever = () => () => {};
 
 export function StrategyPanel() {
   const days = useSyncExternalStore(subscribeNever, getDays, getNoDays);
-  const { isPro, loading: proLoading } = usePro();
+  const { hasAdmission, loading: proLoading } = usePro();
   const pathname = usePathname();
   const pricingUrl = pricingHref(pathname || "/admission");
 
@@ -126,7 +126,7 @@ export function StrategyPanel() {
   const dateLabel = chosenDay ? `${chosenDay.label}, ${chosenDay.sub}` : "";
 
   // Only show the lock once we actually know — never flash a paywall.
-  const locked = !proLoading && !isPro;
+  const locked = !proLoading && !hasAdmission;
 
   const bookUrl = telegramChatUrl(
     undefined,
@@ -383,9 +383,9 @@ export function StrategyPanel() {
                   ) : locked ? (
                     <ProPaywall
                       variant="inline"
-                      title="Booking a consultant is Pro"
-                      description="Everything above is free to read. To book a 1-on-1 call and get your own consultant on Telegram, you'll need Pro."
-                      freeHint="The consultation is free on the 6-month plan."
+                      title="Booking a consultant is a 6-month exclusive"
+                      description="Everything above is free to read. The 1-on-1 call and your own consultant on Telegram come with the 6-month plan."
+                      freeHint="Admission Center: 6-month Pro exclusive"
                     />
                   ) : (
                     <>

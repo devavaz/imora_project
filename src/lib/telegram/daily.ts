@@ -15,7 +15,7 @@ import {
 import {
   getDailyDrillTypeCounts,
   getListeningDrillTypeCounts,
-} from "@/data/drills/queries";
+} from "@/data/drills/counts";
 import type { QuestionType } from "@/data/cambridge/types";
 import type { SkillKey } from "@/lib/skill-stats";
 import { AGGREGATES_COLLECTION, SKILLS_DOC } from "@/lib/aggregates";

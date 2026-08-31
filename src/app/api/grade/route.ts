@@ -12,8 +12,14 @@ import {
 import { assertGradeQuota, incrementGradeQuota } from "@/lib/grade-quota-server";
 import { type GradeModule } from "@/lib/grade-quota";
 import { gradeWithGemini, type GradeResult } from "@/lib/grade";
-import { getUserIsPro } from "@/lib/pro/server";
+import { getUserIsPro } from "@/lib/pro/session";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import {
+  apiBadRequest,
+  apiError,
+  apiUnauthorized,
+  apiUnavailable,
+} from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -77,14 +83,14 @@ async function durableSet(key: string, grade: GradeResult): Promise<void> {
 // POST /api/grade — Writing / Speaking via Gemini (cached + daily budget).
 export async function POST(request: Request) {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return apiUnauthorized();
 
   try {
     const body = await request.json();
     const moduleRaw = (body as { module?: string; text?: string }).module;
 
     if (moduleRaw !== "writing" && moduleRaw !== "speaking") {
-      return NextResponse.json({ error: "Invalid module" }, { status: 400 });
+      return apiBadRequest("Invalid module");
     }
     // Not `module`: assigning that name shadows the CommonJS binding webpack
     // wraps every module in (@next/next/no-assign-module-variable).
@@ -152,9 +158,8 @@ export async function POST(request: Request) {
   } catch (error) {
     const msg = (error as Error).message ?? "";
     if (msg.includes("not configured")) {
-      return NextResponse.json({ error: "Grading is not configured" }, { status: 503 });
+      return apiUnavailable("Grading is not configured");
     }
-    console.error("[grade] failed:", error);
-    return NextResponse.json({ error: "Could not grade response" }, { status: 500 });
+    return apiError(error, "Could not grade response");
   }
 }

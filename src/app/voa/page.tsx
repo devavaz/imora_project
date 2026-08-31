@@ -1,6 +1,7 @@
 import { DrillRunner } from "@/app/drills/[type]/drill-runner";
 import type { Drill } from "@/data/drills/types";
 import episodes from "@/data/voa/science-technology/episodes.json";
+import { ProExamGate } from "@/components/ProExamGate";
 
 /**
  * VOA listening-drill test harness.
@@ -21,10 +22,17 @@ export default function VoaTestPage() {
     .filter((d): d is Drill => Boolean(d));
 
   return (
-    <DrillRunner
-      drills={drills}
-      type="note_completion"
-      label="VOA Science & Technology"
-    />
+    <ProExamGate
+      isFreeContent={false}
+      title="Unlock this listening set"
+      description="VOA drills are included with Imora Pro."
+      freeHint="Pro: full listening library"
+    >
+      <DrillRunner
+        drills={drills}
+        type="note_completion"
+        label="VOA Science & Technology"
+      />
+    </ProExamGate>
   );
 }

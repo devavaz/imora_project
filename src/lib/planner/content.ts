@@ -7,11 +7,12 @@ import { getCambridgeBookIndex } from "@/data/cambridge/queries";
 import {
   DRILL_TYPES,
   LISTENING_DRILL_TYPES,
-  getDailyDrillTypeCounts,
-  getDailyDrillsListPage,
-} from "@/data/drills/queries";
-import { getTtsListeningDrills } from "@/data/tts/queries";
+} from "@/data/drills/constants";
+import { getDailyDrillsListPage } from "@/data/drills/list";
+import { getDailyDrillTypeCounts } from "@/data/drills/counts";
+import { getTtsListeningSummaries } from "@/data/tts/summaries";
 import type { QuestionType } from "@/data/cambridge/types";
+import { cached } from "@/lib/content-cache";
 import type { PlanContentCatalog } from "./plan";
 
 const MAX_READING_DRILLS = 120;
@@ -34,8 +35,17 @@ export function formatBookLabel(id: string, title?: string | null): string {
 /**
  * Build the planner content catalog from live data.
  * Falls back to empty arrays on partial failure so generate still works.
+ *
+ * Assembling this walks book index + several drill list pages. Cached for an
+ * hour — generate is rare, and the pieces already live behind content-cache.
  */
 export async function loadPlanContentCatalog(): Promise<PlanContentCatalog> {
+  return cached("planner:content-catalog", loadPlanContentCatalogUncached, 60 * 60 * 1000, [
+    "cambridge-content",
+  ]);
+}
+
+async function loadPlanContentCatalogUncached(): Promise<PlanContentCatalog> {
   const catalog: PlanContentCatalog = {
     tests: [],
     readingDrills: [],
@@ -89,7 +99,7 @@ export async function loadPlanContentCatalog(): Promise<PlanContentCatalog> {
   // ── Listening drills (TTS / owned scripts) ────────────────────────────────
   try {
     const slugByType = new Map(LISTENING_DRILL_TYPES.map((t) => [t.type, t] as const));
-    const drills = getTtsListeningDrills();
+    const drills = getTtsListeningSummaries();
     for (const d of drills) {
       const meta = slugByType.get(d.questionType);
       if (!meta) continue;

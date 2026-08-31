@@ -390,7 +390,7 @@ export default function AuthModal({
   const headerSubtitle = isVerify
     ? "Confirm your address to continue"
     : isTelegram
-      ? "Get a one-time code from our Telegram bot"
+      ? "Confirm in the bot — this page signs you in"
       : isForgot
         ? "Enter your email and we'll send you a reset link"
         : isSignIn
@@ -438,6 +438,11 @@ export default function AuthModal({
             )}
 
             <div className="text-center">
+              {isTelegram && (
+                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#2AABEE]/10">
+                  <PaperPlaneTilt size={22} weight="fill" className="text-[#2AABEE]" />
+                </div>
+              )}
               <h2
                 id="auth-modal-title"
                 className="text-2xl font-black tracking-tight text-foreground"
@@ -466,14 +471,10 @@ export default function AuthModal({
               />
             ) : isTelegram ? (
               <>
-                <TelegramCodeEntry onSuccess={() => { void finishAuth(); }} />
-                <button
-                  onClick={() => goToView("signin")}
-                  className="mt-6 flex w-full items-center justify-center gap-1.5 text-sm font-semibold text-muted transition-colors hover:text-foreground"
-                >
-                  <ArrowLeft size={15} weight="bold" />
-                  Other ways to sign in
-                </button>
+                <TelegramCodeEntry
+                  onSuccess={() => { void finishAuth(); }}
+                  onOtherWays={() => goToView("signin")}
+                />
               </>
             ) : (
             <>

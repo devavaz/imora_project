@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { LayoutGrid } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -10,18 +17,32 @@ import {
   pickGameWords,
   type MemoryTile,
 } from "@/lib/vocab/games";
+import {
+  focusSnapshot,
+  ROUND as ROUND_BY_LENGTH,
+  serverFocusSnapshot,
+  subscribeFocus,
+} from "@/lib/vocab/focus";
+import type { RoundReceipt } from "@/lib/vocab/practice";
 import { markSeen, readSeen } from "@/lib/vocab/seen";
 import type { Word } from "../data";
-import { GameResults, useGameProgress } from "../game-kit";
+import { focusTitle, sessionTopic } from "../focus-sets";
 import {
-  EmptyState,
+  FocusEmpty,
+  GameResults,
+  accuracyBenchmark,
+  roundFootnote,
+  useGameProgress,
+  useRoundLog,
+} from "../game-kit";
+import {
   FullBleed,
   ProgressRail,
   SessionExit,
   SessionTopBar,
   Spinner,
 } from "../session-chrome";
-import { useWordPool } from "../word-pool";
+import { useFocusPool } from "../word-pool";
 
 /**
  * Memory — the pairs, face down.
@@ -49,20 +70,28 @@ import { useWordPool } from "../word-pool";
 const GAME = "memory" as const;
 
 const PER_BOARD = 5;
-const BOARDS = 2;
 /** How long a wrong pair stays face up before turning back. */
 const FLIP_BACK_MS = 950;
 /** How long a found pair is celebrated before the board settles. */
 const SETTLE_MS = 450;
 
 export function MemoryClient() {
-  const { words, isPro, loading: poolLoading } = useWordPool();
+  const focus = useSyncExternalStore(
+    subscribeFocus,
+    focusSnapshot,
+    serverFocusSnapshot,
+  );
   const {
     entries,
     loading: progressLoading,
     penalise,
     flushProgress,
   } = useGameProgress();
+  // No wider corpus here: every meaning on a board belongs to a word on the
+  // same board, so this game has no distractors to draw from outside the focus.
+  const { pool, isPro, loading: poolLoading } = useFocusPool(focus.id, entries);
+  const boardCount = ROUND_BY_LENGTH.memory[focus.length];
+  const log = useRoundLog(GAME, focus.id, focus.length, entries);
   const loading = poolLoading || progressLoading;
 
   // See match-client: read at deal time so a rating cannot redeal the board.
@@ -79,12 +108,21 @@ export function MemoryClient() {
   const [found, setFound] = useState<Set<string>>(new Set());
   const [pairs, setPairs] = useState(0);
   const [misses, setMisses] = useState(0);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<RoundReceipt | null>(null);
   const [ready, setReady] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const startedAt = useRef(0);
   const seeded = useRef(false);
   const timers = useRef<number[]>([]);
+  /**
+   * Wrong turns, mirrored out of state.
+   *
+   * The round is closed from inside a nested timer whose closure captured
+   * `misses` at the moment the *last pair* was made — one turn stale by
+   * construction. The round log cannot answer it either: it dedupes by word,
+   * and a board can be wrong about the same word three times.
+   */
+  const wrongTurns = useRef(0);
 
   const clearTimers = useCallback(() => {
     for (const t of timers.current) window.clearTimeout(t);
@@ -93,10 +131,15 @@ export function MemoryClient() {
 
   const deal = useCallback(() => {
     clearTimers();
-    const picked = pickGameWords(words, entriesRef.current, PER_BOARD * BOARDS, {
-      seen: readSeen(GAME),
-    });
-    const dealt = buildMatchBoards(picked, PER_BOARD).slice(0, BOARDS);
+    log.reset();
+    wrongTurns.current = 0;
+    const picked = pickGameWords(
+      pool,
+      entriesRef.current,
+      PER_BOARD * boardCount,
+      { seen: readSeen(GAME) },
+    );
+    const dealt = buildMatchBoards(picked, PER_BOARD).slice(0, boardCount);
     markSeen(GAME, dealt.flat().map((w) => w.word));
     setBoards(dealt.map((b) => buildMemoryDeck(b)));
     setBoardIndex(0);
@@ -104,11 +147,11 @@ export function MemoryClient() {
     setFound(new Set());
     setPairs(0);
     setMisses(0);
-    setDone(false);
+    setDone(null);
     setElapsed(0);
     startedAt.current = Date.now();
     setReady(true);
-  }, [words, clearTimers]);
+  }, [pool, boardCount, clearTimers, log]);
 
   useEffect(() => {
     if (loading || seeded.current) return;
@@ -162,6 +205,7 @@ export function MemoryClient() {
         // Computed out here, not inside a state updater: an updater has to be
         // pure, and React calls it twice in development — scheduling the
         // board-advance timer from inside one would advance two boards.
+        log.hit(a.w);
         const grown = new Set(found).add(a.pairId);
         timers.current.push(
           window.setTimeout(() => {
@@ -175,7 +219,17 @@ export function MemoryClient() {
                   setElapsed(
                     Math.round((Date.now() - startedAt.current) / 1000),
                   );
-                  setDone(true);
+                  const dealt = boards.length * PER_BOARD;
+                  setDone(
+                    log.close({
+                      asked: dealt,
+                      // Turns that landed. A board is always cleared, so pairs
+                      // over pairs is not a figure that can move.
+                      attempts: dealt + wrongTurns.current,
+                      right: dealt,
+                      score: dealt - wrongTurns.current,
+                    }),
+                  );
                   return;
                 }
                 setFound(new Set());
@@ -188,13 +242,15 @@ export function MemoryClient() {
       }
 
       setMisses((m) => m + 1);
+      wrongTurns.current += 1;
       // One penalty per wrong turn, on the word the learner was hunting for.
       penalise(a.w.word);
+      log.miss(a.w);
       timers.current.push(
         window.setTimeout(() => setFlipped([]), FLIP_BACK_MS),
       );
     },
-    [byId, done, found, flipped, boardIndex, boards.length, penalise],
+    [byId, done, found, flipped, boardIndex, boards, penalise, log],
   );
 
   if (loading || !ready) {
@@ -208,10 +264,10 @@ export function MemoryClient() {
   if (boards.length === 0) {
     return (
       <SessionExit>
-        <EmptyState
+        <FocusEmpty
           icon={<LayoutGrid className="h-8 w-8" strokeWidth={2} />}
-          title="Not enough words for a board"
-          body={`Memory needs ${PER_BOARD} words to a board. Open a deck or run today's session and they turn up here.`}
+          focusTitle={focusTitle(focus.id)}
+          need={PER_BOARD}
         />
       </SessionExit>
     );
@@ -223,7 +279,7 @@ export function MemoryClient() {
 
   return (
     <FullBleed>
-      <SessionTopBar closeLabel="Close memory">
+      <SessionTopBar closeLabel="Close memory" topic={sessionTopic(focus.id)}>
         <ProgressRail percent={(pairs / totalPairs) * 100} />
         <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground/70">
           {pairs}/{totalPairs}
@@ -232,8 +288,8 @@ export function MemoryClient() {
 
       <div
         className="flex flex-1 flex-col items-center justify-center px-4 py-6"
-        aria-hidden={done || undefined}
-        inert={done}
+        aria-hidden={done ? true : undefined}
+        inert={done !== null}
       >
         <div className="w-full max-w-2xl">
           <p className="mb-4 text-center text-[11px] font-bold uppercase tracking-widest text-indigo-600">
@@ -317,14 +373,25 @@ export function MemoryClient() {
       {done && (
         <GameResults
           title={misses === 0 ? "Cleared, no misses" : "Board cleared"}
-          blurb="Every pair on both boards. Anything you turned over wrongly is back in your review queue."
+          blurb="Every pair on every board. Anything you turned over wrongly is back in your review queue."
+          // Turns that landed, not pairs over pairs — a board is always
+          // cleared, so the second could never drop below 100%.
+          accuracy={
+            (boards.length * PER_BOARD) /
+            Math.max(1, boards.length * PER_BOARD + misses)
+          }
+          benchmark={accuracyBenchmark(done.priorAccuracy)}
           stats={[
             { value: String(pairs), label: "Pairs" },
             { value: String(misses), label: "Wrong turns" },
-            // Time, not accuracy: a board is always cleared in the end, so
-            // how long it took is the score that actually moves.
+            // Time stays on the board, because it is the figure a reader
+            // actually races on even though the record cannot rank it.
             { value: `${elapsed}s`, label: "Time" },
           ]}
+          missed={log.missed()}
+          footnote={roundFootnote(done)}
+          personalBest={done.isBest && misses === 0}
+          from={GAME}
           replayLabel="New board"
           onReplay={deal}
           isPro={isPro}

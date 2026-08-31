@@ -15,26 +15,17 @@ export const dynamic = "force-dynamic";
  * bucket. The route always verifies the user's Firebase session first, then
  * delivers the object one of two ways:
  *
- *  1. Default (Chrome/Edge/Firefox/Android): mint a short-lived **presigned R2
- *     URL** and 302-redirect to it. The audio bytes then flow R2 → browser
- *     directly, over Cloudflare's FREE egress — never through this server. This
- *     is the cost-efficient path and handles Range/seek natively at R2.
+ *  1. Default: mint a short-lived **presigned R2 URL**. `?signed=1` returns
+ *     `{ url }` as JSON so the player can set `audio.src` to R2 directly —
+ *     Safari mishandles 302 + Range on a different origin, but a direct src
+ *     is fine. A bare GET still 302-redirects (Chrome/Firefox). Bytes then
+ *     flow R2 → browser over Cloudflare's free egress.
  *
- *  2. WebKit (iOS, macOS Safari): **stream** the object back through the server
- *     with Range support. Safari has historically mishandled redirects to
- *     signed URLs for ranged <audio>, so these clients keep the bulletproof
- *     proxy path. Bytes go through the host here, but it's a minority of traffic
- *     and correctness/UX wins. Force this path with `?stream=1`.
+ *  2. `?stream=1`: **stream** the object back through the server with Range
+ *     support. Escape hatch if a client cannot play a signed URL.
  */
 
 const SIGNED_URL_TTL_SECONDS = 60 * 60; // 1h — covers a full listening session
-
-// WebKit clients (all iOS browsers + desktop Safari) keep the streaming path;
-// everyone else gets the free-egress signed-URL redirect.
-function prefersStream(ua: string): boolean {
-  if (/iPhone|iPad|iPod/i.test(ua)) return true; // every iOS browser is WebKit
-  return /Safari/i.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Android|Edg/i.test(ua);
-}
 
 export async function GET(request: Request) {
   const user = await getUser();
@@ -75,7 +66,7 @@ export async function GET(request: Request) {
   }
 
   const forceStream = url.searchParams.get("stream") === "1";
-  const ua = request.headers.get("user-agent") || "";
+  const wantSigned = url.searchParams.get("signed") === "1";
   const range = request.headers.get("range") || undefined;
 
   // Original drill audio in dev: served from local public/ (production uses a
@@ -87,19 +78,24 @@ export async function GET(request: Request) {
     return new Response("Not found", { status: 404 });
   }
 
-  // ── Path 1: signed-URL redirect (free R2 egress) ──────────────────────────
-  if (!forceStream && !prefersStream(ua)) {
+  // ── Path 1: signed-URL (free R2 egress) ───────────────────────────────────
+  if (!forceStream) {
     try {
       const signed = await getSignedUrl(
         getR2Client(),
         new GetObjectCommand({ Bucket: R2_BUCKET, Key: key }),
         { expiresIn: SIGNED_URL_TTL_SECONDS },
       );
+      if (wantSigned) {
+        return Response.json(
+          { url: signed },
+          { headers: { "Cache-Control": "private, no-store" } },
+        );
+      }
       return new Response(null, {
         status: 302,
         headers: {
           Location: signed,
-          // The redirect target embeds a time-limited signature — never cache it.
           "Cache-Control": "private, no-store",
         },
       });

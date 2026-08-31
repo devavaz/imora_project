@@ -1,53 +1,30 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { createCompletionStore } from "@/lib/completion-store";
 
-const KEY = "completed_episodes";
-const EVENT = "episodes-updated";
+// Tracks which podcast episodes the user has finished, so hub cards can show a
+// "done" checkmark. Written by the dictation runner (on the last sentence) and
+// the practice paper (on submit); hydrated by the hub.
+//
+// This was a localStorage-only store — the one completion mark in the product
+// that stayed on the device it was earned on. It now rides the same two-layer
+// store as drills and tests, with one difference: it *owns* its server write
+// (`markEndpoint`). Drills and tests are folded out of the practice session the
+// runner posts anyway, but dictation records a session every few sentences, so
+// an episode's completion cannot be inferred from having one.
+//
+// The storage key is unchanged on purpose: marks earned before the endpoint
+// existed are still on the device, and the first reconcile pushes them up.
 
-// Stable server-side snapshot — useSyncExternalStore requires referential
-// stability, and the server never has localStorage data anyway.
-const EMPTY: Set<string> = new Set();
+const store = createCompletionStore({
+  storageKey: "completed_episodes",
+  event: "episodes-updated",
+  syncKey: "completed_episodes_synced_at",
+  endpoint: "/api/completion",
+  markEndpoint: "/api/podcast/completed",
+  responseField: "episodeIds",
+});
 
-// Snapshot cache: getSnapshot must return the same reference until the
-// underlying data actually changes, or React loops re-rendering.
-let cache: Set<string> | null = null;
-
-function read(): Set<string> {
-  try {
-    const raw = localStorage.getItem(KEY);
-    return new Set(raw ? (JSON.parse(raw) as string[]) : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function getSnapshot(): Set<string> {
-  if (!cache) cache = read();
-  return cache;
-}
-
-function subscribe(onChange: () => void): () => void {
-  const handler = () => {
-    cache = null;
-    onChange();
-  };
-  window.addEventListener(EVENT, handler);
-  // Cross-tab updates arrive as storage events.
-  window.addEventListener("storage", handler);
-  return () => {
-    window.removeEventListener(EVENT, handler);
-    window.removeEventListener("storage", handler);
-  };
-}
-
-export function markDone(id: string) {
-  const set = read();
-  set.add(id);
-  localStorage.setItem(KEY, JSON.stringify([...set]));
-  window.dispatchEvent(new CustomEvent(EVENT));
-}
-
-export function useCompletedEpisodes(): Set<string> {
-  return useSyncExternalStore(subscribe, getSnapshot, () => EMPTY);
-}
+export const markDone = store.markDone;
+export const syncCompletedEpisodes = store.sync;
+export const useCompletedEpisodes = store.useCompleted;
