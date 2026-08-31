@@ -23,7 +23,13 @@ import { getAuth } from "firebase/auth";
  */
 function resolveAuthDomain(): string {
   const envDomain = (process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "").trim();
-  return envDomain || "www.imora.uz";
+  // `auth.imora.uz` was a Firebase Hosting experiment — Google's popup then
+  // showed that subdomain. `imora.uz` 308s to www and the helper's origin
+  // check fails. Always serve the helper on www.
+  if (!envDomain || envDomain === "auth.imora.uz" || envDomain === "imora.uz") {
+    return "www.imora.uz";
+  }
+  return envDomain;
 }
 
 const firebaseConfig = {
