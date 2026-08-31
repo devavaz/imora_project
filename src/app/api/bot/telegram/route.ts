@@ -8,11 +8,18 @@ import {
   isAdminProCommand,
   isTelegramAdmin,
 } from "@/lib/telegram/admin-pro";
+import {
+  approveLoginSession,
+  denyLoginSession,
+  isValidNonce,
+  peekLoginSession,
+} from "@/lib/telegram/login-session";
 
 /**
  * Telegram bot webhook. Telegram POSTs every update (messages, button taps)
  * here. We care about:
  *   - `/start`            → welcome + a "get code" button
+ *   - `/start auth_<n>`   → one-tap sign-in: ask the user to confirm a browser
  *   - `/login`            → mint a 6-digit code and send it
  *   - the "Renew" button  → mint a fresh code in place
  *   - admin Pro cmds      → /pro /revokepro /whois (TELEGRAM_ADMIN_CHAT_IDS)
@@ -129,6 +136,33 @@ const WELCOME =
   "Saytga kirish uchun pastdagi tugmani bosing yoki /login yuboring — sizga 6 xonali kod beraman.\n\n" +
   "Welcome to *Imora*! Tap the button below or send /login to get a 6-digit code to sign in on the website.";
 
+/**
+ * One-tap sign-in confirmation. The prompt names the browser and city because
+ * this button is the *only* thing standing between a forwarded deep link and a
+ * stranger's browser being signed in as this user — see
+ * `lib/telegram/login-session.ts`. Never approve on the `/start` alone.
+ */
+function confirmSignInMessage(meta: { device: string; location: string }): string {
+  const where = meta.location ? `${meta.device} · ${meta.location}` : meta.device;
+  return (
+    "🔐 *Imora* saytiga kirmoqchimisiz?\n\n" +
+    `\`${where}\`\n\n` +
+    "Agar bu siz bo'lmasangiz, tugmani bosmang.\n\n" +
+    "Sign in to *Imora* on this device? If this wasn't you, don't tap."
+  );
+}
+
+const CONFIRM_KEYBOARD = (nonce: string) => ({
+  inline_keyboard: [
+    [{ text: "✅ Ha, bu men / Yes, it's me", callback_data: `auth_ok:${nonce}` }],
+    [{ text: "❌ Men emas / Not me", callback_data: `auth_no:${nonce}` }],
+  ],
+});
+
+const AUTH_LINK_STALE =
+  "⚠️ Bu kirish so'rovi muddati tugagan. Saytda tugmani qaytadan bosing.\n\n" +
+  "That sign-in request expired. Tap the button on the website again.";
+
 const GET_CODE_KEYBOARD = {
   inline_keyboard: [[{ text: "🔑 Kod olish / Get code", callback_data: "login_renew" }]],
 };
@@ -159,6 +193,33 @@ export async function POST(request: Request) {
   try {
     const update = await request.json();
 
+    // ── One-tap sign-in: Confirm / Not me ──
+    const authCb = /^auth_(ok|no):([0-9a-f]{32})$/.exec(update.callback_query?.data ?? "");
+    if (authCb) {
+      const q = update.callback_query;
+      const [, verdict, nonce] = authCb;
+      let text: string;
+      if (verdict === "no") {
+        await denyLoginSession(nonce);
+        text =
+          "🚫 Bekor qilindi. Hech kim kirmadi.\n\nCancelled — nobody was signed in.";
+      } else {
+        const result = await approveLoginSession(nonce, q.from);
+        text =
+          result === "ok"
+            ? "✅ Tayyor! Brauzeringizga qayting — avtomatik kirasiz.\n\nDone! Return to your browser, you're being signed in."
+            : AUTH_LINK_STALE;
+      }
+      await callTelegram("editMessageText", {
+        chat_id: q.message.chat.id,
+        message_id: q.message.message_id,
+        text,
+        reply_markup: { inline_keyboard: [] },
+      });
+      await callTelegram("answerCallbackQuery", { callback_query_id: q.id });
+      return NextResponse.json({ ok: true });
+    }
+
     // ── A button tap (the Renew button) ──
     if (update.callback_query?.data === "login_renew") {
       const q = update.callback_query;
@@ -188,6 +249,19 @@ export async function POST(request: Request) {
           text: ok
             ? LINKED_OK
             : "⚠️ Bu havola muddati tugagan yoki ishlatilgan. Saytdan qaytadan urinib ko'ring.\n\nThat link expired or was already used. Please try again from the website.",
+        });
+        return NextResponse.json({ ok: true });
+      }
+      // Site one-tap button: t.me/imorauzbot?start=auth_<nonce>. The tap only
+      // *asks*; the inline button below is what actually approves.
+      if (param.startsWith("auth_")) {
+        const nonce = param.slice("auth_".length);
+        const meta = isValidNonce(nonce) ? await peekLoginSession(nonce) : null;
+        await callTelegram("sendMessage", {
+          chat_id: msg.chat.id,
+          text: meta ? confirmSignInMessage(meta) : AUTH_LINK_STALE,
+          parse_mode: meta ? "Markdown" : undefined,
+          reply_markup: meta ? CONFIRM_KEYBOARD(nonce) : undefined,
         });
         return NextResponse.json({ ok: true });
       }

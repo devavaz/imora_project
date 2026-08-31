@@ -26,7 +26,7 @@ export default function LoginPage() {
             <PaperPlaneTilt size={26} weight="fill" className="text-[#2AABEE]" />
           </div>
           <h1 className="mt-4 text-2xl font-bold text-foreground">Sign in to Imora</h1>
-          <p className="mt-1 text-sm text-muted">Continue with a one-time Telegram code</p>
+          <p className="mt-1 text-sm text-muted">One tap in Telegram — no code to type</p>
         </div>
 
         <TelegramCodeEntry onSuccess={() => router.replace("/home")} />
