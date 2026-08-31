@@ -134,13 +134,16 @@ const nextConfig: NextConfig = {
     // scoped policy is defense-in-depth in case Next ever starts attaching
     // headers to proxied responses — it must stay looser than the site CSP.
     // (Later entries override same-named headers from earlier matches.)
+    // The helper POSTs to accounts.google.com. Without form-action it
+    // inherits default-src 'self' and Google sign-in never leaves the popup.
     const authHelperCsp = [
       "default-src 'self'",
-      `script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com${isDev ? " 'unsafe-eval'" : ""}`,
+      `script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com https://www.google.com https://accounts.google.com${isDev ? " 'unsafe-eval'" : ""}`,
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: https://www.gstatic.com https://lh3.googleusercontent.com",
-      "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com",
-      "frame-src 'self' https://accounts.google.com",
+      "img-src 'self' data: https://www.gstatic.com https://lh3.googleusercontent.com https://www.google.com",
+      "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://accounts.google.com https://www.google.com https://apis.google.com",
+      "frame-src 'self' https://accounts.google.com https://apis.google.com https://content.googleapis.com https://www.google.com",
+      "form-action 'self' https://accounts.google.com https://www.google.com",
       "object-src 'none'",
       "base-uri 'self'",
       "frame-ancestors 'self'",
