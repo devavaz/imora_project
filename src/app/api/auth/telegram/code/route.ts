@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { adminAuth } from "@/lib/firebase/admin";
 import { db } from "@/lib/db";
+import { mintTelegramCustomToken } from "@/lib/telegram/auth-token";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 
 /**
@@ -76,32 +76,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: msg }, { status: 401 });
     }
 
-    // ── Mint the Firebase custom token (mirrors /api/auth/telegram) ──
-    const uid = `telegram:${payload.telegramId}`;
-    const displayName = payload.lastName
-      ? `${payload.firstName} ${payload.lastName}`
-      : payload.firstName;
-
-    try {
-      await adminAuth.getUser(uid);
-      await adminAuth.updateUser(uid, {
-        displayName,
-        photoURL: payload.photoUrl ?? undefined,
-      });
-    } catch {
-      await adminAuth.createUser({
-        uid,
-        displayName,
-        photoURL: payload.photoUrl ?? undefined,
-      });
-    }
-
-    const customToken = await adminAuth.createCustomToken(uid, {
-      telegram_id: payload.telegramId,
-      display_name: displayName,
-      username: payload.username ?? null,
-      photo_url: payload.photoUrl ?? null,
-    });
+    // ── Mint the Firebase custom token (shared with the one-tap flow) ──
+    const customToken = await mintTelegramCustomToken(payload);
 
     return NextResponse.json({ customToken });
   } catch (error) {
