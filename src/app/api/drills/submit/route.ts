@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth-server";
 import { getDrillById } from "@/data/drills/queries";
-import { canAccessDrill } from "@/lib/pro/server";
+import { canAccessDrill } from "@/lib/pro/drills";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
-import { apiError, apiUnauthorized } from "@/lib/api-error";
+import { apiBadRequest, apiError, apiForbidden, apiNotFound, apiUnauthorized } from "@/lib/api-error";
 import { normalizeAnswers } from "@/lib/exam-score";
 import { scoreGroup, type AnswerValue } from "@/lib/scoring";
 import type { DrillSubmitResult } from "@/lib/drills-wire";
@@ -32,27 +32,21 @@ export async function POST(req: Request) {
     const body = await req.json();
     const drillId = body?.drillId;
     if (typeof drillId !== "string" || !drillId || drillId.length > 200) {
-      return NextResponse.json({ error: "Invalid drillId" }, { status: 400 });
+      return apiBadRequest("Invalid drillId");
     }
 
     // Same freemium gate as item load — never return answer keys for locked drills.
     const access = await canAccessDrill(drillId);
-    if (!access.found) {
-      return NextResponse.json({ error: "Drill not found" }, { status: 404 });
-    }
-    if (!access.allowed) {
-      return NextResponse.json({ error: "Pro required" }, { status: 403 });
-    }
+    if (!access.found) return apiNotFound("Drill not found");
+    if (!access.allowed) return apiForbidden("Pro required");
 
     const answers = normalizeAnswers(body?.answers);
     if (!answers) {
-      return NextResponse.json({ error: "Answers required" }, { status: 400 });
+      return apiBadRequest("Answers required");
     }
 
     const drill = await getDrillById(drillId);
-    if (!drill) {
-      return NextResponse.json({ error: "Drill not found" }, { status: 404 });
-    }
+    if (!drill) return apiNotFound("Drill not found");
 
     const [start, end] = drill.group.range;
     const total = Math.max(0, end - start + 1);

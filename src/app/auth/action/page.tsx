@@ -21,6 +21,7 @@ import {
   WarningCircle,
 } from "@phosphor-icons/react";
 import { auth } from "@/lib/firebase/client";
+import { TELEGRAM_SUPPORT_HANDLE, TELEGRAM_SUPPORT_URL } from "@/lib/telegram";
 
 type Mode = "resetPassword" | "verifyEmail" | "recoverEmail" | string;
 type Status = "loading" | "form" | "success" | "error";
@@ -378,12 +379,12 @@ function AuthActionInner() {
               </a>{" "}
               ·{" "}
               <a
-                href="https://t.me/askget9"
+                href={TELEGRAM_SUPPORT_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-semibold text-brand-primary transition-colors hover:text-brand-wine"
               >
-                @askget9
+                {TELEGRAM_SUPPORT_HANDLE}
               </a>
             </p>
           )}

@@ -15,14 +15,13 @@ describe("isPublicPath", () => {
       "/drills/listening",
       "/drills/note-completion",
       "/courses",
+      "/curriculum",
       "/courses/listening",
       "/courses/listening/note-completion-basics",
       "/vocabulary",
       "/vocabulary/saved",
       "/podcast",
       "/podcast/some-episode",
-      "/articles",
-      "/articles/rivers-running-dry",
     ]) {
       expect(isPublicPath(path), path).toBe(true);
     }

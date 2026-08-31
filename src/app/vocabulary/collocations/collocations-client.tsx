@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { ArrowRight, Link2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -9,19 +15,33 @@ import {
   pickGameWords,
   type CollocationItem,
 } from "@/lib/vocab/games";
+import {
+  focusSnapshot,
+  ROUND as ROUND_BY_LENGTH,
+  serverFocusSnapshot,
+  subscribeFocus,
+} from "@/lib/vocab/focus";
+import type { RoundReceipt } from "@/lib/vocab/practice";
 import { markSeen, readSeen } from "@/lib/vocab/seen";
 import type { Word } from "../data";
-import { GameResults, accuracyOf, useGameProgress } from "../game-kit";
+import { focusTitle, sessionTopic } from "../focus-sets";
+import {
+  FocusEmpty,
+  GameResults,
+  accuracyBenchmark,
+  roundFootnote,
+  useGameProgress,
+  useRoundLog,
+} from "../game-kit";
 import {
   BTN_PRIMARY,
-  EmptyState,
   FullBleed,
   ProgressRail,
   SessionExit,
   SessionTopBar,
   Spinner,
 } from "../session-chrome";
-import { useWordPool } from "../word-pool";
+import { useFocusPool } from "../word-pool";
 
 /**
  * Collocations — the partners.
@@ -46,19 +66,30 @@ import { useWordPool } from "../word-pool";
 /** Rotation log this game keeps — see lib/vocab/seen. */
 const GAME = "collocations" as const;
 
-const ROUND = 10;
 const OPTIONS = 4;
 /** How long a correct pick sits on screen before the next phrase. */
 const ADVANCE_MS = 900;
 
 export function CollocationsClient() {
-  const { words, isPro, loading: poolLoading } = useWordPool();
+  const focus = useSyncExternalStore(
+    subscribeFocus,
+    focusSnapshot,
+    serverFocusSnapshot,
+  );
   const {
     entries,
     loading: progressLoading,
     penalise,
     flushProgress,
   } = useGameProgress();
+  const {
+    pool,
+    corpus,
+    isPro,
+    loading: poolLoading,
+  } = useFocusPool(focus.id, entries);
+  const size = ROUND_BY_LENGTH.collocations[focus.length];
+  const log = useRoundLog(GAME, focus.id, focus.length, entries);
   const loading = poolLoading || progressLoading;
 
   // See match-client: read at deal time so a rating cannot redeal the round.
@@ -72,17 +103,20 @@ export function CollocationsClient() {
   const [picked, setPicked] = useState<string | null>(null);
   const [correct, setCorrect] = useState(0);
   const [missed, setMissed] = useState(0);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<RoundReceipt | null>(null);
   const [ready, setReady] = useState(false);
   const seeded = useRef(false);
 
   const deal = useCallback(() => {
-    const chosen = pickGameWords(words, entriesRef.current, ROUND * 2, {
+    log.reset();
+    const chosen = pickGameWords(pool, entriesRef.current, size * 2, {
       seen: readSeen(GAME),
     });
-    // Distractors are drawn from the whole accessible corpus, not just the
-    // ten words on deck — a pool of ten would keep offering the same four.
-    const round = buildCollocationItems(chosen, words, ROUND, OPTIONS);
+    // Phrases from the focus, distractors from the whole accessible corpus —
+    // see `useFocusPool`. This game needs the wider list more than any other: a
+    // distractor is only usable if it does *not* also fit the blank, and a
+    // 38-word deck rules out most of its own candidates on that test.
+    const round = buildCollocationItems(chosen, corpus, size, OPTIONS);
     // Words with no usable pattern were never asked; leave them in rotation.
     markSeen(GAME, round.map((i) => i.w.word));
     setItems(round);
@@ -90,9 +124,9 @@ export function CollocationsClient() {
     setPicked(null);
     setCorrect(0);
     setMissed(0);
-    setDone(false);
+    setDone(null);
     setReady(true);
-  }, [words]);
+  }, [pool, corpus, size, log]);
 
   useEffect(() => {
     if (loading || seeded.current) return;
@@ -109,26 +143,34 @@ export function CollocationsClient() {
   const next = useCallback(() => {
     // The last phrase stays under the overlay rather than being wiped.
     if (index + 1 >= items.length) {
-      setDone(true);
+      // `asked` is the round as *dealt*, which is not the round size: any word
+      // the builder could not cut a usable blank from was never asked, and
+      // counting it would inflate the day's tally with questions nobody saw.
+      const { right } = log.counts();
+      setDone(
+        log.close({ asked: items.length, attempts: items.length, right, score: right }),
+      );
       return;
     }
     setPicked(null);
     setIndex((i) => i + 1);
-  }, [index, items.length]);
+  }, [index, items.length, log]);
 
   const choose = useCallback(
     (option: string) => {
       if (!item || picked) return;
       setPicked(option);
       if (option.toLowerCase() === item.w.word.toLowerCase()) {
+        log.hit(item.w);
         setCorrect((c) => c + 1);
         window.setTimeout(next, ADVANCE_MS);
         return;
       }
       setMissed((m) => m + 1);
       penalise(item.w.word);
+      log.miss(item.w);
     },
-    [item, picked, penalise, next],
+    [item, picked, penalise, next, log],
   );
 
   if (loading || !ready) {
@@ -142,10 +184,10 @@ export function CollocationsClient() {
   if (items.length === 0) {
     return (
       <SessionExit>
-        <EmptyState
+        <FocusEmpty
           icon={<Link2 className="h-8 w-8" strokeWidth={2} />}
-          title="No partnerships to build yet"
-          body="This game needs a few words with collocations to choose between. Open a deck or run today's session and they turn up here."
+          focusTitle={focusTitle(focus.id)}
+          need={OPTIONS}
         />
       </SessionExit>
     );
@@ -157,7 +199,7 @@ export function CollocationsClient() {
 
   return (
     <FullBleed>
-      <SessionTopBar closeLabel="Close collocations">
+      <SessionTopBar closeLabel="Close collocations" topic={sessionTopic(focus.id)}>
         <ProgressRail percent={(index / items.length) * 100} />
         <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground/70">
           {correct}/{items.length}
@@ -166,8 +208,8 @@ export function CollocationsClient() {
 
       <div
         className="flex flex-1 flex-col items-center justify-center px-4 py-6"
-        aria-hidden={done || undefined}
-        inert={done}
+        aria-hidden={done ? true : undefined}
+        inert={done !== null}
       >
         {item && (
           <div className="w-full max-w-lg">
@@ -259,11 +301,17 @@ export function CollocationsClient() {
         <GameResults
           title={correct === items.length ? "Every partner found" : "Round over"}
           blurb="Collocation is what separates a word you have met from a word you can use. Anything you missed is back in your review queue."
+          accuracy={items.length ? correct / items.length : 1}
+          benchmark={accuracyBenchmark(done.priorAccuracy)}
           stats={[
             { value: String(correct), label: "Right" },
             { value: String(missed), label: "Missed" },
-            { value: `${accuracyOf(correct, items.length)}%`, label: "Accuracy" },
+            { value: String(done.best), label: "Record" },
           ]}
+          missed={log.missed()}
+          footnote={roundFootnote(done)}
+          personalBest={done.isBest && correct > 0}
+          from={GAME}
           replayLabel="New phrases"
           onReplay={deal}
           isPro={isPro}

@@ -28,6 +28,7 @@ import {
 } from "@/components/exam";
 import { useExamClock } from "@/components/exam/exam-clock";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
+import { useGatedAudioSrc } from "@/lib/use-gated-audio";
 import { resolveLayoutProfile } from "@/data/cambridge/layout-profiles";
 import { parsePackFromPath } from "@/lib/pro/access";
 import { slotIdForDrill } from "@/data/cambridge/asset-slots";
@@ -203,7 +204,7 @@ export function ListeningExam(props: ListeningExamProps) {
   // Daily drills can ship before their audio is synthesised — an empty src
   // would make the browser re-request the page, so treat it as unavailable and
   // fall straight through to the questions (+ transcript on review).
-  const audioSrc = resolveCambridgeAsset(listening.audioUrl);
+  const audioSrc = useGatedAudioSrc(listening.audioUrl);
   const audioUnavailable = !audioSrc || audioErrored;
   const audioLive = audioStarted && !isPaused && !submitted && !submitting;
   const partLabel = total > 1 ? `Drill ${index + 1}` : "Part 1";

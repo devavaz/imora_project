@@ -2,7 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, ListBullets, Lock, Path, X } from "@phosphor-icons/react";
-import { CHAPTERS, LESSONS, type Lesson } from "./grammar-data";
+import { CHAPTERS, LESSONS } from "./grammar-data";
+
+/** Minimum a path rail needs — IELTS Curriculum and The Road both fit. */
+export type PathNode = {
+  id: string;
+  title: string;
+  glyph: string;
+  chapter: string;
+  rule: string;
+};
 
 /**
  * The road: a cascade of tiles, one of them live.
@@ -27,7 +36,7 @@ const G = {
 };
 
 type Placed = {
-  lesson: Lesson;
+  lesson: PathNode;
   index: number;
   top: number;
   dx: number;
@@ -35,7 +44,10 @@ type Placed = {
   flagShift: number;
 };
 
-function place(lessons: Lesson[]): { items: Placed[]; height: number } {
+function place(
+  lessons: PathNode[],
+  chapters: Record<string, { label: string }>,
+): { items: Placed[]; height: number } {
   let y = G.padTop;
   const items = lessons.map((lesson, index) => {
     const startsChapter = index > 0 && lesson.chapter !== lessons[index - 1].chapter;
@@ -47,7 +59,7 @@ function place(lessons: Lesson[]): { items: Placed[]; height: number } {
       index,
       top: y,
       dx,
-      chapterMark: startsChapter ? CHAPTERS[lesson.chapter].label : null,
+      chapterMark: startsChapter ? (chapters[lesson.chapter]?.label ?? null) : null,
       flagShift: prevDx === dx ? 0 : prevDx > dx ? -G.flag : G.flag,
     };
     y += G.stepY;
@@ -78,14 +90,26 @@ export default function RoadmapRail({
   selectedIndex,
   onSelect,
   onStart,
+  lessons = LESSONS,
+  chapters = CHAPTERS,
+  title = "The Road",
+  extraLocked,
 }: {
   doneIds: Set<string>;
   currentIndex: number;
   selectedIndex: number;
   onSelect: (index: number) => void;
   onStart: () => void;
+  lessons?: PathNode[];
+  chapters?: Record<string, { label: string }>;
+  title?: string;
+  /** Extra lock (e.g. Pro) on top of the sequential path lock. */
+  extraLocked?: (index: number) => boolean;
 }) {
-  const { items, height } = useMemo(() => place(LESSONS), []);
+  const { items, height } = useMemo(
+    () => place(lessons, chapters),
+    [lessons, chapters],
+  );
   const [indexOpen, setIndexOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const liveRef = useRef<HTMLButtonElement>(null);
@@ -103,22 +127,24 @@ export default function RoadmapRail({
   }));
   const walked = wire.slice(0, Math.min(currentIndex, items.length - 1) + 1);
 
-  const stateOf = (index: number, lesson: Lesson): State =>
-    doneIds.has(lesson.id)
-      ? "done"
-      : index === currentIndex
-        ? "now"
-        : index < currentIndex
-          ? "open"
-          : "locked";
+  const stateOf = (index: number, lesson: PathNode): State =>
+    extraLocked?.(index)
+      ? "locked"
+      : doneIds.has(lesson.id)
+        ? "done"
+        : index === currentIndex
+          ? "now"
+          : index < currentIndex
+            ? "open"
+            : "locked";
 
   return (
     <aside className="relative flex h-full min-h-0 flex-col overflow-hidden border-border/60 bg-surface/30 max-[1119px]:border-t min-[1120px]:border-l">
       <header className="flex shrink-0 items-center gap-2 border-b border-border/60 bg-white px-5 py-3.5">
         <Path size={16} weight="duotone" className="text-primary" />
-        <span className="text-sm font-bold text-foreground">The Road</span>
+        <span className="text-sm font-bold text-foreground">{title}</span>
         <span className="tag ml-auto">
-          {doneIds.size}/{LESSONS.length}
+          {doneIds.size}/{lessons.length}
         </span>
       </header>
 
@@ -271,7 +297,7 @@ export default function RoadmapRail({
                 <div key={item.lesson.id}>
                   {(item.index === 0 || item.chapterMark) && (
                     <p className="px-2 pb-1.5 pt-4 text-[10px] font-bold uppercase tracking-[0.16em] text-muted">
-                      {CHAPTERS[item.lesson.chapter].label}
+                      {chapters[item.lesson.chapter]?.label}
                     </p>
                   )}
                   <button

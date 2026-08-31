@@ -37,9 +37,16 @@ export async function GET(req: Request) {
   try {
     const doc = await db.collection("study_plans").doc(user.uid).get();
     const updatedAt = doc.exists ? planStamp(doc.data() as Record<string, unknown>) : null;
+    const etag = updatedAt ?? 'empty';
+    if (req.headers.get("if-none-match") === etag) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: { ETag: etag, "Cache-Control": "no-store" },
+      });
+    }
     return NextResponse.json(
       { updatedAt },
-      { headers: { "Cache-Control": "no-store" } },
+      { headers: { ETag: etag, "Cache-Control": "no-store" } },
     );
   } catch (error) {
     return apiError(error, "Could not read plan version");

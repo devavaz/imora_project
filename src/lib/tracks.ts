@@ -6,7 +6,7 @@
  * English — so the sidebar swaps its nav wholesale when you switch.
  *
  * A track owns its nav outright. English shares no entry with IELTS —
- * not Podcast Room, not Articles, not Vocabulary — because those surfaces are
+ * not Podcast Room, not Vocabulary — because those surfaces are
  * built around a band score even where the content is not, and a learner who
  * chose English should never be handed one. Shared *content* is reached from
  * within a track's own rooms, not by borrowing the other track's nav rows.
@@ -36,7 +36,6 @@ import {
   MicrophoneStage,
   ChartLineUp,
   Trophy,
-  Newspaper,
   GlobeHemisphereWest,
   ChatsCircle,
   Path,
@@ -98,10 +97,10 @@ const IELTS_SECTIONS: NavSection[] = [
   {
     header: "Learn",
     items: [
+      { href: "/curriculum", label: "Curriculum", icon: Path, tint: "text-violet-500", match: (p) => p.startsWith("/curriculum") },
       { href: "/courses", label: "Lessons", icon: GraduationCap, tint: "text-emerald-500", match: (p) => p.startsWith("/courses") },
       { href: "/vocabulary", label: "Vocabulary", icon: Cards, tint: "text-amber-500", match: (p) => p.startsWith("/vocabulary") },
       { href: "/podcast", label: "Podcast Room", icon: MicrophoneStage, tint: "text-cyan-500", match: (p) => p.startsWith("/podcast") },
-      { href: "/articles", label: "Articles", icon: Newspaper, tint: "text-red-500", match: (p) => p.startsWith("/articles") },
       { href: "/ai", label: "AI Tutor", icon: ChatTeardropText, tint: "text-blue", badge: "soon" },
     ],
   },

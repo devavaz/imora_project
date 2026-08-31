@@ -1,6 +1,7 @@
 import { DrillRunner } from "@/app/drills/[type]/drill-runner";
 import type { Drill } from "@/data/drills/types";
 import episodes from "@/data/librivox/episodes.json";
+import { ProExamGate } from "@/components/ProExamGate";
 
 /**
  * LibriVox listening-drill test harness — British-accent, public-domain
@@ -18,5 +19,14 @@ export default function LibriVoxPage() {
     .map((e) => e.drill)
     .filter((d): d is Drill => Boolean(d));
 
-  return <DrillRunner drills={drills} type="note_completion" label="LibriVox (British)" />;
+  return (
+    <ProExamGate
+      isFreeContent={false}
+      title="Unlock this listening set"
+      description="LibriVox drills are included with Imora Pro."
+      freeHint="Pro: full listening library"
+    >
+      <DrillRunner drills={drills} type="note_completion" label="LibriVox (British)" />
+    </ProExamGate>
+  );
 }

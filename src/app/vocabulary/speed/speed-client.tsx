@@ -1,22 +1,42 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Zap } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import {
+  focusSnapshot,
+  ROUND as ROUND_BY_LENGTH,
+  serverFocusSnapshot,
+  subscribeFocus,
+} from "@/lib/vocab/focus";
 import { buildQuizItems, pickGameWords, type QuizItem } from "@/lib/vocab/games";
+import type { RoundReceipt } from "@/lib/vocab/practice";
 import { markSeen, readSeen } from "@/lib/vocab/seen";
 import type { Word } from "../data";
-import { GameResults, accuracyOf, useGameProgress } from "../game-kit";
+import { focusTitle, sessionTopic } from "../focus-sets";
 import {
-  EmptyState,
+  FocusEmpty,
+  GameResults,
+  accuracyBenchmark,
+  roundFootnote,
+  useGameProgress,
+  useRoundLog,
+} from "../game-kit";
+import {
   FullBleed,
   ProgressRail,
   SessionExit,
   SessionTopBar,
   Spinner,
 } from "../session-chrome";
-import { useWordPool } from "../word-pool";
+import { useFocusPool } from "../word-pool";
 
 /**
  * Speed Round — how fast can you recognise it?
@@ -41,22 +61,42 @@ import { useWordPool } from "../word-pool";
 /** Rotation log this game keeps — see lib/vocab/seen. */
 const GAME = "speed" as const;
 
-const SECONDS = 60;
+/**
+ * How many cards to cut for a clock of `seconds`.
+ *
+ * Half a card a second, which is roughly twice what a strong run gets through
+ * — deliberately, because the round has to be able to *not* end in a beaten
+ * deck. Derived from the clock rather than fixed so a 90-second round cannot
+ * run out of questions at 62 seconds and hand the reader an early "whole deck,
+ * beaten" that the length setting bought them.
+ */
+const deckFor = (seconds: number) => Math.round(seconds / 2);
 /** Dealt per round — more than a strong run answers, on purpose (see above). */
-const ROUND = 30;
 const OPTIONS = 4;
 /** How long a verdict sits on screen: long enough to read, short enough to run. */
 const HOLD_RIGHT_MS = 320;
 const HOLD_WRONG_MS = 1100;
 
 export function SpeedClient() {
-  const { words, isPro, loading: poolLoading } = useWordPool();
+  const focus = useSyncExternalStore(
+    subscribeFocus,
+    focusSnapshot,
+    serverFocusSnapshot,
+  );
   const {
     entries,
     loading: progressLoading,
     penalise,
     flushProgress,
   } = useGameProgress();
+  const {
+    pool,
+    corpus,
+    isPro,
+    loading: poolLoading,
+  } = useFocusPool(focus.id, entries);
+  const seconds = ROUND_BY_LENGTH.speed[focus.length];
+  const log = useRoundLog(GAME, focus.id, focus.length, entries);
   const loading = poolLoading || progressLoading;
 
   // See match-client: read at deal time so a rating cannot redeal the round.
@@ -72,13 +112,40 @@ export function SpeedClient() {
   const [missed, setMissed] = useState(0);
   const [streak, setStreak] = useState(0);
   const [best, setBest] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(SECONDS);
-  const [done, setDone] = useState(false);
+  // Annotated: `ROUND` is `as const`, so `seconds` is a literal union and an
+  // inferred state would refuse to hold 59.
+  const [timeLeft, setTimeLeft] = useState<number>(seconds);
+  const [done, setDone] = useState<RoundReceipt | null>(null);
   const [ready, setReady] = useState(false);
   const seeded = useRef(false);
   const timers = useRef<number[]>([]);
+  /** Whether this round has already been written. See `finish`. */
+  const closed = useRef(false);
 
   /** Drop any pending advance, so a finished round cannot step itself on. */
+  /**
+   * End the round, exactly once.
+   *
+   * Two things can end it — the buzzer and the last card — and on a well-timed
+   * final answer both fire in the same beat. The guard is what stops the round
+   * being written twice, which would double the day's tally and hand out a
+   * second personal best for the same run. It is also what makes this safe to
+   * call from a `setInterval` under React's development double-invoke.
+   *
+   * The tally comes from the round log rather than from `correct`/`missed`:
+   * this is called from a timer whose closure captured those a minute ago,
+   * where the log is a ref and is always current. Speed asks each word once, so
+   * its two counts are the round's own.
+   */
+  const finish = useCallback(() => {
+    if (closed.current) return;
+    closed.current = true;
+    const { right, wrong } = log.counts();
+    setDone(
+      log.close({ asked: right + wrong, attempts: right + wrong, right, score: right }),
+    );
+  }, [log]);
+
   const clearTimers = useCallback(() => {
     for (const t of timers.current) window.clearTimeout(t);
     timers.current = [];
@@ -86,12 +153,17 @@ export function SpeedClient() {
 
   const deal = useCallback(() => {
     clearTimers();
-    const chosen = pickGameWords(words, entriesRef.current, ROUND * 2, {
+    log.reset();
+    closed.current = false;
+    const size = deckFor(seconds);
+    const chosen = pickGameWords(pool, entriesRef.current, size * 2, {
       seen: readSeen(GAME),
     });
-    // Distractors come from the whole accessible corpus rather than the round,
-    // so the same three wrong answers do not follow the learner down the deck.
-    const round = buildQuizItems(chosen, words, ROUND, OPTIONS);
+    // Questions from the focus, distractors from the whole accessible corpus —
+    // see `useFocusPool`. Four options drawn from a 38-word deck would start
+    // repeating inside a round, and from a six-word Weak set the answer would
+    // be one of the six the reader already knows are in play.
+    const round = buildQuizItems(chosen, corpus, size, OPTIONS);
     markSeen(GAME, round.map((i) => i.w.word));
     setItems(round);
     setIndex(0);
@@ -100,10 +172,10 @@ export function SpeedClient() {
     setMissed(0);
     setStreak(0);
     setBest(0);
-    setTimeLeft(SECONDS);
-    setDone(false);
+    setTimeLeft(seconds);
+    setDone(null);
     setReady(true);
-  }, [words, clearTimers]);
+  }, [pool, corpus, seconds, clearTimers, log]);
 
   useEffect(() => {
     if (loading || seeded.current) return;
@@ -120,14 +192,16 @@ export function SpeedClient() {
       setTimeLeft((t) => {
         if (t <= 1) {
           window.clearInterval(id);
-          setDone(true);
+          // Outside the updater: an updater must be pure and React calls it
+          // twice in development, where `finish` writes to storage.
+          queueMicrotask(finish);
           return 0;
         }
         return t - 1;
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [ready, done]);
+  }, [ready, done, finish]);
 
   useEffect(() => {
     if (done) {
@@ -145,12 +219,12 @@ export function SpeedClient() {
     // off `index` rather than from inside a `setIndex` updater: an updater has
     // to be pure, and React calls it twice in development.
     if (index + 1 >= items.length) {
-      setDone(true);
+      finish();
       return;
     }
     setPicked(null);
     setIndex(index + 1);
-  }, [index, items.length]);
+  }, [index, items.length, finish]);
 
   const choose = useCallback(
     (option: string) => {
@@ -158,6 +232,7 @@ export function SpeedClient() {
       setPicked(option);
 
       if (option.toLowerCase() === item.w.word.toLowerCase()) {
+        log.hit(item.w);
         setCorrect((c) => c + 1);
         setStreak((s) => {
           const next = s + 1;
@@ -171,9 +246,10 @@ export function SpeedClient() {
       setMissed((m) => m + 1);
       setStreak(0);
       penalise(item.w.word);
+      log.miss(item.w);
       timers.current.push(window.setTimeout(advance, HOLD_WRONG_MS));
     },
-    [item, picked, done, penalise, advance],
+    [item, picked, done, penalise, advance, log],
   );
 
   if (loading || !ready) {
@@ -187,10 +263,10 @@ export function SpeedClient() {
   if (items.length === 0) {
     return (
       <SessionExit>
-        <EmptyState
+        <FocusEmpty
           icon={<Zap className="h-8 w-8" strokeWidth={2} />}
-          title="Nothing to race through yet"
-          body="Speed Round needs a few words with meanings to choose between. Open a deck or run today's session and they turn up here."
+          focusTitle={focusTitle(focus.id)}
+          need={OPTIONS}
         />
       </SessionExit>
     );
@@ -202,8 +278,8 @@ export function SpeedClient() {
 
   return (
     <FullBleed>
-      <SessionTopBar closeLabel="Close speed round">
-        <ProgressRail percent={(timeLeft / SECONDS) * 100} />
+      <SessionTopBar closeLabel="Close speed round" topic={sessionTopic(focus.id)}>
+        <ProgressRail percent={(timeLeft / seconds) * 100} />
         <span
           className={cn(
             "shrink-0 font-mono text-sm font-bold tabular-nums transition-colors",
@@ -218,8 +294,8 @@ export function SpeedClient() {
 
       <div
         className="flex flex-1 flex-col items-center justify-center px-4 py-6"
-        aria-hidden={done || undefined}
-        inert={done}
+        aria-hidden={done ? true : undefined}
+        inert={done !== null}
       >
         {item && (
           <div className="w-full max-w-lg">
@@ -295,14 +371,22 @@ export function SpeedClient() {
               ? "Time"
               : correct === items.length
                 ? "Whole deck, beaten"
-                : `${correct} in ${SECONDS} seconds`
+                : `${correct} in ${seconds} seconds`
           }
           blurb="Recognising a word without stopping to think is the difference between one you have revised and one you own. Anything you missed is back in your review queue."
+          accuracy={asked ? correct / asked : 1}
+          benchmark={accuracyBenchmark(done.priorAccuracy)}
           stats={[
             { value: String(correct), label: "Right" },
             { value: String(best), label: "Best streak" },
-            { value: `${accuracyOf(correct, asked)}%`, label: "Accuracy" },
+            { value: String(done.best), label: "Record" },
           ]}
+          missed={log.missed()}
+          footnote={roundFootnote(done)}
+          // Ranked on words answered right, within this focus *and* this
+          // clock — a best set over 90 seconds is unbeatable in 45.
+          personalBest={done.isBest && correct > 0}
+          from={GAME}
           replayLabel="Race again"
           onReplay={deal}
           isPro={isPro}

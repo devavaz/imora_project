@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { loadPart2Cues } from "@/lib/speaking/load-cues";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import { apiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,6 @@ export async function GET(req: Request) {
       },
     );
   } catch (err) {
-    console.error("speaking.cue list failed", err);
-    return NextResponse.json({ error: "Could not load cues" }, { status: 500 });
+    return apiError(err, "Could not load cues");
   }
 }

@@ -31,6 +31,7 @@ import {
   MAX_XP_PER_SESSION,
   MAX_XP_WRITING_SPEAKING,
 } from "@/lib/session-xp";
+import { invalidateHomePayload } from "@/lib/home-data";
 
 export {
   computeSessionXp,
@@ -218,7 +219,7 @@ export async function writePracticeSession(
         .doc(`dedupe_${dedupeDocId(input.uid, dedupeKey)}`)
     : null;
 
-  return db.runTransaction(async (tx) => {
+  const result = await db.runTransaction(async (tx) => {
     if (dedupeRef) {
       const prev = await tx.get(dedupeRef);
       if (prev.exists) {
@@ -364,4 +365,6 @@ export async function writePracticeSession(
       sessionId: sessionRef.id,
     };
   });
+  invalidateHomePayload(input.uid);
+  return result;
 }

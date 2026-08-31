@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { getDrillById } from "@/data/drills/queries";
 import { forClientDrill } from "@/lib/drill-client";
-import { canAccessDrill } from "@/lib/pro/server";
+import { canAccessDrill } from "@/lib/pro/drills";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import { apiBadRequest, apiError, apiForbidden, apiNotFound } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -21,22 +22,16 @@ export async function GET(req: Request) {
 
   const id = new URL(req.url).searchParams.get("id")?.trim() ?? "";
   if (!id || id.length > 200) {
-    return NextResponse.json({ error: "Missing id" }, { status: 400 });
+    return apiBadRequest("Missing id");
   }
 
   try {
     const access = await canAccessDrill(id);
-    if (!access.found) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
-    }
-    if (!access.allowed) {
-      return NextResponse.json({ error: "Pro required" }, { status: 403 });
-    }
+    if (!access.found) return apiNotFound();
+    if (!access.allowed) return apiForbidden("Pro required");
 
     const drill = await getDrillById(id);
-    if (!drill) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
-    }
+    if (!drill) return apiNotFound();
     return NextResponse.json(
       { drill: forClientDrill(drill) },
       {
@@ -48,7 +43,6 @@ export async function GET(req: Request) {
       },
     );
   } catch (err) {
-    console.error("drills.item failed:", err);
-    return NextResponse.json({ error: "Could not load drill" }, { status: 500 });
+    return apiError(err, "Could not load drill");
   }
 }

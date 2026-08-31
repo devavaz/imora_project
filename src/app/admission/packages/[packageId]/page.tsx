@@ -1,13 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { PageShell, PAGE_DESCRIPTION_CLASS, PAGE_TITLE_CLASS } from "@/components/PageShell";
+import { FreeBadge, ProBadge } from "@/components/ProPaywall";
 import { ArrowLeft, ArrowRight, CaretRight, CheckCircle, Clock, Lock, Play } from "@phosphor-icons/react";
 import { findAdmissionPackage, isLessonPublished, packageAccent } from "@/data/admission/packages";
 import { FlagChip } from "@/components/admission/country-flags";
 import { useAdmissionProgress } from "@/lib/admission/lesson-notes";
+import { usePro } from "@/hooks/usePro";
+import { isFreeAdmissionLesson } from "@/lib/pro/access";
+import { pricingHref } from "@/lib/pro/return-path";
 
 function pick(v: string | string[] | undefined): string {
   return Array.isArray(v) ? v[0] ?? "" : v ?? "";
@@ -15,10 +19,12 @@ function pick(v: string | string[] | undefined): string {
 
 export default function PackageLessonsPage() {
   const params = useParams();
+  const pathname = usePathname();
   const packageId = pick(params.packageId);
   const pkg = findAdmissionPackage(packageId);
   // Before the not-found return: hooks can't sit behind a conditional.
   const { isDone } = useAdmissionProgress();
+  const { hasAdmission } = usePro();
 
   if (!pkg) {
     return (
@@ -38,8 +44,14 @@ export default function PackageLessonsPage() {
   const accent = packageAccent(pkg);
   const published = lessons.filter(isLessonPublished);
   const doneCount = published.filter((l) => isDone(pkg.slug, l.slug)).length;
-  /** First unfinished lesson — the one that expands and reads "Start here". */
-  const nextUpSlug = published.find((l) => !isDone(pkg.slug, l.slug))?.slug ?? null;
+  const packageLocked = !hasAdmission;
+  const unlockHref = pricingHref(pathname || `/admission/packages/${pkg.slug}`);
+  /** First unfinished lesson the account can actually open. */
+  const nextUpSlug =
+    lessons.find((l, i) => {
+      if (!isLessonPublished(l) || isDone(pkg.slug, l.slug)) return false;
+      return hasAdmission || isFreeAdmissionLesson(pkg.slug, i);
+    })?.slug ?? null;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -68,14 +80,17 @@ export default function PackageLessonsPage() {
             </span>
           )}
           <div className="min-w-0">
-            <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
+              {packageLocked ? <ProBadge /> : null}
+            </div>
             <p className={PAGE_DESCRIPTION_CLASS}>{tagline}</p>
           </div>
         </div>
 
         {/* Section heading */}
         <div className="flex items-center justify-between pt-1">
-          <h2 className="text-base font-semibold tracking-tight text-foreground">Lessons</h2>
+          <h2 className="text-base font-semibold tracking-tight text-foreground">Curriculum</h2>
           <span
             className="rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider"
             style={{ backgroundColor: `color-mix(in oklab, ${accent} 12%, transparent)`, color: accent }}
@@ -89,16 +104,24 @@ export default function PackageLessonsPage() {
         {/* Lessons path — mirrors the course lesson timeline: a connecting
             line behind each node. Published lessons open the lesson shell;
             the rest stay inert until their body is written. The first
-            unfinished lesson expands to preview its summary. */}
+            unfinished lesson expands to preview its summary. Locked
+            lessons wear the shared Pro chip — the page itself stays visible. */}
         <div className="relative">
           <span aria-hidden className="pointer-events-none absolute left-7 top-5 bottom-5 w-px bg-border" />
 
           <div>
-            {lessons.map((lesson) => {
+            {lessons.map((lesson, i) => {
               const open = isLessonPublished(lesson);
+              const freeSample = isFreeAdmissionLesson(pkg.slug, i);
+              const lessonLocked = open && packageLocked && !freeSample;
               const done = open && isDone(pkg.slug, lesson.slug);
               const expanded = lesson.slug === nextUpSlug;
               const highlight = expanded || done;
+              const href = !open
+                ? null
+                : lessonLocked
+                  ? unlockHref
+                  : `/admission/packages/${pkg.slug}/${lesson.slug}`;
 
               const inner = (
                 <>
@@ -116,7 +139,7 @@ export default function PackageLessonsPage() {
                       <CheckCircle size={16} weight="fill" />
                     ) : expanded ? (
                       <Play size={13} weight="fill" />
-                    ) : open ? (
+                    ) : open && !lessonLocked ? (
                       <CaretRight size={14} weight="bold" />
                     ) : (
                       <Lock size={13} weight="bold" />
@@ -134,6 +157,8 @@ export default function PackageLessonsPage() {
                           Start here
                         </span>
                       )}
+                      {open && lessonLocked ? <ProBadge /> : null}
+                      {open && freeSample && packageLocked ? <FreeBadge /> : null}
                       {!open && (
                         <span className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-muted-foreground">
                           Coming soon
@@ -154,10 +179,10 @@ export default function PackageLessonsPage() {
                 </>
               );
 
-              return open ? (
+              return href ? (
                 <Link
                   key={lesson.slug}
-                  href={`/admission/packages/${pkg.slug}/${lesson.slug}`}
+                  href={href}
                   className="relative flex items-start gap-3.5 rounded-lg px-2 py-2.5 transition-colors hover:bg-surface"
                 >
                   {inner}
@@ -179,7 +204,7 @@ export default function PackageLessonsPage() {
           <div>
             <p className="text-sm font-bold text-foreground">Want this package?</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              The lessons are free to read — enrolling adds {pkg.mentorRole.toLowerCase()}, feedback on your work, and 1-on-1 sessions.
+              The lessons are included with 6-month Pro — enrolling adds {pkg.mentorRole.toLowerCase()}, feedback on your work, and 1-on-1 sessions.
             </p>
           </div>
           <Link

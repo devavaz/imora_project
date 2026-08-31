@@ -30,6 +30,17 @@ export function loadPlan(packageSlug) {
   return plan;
 }
 
+/**
+ * What the package is FOR, in one clause, injected into the research and writing
+ * prompts. Foundation teaches the decision; a country track teaches an
+ * application system, and a writer told to teach "how to choose" while holding a
+ * dossier about the permesso di soggiorno writes neither. Defaults to the
+ * foundation premise so the original package is unaffected.
+ */
+export function premiseOf(plan) {
+  return plan.premise || "choose which university abroad to apply to";
+}
+
 export function briefDirFor(plan) {
   const dir = path.join(root, "scripts/admission/briefs", plan.brief || plan.package);
   if (!fs.existsSync(path.join(dir, "_contract.md"))) {

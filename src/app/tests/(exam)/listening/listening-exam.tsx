@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { useTestsHubHref } from "@/lib/tests-hub";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
+import { useGatedAudioSrc } from "@/lib/use-gated-audio";
 import { slotId } from "@/data/cambridge/asset-slots";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -158,6 +159,7 @@ export function ListeningExam({
   // Skip publisher copyright blurb at the start of some source MP3s.
   // Real IELTS intro + dialogue are after this offset — questions are unaffected.
   const audioStartOffsetSec = Math.max(0, currentSection.audioStartOffsetSec ?? 0);
+  const audioSrc = useGatedAudioSrc(currentSection.audioUrl);
 
   // Timer — freeze while paused, submitting, or already submitted (no pause
   // UI during submit).
@@ -210,7 +212,7 @@ export function ListeningExam({
     } catch {
       // ignore
     }
-  }, [activeSection, audioStartOffsetSec, currentSection.audioUrl]);
+  }, [activeSection, audioStartOffsetSec, audioSrc]);
 
   // Drive playback from state: gated until the user clicks Play, then play
   // unless paused/submitting/submitted. Also re-plays on section change (the
@@ -458,8 +460,8 @@ export function ListeningExam({
       {/* Hidden player — you can't pause, replay, or download, just like the test. */}
       <audio
         ref={audioRef}
-        key={currentSection.audioUrl}
-        src={resolveCambridgeAsset(currentSection.audioUrl)}
+        key={audioSrc}
+        src={audioSrc}
         preload="auto"
         controlsList="nodownload noplaybackrate"
         onContextMenu={(e) => e.preventDefault()}

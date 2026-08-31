@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import {
   ArrowLeftRight,
   LayoutGrid,
@@ -14,8 +14,21 @@ import {
 import { usePro } from "@/hooks/usePro";
 import { useSavedWords } from "@/hooks/useSavedWords";
 import { useVocabProgress } from "@/hooks/useVocabProgress";
-import { canAccess } from "@/lib/pro/access";
+import { canAccess, isFreeVocabDeck } from "@/lib/pro/access";
 import { cn } from "@/lib/utils";
+import {
+  focusSnapshot,
+  markIntroDone,
+  ROUND,
+  serverFocusSnapshot,
+  subscribeFocus,
+} from "@/lib/vocab/focus";
+import {
+  bestFrom,
+  practiceSnapshot,
+  serverPracticeSnapshot,
+  subscribePractice,
+} from "@/lib/vocab/practice";
 import { MY_WORDS_DECK_ID } from "@/lib/vocab/saved";
 import {
   dailyGoal,
@@ -25,11 +38,14 @@ import {
   subscribeDaily,
 } from "@/lib/vocab/daily";
 import { countAvailable, countPracticeable } from "@/lib/vocab/srs";
-import { DECKS, FREE_VOCAB_DECK_ID, TINTS } from "./data";
+import { DECKS, TINTS } from "./data";
 // Headwords only. The board counts the corpus; it never renders a word body,
 // and importing ./pools here would drag ~600KB of definitions into the hub's
 // client bundle.
 import { getDeckHeadwords } from "./deck-words";
+import { FocusBar } from "./focus-bar";
+import { FocusPicker } from "./focus-picker";
+import { buildFocusSets, focusSet, focusUsable } from "./focus-sets";
 
 /**
  * Six ways to practise the words, as a board that is the whole page.
@@ -89,12 +105,23 @@ import { getDeckHeadwords } from "./deck-words";
  * and the glyph blown up behind the words is what tells one from the next at a
  * glance — the tile's empty middle is artwork, not a gap.
  *
- * **Each tile reads its number off the store**, so it cannot promise a pool the
- * session would not deal: Learn shows what the dealer would hand out *today*
- * under the daily cap, not the thousand words it could eventually reach, and
- * the games count the corpus the reader can actually open rather than all
- * 1,186 headwords — a free account plays over the Essential deck and its own
- * saved words, which is what those games will deal it.
+ * **Learn reads its number off the store**, so it cannot promise a pool the
+ * session would not deal: it shows what the dealer would hand out *today*
+ * under the daily cap, not the thousand words it could eventually reach.
+ *
+ * **The other five state their own round, and the round is the reader's.**
+ * Their metas used to be constants — "Sixty seconds", "Two boards of five" —
+ * which was true while a round was a constant. It is not: the focus picker
+ * carries a length, `ROUND` turns it into each game's own unit, and a board
+ * still advertising sixty seconds over a ninety-second game would be the
+ * surface whose entire job is saying what each door leads to, getting it
+ * wrong. Choosing Long visibly changes five tiles, which is also the cheapest
+ * way to show that the setting did anything.
+ *
+ * Match's meta used to be a *count* — "340 learned to pair" — and it went when
+ * the focus bar arrived directly above it carrying the same number for the
+ * whole board. Two counts of the same pool, six inches apart, is one of them
+ * being wrong the first time they disagree.
  *
  * The games prefer words already met and top up with unmet ones, so none of
  * them is a locked door on day one; they never advance a schedule, and a miss
@@ -105,6 +132,69 @@ export function PracticeBoard() {
   const { entries, loading: progressLoading } = useVocabProgress();
   const { asFlashcards, loading: savedLoading } = useSavedWords();
   const loading = progressLoading || savedLoading;
+
+  // The focus and the practice record both live in localStorage, so both are
+  // read through an external store: the server renders the defaults and the
+  // real values arrive on hydration, rather than a setState-in-effect round
+  // trip or — worse — a hydration mismatch on every reader who has ever picked
+  // a deck. Same pattern as `daily` below.
+  const focus = useSyncExternalStore(
+    subscribeFocus,
+    focusSnapshot,
+    serverFocusSnapshot,
+  );
+  const practice = useSyncExternalStore(
+    subscribePractice,
+    practiceSnapshot,
+    serverPracticeSnapshot,
+  );
+
+  // Built here rather than inside the picker so the picker does not have to
+  // instantiate `useVocabProgress` a second time — that hook fetches, and a
+  // dialog that costs a network round trip to open is a dialog that opens
+  // late.
+  const sets = useMemo(
+    () => buildFocusSets({ entries, saved: asFlashcards, isPro }),
+    [entries, asFlashcards, isPro],
+  );
+
+  // A stored deck id can outlive the account's access to it — a lapsed Pro
+  // keeps "Environment" and every game would deal an empty round without ever
+  // saying why. The board falls back to the whole corpus rather than
+  // rewriting storage: the subscription is theirs again the day they renew.
+  const focusId = focusUsable(sets, focus.id) ? focus.id : "all";
+  const current = focusSet(sets, focusId);
+
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  /**
+   * The one-time introduction, **derived rather than set**.
+   *
+   * A setting nobody knows about is a setting nobody uses: left to the bar
+   * alone, most readers would drill all 1,186 words forever without ever
+   * discovering that the topic they are actually revising for is one click
+   * away. So the picker opens itself once, on the visit where there is nothing
+   * else to look at, and never again — the *first-run* ask, not the per-round
+   * one this design exists to avoid.
+   *
+   * It is a derivation and not an effect that flips state. An effect calling
+   * `setState` synchronously is a cascading render, and React's own lint
+   * rejects it; the honest version is that "has never been shown the picker"
+   * is already a value, so the picker is open *because* of it rather than as a
+   * consequence of it. Gated on `loading` so it never opens over a board still
+   * showing "…".
+   */
+  const introPending = !loading && !focus.introDone;
+  const showPicker = pickerOpen || introPending;
+
+  // Marked on the way *out*, whichever way that was — picked, X, Escape or the
+  // backdrop. A reader who closes it without choosing has still been told the
+  // feature exists, and re-asking them on every visit would be the nag. It is
+  // idempotent, so a later manual open costs nothing.
+  const closePicker = useCallback(() => {
+    markIntroDone();
+    setPickerOpen(false);
+  }, []);
 
   // Today's counters live in localStorage; subscribing keeps the server render
   // and the hydrated one in agreement.
@@ -117,17 +207,14 @@ export function PracticeBoard() {
   /** What today's session would actually draw from — accessible decks only. */
   const availability = useMemo(() => {
     const candidates = DECKS.filter((d) =>
-      canAccess(isPro, d.id === FREE_VOCAB_DECK_ID || d.id === MY_WORDS_DECK_ID),
+      canAccess(isPro, isFreeVocabDeck(d.id)),
     ).flatMap((d) =>
       (d.id === MY_WORDS_DECK_ID ? asFlashcards : getDeckHeadwords(d.id)).map(
         (w) => ({ deckId: d.id, w }),
       ),
     );
-    const distinct = new Set(candidates.map((c) => c.w.word.toLowerCase()));
     return {
       ...countAvailable(candidates, entries),
-      /** Distinct headwords this account may be dealt — what the games play over. */
-      poolSize: distinct.size,
       // What an extra round could deal once the schedule is satisfied. The
       // tile has to know: "Today's batch is done" on its own reads as a shut
       // door, and the session behind it is no longer one.
@@ -141,22 +228,37 @@ export function PracticeBoard() {
     Math.min(left.reviewLimit, availability.dueCount);
   const studiedToday = daily.newDone + daily.reviewsDone;
 
-  // Progress is keyed by the word, not by deck+word (see lib/vocab/srs), so
-  // counting the entries is already a count of distinct words met — summing
-  // the per-deck summaries would count "exacerbate" twice.
-  const learned = useMemo(
-    () => Object.values(entries).filter((e) => e && e.box >= 1).length,
-    [entries],
-  );
 
-  const poolSize = availability.poolSize;
+  // The length is the reader's, so the tiles have to say what *their* round is.
+  // They used to state constants — "Sixty seconds", "Two boards of five" —
+  // which was true while a round was a constant. It is not: the picker carries
+  // a length and `ROUND` turns it into each game's own unit, so a board still
+  // advertising sixty seconds over a ninety-second game would be the surface
+  // whose entire job is saying what each door leads to, getting it wrong.
+  const { length } = focus;
+  const seconds = ROUND.speed[length];
+  // Per focus *and* per length, so the record on the board is the record for
+  // the round the board would actually deal. Only Speed carries one: it is the
+  // one game here a reader races themselves in, where the other five are
+  // scored out of a fixed round and a "best" is a number you match rather than
+  // beat.
+  const speedBest = bestFrom(practice, "speed", focusId, length);
   // Ordered by what the game asks for, not by when it was built: the
   // scheduled session first, then the four that test recognition, then
   // Collocations — the one game a generic word list could not play. At three
   // columns that is two even rows.
   const modes: Mode[] = [
     {
-      href: "/vocabulary/review",
+      // The scheduled session follows a *deck* focus, because that is the only
+      // shape its route takes (`/vocabulary/[deckId]/review`). The two computed
+      // sets have no deck to point at, so they fall back to the cross-deck
+      // session — which is the honest answer: Weak words and In flight are cuts
+      // across every deck, and the mixed queue is the closest thing the
+      // scheduler has to that.
+      href:
+        focusId === "all" || focusId === "weak" || focusId === "flight"
+          ? "/vocabulary/review"
+          : `/vocabulary/${focusId}/review`,
       icon: Lightbulb,
       tint: TINTS.amber.accent,
       title: "Learn",
@@ -177,19 +279,19 @@ export function PracticeBoard() {
       tint: TINTS.blue.accent,
       title: "Match",
       blurb: "Pair words with their meanings, against the clock.",
-      meta: loading
-        ? "…"
-        : learned > 0
-          ? `${learned.toLocaleString("en-US")} learned to pair`
-          : `${poolSize.toLocaleString("en-US")} words to pair`,
+      meta: loading ? "…" : `${ROUND.match[length] * 5} pairs a round`,
     },
     {
       href: "/vocabulary/speed",
       icon: Zap,
       tint: TINTS.coral.accent,
       title: "Speed Round",
-      blurb: "Sixty seconds. Answer on instinct, keep the streak alive.",
-      meta: loading ? "…" : "60 seconds a round",
+      blurb: "Answer on instinct, before the buzzer.",
+      meta: loading
+        ? "…"
+        : speedBest > 0
+          ? `${seconds}s · best ${speedBest}`
+          : `${seconds} seconds a round`,
     },
     {
       href: "/vocabulary/true-false",
@@ -197,15 +299,19 @@ export function PracticeBoard() {
       tint: TINTS.pink.accent,
       title: "True or False",
       blurb: "A word and a meaning. Is that what it means?",
-      meta: loading ? "…" : "Half of them are lies",
+      meta: loading ? "…" : `${ROUND["true-false"][length]} cards · half are lies`,
     },
     {
       href: "/vocabulary/memory",
       icon: LayoutGrid,
       tint: TINTS.indigo.accent,
       title: "Memory",
-      blurb: "Ten tiles face down — turn two over and keep the pairs.",
-      meta: loading ? "…" : "Two boards of five",
+      blurb: `${ROUND.memory[length] * 5} tiles face down — turn two over and keep the pairs.`,
+      meta: loading
+        ? "…"
+        : ROUND.memory[length] === 1
+          ? "One board of five"
+          : `${ROUND.memory[length]} boards of five`,
     },
     {
       href: "/vocabulary/collocations",
@@ -213,19 +319,33 @@ export function PracticeBoard() {
       tint: TINTS.emerald.accent,
       title: "Collocations",
       blurb: "Which words really go with it.",
-      meta: loading ? "…" : "Band 7+ phrasing",
+      meta: loading ? "…" : `${ROUND.collocations[length]} phrases · Band 7+`,
     },
   ];
 
   return (
-    // Three across on a wide screen. Six tiles at two columns is a page you
-    // have to scroll to see the board, which defeats a board; at three it is
-    // two even rows.
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {modes.map((m) => (
-        <ModeTile key={m.href} {...m} />
-      ))}
-    </div>
+    <>
+      <FocusBar set={current} length={length} onOpen={() => setPickerOpen(true)} />
+
+      {/* Three across on a wide screen. Six tiles at two columns is a page you
+          have to scroll to see the board, which defeats a board; at three it is
+          two even rows. */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {modes.map((m) => (
+          <ModeTile key={m.href} {...m} />
+        ))}
+      </div>
+
+      {showPicker && (
+        <FocusPicker
+          sets={sets}
+          focusId={focusId}
+          length={length}
+          intro={introPending}
+          onClose={closePicker}
+        />
+      )}
+    </>
   );
 }
 

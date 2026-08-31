@@ -6,6 +6,7 @@ import { isUnavailablePlanTaskHref } from "@/data/cambridge/retired";
 import { apiError, apiUnauthorized, apiBadRequest } from "@/lib/api-error";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { planStamp } from "@/lib/planner/stamp";
+import { invalidateHomePayload } from "@/lib/home-data";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +93,7 @@ export async function PUT(req: Request) {
       { config: body.config ?? null, tasks, updated_at: updatedAt },
       { merge: true },
     );
+    invalidateHomePayload(user.uid);
     return NextResponse.json({ ok: true, updatedAt });
   } catch (error) {
     return apiError(error, "Could not save plan");
@@ -149,6 +151,7 @@ export async function PATCH(req: Request) {
     // The new stamp goes back with the reply: the device that ticked records it
     // and so does not mistake its own write for the other device's on its next
     // version check.
+    invalidateHomePayload(user.uid);
     return NextResponse.json({ ok: true, updatedAt });
   } catch (error) {
     return apiError(error, "Could not update task");

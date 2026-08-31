@@ -4,9 +4,10 @@ import Navbar from "@/components/Navbar";
 import { PageHeader, PageShell } from "@/components/PageShell";
 import { SegmentedTabs } from "@/components/PageTabs";
 import { getListenEpisodes } from "@/data/bbc/queries";
-import { SHOW_META, SHOW_KEYS, toEpisodeSummary, type ShowKey } from "@/data/bbc/meta";
+import { SHOW_META, SHOW_KEYS, type ShowKey } from "@/data/bbc/meta";
 import { buildPodcastListPath } from "@/lib/list-return";
-import { EpisodeCard, PodcastPagination } from "./episode-card";
+import { selectFreePodcastIds } from "@/lib/pro/access";
+import { EpisodeCard, EpisodeCompletionSync, PodcastPagination } from "./episode-card";
 import { ogImages } from "@/lib/og";
 
 export const metadata = {
@@ -51,6 +52,9 @@ export default async function PodcastPage({ searchParams }: Props) {
   const episodes = activeShow === "all"
     ? getListenEpisodes()
     : getListenEpisodes(activeShow);
+  const freeIds = selectFreePodcastIds(
+    getListenEpisodes().map((e) => ({ id: e.id, show: e.show })),
+  );
   const totalPages = Math.max(1, Math.ceil(episodes.length / PER_PAGE));
   const page = Math.min(Math.max(1, parseInt(pageParam || "1", 10)), totalPages);
   const slice = episodes.slice((page - 1) * PER_PAGE, page * PER_PAGE);
@@ -94,10 +98,17 @@ export default async function PodcastPage({ searchParams }: Props) {
         </div>
 
         {/* Episode list */}
+        <EpisodeCompletionSync />
         {slice.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {slice.map((ep) => (
-              <EpisodeCard key={ep.id} ep={toEpisodeSummary(ep)} listHref={listHref} showBadge={activeShow === "all"} />
+              <EpisodeCard
+                key={ep.id}
+                ep={ep}
+                listHref={listHref}
+                showBadge={activeShow === "all"}
+                isFree={freeIds.has(ep.id)}
+              />
             ))}
           </div>
         ) : (

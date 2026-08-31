@@ -11,6 +11,7 @@ import Navbar from "@/components/Navbar";
 import { PageHeader, PageShell } from "@/components/PageShell";
 import { SegmentedTabs } from "@/components/PageTabs";
 import { ADMISSION_PACKAGES } from "@/data/admission/packages";
+import { usePro } from "@/hooks/usePro";
 import { PackageCourseCard } from "./package-course-card";
 import { StrategyPanel } from "./strategy-panel";
 
@@ -23,6 +24,7 @@ const TABS: Array<{ id: TabId; label: string; icon: LucideIcon }> = [
 
 export default function AdmissionPage() {
   const [activeTab, setActiveTab] = useState<TabId>("packages");
+  const { hasAdmission } = usePro();
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -46,7 +48,11 @@ export default function AdmissionPage() {
         {activeTab === "packages" ? (
           <div className="grid grid-cols-1 gap-x-6 gap-y-8 pt-2 sm:grid-cols-2 lg:grid-cols-3">
             {ADMISSION_PACKAGES.map((pkg) => (
-              <PackageCourseCard key={pkg.slug} pkg={pkg} />
+              <PackageCourseCard
+                key={pkg.slug}
+                pkg={pkg}
+                locked={!hasAdmission}
+              />
             ))}
           </div>
         ) : (

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth-server";
 import { getCambridgeTest } from "@/data/cambridge/queries";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
-import { apiError, apiUnauthorized } from "@/lib/api-error";
+import { apiBadRequest, apiError, apiForbidden, apiNotFound, apiUnauthorized } from "@/lib/api-error";
 import {
   normalizeAnswers,
   scoreListeningExam,
@@ -44,28 +44,24 @@ export async function POST(req: Request) {
     const testNumber = Number(body?.testNumber);
 
     if (examModule !== "reading" && examModule !== "listening") {
-      return NextResponse.json({ error: "Invalid module" }, { status: 400 });
+      return apiBadRequest("Invalid module");
     }
     if (typeof bookId !== "string" || !bookId || !Number.isFinite(testNumber) || testNumber < 1) {
-      return NextResponse.json({ error: "Invalid book/test" }, { status: 400 });
+      return apiBadRequest("Invalid book/test");
     }
 
     // Same freemium gate as the exam page / audio route — don't score (or
     // leak keys/transcripts for) packs the user cannot access.
     const access = await canAccessTestPack(bookId, testNumber);
-    if (!access.allowed) {
-      return NextResponse.json({ error: "Pro required" }, { status: 403 });
-    }
+    if (!access.allowed) return apiForbidden("Pro required");
 
     const answers = normalizeAnswers(body?.answers);
     if (!answers || Object.keys(answers).length === 0) {
-      return NextResponse.json({ error: "Answers required" }, { status: 400 });
+      return apiBadRequest("Answers required");
     }
 
     const test = await getCambridgeTest(bookId, testNumber);
-    if (!test) {
-      return NextResponse.json({ error: "Test not found" }, { status: 404 });
-    }
+    if (!test) return apiNotFound("Test not found");
 
     const durationSeconds =
       typeof body?.durationSeconds === "number" && body.durationSeconds >= 0

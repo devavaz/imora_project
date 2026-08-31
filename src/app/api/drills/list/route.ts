@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
+import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 import {
-  DRILL_TYPES,
-  LISTENING_DRILL_TYPES,
   getDailyDrillsListPage,
   getListeningDrillsListPage,
-} from "@/data/drills/queries";
+} from "@/data/drills/list";
 import type { QuestionType } from "@/data/cambridge/types";
 import { isDrillDifficulty } from "@/data/drills/types";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import { apiBadRequest, apiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +40,7 @@ export async function GET(req: Request) {
     : DRILL_TYPES.find((t) => t.slug === slug);
 
   if (!meta) {
-    return NextResponse.json({ error: "Unknown drill type" }, { status: 400 });
+    return apiBadRequest("Unknown drill type");
   }
 
   const qType = meta.type as QuestionType;
@@ -56,7 +56,6 @@ export async function GET(req: Request) {
       },
     });
   } catch (err) {
-    console.error("drills.list failed:", err);
-    return NextResponse.json({ error: "Could not load drills" }, { status: 500 });
+    return apiError(err, "Could not load drills");
   }
 }

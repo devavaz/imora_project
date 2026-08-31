@@ -22,9 +22,9 @@ const PUBLIC_EXACT = new Set([
   "/drills/reading",
   "/drills/listening",
   "/courses",
+  "/curriculum",
   "/vocabulary",
   "/podcast",
-  "/articles",
 ]);
 
 export function isPublicPath(pathname: string | null): boolean {
@@ -38,7 +38,6 @@ export function isPublicPath(pathname: string | null): boolean {
   // Drill type catalogs (the runner is the same path with ?id=)
   if (/^\/drills\/[^/]+$/.test(pathname)) return true;
   if (/^\/podcast\/[^/]+$/.test(pathname)) return true;
-  if (/^\/articles\/[^/]+$/.test(pathname)) return true;
   // Deck browse, not /vocabulary/review or /vocabulary/:id/review
   if (
     /^\/vocabulary\/[^/]+$/.test(pathname) &&

@@ -64,14 +64,33 @@ export function SessionExit({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * `topic` names what the sitting is drilling, and it is opt-in.
+ *
+ * A round narrowed to Environment should say so *while it is being played* —
+ * the focus bar lives on the board, which is a page the learner cannot see
+ * from inside a full-bleed session, so without this the subject silently
+ * disappears the moment a round starts. It is a prop rather than a read of the
+ * focus store inside this component precisely because not every sitting
+ * honours it: the scheduled review session is scoped by its own deck, and a
+ * bar telling it what the *games* were set to would be naming a set that
+ * session is not dealing.
+ *
+ * Nothing is drawn for the whole corpus. A label reading "All words" on every
+ * round anyone ever plays tells the learner nothing they had not already
+ * assumed; it earns its place exactly when they have narrowed, which is also
+ * the only time a round could surprise them.
+ */
 export function SessionTopBar({
   children,
   closeHref = "/vocabulary",
   closeLabel = "Close session",
+  topic,
 }: {
   children?: React.ReactNode;
   closeHref?: string;
   closeLabel?: string;
+  topic?: { title: string; tint: string } | null;
 }) {
   return (
     <div className="flex items-center gap-3 px-4 sm:px-6 h-14 border-b border-border/50 shrink-0">
@@ -82,6 +101,21 @@ export function SessionTopBar({
       >
         <XGlyph />
       </Link>
+      {topic && (
+        // Hidden on the narrowest screens: at 360px the rail and the read-out
+        // beside it are already competing for the row, and a truncated deck
+        // name is worse than none.
+        <span className="hidden shrink-0 items-center gap-1.5 sm:inline-flex">
+          <span
+            aria-hidden
+            className="h-1.5 w-1.5 rounded-full"
+            style={{ backgroundColor: topic.tint }}
+          />
+          <span className="max-w-[14rem] truncate text-xs font-semibold text-muted-foreground">
+            {topic.title}
+          </span>
+        </span>
+      )}
       {children}
     </div>
   );

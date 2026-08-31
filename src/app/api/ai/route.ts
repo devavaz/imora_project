@@ -9,9 +9,9 @@ import {
   type AiUsageDoc,
 } from "@/lib/ai-quota";
 import { isFirestoreQuotaError, isFirestoreTransientError } from "@/lib/firestore-errors";
-import { getUserIsPro } from "@/lib/pro/server";
+import { getUserIsPro } from "@/lib/pro/session";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
-import { apiError, apiUnauthorized } from "@/lib/api-error";
+import { apiBadGateway, apiError, apiUnauthorized, apiUnavailable } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -176,7 +176,7 @@ export async function POST(request: Request) {
 
     const key = process.env.GEMINI_API_KEY;
     if (!key) {
-      return NextResponse.json({ error: "AI is not configured" }, { status: 503 });
+      return apiUnavailable("AI is not configured");
     }
 
     const model = process.env.GEMINI_MODEL || "gemini-2.0-flash";
@@ -206,13 +206,13 @@ export async function POST(request: Request) {
     if (!res.ok) {
       const t = await res.text();
       console.error("Gemini error:", res.status, t.slice(0, 200));
-      return NextResponse.json({ error: "AI upstream error" }, { status: 502 });
+      return apiBadGateway("AI upstream error");
     }
 
     const data = await res.json();
     const text: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
     if (!text) {
-      return NextResponse.json({ error: "Empty AI response" }, { status: 502 });
+      return apiBadGateway("Empty AI response");
     }
 
     const used = await incrementDailyQuota(user.uid);

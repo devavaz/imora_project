@@ -63,7 +63,7 @@ export function PaymentModal({ plan, onClose, referral = null }: Props) {
   // Google / email sign-in → Firebase User.email. Telegram login → usually null.
   const userEmail = user?.email?.trim() || null;
 
-  /** Opens @askget9 with a ready-to-send receipt message (Telegram ?text=). */
+  /** Opens @imorasupport with a ready-to-send receipt message (Telegram ?text=). */
   const telegramReceiptUrl = telegramChatUrl(
     undefined,
     proPaymentTelegramMessage({

@@ -4,10 +4,14 @@
  * Free users get a taste of every catalog section:
  *  - Tests: 1 full test pack per content category (all skills of that pack)
  *  - Drills: 1 drill per question-type category
- *  - Vocabulary: 1 flashcard
+ *  - Vocabulary: Essential deck + My words
  *  - Courses: 1 course per skill (listening / reading / writing / speaking)
+ *  - Podcast: 1 episode per BBC show
+ *  - Grammar path: 1 lesson
+ *  - Admission Center: 6-month Pro / lifetime only (2 free foundation lessons)
  *
- * Pro users (`isProActive`) bypass every limit.
+ * Pro users (`isProActive`) bypass every catalog limit. Admission still
+ * requires a 6-month or lifetime plan.
  */
 
 import { isProActive } from "@/lib/plans";
@@ -29,6 +33,17 @@ export const FREE_TESTS_PER_CATEGORY = 1;
 export const FREE_DRILLS_PER_TYPE = 1;
 export const FREE_VOCAB_CARDS = 1;
 export const FREE_COURSES_PER_SKILL = 1;
+export const FREE_PODCASTS_PER_SHOW = 1;
+export const FREE_GRAMMAR_LESSONS = 1;
+export const FREE_ADMISSION_LESSONS = 2;
+export const FREE_ADMISSION_PACKAGE_SLUG = "foundation";
+
+/**
+ * Deck ids free accounts may open. Keep in step with
+ * `FREE_VOCAB_DECK_ID` / `MY_WORDS_DECK_ID` in the vocab data module —
+ * those name the decks, this gates them.
+ */
+export const FREE_VOCAB_DECK_IDS = new Set(["saved", "mine"]);
 
 /** Map a Cambridge book id → tests category tab. */
 export function bookCategory(bookId: string): TestCategory {
@@ -131,12 +146,74 @@ export function isFreeDrillId(
   return freeIds.has(drillId);
 }
 
-/** Vocabulary: only the first card (index 0) is free. */
+/** Vocabulary: only the first card (index 0) is free. Unused — decks are the unit. */
 export function isFreeVocabCard(
   cardIndex: number,
   limit: number = FREE_VOCAB_CARDS,
 ): boolean {
   return cardIndex >= 0 && cardIndex < limit;
+}
+
+export function isFreeVocabDeck(deckId: string): boolean {
+  return FREE_VOCAB_DECK_IDS.has(deckId);
+}
+
+/**
+ * First N episodes of each show are free. `ordered` should be the catalog
+ * order the hub already uses (newest first) so the sample is a current episode.
+ */
+export function selectFreePodcastIds(
+  ordered: ReadonlyArray<{ id: string; show: string }>,
+  limitPerShow: number = FREE_PODCASTS_PER_SHOW,
+): Set<string> {
+  const countByShow = new Map<string, number>();
+  const free = new Set<string>();
+  for (const row of ordered) {
+    const n = countByShow.get(row.show) ?? 0;
+    if (n >= limitPerShow) continue;
+    free.add(row.id);
+    countByShow.set(row.show, n + 1);
+  }
+  return free;
+}
+
+export function isFreePodcastId(
+  freeIds: ReadonlySet<string>,
+  episodeId: string,
+): boolean {
+  return freeIds.has(episodeId);
+}
+
+export function isFreeGrammarLesson(
+  index: number,
+  limit: number = FREE_GRAMMAR_LESSONS,
+): boolean {
+  return isFreeByIndex(index, limit);
+}
+
+/**
+ * Admission Center: 6-month and lifetime only.
+ * Active Pro with no `proPlan` is treated as lifetime (legacy profiles).
+ */
+export function hasAdmissionAccess(
+  profile?: {
+    isPro?: unknown;
+    proExpiresAt?: unknown;
+    proPlan?: unknown;
+  } | null,
+): boolean {
+  if (!isProActive(profile)) return false;
+  const plan = typeof profile?.proPlan === "string" ? profile.proPlan : "";
+  return plan === "" || plan === "lifetime" || plan === "6month";
+}
+
+/** Primer package — first N lessons are free; the rest need Admission. */
+export function isFreeAdmissionLesson(
+  packageSlug: string,
+  index: number,
+  limit: number = FREE_ADMISSION_LESSONS,
+): boolean {
+  return packageSlug === FREE_ADMISSION_PACKAGE_SLUG && isFreeByIndex(index, limit);
 }
 
 /** Stable course key: `"listening/note-completion-basics"`. */

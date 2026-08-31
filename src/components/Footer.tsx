@@ -23,6 +23,7 @@ const PRACTISE = [
   { href: "/tests", label: "Mock tests" },
   { href: "/drills", label: "Drills" },
   { href: "/courses", label: "Courses" },
+  { href: "/curriculum", label: "Curriculum" },
   { href: "/vocabulary", label: "Vocabulary" },
   { href: "/podcast", label: "Podcast Room" },
 ] as const;
@@ -30,7 +31,6 @@ const PRACTISE = [
 const COMPANY = [
   { href: "/pricing", label: "Pricing" },
   { href: "/pricing#faq", label: "FAQ" },
-  { href: "/articles", label: "Articles" },
   { href: "/learn", label: "How learning works" },
   { href: "/profile/about", label: "About" },
 ] as const;

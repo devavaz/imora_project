@@ -260,7 +260,12 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
       },
     });
     if (saved.ok) {
-      if (packSource) markTestDone(`speaking:${packSource}:${activityType}`);
+      // The server writes this key for every speaking session (`testKey` in
+      // session-write is built from source + activity_type, pack or not), so
+      // marking only pack cards left a plain cue card ticked on the account and
+      // blank in this tab until the next reconcile — and blank on the phone's
+      // Speaking Room, which shows the same cards.
+      markTestDone(`speaking:${source}:${activityType}`);
       toast.success(`Submitted — Band ${g.band.toFixed(1)} · Daily Challenge updated`);
     } else {
       toast.error(

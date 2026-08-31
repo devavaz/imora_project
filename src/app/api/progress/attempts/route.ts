@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
-import { apiUnauthorized } from "@/lib/api-error";
+import { apiError, apiUnauthorized } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
@@ -95,6 +95,6 @@ export async function GET(req: Request) {
       lastCursor: attempts[attempts.length - 1]?.completedAt ?? null,
     });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return apiError(error, "Could not load attempts");
   }
 }

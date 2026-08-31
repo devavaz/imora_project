@@ -6,6 +6,9 @@ import { LESSONS } from "./grammar-data";
 import LessonStage from "./lesson-stage";
 import RoadmapRail from "./roadmap-rail";
 import { getServerSnapshot, getSnapshot, markCleared, subscribe } from "./progress-store";
+import { usePro } from "@/hooks/usePro";
+import { canAccess, isFreeGrammarLesson } from "@/lib/pro/access";
+import { ProPaywall } from "@/components/ProPaywall";
 
 /**
  * Owns which lesson the board is showing.
@@ -24,6 +27,8 @@ export default function GrammarPath() {
   const stored = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [override, setOverride] = useState<number | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
+  const { isPro } = usePro();
+  const paywalled = (index: number) => !canAccess(isPro, isFreeGrammarLesson(index));
 
   const doneSet = useMemo(() => {
     const known = new Set(LESSONS.map((l) => l.id));
@@ -32,8 +37,10 @@ export default function GrammarPath() {
 
   const firstOpen = LESSONS.findIndex((l) => !doneSet.has(l.id));
   const currentIndex = firstOpen === -1 ? LESSONS.length - 1 : firstOpen;
-  const selected = Math.min(override ?? currentIndex, LESSONS.length - 1);
+  const playableCurrent = paywalled(currentIndex) ? 0 : currentIndex;
+  const selected = Math.min(override ?? playableCurrent, LESSONS.length - 1);
   const lesson = LESSONS[selected];
+  const lessonAllowed = canAccess(isPro, isFreeGrammarLesson(selected));
 
   /** The rail's CTA: bring the board into view and hand over the keyboard. */
   const focusBoard = useCallback(() => {
@@ -64,22 +71,35 @@ export default function GrammarPath() {
     // the reference does. The seam is a hairline, not a gap.
     <div className="pane grid h-full min-h-0 flex-1 overflow-hidden min-[1120px]:grid-cols-[minmax(0,1fr)_320px]">
       <div ref={boardRef} className="min-h-0 min-w-0" style={{ scrollMarginTop: 12 }}>
-        <LessonStage
-          key={lesson.id}
-          lesson={lesson}
-          index={selected}
-          wasDone={doneSet.has(lesson.id)}
-          onCleared={clear}
-          onNext={() => select(Math.min(selected + 1, LESSONS.length - 1))}
-        />
+        {lessonAllowed ? (
+          <LessonStage
+            key={lesson.id}
+            lesson={lesson}
+            index={selected}
+            wasDone={doneSet.has(lesson.id)}
+            onCleared={clear}
+            onNext={() => select(Math.min(selected + 1, LESSONS.length - 1))}
+          />
+        ) : (
+          <ProPaywall
+            variant="page"
+            className="h-full"
+            title="Unlock the rest of The Road"
+            description="The first lesson is free. Imora Pro opens the full grammar path — every tile, in order."
+            freeHint="Free: 1 lesson · Pro: the whole road"
+            secondaryHref="/general/grammar"
+            secondaryLabel="Stay on lesson 1"
+          />
+        )}
       </div>
 
       <RoadmapRail
         doneIds={doneSet}
-        currentIndex={currentIndex}
+        currentIndex={playableCurrent}
         selectedIndex={selected}
+        extraLocked={paywalled}
         onSelect={select}
-        onStart={() => select(currentIndex)}
+        onStart={() => select(playableCurrent)}
       />
     </div>
   );

@@ -157,9 +157,10 @@ export function showsSaleBar(pathname: string | null | undefined): boolean {
     return false;
   }
 
-  // Grammar path is a full-viewport board — the bar would push Start lesson
-  // off a laptop screen.
-  if (segments[0] === "general") return false;
+  // Path boards are full-viewport — the bar would push Start lesson off a
+  // laptop screen. English track lives under /general; IELTS Curriculum at
+  // /curriculum.
+  if (segments[0] === "general" || segments[0] === "curriculum") return false;
 
   return true;
 }
@@ -197,8 +198,6 @@ export function isFullBleedPath(pathname: string | null | undefined): boolean {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const segments = path.split("/").filter(Boolean);
 
-  // /articles/<articleId>
-  if (segments[0] === "articles" && segments.length === 2) return true;
   // /vocabulary/<deckId>/review, plus the cross-deck /vocabulary/review —
   // both render ReviewClient, which escapes the gutter.
   if (segments[0] === "vocabulary" && segments[segments.length - 1] === "review") {

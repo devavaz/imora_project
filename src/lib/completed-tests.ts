@@ -11,7 +11,7 @@ const store = createCompletionStore({
   storageKey: "completed_tests",
   event: "tests-updated",
   syncKey: "completed_tests_synced_at",
-  endpoint: "/api/tests/completed",
+  endpoint: "/api/completion",
   responseField: "keys",
 });
 

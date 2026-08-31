@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { syncCompletedDrills, useCompletedDrills } from "@/lib/completed-drills";
 import type { QuestionType } from "@/data/cambridge/types";
 import type { Drill, DrillDifficulty } from "@/data/drills/types";
-import type { DrillListCard, DrillListPage } from "@/data/drills/queries";
+import type { DrillListCard, DrillListPage } from "@/lib/drills-wire";
 
 /**
  * Difficulty is a three-step state, so it reads as coloured text on the bare

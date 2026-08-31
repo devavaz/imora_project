@@ -17,6 +17,9 @@ import { findAdmissionLesson, isLessonPublished, packageAccent } from "@/data/ad
 import { getAdmissionLessonSources } from "@/data/admission/sources";
 import { useAdmissionProgress } from "@/lib/admission/lesson-notes";
 import { useProfile } from "@/hooks/useProfile";
+import { usePro } from "@/hooks/usePro";
+import { ProExamGate } from "@/components/ProExamGate";
+import { isFreeAdmissionLesson } from "@/lib/pro/access";
 import { playReward } from "@/lib/sound";
 
 function pick(v: string | string[] | undefined): string {
@@ -45,6 +48,7 @@ export default function AdmissionLessonPage() {
   const found = findAdmissionLesson(packageId, lessonSlug);
   const { isDone, toggleDone } = useAdmissionProgress();
   const { data: profile } = useProfile();
+  const { hasAdmission } = usePro();
   const [completing, setCompleting] = useState(false);
   const navigated = useRef(false);
 
@@ -76,11 +80,16 @@ export default function AdmissionLessonPage() {
   const isLast = !next;
   const streak = profile?.streak || 0;
   const xp = profile?.xp || 0;
+  const isFree = isFreeAdmissionLesson(pkg.slug, index);
+  const prevIndex = prev ? pkg.lessons.findIndex((l) => l.slug === prev.slug) : -1;
+  const nextIndex = next ? pkg.lessons.findIndex((l) => l.slug === next.slug) : -1;
+  const prevOpen = Boolean(prev) && (hasAdmission || isFreeAdmissionLesson(pkg.slug, prevIndex));
+  const nextOpen = Boolean(next) && (hasAdmission || isFreeAdmissionLesson(pkg.slug, nextIndex));
 
   const goNext = () => {
     if (navigated.current) return;
     navigated.current = true;
-    router.push(next ? `${packagePath}/${next.slug}` : packagePath);
+    router.push(nextOpen && next ? `${packagePath}/${next.slug}` : packagePath);
   };
 
   const complete = () => {
@@ -98,23 +107,32 @@ export default function AdmissionLessonPage() {
     window.setTimeout(goNext, 280);
   };
 
-  const segments: LessonSegment[] = lessons.map((seg) => ({
-    href: isLessonPublished(seg) ? `${packagePath}/${seg.slug}` : null,
-    label: isLessonPublished(seg) ? seg.title : `${seg.title} — tez orada`,
-    state:
-      seg.slug === lesson.slug
-        ? "current"
-        : isDone(pkg.slug, seg.slug)
-          ? "done"
-          : "todo",
-  }));
+  const segments: LessonSegment[] = lessons.map((seg, i) => {
+    const published = isLessonPublished(seg);
+    const reachable = published && (hasAdmission || isFreeAdmissionLesson(pkg.slug, i));
+    return {
+      href: reachable ? `${packagePath}/${seg.slug}` : null,
+      label: published ? seg.title : `${seg.title} — tez orada`,
+      state:
+        seg.slug === lesson.slug
+          ? "current"
+          : isDone(pkg.slug, seg.slug)
+            ? "done"
+            : "todo",
+    };
+  });
 
   return (
+    <ProExamGate
+      isFreeContent={isFree}
+      allowed={isFree || hasAdmission}
+      skillLabel="course"
+    >
     <LessonChrome
       variant="split"
       closeHref={packagePath}
-      prevHref={prev ? `${packagePath}/${prev.slug}` : null}
-      nextHref={next ? `${packagePath}/${next.slug}` : null}
+      prevHref={prevOpen && prev ? `${packagePath}/${prev.slug}` : null}
+      nextHref={nextOpen && next ? `${packagePath}/${next.slug}` : null}
       segments={segments}
       barColor={accent}
       asideLabel="Qaydlar"
@@ -189,5 +207,6 @@ export default function AdmissionLessonPage() {
         <LessonBody blocks={lesson.body ?? []} accent={accent} />
       </div>
     </LessonChrome>
+    </ProExamGate>
   );
 }

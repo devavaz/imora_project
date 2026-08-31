@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 /** ~13MB of authoring JSON, read off disk at runtime by local-loader.ts. */
 const CAMBRIDGE_BOOKS = ["./src/data/cambridge/books/**/*"];
+/** TTS listening bodies (~3.4MB). Listing uses episodes-index.json; only
+ *  drill-open routes read the full catalog via fs. Do not add this to /home. */
+const TTS_EPISODES = ["./src/data/tts/episodes.json"];
 
 const nextConfig: NextConfig = {
   // Don't leak framework fingerprint; tiny response-size win.
@@ -20,27 +23,20 @@ const nextConfig: NextConfig = {
   //
   // Scoped per route rather than globally: the books are ~13MB, and a `/*` key
   // copied them into EVERY function — /api/auth/session included. Only these
-  // routes transitively import src/data/cambridge/queries.ts (which is the only
-  // thing that touches local-loader). Regenerate with the import trace if the
-  // graph changes; missing an entry is not a breakage, just a silent fall back
-  // to the Firestore path for that route.
+  // routes read local test JSON (getCambridgeTest / getCambridgeCatalog /
+  // getCambridgeBookIndex). Home, drill hubs, lessons, grade, and AI import
+  // slimmer Pro modules and must not be listed here. Missing an entry is not
+  // a breakage, just a silent fall back to the Firestore path for that route.
   outputFileTracingIncludes: {
     "/tests": CAMBRIDGE_BOOKS,
     "/tests/**": CAMBRIDGE_BOOKS,
-    "/drills/**": CAMBRIDGE_BOOKS,
-    "/home": CAMBRIDGE_BOOKS,
-    "/courses/[skill]/[courseId]/[lessonId]": CAMBRIDGE_BOOKS,
-    "/api/home": CAMBRIDGE_BOOKS,
     "/api/exams/**": CAMBRIDGE_BOOKS,
-    "/api/drills/**": CAMBRIDGE_BOOKS,
+    "/api/drills/**": TTS_EPISODES,
     "/api/cambridge-audio": CAMBRIDGE_BOOKS,
     "/api/admin/cambridge-assets": CAMBRIDGE_BOOKS,
-    "/api/ai": CAMBRIDGE_BOOKS,
-    "/api/grade": CAMBRIDGE_BOOKS,
-    "/api/speaking/**": CAMBRIDGE_BOOKS,
+    "/api/speaking/cues": CAMBRIDGE_BOOKS,
     "/api/planner/**": CAMBRIDGE_BOOKS,
-    "/api/telegram/**": CAMBRIDGE_BOOKS,
-    "/api/bot/**": CAMBRIDGE_BOOKS,
+    "/podcast/[id]": ["./src/data/bbc/episodes.json"],
   },
 
   // Per-page tree-shaking for icon and SDK barrel imports.
@@ -156,6 +152,8 @@ const nextConfig: NextConfig = {
       { key: "X-Frame-Options", value: "SAMEORIGIN" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "Permissions-Policy", value: "camera=(), geolocation=(), payment=(), microphone=(self)" },
+      // Firebase Google popup auth needs to observe window.closed on the opener.
+      { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
     ];
     return [
       {
@@ -178,6 +176,10 @@ const nextConfig: NextConfig = {
   // popup displays the app's domain instead of firebaseapp.com.
   async rewrites() {
     return [
+      {
+        source: "/healthz",
+        destination: "/api/health",
+      },
       {
         source: "/__/auth/:path*",
         destination: "https://ielts-fc87f.firebaseapp.com/__/auth/:path*",
