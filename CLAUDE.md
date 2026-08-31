@@ -19,7 +19,18 @@ npm run vocab:gen-words                  # regenerate the vocabulary headword in
 `pools.ts` the ~600KB of word bodies, and the generated `deck-words.ts` a
 headword-only index. The deck list and home dashboard read the light modules —
 importing `pools.ts` from either drags the whole corpus into that route's client
-bundle. After editing a pool, run `npm run vocab:gen-words`; `deck-words.test.ts`
+bundle. `word-pool.ts` is the gate onto `pools.ts`: it applies the free/Pro deck
+rules once and dedupes headwords, and the review session plus all five games
+(`match/`, `collocations/`, `speed/`, `true-false/`, `memory/`) all draw from
+it, so a game can never deal a deck the account cannot open. Question builders
+are pure and live in `src/lib/vocab/games.ts`; the shared chrome is
+`session-chrome.tsx` and `game-kit.tsx`, and a game's rotation log is keyed by
+its `VocabGame` id in `src/lib/vocab/seen.ts`. **A new game route needs adding
+to `VOCAB_GAME_PATHS` in `src/lib/sale.ts` as well** — it is a second copy of
+the route list, and three games once shipped full-bleed while the promo bar
+still hung 180px short of the left edge. Half the corpus is multi-word phrases
+and example sentences run ~16 tokens; that shape is what rules out
+letter-anagram and sentence-reordering games. After editing a pool, run `npm run vocab:gen-words`; `deck-words.test.ts`
 and `deck-stats.test.ts` fail if either derived copy drifts.
 
 Publish local content JSON to Firestore (the app reads the JSON directly — seed
@@ -41,10 +52,111 @@ Cambridge content pipeline (PDF → JSON):
 npm run cambridge:validate           # validate all test JSON files
 npm run cambridge:normalize          # normalize schema across books
 npm run cambridge:scaffold           # scaffold a new book skeleton
+npm run cambridge:ocr                # PDF → verified text (see below)
 npm run cambridge:patch-reading      # patch reading passages from OCR output
 npm run cambridge:seed               # seed only cambridge collections
 ```
 See `scripts/cambridge/AGENT.md` for the full PDF extraction agent workflow.
+
+**Getting text out of a book PDF: `npm run cambridge:ocr`.** It writes the same
+`~/ocr-work/<label>/all.txt` with `===== PAGE n =====` markers that
+`structure-from-ocr.mjs` and `patch-reading-from-ocr.mjs` already parse, plus
+`report.json` and `pages.json` beside it.
+
+```bash
+npm run cambridge:ocr -- --pdf=~/Desktop/c19.pdf --start=98 --end=116 --label=c19-t3
+npm run cambridge:ocr -- --pdf=… --label=… --verify=full --strict      # CI gate
+npm run cambridge:ocr-benchmark -- --truth=…/all.txt --candidate=…/all.txt
+```
+
+Four things happen, and the order matters:
+
+1. **Triage.** A page whose own text layer is complete and scores as language is
+   read straight from the PDF — OCR can only lose information there. The
+   decision is *verified*, not guessed: sampled native pages get OCRed anyway
+   and the run escalates to full OCR if the OCR keeps finding text the layer
+   lacks. Heuristics cannot tell a digital page from a scan carrying a caption
+   layer (both measure ~0.12 text coverage); the sample can.
+2. **Read.** Scanned pages go to **Apple Vision** (primary) and **Tesseract**
+   (second opinion). Vision is a `swiftc`-compiled helper in `ocr/`, built on
+   demand into the gitignored `ocr/bin/`. Both return line geometry.
+3. **Layout.** One reading-order engine over that geometry. A column split has
+   to be earned — a whitespace band only counts as a gutter when no line in the
+   region crosses it *and* both sides run ≥8 lines that fill the band. A table's
+   label/value gap passes the first test and fails the second, which is what
+   keeps "Name" on the same line as its answer.
+4. **Verify.** Cross-engine agreement, intrinsic text quality, a third
+   differently-configured re-read to adjudicate anything flagged, a provenance
+   guard, and document invariants (question numbers run 1..N once each). Pages
+   that survive none of it are listed by number for a human.
+
+**Do not use `ocr-stdin.mjs`, `ocr-test-pages.mjs` or `ocr-scan-pdf.mjs`.** They
+print a deprecation notice now. Measured against known-good text on a degraded
+scan, their defaults score **9.7%** on reading order versus **98.9%** for
+`cambridge:ocr` — they crop every page at `width/2`, which duplicates and
+interleaves single-column prose, and they OCR pages that already have a text
+layer. Word accuracy alone hides this (86% vs 99%), which is why
+`cambridge:ocr-benchmark` reports reading order separately.
+
+**Checking content against the source: `cambridge:verify-keys` and
+`cambridge:verify-content`.** The audit below finds text that *looks* wrong;
+these two ask whether it *matches the book*.
+
+```bash
+npm run cambridge:verify-keys -- --book=cambridge-14 --pdf=~/…/Cambridge\ 14.pdf --pages=89-95
+npm run cambridge:verify-content -- --books=10-19 --threshold=0.9
+```
+
+`verify-keys` compares every stored answer against the key printed in the PDF.
+It pairs numbers to answers by *geometry*, not by parsing text, and requires two
+independent readings (350 and 480 dpi) to agree before contradicting the stored
+value — a single glyph is not evidence. It also refuses to report a reading
+outside the question's own option set, and folds answer-key notation
+(`(deer) antlers`, `car (-) sharing`, roman `l` for `i`). Anything it cannot
+read twice is counted **unverified**, never as a mismatch. This is what found
+the eight answers Cambridge 11's own errata page corrects and nobody applied.
+
+Two traps it now handles, both of which produced convincing false findings
+first: Academic books print the **General Training** keys in the same section
+(a page with no `TEST` header used to inherit the previous page's context), and
+some books number their tests 5-8 rather than 1-4 (`--test-offset`, inferred by
+default).
+
+`verify-content` scores how much of each stored passage, question stem and
+transcript actually appears in the source OCR. On a clean import passages and
+stems sit at 1.00 median. It is the check that caught cambridge-16 test 4's
+**fabricated transcripts** — paraphrases short enough (1508 chars against a real
+part's 3000-4500) to be summaries, which then "justified" wrong answers.
+
+**Auditing what already shipped: `npm run cambridge:audit`.** Same scorer,
+pointed at `src/data/cambridge/books/**` instead of at fresh OCR. It walks every
+string in every test JSON, so passages, stems, choices and transcripts are all
+covered without it knowing the schema.
+
+`cambridge:validate` catches contamination it has seen before — its
+`OCR_GARBAGE_RE` is a hand-kept list of specific misreadings (`Wiitteiy`,
+`aadive`, `nptear`) that only grows after a human notices. The audit is general:
+dictionary agreement over lower-case tokens (capitalised ones are proper nouns
+no wordlist carries), repeated-character runs, mid-word case flips, literal
+`\n` that ships as visible text, and two signals for damage where every
+surviving word is real: fragmentation, for passages shredded and respliced out
+of answer-sheet offcuts, and truncation, for text clipped at a page edge
+("spend about 20 minutes on this t", "not enough of the we") where words are
+simply missing rather than misread.
+
+It reports two bands, because one cliff cannot separate these. Curated passages
+run 0.82–0.98, held down by proper nouns and technical vocabulary; confirmed
+damage runs below 0.80. `--fail-below` (default 0.80) drives the exit code; the
+band above it is advisory. Scoring is skipped for anything with under 30
+lower-case words — a form or a timetable is labels and blanks, and judging one
+by an English dictionary flags every correct handout in the library.
+
+Two known limits. **Run exactly one test's page range at a time.** Running heads
+are found by looking for lines that repeat across pages, so a one-page run
+cannot detect them; and question numbers restart at 1 in each test, so a range
+spanning two tests reports every number as a duplicate. And the second engine is English-only by default: for a
+non-English book pass `--langs` (Vision) *and* `--tess-lang` (needs
+`brew install tesseract-lang`), or every page will be flagged.
 
 Generate listening drills from VOA audio via Gemini CLI:
 ```bash
@@ -229,6 +341,27 @@ directly, so a save is live on the next request with no re-seed. It is set in
 Cambridge-reading route is in `outputFileTracingIncludes` — without the fallback
 a missing entry serves an empty page instead of degrading to Firestore.
 `local-only.test.ts` guards this by making any Admin SDK call throw.
+
+**The /tests hub reads a generated index, not the corpus.**
+`src/data/cambridge/catalog-index.json` (302KB) holds the titles, test numbers
+and question ranges the hub needs. Building that live means parsing all 12.3MB
+of test JSON — ~116ms of CPU that every cold serverless instance paid before it
+could render. The index loads in ~1ms.
+
+It is generated by `npm run cambridge:gen-index`, which also runs from
+`prebuild`, so a forgotten manual step cannot ship a stale hub. It imports
+`summariseTest` from the app rather than reimplementing it — there are already
+two copies of that logic and a third would drift.
+`catalog-index.test.ts` rebuilds it from the books and fails on any difference,
+the same way `deck-words.test.ts` pins the vocabulary headword index.
+
+**Never used while content is being authored.** The index is skipped in dev and
+whenever `CAMBRIDGE_SOURCE=local` is set, because the get9admin editor writes
+these JSON files directly and a save must be live on the next request — a
+pre-built index would keep serving the previous titles and ranges.
+`CAMBRIDGE_LIVE_INDEX=1` forces the live path unconditionally.
+It is imported statically, so Next traces it into every bundle automatically and
+it does **not** depend on `outputFileTracingIncludes`.
 
 **Adding a route that reads Cambridge content?** Add it to
 `outputFileTracingIncludes` in `next.config.ts`. The books are read via `fs`, so
@@ -436,7 +569,14 @@ See `.env.example` for the full list.
 
 ### Product store (Neon) vs Firestore fallback
 
-`src/lib/db` is a Firestore-shaped API over Neon (`documents` table). Almost every product collection (`profiles`, `practice_sessions`, `study_plans`, `drills`, `curriculum`, payment orders, aggregates) lives there. Scripts named `seed-firestore` still work — they talk to this wrapper.
+`src/lib/db` is a Firestore-shaped API over Neon (`documents` table). Almost every product collection (`profiles`, `practice_sessions`, `study_plans`, `drills`, `curriculum`, payment orders, aggregates) lives there.
+
+**`scripts/seed-firestore.mjs` does *not* talk to that wrapper.** It imports
+`firebase-admin` directly and writes to real Firestore — the Cambridge catalog
+fallback, plus fallback copies of `curriculum` and `lessons` that nothing reads
+while Neon is healthy. The scripts that write the Neon copies the app actually
+serves are `seed-curriculum.mjs` and `seed-lessons.mjs` (`npm run
+courses:publish` runs both). Judge a seed script by its import, not its name.
 
 Firebase Admin (`adminDb`) is used **only** as the Cambridge catalog fallback when local JSON is missing (`cambridge_books` / `cambridge_tests`).
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import {
+  applyPracticeRating,
   applyRating,
   migrateProgressKeys,
   wordKey,
@@ -168,11 +169,31 @@ export function useVocabProgress() {
     };
   }, [user, flushProgress]);
 
+  /**
+   * Record a rating.
+   *
+   * `reschedule: false` marks it as extra practice — the word keeps the
+   * interval it earned by waiting, and only a failure writes anything (see
+   * `applyPracticeRating`). A round of practice that goes well therefore
+   * costs no storage write and no flush at all.
+   */
   const rateWord = useCallback(
-    (word: string, rating: VocabRating) => {
+    (word: string, rating: VocabRating, opts?: { reschedule?: boolean }) => {
       const key = wordKey(word);
       const prev = entries[key] ?? null;
-      const next = applyRating(prev, rating);
+      const next =
+        opts?.reschedule === false
+          ? applyPracticeRating(prev, rating)
+          : applyRating(prev, rating);
+
+      if (
+        prev &&
+        next.box === prev.box &&
+        next.dueAt === prev.dueAt &&
+        next.lapses === prev.lapses
+      ) {
+        return prev;
+      }
 
       setEntries((cur) => {
         const map = { ...cur, [key]: next };

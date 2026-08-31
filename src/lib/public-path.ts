@@ -9,6 +9,7 @@ const PUBLIC_EXACT = new Set([
   "/pricing",
   "/admission",
   "/general",
+  "/general/grammar",
   "/partners",
   "/auth/action",
   "/profile/about",

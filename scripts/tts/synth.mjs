@@ -30,6 +30,7 @@ import { resolve, join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { PollyClient, SynthesizeSpeechCommand } from "@aws-sdk/client-polly";
+import { withLock } from "./lock.mjs";
 
 const SHELL_ENV_KEYS = new Set(Object.keys(process.env));
 function loadEnv(file, { override = false } = {}) {
@@ -541,21 +542,34 @@ async function ttsTurn(text, ref, style) {
       prosody: { speed: Number((0.95 * SPEED).toFixed(2)), volume: 0, normalize_loudness: true },
     };
     let last = "";
-    for (let attempt = 1; attempt <= 5; attempt++) {
-      const r = await fetch("https://api.fish.audio/v1/tts", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${FISH_KEY}`,
-          "Content-Type": "application/json",
-          model: FISH_MODEL,
-        },
-        body: JSON.stringify(body),
-      });
-      if (r.ok) return { buf: Buffer.from(await r.arrayBuffer()), kind: "mp3" };
-      last = `${r.status}: ${(await r.text()).slice(0, 200)}`;
-      if (![429, 500, 503].includes(r.status)) break;
-      const waitMs = r.status === 429 ? 8000 * attempt : 1500 * attempt;
-      console.log(`    …${r.status}, retrying in ${Math.round(waitMs / 1000)}s (attempt ${attempt}/5)`);
+    const MAX = 6;
+    for (let attempt = 1; attempt <= MAX; attempt++) {
+      let waitMs = 0;
+      try {
+        const r = await fetch("https://api.fish.audio/v1/tts", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${FISH_KEY}`,
+            "Content-Type": "application/json",
+            model: FISH_MODEL,
+          },
+          body: JSON.stringify(body),
+        });
+        if (r.ok) return { buf: Buffer.from(await r.arrayBuffer()), kind: "mp3" };
+        last = `${r.status}: ${(await r.text()).slice(0, 200)}`;
+        if (![429, 500, 503].includes(r.status)) break;
+        waitMs = r.status === 429 ? 8000 * attempt : 1500 * attempt;
+      } catch (e) {
+        // Network-level failure: UND_ERR_HEADERS_TIMEOUT / UND_ERR_BODY_TIMEOUT
+        // / ECONNRESET. fetch() *throws* these rather than returning a
+        // response, so the status checks above never see them — without this
+        // catch a single API blip aborts the whole drill mid-render and the
+        // turns synthesized so far are wasted.
+        last = `network ${e?.cause?.code || e?.message || e}`;
+        waitMs = 3000 * attempt;
+      }
+      if (attempt === MAX) break;
+      console.log(`    …${last}, retrying in ${Math.round(waitMs / 1000)}s (attempt ${attempt}/${MAX})`);
       await new Promise((res) => setTimeout(res, waitMs));
     }
     throw new Error(last);
@@ -680,7 +694,24 @@ const questionType = TYPE_ALIASES[rawType] || rawType;
 const group = { ...script.drill.group, type: questionType };
 const transcript = script.turns.map((t) => `${t.speaker}: ${t.text}`).join("\n");
 const manifestPath = join(process.cwd(), "src/data/tts", "episodes.json");
-const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")) : [];
+const manifestLock = join(process.cwd(), ".tmp", "episodes.json.lock");
+/**
+ * Read-modify-write episodes.json under the same lock upload-r2.mjs takes, so
+ * concurrent studio jobs (the admin console runs up to 4) cannot clobber each
+ * other's entries. `mutate` gets a freshly-read manifest and mutates in place.
+ */
+function patchManifest(mutate, { trailingNewline = true } = {}) {
+  withLock(manifestLock, () => {
+    const manifest = existsSync(manifestPath)
+      ? JSON.parse(readFileSync(manifestPath, "utf8"))
+      : [];
+    mutate(manifest);
+    writeFileSync(
+      manifestPath,
+      JSON.stringify(manifest, null, 2) + (trailingNewline ? "\n" : ""),
+    );
+  });
+}
 
 if (WIRE) {
   // ── product mode: clean local render + clean manifest; upload via upload-r2.mjs ──
@@ -718,19 +749,20 @@ if (WIRE) {
     `tts-${scriptId}-kokoro`,
     `tts-${scriptId}-edge`,
   ]);
-  const matches = [];
-  for (let i = 0; i < manifest.length; i++) {
-    const e = manifest[i];
-    if (legacyIds.has(e?.id) || legacyIds.has(e?.drill?.id)) matches.push(i);
-  }
-  if (matches.length) {
-    // Keep the first match, drop duplicate legacy rows (e.g. clean + -kokoro).
-    manifest[matches[0]] = entry;
-    for (let j = matches.length - 1; j >= 1; j--) manifest.splice(matches[j], 1);
-  } else {
-    manifest.push(entry);
-  }
-  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+  patchManifest((manifest) => {
+    const matches = [];
+    for (let i = 0; i < manifest.length; i++) {
+      const e = manifest[i];
+      if (legacyIds.has(e?.id) || legacyIds.has(e?.drill?.id)) matches.push(i);
+    }
+    if (matches.length) {
+      // Keep the first match, drop duplicate legacy rows (e.g. clean + -kokoro).
+      manifest[matches[0]] = entry;
+      for (let j = matches.length - 1; j >= 1; j--) manifest.splice(matches[j], 1);
+    } else {
+      manifest.push(entry);
+    }
+  });
   console.log(`Wrote clean manifest entry → src/data/tts/episodes.json (drill id / source without tts)`);
   console.log(`Next: node scripts/tts/upload-r2.mjs ${scriptId}`);
 } else {
@@ -767,8 +799,9 @@ if (WIRE) {
       group, answers: script.drill.answers,
     },
   };
-  const idx = manifest.findIndex((e) => e.id === scriptId);
-  if (idx >= 0) manifest[idx] = entry; else manifest.push(entry);
-  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+  patchManifest((manifest) => {
+    const idx = manifest.findIndex((e) => e.id === scriptId);
+    if (idx >= 0) manifest[idx] = entry; else manifest.push(entry);
+  }, { trailingNewline: false });
   console.log(`Wrote manifest entry → src/data/tts/episodes.json`);
 }

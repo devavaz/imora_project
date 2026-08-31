@@ -16,6 +16,7 @@ import type { LessonQuizQuestion } from "@/data/courses/types";
 import { useFreeCourses } from "@/hooks/useFreeCourses";
 import { playReward } from "@/lib/sound";
 import LessonProvenance from "@/components/lesson/LessonProvenance";
+import { LoadingPane } from "@/components/ui/spinner";
 import type { LessonSource } from "@/data/courses/sources";
 import LessonQuiz from "./LessonQuiz";
 
@@ -115,8 +116,8 @@ export default function LessonShell({
 
   if (accessLoading) {
     return (
-      <div className="min-h-screen w-full bg-background flex items-center justify-center min-[901px]:-ml-[180px] min-[901px]:w-screen">
-        <div className="h-8 w-8 rounded-full border-2 border-brand-primary/30 border-t-brand-primary animate-spin" />
+      <div className="pane-full min-h-screen w-full bg-background">
+        <LoadingPane className="min-h-screen" message="Ruxsatingiz tekshirilmoqda…" />
       </div>
     );
   }
@@ -127,11 +128,11 @@ export default function LessonShell({
         <Navbar />
         <ProPaywall
           variant="page"
-          title="Unlock this course"
-          description={`${courseTitle} is included with Imora Pro. Free accounts get one course from each skill.`}
-          freeHint="Free: 1 course per skill · Pro: full curriculum"
+          title="Bu kursni oching"
+          description={`${courseTitle} — Imora Pro tarkibida. Bepul hisob har bir ko'nikma bo'yicha bitta kursni ochadi.`}
+          freeHint="Bepul: har ko'nikmaga 1 kurs · Pro: to'liq dastur"
           secondaryHref="/courses"
-          secondaryLabel="Browse free courses"
+          secondaryLabel="Bepul kurslarni ko'rish"
         />
       </div>
     );
@@ -156,7 +157,7 @@ export default function LessonShell({
       nextHref={quizLocked ? null : next ? `${coursePath}/${next.slug}` : null}
       segments={segments}
       barClass={meta.bar}
-      asideLabel="Check"
+      asideLabel="Tekshiruv"
       headerRight={
         /* Counters, not chips — the player header carries one accent (the
            track), so the amber pills would fight it for attention. */
@@ -165,7 +166,7 @@ export default function LessonShell({
             <AnimatedNumber value={xp} className="text-sm font-bold tabular-nums text-muted" />
             <Sparkle size={18} className="text-muted" />
           </div>
-          <div className="flex items-center gap-1" title={`${streak}-day streak`}>
+          <div className="flex items-center gap-1" title={`${streak} kunlik seriya`}>
             {streak > 0 && (
               <span className="text-sm font-bold tabular-nums text-muted">{streak}</span>
             )}
@@ -177,7 +178,7 @@ export default function LessonShell({
         <>
           <span className={`text-[11px] font-black uppercase tracking-wider ${meta.tint}`}>{skillTitle}</span>
           <span className="text-[11px] font-medium text-muted">
-            · {courseTitle} · Lesson {index + 1} of {total} · {minutes} min read
+            · {courseTitle} · {index + 1}-dars, jami {total} ta · {minutes} daqiqalik o&apos;qish
           </span>
           {sources.length > 0 && (
             <LessonProvenance sources={sources} lang={courseLang ?? "en"} />
@@ -195,14 +196,14 @@ export default function LessonShell({
           />
         ) : (
           <div>
-            <p className="text-[11px] font-black uppercase tracking-wider text-muted">Ready to continue</p>
+            <p className="text-[11px] font-black uppercase tracking-wider text-muted">Davom etishga tayyor</p>
             <h2 className="mt-2 text-lg font-semibold tracking-tight text-foreground">
-              {done ? "Lesson complete" : "No knowledge check on this lesson"}
+              {done ? "Dars yakunlandi" : "Bu darsda bilim testi yo'q"}
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               {done
-                ? "You can jump to the next lesson whenever you're ready."
-                : "Mark it complete when you’ve finished reading."}
+                ? "Tayyor bo'lganingizda keyingi darsga o'tishingiz mumkin."
+                : "O'qib bo'lgach, darsni yakunlangan deb belgilang."}
             </p>
           </div>
         )
@@ -213,7 +214,7 @@ export default function LessonShell({
           disabled={quizLocked || completing}
           data-click-sound={done ? undefined : "off"}
           title={
-            quizLocked ? "Answer the knowledge check to finish" : undefined
+            quizLocked ? "Yakunlash uchun bilim testini yeching" : undefined
           }
           className={`flex items-center gap-2 rounded-lg px-6 py-3 text-sm font-bold transition-all active:scale-[0.98] ${
             quizLocked || completing
@@ -224,7 +225,7 @@ export default function LessonShell({
           }`}
         >
           {done ? <CheckCircle size={18} weight="fill" /> : <Check size={18} weight="bold" />}
-          {isLast ? (done ? "Finish" : "Complete & Finish") : "Complete & Continue"}
+          {isLast ? (done ? "Yakunlash" : "Belgilash va yakunlash") : "Belgilash va davom etish"}
           {!isLast && <CaretRight size={14} weight="bold" />}
         </button>
       }

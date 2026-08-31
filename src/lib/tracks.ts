@@ -3,18 +3,18 @@
  *
  * A track is a goal a learner is working toward. Tracks are mutually
  * exclusive as a *view* — you are either drilling for the exam or building
- * general English — so the sidebar swaps its nav wholesale when you switch.
+ * English — so the sidebar swaps its nav wholesale when you switch.
  *
- * A track owns its nav outright. General English shares no entry with IELTS —
+ * A track owns its nav outright. English shares no entry with IELTS —
  * not Podcast Room, not Articles, not Vocabulary — because those surfaces are
  * built around a band score even where the content is not, and a learner who
- * chose General should never be handed one. Shared *content* is reached from
+ * chose English should never be handed one. Shared *content* is reached from
  * within a track's own rooms, not by borrowing the other track's nav rows.
  *
  * Progress and Admission are account-wide (XP and streak span every track, see
  * src/lib/session-xp.ts) but they are not automatically *shown* everywhere:
  * each track opts in with `sharedNav`. IELTS does — its learners are the ones
- * chasing a band and an offer letter. General English does not: a leaderboard
+ * chasing a band and an offer letter. English does not: a leaderboard
  * and a university pipeline are exactly the exam-track framing that track
  * exists to avoid. Both surfaces stay reachable by URL either way.
  *
@@ -39,11 +39,7 @@ import {
   Newspaper,
   GlobeHemisphereWest,
   ChatsCircle,
-  Compass,
-  PenNib,
-  Microphone,
-  Books,
-  NotePencil,
+  Path,
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
 
@@ -112,35 +108,17 @@ const IELTS_SECTIONS: NavSection[] = [
 ];
 
 /**
- * General English is its own product, not IELTS with the exam bits hidden.
+ * English is its own product, not IELTS with the exam bits hidden.
  * Nothing here points at an IELTS route: a learner on this track never lands
- * on a page that grades them out of 9. Every room lives under /general/*.
+ * on a page that grades them out of 9. Routes stay under /general/*.
  *
- * The rooms ship as shells first (badged "soon", real routes so the nav is
- * never a dead click) and fill in one at a time. Drop the badge in the same
- * commit that gives a room real content — a badge that outlives the shell is
- * how a track starts looking abandoned.
+ * Nav is this one room while the track is rebuilt. Other /general/* pages
+ * still exist by URL; they are not destinations from the rail.
  */
 const GENERAL_SECTIONS: NavSection[] = [
   {
     items: [
-      { href: "/general", label: "Overview", icon: Compass, tint: "text-primary" },
-    ],
-  },
-  {
-    header: "Learn",
-    items: [
-      { href: "/general/lessons", label: "Lessons", icon: Books, tint: "text-emerald-500", badge: "soon", match: (p) => p.startsWith("/general/lessons") },
-      { href: "/general/grammar", label: "Grammar", icon: PenNib, tint: "text-violet-500", match: (p) => p.startsWith("/general/grammar") },
-      { href: "/general/words", label: "Words", icon: Cards, tint: "text-amber-500", badge: "soon", match: (p) => p.startsWith("/general/words") },
-    ],
-  },
-  {
-    header: "Practice",
-    items: [
-      { href: "/general/speaking", label: "Speaking Club", icon: Microphone, tint: "text-rose-500", badge: "soon", match: (p) => p.startsWith("/general/speaking") },
-      { href: "/general/listening", label: "Listening Lab", icon: Headphones, tint: "text-cyan-500", badge: "soon", match: (p) => p.startsWith("/general/listening") },
-      { href: "/general/writing", label: "Writing Corner", icon: NotePencil, tint: "text-blue", badge: "soon", match: (p) => p.startsWith("/general/writing") },
+      { href: "/general/grammar", label: "The Road", icon: Path, tint: "text-primary", match: (p) => p.startsWith("/general/grammar") },
     ],
   },
 ];
@@ -165,19 +143,16 @@ export const TRACKS: Track[] = [
   },
   {
     id: "general",
-    label: "General English",
-    name: "General English",
-    tagline: "Everyday English — listening, reading and words you actually use.",
+    label: "English",
+    name: "English",
+    tagline: "Everyday English — short, and actually usable.",
     icon: ChatsCircle,
     status: "live",
-    home: "/general",
+    home: "/general/grammar",
     sections: GENERAL_SECTIONS,
     sharedNav: false,
     mobileItems: [
-      { href: "/general", label: "Overview", icon: Compass, tint: "text-primary" },
-      { href: "/general/lessons", label: "Lessons", icon: Books, tint: "text-emerald-500", match: (p) => p.startsWith("/general/lessons") },
-      { href: "/general/words", label: "Words", icon: Cards, tint: "text-amber-500", match: (p) => p.startsWith("/general/words") },
-      { href: "/general/speaking", label: "Speaking", icon: Microphone, tint: "text-rose-500", match: (p) => p.startsWith("/general/speaking") },
+      { href: "/general/grammar", label: "The Road", icon: Path, tint: "text-primary", match: (p) => p.startsWith("/general/grammar") },
     ],
   },
 ];

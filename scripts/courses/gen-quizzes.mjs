@@ -214,10 +214,45 @@ function extractJson(raw) {
   let s = raw.trim();
   const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (fence) s = fence[1].trim();
-  const start = s.indexOf("[");
-  const end = s.lastIndexOf("]");
-  if (start === -1 || end <= start) throw new Error("no JSON array in CLI response");
-  return JSON.parse(s.slice(start, end + 1));
+  // Find each "[" and its OWN balanced "]", then parse that span — do not
+  // anchor on indexOf("[") + lastIndexOf("]").
+  //
+  // The CLI wraps its answer in bracketed banners, and a real run lost a quiz to
+  // each half of that assumption: a leading `[Generative…]` moves the start
+  // inside the banner, and a trailing `[send feedback]` moves the end past the
+  // array, so the naive span is `[{…}]\n\n[send feedback]` and never parses.
+  // Retrying does not help — the banner is deterministic for a given lesson, so
+  // that quiz stayed English through the run AND its retry.
+  const matchingEnd = (from) => {
+    let depth = 0;
+    let inStr = false;
+    for (let i = from; i < s.length; i++) {
+      const ch = s[i];
+      if (inStr) {
+        if (ch === "\\") i++;
+        else if (ch === '"') inStr = false;
+      } else if (ch === '"') inStr = true;
+      else if (ch === "[") depth++;
+      else if (ch === "]" && --depth === 0) return i;
+    }
+    return -1;
+  };
+
+  let lastErr = null;
+  for (let i = s.indexOf("["); i !== -1; i = s.indexOf("[", i + 1)) {
+    const end = matchingEnd(i);
+    if (end === -1) continue;
+    try {
+      const parsed = JSON.parse(s.slice(i, end + 1));
+      // A banner like `[send feedback]` parses as neither — require the shape
+      // we actually asked for, so we skip past it to the real array.
+      if (Array.isArray(parsed) && parsed.length && typeof parsed[0] === "object" && parsed[0] !== null)
+        return parsed;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw new Error(`no parseable JSON array in CLI response${lastErr ? ` (${lastErr.message.slice(0, 80)})` : ""}`);
 }
 
 // ── merge ───────────────────────────────────────────────────────────────────

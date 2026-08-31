@@ -5,7 +5,9 @@ import dynamic from "next/dynamic";
 import type { QuestionGroup } from "@/data/cambridge/types";
 import type { AnswerValue } from "@/lib/scoring";
 import {
+  formFieldLeadIn,
   isShortFormFieldRest,
+  MAX_LEAD_IN,
   normalizeFlattenedNoteContext,
   parseFormContext,
   type FormRow,
@@ -967,6 +969,23 @@ export function ContextBlock({
     // The player prints notes in pure black; our default surface is slate.
     const rowInk = cd ? "text-black" : "text-slate-800 dark:text-slate-200";
 
+    // Answer boxes only line up while every value starts with its gap. A row
+    // like "Meeting place: in the 8_____" pushes its box right and the column
+    // goes ragged, so give lead-ins their own track sized to the widest one in
+    // this block — every row then shares it and the boxes share an x.
+    // Decided per block, not per row: a mix of 2- and 3-column rows would be
+    // just as ragged. Blocks with a long lead-in ("never officially") keep the
+    // inline layout, since reserving that much gutter looks worse than the drift.
+    const leadIns = lines.flatMap((line) => {
+      const m = line.trim().match(/^([^:]{1,40}:)(\s+.*)$/);
+      const rest = m?.[2];
+      if (!rest || !isShortFormFieldRest(rest.trim())) return [];
+      return [formFieldLeadIn(rest)];
+    });
+    const widestLeadIn = leadIns.reduce((w, l) => Math.max(w, l.length), 0);
+    const leadInCh =
+      cd && widestLeadIn > 0 && widestLeadIn <= MAX_LEAD_IN ? widestLeadIn : 0;
+
     return (
       <div
         className={cn(
@@ -1251,15 +1270,23 @@ export function ContextBlock({
             ) {
               const rest = fieldMatch[2] ?? "";
               const alignCd = cd && isShortFormFieldRest(rest.trim());
+              // Split the lead-in off so it can sit in its own track; what is
+              // left still starts with the gap, keeping proseCounter in step.
+              const lead = alignCd && leadInCh ? formFieldLeadIn(rest) : "";
+              const value = lead ? rest.slice(rest.indexOf(lead) + lead.length) : rest;
               return (
                 <div
                   key={i}
-                  className={cn(
-                    rowLead,
-                    rowInk,
-                    alignCd &&
-                      "grid grid-cols-[minmax(9rem,16rem)_1fr] items-center gap-x-3",
-                  )}
+                  className={cn(rowLead, rowInk, alignCd && "grid items-center gap-x-3")}
+                  style={
+                    alignCd
+                      ? {
+                          gridTemplateColumns: leadInCh
+                            ? `minmax(9rem,16rem) calc(${leadInCh}ch + 0.25rem) 1fr`
+                            : "minmax(9rem,16rem) 1fr",
+                        }
+                      : undefined
+                  }
                 >
                   <span
                     className={cn(
@@ -1269,9 +1296,12 @@ export function ContextBlock({
                   >
                     {fieldMatch[1]}
                   </span>
+                  {alignCd && leadInCh ? (
+                    <span className="whitespace-nowrap text-right">{lead}</span>
+                  ) : null}
                   <span className={alignCd ? "min-w-0" : undefined}>
                     {renderContextWithBlanks(
-                      rest,
+                      value,
                       group.range,
                       answers,
                       onAnswer,

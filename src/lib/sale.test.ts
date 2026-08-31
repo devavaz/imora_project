@@ -174,6 +174,8 @@ describe("showsSaleBar", () => {
   it("hides inside a lesson shell", () => {
     expect(showsSaleBar("/courses/reading/reading-foundations/lesson-1")).toBe(false);
     expect(showsSaleBar("/admission/packages/ivy-league/personal-statement")).toBe(false);
+    expect(showsSaleBar("/general")).toBe(false);
+    expect(showsSaleBar("/general/grammar")).toBe(false);
   });
 
   it("hides on a drill player (exam shell) but not on the skill hubs", () => {
@@ -226,11 +228,24 @@ describe("isFullBleedPath", () => {
     expect(isFullBleedPath("/vocabulary/academic-1/review")).toBe(true);
     // Cross-deck "due today" review renders the same full-bleed client.
     expect(isFullBleedPath("/vocabulary/review")).toBe(true);
+    // Every game wears the same session chrome. Listed one by one on purpose:
+    // three of these were full-bleed in the app before this predicate knew
+    // they existed, and the bar hung short of the left edge on all three.
+    expect(isFullBleedPath("/vocabulary/match")).toBe(true);
+    expect(isFullBleedPath("/vocabulary/collocations/")).toBe(true);
+    expect(isFullBleedPath("/vocabulary/speed")).toBe(true);
+    expect(isFullBleedPath("/vocabulary/true-false")).toBe(true);
+    expect(isFullBleedPath("/vocabulary/memory")).toBe(true);
   });
 
   it("leaves gutter-respecting hub pages alone", () => {
     expect(isFullBleedPath("/articles")).toBe(false);
     expect(isFullBleedPath("/vocabulary/academic-1")).toBe(false);
+    // The hub itself, and a deck that happens to be named like a game.
+    expect(isFullBleedPath("/vocabulary")).toBe(false);
+    expect(isFullBleedPath("/vocabulary/match/anything")).toBe(false);
+    // A removed game is an ordinary deck id again.
+    expect(isFullBleedPath("/vocabulary/gap-fill")).toBe(false);
     expect(isFullBleedPath("/courses/reading/reading-foundations")).toBe(false);
     // Lesson shells never render the bar, so they are not this predicate's job.
     expect(isFullBleedPath("/courses/reading/reading-foundations/lesson-1")).toBe(false);

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import Navbar from "@/components/Navbar";
 import { ProPaywall } from "@/components/ProPaywall";
+import { LoadingPane } from "@/components/ui/spinner";
 import { usePro } from "@/hooks/usePro";
 import { canAccess } from "@/lib/pro/access";
 
@@ -33,18 +34,19 @@ export function ProExamGate({
   // Still resolving profile — keep layout empty rather than a false paywall.
   if (loading) {
     return (
-      <div className="min-h-screen w-full bg-background flex items-center justify-center min-[901px]:-ml-[180px] min-[901px]:w-screen">
-        <div className="h-8 w-8 rounded-full border-2 border-brand-primary/30 border-t-brand-primary animate-spin" />
+      <div className="pane-full min-h-screen w-full bg-background">
+        <LoadingPane className="min-h-screen" message="Checking your access…" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex">
+    <div className="min-h-screen bg-background text-foreground">
       <Navbar />
-      <div className="flex-1">
+      <div className="pane-content">
         <ProPaywall
           variant="page"
+          className="min-h-screen"
           title={
             skillLabel.includes("course") || skillLabel.includes("lesson")
               ? "Unlock this course"

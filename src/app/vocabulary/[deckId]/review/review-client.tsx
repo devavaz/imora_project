@@ -11,7 +11,7 @@ import {
   RotateCcw,
   Sparkles,
   Volume2,
-  X,
+  Zap,
 } from "lucide-react";
 
 import { ProPaywall } from "@/components/ProPaywall";
@@ -28,12 +28,31 @@ import {
   remainingToday,
 } from "@/lib/vocab/daily";
 import {
+  PRACTICE_SESSION_SIZE,
+  buildPracticeQueue,
   buildStudyQueue,
+  countPracticeable,
   intervalLabelForBox,
   wordKey,
   type StudyCard,
   type VocabRating,
 } from "@/lib/vocab/srs";
+import {
+  BTN_AMBER,
+  BTN_PRIMARY,
+  BTN_QUIET,
+  EmptyState,
+  FullBleed,
+  Overlay,
+  OverlayActions,
+  OverlayHead,
+  ProLine,
+  ProgressRail,
+  SessionExit,
+  SessionTopBar,
+  Spinner,
+  StatRow,
+} from "../../session-chrome";
 import {
   DECKS,
   DUE_REVIEW_ID,
@@ -47,6 +66,7 @@ import { getDeckWords } from "../../pools";
 
 type Rating = VocabRating;
 type SessionCard = StudyCard<Word>;
+type SessionMode = "scheduled" | "practice";
 
 /** Synthetic deck used to theme the cross-deck "Today" session. */
 const DUE_REVIEW_DECK: Deck = {
@@ -155,6 +175,14 @@ export function ReviewClient({ deckId }: { deckId: string }) {
   const [reviews, setReviews] = useState(0);
   const [lapses, setLapses] = useState(0);
   const [sessionReady, setSessionReady] = useState(false);
+  /** Which door the learner came in by — today's rationed batch, or an extra
+   *  round they asked for on top of it. See `startPractice`. */
+  const [mode, setMode] = useState<SessionMode>("scheduled");
+  /** Practice rounds served this visit; rotates the slice so round two is not
+   *  round one again. */
+  const practiceRound = useRef(0);
+  /** Last card dealt, kept after the queue empties — see `shown`. */
+  const [lastCard, setLastCard] = useState<SessionCard | null>(null);
   const seeded = useRef(false);
   /** Words already counted against today's allowance this session. */
   const counted = useRef<Set<string>>(new Set());
@@ -167,11 +195,10 @@ export function ReviewClient({ deckId }: { deckId: string }) {
     lapses: number;
   } | null>(null);
 
-  const seedSession = useCallback(() => {
-    const goal = dailyGoal(isPro);
-    const left = remainingToday(goal, readDailyLog());
-    const cards = buildStudyQueue(candidates, entries, left);
+  /** Put a queue on the table and reset every counter that describes it. */
+  const deal = useCallback((cards: SessionCard[], next: SessionMode) => {
     counted.current = new Set();
+    setMode(next);
     setQueue(cards);
     setTotal(cards.length);
     setNewTotal(cards.filter((c) => c.kind === "new").length);
@@ -180,11 +207,37 @@ export function ReviewClient({ deckId }: { deckId: string }) {
     setReviews(0);
     setLapses(0);
     setUndo(null);
+    setLastCard(null);
     setSessionReady(true);
+  }, []);
+
+  const seedSession = useCallback(() => {
+    const goal = dailyGoal(isPro);
+    const left = remainingToday(goal, readDailyLog());
+    deal(buildStudyQueue(candidates, entries, left), "scheduled");
     // `entries` is read at seed time on purpose — later ratings must not
     // rebuild the queue.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candidates, isPro]);
+  }, [candidates, isPro, deal]);
+
+  /**
+   * Deal an extra round on top of today's batch.
+   *
+   * This is not the scheduler and does not pretend to be: it draws only words
+   * already met that are *not* due, so it can never take a card the scheduled
+   * session was going to deal, it introduces nothing new, and it spends
+   * nothing against the daily allowance. Successes leave the intervals alone
+   * (`applyPracticeRating`) — the spacing has to be waited out, not drilled
+   * out. Each round rotates onto the next slice of the ranking.
+   */
+  const startPractice = useCallback(() => {
+    const cards = buildPracticeQueue(candidates, entries, {
+      size: PRACTICE_SESSION_SIZE,
+      offset: practiceRound.current * PRACTICE_SESSION_SIZE,
+    });
+    practiceRound.current += 1;
+    deal(cards, "practice");
+  }, [candidates, entries, deal]);
 
   useEffect(() => {
     if (dataLoading || seeded.current) return;
@@ -194,11 +247,26 @@ export function ReviewClient({ deckId }: { deckId: string }) {
 
   const restart = useCallback(() => seedSession(), [seedSession]);
 
+  /** How many words an extra round could deal right now. */
+  const practiceable = useMemo(
+    () => countPracticeable(candidates, entries),
+    [candidates, entries],
+  );
+  const canPractice = practiceable > 0;
+
+  const isPractice = mode === "practice";
   const current = queue[0];
   const done = sessionReady && queue.length === 0;
   const emptySession = sessionReady && total === 0;
-  const currentDeck = current ? getDeck(current.deckId) ?? deck : deck;
-  const currentSaved = current ? isSaved(current.w.word) : false;
+  /**
+   * The card on screen. Once the queue empties the last one stays where it
+   * was, frozen and inert, so the completion modal has the session behind it
+   * — every other modal in the app dims the page it interrupted, and this one
+   * used to open over a blank column.
+   */
+  const shown = current ?? lastCard;
+  const currentDeck = shown ? getDeck(shown.deckId) ?? deck : deck;
+  const currentSaved = shown ? isSaved(shown.w.word) : false;
 
   const flip = useCallback(() => setFlipped(true), []);
   const toggleFlip = useCallback(() => setFlipped((f) => !f), []);
@@ -217,16 +285,24 @@ export function ReviewClient({ deckId }: { deckId: string }) {
       });
       setFlipped(false);
       setReviews((r) => r + 1);
+      setLastCard(current);
 
-      // Local-first + batched server flush (not one write per click).
-      const nextEntry = rateWord(current.w.word, rating);
+      // Local-first + batched server flush (not one write per click). In an
+      // extra round only a failure is written at all — a success there is not
+      // evidence the interval can be stretched.
+      const nextEntry = rateWord(current.w.word, rating, {
+        reschedule: !isPractice,
+      });
 
       // Today's allowance counts each word once, however many times it comes
-      // back round inside the session.
-      const key = wordKey(current.w.word);
-      if (!counted.current.has(key)) {
-        counted.current.add(key);
-        bumpDaily(current.kind);
+      // back round inside the session. An extra round introduces nothing new,
+      // so it spends nothing.
+      if (!isPractice) {
+        const key = wordKey(current.w.word);
+        if (!counted.current.has(key)) {
+          counted.current.add(key);
+          bumpDaily(current.kind);
+        }
       }
 
       // Counters are bumped here, not inside a setQueue updater: an updater
@@ -249,19 +325,34 @@ export function ReviewClient({ deckId }: { deckId: string }) {
       const offset = Math.min(rating === "again" ? 2 : 5, rest.length);
       setQueue([...rest.slice(0, offset), updated, ...rest.slice(offset)]);
     },
-    [current, entries, queue, graduated, reviews, lapses, rateWord, flushProgress],
+    [
+      current,
+      entries,
+      queue,
+      graduated,
+      reviews,
+      lapses,
+      isPractice,
+      rateWord,
+      flushProgress,
+    ],
   );
 
   const undoLast = useCallback(() => {
     if (!undo) return;
-    restoreWord(undo.card.w.word, undo.prevEntry ?? null);
+    // A success in an extra round wrote nothing, so there is nothing to put
+    // back — restoring it would only mark the entry dirty and buy a flush.
+    const live = entries[wordKey(undo.card.w.word)] ?? null;
+    if (live !== undo.prevEntry) {
+      restoreWord(undo.card.w.word, undo.prevEntry ?? null);
+    }
     setQueue(undo.queue);
     setGraduated(undo.graduated);
     setReviews(undo.reviews);
     setLapses(undo.lapses);
     setFlipped(false);
     setUndo(null);
-  }, [undo, restoreWord]);
+  }, [undo, entries, restoreWord]);
 
   useEffect(() => {
     if (!undo) return;
@@ -316,7 +407,10 @@ export function ReviewClient({ deckId }: { deckId: string }) {
   }, [flipped, done, flip, rate, sessionReady, toggleSave]);
 
   useEffect(() => {
-    if (!done || total === 0) return;
+    // Only the scheduled batch gets the confetti. Finishing the day's work is
+    // a milestone; the fourth extra round of the evening is not, and the burst
+    // draws over the modal for a couple of seconds either way.
+    if (!done || total === 0 || isPractice) return;
     if (typeof window === "undefined") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     import("canvas-confetti")
@@ -327,41 +421,54 @@ export function ReviewClient({ deckId }: { deckId: string }) {
           origin: { x: 0.5, y: 0.7 },
           colors: ["#2ECC71", "#FBBF24", "#F97316", "#3B82F6", "#A855F7"],
           startVelocity: 32,
-          zIndex: 9999,
+          // Behind the completion modal (z-100), not over it: at 9999 the
+          // burst crossed the primary button and left it unreadable for the
+          // two seconds it takes to fall. The backdrop blurs it into the dim.
+          zIndex: 90,
           disableForReducedMotion: true,
         }),
       )
       .catch(() => {});
-  }, [done, total]);
+  }, [done, total, isPractice]);
 
   const progress = total ? Math.round((graduated / total) * 100) : 0;
+
+  /* Would another scheduled round actually deal anything? Once the day's
+     allowance is spent it deals nothing, and "Study again" reseeded an empty
+     queue — a button that could only take you to "come back tomorrow". */
+  const scheduledLeft = done
+    ? buildStudyQueue(
+        candidates,
+        entries,
+        remainingToday(dailyGoal(isPro), readDailyLog()),
+      ).length
+    : 0;
 
   if (dataLoading || !sessionReady) return <FullBleed center><Spinner /></FullBleed>;
 
   if (!deckAllowed) {
     return (
-      <FullBleed>
-        <SessionTopBar />
+      <SessionExit>
         <ProPaywall
           variant="page"
           title="Unlock full vocabulary"
           description="Free includes the Essential deck and five new words a day. Pro unlocks all 22 decks and one mixed session that schedules everything you have learned."
           freeHint="Free: Essential deck · Pro: all decks + daily mixed session"
-          secondaryHref="/vocabulary"
-          secondaryLabel="Browse free decks"
+          secondaryHref={`/vocabulary/${FREE_VOCAB_DECK_ID}`}
+          secondaryLabel="Browse the free deck"
         />
-      </FullBleed>
+      </SessionExit>
     );
   }
 
   if (isMine && candidates.length === 0) {
     return (
-      <FullBleed center>
+      <SessionExit>
         <EmptyState
           title="You haven't saved any words yet"
-          body="Open any deck and tap the bookmark on a word to keep it here for personal review."
+          body="Tap the bookmark on any word in the app to keep it here for personal review."
         />
-      </FullBleed>
+      </SessionExit>
     );
   }
 
@@ -370,58 +477,89 @@ export function ReviewClient({ deckId }: { deckId: string }) {
     const log = readDailyLog();
     const spentAllowance = log.newDone >= goal.newPerDay;
     return (
-      <FullBleed center>
+      <SessionExit>
         <EmptyState
           icon={<Check className="h-8 w-8" strokeWidth={2.5} />}
-          title={spentAllowance ? "Today's batch is done" : "All caught up"}
+          title={
+            isPractice
+              ? "Nothing left to drill"
+              : spentAllowance
+                ? "Today's batch is done"
+                : "All caught up"
+          }
           body={
-            spentAllowance
-              ? `You have met your ${goal.newPerDay} new words for today. Reviews come back on schedule — the spacing is what makes them stick.`
-              : "Nothing is scheduled right now. Check back later, or open a deck to browse."
+            isPractice
+              ? "Extra practice runs on words you have already met. Learn a few in today's batch and they turn up here."
+              : spentAllowance
+                ? `You have met your ${goal.newPerDay} new words for today. Reviews come back on schedule — the spacing is what makes them stick.`
+                : "Nothing is scheduled right now. Reviews come back on their own schedule — that gap is what makes them stick."
+          }
+          /* The scheduler saying "come back tomorrow" used to be the last word
+             on the screen. It still is the honest answer for the *schedule* —
+             but wanting to keep working is not a bug, so there is a door. */
+          action={
+            canPractice && !isPractice ? (
+              <PracticeButton
+                count={Math.min(PRACTICE_SESSION_SIZE, practiceable)}
+                onClick={startPractice}
+              />
+            ) : null
           }
         />
-      </FullBleed>
+      </SessionExit>
     );
   }
 
   return (
     <FullBleed>
-      <SessionTopBar>
-        <div className="flex-1 max-w-md mx-auto">
-          <div className="h-1.5 rounded-full bg-secondary/60 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-primary transition-all duration-500"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-        </div>
+      <SessionTopBar closeLabel="Close review">
+        <ProgressRail percent={progress} />
         <div className="flex items-center gap-2 shrink-0">
+          {isPractice && (
+            <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-widest text-amber-600">
+              Extra
+            </span>
+          )}
           <span className="text-xs font-mono text-muted-foreground/70 tabular-nums">
             {graduated}/{total}
           </span>
-          <Link
-            href={isDueMode ? "/vocabulary" : `/vocabulary/${deckId}`}
-            className="hidden sm:inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
-            aria-label="Browse all words"
-          >
-            <List className="h-4 w-4" />
-          </Link>
+          {/* The cross-deck session has no single deck to browse, and the hub
+              is a practice board rather than a deck list — so this shortcut
+              only appears when there is a deck behind the session. */}
+          {isDueMode ? null : (
+            <Link
+              href={`/vocabulary/${deckId}`}
+              className="hidden sm:inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+              aria-label="Browse all words"
+            >
+              <List className="h-4 w-4" />
+            </Link>
+          )}
         </div>
       </SessionTopBar>
 
-      <div className="flex-1 flex flex-col items-center justify-center px-4 py-6">
-        {current && (
+      {/* Frozen, not unmounted, once the queue empties: `inert` takes the
+          buttons out of the tab order behind the modal without moving them
+          off the screen. */}
+      <div
+        className="flex-1 flex flex-col items-center justify-center px-4 py-6"
+        aria-hidden={done || undefined}
+        inert={done}
+      >
+        {shown && (
           <div className="w-full max-w-lg">
             <div className="flex items-center justify-center gap-2 mb-4">
               <span
                 className={cn(
                   "text-[10px] font-bold uppercase tracking-widest rounded-full px-2 py-0.5",
-                  current.kind === "new"
-                    ? "bg-primary/10 text-primary"
-                    : "bg-amber-100 text-amber-700",
+                  isPractice
+                    ? "bg-amber-100 text-amber-700"
+                    : shown.kind === "new"
+                      ? "bg-primary/10 text-primary"
+                      : "bg-amber-100 text-amber-700",
                 )}
               >
-                {current.kind === "new" ? "New" : "Review"}
+                {isPractice ? "Practice" : shown.kind === "new" ? "New" : "Review"}
               </span>
               <span
                 className="text-[11px] font-semibold uppercase tracking-wider"
@@ -446,14 +584,16 @@ export function ReviewClient({ deckId }: { deckId: string }) {
             >
               <div
                 className="relative w-full min-h-[340px] transition-transform duration-500 ease-out [transform-style:preserve-3d]"
-                style={{ transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)" }}
+                style={{
+                  transform: flipped || done ? "rotateY(180deg)" : "rotateY(0deg)",
+                }}
               >
                 <div className="absolute inset-0 rounded-2xl bg-white ring-1 ring-border p-6 sm:p-8 flex flex-col [backface-visibility:hidden] [-webkit-backface-visibility:hidden] transition-shadow group-hover/card:shadow-md">
-                  <FrontFace word={current.w} />
+                  <FrontFace word={shown.w} />
                 </div>
                 <div className="absolute inset-0 rounded-2xl bg-white ring-1 ring-border p-6 sm:p-8 flex flex-col overflow-y-auto [backface-visibility:hidden] [-webkit-backface-visibility:hidden] [transform:rotateY(180deg)]">
                   <BackFace
-                    word={current.w}
+                    word={shown.w}
                     accent={currentDeck.tint.accent}
                     saved={currentSaved}
                     onToggleSave={toggleSave}
@@ -496,7 +636,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
                     >
                       <span className="text-sm font-semibold">{r.label}</span>
                       <span className="text-[10px] font-mono opacity-70">
-                        {r.sub(current.box)}
+                        {isPractice ? "—" : r.sub(shown.box)}
                       </span>
                     </button>
                   ))}
@@ -505,9 +645,13 @@ export function ReviewClient({ deckId }: { deckId: string }) {
             </div>
 
             <p className="text-center text-[11px] text-muted-foreground/55 mt-4">
-              {flipped
-                ? "How well did you recall it? Be honest — it schedules your next review."
-                : "Recall the meaning, then reveal. Press S to save this word."}
+              {isPractice
+                ? flipped
+                  ? "Extra practice: only “Again” changes anything — it pulls the word back into the schedule."
+                  : "Extra round. Nothing here spends today's allowance."
+                : flipped
+                  ? "How well did you recall it? Be honest — it schedules your next review."
+                  : "Recall the meaning, then reveal. Press S to save this word."}
             </p>
           </div>
         )}
@@ -515,12 +659,22 @@ export function ReviewClient({ deckId }: { deckId: string }) {
 
       {done && (
         <CompletionModal
-          title={isDueMode ? "Session complete" : `${deck.title} cleared`}
+          title={
+            isPractice
+              ? "Extra round done"
+              : isDueMode
+                ? "Session complete"
+                : `${deck.title} cleared`
+          }
+          mode={mode}
           reviews={reviews}
           lapses={lapses}
           newTotal={newTotal}
           total={total}
           isPro={isPro}
+          practiceCount={Math.min(PRACTICE_SESSION_SIZE, practiceable)}
+          scheduledLeft={scheduledLeft}
+          onPractice={startPractice}
           onRestart={restart}
         />
       )}
@@ -528,75 +682,23 @@ export function ReviewClient({ deckId }: { deckId: string }) {
   );
 }
 
-/* ─────────────────────────────── chrome ────────────────────────────────── */
-
-/** Review escapes the app sidebar gutter, like the exam shells do. */
-function FullBleed({
-  children,
-  center,
+/**
+ * The one control that opens an extra round. Amber rather than brand green:
+ * green in this app means scheduled work is waiting for you, and this is the
+ * opposite — work you asked for after the schedule was satisfied.
+ */
+function PracticeButton({
+  count,
+  onClick,
 }: {
-  children: React.ReactNode;
-  center?: boolean;
+  count: number;
+  onClick: () => void;
 }) {
   return (
-    <div
-      className={cn(
-        "min-h-screen w-full bg-background text-foreground flex flex-col min-[901px]:-ml-[180px] min-[901px]:w-screen",
-        center && "items-center justify-center px-6",
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-function SessionTopBar({ children }: { children?: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-3 px-4 sm:px-6 h-14 border-b border-border/50 shrink-0">
-      <Link
-        href="/vocabulary"
-        className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors shrink-0"
-        aria-label="Close review"
-      >
-        <X className="h-4.5 w-4.5" />
-      </Link>
-      {children}
-    </div>
-  );
-}
-
-function Spinner() {
-  return (
-    <div className="h-8 w-8 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
-  );
-}
-
-function EmptyState({
-  icon,
-  title,
-  body,
-}: {
-  icon?: React.ReactNode;
-  title: string;
-  body: string;
-}) {
-  return (
-    <div className="max-w-sm text-center space-y-4">
-      {icon && (
-        <div className="mx-auto h-16 w-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-          {icon}
-        </div>
-      )}
-      <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-      <p className="text-sm text-muted-foreground leading-relaxed">{body}</p>
-      <Link
-        href="/vocabulary"
-        className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white hover:bg-primary-hover transition-colors"
-      >
-        Browse decks
-        <ArrowRight className="h-4 w-4" />
-      </Link>
-    </div>
+    <button type="button" onClick={onClick} className={BTN_AMBER}>
+      <Zap className="h-4 w-4" />
+      Practise {count} more
+    </button>
   );
 }
 
@@ -705,87 +807,102 @@ function BackFace({
   );
 }
 
+/**
+ * End-of-session summary.
+ *
+ * Wears the app's L3 overlay chrome — `pane pane-overlay` over a dimmed,
+ * blurred page, with the same fadeIn/slideUp pair as AuthModal and
+ * OnboardingModal. It used to carry its own ring-and-shadow and open over a
+ * blank column, which read as a different app's dialog; the session is now
+ * left frozen behind it (see `shown`) so there is a page to dim.
+ */
 function CompletionModal({
   title,
+  mode,
   reviews,
   lapses,
   newTotal,
   total,
   isPro,
+  practiceCount,
+  scheduledLeft,
+  onPractice,
   onRestart,
 }: {
   title: string;
+  mode: SessionMode;
   reviews: number;
   lapses: number;
   newTotal: number;
   total: number;
   isPro: boolean;
+  practiceCount: number;
+  scheduledLeft: number;
+  onPractice: () => void;
   onRestart: () => void;
 }) {
   const recalled = Math.max(0, reviews - lapses);
   const accuracy = reviews ? Math.round((recalled / reviews) * 100) : 100;
+  const isPractice = mode === "practice";
+  const canPractice = practiceCount > 0;
+  const titleId = "vocab-session-title";
 
   return (
-    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center px-4">
-      <div className="absolute inset-0 bg-foreground/40 backdrop-blur-sm animate-in fade-in duration-200" />
-      <div className="relative max-w-sm w-full text-center rounded-2xl bg-white ring-1 ring-border shadow-xl p-6 sm:p-7 animate-in fade-in-50 zoom-in-95 duration-300">
-        <div className="mx-auto h-16 w-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-5">
-          <Check className="h-8 w-8" strokeWidth={2.5} />
-        </div>
+    <Overlay titleId={titleId}>
+      <OverlayHead
+        titleId={titleId}
+        tone={isPractice ? "amber" : "primary"}
+        icon={
+          isPractice ? (
+            <Zap className="h-8 w-8" strokeWidth={2.5} />
+          ) : (
+            <Check className="h-8 w-8" strokeWidth={2.5} />
+          )
+        }
+        eyebrow={isPractice ? "Extra practice" : "Session complete"}
+        title={title}
+        blurb={
+          isPractice
+            ? "Nothing was rescheduled — these words keep the intervals they earned. Anything you missed is back in the queue."
+            : "Progress saved. Each card is scheduled for the day you\u2019re most likely to forget it."
+        }
+      />
 
-        <div className="flex items-center justify-center gap-1.5 text-primary mb-1">
-          <Sparkles className="h-3.5 w-3.5" />
-          <span className="text-[10px] uppercase tracking-widest font-semibold">
-            Session complete
-          </span>
-        </div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <p className="text-xs text-muted-foreground mt-1">
-          Progress saved. Each card is scheduled for the day you&apos;re most
-          likely to forget it.
-        </p>
+      <StatRow
+        stats={
+          isPractice
+            ? [
+                { value: String(total), label: "Drilled" },
+                { value: String(lapses), label: "Missed" },
+                { value: `${accuracy}%`, label: "Recall" },
+              ]
+            : [
+                { value: String(newTotal), label: "New" },
+                { value: String(total - newTotal), label: "Reviews" },
+                { value: `${accuracy}%`, label: "Recall" },
+              ]
+        }
+      />
 
-        <div className="grid grid-cols-3 gap-2.5 mt-6">
-          <Stat value={String(newTotal)} label="New" />
-          <Stat value={String(total - newTotal)} label="Reviews" />
-          <Stat value={`${accuracy}%`} label="Recall" />
-        </div>
-
-        <div className="flex flex-col gap-2.5 mt-7">
-          <Link
-            href="/vocabulary"
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-white transition-all hover:bg-primary-hover cursor-pointer"
-          >
-            Back to vocabulary
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-          <button
-            type="button"
-            onClick={onRestart}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-white px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:border-primary/30 hover:text-primary cursor-pointer"
-          >
+      {/* The schedule is satisfied; wanting to keep going is not. When there
+          is something left to drill that is the primary action, and leaving
+          is one tap either way. */}
+      <OverlayActions>
+        {canPractice && (
+          <PracticeButton count={practiceCount} onClick={onPractice} />
+        )}
+        <Link href="/vocabulary" className={canPractice ? BTN_QUIET : BTN_PRIMARY}>
+          Back to vocabulary
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+        {scheduledLeft > 0 && (
+          <button type="button" onClick={onRestart} className={BTN_QUIET}>
             <RotateCcw className="h-4 w-4" />
-            Study again
+            {scheduledLeft} still scheduled
           </button>
-          {!isPro && (
-            <Link
-              href="/pricing"
-              className="text-[11px] font-semibold text-muted-foreground hover:text-primary transition-colors"
-            >
-              Pro: 12 new words a day across all 22 decks →
-            </Link>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Stat({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="rounded-lg bg-white ring-1 ring-border py-3">
-      <div className="text-lg font-bold font-mono text-foreground leading-none">{value}</div>
-      <div className="text-[11px] text-muted-foreground/70 mt-1">{label}</div>
-    </div>
+        )}
+        <ProLine isPro={isPro} />
+      </OverlayActions>
+    </Overlay>
   );
 }

@@ -17,6 +17,23 @@ function stripBlanks(text: string): string {
   return text.replace(new RegExp(BLANK_RE.source, "g"), " ").replace(/\s+/g, " ").trim();
 }
 
+/** Longest lead-in (in characters) that still earns its own aligned column. */
+export const MAX_LEAD_IN = 8;
+
+/**
+ * Text sitting between the label and the gap — the "a" in "Heard about: a 5_____"
+ * or the "in the" in "Meeting place: in the 8_____".
+ *
+ * The two-column form grid only lines the answer boxes up when the gap starts
+ * the value; a lead-in word pushes that row's box right and the column goes
+ * ragged. Splitting the lead-in out lets it have its own track so every box in
+ * a block starts at the same x. Returns "" when the gap comes first.
+ */
+export function formFieldLeadIn(rest: string): string {
+  const m = new RegExp(BLANK_RE.source).exec(rest);
+  return m ? rest.slice(0, m.index).trim() : "";
+}
+
 /**
  * True when "Label: rest" is a short form field (Name: 1_____) rather than a
  * flattened note bullet (Beach: making sure the beach does not have 1_____ on it).

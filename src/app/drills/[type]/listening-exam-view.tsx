@@ -37,6 +37,18 @@ import type { Drill } from "@/data/drills/types";
 /** A listening drill is one section-sized slice — same 10 minutes as Part practice. */
 const DRILL_TIME = 600;
 
+/**
+ * Drill banners read "Listen and answer questions 1-10. <context>", so the
+ * stored "Section 1 — …" prefix has to go. Most contexts are written as a
+ * lower-case fragment ("a phone call about…"), which left the banner reading
+ * "…questions 1-10. a phone call about…" — so capitalise what survives the
+ * strip. Handles hyphen, en dash and em dash, with or without a leading space.
+ */
+function drillContextSentence(context: string): string {
+  const rest = context.replace(/^Section\s*\d+\s*[-–—]\s*/i, "").trim();
+  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : "";
+}
+
 export interface ListeningExamProps {
   label: string;
   drill: Drill;
@@ -302,7 +314,7 @@ export function ListeningExam(props: ListeningExamProps) {
                   {listening.context && (
                     <span>
                       {" "}
-                      {listening.context.replace(/^Section\s+\d+\s+[-—]\s*/i, "")}
+                      {drillContextSentence(listening.context)}
                     </span>
                   )}
                 </>

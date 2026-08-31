@@ -120,7 +120,7 @@ export function CourseBookCard({
                   : "bg-brand-primary text-white",
               )}
             >
-              {locked ? "Unlock" : done > 0 ? "Continue" : "Start"}
+              {locked ? "Ochish" : done > 0 ? "Davom etish" : "Boshlash"}
               <ArrowRight size={10} weight="bold" />
             </span>
           </div>
@@ -158,7 +158,7 @@ export function CourseBookCard({
                 className="block text-[8px] font-bold uppercase tracking-[0.16em]"
                 style={{ color: hue }}
               >
-                {showSkillLabel ? meta.label : `Course ${index + 1}`}
+                {showSkillLabel ? meta.label : `${index + 1}-kurs`}
               </span>
               <h3 className="line-clamp-3 text-[12px] font-bold leading-[1.25] tracking-tight text-foreground">
                 {course.title}

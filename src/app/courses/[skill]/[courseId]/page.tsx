@@ -54,8 +54,8 @@ export default function CourseLessonsPage() {
       <div className="min-h-screen bg-background text-foreground">
         <Navbar />
         <PageShell as="main" className="pt-16 text-center">
-          <p className="text-sm font-semibold text-foreground">Course not found</p>
-          <Link href="/courses" className="mt-2 inline-block text-xs font-semibold text-brand-primary hover:underline">Back to Courses</Link>
+          <p className="text-sm font-semibold text-foreground">Kurs topilmadi</p>
+          <Link href="/courses" className="mt-2 inline-block text-xs font-semibold text-brand-primary hover:underline">Kurslarga qaytish</Link>
         </PageShell>
       </div>
     );
@@ -83,11 +83,11 @@ export default function CourseLessonsPage() {
           </Link>
           <ProPaywall
             variant="page"
-            title="Unlock this course"
-            description={`${course.title} is included with Imora Pro. Free accounts get one course from each skill.`}
-            freeHint="Free: 1 course per skill · Pro: full curriculum"
+            title="Bu kursni oching"
+            description={`${course.title} — Imora Pro tarkibida. Bepul hisob har bir ko'nikma bo'yicha bitta kursni ochadi.`}
+            freeHint="Bepul: har ko'nikmaga 1 kurs · Pro: to'liq dastur"
             secondaryHref="/courses"
-            secondaryLabel="Browse free courses"
+            secondaryLabel="Bepul kurslarni ko'rish"
           />
         </PageShell>
       </div>
@@ -122,8 +122,8 @@ export default function CourseLessonsPage() {
 
         {/* Section heading */}
         <div className="flex items-center justify-between pt-1">
-          <h2 className="text-base font-semibold tracking-tight text-foreground">Lessons</h2>
-          <span className="text-xsmall font-medium text-muted-foreground/55">{total} total</span>
+          <h2 className="text-base font-semibold tracking-tight text-foreground">Darslar</h2>
+          <span className="text-xsmall font-medium text-muted-foreground/55">{total} ta</span>
         </div>
 
         {/* Lessons path — a connecting line runs behind each node; the node

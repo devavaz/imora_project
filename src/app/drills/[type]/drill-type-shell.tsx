@@ -33,6 +33,7 @@ const DIFFICULTY_CHIP: Record<DrillDifficulty, string> = {
 };
 
 import { DrillRunner } from "./drill-runner";
+import { Spinner } from "@/components/ui/spinner";
 
 const AuthModal = dynamic(() => import("@/components/AuthModal"), { ssr: false });
 
@@ -369,7 +370,7 @@ function DrillRunnerLoader({
       <div className="min-h-screen bg-background text-foreground flex">
         <Navbar />
         <div className="flex-1 flex items-center justify-center">
-          <div className="h-8 w-8 rounded-full border-2 border-brand-primary/30 border-t-brand-primary animate-spin" />
+          <Spinner size={30} label="Loading drill" />
         </div>
       </div>
     );

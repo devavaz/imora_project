@@ -31,7 +31,7 @@ const ICONS: Record<string, PhIcon> = {
 };
 
 const ALL_BLURB =
-  "Pick Listening, Reading, Writing or Speaking — work through each track lesson by lesson.";
+  "Listening, Reading, Writing yoki Speaking — istagan yo'nalishni tanlab, dars ketma-ket o'rganib boring.";
 
 function pick(v: string | string[] | undefined): string {
   return Array.isArray(v) ? v[0] ?? "" : v ?? "";
@@ -83,7 +83,7 @@ export default function SkillCoursesPage() {
 
       <PageShell as="main">
         <PageHeader
-          title={allMode ? "All Courses" : section?.title ?? "Courses"}
+          title={allMode ? "Barcha kurslar" : section?.title ?? "Kurslar"}
           description={allMode ? ALL_BLURB : section?.blurb}
           descriptionClassName={allMode ? "max-w-none whitespace-nowrap" : undefined}
         />
@@ -93,8 +93,8 @@ export default function SkillCoursesPage() {
 
         {notFound ? (
           <div className="py-16 text-center">
-            <p className="text-sm font-semibold text-foreground">Section not found</p>
-            <Link href="/courses" className="mt-2 inline-block text-xs font-semibold text-brand-primary hover:underline">Back to Courses</Link>
+            <p className="text-sm font-semibold text-foreground">Bo&apos;lim topilmadi</p>
+            <Link href="/courses" className="mt-2 inline-block text-xs font-semibold text-brand-primary hover:underline">Kurslarga qaytish</Link>
           </div>
         ) : isLoading ? (
           <div className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">

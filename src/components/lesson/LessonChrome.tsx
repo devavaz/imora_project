@@ -51,7 +51,7 @@ export function LessonChrome({
   title,
   belowArticle,
   aside,
-  asideLabel = "Practice",
+  asideLabel = "Mashq",
   footer,
   variant = "article",
   children,
@@ -134,7 +134,7 @@ export function LessonChrome({
     <Link
       href={href ?? "#"}
       aria-disabled={!href}
-      aria-label={dir === "prev" ? "Previous lesson" : "Next lesson"}
+      aria-label={dir === "prev" ? "Oldingi dars" : "Keyingi dars"}
       className={`flex h-8 w-8 flex-none items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-foreground ${!href ? "pointer-events-none opacity-30" : ""}`}
     >
       {dir === "prev" ? <CaretLeft size={16} weight="bold" /> : <CaretRight size={16} weight="bold" />}
@@ -144,7 +144,7 @@ export function LessonChrome({
   const closeBtn = (
     <Link
       href={closeHref}
-      aria-label="Close lesson"
+      aria-label="Darsni yopish"
       className="flex h-9 w-9 flex-none items-center justify-center rounded-lg text-foreground transition-colors hover:bg-surface"
     >
       <X size={20} />
@@ -195,12 +195,12 @@ export function LessonChrome({
           <div
             role="separator"
             aria-orientation="vertical"
-            aria-label="Resize lesson and practice panes"
+            aria-label="Dars va mashq panellari o'lchamini o'zgartirish"
             aria-valuenow={Math.round(leftPercent)}
             aria-valuemin={SPLIT_MIN}
             aria-valuemax={SPLIT_MAX}
             tabIndex={0}
-            title="Drag to resize · double-click to reset"
+            title="O'lchamni o'zgartirish uchun torting · qayta tiklash uchun ikki marta bosing"
             onMouseDown={(e) => {
               e.preventDefault();
               setIsDragging(true);

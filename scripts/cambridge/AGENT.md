@@ -435,8 +435,31 @@ production bugs. **These fail `cambridge:validate` and block seed.**
 | Task guide / step-by-step / “Write your answers in boxes…” | Guide text instead of passage |
 | Placeholder “being extracted…” | Empty-looking exam |
 
-**OCR:** prefer full-page (`columns=0`) for reading bodies, then **rewrite** into
-clean paragraphs. Never paste raw two-column dumps into JSON.
+**OCR:** run `npm run cambridge:ocr -- --pdf=… --start=N --end=M --label=…`. It
+already emits correct reading order — it locates the real column gutter from
+line geometry instead of cropping at `width/2`, so its `all.txt` carries no
+`---COL---` markers and needs no de-interleaving. Then **rewrite** into clean
+paragraphs; never paste a raw dump into JSON.
+
+Read `report.json` beside `all.txt` before structuring anything. It lists, per
+page, which engine won, what the two engines disagreed about, and which pages
+failed verification — those pages are the ones to open the PDF and check by
+hand. `document.gaps` naming a missing question number means the text is
+genuinely missing it, not that the detector is fussy: on a Cambridge range that
+is a page or a column that did not make it through.
+
+Before shipping a book, run the two source checks:
+`npm run cambridge:verify-content -- --books=N` (does the stored text appear in
+the book at all — passages and stems should sit at 1.00 median) and
+`npm run cambridge:verify-keys -- --book=… --pdf=… --pages=A-B` (do the stored
+answers match the key printed in the PDF). A transcript far under 3000
+characters is a paraphrase, not an audioscript, and its answers cannot be
+trusted.
+
+The old `ocr-stdin.mjs` / `ocr-test-pages.mjs` / `ocr-scan-pdf.mjs` are
+deprecated and print a notice. Their `columns=1` default measured 9.7% on
+reading order against known-good text; `cambridge:ocr` measured 98.9% on the
+same pages.
 
 ### Word-bank summary boxes
 
@@ -481,7 +504,7 @@ Source: `/Users/avazbek/Desktop/tests/{1..19}/` (PDF + 16 MP3s).
 |-------|-----|
 | Incomplete R items / dups | Rebuild groups → continuous 1–40 (or authentic 38–42) |
 | Bare L `1_____` + `Question N` | Labeled `context` + real stems + MCQ options |
-| Image PDF (`pdftotext` empty) | `pdftoppm` + tesseract; page PNGs for labels |
+| Image PDF (`pdftotext` empty) | `npm run cambridge:ocr` (triages + OCRs); page PNGs for labels |
 | Dual-column / guide in paragraphs | Continuous prose only; strip task text |
 | Early C1 41–42 L questions | Map to 1–40 or allow N∈38–42 in validate |
 

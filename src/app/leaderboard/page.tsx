@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
-import LeaderboardSoon from "./leaderboard-soon";
+import LeaderboardClient from "./leaderboard-client";
 
 export const metadata: Metadata = {
   title: "Leaderboard",
-  description: "Weekly IELTS practice leagues — coming soon.",
+  description: "Weekly IELTS practice leagues — your division plotted as a field.",
 };
 
 /**
- * Parked behind a coming-soon screen. The board itself is finished and lives
- * in ./leaderboard-client.tsx — render that instead of LeaderboardSoon to
- * switch the feature back on. Ranked XP keeps accruing meanwhile
- * (src/lib/session-write.ts), so the season has real standings on day one.
+ * Renders the live board — the division field chart. To park the feature
+ * again, render LeaderboardSoon (./leaderboard-soon.tsx) instead; ranked XP
+ * keeps accruing either way (src/lib/session-write.ts), so the season has
+ * real standings whenever the board is on.
  */
 export default function LeaderboardPage() {
-  return <LeaderboardSoon />;
+  return <LeaderboardClient />;
 }

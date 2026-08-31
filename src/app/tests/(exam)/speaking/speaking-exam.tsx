@@ -24,6 +24,7 @@ import { ExamChrome } from "@/components/exam";
 import { CUE_CARDS, cuePrompt, pickCueFrom, type CueCard } from "@/lib/speaking/cues";
 import { useMediaRecorder } from "@/lib/speaking/use-media-recorder";
 import type { MockHooks } from "@/lib/mock-exam";
+import { Spinner } from "@/components/ui/spinner";
 
 type Step = "prompt" | "prep" | "record" | "review";
 
@@ -324,7 +325,7 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
           aria-label="Submitting"
         >
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-white/95 px-8 py-7 shadow-2xl">
-            <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-primary/25 border-t-primary" />
+            <Spinner size={40} strokeWidth={3} className="text-primary" label="" />
             <p className="text-sm font-bold text-slate-900">Submitting…</p>
             <p className="text-xs text-slate-500">AI examiner is scoring your long turn</p>
           </div>

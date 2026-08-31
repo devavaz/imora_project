@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
+  BarChart3,
   Bookmark,
   BookmarkCheck,
   ChevronDown,
@@ -19,7 +20,7 @@ import { speakWord, useVocabProgress } from "@/hooks/useVocabProgress";
 import { cn } from "@/lib/utils";
 import { MY_WORDS_DECK_ID } from "@/lib/vocab/saved";
 import { mergeWordProgress, type VocabWordState } from "@/lib/vocab/srs";
-import { getDeck, type Word } from "../data";
+import { FREE_VOCAB_DECK_ID, getDeck, type Word } from "../data";
 import { getDeckWords } from "../pools";
 
 function Ring({
@@ -97,6 +98,7 @@ export function DeckClient({ deckId }: { deckId: string }) {
 
   const [filter, setFilter] = useState<FilterId>("all");
   const [query, setQuery] = useState("");
+  const [progressOnly, setProgressOnly] = useState(false);
 
   const mastered = words.filter((w) => w.state === "mastered").length;
   const learning = words.filter((w) => w.state === "learning").length;
@@ -132,7 +134,7 @@ export function DeckClient({ deckId }: { deckId: string }) {
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-primary transition-colors"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
-        All decks
+        Vocabulary
       </Link>
 
       <div className="pane p-5 sm:p-6">
@@ -199,10 +201,10 @@ export function DeckClient({ deckId }: { deckId: string }) {
             </Link>
           ) : isMine ? (
             <Link
-              href="/vocabulary"
+              href={`/vocabulary/${FREE_VOCAB_DECK_ID}`}
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-white px-4 py-2.5 text-sm font-bold text-foreground transition-all hover:border-primary/30 hover:text-primary"
             >
-              Browse decks to save words
+              Find words to save
               <ArrowRight className="h-4 w-4" />
             </Link>
           ) : null}
@@ -235,6 +237,23 @@ export function DeckClient({ deckId }: { deckId: string }) {
               })}
             </div>
 
+            <div className="flex items-center gap-2 ml-auto">
+            <button
+              type="button"
+              onClick={() => setProgressOnly((p) => !p)}
+              aria-pressed={progressOnly}
+              title="Show each word's progress only"
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                progressOnly
+                  ? "border-primary/25 bg-primary/5 text-primary"
+                  : "border-border/80 bg-white text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <BarChart3 className="h-3.5 w-3.5" />
+              Progress
+            </button>
+
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/55" />
               <input
@@ -244,10 +263,15 @@ export function DeckClient({ deckId }: { deckId: string }) {
                 className="bg-white border border-border/80 rounded-lg pl-8 pr-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground/55 outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary/25 w-40"
               />
             </div>
+            </div>
           </div>
 
-          <div className="space-y-2.5">
-            {visible.map((w) => (
+          <div className={progressOnly ? "space-y-1.5" : "space-y-2.5"}>
+            {progressOnly
+              ? visible.map((w) => (
+                  <ProgressRow key={w.word} word={w} accent={deck.tint.accent} />
+                ))
+              : visible.map((w) => (
               <WordRow
                 key={w.word}
                 word={w}
@@ -271,7 +295,7 @@ export function DeckClient({ deckId }: { deckId: string }) {
                   }
                 }}
               />
-            ))}
+                ))}
             {visible.length === 0 && (
               <div className="py-14 text-center text-xs text-muted-foreground">
                 No words match this filter.
@@ -290,6 +314,36 @@ function Legend({ color, label }: { color: string; label: string }) {
       <span className={cn("h-2 w-2 rounded-full", color)} />
       {label}
     </span>
+  );
+}
+
+function ProgressRow({ word, accent }: { word: Word; accent: string }) {
+  const state = STATE_STYLE[word.state];
+  return (
+    <div className="pane px-4 py-2.5 flex items-center gap-3">
+      <span className="text-sm font-bold text-foreground flex-1 min-w-0 truncate">
+        {word.word}
+      </span>
+      {word.state !== "new" && (
+        <span className="text-[11px] text-muted-foreground/60 shrink-0">
+          {word.due}
+        </span>
+      )}
+      <span className="flex items-center gap-1 shrink-0" title={`Leitner box ${word.box}/5`}>
+        {[1, 2, 3, 4, 5].map((i) => (
+          <span
+            key={i}
+            className="h-1.5 w-1.5 rounded-full"
+            style={{
+              backgroundColor: i <= word.box ? accent : "var(--color-border)",
+            }}
+          />
+        ))}
+      </span>
+      <span className={cn("tag uppercase tracking-wide shrink-0 w-16 text-right", state.cls)}>
+        {state.label}
+      </span>
+    </div>
   );
 }
 

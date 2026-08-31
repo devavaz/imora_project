@@ -52,6 +52,12 @@ npm run courses:gen
 # Optional: only one skill/course
 npm run courses:gen -- start ielts-101
 
+# 2b. Turn a FINISHED English course into Uzbek (see "Localizing a finished course")
+node scripts/courses/localize-lessons.mjs listening
+node scripts/courses/localize-lessons.mjs reading academic-reading-accelerator
+node scripts/courses/localize-lessons.mjs --shard=1/4     # one of four concurrent shards
+node scripts/courses/localize-lessons.mjs --dry-run
+
 # 3. Fact-check every lesson, auto-fixing factual errors (report to verify-report.json)
 npm run courses:verify -- start ielts-101
 # or  npm run courses:verify:dry
@@ -99,6 +105,9 @@ only for runtime AI grading).
 | `scripts/courses/ielts-facts.mjs` | **Ground truth** — `IELTS_FACTS` + `ACCURACY_RULES`, injected into every prompt |
 | `scripts/courses/lesson-style.mjs` | `VOICE` + `LESSON_SHAPES` (14) + `EXAMPLE_DOMAINS` + `VARIETY_RULES` |
 | `scripts/courses/course-lang.mjs` | Per-course `lang` + research-`brief` grounding blocks |
+| `scripts/courses/localize-lessons.mjs` | Translates a FINISHED English course into Uzbek (see below) |
+| `scripts/courses/uz-transfer.mjs` | Uzbek-L1 → English transfer errors, scoped per skill |
+| `scripts/courses/proof-uz-lessons.mjs` | Uzbek orthography-only pass, gated against rewrites |
 | `scripts/courses/briefs/*.md` | Research briefs — a course's own evidence contract |
 | `scripts/courses/briefs/<course>/` | Per-lesson brief directory: `_contract.md` + one dossier per lesson slug |
 | `scripts/courses/gen-dossiers.mjs` | Researches one dossier per lesson into a brief directory (web-grounded, resumable) |
@@ -226,6 +235,88 @@ COURSES_TIMEOUT_MS=540000 npm run courses:gen -- start eng-yaxshi-kitoblar
 
 `COURSES_TIMEOUT_MS` raises the per-lesson CLI budget (default 180s) — a lesson
 grounded in a 25KB brief needs it.
+
+### Localizing a course that is already written
+
+Setting `lang: "uz"` and re-running `courses:gen` does **nothing** to a finished
+course: the generator skips any `.mdx` over 300 bytes. Deleting the bodies first
+does work, but it re-rolls the lesson rather than translating it, and it throws
+away content that has already been through `courses:verify`. Measured on the five
+`writing` courses that were converted that way, the Uzbek bodies came back at
+**68–101%** of the English character count (mean ~86%) — the worst case lost a
+third of its teaching.
+
+`scripts/courses/localize-lessons.mjs` translates instead. It hands the model the
+finished English lesson and asks for the same lesson in Uzbek, holding three
+things that regeneration does not:
+
+- **The English stays English.** Model paragraphs, sample answers, audio
+  transcripts, option texts and band-descriptor wording are what the candidate
+  actually reads on exam day; translating a model Task 2 paragraph destroys the
+  only thing it was for. Uzbek carries the teaching *around* the English.
+- **It may not shrink.** A character-count floor (`COURSES_LENGTH_FLOOR`, default
+  0.92), re-asked once when missed. Over the 195-lesson run every lesson grew:
+  min 114%, median 129%, max 151%.
+- **It teaches an Uzbek-L1 contrast** where the topic admits one — see
+  `uz-transfer.mjs`. Roughly half of lessons carry one; the prompt forbids
+  forcing an irrelevant contrast in, which is why it is not all of them.
+
+Resumable (already-Uzbek bodies are skipped) and shardable via `--shard=i/n` —
+one lesson is one file, so shards never contend.
+
+Four gates re-ask the model once, then fail the lesson and leave the English in
+place rather than shipping something broken: a surviving code fence, Cyrillic, a
+body under the length floor, and output that still scores as English. Two more
+were added after the first pilot produced them:
+
+- **`<Flow>` / `<Step>` left in English.** These are instructions to the reader,
+  not exam material, so they belong in Uzbek — the model over-applies the
+  "keep exam material English" rule to them. Parenthesised glosses are stripped
+  before the check, or `"Dastlabki langar (The Anchor)"` trips it.
+- **Renaming the exam.** The pilot rewrote the source's "Part 2 or Part 3" into
+  "Section 2 yoki Section 3" — a factual regression invented by the translation.
+  IELTS Listening has four *Parts* (`IELTS_FACTS`), so the output may not
+  introduce "Section N" where the source never used it.
+
+Language detection is an absolute Uzbek-function-word count, not a ratio. Over
+the 342-lesson corpus the populations do not overlap: every English body scores
+**exactly 0**, every Uzbek body scores **≥25**. A ratio test misfiled seven real
+Uzbek lessons as English purely because they carry long English model paragraphs
+— precisely the shape this script produces.
+
+`--force` re-localizes, but it reads the source from disk, so over an
+already-Uzbek lesson it would translate a translation. It refuses, and tells you
+to restore the English body (`git checkout -- <file>`) first.
+
+### Proofreading Uzbek prose
+
+`scripts/courses/proof-uz-lessons.mjs` fixes Uzbek **spelling only** — no
+spellchecker here ships an Uzbek Latin dictionary, so it is a model pass, and a
+model asked to "improve" a lesson rewrites the teaching. The contract is
+therefore inverted: the prompt lists what may change (misspelled words, `o'`/`g'`
+apostrophes, stray Cyrillic) and forbids all else, and the output is gated on
+evidence rather than trust — length drift over `PROOF_MAX_DRIFT` (default 2%),
+any change to heading/component/table/list counts or `<Figure src>`, any altered
+English span, or introduced Cyrillic leaves the original untouched.
+
+```bash
+node scripts/courses/proof-uz-lessons.mjs --diff-only   # print fixes, write nothing
+node scripts/courses/proof-uz-lessons.mjs --shard=1/4
+```
+
+**The English-span guard cannot assume ASCII means English.** Uzbek Latin is
+written in the same ASCII letters, so a "run of ASCII words" test matched 45
+spans in one lesson, nearly all Uzbek — a guard like that rejects every genuine
+fix, because the misspelled word always sits inside one of its own protected
+spans. A span counts as English only when it carries at least two English
+function words and none of Uzbek's; the `o'`/`g'` digraphs settle most cases
+alone, since no English word contains them. On that same lesson the corrected
+guard protects 7 spans, all real exam material.
+
+**Quizzes must be re-authored afterwards.** `gen-quizzes.mjs` writes each quiz
+from its lesson body alone, so a quiz authored against the English body both
+reads as English and tests text the lesson no longer contains:
+`npm run courses:quizzes -- <skill> <course> --force`.
 
 ### LaTeX is a hard failure, not a typo
 

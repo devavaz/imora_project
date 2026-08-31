@@ -62,8 +62,8 @@ export default function GrammarPath() {
   return (
     // One card, split in two: the board and the road share a frame, the way
     // the reference does. The seam is a hairline, not a gap.
-    <div className="pane grid overflow-hidden min-[1120px]:h-[calc(100dvh-210px)] min-[1120px]:max-h-[860px] min-[1120px]:min-h-[600px] min-[1120px]:grid-cols-[minmax(0,1fr)_384px]">
-      <div ref={boardRef} className="min-w-0" style={{ scrollMarginTop: 12 }}>
+    <div className="pane grid h-full min-h-0 flex-1 overflow-hidden min-[1120px]:grid-cols-[minmax(0,1fr)_320px]">
+      <div ref={boardRef} className="min-h-0 min-w-0" style={{ scrollMarginTop: 12 }}>
         <LessonStage
           key={lesson.id}
           lesson={lesson}

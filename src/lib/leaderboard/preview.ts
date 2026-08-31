@@ -46,3 +46,40 @@ export function previewBoard(seasonDays: string[], uid: string, youRank = 11): B
   me.name = "You";
   return rows.map((r, i) => ({ ...r, rank: i + 1 }));
 }
+
+export type FieldBoard = "weekly" | "monthly" | "alltime";
+
+/**
+ * Synthetic standings for the field chart, one flavour per board. The x
+ * dimension (days practised, or streak for all-time) loosely tracks XP — the
+ * correlation the real board shows — with enough noise that dots land on both
+ * sides of the trend line. Weekly and monthly XP respect the 400/day ranked
+ * cap so the fixture cannot show a board the rules forbid.
+ */
+export function previewField(board: FieldBoard, uid: string, youRank = 9) {
+  const N = 60;
+  const rows = Array.from({ length: N }, (_, i) => {
+    const name = NAMES[i % NAMES.length];
+    if (board === "weekly") {
+      const days = 1 + Math.floor(seeded(i * 3 + 1) * 6.99);
+      const xp = Math.round((days * 400 * (0.25 + 0.7 * seeded(i * 5 + 2))) / 5) * 5;
+      return { name, xp, days, streak: days, lifetimeXp: xp * 12 };
+    }
+    if (board === "monthly") {
+      const days = 1 + Math.floor(seeded(i * 3 + 1) * 27.99);
+      const xp = Math.round((days * 400 * (0.2 + 0.6 * seeded(i * 5 + 2))) / 25) * 25;
+      return { name, xp, days, streak: Math.min(days, 14), lifetimeXp: xp * 4 };
+    }
+    const decay = Math.pow(0.93, i);
+    const xp = Math.round((42_000 * decay + seeded(i + 100) * 3_000) / 50) * 50;
+    const streak = Math.max(0, Math.round(xp / 1_600 + (seeded(i + 200) - 0.5) * 14));
+    return { name, xp, days: 0, streak, lifetimeXp: xp };
+  }).map((r, i) => ({ ...r, id: `preview-${i}`, photo: "", isYou: false }));
+
+  rows.sort((a, b) => b.xp - a.xp);
+  const me = rows[Math.min(youRank - 1, rows.length - 1)];
+  me.isYou = true;
+  me.id = uid || "preview-you";
+  me.name = "You";
+  return rows.map((r, i) => ({ ...r, rank: i + 1 }));
+}

@@ -26,12 +26,12 @@ export function LessonNotes({
   const { text, status, update, clear, maxLength } = useLessonNote(packageSlug, lessonSlug);
 
   return (
-    <section className={className} aria-label="Your notes">
+    <section className={className} aria-label="Sizning qaydlaringiz">
       <div className="rounded-xl border border-border bg-card p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-foreground">
             <NotebookPen size={13} strokeWidth={2.5} style={{ color: accent }} aria-hidden />
-            Your notes
+            Qaydlaringiz
           </h2>
 
           {/* Reserve the row so the saved tick appearing doesn't shift the box */}
@@ -40,7 +40,7 @@ export function LessonNotes({
               "Saving…"
             ) : status === "saved" ? (
               <span className="flex items-center gap-1 text-brand-primary">
-                <Check size={11} strokeWidth={3} aria-hidden /> Saved
+                <Check size={11} strokeWidth={3} aria-hidden /> Saqlandi
               </span>
             ) : null}
           </span>
@@ -52,14 +52,14 @@ export function LessonNotes({
           maxLength={maxLength}
           rows={10}
           spellCheck={false}
-          placeholder="Jot down what matters — your target band, deadlines, questions for your mentor…"
+          placeholder="Muhimini yozib boring — topgan raqamlaringiz, rasmiy sahifalar, muddatlar, mentoringizga savollar…"
           className="mt-3 w-full resize-y rounded-lg border border-border bg-background px-3 py-2.5 text-[13px] leading-relaxed text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2"
           style={{ "--tw-ring-color": `color-mix(in oklab, ${accent} 45%, transparent)` } as React.CSSProperties}
         />
 
         <div className="mt-2 flex items-center justify-between gap-2">
           <p className="text-[10px] leading-snug text-muted-foreground/70">
-            Saved on this device only.
+            Faqat shu qurilmada saqlanadi.
           </p>
           {text.length > 0 && (
             <button

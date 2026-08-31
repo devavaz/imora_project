@@ -1,47 +1,33 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth-server";
-import { db } from "@/lib/db";
+import { cached } from "@/lib/content-cache";
 import { getCachedLeaderboard } from "@/lib/leaderboard-cache";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { apiError } from "@/lib/api-error";
-import {
-  currentSeason,
-  seasonEndsAtMs,
-  seasonLabel,
-  seasonProgress,
-  SEASON_TZ,
-} from "@/lib/leaderboard/season";
+import { currentSeason, SEASON_TZ } from "@/lib/leaderboard/season";
 import { localDateString } from "@/lib/local-day";
 import {
-  DEFAULT_TIER,
-  parseDivisionId,
-  tierByKey,
-  zonesFor,
-} from "@/lib/leaderboard/leagues";
-import { SCORES_COLLECTION, scoreDocId, provisionalDivision } from "@/lib/leaderboard/record";
-import { fetchDivisionBoard, fetchDivisionCount, type DivisionBoard } from "@/lib/leaderboard/queries";
-import { previewBoard } from "@/lib/leaderboard/preview";
+  fetchMonthlyField,
+  fetchWeeklyField,
+  joinProfiles,
+  monthSeasonIds,
+  type FieldEntry,
+} from "@/lib/leaderboard/field-queries";
+import { previewField, type FieldBoard } from "@/lib/leaderboard/preview";
 
 export const dynamic = "force-dynamic";
 
-function previewBoardResult(days: string[], uid: string): DivisionBoard {
-  const rows = previewBoard(days, uid);
-  return {
-    rows,
-    size: rows.length,
-    leaderXp: rows[0]?.xp ?? 0,
-    you: rows.find((r) => r.isYou) ?? null,
-  };
-}
+/** How many learners each board carries. */
+const FIELD_LIMIT = 60;
 
 /**
- * The weekly board the signed-in learner is competing in, plus the all-time
- * top ten as a second tab.
+ * The leaderboard field, one board per request: `?board=weekly` (default),
+ * `monthly`, or `alltime`.
  *
- * A learner who hasn't practised yet this season has no score doc and so no
- * division. Rather than showing them nothing, they get their tier's first
- * division as a preview and `you.placed: false` — the board they are about to
- * join, with the door open.
+ * Weekly reads one season's score docs, monthly aggregates the 4–6 seasons
+ * overlapping the month, all-time reads the profiles top-N — none of them
+ * ever scans all users. The global row lists are cached across instances;
+ * only the isYou stamp is per-request.
  */
 export async function GET(req: Request) {
   const user = await getUser();
@@ -54,73 +40,55 @@ export async function GET(req: Request) {
 
   try {
     const uid = user?.uid ?? "";
-    const season = currentSeason();
+    const params = new URL(req.url).searchParams;
+    const board: FieldBoard =
+      params.get("board") === "monthly"
+        ? "monthly"
+        : params.get("board") === "alltime"
+          ? "alltime"
+          : "weekly";
 
-    // Dev-only: `?preview=1` renders a synthetic board so the ladder can be
+    // Dev-only: `?preview=1` renders a synthetic board so the field can be
     // designed against before real seasons carry scores. Hard-gated on
     // NODE_ENV — never reachable in production, and it writes nothing.
-    const params = new URL(req.url).searchParams;
-    const preview = process.env.NODE_ENV !== "production" && params.get("preview") === "1";
-    // `&tier=silver` previews a mid-ladder league, where relegation is live.
-    const previewTier = preview ? tierByKey(params.get("tier")).key : null;
+    if (process.env.NODE_ENV !== "production" && params.get("preview") === "1") {
+      return NextResponse.json({ board, rows: previewField(board, uid) });
+    }
 
-
-    // One doc read tells us the division and today's ranked XP without
-    // touching the board query.
-    const [scoreSnap, profileSnap] = await Promise.all([
-      uid ? db.collection(SCORES_COLLECTION).doc(scoreDocId(season.id, uid)).get() : null,
-      uid ? db.collection("profiles").doc(uid).get() : null,
-    ]);
-    const scoreData = scoreSnap?.exists ? scoreSnap.data() : null;
-    const profileTier = String(profileSnap?.data()?.leagueTier || DEFAULT_TIER);
-
-    const divisionId =
-      (typeof scoreData?.division_id === "string" && scoreData.division_id) ||
-      provisionalDivision(profileTier);
-    const { tier: ownTier, index: divisionIndex } = parseDivisionId(divisionId);
-    const tier = previewTier ?? ownTier;
-
-    const [board, divisionCount, allTime] = await Promise.all([
-      preview
-        ? previewBoardResult(season.days, uid)
-        : fetchDivisionBoard({ seasonId: season.id, divisionId, uid, top: 30 }),
-      fetchDivisionCount(season.id, tier),
-      getCachedLeaderboard(uid),
-    ]);
-
-    const zones = zonesFor(board.size, tier);
-    const tierDef = tierByKey(tier);
-    const todayKey = localDateString(SEASON_TZ);
+    let rows: (FieldEntry & { isYou?: boolean })[];
+    if (board === "alltime") {
+      rows = (await getCachedLeaderboard(uid)).map((e) => ({
+        id: e.id,
+        name: e.name,
+        xp: e.xp,
+        rank: e.rank,
+        days: 0,
+        photo: e.photo,
+        streak: e.streak,
+        lifetimeXp: e.xp,
+        isYou: e.isYou,
+      }));
+    } else if (board === "weekly") {
+      const seasonId = currentSeason().id;
+      rows = await cached(
+        `lbfield:w:${seasonId}`,
+        async () => joinProfiles(await fetchWeeklyField(seasonId, FIELD_LIMIT)),
+        5 * 60 * 1000,
+      );
+    } else {
+      const today = localDateString(SEASON_TZ);
+      const month = today.slice(0, 7);
+      rows = await cached(
+        `lbfield:m:${month}`,
+        async () =>
+          joinProfiles(await fetchMonthlyField(monthSeasonIds(today), month, FIELD_LIMIT)),
+        10 * 60 * 1000,
+      );
+    }
 
     return NextResponse.json({
-      season: {
-        id: season.id,
-        number: season.number,
-        label: seasonLabel(season),
-        days: season.days,
-        todayYmd: todayKey,
-        endsAt: seasonEndsAtMs(season),
-        progress: seasonProgress(season),
-      },
-      league: {
-        tier: tierDef.key,
-        tierName: tierDef.name,
-        tierHex: tierDef.hex,
-        divisionIndex,
-        divisionCount: Math.max(divisionCount, divisionIndex),
-        size: board.size,
-        promote: zones.promote,
-        relegate: zones.relegate,
-      },
-      you: {
-        placed: preview || Boolean(scoreData),
-        rank: board.you?.rank ?? null,
-        xp: board.you?.xp ?? (Number(scoreData?.xp) || 0),
-        todayXp: Number(board.you?.days?.[todayKey]) || 0,
-      },
-      rows: board.rows,
-      leaderXp: board.leaderXp,
-      allTime,
+      board,
+      rows: rows.map((r) => ({ ...r, isYou: r.isYou ?? r.id === uid })),
     });
   } catch (error) {
     return apiError(error, "Could not load leaderboard");

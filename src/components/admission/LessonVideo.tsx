@@ -53,9 +53,9 @@ export function LessonVideo({
     return (
       <div className="relative flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-surface text-center">
         <VideoOff size={22} strokeWidth={1.75} className="text-muted-foreground/50" aria-hidden />
-        <p className="text-xs font-semibold text-muted-foreground">Lesson video coming soon</p>
+        <p className="text-xs font-semibold text-muted-foreground">Dars videosi tez orada</p>
         <p className="max-w-xs text-[11px] leading-relaxed text-muted-foreground/70">
-          The written lesson below is complete — the walkthrough is being recorded.
+          Quyidagi yozma dars to’liq tayyor — videoni hozir yozmoqdamiz.
         </p>
       </div>
     );

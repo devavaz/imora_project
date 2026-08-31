@@ -85,7 +85,8 @@ export async function POST(req: Request) {
       "checkout[success_url]": `${appUrl}/pricing?paid=1`,
     });
 
-    const url = `https://store.lemonsqueezy.com/buy/${variantId}?${params.toString()}`;
+    const store = process.env.LEMONSQUEEZY_STORE || "imora";
+    const url = `https://${store}.lemonsqueezy.com/checkout/buy/${variantId}?${params.toString()}`;
     return NextResponse.json({ url, orderId: orderRef.id });
   } catch (e) {
     return apiError(e, "Could not start checkout");

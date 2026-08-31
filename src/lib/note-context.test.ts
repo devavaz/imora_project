@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formFieldLeadIn,
   isShortFormFieldRest,
   normalizeFlattenedNoteContext,
   parseFormContext,
@@ -331,5 +332,28 @@ describe("parseFormContext — mixed handouts", () => {
         ].join("\n"),
       ),
     ).toBeNull();
+  });
+});
+
+describe("formFieldLeadIn", () => {
+  it("returns nothing when the gap starts the value", () => {
+    expect(formFieldLeadIn(" 1_____")).toBe("");
+    expect(formFieldLeadIn(" 2_____ years")).toBe("");
+    expect(formFieldLeadIn(" _____")).toBe("");
+  });
+
+  it("returns the words sitting between the label and the gap", () => {
+    expect(formFieldLeadIn(" a 5_____")).toBe("a");
+    expect(formFieldLeadIn(" in the 8_____")).toBe("in the");
+    expect(formFieldLeadIn(" near the 3_____ entrance")).toBe("near the");
+  });
+
+  it("handles currency and dotted gaps", () => {
+    expect(formFieldLeadIn(" about £4_____")).toBe("about");
+    expect(formFieldLeadIn(" the 7......")).toBe("the");
+  });
+
+  it("returns nothing when there is no gap at all", () => {
+    expect(formFieldLeadIn(" just some text")).toBe("");
   });
 });

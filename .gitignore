@@ -97,3 +97,6 @@ next-env.d.ts
 /generate_drills.py
 /inspect_wiki.py
 /write_drills.py
+
+# Compiled Apple Vision OCR helper (rebuilt on demand by lib/ocr/vision.mjs)
+scripts/cambridge/ocr/bin/

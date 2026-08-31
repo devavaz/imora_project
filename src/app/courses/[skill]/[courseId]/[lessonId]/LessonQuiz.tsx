@@ -67,10 +67,10 @@ export default function LessonQuiz({
     <section>
       <div className="mb-5">
         <p className="text-[11px] font-black uppercase tracking-wider text-muted">
-          Knowledge check
+          Bilimni tekshirish
         </p>
         <p className="mt-0.5 text-xs font-medium text-muted">
-          {finished ? "Complete" : `Question ${current + 1} of ${questions.length}`}
+          {finished ? "Yakunlandi" : `${current + 1}-savol, jami ${questions.length} ta`}
         </p>
       </div>
 
@@ -81,7 +81,7 @@ export default function LessonQuiz({
       {!finished && q ? (
         <div key={current} className="animate-in fade-in slide-in-from-right-4 duration-300">
           <h2 className="mb-2 text-lg font-semibold tracking-tight text-foreground">{q.q}</h2>
-          <p className="mb-6 text-[13px] italic text-muted">Pick an answer to continue.</p>
+          <p className="mb-6 text-[13px] italic text-muted">Davom etish uchun javobni tanlang.</p>
 
           <div className="space-y-3">
             {q.choices.map((choice, ci) => {
@@ -135,7 +135,7 @@ export default function LessonQuiz({
                 ) : (
                   <XCircle size={16} weight="fill" />
                 )}
-                {picked === q.answer ? "Correct" : "Not quite"}
+                {picked === q.answer ? "To'g'ri" : "Afsuski, yo'q"}
               </div>
               {q.explanation && (
                 <p className="text-sm leading-relaxed text-muted">{q.explanation}</p>
@@ -145,7 +145,7 @@ export default function LessonQuiz({
                 onClick={advance}
                 className="inline-flex items-center rounded-lg bg-foreground px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-foreground/90"
               >
-                {current + 1 >= questions.length ? "See score" : "Continue"}
+                {current + 1 >= questions.length ? "Natijani ko'rish" : "Davom etish"}
               </button>
             </div>
           )}
@@ -154,16 +154,16 @@ export default function LessonQuiz({
         <div className="animate-in fade-in zoom-in-95 duration-300 flex flex-col items-center gap-2 py-10 text-center">
           <Sparkle size={28} weight="fill" className={tintClass} />
           <p className="text-lg font-black text-foreground">
-            You scored {correctCount}/{questions.length}
+            {correctCount}/{questions.length} ta to&apos;g&apos;ri javob
           </p>
-          <p className="text-sm font-medium text-muted">You can finish the lesson now.</p>
+          <p className="text-sm font-medium text-muted">Endi darsni yakunlashingiz mumkin.</p>
           <button
             type="button"
             onClick={reset}
             className="mt-3 inline-flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-surface"
           >
             <ArrowClockwise size={15} weight="bold" />
-            Try again
+            Qayta urinish
           </button>
         </div>
       )}

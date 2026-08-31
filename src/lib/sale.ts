@@ -40,12 +40,12 @@ export type Sale = {
  * price table itself changes.
  */
 export const SALE: Sale = {
-  id: "lock-in-2026-08-31",
+  id: "lock-in-2026-09-30",
   enabled: true,
   label: "Lock in sale",
   pct: 50,
   checkoutPct: 0,
-  endsAt: "2026-08-30T19:00:00.000Z", // 2026-08-31 00:00 Tashkent (UTC+5)
+  endsAt: "2026-09-29T19:00:00.000Z", // 2026-09-30 00:00 Tashkent (UTC+5)
 };
 
 /** Hard ceiling — mirrors the cap in applyReferralDiscount. */
@@ -157,8 +157,29 @@ export function showsSaleBar(pathname: string | null | undefined): boolean {
     return false;
   }
 
+  // Grammar path is a full-viewport board — the bar would push Start lesson
+  // off a laptop screen.
+  if (segments[0] === "general") return false;
+
   return true;
 }
+
+/**
+ * Vocabulary games, which render inside `FullBleed` like the review session.
+ *
+ * Must list every game route under /vocabulary. This is a second copy of that
+ * list — the first is the board in `src/app/vocabulary/practice-board.tsx` —
+ * and the two drifted once already: Speed Round, True or False and Memory
+ * shipped while this set still named the original three, so the promo bar hung
+ * 180px short of the left edge on all three. Add a game, add it here.
+ */
+const VOCAB_GAME_PATHS = new Set([
+  "match",
+  "collocations",
+  "speed",
+  "true-false",
+  "memory",
+]);
 
 /**
  * Surfaces that escape the sidebar gutter with `min-[901px]:-ml-[180px]
@@ -181,6 +202,16 @@ export function isFullBleedPath(pathname: string | null | undefined): boolean {
   // /vocabulary/<deckId>/review, plus the cross-deck /vocabulary/review —
   // both render ReviewClient, which escapes the gutter.
   if (segments[0] === "vocabulary" && segments[segments.length - 1] === "review") {
+    return true;
+  }
+  // The vocabulary games wear the same session chrome as the review. A game
+  // that is not dealing falls back to a sidebar page, but the bar can escape
+  // either way: the escaped half hides under the fixed sidebar.
+  if (
+    segments[0] === "vocabulary" &&
+    segments.length === 2 &&
+    VOCAB_GAME_PATHS.has(segments[1])
+  ) {
     return true;
   }
 

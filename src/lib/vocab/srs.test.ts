@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyPracticeRating,
   applyRating,
+  buildPracticeQueue,
   buildStudyQueue,
   countAvailable,
+  countPracticeable,
   dueLabel,
   intervalMsForBox,
   isDueForReview,
@@ -188,5 +191,72 @@ describe("countAvailable", () => {
       newCount: 1,
       dueCount: 1,
     });
+  });
+});
+
+describe("buildPracticeQueue", () => {
+  const pool = [
+    { deckId: "health", w: { word: "alleviate" } },
+    { deckId: "health", w: { word: "chronic" } },
+    { deckId: "saved", w: { word: "Alleviate" } }, // same word, other deck
+    { deckId: "saved", w: { word: "nuanced" } },
+    { deckId: "saved", w: { word: "candid" } },
+  ];
+  // alleviate: shaky (a lapse, low box). chronic: solid. nuanced: due — the
+  // scheduler's card, not practice's. candid: never met.
+  const entries: VocabProgressMap = {
+    [wordKey("alleviate")]: entry({ box: 1, lapses: 2, dueAt: NOW + 1e9 }),
+    [wordKey("chronic")]: entry({ box: 4, lapses: 0, dueAt: NOW + 1e9 }),
+    [wordKey("nuanced")]: entry({ box: 2, dueAt: NOW - 1000 }),
+  };
+
+  it("draws met words only, weakest first", () => {
+    const q = buildPracticeQueue(pool, entries, {}, NOW);
+    expect(q.map((c) => c.w.word)).toEqual(["alleviate", "chronic"]);
+  });
+
+  it("never takes a card the scheduled session would deal", () => {
+    const words = buildPracticeQueue(pool, entries, {}, NOW).map((c) => c.w.word);
+    expect(words).not.toContain("nuanced"); // due
+    expect(words).not.toContain("candid"); // new
+  });
+
+  it("rotates onto the next slice each round", () => {
+    const first = buildPracticeQueue(pool, entries, { size: 1 }, NOW);
+    const second = buildPracticeQueue(pool, entries, { size: 1, offset: 1 }, NOW);
+    expect(first[0].w.word).toBe("alleviate");
+    expect(second[0].w.word).toBe("chronic");
+    // and wraps rather than running dry
+    expect(
+      buildPracticeQueue(pool, entries, { size: 1, offset: 2 }, NOW)[0].w.word,
+    ).toBe("alleviate");
+  });
+
+  it("asks a duplicated headword once and deals nothing to a beginner", () => {
+    expect(buildPracticeQueue(pool, entries, { size: 10 }, NOW)).toHaveLength(2);
+    expect(buildPracticeQueue(pool, {}, {}, NOW)).toEqual([]);
+  });
+
+  it("counts what it would deal", () => {
+    expect(countPracticeable(pool, entries, NOW)).toBe(2);
+    expect(countPracticeable(pool, {}, NOW)).toBe(0);
+  });
+});
+
+describe("applyPracticeRating", () => {
+  const prev = entry({ box: 4, lapses: 1, dueAt: NOW + 1e9 });
+
+  it("leaves the schedule alone on a success", () => {
+    for (const r of ["hard", "good", "easy"] as const) {
+      expect(applyPracticeRating(prev, r, NOW)).toBe(prev);
+    }
+  });
+
+  it("still counts a failure", () => {
+    const next = applyPracticeRating(prev, "again", NOW);
+    expect(next.box).toBe(1);
+    expect(next.dueAt).toBe(NOW);
+    expect(next.lapses).toBe(2);
+    expect(next.state).toBe("learning");
   });
 });

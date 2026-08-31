@@ -54,8 +54,8 @@ export const ROOMS: Room[] = [
   },
   {
     slug: "grammar",
-    title: "Grammar",
-    navLabel: "Grammar",
+    title: "The Road",
+    navLabel: "The Road",
     icon: PenNib,
     tint: "text-violet-500",
     blurb: "The structures that actually cause errors — not a reference nobody reads.",

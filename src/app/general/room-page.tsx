@@ -11,7 +11,7 @@ import {
 import { ROOMS, getRoom } from "./rooms";
 
 /**
- * Shared shell for a General English room that has not shipped yet.
+ * Shared shell for an English room that has not shipped yet.
  *
  * Each room owns a real route so no sidebar row is a dead click, and so the
  * URL exists before the content does — links, plans and shares survive the
@@ -23,7 +23,7 @@ export function roomMetadata(slug: string): Metadata {
   const room = getRoom(slug);
   if (!room) return {};
   return {
-    title: `${room.title} — General English — Imora`,
+    title: `${room.title} — English — Imora`,
     description: room.blurb,
   };
 }
@@ -41,16 +41,16 @@ export default function RoomPage({ slug }: { slug: string }) {
 
       <PageShell as="main">
         <Link
-          href="/general"
+          href="/general/grammar"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
         >
-          <ArrowLeft size={13} weight="bold" /> General English
+          <ArrowLeft size={13} weight="bold" /> English
         </Link>
 
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xsmall font-semibold uppercase tracking-widest text-muted">
-              General English
+              English
             </span>
             <span className="tag uppercase tracking-wide">Soon</span>
           </div>

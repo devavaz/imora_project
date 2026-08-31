@@ -39,6 +39,12 @@ export const TINTS = {
   coral: { accent: "#ff6b6b", surface: "#ffeceb", ring: "#ff6b6b" },
   emerald: { accent: "#10b981", surface: "#e7f8f1", ring: "#10b981" },
   amber: { accent: "#f59e0b", surface: "#fef3e2", ring: "#f59e0b" },
+  // Added for the practice board: one hue per game tile, spread far enough
+  // apart in hue that a glyph is identifiable before its heading is read.
+  // Magenta rather than a second green — teal sat 13 degrees off emerald and
+  // the two read as one colour stacked in the same column.
+  pink: { accent: "#ec4899", surface: "#fdeaf4", ring: "#ec4899" },
+  indigo: { accent: "#6366f1", surface: "#eceefe", ring: "#6366f1" },
 } satisfies Record<string, Tint>;
 
 export type WordState = "mastered" | "learning" | "new";

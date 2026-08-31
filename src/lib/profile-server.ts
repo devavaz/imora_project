@@ -14,13 +14,16 @@ export interface SessionUserLike {
 }
 
 /** Superset of the defaults the old per-route copies used. */
-function defaultProfile(displayName: string, email: string) {
+function defaultProfile(displayName: string, email: string, photoURL: string) {
   const now = new Date().toISOString();
   // lastLoginDate is a local calendar day (YYYY-MM-DD), not an ISO timestamp —
   // leave unset so the first real login/claim advances the streak cleanly.
   return {
     displayName,
     email,
+    // Google/Telegram avatar, mirrored from the Auth record so server reads
+    // (the leaderboard field) can show faces without a per-user Auth lookup.
+    photoURL,
     xp: 0,
     coins: 0,
     streak: 0,
@@ -57,21 +60,31 @@ export async function resolveProfile(
     const profileData = defaultProfile(
       freshUser.displayName || user.name || "Student",
       user.email || "",
+      freshUser.photoURL || "",
     );
     await db.collection("profiles").doc(user.uid).set(profileData);
     return profileData;
   }
 
   const profileData = profileDoc.data()!;
-  if (profileData.displayName === "Student") {
-    // Repair profiles created before the displayName was available.
+  // Repair profiles created before displayName / photoURL were captured.
+  // photoURL is written as "" when the Auth record has none, so each profile
+  // pays for this Auth lookup at most once.
+  const needsName = profileData.displayName === "Student";
+  const needsPhoto = profileData.photoURL === undefined;
+  if (needsName || needsPhoto) {
     const freshUser = await adminAuth.getUser(user.uid);
-    if (freshUser.displayName) {
+    const repairs: Record<string, unknown> = {};
+    if (needsName && freshUser.displayName) {
       profileData.displayName = freshUser.displayName;
-      await db
-        .collection("profiles")
-        .doc(user.uid)
-        .update({ displayName: freshUser.displayName });
+      repairs.displayName = freshUser.displayName;
+    }
+    if (needsPhoto) {
+      profileData.photoURL = freshUser.photoURL || "";
+      repairs.photoURL = profileData.photoURL;
+    }
+    if (Object.keys(repairs).length > 0) {
+      await db.collection("profiles").doc(user.uid).set(repairs, { merge: true });
     }
   }
 

@@ -20,7 +20,22 @@ import type { LessonSource } from "@/data/courses/sources";
 
 type Lang = "uz" | "en";
 
-const COPY: Record<Lang, {
+/**
+ * Which claim the modal is making.
+ *
+ * `research` — a course lesson written from an evidence dossier of papers. What
+ * the reader wants to know is whether the studies are real and whether they
+ * replicated.
+ *
+ * `official` — an admission-package lesson written from official registers,
+ * ministry portals and statistics releases. Replication is meaningless here;
+ * what the reader needs is that every figure is dated, sourced to the body that
+ * published it, and re-checkable, because tuition, visa rules and scholarship
+ * counts all change between intakes.
+ */
+type Variant = "research" | "official";
+
+interface Copy {
   button: string;
   title: string;
   intro: string;
@@ -30,7 +45,9 @@ const COPY: Record<Lang, {
   limits: string[];
   sourcesHead: string;
   sourcesNote: string;
-}> = {
+}
+
+const RESEARCH_COPY: Record<Lang, Copy> = {
   uz: {
     button: "Manbalar",
     title: "Bu dars qanday tayyorlangan",
@@ -109,6 +126,94 @@ const COPY: Record<Lang, {
   },
 };
 
+const OFFICIAL_COPY: Record<Lang, Copy> = {
+  uz: {
+    button: "Manbalar",
+    title: "Bu dars qanday tayyorlangan",
+    intro:
+      "Universitet tanlash — qaytarib bo’lmaydigan qaror, shuning uchun bu darsdagi har bir raqam rasmiy manbadan olingan va uning sanasi ko’rsatilgan. Quyida o’sha manbalar.",
+    how: "Tayyorlash bosqichlari",
+    steps: [
+      {
+        head: "Birlamchi manbalardan tadqiqot",
+        body: "Har bir dars uchun alohida dalillar hujjati tuziladi: vazirlik va universitetlarning o’z sahifalari, milliy statistika idoralari, migratsiya xizmatlari, reyting tashkilotlarining e’lon qilingan metodikasi.",
+      },
+      {
+        head: "Agent yoki blog manba emas",
+        body: "O’quv agentliklari, forumlar va ko’chirma maqolalar faqat rasmiy sahifani topish uchun ishlatiladi. Darsga esa rasmiy sahifaning o’zi kiradi.",
+      },
+      {
+        head: "Har bir raqamda sana bor",
+        body: "To’lov, chegara summa, viza qoidasi va stipendiya soni har yili o’zgaradi. Shuning uchun har bir raqam qaysi qabul yiliga tegishli ekani aytiladi — eskirganini o’zingiz ko’rasiz.",
+      },
+      {
+        head: "Raqam emas, uni topish o’rgatiladi",
+        body: "Har bir darsda o’sha ma’lumot qaysi reyestr yoki portalning qaysi sahifasida turishi ko’rsatiladi. Qoida o’zgarsa, yangisini o’zingiz topa olasiz.",
+      },
+      {
+        head: "Tasdiqlanmagani ishlatilmaydi",
+        body: "Rasmiy manbadan tasdiqlab bo’lmagan da’vo alohida ro’yxatga olinadi va darsga umuman kiritilmaydi. Ma’lumot yo’q bo’lsa, darsda shundayligicha aytiladi.",
+      },
+    ],
+    limitsHead: "Nimani va’da qilmaymiz",
+    limits: [
+      "Bu ma’lumot, maslahat emas: hech bir dars sizga qabul, viza, stipendiya yoki ish kafolatlamaydi.",
+      "Raqamlar har bir qabul mavsumida o’zgaradi. Ariza berishdan oldin universitetning va migratsiya xizmatining o’z sahifasidan qayta tekshiring — bu sizning javobgarligingiz.",
+      "O’rtacha ko’rsatkichlar guruhlarni tavsiflaydi, bitta talabani emas. Bitiruvchilarning o’rtacha maoshi sizga berilgan va’da emas.",
+      "Biz hech bir agentlik yoki vositachini tavsiya qilmaymiz va ulardan komissiya olmaymiz.",
+      "Darslar sun’iy intellekt yordamida shu manbalar asosida yoziladi, so’ng avtomatik va qo’lda tekshiriladi. Xato topsangiz, bizga yozing — tuzatamiz.",
+    ],
+    sourcesHead: "Shu darsning manbalari",
+    sourcesNote:
+      "Aynan shu darsni yozishda ishlatilgan sahifalar. Ularni o’zingiz ochib, raqamlar hali kuchda ekanini tekshirishingiz mumkin.",
+  },
+  en: {
+    button: "Sources",
+    title: "How this lesson was made",
+    intro:
+      "Choosing a university is hard to undo, so every figure in this lesson comes from an official source and carries the year it refers to. Those sources are below.",
+    how: "How it is built",
+    steps: [
+      {
+        head: "Researched from primary sources",
+        body: "Each lesson gets its own dossier, compiled from ministry and university pages, national statistics offices, immigration authorities and the ranking bodies' own published methodologies.",
+      },
+      {
+        head: "Agents and blogs are not sources",
+        body: "Agencies, forums and rewritten articles are used only to find the official page. What reaches the lesson is the official page itself.",
+      },
+      {
+        head: "Every figure is dated",
+        body: "Fees, minimum-funds thresholds, visa rules and scholarship counts change every year, so each figure states the intake it belongs to. You can see for yourself when it has gone stale.",
+      },
+      {
+        head: "The lookup is taught, not just the number",
+        body: "Each lesson names the register or portal the figure lives on and what the field is called there, so you can find the current one after a rule changes.",
+      },
+      {
+        head: "Unverified claims are left out",
+        body: "Anything that could not be confirmed from an official source is listed separately and never taught. Where the data does not exist, the lesson says so.",
+      },
+    ],
+    limitsHead: "What we do not claim",
+    limits: [
+      "This is information, not advice: no lesson guarantees admission, a visa, a scholarship or a job.",
+      "Figures change every intake. Re-check the university's and the immigration authority's own pages before you apply — that check is yours to make.",
+      "Averages describe groups, not one student. A median graduate salary is not a promise to you.",
+      "We recommend no agency or intermediary, and take no commission from any.",
+      "Lessons are written with AI assistance from the sources below, then checked automatically and by hand. If you find an error, tell us and we will fix it.",
+    ],
+    sourcesHead: "Sources for this lesson",
+    sourcesNote:
+      "The pages used to write this specific lesson. Open them yourself to check whether the figures are still current.",
+  },
+};
+
+const COPY: Record<Variant, Record<Lang, Copy>> = {
+  research: RESEARCH_COPY,
+  official: OFFICIAL_COPY,
+};
+
 function formatSource(s: LessonSource) {
   const bits = [s.authors, s.year ? `(${s.year})` : ""].filter(Boolean).join(" ");
   return { lead: bits, title: s.title, venue: s.venue };
@@ -117,11 +222,13 @@ function formatSource(s: LessonSource) {
 export default function LessonProvenance({
   sources,
   lang = "en",
+  variant = "research",
 }: {
   sources: LessonSource[];
   lang?: Lang;
+  variant?: Variant;
 }) {
-  const t = COPY[lang];
+  const t = COPY[variant][lang];
 
   return (
     <Dialog.Root>
@@ -206,6 +313,19 @@ export default function LessonProvenance({
                           {title ? <span className="italic"> {title}</span> : null}
                           {venue ? <span className="text-muted">. {venue}</span> : null}
                         </p>
+                        {/* Only the admission packages set `url`, and there it is
+                            the point: the reader is meant to open the register
+                            and check whether the figure has expired. */}
+                        {s.url ? (
+                          <a
+                            href={s.url}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow"
+                            className="mt-0.5 block break-all text-[12px] font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                          >
+                            {s.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                          </a>
+                        ) : null}
                         {s.role ? (
                           <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wider text-muted">
                             {s.role}

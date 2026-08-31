@@ -414,9 +414,26 @@ body {
   animation: ring-sweep 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* ── Leaderboard field chart ──
+ * Dot springs and the tooltip popover are driven by `motion` in
+ * field-chart.tsx (MotionConfig reducedMotion="user" handles the
+ * accessibility fallback there); only the static bits live here. */
+.field-dot-hit {
+  cursor: pointer;
+  outline: none;
+}
+@keyframes field-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.field-fade-in {
+  animation: field-fade-in 700ms ease 260ms both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ladder-row-in,
-  .ring-sweep {
+  .ring-sweep,
+  .field-fade-in {
     animation: none !important;
   }
 }
@@ -752,7 +769,6 @@ body {
 .font-reading {
   font-family: var(--font-reading), Georgia, "Times New Roman", serif;
 }
-
 /* Warm paper grain — a faint fibrous texture layered under content. */
 .paper-grain {
   background-color: var(--color-paper);
@@ -1450,3 +1466,54 @@ body {
 
 /* Excalidraw sizes itself to its parent; without this the editor collapses. */
 .excalidraw-host .excalidraw { height: 100%; width: 100%; }
+
+/* ── Indeterminate spinner (src/components/ui/spinner.tsx) ────────────────
+   The arc rotates while its dash length breathes, so the head accelerates
+   away from the tail — the reason this reads as motion where a plain
+   border-top ring reads as a flicker. 56.5 is the circumference of r=9. */
+.spinner-svg {
+  animation: spinner-rotate 1.6s linear infinite;
+  transform-origin: 50% 50%;
+}
+.spinner-arc {
+  stroke-dasharray: 12 56.5;
+  animation: spinner-dash 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  transform-origin: 50% 50%;
+}
+@keyframes spinner-rotate {
+  to { transform: rotate(360deg); }
+}
+@keyframes spinner-dash {
+  0%   { stroke-dasharray: 12 56.5; stroke-dashoffset: 0; }
+  50%  { stroke-dasharray: 40 56.5; stroke-dashoffset: -16; }
+  100% { stroke-dasharray: 40 56.5; stroke-dashoffset: -55.5; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner-svg { animation-duration: 3.2s; }
+  .spinner-arc {
+    animation: none;
+    stroke-dasharray: 16 56.5;
+  }
+}
+
+/* ── Viewport panes (loading / paywall screens) ───────────────────────────
+   The body reserves a 180px gutter for the fixed sidebar, and the exam shell
+   cancels it again with a negative margin (see tests/(exam)/layout.tsx). A
+   screen centred without accounting for both lands ~90px off the visible
+   middle — which is how the Pro gate card drifted left inside an exam route.
+
+   .pane-full    — no sidebar on screen (auth/access checks): fill the viewport.
+   .pane-content — sidebar is rendered: fill the area to the right of it. */
+@media (min-width: 901px) {
+  .pane-full {
+    margin-left: -180px;
+    width: 100vw;
+  }
+  .exam-shell .pane-full {
+    margin-left: 0;
+    width: 100%;
+  }
+  .exam-shell .pane-content {
+    padding-left: 180px;
+  }
+}

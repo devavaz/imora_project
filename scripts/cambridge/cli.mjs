@@ -9,6 +9,12 @@
  *   normalize     Fix types, blanks, aliases in place
  *   scaffold      Create empty book/test skeletons
  *   extract-text  pdftotext wrapper (+ optional layout)
+ *   ocr           Verified PDF → text (triage + dual engine + three checks)
+ *   ocr-benchmark Score an extraction against known-good text
+ *   audit         Find OCR garbage already shipped in book JSON
+ *   verify-keys   Stored answers vs the key printed in the source PDF
+ *   verify-content Stored text vs the source OCR
+ *   gen-index     Rebuild the /tests hub catalogue index
  *   structure-all Structure all tests from OCR (reading/listening)
  *   seed          Push book JSON → Firestore
  *   check-tools   Verify poppler / tesseract / etc.
@@ -273,8 +279,40 @@ function cmdExtractText() {
   writeFileSync(join(outDir, "meta.json"), JSON.stringify(meta, null, 2) + "\n");
   console.log(JSON.stringify(meta, null, 2));
   console.log(`\nNext: OCR low-quality pages if needed, then structure into test JSON.`);
-  console.log(`  node scripts/cambridge/ocr-test-pages.mjs  (existing)`);
+  console.log(`  npm run cambridge:ocr -- --pdf=… --start=N --end=M --label=…`);
   console.log(`  node scripts/cambridge/structure-from-ocr.mjs --book=… --test=… --ocr=…`);
+}
+
+function passthroughTo(relPath) {
+  const script = join(ROOT, relPath);
+  const args = process.argv.slice(3);
+  console.log(`$ node ${relPath} ${args.join(" ")}`);
+  const r = spawnSync(process.execPath, [script, ...args], { cwd: ROOT, stdio: "inherit" });
+  process.exit(r.status ?? 1);
+}
+
+function cmdOcr() {
+  passthroughTo("scripts/cambridge/ocr-pdf.mjs");
+}
+
+function cmdOcrBenchmark() {
+  passthroughTo("scripts/cambridge/ocr/benchmark.mjs");
+}
+
+function cmdAudit() {
+  passthroughTo("scripts/cambridge/audit-text-quality.mjs");
+}
+
+function cmdVerifyKeys() {
+  passthroughTo("scripts/cambridge/verify-answer-keys.mjs");
+}
+
+function cmdVerifyContent() {
+  passthroughTo("scripts/cambridge/verify-content.mjs");
+}
+
+function cmdGenIndex() {
+  passthroughTo("scripts/cambridge/gen-catalog-index.mjs");
 }
 
 function cmdStructureAll() {
@@ -373,6 +411,8 @@ function cmdCheckTools() {
     ["tesseract", ["--version"]],
     ["magick", ["-version"]],
     ["ffmpeg", ["-version"]],
+    ["swiftc", ["--version"]], // builds the Apple Vision OCR helper
+    ["python3", ["--version"]],
   ];
   let missing = 0;
   for (const [bin, args] of tools) {
@@ -388,9 +428,19 @@ function cmdCheckTools() {
       console.log(`✓ ${bin} — ${line}`);
     }
   }
+  const pymupdf = spawnSync("python3", ["-c", "import fitz"], { encoding: "utf8" });
+  if (pymupdf.status === 0) {
+    console.log("✓ pymupdf — page triage + rendering");
+  } else {
+    console.log("✗ pymupdf — not installed (pip install pymupdf)");
+    missing++;
+  }
+
   if (missing) {
     console.log(`\nInstall missing tools (macOS):`);
     console.log(`  brew install poppler tesseract imagemagick ffmpeg`);
+    console.log(`  pip install pymupdf`);
+    console.log(`  swiftc ships with the Xcode command line tools: xcode-select --install`);
     process.exit(1);
   }
   console.log("\nAll tools present.");
@@ -414,6 +464,19 @@ Commands:
                  --book=  --title=  --year=  --tests=1-4  --force
   extract-text   pdftotext plain + layout
                  --pdf=  --out=
+  ocr            Verified PDF → text (triage, Vision + Tesseract, 3 checks)
+                 --pdf=  --start=  --end=  --label=  --dpi=300
+                 --verify=off|sample|full  --json  --engine=auto
+                 --strict (fail on unresolved) | --strict=review (also on flagged)
+  ocr-benchmark  Score an extraction against known-good text
+                 --truth=<all.txt>  --candidate=<all.txt>  --json
+  audit          Find OCR garbage already shipped in book JSON
+                 --book=  --threshold=0.85  --fail-below=0.80  --json
+  verify-keys    Compare stored answers against the key printed in the PDF
+                 --book=  --pdf=  --pages=A-B  [--test-offset=N]  --json
+  verify-content Check stored passages/stems/transcripts appear in the source
+                 --books=10-19  --threshold=0.9  --json
+  gen-index      Rebuild the /tests hub index (also runs on every build)
   structure-all  Prep ALL tests for agent structure (no Gemini / no API keys)
                  --book=  --ocr-dir=  --tests=1-6  --section=reading
                  --only-incomplete  --patch-reading  --ocr-map=1:path,2:path
@@ -432,6 +495,12 @@ const map = {
   normalize: cmdNormalize,
   scaffold: cmdScaffold,
   "extract-text": cmdExtractText,
+  ocr: cmdOcr,
+  "ocr-benchmark": cmdOcrBenchmark,
+  audit: cmdAudit,
+  "verify-keys": cmdVerifyKeys,
+  "verify-content": cmdVerifyContent,
+  "gen-index": cmdGenIndex,
   "structure-all": cmdStructureAll,
   "patch-reading": cmdPatchReading,
   seed: cmdSeed,

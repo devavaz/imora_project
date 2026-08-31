@@ -23,6 +23,7 @@ const G = {
   padTop: 46,
   padBottom: 30,
   chapterGap: 34,
+  flag: 36,
 };
 
 type Placed = {
@@ -30,9 +31,7 @@ type Placed = {
   index: number;
   top: number;
   dx: number;
-  /** Set on the first lesson of a chapter after the first. */
   chapterMark: string | null;
-  /** Which way the "Next" flag leans, to clear the tile above it. */
   flagShift: number;
 };
 
@@ -49,7 +48,7 @@ function place(lessons: Lesson[]): { items: Placed[]; height: number } {
       top: y,
       dx,
       chapterMark: startsChapter ? CHAPTERS[lesson.chapter].label : null,
-      flagShift: prevDx === dx ? 0 : prevDx > dx ? -36 : 36,
+      flagShift: prevDx === dx ? 0 : prevDx > dx ? -G.flag : G.flag,
     };
     y += G.stepY;
     return item;
@@ -59,7 +58,6 @@ function place(lessons: Lesson[]): { items: Placed[]; height: number } {
 
 type State = "done" | "now" | "open" | "locked";
 
-/** Tile fill per state. The live tile is the only filled shape in the pane. */
 const TILE: Record<State, string> = {
   done: "bg-primary/10 ring-1 ring-primary/25",
   now: "bg-primary ring-1 ring-primary shadow-[0_10px_28px_-10px_var(--brand-glow)]",
@@ -92,7 +90,6 @@ export default function RoadmapRail({
   const scrollRef = useRef<HTMLDivElement>(null);
   const liveRef = useRef<HTMLButtonElement>(null);
 
-  // Park the scroll on the live tile, the way the reference opens on "Next".
   useEffect(() => {
     const el = liveRef.current;
     const box = scrollRef.current;
@@ -117,9 +114,9 @@ export default function RoadmapRail({
 
   return (
     <aside className="relative flex h-full min-h-0 flex-col overflow-hidden border-border/60 bg-surface/30 max-[1119px]:border-t min-[1120px]:border-l">
-      <header className="flex items-center gap-2 border-b border-border/60 bg-white px-5 py-3.5">
+      <header className="flex shrink-0 items-center gap-2 border-b border-border/60 bg-white px-5 py-3.5">
         <Path size={16} weight="duotone" className="text-primary" />
-        <span className="text-sm font-bold text-foreground">Grammar Path</span>
+        <span className="text-sm font-bold text-foreground">The Road</span>
         <span className="tag ml-auto">
           {doneIds.size}/{LESSONS.length}
         </span>
@@ -127,7 +124,7 @@ export default function RoadmapRail({
 
       <div
         ref={scrollRef}
-        className="gp-fade relative min-h-[340px] flex-1 overflow-y-auto overflow-x-hidden"
+        className="gp-fade relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain max-[1119px]:min-h-[62dvh]"
       >
         <div className="relative mx-auto" style={{ width: G.width, height }}>
           <svg
@@ -233,23 +230,23 @@ export default function RoadmapRail({
         </div>
       </div>
 
-      <footer className="flex gap-2 border-t border-border/60 bg-white px-5 py-4">
-          <button
-            type="button"
-            onClick={() => setIndexOpen(true)}
-            aria-label="All lessons"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface text-muted ring-1 ring-black/[0.06] transition-all hover:text-foreground active:scale-[0.97]"
-          >
-            <ListBullets size={18} weight="bold" />
-          </button>
-          <button
-            type="button"
-            onClick={onStart}
-            className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97]"
-          >
-            {doneIds.size > 0 ? "Continue" : "Start lesson"}
-            <ArrowRight size={15} weight="bold" />
-          </button>
+      <footer className="flex shrink-0 gap-2 border-t border-border/60 bg-white px-5 py-4">
+        <button
+          type="button"
+          onClick={() => setIndexOpen(true)}
+          aria-label="All lessons"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface text-muted ring-1 ring-black/[0.06] transition-all hover:text-foreground active:scale-[0.97]"
+        >
+          <ListBullets size={18} weight="bold" />
+        </button>
+        <button
+          type="button"
+          onClick={onStart}
+          className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97]"
+        >
+          {doneIds.size > 0 ? "Continue" : "Start lesson"}
+          <ArrowRight size={15} weight="bold" />
+        </button>
       </footer>
 
       {indexOpen && (

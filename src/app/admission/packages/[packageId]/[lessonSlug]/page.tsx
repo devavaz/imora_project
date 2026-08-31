@@ -9,10 +9,12 @@ import Navbar from "@/components/Navbar";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import { PageShell } from "@/components/PageShell";
 import { LessonChrome, type LessonSegment } from "@/components/lesson/LessonChrome";
+import LessonProvenance from "@/components/lesson/LessonProvenance";
 import { LessonBody } from "@/components/admission/LessonBody";
 import { LessonNotes } from "@/components/admission/LessonNotes";
 import { LessonVideo } from "@/components/admission/LessonVideo";
-import { findAdmissionLesson, isLessonPublished } from "@/data/admission/packages";
+import { findAdmissionLesson, isLessonPublished, packageAccent } from "@/data/admission/packages";
+import { getAdmissionLessonSources } from "@/data/admission/sources";
 import { useAdmissionProgress } from "@/lib/admission/lesson-notes";
 import { useProfile } from "@/hooks/useProfile";
 import { playReward } from "@/lib/sound";
@@ -52,13 +54,13 @@ export default function AdmissionLessonPage() {
         <Navbar />
         <PageShell as="main" className="pt-16 text-center">
           <p className="text-sm font-semibold text-foreground">
-            {found ? "This lesson isn't published yet" : "Lesson not found"}
+            {found ? "Bu dars hali chop etilmagan" : "Dars topilmadi"}
           </p>
           <Link
             href={found ? `/admission/packages/${packageId}` : "/admission"}
             className="mt-2 inline-block text-xs font-semibold text-brand-primary hover:underline"
           >
-            {found ? "Back to the package" : "Back to Admission"}
+            {found ? "Paketga qaytish" : "Admission bo’limiga qaytish"}
           </Link>
         </PageShell>
       </div>
@@ -66,9 +68,11 @@ export default function AdmissionLessonPage() {
   }
 
   const { pkg, lesson, index, prev, next } = found;
-  const { accent, lessons } = pkg;
+  const { lessons } = pkg;
+  const accent = packageAccent(pkg);
   const packagePath = `/admission/packages/${pkg.slug}`;
   const done = isDone(pkg.slug, lesson.slug);
+  const sources = getAdmissionLessonSources(pkg.slug, lesson.slug);
   const isLast = !next;
   const streak = profile?.streak || 0;
   const xp = profile?.xp || 0;
@@ -96,7 +100,7 @@ export default function AdmissionLessonPage() {
 
   const segments: LessonSegment[] = lessons.map((seg) => ({
     href: isLessonPublished(seg) ? `${packagePath}/${seg.slug}` : null,
-    label: isLessonPublished(seg) ? seg.title : `${seg.title} — coming soon`,
+    label: isLessonPublished(seg) ? seg.title : `${seg.title} — tez orada`,
     state:
       seg.slug === lesson.slug
         ? "current"
@@ -113,7 +117,7 @@ export default function AdmissionLessonPage() {
       nextHref={next ? `${packagePath}/${next.slug}` : null}
       segments={segments}
       barColor={accent}
-      asideLabel="Notes"
+      asideLabel="Qaydlar"
       headerRight={
         /* Counters, not chips — the player header carries one accent (the
            track), so pills would fight it for attention. */
@@ -136,8 +140,14 @@ export default function AdmissionLessonPage() {
             {pkg.title}
           </span>
           <span className="text-[11px] font-medium text-muted">
-            · Lesson {index + 1} of {lessons.length} · {lesson.minutes} min
+            · {index + 1}-dars, jami {lessons.length} ta · {lesson.minutes} daqiqalik o&apos;qish
           </span>
+          {/* Same slot as a course lesson's provenance button. These lessons
+              teach figures that expire — fees, visa rules, scholarship counts —
+              so the register each one came from has to be one tap away. */}
+          {sources.length > 0 && (
+            <LessonProvenance sources={sources} lang="uz" variant="official" />
+          )}
         </>
       }
       title={lesson.title}
@@ -169,7 +179,7 @@ export default function AdmissionLessonPage() {
           }
         >
           {done ? <CheckCircle size={18} weight="fill" /> : <Check size={18} weight="bold" />}
-          {isLast ? (done ? "Finish" : "Complete & Finish") : "Complete & Continue"}
+          {isLast ? (done ? "Yakunlash" : "Tugatish va yakunlash") : "Tugatish va davom etish"}
           {!isLast && <CaretRight size={14} weight="bold" />}
         </button>
       }

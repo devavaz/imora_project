@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { needsEmailVerification } from "@/lib/email-verification";
 import { isPublicPath } from "@/lib/public-path";
+import { Spinner } from "@/components/ui/spinner";
 
 const AuthModal = dynamic(() => import("./AuthModal"), { ssr: false });
 
@@ -81,12 +82,8 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       return <>{children}</>;
     }
     return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-background min-[901px]:-ml-[180px] min-[901px]:w-screen">
-        <div
-          role="status"
-          className="h-8 w-8 animate-spin rounded-full border-2 border-brand-primary border-t-transparent"
-          aria-label="Signing you in"
-        />
+      <div className="pane-full flex min-h-screen w-full items-center justify-center bg-background">
+        <Spinner size={30} label="Signing you in" />
       </div>
     );
   }

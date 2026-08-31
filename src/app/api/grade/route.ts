@@ -9,16 +9,8 @@ import {
   gradeInputFromBody,
   isValidGradeResult,
 } from "@/lib/grade-cache";
-import {
-  canGradeInPeriod,
-  gradePeriodForTier,
-  gradePeriodKey,
-  gradeTierLimit,
-  nextGradeUsageIn,
-  type GradeModule,
-  type GradePeriod,
-  type GradeUsageDoc,
-} from "@/lib/grade-quota";
+import { assertGradeQuota, incrementGradeQuota } from "@/lib/grade-quota-server";
+import { type GradeModule } from "@/lib/grade-quota";
 import { gradeWithGemini, type GradeResult } from "@/lib/grade";
 import { getUserIsPro } from "@/lib/pro/server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
@@ -79,102 +71,6 @@ async function durableSet(key: string, grade: GradeResult): Promise<void> {
     if (!isFirestoreQuotaError(e)) {
       console.warn("[grade] durableSet failed", e instanceof Error ? e.message : e);
     }
-  }
-}
-
-async function assertGradeQuota(
-  uid: string,
-  isPro: boolean,
-  module: GradeModule,
-): Promise<
-  | { ok: true; limit: number; period: GradePeriod }
-  | { ok: false; response: NextResponse }
-> {
-  const period = gradePeriodForTier(isPro);
-  const limit = gradeTierLimit(isPro);
-  const label = module === "speaking" ? "speaking" : "writing";
-  const window = period === "day" ? "day" : "month";
-  const when = period === "day" ? "tomorrow" : "next month";
-
-  if (limit <= 0) {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        {
-          error: `AI ${label} grading is currently unavailable.`,
-          code: "GRADE_LIMIT",
-          module,
-          period,
-          limit: 0,
-          used: 0,
-          remaining: 0,
-        },
-        { status: 429 },
-      ),
-    };
-  }
-
-  const key = gradePeriodKey(period);
-  const ref = db.collection("grade_usage").doc(uid);
-
-  try {
-    const snap = await ref.get();
-    const raw = snap.data() as GradeUsageDoc | undefined;
-    const check = canGradeInPeriod(raw, limit, period, key, module);
-    if (!check.allowed) {
-      return {
-        ok: false,
-        response: NextResponse.json(
-          {
-            error: `AI ${label} grade limit reached (${limit}/${window}). Try again ${when}.`,
-            code: "GRADE_LIMIT",
-            module,
-            period,
-            limit,
-            used: check.used,
-            remaining: 0,
-          },
-          { status: 429 },
-        ),
-      };
-    }
-    return { ok: true, limit, period };
-  } catch (e) {
-    if (isFirestoreQuotaError(e) || isFirestoreTransientError(e)) {
-      console.warn("[grade] quota check failed closed (store issue)");
-      return {
-        ok: false,
-        response: NextResponse.json(
-          { error: "Grading is temporarily unavailable. Try again in a moment." },
-          { status: 503 },
-        ),
-      };
-    }
-    throw e;
-  }
-}
-
-/** Count a successful Gemini call against the module's budget for its period. */
-async function incrementGradeQuota(
-  uid: string,
-  module: GradeModule,
-  period: GradePeriod,
-): Promise<number> {
-  const key = gradePeriodKey(period);
-  const ref = db.collection("grade_usage").doc(uid);
-  try {
-    return await db.runTransaction(async (tx) => {
-      const snap = await tx.get(ref);
-      const raw = snap.data() as GradeUsageDoc | undefined;
-      const next = nextGradeUsageIn(raw, period, key, module);
-      tx.set(ref, { ...next, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-      if (period === "day") {
-        return module === "speaking" ? (next.speaking ?? 0) : (next.writing ?? 0);
-      }
-      return module === "speaking" ? (next.speakingMonth ?? 0) : (next.writingMonth ?? 0);
-    });
-  } catch {
-    return -1;
   }
 }
 

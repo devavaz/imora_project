@@ -2,6 +2,8 @@
 
 import {
   Suspense,
+  useLayoutEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -78,8 +80,26 @@ function PromoBar({
   dismissLabel,
   isFullScreen,
 }: PromoBarProps) {
+  const barRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const sync = () => {
+      document.documentElement.style.setProperty("--promo-bar-h", `${el.offsetHeight}px`);
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      document.documentElement.style.removeProperty("--promo-bar-h");
+    };
+  }, []);
+
   return (
     <div
+      ref={barRef}
       className={`relative bg-gradient-to-r from-primary to-primary-hover text-white ${isFullScreen ? "w-screen min-[901px]:-ml-[180px]" : "w-full"}`}
     >
       <div className="mx-auto flex max-w-5xl items-center justify-center gap-2.5 px-10 py-2 sm:gap-3.5 sm:px-12">

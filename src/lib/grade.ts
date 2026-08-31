@@ -51,8 +51,10 @@ export function gradeModelId(): string {
   return (
     process.env.GEMINI_GRADE_MODEL ||
     process.env.GEMINI_MODEL ||
-    // Cost-efficient structured JSON scoring (override if unavailable on your key)
-    "gemini-2.5-flash-lite"
+    // Cost-efficient structured JSON scoring (override if unavailable on your key).
+    // 2.5-flash-lite now 404s for this project's key ("no longer available to
+    // new users") — verified against the live API when the audio path shipped.
+    "gemini-3.5-flash-lite"
   );
 }
 

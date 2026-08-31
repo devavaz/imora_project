@@ -5,7 +5,8 @@ import { useParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { PageShell, PAGE_DESCRIPTION_CLASS, PAGE_TITLE_CLASS } from "@/components/PageShell";
 import { ArrowLeft, ArrowRight, CaretRight, CheckCircle, Clock, Lock, Play } from "@phosphor-icons/react";
-import { findAdmissionPackage, isLessonPublished } from "@/data/admission/packages";
+import { findAdmissionPackage, isLessonPublished, packageAccent } from "@/data/admission/packages";
+import { FlagChip } from "@/components/admission/country-flags";
 import { useAdmissionProgress } from "@/lib/admission/lesson-notes";
 
 function pick(v: string | string[] | undefined): string {
@@ -33,7 +34,8 @@ export default function PackageLessonsPage() {
     );
   }
 
-  const { title, tagline, icon: Icon, accent, lessons } = pkg;
+  const { title, tagline, icon: Icon, country, lessons } = pkg;
+  const accent = packageAccent(pkg);
   const published = lessons.filter(isLessonPublished);
   const doneCount = published.filter((l) => isDone(pkg.slug, l.slug)).length;
   /** First unfinished lesson — the one that expands and reads "Start here". */
@@ -52,13 +54,19 @@ export default function PackageLessonsPage() {
         </Link>
 
         {/* Header */}
-        <div className="flex items-start gap-3">
-          <span
-            className="flex size-11 shrink-0 items-center justify-center rounded-xl"
-            style={{ backgroundColor: `color-mix(in oklab, ${accent} 14%, transparent)`, color: accent }}
-          >
-            <Icon size={21} strokeWidth={2.25} />
-          </span>
+        <div className="flex items-start gap-3.5">
+          {country ? (
+            /* Same chip, same tilt as the card it was opened from — the flag
+               is what the reader clicked, so it has to still be here. */
+            <FlagChip code={country} className="mt-1 h-[30px] w-[45px] shrink-0 rotate-[3.5deg]" />
+          ) : (
+            <span
+              className="flex size-11 shrink-0 items-center justify-center rounded-xl"
+              style={{ backgroundColor: `color-mix(in oklab, ${accent} 14%, transparent)`, color: accent }}
+            >
+              <Icon size={21} strokeWidth={2.25} />
+            </span>
+          )}
           <div className="min-w-0">
             <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
             <p className={PAGE_DESCRIPTION_CLASS}>{tagline}</p>

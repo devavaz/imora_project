@@ -4,6 +4,18 @@
  *
  *   node scripts/cambridge/ocr-stdin.mjs --pdf=... --start=1 --end=50 --label=ee-t1 --dpi=180
  */
+
+// DEPRECATED — superseded by scripts/cambridge/ocr-pdf.mjs (npm run cambridge:ocr).
+// Measured against known-good text on a degraded scan, this script's defaults
+// score 9.7% on reading order: it OCRs pages that already have a text layer and
+// crops every page at width/2, which duplicates and interleaves single-column
+// prose. The replacement scores 98.9% on the same pages. Kept only so old
+// invocations in notes and transcripts still run.
+console.error(
+  "[deprecated] %s — use: npm run cambridge:ocr -- --pdf=… --start=N --end=M --label=…",
+  import.meta.url.split("/").pop(),
+);
+
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, writeFileSync, unlinkSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

@@ -7,6 +7,14 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://imora.uz/admission" },
 };
 
+/**
+ * No route-scoped faces. The destination cards used to set country names in
+ * Fraunces and the data strip in IBM Plex Mono; three typefaces in one card
+ * read as three different products, so both are gone and the whole route now
+ * sets in the app sans (Geist) like every other page. Hierarchy comes from
+ * size, weight and tracking instead — and the route stops downloading two
+ * Google families it was using on one component.
+ */
 export default function AdmissionLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <>{children}</>;
 }

@@ -346,3 +346,125 @@ export function countAvailable<T extends { word: string }>(
   }
   return { newCount, dueCount };
 }
+
+/* ────────────────────────── extra practice ─────────────────────────────
+ * The scheduled queue is rationed on purpose (see lib/vocab/daily): the
+ * whole point of spacing is that today's batch ends. But "your batch is
+ * done" was the only thing the session had to say once the allowance was
+ * spent, and "Study again" reseeded an empty queue — a button that could
+ * not do anything. Someone who wants to keep working on words at 9pm
+ * should be able to.
+ *
+ * Extra practice is that second door, and it is deliberately *not* the
+ * scheduler: it draws only from words already met and **not** currently
+ * due, so it can never eat a card the scheduled session was going to
+ * deal, and a success in it does not stretch an interval the learner has
+ * not actually waited out (see `applyPracticeRating`). It costs nothing
+ * against the daily allowance because it introduces nothing new. */
+
+/** Words dealt per extra-practice round. */
+export const PRACTICE_SESSION_SIZE = 20;
+
+/** Rank a met word by how shaky it looks: most-lapsed and lowest box first. */
+function practiceRank(e: VocabProgressEntry): number {
+  return e.lapses * 10 - e.box;
+}
+
+export type PracticeOptions = {
+  size?: number;
+  /**
+   * How many cards to skip before slicing, wrapping round the ranked list.
+   * Successive rounds pass `round * size` so a learner who keeps going gets
+   * the next slice rather than the same twenty words again.
+   */
+  offset?: number;
+};
+
+/**
+ * Build an unscheduled practice round: words the learner has met, weakest
+ * first, excluding anything that is due (that belongs to the scheduler).
+ * Duplicated headwords collapse to one card, as in `buildStudyQueue`.
+ */
+export function buildPracticeQueue<T extends { word: string }>(
+  candidates: ReadonlyArray<{ deckId: string; w: T }>,
+  entries: Readonly<VocabProgressMap>,
+  { size = PRACTICE_SESSION_SIZE, offset = 0 }: PracticeOptions = {},
+  now: number = Date.now(),
+): Array<StudyCard<T>> {
+  const seen = new Set<string>();
+  const pool: Array<{ card: StudyCard<T>; rank: number }> = [];
+
+  for (const { deckId, w } of candidates) {
+    const key = wordKey(w.word);
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const e = entries[key];
+    if (isNew(e) || isDueForReview(e, now)) continue;
+    pool.push({
+      card: { w, deckId, kind: "review", box: e!.box, lapses: e!.lapses },
+      rank: practiceRank(e!),
+    });
+  }
+
+  if (pool.length === 0) return [];
+  pool.sort((a, b) => b.rank - a.rank);
+
+  const take = Math.min(Math.max(0, Math.floor(size)), pool.length);
+  const start = ((Math.floor(offset) % pool.length) + pool.length) % pool.length;
+  const out: Array<StudyCard<T>> = [];
+  for (let i = 0; i < take; i++) out.push(pool[(start + i) % pool.length].card);
+  return out;
+}
+
+/** How many words extra practice could deal right now. */
+export function countPracticeable<T extends { word: string }>(
+  candidates: ReadonlyArray<{ deckId: string; w: T }>,
+  entries: Readonly<VocabProgressMap>,
+  now: number = Date.now(),
+): number {
+  const seen = new Set<string>();
+  let n = 0;
+  for (const { w } of candidates) {
+    const key = wordKey(w.word);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const e = entries[key];
+    if (!isNew(e) && !isDueForReview(e, now)) n++;
+  }
+  return n;
+}
+
+/**
+ * Apply a rating given during extra practice.
+ *
+ * Only a failure counts. "Again" is real evidence — the word is gone, so it
+ * drops back to box 1 and becomes due immediately, exactly as in a scheduled
+ * session. A success is not the same evidence in reverse: recalling a word you
+ * chose to drill twenty minutes after the last one says nothing about whether
+ * you would still have it in two weeks, and letting it push the interval out
+ * would let anyone inflate their whole schedule in one sitting. So "hard",
+ * "good" and "easy" return the entry unchanged — the caller can compare and
+ * skip the write entirely.
+ */
+export function applyPracticeRating(
+  prev: VocabProgressEntry | null | undefined,
+  rating: VocabRating,
+  now: number = Date.now(),
+): VocabProgressEntry {
+  const base: VocabProgressEntry = prev ?? {
+    box: 0,
+    dueAt: 0,
+    lapses: 0,
+    state: "new",
+    updatedAt: now,
+  };
+  if (rating !== "again") return base;
+  return {
+    box: 1,
+    dueAt: now,
+    lapses: base.lapses + 1,
+    state: stateFromBox(1),
+    updatedAt: now,
+  };
+}
