@@ -26,6 +26,7 @@ function originFromRequest(req: Request): string {
 }
 
 async function identityFromRequest(req: Request): Promise<{
+  uid: string;
   email: string;
   displayName?: string;
   emailVerified: boolean;
@@ -33,6 +34,7 @@ async function identityFromRequest(req: Request): Promise<{
   const session = await getUser();
   if (session?.email) {
     return {
+      uid: session.uid,
       email: session.email,
       displayName: session.name,
       emailVerified: session.email_verified === true,
@@ -47,6 +49,7 @@ async function identityFromRequest(req: Request): Promise<{
     const decoded = await adminAuth.verifyIdToken(token);
     if (!decoded.email) return null;
     return {
+      uid: decoded.uid,
       email: decoded.email,
       displayName: typeof decoded.name === "string" ? decoded.name : undefined,
       emailVerified: decoded.email_verified === true,
@@ -57,16 +60,39 @@ async function identityFromRequest(req: Request): Promise<{
 }
 
 export async function POST(req: Request) {
-  const limited = await checkRateLimit(
-    `send-verification:${callerKey(req)}`,
-    { limit: 3, windowMs: 5 * 60 * 1000, scope: "send-verification" },
-  );
-  if (limited) return limited;
-
+  // Authenticate *before* rate limiting, so the quota can be keyed to the
+  // account asking rather than to the address it happens to be asking from.
+  //
+  // Keying by IP was wrong here in a way that only showed up off the desk:
+  // every phone on mobile data sits behind carrier-grade NAT, so three sends
+  // in five minutes was a quota shared with strangers. A student signing up on
+  // the app could have their account created and their confirmation mail
+  // silently refused because someone else on the same carrier signed up two
+  // minutes earlier — while the same person on home broadband, on the web, got
+  // the mail every time. The address is not the caller; the token says who is.
   const identity = await identityFromRequest(req);
+
   if (!identity) {
+    // Nothing to key on, so this branch still has to fall back to the IP —
+    // but it sends no mail, and the limit only exists to blunt someone
+    // hammering token verification. Keeping it well above the send quota
+    // means a shared NAT cannot spend the *send* budget by failing.
+    const flooding = await checkRateLimit(`send-verification:${callerKey(req)}`, {
+      limit: 30,
+      windowMs: 5 * 60 * 1000,
+      scope: "send-verification-anon",
+    });
+    if (flooding) return flooding;
     return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
   }
+
+  const limited = await checkRateLimit(callerKey(req, identity.uid), {
+    limit: 3,
+    windowMs: 5 * 60 * 1000,
+    scope: "send-verification",
+  });
+  if (limited) return limited;
+
   if (identity.emailVerified) {
     return NextResponse.json({ error: "Email already verified." }, { status: 400 });
   }
