@@ -280,6 +280,18 @@ export function checkBlocks(blocks, { minWords, maxWords, kinds }) {
   if (/[Ѐ-ӿ]/.test(text)) {
     bad.push("Cyrillic characters found — the package is Uzbek Latin");
   }
+  // Every contract specifies o’, g’, ta’lim. The writer emits a straight quote
+  // in roughly one lesson in three, and nothing used to notice — which shipped
+  // two spellings of the same Uzbek word inside one package, and 2,700 of them
+  // across the product before this check existed. The apostrophe is only wrong
+  // BETWEEN two letters; a quotation mark has space or punctuation beside it.
+  const straight = text.match(/\p{L}'\p{L}/gu);
+  if (straight) {
+    bad.push(
+      `${straight.length} straight apostrophe(s) inside words (e.g. "${straight[0]}") — ` +
+        "use the typographic form: o’, g’, ta’lim",
+    );
+  }
 
   return bad;
 }

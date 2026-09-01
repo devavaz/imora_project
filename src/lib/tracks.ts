@@ -38,6 +38,7 @@ import {
   Trophy,
   GlobeHemisphereWest,
   ChatsCircle,
+  Megaphone,
   Path,
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
@@ -97,7 +98,7 @@ const IELTS_SECTIONS: NavSection[] = [
   {
     header: "Learn",
     items: [
-      { href: "/curriculum", label: "Curriculum", icon: Path, tint: "text-violet-500", match: (p) => p.startsWith("/curriculum") },
+      { href: "/grammar", label: "Grammar", icon: Path, tint: "text-violet-500", match: (p) => p.startsWith("/grammar") },
       { href: "/courses", label: "Lessons", icon: GraduationCap, tint: "text-emerald-500", match: (p) => p.startsWith("/courses") },
       { href: "/vocabulary", label: "Vocabulary", icon: Cards, tint: "text-amber-500", match: (p) => p.startsWith("/vocabulary") },
       { href: "/podcast", label: "Podcast Room", icon: MicrophoneStage, tint: "text-cyan-500", match: (p) => p.startsWith("/podcast") },
@@ -121,6 +122,40 @@ const GENERAL_SECTIONS: NavSection[] = [
     ],
   },
 ];
+
+/**
+ * Product news — chrome, not a track destination.
+ *
+ * It is not in `sections` and not a `sharedNav` section like Progress and
+ * Admission. Those are learning surfaces framed by an exam, which is why
+ * English is right to refuse them; this is the team telling its readers what
+ * changed in the app they are both standing in, so no track may opt out of it
+ * and none of them owns it.
+ *
+ * That makes it a sibling of More and Profile rather than a nav item, and it
+ * lives *inside* More at every width — `MoreMenu` builds its row from this
+ * declaration. It cannot go in the scrolling nav: appended there it sat below
+ * Universities, off the bottom of a 900px window, and an unread badge nobody
+ * scrolls to is not a notification. It had its own pinned footer row for a
+ * while, which fixed the visibility but spent a permanent slot in the rail's
+ * last two rows on a surface most readers open a few times a year.
+ *
+ * So the badge moved to the More trigger — visible at every viewport height,
+ * one click deeper. `MoreMenu` owns that count; nothing else may render it, or
+ * the same unread state will be drawn twice and drift.
+ *
+ * Kept out of `mobileItems` too: the bottom bar is for surfaces a learner opens
+ * daily. Phones reach News the same way, through More.
+ */
+export const NEWS_HREF = "/news";
+
+export const NEWS_NAV: NavItem = {
+  href: NEWS_HREF,
+  label: "News",
+  icon: Megaphone,
+  tint: "text-rose-500",
+  match: (p) => p.startsWith("/news"),
+};
 
 export const TRACKS: Track[] = [
   {

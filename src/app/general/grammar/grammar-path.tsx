@@ -6,6 +6,8 @@ import { LESSONS } from "./grammar-data";
 import LessonStage from "./lesson-stage";
 import RoadmapRail from "./roadmap-rail";
 import { getServerSnapshot, getSnapshot, markCleared, subscribe } from "./progress-store";
+import { grammarLessonKey } from "@/lib/lessons/keys";
+import { useLessonXp } from "@/lib/lessons/progress-client";
 import { usePro } from "@/hooks/usePro";
 import { canAccess, isFreeGrammarLesson } from "@/lib/pro/access";
 import { ProPaywall } from "@/components/ProPaywall";
@@ -18,13 +20,16 @@ import { ProPaywall } from "@/components/ProPaywall";
  * lesson pins the override to it, so the board stays on the lesson you just
  * finished instead of jumping to the next one behind the cleared panel.
  *
- * Progress is local to the device. Writing it server-side would put General
- * grammar rows into the IELTS attempts feed and the XP economy
- * (src/lib/session-xp.ts) — a product call, not a UI one. When it is made,
- * call `recordPracticeSession` from `clear` below.
+ * Clearing a lesson now pays XP. It does *not* go through
+ * `recordPracticeSession` — a grammar tile is not an IELTS attempt and has no
+ * business in the attempts feed or the per-skill accuracy averages. It writes
+ * through the lesson ledger instead (`lib/lessons/award`), which is where every
+ * "I finished a lesson" on the site converges: one payout, once ever, plus the
+ * streak day. The localStorage copy stays as the signed-out path.
  */
 export default function GrammarPath() {
   const stored = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const { progress: remote, complete } = useLessonXp();
   const [override, setOverride] = useState<number | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const { isPro } = usePro();
@@ -32,8 +37,11 @@ export default function GrammarPath() {
 
   const doneSet = useMemo(() => {
     const known = new Set(LESSONS.map((l) => l.id));
-    return new Set(stored.filter((id) => known.has(id)));
-  }, [stored]);
+    const done = new Set(stored.filter((id) => known.has(id)));
+    // The account's own record, so the road remembers on a second browser.
+    for (const id of known) if (remote[grammarLessonKey(id)]) done.add(id);
+    return done;
+  }, [stored, remote]);
 
   const firstOpen = LESSONS.findIndex((l) => !doneSet.has(l.id));
   const currentIndex = firstOpen === -1 ? LESSONS.length - 1 : firstOpen;
@@ -52,11 +60,18 @@ export default function GrammarPath() {
     });
   }, []);
 
-  const clear = useCallback((id: string) => {
-    const index = LESSONS.findIndex((l) => l.id === id);
-    if (index !== -1) setOverride(index); // hold the board on the cleared lesson
-    markCleared(id);
-  }, []);
+  const clear = useCallback(
+    (id: string, source: HTMLElement) => {
+      const index = LESSONS.findIndex((l) => l.id === id);
+      if (index !== -1) setOverride(index); // hold the board on the cleared lesson
+      markCleared(id);
+      complete(
+        { kind: "grammar", key: grammarLessonKey(id), ids: { lessonId: id } },
+        { source, label: LESSONS[index]?.title },
+      );
+    },
+    [complete],
+  );
 
   const select = useCallback(
     (index: number) => {

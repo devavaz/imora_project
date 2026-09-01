@@ -31,8 +31,7 @@ const G = {
   width: 272,
   padTop: 46,
   padBottom: 30,
-  chapterGap: 34,
-  flag: 36,
+  chapterGap: 48,
 };
 
 type Placed = {
@@ -41,7 +40,6 @@ type Placed = {
   top: number;
   dx: number;
   chapterMark: string | null;
-  flagShift: number;
 };
 
 function place(
@@ -53,14 +51,12 @@ function place(
     const startsChapter = index > 0 && lesson.chapter !== lessons[index - 1].chapter;
     if (startsChapter) y += G.chapterGap;
     const dx = G.laneX[index % G.laneX.length];
-    const prevDx = index > 0 ? G.laneX[(index - 1) % G.laneX.length] : dx;
     const item: Placed = {
       lesson,
       index,
       top: y,
       dx,
       chapterMark: startsChapter ? (chapters[lesson.chapter]?.label ?? null) : null,
-      flagShift: prevDx === dx ? 0 : prevDx > dx ? -G.flag : G.flag,
     };
     y += G.stepY;
     return item;
@@ -81,7 +77,7 @@ const GLYPH: Record<State, string> = {
   done: "text-primary",
   now: "text-white",
   open: "text-foreground/75",
-  locked: "text-muted/45",
+  locked: "text-foreground/40",
 };
 
 export default function RoadmapRail({
@@ -140,12 +136,22 @@ export default function RoadmapRail({
 
   return (
     <aside className="relative flex h-full min-h-0 flex-col overflow-hidden border-border/60 bg-surface/30 max-[1119px]:border-t min-[1120px]:border-l">
-      <header className="flex shrink-0 items-center gap-2 border-b border-border/60 bg-white px-5 py-3.5">
-        <Path size={16} weight="duotone" className="text-primary" />
-        <span className="text-sm font-bold text-foreground">{title}</span>
-        <span className="tag ml-auto">
-          {doneIds.size}/{lessons.length}
-        </span>
+      <header className="shrink-0 border-b border-border/60 bg-white px-5 pb-3 pt-3.5">
+        <div className="flex items-center gap-2">
+          <Path size={16} weight="duotone" className="text-primary" />
+          <span className="text-sm font-bold text-foreground">{title}</span>
+          <span className="tag ml-auto">
+            {doneIds.size}/{lessons.length}
+          </span>
+        </div>
+        {/* A count is a fact; a bar is a distance. The path is 23 nodes long,
+            and "1/23" alone reads as "no progress" rather than "just started". */}
+        <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-border/70">
+          <div
+            className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
+            style={{ width: `${(doneIds.size / Math.max(1, lessons.length)) * 100}%` }}
+          />
+        </div>
       </header>
 
       <div
@@ -171,11 +177,10 @@ export default function RoadmapRail({
             <polyline
               points={walked.map((p) => `${p.x},${p.y}`).join(" ")}
               stroke="var(--color-primary)"
-              strokeOpacity={0.35}
-              strokeWidth={4}
+              strokeOpacity={0.9}
+              strokeWidth={8}
               strokeLinecap="round"
               strokeLinejoin="round"
-              strokeDasharray="1 9"
             />
           </svg>
 
@@ -189,7 +194,7 @@ export default function RoadmapRail({
                 {item.chapterMark && (
                   <p
                     className="absolute left-1/2 flex w-[238px] -translate-x-1/2 items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-muted before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
-                    style={{ top: item.top - 20 }}
+                    style={{ top: item.top - 26 }}
                   >
                     {item.chapterMark}
                   </p>
@@ -211,21 +216,19 @@ export default function RoadmapRail({
                     { top: item.top, "--dx": `${item.dx}px`, "--i": item.index } as React.CSSProperties
                   }
                 >
+                  {/* Halo only. The floating "Next" flag used to sit here and
+                      collided with the chapter rule whenever the live tile
+                      opened a chapter — while saying nothing the saturated
+                      green fill, the halo and the bob do not already say. */}
                   {state === "now" && (
-                    <>
-                      <span className="gp-halo pointer-events-none absolute -inset-3 rounded-full" aria-hidden />
-                      <span
-                        className="gp-bob pane pane-overlay absolute left-1/2 top-0 z-[3] whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-foreground"
-                        style={{ translate: `calc(-50% + ${item.flagShift}px) calc(-100% - 8px)` }}
-                      >
-                        Next
-                      </span>
-                    </>
+                    <span className="gp-halo pointer-events-none absolute -inset-3 rounded-full" aria-hidden />
                   )}
 
                   <span
                     aria-hidden
                     className={`absolute inset-[5px] rotate-45 rounded-[13px] transition-transform duration-200 ease-out ${TILE[state]} ${
+                      state === "now" ? "gp-bob" : ""
+                    } ${
                       locked ? "" : "group-hover:-translate-y-[3px] group-active:translate-y-0"
                     } ${isSelected && state !== "now" ? "ring-2 ring-primary/45" : ""}`}
                   />
@@ -240,7 +243,7 @@ export default function RoadmapRail({
                   {(state === "done" || locked) && (
                     <span
                       aria-hidden
-                      className="absolute bottom-1 right-1 grid h-[18px] w-[18px] place-items-center rounded-full bg-white text-primary ring-1 ring-black/[0.06]"
+                      className="absolute bottom-[3px] left-1/2 grid h-[18px] w-[18px] -translate-x-1/2 place-items-center rounded-full bg-white text-primary ring-1 ring-black/[0.06]"
                     >
                       {locked ? (
                         <Lock size={10} weight="fill" className="text-muted/60" />
@@ -268,7 +271,7 @@ export default function RoadmapRail({
         <button
           type="button"
           onClick={onStart}
-          className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97]"
+          className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-white px-6 py-3 text-sm font-bold text-primary ring-1 ring-primary/30 transition-all hover:bg-primary/[0.06] active:scale-[0.97]"
         >
           {doneIds.size > 0 ? "Continue" : "Start lesson"}
           <ArrowRight size={15} weight="bold" />

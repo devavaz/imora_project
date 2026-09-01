@@ -176,7 +176,7 @@ describe("showsSaleBar", () => {
     expect(showsSaleBar("/admission/packages/ivy-league/personal-statement")).toBe(false);
     expect(showsSaleBar("/general")).toBe(false);
     expect(showsSaleBar("/general/grammar")).toBe(false);
-    expect(showsSaleBar("/curriculum")).toBe(false);
+    expect(showsSaleBar("/grammar")).toBe(false);
   });
 
   it("hides on a drill player (exam shell) but not on the skill hubs", () => {

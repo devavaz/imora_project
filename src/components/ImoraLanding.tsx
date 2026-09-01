@@ -184,10 +184,20 @@ export default function ImoraLanding() {
               </span>
             </h1>
 
+            {/*
+              No counts here on purpose. The same 200+ / 2,700+ / four-skills
+              line is already stated three times below — the Pillars body, its
+              fact chips, and the closing CTA — and a reader who has not yet been
+              told what any of it is *for* reads a number as a spec, not a
+              reason to stay. So the hero spends its words on the promise and
+              lets the page below carry the proof: what you sit, what comes back,
+              and where it ends. The last clause is the whole argument for Imora
+              over a prep course, so it is the sentence the reader leaves on.
+            */}
             <p className="rise rise-2 mt-6 max-w-2xl rounded-2xl bg-[rgba(3,80,150,0.18)] px-6 py-2.5 text-[16.5px] leading-relaxed text-white backdrop-blur-sm md:rounded-full [text-shadow:0_1px_12px_rgba(3,60,120,0.5)]">
-              200+ real Cambridge mocks, 2,700+ adaptive drills and AI marking on
-              all four skills — then a mentor who takes you from your band to the
-              acceptance letter.
+              Sit real Cambridge papers on the screen the exam uses. Get all four
+              skills marked with the reasons behind the number. Then keep one
+              mentor the whole way to the acceptance letter.
             </p>
 
           </div>

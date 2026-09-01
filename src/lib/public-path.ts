@@ -11,6 +11,7 @@ const PUBLIC_EXACT = new Set([
   "/general",
   "/general/grammar",
   "/partners",
+  "/news",
   "/auth/action",
   "/profile/about",
   "/learn",
@@ -22,7 +23,7 @@ const PUBLIC_EXACT = new Set([
   "/drills/reading",
   "/drills/listening",
   "/courses",
-  "/curriculum",
+  "/grammar",
   "/vocabulary",
   "/podcast",
 ]);
@@ -38,6 +39,9 @@ export function isPublicPath(pathname: string | null): boolean {
   // Drill type catalogs (the runner is the same path with ?id=)
   if (/^\/drills\/[^/]+$/.test(pathname)) return true;
   if (/^\/podcast\/[^/]+$/.test(pathname)) return true;
+  // A news post's permalink — the address an announcement is shared at, so it
+  // cannot sit behind the sign-in gate.
+  if (/^\/news\/[^/]+$/.test(pathname)) return true;
   // Deck browse, not /vocabulary/review or /vocabulary/:id/review
   if (
     /^\/vocabulary\/[^/]+$/.test(pathname) &&

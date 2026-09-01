@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 import { getListenEpisodes } from "@/data/bbc/queries";
+import { NEWS } from "@/data/news";
 
 const siteUrl = "https://imora.uz";
 
@@ -21,9 +22,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${siteUrl}/drills/reading`,   lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
     { url: `${siteUrl}/drills/listening`, lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
     { url: `${siteUrl}/courses`,       lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
-    { url: `${siteUrl}/curriculum`,    lastModified: now, changeFrequency: "weekly",  priority: 0.7 },
+    { url: `${siteUrl}/grammar`,       lastModified: now, changeFrequency: "weekly",  priority: 0.7 },
     { url: `${siteUrl}/vocabulary`,    lastModified: now, changeFrequency: "weekly",  priority: 0.7 },
     { url: `${siteUrl}/podcast`,       lastModified: now, changeFrequency: "weekly",  priority: 0.7 },
+    { url: `${siteUrl}/news`,          lastModified: now, changeFrequency: "weekly",  priority: 0.5 },
     { url: `${siteUrl}/privacy`,       lastModified: now, changeFrequency: "yearly",  priority: 0.3 },
     { url: `${siteUrl}/terms`,         lastModified: now, changeFrequency: "yearly",  priority: 0.3 },
     { url: `${siteUrl}/refund-policy`, lastModified: now, changeFrequency: "yearly",  priority: 0.3 },
@@ -56,6 +58,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.6,
   }));
 
+  // ── News posts ───────────────────────────────────────────────────────────────
+  // `lastModified` is the publish day: a post is edited for typos, not rewritten.
+  const newsPages: MetadataRoute.Sitemap = NEWS.map((post) => ({
+    url: `${siteUrl}/news/${post.id}`,
+    lastModified: new Date(post.date),
+    changeFrequency: "yearly" as const,
+    priority: 0.4,
+  }));
+
   // ── BBC podcast episode pages ────────────────────────────────────────────────
   const episodes = getListenEpisodes();
   const episodePages: MetadataRoute.Sitemap = episodes.map((ep) => ({
@@ -70,6 +81,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...skillPages,
     ...readingDrillPages,
     ...listeningDrillPages,
+    ...newsPages,
     ...episodePages,
   ];
 }

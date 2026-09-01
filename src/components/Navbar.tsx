@@ -75,6 +75,7 @@ function NavbarContent() {
       "/planner",
       "/vocabulary",
       "/admission",
+      "/news",
     ];
     let cancelled = false;
     const run = () => {
@@ -202,6 +203,11 @@ function NavbarContent() {
         {/* Pinned bottom section */}
         <div className="shrink-0 border-t border-border/60 bg-surface/40 px-2.5 pt-2.5 pb-2.5">
           <div className="pb-1">
+            {/* News used to sit here as its own pinned row. It is inside More
+                now at every width, which is why that trigger carries the unread
+                badge — the footer is two rows of chrome above the profile, and
+                a third made the rail bottom read as a list of destinations
+                rather than the app's edge. */}
             <MoreMenu active={activeTrack} />
           </div>
 

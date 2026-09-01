@@ -23,7 +23,7 @@ const PRACTISE = [
   { href: "/tests", label: "Mock tests" },
   { href: "/drills", label: "Drills" },
   { href: "/courses", label: "Courses" },
-  { href: "/curriculum", label: "Curriculum" },
+  { href: "/grammar", label: "Grammar" },
   { href: "/vocabulary", label: "Vocabulary" },
   { href: "/podcast", label: "Podcast Room" },
 ] as const;

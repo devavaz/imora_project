@@ -10,7 +10,8 @@ import {
   Sparkle,
   Handshake,
 } from "@phosphor-icons/react";
-import { TRACKS, type Track } from "@/lib/tracks";
+import { NEWS_HREF, NEWS_NAV, TRACKS, type Track } from "@/lib/tracks";
+import { useUnreadNews } from "@/lib/news";
 
 /**
  * "More" flyout — holds the exam switcher plus low-frequency links.
@@ -29,6 +30,11 @@ export default function MoreMenu({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const compact = variant === "compact";
+  // This menu is the only way to News at every width — the rail no longer
+  // pins its own row — so both triggers have to carry the unread signal, or a
+  // published post is invisible until someone opens the menu for another
+  // reason. The dot is on the trigger, the count on the row it belongs to.
+  const unreadNews = useUnreadNews();
 
   useEffect(() => {
     if (!open) return;
@@ -54,14 +60,20 @@ export default function MoreMenu({
           onClick={() => setOpen((v) => !v)}
           aria-haspopup="menu"
           aria-expanded={open}
-          aria-label="More"
-          className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+          aria-label={unreadNews > 0 ? `More — ${unreadNews} unread` : "More"}
+          className={`relative flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
             open
               ? "bg-primary/10 text-primary"
               : "text-muted hover:bg-surface hover:text-foreground"
           }`}
         >
           <DotsThree size={24} weight="bold" />
+          {unreadNews > 0 && (
+            /* Bare dot, no count: the number belongs on the row it labels,
+               inside the menu. Ringed in the bar's own white so it reads as a
+               marker on the button rather than a smudge behind it. */
+            <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary ring-2 ring-white" />
+          )}
         </button>
       ) : (
         <button
@@ -69,6 +81,7 @@ export default function MoreMenu({
           onClick={() => setOpen((v) => !v)}
           aria-haspopup="menu"
           aria-expanded={open}
+          aria-label={unreadNews > 0 ? `More — ${unreadNews} unread` : undefined}
           className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-[15px] font-semibold transition-colors ${
             open
               ? "bg-primary/10 text-primary"
@@ -84,6 +97,18 @@ export default function MoreMenu({
             className={open ? "text-primary" : "text-foreground/70"}
           />
           <span className="flex-1 text-left">More</span>
+          {unreadNews > 0 && (
+            /* Capped at 9 so the pill stays circular on a 180px rail. Sits
+               before the caret: the caret says "this opens", the badge says
+               "there is something inside" — reversed, the count reads as a
+               label on the caret. */
+            <span
+              aria-label={`${unreadNews} unread`}
+              className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-black leading-none text-white"
+            >
+              {unreadNews > 9 ? "9+" : unreadNews}
+            </span>
+          )}
           <CaretRight size={12} weight="bold" className="shrink-0 text-muted" />
         </button>
       )}
@@ -138,6 +163,7 @@ export default function MoreMenu({
             Resources
           </p>
           {[
+            { href: NEWS_NAV.href, label: NEWS_NAV.label, icon: NEWS_NAV.icon },
             { href: "/pricing", label: "Upgrade to Pro", icon: Sparkle },
             { href: "/partners", label: "Become a Partner", icon: Handshake },
           ].map((link) => {
@@ -154,6 +180,14 @@ export default function MoreMenu({
                 <span className="min-w-0 flex-1 truncate text-[14px] font-bold">
                   {link.label}
                 </span>
+                {link.href === NEWS_HREF && unreadNews > 0 && (
+                  <span
+                    aria-label={`${unreadNews} unread`}
+                    className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-black leading-none text-white"
+                  >
+                    {unreadNews > 9 ? "9+" : unreadNews}
+                  </span>
+                )}
               </Link>
             );
           })}

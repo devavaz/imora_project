@@ -5,6 +5,15 @@ const CAMBRIDGE_BOOKS = ["./src/data/cambridge/books/**/*"];
 /** TTS listening bodies (~3.4MB). Listing uses episodes-index.json; only
  *  drill-open routes read the full catalog via fs. Do not add this to /home. */
 const TTS_EPISODES = ["./src/data/tts/episodes.json"];
+/**
+ * Grammar curriculum lesson bodies and the practice sets that follow them, both
+ * read off disk (bodies.server.ts / practice.server.ts). Two globs, one const:
+ * a lesson that ships without its exercises silently loses its practice gate.
+ */
+const CURRICULUM_LESSONS = [
+  "./src/data/curriculum/lessons/**/*",
+  "./src/data/curriculum/exercises/**/*",
+];
 
 const nextConfig: NextConfig = {
   // Don't leak framework fingerprint; tiny response-size win.
@@ -37,6 +46,11 @@ const nextConfig: NextConfig = {
     "/api/speaking/cues": CAMBRIDGE_BOOKS,
     "/api/planner/**": CAMBRIDGE_BOOKS,
     "/podcast/[id]": ["./src/data/bbc/episodes.json"],
+    "/grammar": CURRICULUM_LESSONS,
+    // The lesson-XP route resolves a curriculum node by reading its body off
+    // disk — without this entry every `/curriculum` completion 400s in
+    // production while working fine locally.
+    "/api/lessons/**": CURRICULUM_LESSONS,
   },
 
   // Per-page tree-shaking for icon and SDK barrel imports.
@@ -172,7 +186,13 @@ const nextConfig: NextConfig = {
 
   // Courses opens on the "All" view by default.
   async redirects() {
-    return [{ source: "/courses", destination: "/courses/all", permanent: false }];
+    return [
+      { source: "/courses", destination: "/courses/all", permanent: false },
+      // The grammar path moved off /curriculum. Permanent (308) so the old URL
+      // hands its ranking over rather than competing with the new one — it has
+      // been in the sitemap, and it is what any existing link points at.
+      { source: "/curriculum", destination: "/grammar", permanent: true },
+    ];
   },
 
   // Proxy Firebase Auth handler to the custom domain so the Google Sign-in

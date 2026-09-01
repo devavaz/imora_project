@@ -9,7 +9,7 @@
     "admission:index": "node scripts/admission/build-index.mjs",
     "admission:validate": "node scripts/admission/validate.mjs",
     "admission:numbers": "node scripts/admission/check-numbers.mjs",
-    "admission:build": "for p in foundation italy; do node scripts/admission/build-index.mjs $p && node scripts/admission/validate.mjs $p || exit 1; done",
+    "admission:build": "for p in foundation italy germany united-kingdom switzerland south-korea turkiye united-states canada australia austria poland hungary china japan; do node scripts/admission/build-index.mjs $p && node scripts/admission/validate.mjs $p || exit 1; done",
     "dev": "next dev",
     "prebuild": "node --no-warnings scripts/cambridge/gen-catalog-index.mjs && node --no-warnings scripts/bbc/gen-episodes-index.mjs && node --no-warnings scripts/tts/gen-episodes-index.mjs",
     "build": "next build",

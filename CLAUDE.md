@@ -505,6 +505,57 @@ After any exam or drill submission, call `recordPracticeSession()` from `src/lib
 
 XP policy is in `src/lib/session-xp.ts`: server-scored exams earn 10 XP/correct (max 200), client-reported drills earn 5 XP/correct (max 50) to limit farming. Levels are computed from XP in `src/lib/levels.ts` (threshold = 100 × (level-1)²).
 
+### Lesson XP
+
+Practice sessions are one XP path; **finishing a lesson is the other**, and it has exactly one implementation: `awardLessonCompletion()` in `src/lib/lessons/award.ts`. All four lesson surfaces go through it — `/courses`, `/admission/packages/*`, `/grammar` and `/general/grammar` (The Road) — and each pays `XP_PER_LESSON` (25, shared with imoramobile via `src/lib/curriculum-core.ts`), plus the day's streak, the `dailyActivity` row (lesson count, study seconds, one problem solved) and ranked XP under the leaderboard's own daily cap.
+
+Idempotency is the completion map `profiles/{uid}.courseProgress`, not a client flag: **one key, one payout, forever**. Keys are built in `src/lib/lessons/keys.ts` — course keys keep their bare `<skill>/<course>/<lesson>` shape; the others are namespaced (`admission/…`, `curriculum/…`, `grammar/…`). Write them as a **dotted path** (`courseProgress.<key>`): `set(..., {merge:true})` on this store *replaces* a top-level object instead of deep-merging it (`lib/db/patch.ts`), so the nested form wipes the whole map and re-arms the XP guard for every lesson already paid for. `src/lib/lessons/award.test.ts` locks that down.
+
+### Lesson practice (exercises)
+
+**Naming.** The grammar path lives at **`/grammar`** (sidebar: "Grammar") — it was `/curriculum` until the rename, and `next.config.ts` keeps a permanent 308 off the old URL. Everything *behind* the route still says `curriculum` on purpose and must stay that way: `src/data/curriculum/**` (bodies + exercise sets), `src/lib/curriculum-core.ts` (the `@shared` module imoramobile imports), the `kind: "curriculum"` API value, and above all the `curriculum/<node>` completion keys — those are persisted in `profiles.courseProgress` for real accounts, so renaming the namespace would orphan every completion and re-pay the XP behind it. The URL is a name; the key is a record.
+
+A lesson body teaches; the exercises are where the reader finds out whether they learned it. A `/grammar` lesson is **three screens — read → practise → done** (`src/app/grammar/stage.tsx`), and the XP is paid on the third: reading is exposure, answering is evidence.
+
+The screens exist to keep the footer honest. When practice sat under the article in the same scroll, one button was gated on two different things and needed a checklist beside it saying which half was still owed. **One screen, one job, one button** — a disabled button never needs a caption, because the screen it sits under is the caption. Moving between screens is *not* navigation: the node never changes and nothing advances to the next lesson until the reader presses for it on the done screen. Both panes stay mounted with `display` toggled inline (not a utility class, which would lose the specificity fight) so going back to re-read a rule cannot throw away a half-finished set. One progress bar spans the lesson — reading fills the first half, practice the second.
+
+**Two budgets govern authoring, and both are enforced by tests rather than left as taste.**
+
+**Body length** — `src/data/curriculum/body-budget.ts`. A rule node is **160–340 words** of prose (a `/courses` lesson is ~1,100 for scale); the `start` preface gets 300–620 because it argues rather than teaches. A node has four jobs and no more: what the rule is and what it costs, the one mechanic that makes it usable, the wrong version learners actually write beside the right one, and where it is scored. `bodies.test.ts` fails the build on an overrun and on a body that is unbroken prose (every one carries at least one `Compare`/`Callout`/`Steps`/table). Component tags and table pipes are stripped from the count, so a lesson cannot buy budget by moving a paragraph into a table.
+
+**Exercise kinds** — four, and they are a **ladder, not a menu** (`EXERCISE_LADDER` in `types.ts`):
+
+| Rung | Kind | Demands | Interaction |
+|---|---|---|---|
+| 1 | `verdict` | *notice* — is this sentence wrong? | two buttons; a wrong sentence must carry its `fix` |
+| 2 | `gap` | *choose* — which form fills the blank | 2–4 options of the *same* thing; the pick drops into the sentence |
+| 3 | `error-hunt` | *repair* — which word, and what instead | tap the token; the correction replaces it in place |
+| 4 | `builder` | *produce* — write the structure from parts | tap-to-place tiles, never drag (needs a pointer polyfill on iOS, dead to keyboards) |
+
+`validateSet` enforces that a set **climbs**: kinds appear in non-decreasing rung order, at least two distinct kinds, 2–5 exercises. So every set ends on the hardest rung it uses, and production is where it finishes — noticing an error and being able to write the structure that avoids one are different skills, and only the last rung moves a band. Free-text ("rewrite this sentence") is deliberately absent: it cannot be graded without shipping the answer key to the client or sending every keypress to a model; `builder` is the honest version.
+
+The engine is pure and `@shared`-shaped like `curriculum-core.ts`, so imoramobile can take it as-is: `src/lib/exercises/types.ts` (the `Exercise` union + the ladder), `check.ts` (grading, the seeded bank shuffle, `validateExercise`, `validateSet`), `score.ts` (the bonus). None of the tap kinds has a Check button — the tap is the answer — and an un-settled pick is by definition a wrong one (a correct answer settles on the spot), which is how a standing wrong choice is marked without any extra state.
+
+**Authoring is a JSON file, not more MDX**: `src/data/curriculum/exercises/<node-id>.json`, read by `practice.server.ts` beside the body. Answer keys stay out of MDX because the body sanitizer escapes `{`/`}`. A broken exercise is dropped on load (one typo must not take a lesson page down) and `src/data/curriculum/exercises.test.ts` is what fails loudly instead — it checks every set against the engine, requires both kinds in a set, and requires each builder to carry at least one distractor. **Gotchas:** tile banks are matched by a real subset-permutation search (`matchTiles`), so a reworded `accept` with a stale bank is caught rather than trapping a reader; and the bank shuffle is seeded from the exercise id, so server and client agree and a re-render never reshuffles tiles under a finger. New sets need `src/data/curriculum/exercises/**` traced in `next.config.ts` (already there) or practice vanishes in production only.
+
+Gamification: a flawless set (every exercise first try, none revealed) pays `PRACTICE_BONUS_XP` on top of the lesson, and the deck shows the bonus **while it is still winnable** rather than announcing it afterwards. It is client-reported, so it is bounded twice — only a lesson that actually has exercises can claim it, and it is idempotent per lesson key like every other lesson payout.
+
+Client side: `useLessonXp()` (`src/lib/lessons/progress-client.ts`) is the map, the write and the reward in one hook — `complete(vars, { source })` marks the lesson, bumps XP optimistically, and calls `celebrateXp()` so the pressed button pops and a "+25 XP" badge arcs into `#xp-pill` (or the toast pill on boards that have none). It no-ops on an already-finished lesson and never promises XP to a signed-out reader. Endpoints: `POST /api/lessons/progress` for every kind (paid content is gated there as well as on the page); `/api/courses/lesson-progress` stays for the courses client and the mobile app and writes through the same helper. Adding a fifth surface means a key builder, a `resolveLesson()` branch in `resolve.server.ts`, and nothing else.
+
+### Product news
+
+`/news` is the changelog the app shows its own learners, and `src/data/news.ts` is the publish button: add an entry at the top of `NEWS`, deploy, done. No Firestore collection and no admin screen — news is written by the team, not a user, so a TS file that ships with the build cannot render a half-written draft. `news.test.ts` fails on an out-of-order list, a duplicate id or an off-site link.
+
+Ids are permanent: they anchor a post (`/news#vocabulary-games`) **and** they are the read-state key, so renaming one re-notifies everyone who had already read it. Dates are plain `YYYY-MM-DD` calendar days, parsed and formatted from the string (`src/lib/news.ts`) rather than through `new Date()` — an instant would put the same post on different days for a reader in Tashkent and one in London, and a locale-formatted date would break hydration.
+
+Unread state is device-local (`localStorage: imora.news.seen`, a list of ids) and deliberately does not reconcile with the account: nothing here gates access, so re-reading a post on a second phone costs nothing and a server round trip would buy nothing. Two rules decide the count — a post is unread until its **id** is stored (not until a timestamp passes, which two same-day posts would race), and only posts from the last `UNREAD_WINDOW_DAYS` can be unread at all, so a first-time visitor is not met with the whole archive as a "9+" badge.
+
+Each post also has a permalink at `/news/<id>` (public, in the sitemap, `generateStaticParams` over the whole list) — the address an announcement is shared at, since the feed marks everything read on sight. `detail` is the longer body shown only there; `screens` is a gallery of iPhone frames (`phone-mockup.tsx`). A screen with no `src` draws a skeleton of the app's own layout rather than a grey box — an announcement written ahead of the build is claiming the screen exists, so it should look like it does; dropping a capture in `/public` and naming it in `src/data/news.ts` is the whole swap.
+
+The pure half of the logic (dates, the unread rule) is `src/lib/news-core.ts`, not `news.ts` — the permalink renders on the server, and a `"use client"` module's exports are references there, not callable functions. Same reason the category chip lives in `post-parts.tsx`: Phosphor icons render through a React context and cannot mount in a server component.
+
+`MoreMenu` owns the badge and is the only route to News at every width — the rail's scrolling nav puts it below the fold on a 900px window, and its pinned footer has no slot to spare. Nothing else may render the count, or the same unread state gets drawn twice and drifts.
+
 ### Content cache
 
 `src/lib/content-cache.ts` — dual-layer TTL cache wrapping content reads (local JSON + Neon/Firestore fallbacks):

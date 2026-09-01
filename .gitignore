@@ -33,6 +33,8 @@ scripts/tts/*.log
 scripts/tts/*-queue.json
 scripts/tts/*.state.json
 scripts/tts/__pycache__/
+__pycache__/
+*.pyc
 
 # debug
 npm-debug.log*

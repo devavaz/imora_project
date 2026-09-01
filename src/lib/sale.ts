@@ -158,9 +158,9 @@ export function showsSaleBar(pathname: string | null | undefined): boolean {
   }
 
   // Path boards are full-viewport — the bar would push Start lesson off a
-  // laptop screen. English track lives under /general; IELTS Curriculum at
-  // /curriculum.
-  if (segments[0] === "general" || segments[0] === "curriculum") return false;
+  // laptop screen. English track lives under /general; the IELTS grammar path
+  // at /grammar.
+  if (segments[0] === "general" || segments[0] === "grammar") return false;
 
   return true;
 }

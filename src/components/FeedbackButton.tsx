@@ -73,6 +73,11 @@ const HIDDEN_ROUTES = [
   "/tests/writing",
   "/tests/speaking",
   "/drills/",
+  // Full-height lesson players: the widget is fixed bottom-right, which is
+  // exactly where these pages put the path rail's own button — it sat on top
+  // of the CTA.
+  "/grammar",
+  "/general/grammar",
 ];
 
 const PLACEHOLDER: Record<Category, string> = {

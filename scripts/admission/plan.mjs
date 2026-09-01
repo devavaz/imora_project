@@ -41,6 +41,24 @@ export function premiseOf(plan) {
   return plan.premise || "choose which university abroad to apply to";
 }
 
+/**
+ * The lesson's opening angle — the fact, contradiction or agent sentence it
+ * should open on, written into the plan by hand.
+ *
+ * A ten-lesson procedure package fails in one specific way: every lesson opens
+ * by announcing its own topic ("Bu darsda vizani ko’rib chiqamiz"), and the
+ * reader stops at lesson three. `shape` fixes how a lesson is BUILT; `hook`
+ * fixes where it STARTS, which is the sentence that decides whether the lesson
+ * is read at all.
+ *
+ * It is a research instruction as much as an editorial one, which is why it is
+ * injected into the dossier prompt too: a hook the dossier cannot support is a
+ * fabrication, and the writer is told to drop it rather than assert it.
+ */
+export function hookOf(lesson) {
+  return lesson?.hook || "";
+}
+
 export function briefDirFor(plan) {
   const dir = path.join(root, "scripts/admission/briefs", plan.brief || plan.package);
   if (!fs.existsSync(path.join(dir, "_contract.md"))) {
