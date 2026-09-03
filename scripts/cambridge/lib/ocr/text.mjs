@@ -6,8 +6,20 @@
  * the whole agreement check meaningless.
  */
 import { readFileSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
-const WORD_LIST = "/usr/share/dict/words";
+/**
+ * The wordlist is vendored (see web2.README), not read from
+ * /usr/share/dict/words.
+ *
+ * That path exists on macOS and not on ubuntu-latest, which made this module's
+ * "pure and deterministic" promise false across machines. It failed in two
+ * directions and both were quiet: the OCR tests passed locally and failed on
+ * CI, and `cambridge:audit` — the same scorer behind a `--fail-below 0.80`
+ * gate — scored every passage as damaged on any box without the file, because
+ * an absent list degraded to an empty Set and every real word read as junk.
+ */
+const WORD_LIST = new URL("./web2.txt", import.meta.url);
 
 /** Fold to a form where two engines' readings of the same page should match. */
 export function normalizeForCompare(s) {
@@ -68,12 +80,18 @@ export function coverage(sub, sup) {
 let dictCache = null;
 export function dictionary() {
   if (dictCache) return dictCache;
+  // Loud, not empty. A missing list used to yield a dictionary of size zero,
+  // which is not "no opinion" — it is the opinion that every word is junk,
+  // and it reaches the caller as a plausible-looking score.
+  if (!existsSync(WORD_LIST)) {
+    throw new Error(
+      `OCR wordlist missing at ${fileURLToPath(WORD_LIST)} — incomplete checkout.`,
+    );
+  }
   dictCache = new Set();
-  if (existsSync(WORD_LIST)) {
-    for (const w of readFileSync(WORD_LIST, "utf8").split("\n")) {
-      const t = w.trim().toLowerCase();
-      if (t) dictCache.add(t);
-    }
+  for (const w of readFileSync(WORD_LIST, "utf8").split("\n")) {
+    const t = w.trim().toLowerCase();
+    if (t) dictCache.add(t);
   }
   return dictCache;
 }
