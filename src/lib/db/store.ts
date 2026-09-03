@@ -1,5 +1,6 @@
 import { randomBytes } from "crypto";
 import { applyDocumentUpdates } from "./patch";
+import { isFieldValue, type FieldValueOp } from "./field-value";
 import { httpClient, withTransaction, type SqlClient } from "./client";
 
 const NUMERIC_ORDER = new Set([
@@ -24,12 +25,87 @@ function assertIdent(name: string, label: string): string {
   return name;
 }
 
+/**
+ * Document ids carry real-world keys, not code constants: email_unsubscribes
+ * is keyed by the address itself (user@example.com), so @ has to be legal
+ * here. Both the collection and the id reach Postgres as bound parameters
+ * ($1/$2), never as interpolated identifiers, so this is a shape check rather
+ * than an injection defence: non-empty, bounded, and no control characters.
+ */
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+
+function assertDocId(id: string): string {
+  if (!id || id.length > 400 || CONTROL_CHARS.test(id)) {
+    throw new Error("Invalid id");
+  }
+  return id;
+}
+
 function jsonPath(field: string): string {
   const parts = field.split(".").map((p) => {
     if (!/^[A-Za-z0-9_]+$/.test(p)) throw new Error(`Invalid field "${field}"`);
     return p;
   });
   return `'{${parts.join(",")}}'`;
+}
+
+/**
+ * `serverTimestamp` rendered by Postgres in exactly the shape
+ * `new Date().toISOString()` produces, so a value written by either path sorts
+ * and parses the same as the other.
+ */
+const SQL_NOW_ISO = `to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
+/**
+ * Compile a merge payload into one SQL expression over `base` (the row's
+ * current `data`), or return null when the payload needs the JS path.
+ *
+ * Covers what nearly every merge write in the product is made of: plain
+ * top-level values, `increment`, and `serverTimestamp`. Dotted paths,
+ * `arrayUnion` and `delete` fall back to read-then-write in `applyDocumentUpdates`.
+ *
+ * Why: a merge that reads the document, patches it in JS and upserts the whole
+ * thing is two round trips and a lost-update race — a concurrent `xp`
+ * increment landing between the read and the write is silently overwritten.
+ * Done as a single `UPDATE ... SET data = jsonb_set(base || $plain, ...)` the
+ * database applies the increment against the row it holds, atomically.
+ *
+ * Semantics mirror `applyDocumentUpdates(existing, data, { merge: true })`:
+ * top-level keys replace (jsonb `||` is a shallow merge) and a non-numeric
+ * current value increments from zero.
+ */
+export function buildMergeSql(
+  base: string,
+  data: DocData,
+  params: unknown[],
+): string | null {
+  const plain: Record<string, unknown> = {};
+  const ops: Array<[string, FieldValueOp]> = [];
+  for (const [key, raw] of Object.entries(data)) {
+    if (key.includes(".")) return null;
+    if (!/^[A-Za-z0-9_]+$/.test(key)) return null;
+    if (isFieldValue(raw)) {
+      if (raw._fv === "arrayUnion" || raw._fv === "delete") return null;
+      ops.push([key, raw]);
+    } else if (raw !== undefined) {
+      // `undefined` is dropped by JSON.stringify on the JS path too, so the
+      // key is left untouched rather than nulled.
+      plain[key] = raw;
+    }
+  }
+  params.push(JSON.stringify(plain));
+  let expr = `${base} || $${params.length}::jsonb`;
+  for (const [key, op] of ops) {
+    const path = `'{${key}}'`;
+    if (op._fv === "increment") {
+      params.push(op.n);
+      const current = `CASE WHEN jsonb_typeof(${base} #> ${path}) = 'number' THEN (${base} #>> ${path})::numeric ELSE 0 END`;
+      expr = `jsonb_set(${expr}, ${path}, to_jsonb(${current} + $${params.length}::numeric))`;
+    } else {
+      expr = `jsonb_set(${expr}, ${path}, to_jsonb(${SQL_NOW_ISO}))`;
+    }
+  }
+  return expr;
 }
 
 /**
@@ -70,7 +146,7 @@ export class DocRef {
     private readonly exec: StoreExec,
   ) {
     assertIdent(col, "collection");
-    assertIdent(id, "id");
+    assertDocId(id);
   }
 
   get path() {
@@ -280,12 +356,39 @@ class StoreExec {
       await this.upsert(ref, next);
       return;
     }
+    // One statement: insert the JS-computed document when the row is new,
+    // otherwise merge in SQL against the row as it is *now* (see buildMergeSql).
+    const params: unknown[] = [ref.col, ref.id];
+    const mergeExpr = buildMergeSql("documents.data", data, params);
+    if (mergeExpr) {
+      const fresh = applyDocumentUpdates(null, data, { merge: true });
+      params.push(JSON.stringify(fresh));
+      await this.client.query(
+        `INSERT INTO documents (collection, id, data, updated_at)
+         VALUES ($1, $2, $${params.length}::jsonb, now())
+         ON CONFLICT (collection, id)
+         DO UPDATE SET data = ${mergeExpr}, updated_at = now()`,
+        params,
+      );
+      return;
+    }
     const cur = await this.get(ref);
     const next = applyDocumentUpdates(cur.data() ?? null, data, { merge: true });
     await this.upsert(ref, next);
   }
 
   async update(ref: DocRef, data: DocData): Promise<void> {
+    const params: unknown[] = [ref.col, ref.id];
+    const mergeExpr = buildMergeSql("documents.data", data, params);
+    if (mergeExpr) {
+      const rows = await this.client.query<{ id: string }>(
+        `UPDATE documents SET data = ${mergeExpr}, updated_at = now()
+         WHERE collection = $1 AND id = $2 RETURNING id`,
+        params,
+      );
+      if (rows.length === 0) throw new Error(`No document to update: ${ref.path}`);
+      return;
+    }
     const cur = await this.get(ref);
     if (!cur.exists) throw new Error(`No document to update: ${ref.path}`);
     const next = applyDocumentUpdates(cur.data() ?? {}, data, { merge: true });
@@ -361,7 +464,15 @@ class StoreExec {
           cache.set(key, undefined);
           continue;
         }
-        const current = cache.has(key) ? cache.get(key) : (await load(op.ref)).data();
+        // A plain (non-merge) set replaces the row outright, so the current
+        // value is never read: one SELECT ... FOR UPDATE fewer per new
+        // session, recent-list, skills and dedupe document.
+        const needsCurrent = op.kind === "update" || op.merge;
+        if (needsCurrent && !cache.has(key)) await load(op.ref);
+        // Read through the cache, not `DocSnap.data()`: that returns `{}` for
+        // a missing row, which hid a `tx.update` on a document that did not
+        // exist behind a silent upsert.
+        const current = needsCurrent ? cache.get(key) : undefined;
         if (op.kind === "update" && current === undefined) {
           throw new Error(`No document to update: ${op.ref.path}`);
         }
