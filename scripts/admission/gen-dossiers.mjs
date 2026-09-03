@@ -17,7 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { runCoursesCli, coursesCliName } from "../courses/cli.mjs";
 import { stripMath, stripArrows } from "../courses/lesson-clean.mjs";
-import { loadPlan, briefDirFor, parseArgs, applyShard, premiseOf } from "./plan.mjs";
+import { loadPlan, briefDirFor, parseArgs, applyShard, premiseOf, hookOf } from "./plan.mjs";
 
 // Research is far slower than writing: the CLI browses a dozen official portals
 // before it drafts, and several of them are slow government sites.
@@ -62,10 +62,24 @@ WRITE THE DOSSIER FOR LESSON ${index + 1}:
 - what it must cover: ${lesson.summary}
 - assigned structural shape for the finished lesson: ${lesson.shape}
 - subject area: ${lesson.domain}
-- required content: ${lesson.must}
+- required content: ${lesson.must}${
+    hookOf(lesson)
+      ? `
+- THE ANGLE THE LESSON WILL OPEN ON, which you must settle one way or the other:
+  ${hookOf(lesson)}
+  Treat this as a claim to be checked, not a brief to be supported. Find the primary source
+  that confirms it and put the exact figure, wording and reference year in section 4 and
+  section 9 so the writer can open on it. If it is false, out of date, or true only in some
+  regions or some institutions, say exactly that in section 10 — a corrected angle is a more
+  valuable finding than a confirmed one, and the writer is instructed to drop anything you
+  cannot support.`
+      : ""
+  }
 
-The six destination countries this product covers, in case the lesson is comparative:
-Italy, Switzerland, Germany, the United Kingdom, South Korea, Türkiye.
+The destination countries this product covers, in case the lesson is comparative:
+Italy, Switzerland, Germany, the United Kingdom, South Korea, Türkiye, the United States,
+Canada, Australia, Austria, Poland, Hungary, China, Japan, the Netherlands, France, Spain,
+Ireland, Czechia, Latvia, Lithuania, the United Arab Emirates, Malaysia.
 
 Use exactly these sections, in this order, as markdown headings:
 
@@ -103,11 +117,22 @@ A procedure specific enough to start with no help: which page to open, what to r
 good answer looks like, what a warning sign looks like. Between 5 and 15 minutes of real work.
 
 ### (7) UZBEKISTAN CONTEXT
-Anything specific to applicants from Uzbekistan: recognition of Uzbek diplomas, notarised
-translation and apostille requirements, visa application centres and where they are, bilateral
-agreements, quotas, whether Uzbek students appear in the data at all. If nothing verifiable
-exists, write "no verifiable Uzbekistan-specific data found" rather than generalising from
-another country.
+The section the writer leans on hardest, so make it the longest one you can support. Everything
+specific to an applicant applying FROM Uzbekistan: how an Uzbek attestat, litsey or kollej
+diploma and university transcript are evaluated, and by which body; apostille and legalisation
+of Uzbek documents, naming the Uzbek authority that issues them and whether the destination
+accepts apostille at all; which diplomatic mission, visa application centre or examination
+centre serves applicants resident in Uzbekistan, where it is, and whether the country has one
+at all or routes applicants through a third country; bilateral agreements, quotas or country
+allocations naming Uzbekistan, with their published numbers; how many Uzbek students are
+enrolled or were issued visas, with the year; documents an Uzbek family typically cannot
+produce in the form requested (a bank history in a parent\u2019s name, a tax return, a school
+transcript with GPA) and what the destination accepts instead; and whether a qualification
+earned there is recognised on return to Uzbekistan, and by which Uzbek body.
+
+Where a claim cannot be confirmed, write "no verifiable Uzbekistan-specific data found" for
+that item rather than generalising from another country's procedure — a named gap is usable
+and a borrowed rule is not.
 
 ### (8) THE MYTH IT KILLS
 The belief an intelligent, under-informed applicant almost certainly holds about this, stated

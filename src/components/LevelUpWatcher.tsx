@@ -12,17 +12,10 @@ import { playLevelUp } from "@/lib/sound";
 
 type Celebration = { level: number; title: string };
 
-// Same listener pattern as lib/toast.tsx — lets the achievements modal
-// trigger a demo celebration without prop-drilling through the page.
-let previewListener: (() => void) | null = null;
-export function previewLevelUp() {
-  previewListener?.();
-}
-
 function fireLevelUpConfetti() {
   import("canvas-confetti")
     .then(({ default: confetti }) => {
-      const colors = ["#2ECC71", "#FBBF24", "#F97316", "#3B82F6", "#A855F7"];
+      const colors = ["#6DB802", "#FBBF24", "#F97316", "#3B82F6", "#A855F7"];
       confetti({ particleCount: 130, spread: 80, origin: { x: 0.5, y: 0.55 }, colors, startVelocity: 38, zIndex: 9999 });
       setTimeout(() => confetti({ particleCount: 60, angle: 60, spread: 55, origin: { x: 0, y: 0.7 }, colors, zIndex: 9999 }), 180);
       setTimeout(() => confetti({ particleCount: 60, angle: 120, spread: 55, origin: { x: 1, y: 0.7 }, colors, zIndex: 9999 }), 340);
@@ -56,13 +49,6 @@ export default function LevelUpWatcher({ xp, uid }: { xp?: number; uid?: string 
       return () => clearTimeout(t);
     }
   }, [xp, uid, celebrate]);
-
-  useEffect(() => {
-    previewListener = () => celebrate(levelFromXp(xp ?? 0).level + 1);
-    return () => {
-      previewListener = null;
-    };
-  }, [xp, celebrate]);
 
   if (!celebration) return null;
 

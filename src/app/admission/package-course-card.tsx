@@ -26,7 +26,9 @@ import { packageAccent, type AdmissionPackage } from "@/data/admission/packages"
  *
  * - **The hero figure.** `stats[0]` is promoted out of the strip and set large
  *   in the accent — it is the offer ("€0–4k", "Bepul"), and it should be legible
- *   from across the grid. The remaining two stats stay beside it as small
+ *   from across the grid. Its `usd` sits under it in muted small type where the
+ *   value is priced in something else, because twelve currencies down a column
+ *   is not a comparison. The remaining two stats stay beside it as small
  *   right-aligned facts, still in the same order on every card so a column can
  *   be read down.
  * - **One line of copy.** The tagline, clamped to two lines. `highlights` is
@@ -187,6 +189,16 @@ export function PackageCourseCard({
               >
                 {hero.value}
               </p>
+              {/* The dollar equivalent, under the figure rather than beside it:
+                  the local currency is what the reader will actually be asked
+                  for, so it keeps the display size, and the dollar is the line
+                  that lets one card be compared with the next. Absent on the
+                  cards already priced in dollars. */}
+              {hero.usd ? (
+                <p className="mt-1 truncate text-[10.5px] font-semibold leading-none tracking-[-0.01em] tabular-nums text-muted-foreground/70">
+                  {hero.usd}
+                </p>
+              ) : null}
             </div>
 
             {facts.length ? (

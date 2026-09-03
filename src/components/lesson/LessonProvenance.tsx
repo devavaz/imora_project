@@ -32,8 +32,12 @@ type Lang = "uz" | "en";
  * what the reader needs is that every figure is dated, sourced to the body that
  * published it, and re-checkable, because tuition, visa rules and scholarship
  * counts all change between intakes.
+ *
+ * `kasb` — a career-map field. Salaries stay marked as samples until a listing
+ * is wired; the button is on the toolbar either way, and the source list (and
+ * the sourced-plate layer on the map) appear once that data is filled in.
  */
-type Variant = "research" | "official";
+type Variant = "research" | "official" | "kasb";
 
 interface Copy {
   button: string;
@@ -209,9 +213,93 @@ const OFFICIAL_COPY: Record<Lang, Copy> = {
   },
 };
 
+const KASB_COPY: Record<Lang, Copy> = {
+  uz: {
+    button: "Manbalar",
+    title: "Bu xarita qanday tayyorlangan",
+    intro:
+      "Har bir ish o'rni — kun, kirish, ingliz tili, kim yollaydi — ochiq aytiladi. Maosh raqamlari esa manbaga ulanmaguncha namuna: o'ylab topilgan, tuzilmani ko'rsatish uchun. Manba qo'shilganda u shu yerda ochiladi, va xaritada shu ish o'rni belgilangan qatlamda ko'rinadi.",
+    how: "Qanday yoziladi",
+    steps: [
+      {
+        head: "Yo'llar haqiqiy",
+        body: "Chiziq faqat odamlar shu qadamni qiladigan joyda chiziladi. Bir qatordan ikkinchisiga sakrash — odamlar shu yo'lni bosganida.",
+      },
+      {
+        head: "Qayerdan ishlash — birinchi savol",
+        body: "Rang masofadan, mahalliy yoki chet elda ekanini ko'rsatadi. Bu maoshdan oldin keladi, chunki qayerdan turib ishlash mumkinligi kirish eshigini belgilaydi.",
+      },
+      {
+        head: "Maosh manbaga ulanadi",
+        body: "Har bir raqam e'lon, hisobot yoki ochiq reytingga bog'lanadi. Manbasi yo'q raqam xaritaga 'tasdiqlangan' deb tushmaydi.",
+      },
+      {
+        head: "Tasdiqlanmagani namuna",
+        body: "Hali ulanmagan maosh o'ylab topilgan deb qoladi — tuzilmani ko'rsatish uchun, ishonch uchun emas.",
+      },
+      {
+        head: "Siz tekshira olasiz",
+        body: "Har bir manba ochiq havola. Raqam hali amalda ekanini o'zingiz kirib ko'rasiz — e'lonlar eskiradi.",
+      },
+    ],
+    limitsHead: "Nimani va'da qilmaymiz",
+    limits: [
+      "Bu ma'lumot, maslahat emas: hech qanday ish o'rni yoki maosh va'da qilinmaydi.",
+      "Raqamlar eskiradi. E'lonni yoki hisobotni o'zingiz qayta tekshiring — bu tekshiruv sizniki.",
+      "O'rtacha guruhni tasvirlaydi, sizni emas. Bir ishning 'odatiy' maoshi sizga beriladigan taklif emas.",
+      "Hech qanday agentlik yoki ish beruvchidan komissiya olmaymiz va hech kimni tavsiya qilmaymiz.",
+      "Xarita sun'iy intellekt yordamida yoziladi, so'ng tekshiriladi. Xato topsangiz, ayting — tuzatamiz.",
+    ],
+    sourcesHead: "Shu soha manbalari",
+    sourcesNote:
+      "Shu xarita uchun ishlatilgan e'lonlar va hisobotlar. Ochib, raqam hali amalda ekanini o'zingiz ko'ring.",
+  },
+  en: {
+    button: "Sources",
+    title: "How this map was made",
+    intro:
+      "Every job — the day, the way in, the English, who hires — is said plainly. Salary figures stay samples until they are wired to a listing: invented, to show the shape. When a source is added it appears here, and that job lights up on the map.",
+    how: "How it is built",
+    steps: [
+      {
+        head: "Routes are real",
+        body: "An edge is drawn only where people actually make that move. A jump between rows exists because that jump is taken.",
+      },
+      {
+        head: "Where you can work comes first",
+        body: "Colour answers remote, local or abroad. That question sits before pay, because it is the door.",
+      },
+      {
+        head: "Pay traces to a source",
+        body: "Every figure is tied to a listing, a report or a public ranking. A number with no source does not ship as confirmed.",
+      },
+      {
+        head: "Unsourced stays a sample",
+        body: "A salary not yet wired stays marked as invented — to show the landscape, not to be believed.",
+      },
+      {
+        head: "You can check",
+        body: "Every source is an open link. Listings go stale; re-checking them is yours to do.",
+      },
+    ],
+    limitsHead: "What we do not claim",
+    limits: [
+      "This is information, not advice: no job and no salary is promised.",
+      "Figures go stale. Re-check the listing or the report yourself — that check is yours to make.",
+      "Averages describe groups, not you. A typical headline is not an offer.",
+      "We recommend no agency or employer, and take no commission from any.",
+      "The map is written with AI assistance, then checked. If you find an error, tell us and we will fix it.",
+    ],
+    sourcesHead: "Sources for this field",
+    sourcesNote:
+      "The listings and reports used to build this map. Open them yourself to check whether the figures are still current.",
+  },
+};
+
 const COPY: Record<Variant, Record<Lang, Copy>> = {
   research: RESEARCH_COPY,
   official: OFFICIAL_COPY,
+  kasb: KASB_COPY,
 };
 
 function formatSource(s: LessonSource) {

@@ -14,8 +14,10 @@ import BottomNav from "./BottomNav";
 import Banner from "./Banner";
 import { useAuth } from "@/context/AuthContext";
 import MoreMenu from "@/components/track/MoreMenu";
+import NavFlyout from "@/components/track/NavFlyout";
 import {
   getTrack,
+  isNavGroup,
   navSectionsFor,
   trackFromPath,
   type NavSection,
@@ -54,6 +56,10 @@ function NavbarContent() {
     : trackSections;
   const [authOpen, setAuthOpen] = useState(false);
   const [authView, setAuthView] = useState<"signin" | "signup">("signin");
+  /* Which flyout group is open, held here rather than in each NavFlyout so
+     hovering from one group row to the next swaps panels instead of stacking
+     them. Groups are keyed by label; they are unique within a rail. */
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
 
   const openSignIn = () => {
     setAuthView("signin");
@@ -75,6 +81,57 @@ function NavbarContent() {
       "/planner",
       "/vocabulary",
       "/admission",
+      "/kasb/it",
+      "/kasb/moliya",
+      "/kasb/tibbiyot",
+      "/kasb/talim",
+      "/kasb/turizm",
+      "/kasb/qurilish",
+      "/kasb/huquq",
+      "/kasb/marketing",
+      "/kasb/logistika",
+      "/kasb/sanoat",
+      "/kasb/kadrlar",
+      "/kasb/jurnalistika",
+      "/kasb/dizayn",
+      "/kasb/energetika",
+      "/kasb/aviatsiya",
+      "/kasb/psixologiya",
+      "/kasb/tadqiqot",
+      "/kasb/ekologiya",
+      "/kasb/dengiz",
+      "/kasb/oyin",
+      "/kasb/kino",
+      "/kasb/veterinariya",
+      "/kasb/moda",
+      "/kasb/diplomatiya",
+      "/kasb/sport",
+      "/kasb/arxitektura",
+      "/kasb/aktuar",
+      "/kasb/musiqa",
+      "/kasb/kosmik",
+      "/kasb/mehmonxona",
+      "/kasb/sotsial",
+      "/kasb/patent",
+      "/kasb/oziqovqat",
+      "/kasb/yadro",
+      "/kasb/farmatsevt",
+      "/kasb/radiologiya",
+      "/kasb/klimat",
+      "/kasb/robotika",
+      "/kasb/gemmologiya",
+      "/kasb/bioinformatika",
+      "/kasb/logopediya",
+      "/kasb/geologiya",
+      "/kasb/kiberxavfsizlik",
+      "/kasb/shahar",
+      "/kasb/okyanografiya",
+      "/kasb/sanat",
+      "/kasb/perfuziya",
+      "/kasb/tarjimon",
+      "/kasb/fotografiya",
+      "/kasb/dietologiya",
+      "/news",
     ];
     let cancelled = false;
     const run = () => {
@@ -148,7 +205,23 @@ function NavbarContent() {
                 </p>
               )}
               <ul className="flex flex-col gap-0.5">
-                {section.items.map((item) => {
+                {section.items.map((entry) => {
+                  /* A group is a rail row that opens a panel instead of
+                     navigating — see NavGroup in lib/tracks.ts for which
+                     surfaces earn one. */
+                  if (isNavGroup(entry)) {
+                    return (
+                      <li key={entry.label}>
+                        <NavFlyout
+                          group={entry}
+                          skill={skillParam}
+                          openId={openGroup}
+                          onOpenChange={setOpenGroup}
+                        />
+                      </li>
+                    );
+                  }
+                  const item = entry;
                   const isActive = item.match ? item.match(pathname, skillParam) : pathname === item.href;
                   const Icon = item.icon;
                   return (
@@ -202,6 +275,11 @@ function NavbarContent() {
         {/* Pinned bottom section */}
         <div className="shrink-0 border-t border-border/60 bg-surface/40 px-2.5 pt-2.5 pb-2.5">
           <div className="pb-1">
+            {/* News used to sit here as its own pinned row. It is inside More
+                now at every width, which is why that trigger carries the unread
+                badge — the footer is two rows of chrome above the profile, and
+                a third made the rail bottom read as a list of destinations
+                rather than the app's edge. */}
             <MoreMenu active={activeTrack} />
           </div>
 

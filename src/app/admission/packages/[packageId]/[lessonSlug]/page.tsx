@@ -16,6 +16,8 @@ import { LessonVideo } from "@/components/admission/LessonVideo";
 import { findAdmissionLesson, isLessonPublished, packageAccent } from "@/data/admission/packages";
 import { getAdmissionLessonSources } from "@/data/admission/sources";
 import { useAdmissionProgress } from "@/lib/admission/lesson-notes";
+import { packageLessonKey } from "@/lib/lessons/keys";
+import { useLessonXp } from "@/lib/lessons/progress-client";
 import { useProfile } from "@/hooks/useProfile";
 import { usePro } from "@/hooks/usePro";
 import { ProExamGate } from "@/components/ProExamGate";
@@ -34,9 +36,11 @@ function pick(v: string | string[] | undefined): string {
  * on the right, one forward button in the footer. Courses put a knowledge check
  * in that right pane; packages have no quiz, so it holds the note pad.
  *
- * The header counters read XP and streak like courses do, but completing a
- * package lesson awards no XP: progress here is localStorage-only (see
- * `lib/admission/lesson-notes`) and there is no server surface to score it.
+ * Completing a package lesson pays the same XP as a course lesson, through the
+ * same server ledger (`lib/lessons/award`) — the header counters are live, not
+ * decoration. The localStorage map in `lib/admission/lesson-notes` stays as the
+ * instant, works-signed-out tick; the server map is what the XP is guarded by,
+ * so clearing storage re-ticks the lesson but never re-pays it.
  * Unwritten lessons stay inert segments rather than dead links.
  */
 export default function AdmissionLessonPage() {
@@ -47,6 +51,7 @@ export default function AdmissionLessonPage() {
   const router = useRouter();
   const found = findAdmissionLesson(packageId, lessonSlug);
   const { isDone, toggleDone } = useAdmissionProgress();
+  const { isDone: isPaidFor, complete } = useLessonXp();
   const { data: profile } = useProfile();
   const { hasAdmission } = usePro();
   const [completing, setCompleting] = useState(false);
@@ -75,7 +80,10 @@ export default function AdmissionLessonPage() {
   const { lessons } = pkg;
   const accent = packageAccent(pkg);
   const packagePath = `/admission/packages/${pkg.slug}`;
-  const done = isDone(pkg.slug, lesson.slug);
+  const lessonKeyForXp = packageLessonKey(pkg.slug, lesson.slug);
+  // Either store counts as finished: the device's own tick, or the server's —
+  // which is the one that survives a new phone.
+  const done = isDone(pkg.slug, lesson.slug) || isPaidFor(lessonKeyForXp);
   const sources = getAdmissionLessonSources(pkg.slug, lesson.slug);
   const isLast = !next;
   const streak = profile?.streak || 0;
@@ -92,7 +100,7 @@ export default function AdmissionLessonPage() {
     router.push(nextOpen && next ? `${packagePath}/${next.slug}` : packagePath);
   };
 
-  const complete = () => {
+  const finish = (source: HTMLElement) => {
     if (completing) return;
     setCompleting(true);
 
@@ -103,8 +111,16 @@ export default function AdmissionLessonPage() {
 
     playReward();
     toggleDone(pkg.slug, lesson.slug, true);
-    // Let the tick land before the route changes.
-    window.setTimeout(goNext, 280);
+    // The badge flies from the button the learner just pressed into the XP
+    // counter in the header; `onDone` runs once it has landed.
+    complete(
+      {
+        kind: "package",
+        key: lessonKeyForXp,
+        ids: { packageId: pkg.slug, lessonSlug: lesson.slug },
+      },
+      { source, label: lesson.title, onDone: () => window.setTimeout(goNext, 120) },
+    );
   };
 
   const segments: LessonSegment[] = lessons.map((seg, i) => {
@@ -116,7 +132,7 @@ export default function AdmissionLessonPage() {
       state:
         seg.slug === lesson.slug
           ? "current"
-          : isDone(pkg.slug, seg.slug)
+          : isDone(pkg.slug, seg.slug) || isPaidFor(packageLessonKey(pkg.slug, seg.slug))
             ? "done"
             : "todo",
     };
@@ -140,7 +156,7 @@ export default function AdmissionLessonPage() {
         /* Counters, not chips — the player header carries one accent (the
            track), so pills would fight it for attention. */
         <div className="flex flex-none items-center gap-3 max-sm:gap-2">
-          <div className="flex items-center gap-1" title={`${xp} XP`}>
+          <div id="xp-pill" className="flex items-center gap-1" title={`${xp} XP`}>
             <AnimatedNumber value={xp} className="text-sm font-bold tabular-nums text-muted" />
             <Sparkle size={18} className="text-muted" />
           </div>
@@ -175,7 +191,7 @@ export default function AdmissionLessonPage() {
       footer={
         <button
           type="button"
-          onClick={complete}
+          onClick={(e) => finish(e.currentTarget)}
           disabled={completing}
           data-click-sound={done ? undefined : "off"}
           className={`flex items-center gap-2 rounded-lg px-6 py-3 text-sm font-bold transition-all active:scale-[0.98] ${

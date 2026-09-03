@@ -9,6 +9,8 @@ import { ArrowLeft, ArrowRight, CaretRight, CheckCircle, Clock, Lock, Play } fro
 import { findAdmissionPackage, isLessonPublished, packageAccent } from "@/data/admission/packages";
 import { FlagChip } from "@/components/admission/country-flags";
 import { useAdmissionProgress } from "@/lib/admission/lesson-notes";
+import { packageLessonKey } from "@/lib/lessons/keys";
+import { useLessonProgress } from "@/lib/lessons/progress-client";
 import { usePro } from "@/hooks/usePro";
 import { isFreeAdmissionLesson } from "@/lib/pro/access";
 import { pricingHref } from "@/lib/pro/return-path";
@@ -24,6 +26,10 @@ export default function PackageLessonsPage() {
   const pkg = findAdmissionPackage(packageId);
   // Before the not-found return: hooks can't sit behind a conditional.
   const { isDone } = useAdmissionProgress();
+  // Completion now has a server copy (it is what the XP is paid against), so
+  // the ticks follow the account onto a second device instead of dying with
+  // one browser's localStorage.
+  const { progress: remoteProgress } = useLessonProgress();
   const { hasAdmission } = usePro();
 
   if (!pkg) {
@@ -41,15 +47,17 @@ export default function PackageLessonsPage() {
   }
 
   const { title, tagline, icon: Icon, country, lessons } = pkg;
+  const lessonDone = (slug: string) =>
+    isDone(pkg.slug, slug) || remoteProgress[packageLessonKey(pkg.slug, slug)] === true;
   const accent = packageAccent(pkg);
   const published = lessons.filter(isLessonPublished);
-  const doneCount = published.filter((l) => isDone(pkg.slug, l.slug)).length;
+  const doneCount = published.filter((l) => lessonDone(l.slug)).length;
   const packageLocked = !hasAdmission;
   const unlockHref = pricingHref(pathname || `/admission/packages/${pkg.slug}`);
   /** First unfinished lesson the account can actually open. */
   const nextUpSlug =
     lessons.find((l, i) => {
-      if (!isLessonPublished(l) || isDone(pkg.slug, l.slug)) return false;
+      if (!isLessonPublished(l) || lessonDone(l.slug)) return false;
       return hasAdmission || isFreeAdmissionLesson(pkg.slug, i);
     })?.slug ?? null;
 
@@ -114,7 +122,7 @@ export default function PackageLessonsPage() {
               const open = isLessonPublished(lesson);
               const freeSample = isFreeAdmissionLesson(pkg.slug, i);
               const lessonLocked = open && packageLocked && !freeSample;
-              const done = open && isDone(pkg.slug, lesson.slug);
+              const done = open && lessonDone(lesson.slug);
               const expanded = lesson.slug === nextUpSlug;
               const highlight = expanded || done;
               const href = !open

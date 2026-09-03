@@ -31,6 +31,7 @@ import { execFileSync } from "node:child_process";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { PollyClient, SynthesizeSpeechCommand } from "@aws-sdk/client-polly";
 import { withLock } from "./lock.mjs";
+import { sfxClip, roomToneMix, SFX_CUES } from "./sfx.mjs";
 
 const SHELL_ENV_KEYS = new Set(Object.keys(process.env));
 function loadEnv(file, { override = false } = {}) {
@@ -646,8 +647,11 @@ for (let i = 0; i < script.turns.length; i++) {
   const wav = join(tmp, `${String(i).padStart(3, "0")}.wav`);
   const label = typeof ref === "string" ? ref : ref.name;
 
+  const gapAfterMs = turn.gapAfterMs ?? (turn.speaker === "Narrator" ? 700 : 350);
+  const sfxAfter = typeof turn.sfxAfter === "string" ? turn.sfxAfter : null;
+
   if (existsSync(wav) && readFileSync(wav).length > 1000) {
-    parts.push({ wav, gapAfterMs: turn.gapAfterMs ?? (turn.speaker === "Narrator" ? 700 : 350) });
+    parts.push({ wav, gapAfterMs, sfxAfter });
     console.log(`  ↩ ${i + 1}/${script.turns.length}  ${turn.speaker} (${label}): resume existing wav`);
     continue;
   }
@@ -658,7 +662,7 @@ for (let i = 0; i < script.turns.length; i++) {
   writeFileSync(inFile, out.buf);
   const inArgs = out.kind === "pcm" ? ["-f", "s16le", "-ar", out.rate, "-ac", "1", "-i", inFile] : ["-i", inFile];
   execFileSync("ffmpeg", ["-y", ...inArgs, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "44100", "-ac", "1", wav], { stdio: "ignore" });
-  parts.push({ wav, gapAfterMs: turn.gapAfterMs ?? (turn.speaker === "Narrator" ? 700 : 350) });
+  parts.push({ wav, gapAfterMs, sfxAfter });
   console.log(`  ✓ ${i + 1}/${script.turns.length}  ${turn.speaker} (${label}): "${turn.text.slice(0, 48)}…"`);
   // gentle inter-turn spacing (Gemini / Fish free-tier rate caps); EL/Polly need none
   const defaultDelay = PROVIDER === "gemini" ? 4000 : PROVIDER === "fish" ? 800 : 0;
@@ -673,13 +677,36 @@ function silence(ms) {
   return f;
 }
 const seq = [silence(250)]; // small lead-in
-for (const p of parts) { seq.push(p.wav); seq.push(silence(p.gapAfterMs)); }
+for (const p of parts) {
+  seq.push(p.wav);
+  // A cue lands *inside* the turn's gap, near its end — not in place of it. On
+  // the narrator's 4s pre-question pause that means the student still gets the
+  // reading time, and the phone rings just before the conversation opens, which
+  // is the order a real paper uses. Putting the ring first would tell them to
+  // start reading at the moment the talking begins.
+  const clip = p.sfxAfter ? sfxClip(tmp, p.sfxAfter, scriptId) : null;
+  if (p.sfxAfter && !clip) console.warn(`  ⚠ unknown sfxAfter "${p.sfxAfter}" — skipping cue (known: ${SFX_CUES.join(", ")})`);
+  if (clip) {
+    const tail = Math.min(300, Math.round(p.gapAfterMs * 0.25));
+    seq.push(silence(Math.max(0, p.gapAfterMs - tail)), clip, silence(tail));
+  } else {
+    seq.push(silence(p.gapAfterMs));
+  }
+}
 seq.push(silence(400)); // tail
 
 const listFile = join(tmp, "concat.txt");
 writeFileSync(listFile, seq.map((f) => `file '${f}'`).join("\n"));
+const dryWav = join(tmp, `${scriptId}-dry.wav`);
+execFileSync("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", listFile, "-ar", "44100", "-ac", "1", dryWav], { stdio: "ignore" });
+// Room tone under the finished stitch — see sfx.mjs. Opt out with TTS_ROOM_TONE=0
+// if a drill ever needs a clinically dead floor.
 const finalMp3 = join(tmp, `${scriptId}.mp3`);
-execFileSync("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", listFile, "-ar", "44100", "-b:a", "128k", finalMp3], { stdio: "ignore" });
+if (process.env.TTS_ROOM_TONE === "0") {
+  execFileSync("ffmpeg", ["-y", "-i", dryWav, "-ar", "44100", "-b:a", "128k", finalMp3], { stdio: "ignore" });
+} else {
+  execFileSync("ffmpeg", ["-y", "-i", dryWav, "-filter_complex", `[0:a]anull[dry];${roomToneMix()}`, "-map", "[out]", "-ar", "44100", "-b:a", "128k", finalMp3], { stdio: "ignore" });
+}
 const durSec = Math.round(Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", finalMp3]).toString().trim()));
 console.log(`\nStitched → ${finalMp3} (${Math.floor(durSec / 60)}:${String(durSec % 60).padStart(2, "0")})`);
 

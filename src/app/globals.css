@@ -14,19 +14,19 @@
   /* Raw brand vars consumed directly by inline styles / SVG gradients in the
    * ported IELTS exam shells (they reference bare --brand-*, not --color-brand-*).
    * Tuned to get9's green identity. */
-  --brand-primary: #2ecc71;
-  --brand-wine: #27ae60;
+  --brand-primary: #6db802;
+  --brand-wine: #5cad02;
   --brand-coral: #ff6b6b;
   --brand-surface: #e9f9f0;
-  --brand-glow: rgba(46, 204, 113, 0.35);
+  --brand-glow: rgba(109, 184, 2, 0.35);
 }
 
 @theme inline {
   --color-background: var(--theme-bg);
   --color-foreground: var(--theme-fg);
   --color-muted: var(--theme-muted);
-  --color-primary: #2ecc71;
-  --color-primary-hover: #27ae60;
+  --color-primary: #6db802;
+  --color-primary-hover: #5cad02;
   --color-coral: #ff6b6b;
   --color-blue: #4a90d9;
   --color-border: var(--theme-border);
@@ -57,7 +57,7 @@
   --color-brand-coral: var(--color-coral);
   --color-brand-surface: #e9f9f0;
   --color-brand-surface-hover: #d9f3e4;
-  --color-brand-glow: rgba(46, 204, 113, 0.35);
+  --color-brand-glow: rgba(109, 184, 2, 0.35);
   --color-accent-slate: var(--color-navy);
   --color-accent-slate-surface: var(--color-paper-2);
 
@@ -359,8 +359,8 @@ body {
 }
 
 @keyframes glow-pulse {
-  0%, 100% { opacity: 0.8; transform: scale(1); box-shadow: 0 0 20px rgba(46, 204, 113, 0.4); }
-  50% { opacity: 1; transform: scale(1.05); box-shadow: 0 0 35px rgba(46, 204, 113, 0.7); }
+  0%, 100% { opacity: 0.8; transform: scale(1); box-shadow: 0 0 20px rgba(109, 184, 2, 0.4); }
+  50% { opacity: 1; transform: scale(1.05); box-shadow: 0 0 35px rgba(109, 184, 2, 0.7); }
 }
 
 @keyframes shimmer-fast {
@@ -440,6 +440,9 @@ body {
 
 /* ── Practice Arena Animations ── */
 
+/* Emerald on purpose — this is the "answer is correct" signal, not the brand.
+   Kept distinct from the logo green so a branded surface never reads as a
+   correctness verdict. Same for fixSweep below. */
 @keyframes correct-glow {
   0% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
   40% { box-shadow: 0 0 0 6px rgba(46, 204, 113, 0.25); }
@@ -616,8 +619,8 @@ body {
 
 /* The "next tier to earn" medal breathes to draw the eye */
 @keyframes ach-next-pulse {
-  0%, 100% { transform: translateY(0);     filter: drop-shadow(0 0 0 rgba(46, 204, 113, 0)); }
-  50%      { transform: translateY(-2.5px); filter: drop-shadow(0 4px 11px rgba(46, 204, 113, 0.45)); }
+  0%, 100% { transform: translateY(0);     filter: drop-shadow(0 0 0 rgba(109, 184, 2, 0)); }
+  50%      { transform: translateY(-2.5px); filter: drop-shadow(0 4px 11px rgba(109, 184, 2, 0.45)); }
 }
 .ach-next { animation: ach-next-pulse 2.1s ease-in-out infinite; }
 
@@ -644,7 +647,7 @@ body {
   inset: 0;
   padding: 1px;
   border-radius: inherit;
-  background: linear-gradient(135deg, transparent 40%, rgba(46, 204, 113, 0.3) 50%, transparent 60%);
+  background: linear-gradient(135deg, transparent 40%, rgba(109, 184, 2, 0.3) 50%, transparent 60%);
   background-size: 300% 300%;
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
@@ -839,9 +842,15 @@ body {
   --ink: #0c1711;
   --ink-soft: #46544c;
   --ink-faint: #8b968f;
-  --green: #2ecc71;
-  --green-deep: #0a7a3a;
-  --green-tint: #e7f7ee;
+  /* Logo palette, sampled from the mark. The icon is not one green tinted
+     lighter/darker — its hue rotates with lightness (lime 69deg at the
+     highlight, grass 102deg in the shadow), so the lit face and the deep tone
+     are genuinely different hues rather than two steps of one ramp. */
+  --green: #6db802;        /* lit face — the mark's most common pixel */
+  --green-rgb: 109, 184, 2;
+  --green-deep: #237302;   /* shadow tone — the mark's darkest sampled pixel */
+  --green-deep-rgb: 35, 115, 2;
+  --green-tint: #ecf4e1;
   --line: rgba(12, 23, 17, 0.1);
   --line-strong: rgba(12, 23, 17, 0.2);
   --stage: #0e1a13;
@@ -930,8 +939,8 @@ body {
 }
 .lift:hover {
   transform: translateY(-5px);
-  box-shadow: 0 1px 2px rgba(12, 23, 17, 0.04), 0 30px 70px -34px rgba(10, 122, 58, 0.34);
-  border-color: rgba(46, 204, 113, 0.45);
+  box-shadow: 0 1px 2px rgba(12, 23, 17, 0.04), 0 30px 70px -34px rgba(45, 105, 3, 0.34);
+  border-color: rgba(109, 184, 2, 0.45);
 }
 
 /* ── Buttons ── */
@@ -942,18 +951,41 @@ body {
   justify-content: center;
   gap: 0.5rem;
   border-radius: 999px;
-  background: linear-gradient(180deg, #38d97f 0%, #21b865 100%);
+  background: linear-gradient(180deg, #8fce07 0%, #6db802 46%, #4a9f02 100%);
   color: #fff;
   font-weight: 600;
   letter-spacing: -0.01em;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 26px -10px rgba(13, 140, 78, 0.6), 0 2px 6px -2px rgba(13, 140, 78, 0.4);
+  /* Rim highlight is lime, not white: the logo's hue rotates toward yellow as
+     it lights, so a white rim flattens the mark back to "one green, lit". */
+  box-shadow: inset 0 1px 0 rgba(230, 250, 140, 0.62), 0 10px 26px -10px rgba(63, 130, 4, 0.62), 0 2px 6px -2px rgba(45, 105, 3, 0.42);
   transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s;
 }
 .cta-primary:hover {
   transform: translateY(-2px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 16px 34px -10px rgba(13, 140, 78, 0.66), 0 4px 10px -2px rgba(13, 140, 78, 0.45);
+  background: linear-gradient(180deg, #9cd70b 0%, #78c303 46%, #52a802 100%);
+  box-shadow: inset 0 1px 0 rgba(233, 251, 155, 0.72), 0 16px 34px -10px rgba(63, 130, 4, 0.68), 0 4px 10px -2px rgba(45, 105, 3, 0.48);
 }
 .cta-primary:active { transform: translateY(0); }
+
+/* Flat-block CTA on the logo ramp — no layout opinions, so it
+   composes over the auth modal's existing rounded-lg / w-full utilities.
+   Replaces bg-primary + hover:bg-primary-hover on those buttons. */
+.btn-logo {
+  background: linear-gradient(180deg, #85C905 0%, #6DB802 52%, #57AC02 100%);
+  box-shadow: inset 0 1px 0 rgba(230, 250, 140, 0.5);
+}
+.btn-logo:hover:not(:disabled) {
+  background: linear-gradient(180deg, #92D207 0%, #79C203 52%, #61B402 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(233, 251, 155, 0.6),
+    0 0 20px rgba(109, 184, 2, 0.38);
+}
+
+/* Text-weight logo green. Deliberately pulled to the dark end of the logo ramp
+   (#357F03 sits near the mark's own shadow tone) — the #6DB802 button green is
+   only 2.47:1 on white and unreadable at 12px. */
+.link-logo { color: #357F03; }
+.link-logo:hover { color: #237302; }
 .cta-ghost {
   display: inline-flex;
   align-items: center;
@@ -987,7 +1019,7 @@ body {
   filter: blur(64px);
   opacity: 0.8;
   background:
-    radial-gradient(42% 52% at 28% 30%, rgba(46, 204, 113, 0.30), transparent 70%),
+    radial-gradient(42% 52% at 28% 30%, rgba(109, 184, 2, 0.30), transparent 70%),
     radial-gradient(38% 48% at 74% 22%, rgba(58, 217, 127, 0.18), transparent 70%),
     radial-gradient(44% 44% at 60% 64%, rgba(120, 222, 172, 0.20), transparent 72%);
   animation: auroraDrift 20s ease-in-out infinite alternate;
@@ -1123,8 +1155,8 @@ body {
 /* ── Breathing glow for the band meter ── */
 .breathe { animation: breathe 5s ease-in-out infinite; }
 @keyframes breathe {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); transform: scale(1); }
-  50% { box-shadow: 0 0 60px 6px rgba(46, 204, 113, 0.18); transform: scale(1.012); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(109, 184, 2, 0); transform: scale(1); }
+  50% { box-shadow: 0 0 60px 6px rgba(109, 184, 2, 0.18); transform: scale(1.012); }
 }
 
 /* ── Shimmer sweep on progress fills ── */
@@ -1156,6 +1188,8 @@ body {
 @keyframes caretBlink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
 
 .fix-bar { animation: fixSweep 4.5s ease-in-out infinite; }
+/* Emerald on purpose — semantic (error -> fixed), paired with the red above.
+   See the note on correct-glow. */
 @keyframes fixSweep {
   0%, 38% { background-color: rgba(214, 69, 63, 0.32); }
   52%, 90% { background-color: rgba(46, 204, 113, 0.6); }
@@ -1181,7 +1215,7 @@ body {
 /* ── Ghost numerals — outlined instrument digits ── */
 .num-ghost {
   color: transparent;
-  -webkit-text-stroke: 1.5px rgba(10, 122, 58, 0.45);
+  -webkit-text-stroke: 1.5px rgba(45, 105, 3, 0.45);
 }
 
 /* ── Stamp that waits for scroll-reveal (pair with .reveal/.revealed) ── */
@@ -1301,6 +1335,65 @@ body {
   .xp-fly, .xp-pill-pop { animation: none !important; }
 }
 
+/* Dashboard stat cards (StatHoverCard). The card grows out of the pill it
+   belongs to rather than fading in place, which is what makes it read as
+   "this number, explained" instead of a notification that appeared. */
+@keyframes statCardIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="statCardIn"] { animation: none !important; }
+}
+
+/* ════════════════════ Lesson reading pane ════════════════════ */
+/* The article scrolls under a footer that holds the finish button, so without
+   a mask the last visible line is sliced clean in half and reads as the end of
+   the lesson. Bottom only — the top of an article is its title, not a fade. */
+.lesson-fade {
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent 100%);
+}
+
+/* ════════════════════ Lesson practice ════════════════════ */
+/* The exercises that follow a lesson body (components/lesson/practice/*).
+   Four one-shot beats and no loops: a tile landing, a wrong answer, a right
+   one, and the receipt. Motion here is feedback, so it has to be quicker than
+   the reader's next tap — everything is under 400ms. */
+.practice-tile { animation: practice-drop 220ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.practice-pop  { animation: practice-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.practice-rise { animation: practice-rise 320ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.practice-shake { animation: practice-shake 340ms cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+/* The answer line breathes once when a tile lands in it, so the eye follows
+   the tile up from the bank instead of hunting for where it went. */
+.practice-line { transition: border-color 200ms ease, background-color 200ms ease; }
+
+@keyframes practice-drop {
+  from { opacity: 0; transform: translateY(6px) scale(0.9); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes practice-pop {
+  from { opacity: 0; transform: scale(0.4); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes practice-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes practice-shake {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-3px); }
+  40%, 60% { transform: translateX(3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .practice-tile, .practice-pop, .practice-rise, .practice-shake {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
 /* ════════════════════ Streak claim celebration ════════════════════ */
 /* Reward-track cell / stat pill stamping in once claimed. The streak number
    and flame animate imperatively — see components/StreakCounter.tsx. */
@@ -1350,8 +1443,8 @@ body {
    of progress). Slow and low-contrast on purpose; three looping highlights on
    one screen is as much as the page can carry without becoming a carousel. */
 @keyframes pf-breathe {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.5); }
-  55% { box-shadow: 0 0 0 4px rgba(46, 204, 113, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(109, 184, 2, 0.5); }
+  55% { box-shadow: 0 0 0 4px rgba(109, 184, 2, 0); }
 }
 @keyframes pf-breathe-dim {
   0%, 100% { box-shadow: 0 0 0 0 rgba(12, 23, 17, 0.16); }
@@ -1425,7 +1518,7 @@ body {
   border-radius: 999px;
   background: var(--color-primary);
   border: 3px solid #fff;
-  box-shadow: 0 4px 12px -3px rgba(46, 204, 113, 0.55), 0 0 0 1px rgba(46, 204, 113, 0.35);
+  box-shadow: 0 4px 12px -3px rgba(109, 184, 2, 0.55), 0 0 0 1px rgba(109, 184, 2, 0.35);
   transition: transform 0.16s ease;
 }
 .dial::-moz-range-thumb {
@@ -1434,7 +1527,7 @@ body {
   border-radius: 999px;
   background: var(--color-primary);
   border: 3px solid #fff;
-  box-shadow: 0 4px 12px -3px rgba(46, 204, 113, 0.55), 0 0 0 1px rgba(46, 204, 113, 0.35);
+  box-shadow: 0 4px 12px -3px rgba(109, 184, 2, 0.55), 0 0 0 1px rgba(109, 184, 2, 0.35);
   transition: transform 0.16s ease;
 }
 .dial:hover::-webkit-slider-thumb,
@@ -1442,10 +1535,10 @@ body {
 .dial:hover::-moz-range-thumb,
 .dial:active::-moz-range-thumb { transform: scale(1.12); }
 .dial:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 4px rgba(46, 204, 113, 0.25);
+  box-shadow: 0 0 0 4px rgba(109, 184, 2, 0.25);
 }
 .dial:focus-visible::-moz-range-thumb {
-  box-shadow: 0 0 0 4px rgba(46, 204, 113, 0.25);
+  box-shadow: 0 0 0 4px rgba(109, 184, 2, 0.25);
 }
 .dial:focus { outline: none; }
 
@@ -1516,4 +1609,134 @@ body {
   .exam-shell .pane-content {
     padding-left: 180px;
   }
+}
+
+/* ── Landing product tiles: each frozen frame plays its own move ──────────
+   The tiles are frozen frames of real interactions. Frozen was the weak part:
+   seven screenshots down a page argue less than seven demonstrations, and each
+   row's copy now names one verb the tile should be seen doing — a band being
+   given, a sentence being found, a route being cut.
+
+   THE ONE RULE HERE: every animation is scoped under `.tile-play`, which each
+   row's IntersectionObserver holds only while the row is on screen. Unscoped,
+   a tile renders at its natural end state — which is precisely the static
+   frame these tiles were before. Four things fall out of that for free:
+
+     · a tile used outside a revealing row (Showcase's tab panel, where the
+       panel remounts on every tab change) is untouched and still correct;
+     · reduced-motion needs one `animation: none` to land on a finished frame,
+       never a half-drawn one, because the finished frame IS the default;
+     · nothing animates off-screen — an idle row holds no animations at all;
+     · and because the class is removed on the way out, scrolling back to a row
+       replays its move rather than showing a spent frame.
+
+   Everything below animates transform/opacity only — no layout, no paint of
+   a property that would force reflow inside seven cards at once. */
+
+.imora-landing .tile-x,
+.imora-landing .tile-y {
+  /* The scale origin is the data's own baseline: a bar grows from where its
+     zero is, or the growth reads as a slide. */
+  transform-origin: left center;
+}
+.imora-landing .tile-y { transform-origin: center bottom; }
+
+@keyframes tileGrowX { from { transform: scaleX(0); } }
+@keyframes tileGrowY { from { transform: scaleY(0); } }
+@keyframes tileRise { from { opacity: 0; transform: translateY(9px); } }
+@keyframes tileLight { from { opacity: 0.22; } }
+@keyframes tileDraw { from { stroke-dashoffset: 100; } }
+@keyframes tileSweep { from { background-size: 0% 100%; } }
+/* The pointer arrives, presses, and settles — the only motion on the page
+   that is a person rather than data. */
+@keyframes tileTap {
+  0% { opacity: 0; transform: translate(6px, 8px) scale(0.9); }
+  55% { opacity: 1; transform: translate(0, 3px) scale(0.94); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes tilePop {
+  0% { opacity: 0; transform: scale(0.7); }
+  62% { transform: scale(1.07); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* `--i` is the element's place in its own sequence, set inline. One variable
+   drives every stagger on the page, so a tile's rhythm is readable from its
+   markup rather than from a pile of delay utilities. */
+.imora-landing .tile-play .tile-x { animation: tileGrowX 0.72s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i, 0) * 90ms + 0.28s) both; }
+.imora-landing .tile-play .tile-y { animation: tileGrowY 0.5s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i, 0) * 55ms + 0.24s) both; }
+.imora-landing .tile-play .tile-rise { animation: tileRise 0.6s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i, 0) * 80ms + 0.3s) both; }
+.imora-landing .tile-play .tile-word { animation: tileLight 0.32s ease-out calc(var(--i, 0) * 78ms + 0.34s) both; }
+.imora-landing .tile-play .tile-wave { animation: tileGrowY 0.3s ease-out calc(var(--i, 0) * 26ms + 0.2s) both; }
+.imora-landing .tile-play .tile-edge { animation: tileDraw 0.7s cubic-bezier(0.65, 0, 0.35, 1) calc(var(--i, 0) * 90ms + 0.3s) both; }
+.imora-landing .tile-play .tile-pop { animation: tilePop 0.52s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i, 0) * 90ms + 0.62s) both; }
+.imora-landing .tile-play .tile-cursor { animation: tileTap 0.66s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i, 0) * 90ms + 0.72s) both; }
+/* Opacity only. Career-map nodes are centred on their coordinates with a
+   translate, and an entrance that also used transform would overwrite the
+   centring and drop every job half a node off its own position. */
+.imora-landing .tile-play .tile-node { animation: tileLight 0.42s ease-out calc(var(--i, 0) * 70ms + 0.42s) both; }
+
+/* The examiner's marker filling the evidence sentence. `box-decoration-break:
+   clone` gives each wrapped line its own box, so the fill runs down all three
+   at once rather than left-to-right across one — which is how a highlighter
+   actually behaves on a paragraph, and the reason this is a background-size
+   animation and not a pseudo-element sliding under the text. */
+.imora-landing .tile-mark {
+  background-image: linear-gradient(#d9f2e3, #d9f2e3);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.imora-landing .tile-play .tile-mark { animation: tileSweep 0.62s cubic-bezier(0.65, 0, 0.35, 1) 0.3s both; }
+
+/* Edges are `<line pathLength="100">`, so one dash length covers every edge
+   regardless of how long it actually is and they draw in step. */
+.imora-landing .tile-edge { stroke-dasharray: 100; }
+
+/* Depth. The trays were a flat tint with a card sitting on top of it; a
+   hairline of shadow under the top edge and a whisper of vignette put the
+   card *in* the tray instead — the difference between a swatch and a surface.
+   Kept to two layers: any more and it reads as a bevel. */
+.imora-landing .tile-tray {
+  background-image: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.55), transparent 60%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -1px 0 rgba(12, 23, 17, 0.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .imora-landing .tile-play .tile-x,
+  .imora-landing .tile-play .tile-y,
+  .imora-landing .tile-play .tile-rise,
+  .imora-landing .tile-play .tile-word,
+  .imora-landing .tile-play .tile-wave,
+  .imora-landing .tile-play .tile-edge,
+  .imora-landing .tile-play .tile-pop,
+  .imora-landing .tile-play .tile-cursor,
+  .imora-landing .tile-play .tile-node,
+  .imora-landing .tile-play .tile-mark {
+    animation: none;
+  }
+}
+
+/* ── Feature-row backdrop: a dot field behind the copy ────────────────────
+   The copy column runs 180–250px against a 504px tile, so it floats in white
+   with nothing holding it. A dot grid gives it a ground without giving it a
+   box: it reads as texture at arm's length and resolves into a grid only up
+   close, which is the point — it must never compete with the paragraph
+   sitting on top of it.
+
+   The mask is the whole craft here. An unmasked grid ends on a hard vertical
+   seam wherever its element does, and a seam in the middle of white space
+   looks like a rendering bug rather than a decision. Fading it out with a
+   radial mask anchored to the row's *outer* edge means it has no edges at
+   all — it thins into the page. `--dot-x` is that anchor, flipped per row,
+   because the copy column alternates sides down the page.
+
+   Dots are 1px at 20px pitch. Larger dots read as polka; a tighter pitch
+   moirés against the text baseline at some zoom levels. */
+.imora-landing .row-dots {
+  background-image: radial-gradient(rgba(12, 23, 17, 0.2) 1px, transparent 1px);
+  background-size: 20px 20px;
+  -webkit-mask-image: radial-gradient(68% 68% at 50% 50%, #000 0%, rgba(0, 0, 0, 0.5) 52%, transparent 76%);
+  mask-image: radial-gradient(68% 68% at 50% 50%, #000 0%, rgba(0, 0, 0, 0.5) 52%, transparent 76%);
 }

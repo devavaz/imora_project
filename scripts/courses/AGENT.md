@@ -28,6 +28,22 @@ unless asked.
   under `briefs/aniq-fikrlash/`. Every lesson must carry the effect's
   **replication status**, not just its famous experiment — that requirement is
   what separates it from a bias listicle, and it is enforced by the contract.
+- `start` / `tafakkur-tarzi` (**Tafakkur tarzi: o'zgarish ilmi**) — 20 lessons,
+  one mechanism of personal change each (personality plasticity, growth mindset,
+  self-efficacy, implementation intentions, habits, ego depletion, deliberate
+  practice, self-compassion, grit, belonging, meaning…), grounded in the
+  per-lesson dossiers under `briefs/tafakkur-tarzi/`. Like `aniq-fikrlash` it
+  requires the **replication status** in every lesson — this literature is the
+  one the replication crisis hit hardest (ego depletion d = 0.04 in Hagger's RRR,
+  grit ≈ conscientiousness in Credé, growth mindset down to d ≈ 0.1 in Yeager's
+  NSLM), so a lesson that teaches the bestseller version is simply wrong. It also
+  carries its own 20-shape bank in `lesson-style.mjs`.
+
+  `courses:numbers` over this course reports ~16 false positives: it reads
+  capitalised IELTS vocabulary (Writing, Task, Band, Reading, Academic, Compare)
+  as researcher names, so study-plan minutes and Task 2 word counts near those
+  words look like unsourced study figures. Read the flagged sentence before
+  changing anything — on the first run only two of eighteen were real.
 
 See *Non-English courses* below before touching either.
 
@@ -405,6 +421,14 @@ single one-line paragraph, never a bullet list; avoid stray `<`/`>` outside comp
   <skill> <course>` lifts them out of each dossier into
   `src/data/courses/sources/<skill>__<course>.json`, and the lesson shell renders
   them in a provenance modal (`LessonProvenance.tsx`) behind a "Manbalar" button.
+  **The generator writes the JSON but does not wire it up.** `src/data/courses/sources.ts`
+  is a hand-maintained map of static imports; a course missing from it resolves to
+  an empty list, `LessonShell` hides the button behind `sources.length > 0`, and
+  every lesson of that course ships with no provenance at all — silently, since
+  nothing fails. Add the import and the `REGISTRY` entry by hand after generating.
+  Being a *build-time* import, it also differs from the lesson bodies: the button
+  does not appear on the live site until the web app is redeployed, even though
+  `courses:publish` has already made the prose live from Neon.
   Two traps, both hit in the first run: a source title the model *paraphrases* is
   a fabricated reference, so any title not present in the dossier is recovered
   from it or dropped — and a dossier frequently cites a study by author and year

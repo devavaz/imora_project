@@ -36,6 +36,7 @@ import {
   layoutVarietyVerdict,
   loadPeerLayoutCounts,
 } from "../lib/context-layout.mjs";
+import { SFX_CUES } from "./sfx.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const DIR = path.join(ROOT, "src/data/tts/scripts");
@@ -351,6 +352,42 @@ function checkSpellingPacing(turns, errs, warns) {
  * Real IELTS: one full phone/postcode dictation, then last 4–5 digits / inward
  * postcode. Triple "I spell — you spell — I spell again" is not the exam.
  */
+/**
+ * `sfxAfter` cues — the ring and its kin, defined in scripts/tts/sfx.mjs.
+ *
+ * The cue lands inside the turn's own gap, so a gap too short to hold it would
+ * squeeze the ring against the next voice; and a ring anywhere but the
+ * narrator's pre-question pause is a phone going off mid-conversation, which is
+ * a different (and worse) drill than the one that was written.
+ *
+ * The "phone call with no ring" case is a warning, not an error: 400-odd
+ * published scripts predate cues and must keep validating.
+ */
+function checkSfxCues(s, turns, errs, warns) {
+  let cued = 0;
+  for (let i = 0; i < turns.length; i++) {
+    const cue = turns[i].sfxAfter;
+    if (cue == null) continue;
+    const label = `turn ${i} (${turns[i].speaker || "?"})`;
+    if (!SFX_CUES.includes(cue)) {
+      errs.push(`${label}: unknown "sfxAfter": "${cue}" — known cues: ${SFX_CUES.join(", ")}`);
+      continue;
+    }
+    cued++;
+    if (turns[i].speaker !== "Narrator") {
+      errs.push(`${label}: "sfxAfter" belongs on the Narrator turn — a ring between two speakers is a phone going off mid-call`);
+    }
+    if ((turns[i].gapAfterMs ?? 0) < 1500) {
+      errs.push(`${label}: a turn carrying "sfxAfter" needs "gapAfterMs": 1500+ (got ${turns[i].gapAfterMs ?? "none"}) so the cue has room before the next voice`);
+    }
+  }
+  if (cued > 1) errs.push(`${cued} turns carry "sfxAfter" — one scene cue per drill`);
+  const ctx = String(s.context || "");
+  if (!cued && /\bphone|\bphones\b|\bcall(?:s|ing)?\b|telephone/i.test(ctx)) {
+    warns.push(`phone-call context with no scene cue — add "sfxAfter": "phone_ring" to the Narrator turn`);
+  }
+}
+
 function checkCodeEcho(turns, errs) {
   const fullRuns = [];
   for (let i = 0; i < turns.length; i++) {
@@ -843,6 +880,9 @@ function validate(file) {
 
   // Spelling / digit dictation pacing (hyphen letter-chains fail; comma form needs write gaps)
   checkSpellingPacing(turns, errs, warns);
+
+  // Scene cues (sfxAfter → scripts/tts/sfx.mjs)
+  checkSfxCues(s, turns, errs, warns);
 
   // ── drill / group ──
   const drill = s.drill || {};

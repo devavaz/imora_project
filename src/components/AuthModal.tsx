@@ -592,7 +592,7 @@ export default function AuthModal({
                   <button
                     type="button"
                     onClick={() => goToView("forgot")}
-                    className="text-xs font-semibold text-primary transition-colors hover:text-primary-hover"
+                    className="text-xs font-semibold link-logo transition-colors"
                   >
                     Forgot password?
                   </button>
@@ -613,7 +613,7 @@ export default function AuthModal({
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+                className="flex w-full items-center justify-center gap-2 rounded-lg btn-logo py-3 text-sm font-bold text-white transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {loading
                   ? isForgot
@@ -632,7 +632,7 @@ export default function AuthModal({
                 Remembered it?{" "}
                 <button
                   onClick={() => goToView("signin")}
-                  className="font-bold text-primary transition-colors hover:text-primary-hover"
+                  className="font-bold link-logo transition-colors"
                 >
                   Back to sign in
                 </button>
@@ -642,7 +642,7 @@ export default function AuthModal({
                 {isSignIn ? "Don't have an account?" : "Already have an account?"}{" "}
                 <button
                   onClick={switchView}
-                  className="font-bold text-primary transition-colors hover:text-primary-hover"
+                  className="font-bold link-logo transition-colors"
                 >
                   {isSignIn ? "Sign up" : "Sign in"}
                 </button>
@@ -707,7 +707,7 @@ function VerifyBody({
         type="button"
         onClick={onCheck}
         disabled={checkingVerified}
-        className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+        className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg btn-logo py-3 text-sm font-bold text-white transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {checkingVerified ? (
           "Checking…"

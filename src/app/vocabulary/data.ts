@@ -33,7 +33,7 @@ import {
 export type Tint = { accent: string; surface: string; ring: string };
 
 export const TINTS = {
-  green: { accent: "#2ecc71", surface: "#e9f9f0", ring: "#2ecc71" },
+  green: { accent: "#6db802", surface: "#e9f9f0", ring: "#6db802" },
   blue: { accent: "#4a90d9", surface: "#eaf3fb", ring: "#4a90d9" },
   violet: { accent: "#8b5cf6", surface: "#f2edfe", ring: "#8b5cf6" },
   coral: { accent: "#ff6b6b", surface: "#ffeceb", ring: "#ff6b6b" },

@@ -73,6 +73,11 @@ const HIDDEN_ROUTES = [
   "/tests/writing",
   "/tests/speaking",
   "/drills/",
+  // Full-height lesson players: the widget is fixed bottom-right, which is
+  // exactly where these pages put the path rail's own button — it sat on top
+  // of the CTA.
+  "/grammar",
+  "/general/grammar",
 ];
 
 const PLACEHOLDER: Record<Category, string> = {
@@ -182,7 +187,7 @@ export default function FeedbackButton() {
       >
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_20%_0%,rgba(46,204,113,0.35),transparent_55%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_20%_0%,rgba(109,184,2,0.35),transparent_55%)]"
         />
         <span className="relative flex h-12 w-12 shrink-0 items-center justify-center">
           <ChatTeardropDots size={22} weight="fill" className="drop-shadow-sm" />
@@ -330,7 +335,7 @@ export default function FeedbackButton() {
                   type="button"
                   onClick={handleSubmit}
                   disabled={!message.trim() || submitting}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3.5 text-[14px] font-bold text-white shadow-[0_8px_20px_rgba(46,204,113,0.28)] transition-all hover:bg-primary-hover hover:shadow-[0_10px_24px_rgba(46,204,113,0.34)] disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none"
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3.5 text-[14px] font-bold text-white shadow-[0_8px_20px_rgba(109,184,2,0.28)] transition-all hover:bg-primary-hover hover:shadow-[0_10px_24px_rgba(109,184,2,0.34)] disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none"
                 >
                   {submitting ? (
                     <>

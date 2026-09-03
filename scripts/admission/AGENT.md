@@ -11,9 +11,67 @@ This is a sibling of `scripts/courses/`, not a flag on it. It shares only
 **Live packages:**
 - `foundation` — *Tanlashdan oldin*, 15 lessons on **how to choose a
   university**, at `/admission/packages/foundation`.
-- `italy` — *Italiyada o’qish*, 10 lessons on **how to apply to Italy**, at
-  `/admission/packages/italy`. The template for the five remaining country
-  tracks.
+- `italy` — *Italiyada o’qish*, 10 lessons on **how to apply to Italy**. The
+  template the five country tracks below were built from.
+- `germany`, `united-kingdom`, `switzerland`, `south-korea`, `turkiye` — 10
+  lessons each, at `/admission/packages/<slug>`.
+- `united-states` (13), `canada`, `australia`, `poland`, `china`, `japan` (10
+  each), `austria` and `hungary` (9 each) — the second wave, sized to what the
+  country actually imposes rather than to a house length.
+- `france` (12), `netherlands`, `spain`, `ireland`, `czechia`, `latvia`,
+  `lithuania`, `uae`, `malaysia` (11 each) — the third wave. They were drafted
+  at a flat ten and then extended, which was the wrong way round: ten is a
+  house length, and the second lesson-count rule below exists precisely to stop
+  that. France earned two more because its parallel *grandes écoles* system and
+  its first-year attrition are each a lesson; the rest earned one apiece.
+
+All twenty-four ship from `ADMISSION_PACKAGES` in `packages.tsx`. Adding a country
+track means a `plan/<pkg>.json`, a `briefs/<pkg>/_contract.md`, a run of the
+pipeline, and three registrations: the barrel import in `packages.tsx`, the
+package in `sources.ts`'s `REGISTRY`, and the slug in `admission:build`. The
+per-package suite in `admission.test.ts` enumerates `plan/*.json`, so a plan
+with no catalogue entry fails the tests rather than shipping invisible.
+
+**A country track is not the previous country track with a different flag.**
+The first five were built from the Italy template and came out structurally
+parallel — system map, documents, language, cost, visa, arrival — which reads
+as one course reskinned six times. The second wave is deliberately not: each
+package is built around the single thing that actually decides the outcome in
+that country, and the lesson list follows from it.
+
+| package | the spine |
+|---|---|
+| `united-states` | admission is holistic and need-aware — money is part of the decision, so the list is built around aid before anything else |
+| `canada` | the study permit cap and the provincial attestation letter that rations it; every rule dated because they all changed recently |
+| `australia` | the Genuine Student requirement — the one destination that grades a written argument about the applicant's intent |
+| `austria` | the *besondere Universitätsreife* rule: your certificate must already admit you to that same subject at home |
+| `poland` | the recruiter is paid per enrolment, so the package teaches the POL-on register; the consular queue, not admission, sets the start date |
+| `hungary` | a bilateral scholarship where the first deadline is in Uzbekistan and the sending side nominates |
+| `china` | every claim has a government list behind it, and "scholarship" means two different things |
+| `japan` | the real choice is apply-from-home versus enter through a language school; the COE, not the visa, is the gate |
+| `netherlands` | two legally distinct systems that both say "university" in English, and a language law actively shrinking the English-taught catalogue |
+| `france` | a compulsory pre-consular procedure that closes months before any university deadline, and a national fee most universities decline to charge |
+| `spain` | admission is a number produced by a national body before the application, then seventeen regional systems with their own prices and dates |
+| `ireland` | the framework level of the course decides the fee, the work rights and the length of the post-study stay — and a course off the eligible list carries none of them |
+| `czechia` | study in Czech is free by law, so the whole decision is a language year against several years of paid foreign-language tuition |
+| `latvia` | the cheapest visible Schengen route and therefore the most brokered; the package teaches the register checks the intermediary charges for |
+| `lithuania` | the university admits quickly and the Migration Department decides separately whether the study purpose is genuine |
+| `uae` | federal accreditation and free-zone authorisation are different documents, and the university sponsors the visa it can also end |
+| `malaysia` | one agency processes every student pass, one register states a programme's real level, and twinning decides whose degree it is |
+
+Lesson counts differ for the same reason (9 to 13). A fixed ten is itself a
+form of sameness, and padding a short procedure to reach it is what the word
+floor then fights.
+
+The inverse is just as real and is what the third wave got wrong first: a
+country whose system genuinely imposes more than ten things loses a lesson's
+worth of teaching to the house length. Every one of those nine had at least one
+load-bearing topic with nowhere to go — the Dutch *bindend studieadvies* that
+expels a first-year, Ireland's accommodation crisis, the co-official language a
+"Spanish-taught" degree in Catalonia is partly delivered in, whether a foreign
+undergraduate can enter a Malaysian public university at all. **Size the list to
+the country in the plan, before the pipeline runs**; adding a lesson afterwards
+costs a dossier, a generation, a `--only` sources run and a rebuild.
 
 A country track is not the primer with a flag on it. Foundation teaches the
 decision; a country track teaches an application system — four bodies that do
@@ -84,7 +142,8 @@ government portals first), `ADMISSION_TIMEOUT_MS` (600s),
 
 | File | Role |
 |---|---|
-| `plan/<pkg>.json` | **The spine** — lesson order, slugs, titles, summaries, minutes, each lesson's `shape` / `domain` / `must`, and the package's `premise` |
+| `briefs/<pkg>/_contract.md` | Written per package, never copied — the contract is where a track's own centre of gravity is declared, and a copied one produces a copied package |
+| `plan/<pkg>.json` | **The spine** — lesson order, slugs, titles, summaries, minutes, each lesson's `shape` / `domain` / `must` / `hook`, and the package's `premise` |
 | `briefs/<pkg>/_contract.md` | The package's teaching + honesty contract, injected into every prompt |
 | `briefs/<pkg>/<slug>.md` | One lesson's evidence dossier |
 | `plan.mjs` | Shared plumbing — plan loading, sharding, `BLOCK_KINDS` |
@@ -122,6 +181,98 @@ invented minimum-funds figure is not a typo. Four layers:
    dossier is worthless — such a dossier contains nearly every two- and
    four-digit number by accident.
 
+### The hook is a research instruction, not a licence to embellish
+
+`plan.hook` is the angle a lesson opens on, written by hand next to `shape`.
+`shape` fixes how a lesson is *built*; `hook` fixes where it *starts*, and that
+is the sentence deciding whether the lesson is read at all. Without it a
+ten-lesson procedure package converges on ten lessons that open by announcing
+their own topic, and readers leave at lesson three.
+
+The thing that keeps this honest is that the hook goes into **both** prompts,
+and into the research one first. `gen-dossiers.mjs` hands it over as a claim to
+settle — confirm it with a primary source and put the figure in sections 4 and
+9, or refute it in section 10 — and `gen-lessons.mjs` then tells the writer to
+drop it entirely if the dossier did not support it. So a hook is a hypothesis
+the pipeline checks, not a headline it has to justify. Writing hooks as
+questions to be answered ("establish whether…", "find the published number of…")
+rather than as assertions is what makes that work.
+
+Two of Germany's hooks were written expecting one answer and came back with
+another — the APS certificate does not apply to Uzbekistan at all, and one
+Bundesland does charge non-EU tuition — and both corrections went straight into
+the lesson. A refuted hook is a better outcome than a confirmed one.
+
+### The word floor moved again on the third wave, and so did the fix
+
+The nine third-wave packages reproduced the boundary problem the section above
+describes, one band lower. Lessons clustered at **1,150-1,450 Uzbek words** where
+the first two waves ran 1,300-1,600, and the tell was the same: re-running a
+failed lesson returned a *tight* cluster (1,204 / 1,211 / 1,246 for one lesson),
+not a rising one. The cause is subject, not writing — a procedure package spends
+more of its budget in tables, checklists and figures, and `checkBlocks` counts
+prose.
+
+Two changes, in the order the AGENT already prescribes. Declared `minutes` came
+down to 12-13 across all nine (the honest reading time of ~1,300 Uzbek words),
+and `wordsPerMinute` was set to `[95, 135]` in those plans. **95 is the observed
+floor of the failures, not a number picked to make them pass** — the same
+discipline as "lower the estimate; never inflate the lesson".
+
+One genuinely thin dossier still had to be re-researched rather than argued
+with: two Netherlands dossiers came back at 2,040 and 2,344 words against a
+package average of ~3,300, and `--force` returned 3,097 and 2,756. Both lessons
+then wrote first time. Check the dossier's length before touching the plan.
+
+### A straight apostrophe is a substitution, not a judgement call
+
+`checkBlocks` rejects `\p{L}'\p{L}` because Uzbek wants `o’`, `g’`, `ta’lim`,
+and that rule is right. It was also throwing away whole lessons over French and
+Dutch elision — `l'universite`, `d'admission` — which the re-ask cannot reliably
+fix, because the model is not doing anything wrong. Three lessons failed twice
+each on nothing else.
+
+`gen-lessons.mjs` now normalises U+0027 to U+2019 between two letters before
+`checkBlocks` runs. Both causes want the same glyph, so there is no ambiguity to
+resolve; the check still holds the invariant, and it no longer costs a lesson.
+
+### Nothing checks that two lessons agree with each other
+
+Every guard in this pipeline is per-lesson. `checkBlocks` sees one body,
+`check-numbers.mjs` traces one lesson against one dossier, and `validate.mjs`
+loops but never compares. A figure can therefore be correct against its own
+dossier and still contradict the lesson next to it, because the two lessons were
+researched by separate runs that made different — individually defensible —
+choices about which variant of a number to carry.
+
+Switzerland shipped exactly that and it had to be caught by hand. The fees
+lesson correctly taught that international students at ETH and EPFL pay CHF
+2,190 per semester from Herbstsemester 2025; the cost-of-living lesson opened on
+CHF 730, which is the domestic rate, because its own dossier had recorded the
+base fee with the surcharge only mentioned in passing. Both lessons were
+faithful to their dossiers. Together they were wrong, and the reader comparing
+them would have trusted the cheaper number.
+
+The fix was to pin the variant in the plan — the `must` and the `hook` for that
+lesson now say *the amount an international student actually pays, not the
+domestic or pre-increase rate* — then re-force the dossier and regenerate the
+lesson. **When two lessons in a package both touch one figure, name in the plan
+which variant each is to carry.** Where a package has a headline number that
+several lessons will reach for (a tuition rate, a maintenance requirement, a
+blocked-account amount), grep the built bodies for it before shipping; a
+five-second grep is the whole check that does not exist.
+
+### Section 10 holds two different things
+
+The dossier's UNVERIFIED section collects both *facts the research could not
+confirm* and *myths recorded in order to refute them*, because the prompt asks
+for both. They cannot be handled the same way: an unconfirmed fact must not
+appear in the lesson at all, while a debunked myth is exactly what a lesson
+about agent marketing exists to teach. `gen-lessons.mjs` spells out the
+difference and tells the writer to treat an ambiguous entry as a fact and leave
+it out. Before that, the blanket "anything under UNVERIFIED does not appear"
+would have suppressed the strongest correction in the Germany package.
+
 ### Teach the lookup, not just the number
 
 Every figure in this package rots: tuition changes each intake, visa rules change
@@ -155,13 +306,22 @@ current numbers can be trusted.
   "Davlat", "Continuation" and every currency code became anchors, each one
   vouching for — or falsely accusing — every figure in its sentence: 34 flags,
   almost all noise. Anchors are now multi-word names or non-currency acronyms.
+- **The currency blocklist only covered the countries that shipped first.** The
+  anchor heuristic excludes currency codes precisely because they sit beside
+  every figure in a package — but the list held EUR, USD, GBP, CHF, TRY, KRW.
+  Adding eight destinations put CAD, AUD, PLN, HUF, RMB and JPY back in as
+  anchors and took the tracer from 3 flags to 57 overnight, almost all noise.
+  **Add the currency to `CURRENCY` in `check-numbers.mjs` whenever a package is
+  added**; without it the tracer's signal is buried and the two real defects in
+  that run would have been missed.
+
 - **It also checked only the first name a source goes by.** A dossier states
   HESA's figures next to "HESA" while the lesson writes "Higher Education
   Statistics Agency (HESA)"; matching whichever sorted first searched the wrong
   half of the dossier. All names in a sentence are now checked. Together the two
   fixes took the run from 34 flags to 4, and all 4 verified correct by hand.
 
-- **The word floor is a coin flip at the boundary.** Writing Italy's ten
+- **The word floor is a coin flip at the boundary, and the fix is the estimate.** Writing Italy's ten
   lessons, five passed at 104–135 words per declared minute and five failed at
   96–99 — same prompts, same package, split right on the 100 floor. Four of the
   five cleared it on a re-run. Two never did: `how-isee-fees-work` and
@@ -170,6 +330,38 @@ current numbers can be trusted.
   padding. The fix there is the declared `minutes`, not the prose — both were
   cut to 13, which is what 1,350 Uzbek words actually reads as. Lower the
   estimate; never inflate the lesson to meet it.
+
+  The five country tracks reproduced this exactly. Germany's
+  `student-visa-and-appointment` returned 1,010 / 1,229 / 1,299 / 1,137 words
+  across four attempts against a moving floor — one of them missing by a single
+  word — and `anabin-and-your-certificate` sat at 1,257–1,392. Both were
+  declared at 14–15 minutes and are 12. The tell that it is the estimate and not
+  the writing: re-running produces a tight cluster of word counts, not a rising
+  one. A lesson that could genuinely say more says more on the re-ask.
+
+  One genuinely thin dossier is worth re-researching instead. Germany's anabin
+  dossier came back at 1,875 words where the rest of the package ran
+  2,400–3,700, and `--force` on it returned 2,162. Do that **before** the lesson
+  exists, never after — re-forcing a dossier under a written lesson is the
+  staleness trap described at the end of this file.
+
+### Rule 10c, and the defect that produced it
+
+Once the currency noise was gone, the second wave's 32 flags reduced to two real
+defects, and both were the same shape: **a real institution named, with a figure
+attached that the dossier does not give it.** The US money lesson wrote Amherst
+College's cost of attendance as USD 90,000 where its dossier says 95,000; the
+Australian course lesson invented AUD 52,000 for a named Monash programme when
+the dossier carried 42,000, 45,000 and 58,000 for other institutions.
+
+Neither is a lie about the world — both are plausible, both sit in the right
+range. They are fabricated *citations*, because naming the institution is what
+turns a figure into a claim about that institution. Rule 10b already forbade
+attaching invented figures to a real source; it was not specific enough about
+the two ways this actually happens, which are rounding a real figure to a
+friendlier one and borrowing a figure from a different institution's range. Rule
+10c names both and tells the writer to use an unnamed institution and label the
+example *namuna* when the dossier has no figure for the named one.
 
 ### What the tracer actually caught
 

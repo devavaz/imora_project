@@ -67,10 +67,15 @@ export function FocusBar({
       <span className="flex-1 truncate text-xs tabular-nums text-muted-foreground transition-[color] duration-200">
         {`· ${set.count.toLocaleString("en-US")} ${set.count === 1 ? "word" : "words"}`}
       </span>
-      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+      {/* The one thing on this row that is clickable has to look it. The row is
+          the button, but a reader scanning a page of cards reads bare grey text
+          as a caption, not an affordance — so the cost and its chevron sit in a
+          bordered pill, which is the shape everything else on the site uses to
+          say "press me". */}
+      <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium tabular-nums text-foreground shadow-xs transition-colors group-hover:border-foreground/25 group-hover:bg-muted">
         {LENGTH_COST[length]}
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
       </span>
-      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground" />
     </button>
   );
 }

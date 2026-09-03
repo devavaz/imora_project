@@ -123,7 +123,7 @@ export default function TodayRoute({
       <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
         <div className="flex items-center gap-2 max-md:gap-1.5">
           <Compass size={16} weight="duotone" className="text-primary" />
-          <span className="text-sm font-bold text-foreground max-md:text-xs">Today&apos;s Route</span>
+          <span className="text-sm font-bold text-foreground max-md:text-xs">Today&apos;s Plan</span>
         </div>
         {tasks.length > 0 ? (
           <div className="flex items-center gap-2.5">
@@ -154,18 +154,18 @@ export default function TodayRoute({
           </div>
         ) : (
           <>
+            {!nextTask && (
             <div className="mb-4 flex items-center gap-1.5 text-xs text-muted max-md:mb-2 max-md:text-[10px]">
               <Sparkle size={12} weight="duotone" className="text-amber-500" />
               <span>
-                {nextTask
-                  ? <>From your study plan for <span className="font-bold text-foreground">today</span> — let&apos;s knock it out.</>
-                  : tasks.length > 0
-                    ? <>All <span className="font-bold text-foreground">{tasks.length} tasks</span> cleared — tomorrow&apos;s route is already lined up.</>
-                    : lastSessionLabel
-                      ? <>Last session: <span className="font-bold text-foreground">{lastSessionLabel}</span> — keep the momentum!</>
-                      : "Let's find your starting band — pick a skill and dive in."}
+                {tasks.length > 0
+                  ? <>All <span className="font-bold text-foreground">{tasks.length} tasks</span> cleared — tomorrow&apos;s plan is already lined up.</>
+                  : lastSessionLabel
+                    ? <>Last session: <span className="font-bold text-foreground">{lastSessionLabel}</span> — keep the momentum!</>
+                    : "Let's find your starting band — pick a skill and dive in."}
               </span>
             </div>
+            )}
 
             {nextTask ? (
               (() => {
@@ -216,7 +216,7 @@ export default function TodayRoute({
                   <CheckCircle size={30} weight="duotone" className="max-md:!size-[22px]" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-primary max-md:text-[10px]">Route cleared</p>
+                  <p className="text-xs font-semibold text-primary max-md:text-[10px]">Plan complete</p>
                   <h3 className="mt-0.5 text-lg font-bold text-foreground max-md:text-sm">
                     You&apos;re done for today
                   </h3>

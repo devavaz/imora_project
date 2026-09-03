@@ -149,7 +149,7 @@ export default function ProfilePage() {
       <PageShell as="main" width="wide" className="space-y-0">
         {/* Compact identity header */}
         <div className="mb-6 flex items-center gap-4 max-md:mb-5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-[#1a9f54] text-sm font-black text-white shadow-[0_6px_16px_-6px_rgba(13,140,78,0.55)] max-md:h-11 max-md:w-11 max-md:rounded-lg">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-[#1a9f54] text-sm font-black text-white shadow-[0_6px_16px_-6px_rgba(63,130,4,0.55)] max-md:h-11 max-md:w-11 max-md:rounded-lg">
             {loading ? "…" : initials(displayName)}
           </div>
           <div className="min-w-0">
@@ -281,7 +281,7 @@ export default function ProfilePage() {
                     <KeyVal k="Plan" v={<span className="font-semibold text-foreground">Free</span>} />
                     <button
                       onClick={() => router.push(pricingHref("/profile"))}
-                      className="mt-1 flex w-full items-center justify-between gap-3 rounded-lg bg-gradient-to-r from-[#2ecc71] to-[#1fb85a] px-4 py-3.5 text-left text-white transition-all hover:brightness-105 active:scale-[0.99]"
+                      className="mt-1 flex w-full items-center justify-between gap-3 rounded-lg bg-gradient-to-r from-[#6db802] to-[#4a9f02] px-4 py-3.5 text-left text-white transition-all hover:brightness-105 active:scale-[0.99]"
                     >
                       <div>
                         <p className="text-sm font-black leading-tight">Upgrade to Pro</p>

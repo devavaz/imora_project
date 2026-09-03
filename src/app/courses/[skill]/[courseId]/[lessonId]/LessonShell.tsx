@@ -2,15 +2,13 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 import { useProfile } from "@/hooks/useProfile";
 import { CaretRight, Lightning, CheckCircle, Check, Sparkle } from "@phosphor-icons/react";
 import Navbar from "@/components/Navbar";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import { LessonChrome, type LessonSegment } from "@/components/lesson/LessonChrome";
 import { ProPaywall } from "@/components/ProPaywall";
-import { flyXpToPill } from "@/components/XpFlyIn";
-import { SKILL_META, XP_PER_LESSON, type SkillKey } from "@/data/courses/ielts-curriculum";
+import { SKILL_META, type SkillKey } from "@/data/courses/ielts-curriculum";
 import { useCourseProgress, lessonKey } from "@/data/courses/progress";
 import type { LessonQuizQuestion } from "@/data/courses/types";
 import { useFreeCourses } from "@/hooks/useFreeCourses";
@@ -65,7 +63,6 @@ export default function LessonShell({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const qc = useQueryClient();
   const { progress, markDone } = useCourseProgress();
   const { data: profile } = useProfile();
   const streak = profile?.streak || 0;
@@ -102,16 +99,13 @@ export default function LessonShell({
     }
 
     playReward();
-    qc.setQueryData<{ xp?: number }>(["profile"], (old) =>
-      old ? { ...old, xp: (old.xp || 0) + XP_PER_LESSON } : old,
-    );
-    markDone(skill, courseId, lessonId);
-
-    const flew = flyXpToPill(XP_PER_LESSON, source, () => {
-      window.setTimeout(goNext, 280);
+    // The write, the optimistic XP bump and the flying badge are one call now —
+    // the same one the package, curriculum and grammar boards make.
+    markDone(skill, courseId, lessonId, {
+      source,
+      label: lessonTitle,
+      onDone: () => window.setTimeout(goNext, 280),
     });
-    // Safety: flyXp no-ops if the overlay isn't mounted.
-    window.setTimeout(goNext, flew ? 1200 : 0);
   };
 
   if (accessLoading) {

@@ -20,6 +20,7 @@ import {
   applyShard,
   wordBounds,
   premiseOf,
+  hookOf,
   BLOCK_KINDS,
 } from "./plan.mjs";
 import { checkBlocks, wordCount } from "./lesson-check.mjs";
@@ -94,8 +95,14 @@ ${contract}
 === THE EVIDENCE DOSSIER FOR THIS LESSON ===
 This is the ONLY factual source you may use. Every number, fee, rate, register name, URL,
 study, researcher and year in your lesson must come from it. If the dossier does not carry a
-figure, teach the direction without a figure. Anything the dossier lists under UNVERIFIED does
-not appear in the lesson at all.
+figure, teach the direction without a figure.
+
+The dossier's UNVERIFIED section holds two different things, and they are handled differently.
+A FACT the dossier could not confirm may not appear in the lesson at all — not as a figure, not
+as a hedge, not as "ba\u2019zi manbalarga ko\u2019ra". A MYTH the dossier records in order to
+refute it is the opposite: that is teaching material, and you may state the false belief and
+then correct it with what the dossier verified. If you cannot tell which one an entry is, treat
+it as a fact and leave it out.
 
 ${dossier}
 
@@ -105,7 +112,16 @@ ${dossier}
 - summary the reader has already seen: ${lesson.summary}
 - assigned structural shape, which you must genuinely obey: ${lesson.shape}
 - it must carry: ${lesson.must}
-- target reading time: ${lesson.minutes} minutes
+- target reading time: ${lesson.minutes} minutes${
+    hookOf(lesson)
+      ? `
+- THE ANGLE TO OPEN ON: ${hookOf(lesson)}
+  Open on this, in your own words, as a concrete fact and not a tease. Check it against the
+  dossier first. If the dossier does not support it, drop it entirely and open on something
+  the dossier does support — never assert it anyway, and never soften it into "ba\u2019zi
+  manbalarga ko\u2019ra".`
+      : ""
+  }
 
 Every lesson in the package, so you neither repeat nor contradict a neighbour:
 ${others}
@@ -121,10 +137,29 @@ ${BLOCK_SPEC}
 1. ${minWords}-${maxWords} Uzbek words of body text in total across all blocks.
 2. At least ONE "task" block. This is what makes the package practical.
 3. At least FOUR different block kinds, and at least TWO of: table, stats, compare, task.
-4. Open with a paragraph, not a heading, and do not open by announcing the topic. Open
-   inside the story, the number, the contradiction, or the sentence an agent would say.
+4. Open with a paragraph, not a heading, and do not open by announcing the topic. The first
+   sentence carries the whole lesson: if it could open any lesson in the package, it is wrong.
+   Banned openings — "Bu darsda ...", "Ushbu darsda ...", "Keling, ... ko\u2019rib chiqamiz",
+   "... haqida gaplashamiz", and any restatement of the title. Open instead on the specific
+   number that is not what the reader expects, the two official pages that contradict each
+   other, the deadline that falls before the thing it depends on, the form field that ends
+   applications, or the sentence an agent says about this step. Earn the second paragraph.
+4a. Keep earning it. Every heading is a reason to keep reading, not a filing label, and the
+   lesson gets at least one moment that genuinely surprises a reader who thought they knew
+   this step. The surprise is always a fact from the dossier — never manufactured suspense,
+   never a promise that the answer is coming later.
 5. Name at least one checkable primary source in the prose itself — the register, ministry,
    statistics agency or paper — with its year. The reader must be able to go and look.
+5a. THE READER IS IN UZBEKISTAN, AND THE LESSON MUST SHOW IT. Every lesson carries at least
+   one thing that is true for an applicant applying FROM Uzbekistan and would be different for
+   anyone else: how an Uzbek attestat, diploma or transcript is treated; which mission, visa
+   centre or examination seat actually serves Tashkent and whether one exists at all; the
+   apostille or legalisation route for an Uzbek document; a quota, bilateral agreement or
+   published figure for Uzbekistan; a document an Uzbek family cannot obtain in the form asked
+   for, and what is accepted instead. Write it as a fact about their situation, not as a
+   paragraph headed "for Uzbek students". Where the dossier says nothing verifiable exists for
+   Uzbekistan, say that plainly — an honest gap is itself the Uzbekistan-specific fact, and is
+   far more useful than a rule quietly borrowed from another country\u2019s procedure.
 6. Give the English term for the concept once, inside the Uzbek sentence, so the reader can
    search for it later.
 7. State the intake year or reference period on every figure you use.
@@ -140,6 +175,15 @@ ${BLOCK_SPEC}
     If you build a worked comparison, either use figures the dossier actually contains, or
     label the example a hypothetical ("namuna") and attribute it to nobody. A made-up salary
     next to a real portal's name is a fabricated citation, not an example.
+10c. THE MOMENT YOU NAME A REAL INSTITUTION, EVERY NUMBER IN THAT SENTENCE MUST BE THE
+    DOSSIER'S. Naming a real university, college, ministry or register and then attaching a
+    figure to it is a citation, whichever way the sentence is phrased — so the figure must
+    appear in the dossier for that institution, unrounded and unadjusted. Do not soften a
+    dossier's 95,000 to 90,000 because it reads better, and do not pick a number "in the
+    range" the dossier gives for other institutions. If the dossier does not state that
+    institution's own figure, either use one it does state, or build the example around an
+    unnamed institution ("bir davlat universitetida") and label it namuna. This is the single
+    most common way a lesson that is otherwise correct ships a fabricated citation.
 11. Plain text inside every string: no markdown, no asterisks, no backticks, no headings
     inside a paragraph, no LaTeX, no bare currency symbols (write "USD 12,000").
 
@@ -159,6 +203,29 @@ function extractJson(raw) {
   } catch {
     return null;
   }
+}
+
+/**
+ * A straight apostrophe BETWEEN two letters is never right in this corpus, and
+ * it arrives two different ways: the writer typing `ta'lim` for `ta’lim`, and a
+ * legitimately elided foreign word the lesson has to quote — `l'universite`,
+ * `d'admission`, `dell'ateneo`. Both want U+2019, so this is a substitution and
+ * not a judgement call.
+ *
+ * It runs before `checkBlocks` rather than instead of it: the check still holds
+ * the invariant, and a whole lesson is no longer thrown away over a glyph the
+ * re-ask cannot reliably fix — three France and Netherlands lessons failed twice
+ * each on nothing else.
+ */
+function normaliseApostrophes(node) {
+  if (typeof node === "string") return node.replace(/(\p{L})'(?=\p{L})/gu, "$1\u2019");
+  if (Array.isArray(node)) return node.map(normaliseApostrophes);
+  if (node && typeof node === "object") {
+    return Object.fromEntries(
+      Object.entries(node).map(([k, v]) => [k, normaliseApostrophes(v)]),
+    );
+  }
+  return node;
 }
 
 const contract = fs.readFileSync(path.join(briefDir, "_contract.md"), "utf8");
@@ -227,6 +294,7 @@ should get more to use, not more to read.`;
       continue;
     }
 
+    parsed = normaliseApostrophes(parsed);
     const [minWords, maxWords] = wordBounds(plan, lesson);
     problems = checkBlocks(parsed, { minWords, maxWords, kinds: BLOCK_KINDS });
     if (problems.length === 0) blocks = parsed;

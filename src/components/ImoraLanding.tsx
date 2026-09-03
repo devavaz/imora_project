@@ -13,24 +13,79 @@ import {
   StudyPlannerTile,
   StreakTile,
   AiMarkingTile,
+  CountryCompareTile,
+  CareerMapTile,
 } from "@/components/landing/tiles";
 import { UniversityRow } from "@/components/landing/university-marks";
 import { Pillars } from "@/components/landing/pillars";
-import { Illustration, RowSpot } from "@/components/landing/illustration";
+import { Illustration } from "@/components/landing/illustration";
 
 const AuthModal = dynamic(() => import("@/components/AuthModal"), { ssr: false });
 
-// ── Scroll-reveal hook ──────────────────────────────────────────────────────
-function useReveal<T extends HTMLElement = HTMLDivElement>() {
-  const ref = useRef<T>(null);
+
+/*
+  A feature row that tells its tile when it is on screen.
+
+  `globals.css` scopes every tile animation under `tile-play`, so a tile plays
+  its move whenever the reader is actually looking at it and renders as a
+  finished static frame anywhere else.
+
+  Note this wrapper does NOT imply the `reveal` fade — a row that goes
+  transparent until JS runs is a real risk to take deliberately, and only the
+  first row (which sets the page's rhythm) takes it.
+*/
+/*
+  The dot field behind a row's copy.
+
+  The copy column runs 180–250px against a 504px tile, so without a ground the
+  text hangs in white. A dot grid gives it one without giving it a box: it
+  reads as texture at arm's length and resolves into a grid only up close,
+  which is the point — it must never compete with the paragraph on top of it.
+
+  Centred on the copy and fading out on every side. See `.row-dots` for why
+  that fade is a mask and not a clip, and why pooling it off to one side (the
+  first attempt) read as an unrelated smudge rather than a ground.
+
+  It bleeds past the column on both sides. `.imora-landing` already carries
+  `overflow-x-hidden` so that costs no horizontal scrollbar, and `Tray` carries
+  a `z-10` so the tile occludes anything reaching it — paint order between
+  siblings follows the document, not the layout, and the copy column sits
+  second in the DOM on half the rows.
+*/
+function RowBackdrop() {
+  return (
+    <span
+      aria-hidden
+      className="row-dots pointer-events-none absolute -inset-x-16 -inset-y-14 select-none"
+    />
+  );
+}
+
+function RevealRow({ className, children }: { className: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const io = new IntersectionObserver(
       ([entry]) => {
+        /*
+          Two classes, because they have opposite lifetimes.
+
+          `revealed` is the page's existing one-way fade — a row that faded
+          itself back out on the way past would be a page fighting the reader.
+          `tile-play` is a toggle: the tile's move is a demonstration, and a
+          demonstration you scrolled past should still be there when you come
+          back. Removing it on exit resets every animation to its start, so
+          re-entering replays the whole sequence.
+
+          Nothing observed here is off-screen work: an idle row holds no
+          animations at all, since every tile rule is scoped under `tile-play`.
+        */
         if (entry.isIntersecting) {
-          el.classList.add("revealed");
-          io.unobserve(el);
+          el.classList.add("revealed", "tile-play");
+        } else {
+          el.classList.remove("tile-play");
         }
       },
       { threshold: 0.15 }
@@ -38,7 +93,12 @@ function useReveal<T extends HTMLElement = HTMLDivElement>() {
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  return ref;
+
+  return (
+    <div ref={ref} className={className}>
+      {children}
+    </div>
+  );
 }
 
 // Tiny 32×22 WebP (~274B) of the park panorama — paints instantly under the
@@ -63,7 +123,6 @@ export default function ImoraLanding() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const platformRef = useReveal();
 
   return (
     <div className="imora-landing relative min-h-screen w-screen overflow-x-hidden min-[901px]:-ml-[180px]">
@@ -184,10 +243,25 @@ export default function ImoraLanding() {
               </span>
             </h1>
 
+            {/*
+              No counts here on purpose. The same 200+ / 2,700+ / 23 / 50 lines
+              are already stated below — the Pillars bodies, their fact chips,
+              and the closing CTA — and a reader who has not yet been told what
+              any of it is *for* reads a number as a spec, not a reason to stay.
+              So the hero spends its words on the four decisions and lets the
+              page below carry the proof.
+
+              The order of those four is the argument: a band alone is what
+              every prep centre in Tashkent already sells, and the sentence has
+              to get past it fast. It ends on the job because that is what the
+              parent paying for this is actually buying, and no competitor here
+              says it out loud.
+            */}
             <p className="rise rise-2 mt-6 max-w-2xl rounded-2xl bg-[rgba(3,80,150,0.18)] px-6 py-2.5 text-[16.5px] leading-relaxed text-white backdrop-blur-sm md:rounded-full [text-shadow:0_1px_12px_rgba(3,60,120,0.5)]">
-              200+ real Cambridge mocks, 2,700+ adaptive drills and AI marking on
-              all four skills — then a mentor who takes you from your band to the
-              acceptance letter.
+              Get the band on real Cambridge papers. See which countries it
+              opens, what they cost and when they close. Build the application
+              with a mentor — and know the job waiting at the end of the degree
+              before you choose it.
             </p>
 
           </div>
@@ -207,102 +281,150 @@ export default function ImoraLanding() {
         {/* ── Feature rows — one frozen interaction per row ────────────
             Tile and copy swap sides down the page. AI marking leads: it's
             the one claim nothing else on the page can demonstrate. */}
-        <section id="platform" className="scroll-mt-16 bg-white pt-24 sm:pt-32">
-          <div
-            ref={platformRef}
-            className="reveal container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20"
-          >
-            <div className="max-w-md">
-              {/* Spot mark above the heading — see RowSpot for the sizing rules.
-                  Every feature row carries one; the tile stays the row's focal
-                  point and this reads as a mark on the copy. */}
-              <RowSpot name="row-band-score" />
+        <section id="platform" className="scroll-mt-16 bg-white pt-16 sm:pt-20">
+          <RevealRow className="reveal container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
+            <div className="relative max-w-md">
+              <RowBackdrop />
               <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
                 A band score,
                 <br className="max-sm:hidden" /> with the reasons
               </h2>
               <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
-                Submit an essay or a speaking answer and all four official criteria
-                come back scored — along with the exact phrases costing you marks,
-                rewritten. The real exam gives you a number and nothing else.
+                Write an essay or record a speaking answer. You get a band on
+                all four official criteria, plus the exact phrases costing you
+                marks, rewritten.
               </p>
             </div>
             <AiMarkingTile />
-          </div>
+          </RevealRow>
         </section>
 
-        <section className="bg-white pb-20 pt-24 sm:pb-28 sm:pt-32">
-          <div className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
+        <section className="bg-white pb-16 pt-16 sm:pb-20 sm:pt-20">
+          <RevealRow className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
             <ReadingDecisionTile />
-            <div className="max-w-md">
-              <RowSpot name="row-reading-trace" />
+            <div className="relative max-w-md">
+              <RowBackdrop />
               <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
                 Every answer traces
                 <br className="max-sm:hidden" /> back to a line
               </h2>
               <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
-                You practise on real Cambridge papers, on the same screen you&rsquo;ll
-                sit the exam on. Get one wrong and we show you the exact sentence
-                that decides it — not just the letter you missed.
+                You practise on real Cambridge papers, on the same screen
+                you&rsquo;ll sit the exam on. Get one wrong and we show you the
+                sentence that decides it.
               </p>
             </div>
-          </div>
+          </RevealRow>
         </section>
 
-        <section className="bg-white pb-24 sm:pb-32">
-          <div className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
-            <div className="max-w-md">
-              <RowSpot name="row-listening" />
+        <section className="bg-white pb-16 sm:pb-20">
+          <RevealRow className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
+            <div className="relative max-w-md">
+              <RowBackdrop />
               <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
                 Nothing goes by
                 <br className="max-sm:hidden" /> too fast
               </h2>
               <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
-                Real Cambridge and BBC audio, with the transcript lighting up word
-                by word as it plays. Replay any line, type what you hear, and see
-                the exact second the answer went past you.
+                Real Cambridge and BBC audio, with the transcript lighting up
+                as it plays. Replay any line and see the exact second the answer
+                went past you.
               </p>
             </div>
             <ListeningKaraokeTile />
-          </div>
+          </RevealRow>
         </section>
 
-        <section className="bg-white pb-24 sm:pb-32">
-          <div className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
+        {/* ── The guidance half ────────────────────────────────────────────
+            Three rows of exam mechanics have just proved Imora can get you a
+            band. These two are the rows that say what the band is *for*, and
+            they sit here rather than at the foot of the page because a reader
+            who leaves after the listening row has to have met them. The tiles
+            read the product's own data — the frozen /admission join and a crop
+            of a real /kasb field — so neither is a marketing claim. */}
+        <section className="bg-white pb-16 sm:pb-20">
+          <RevealRow className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
+            <CountryCompareTile />
+            <div className="relative max-w-md">
+              <RowBackdrop />
+              <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
+                Half a band is
+                <br className="max-sm:hidden" /> a different country
+              </h2>
+              <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
+                23 destinations, each with its real fees, the score it asks
+                for and the month it closes — read against the band you have
+                today. Seven of them don&rsquo;t run on IELTS at all, and we say
+                which.
+              </p>
+              <Link
+                href="/admission"
+                className="mt-6 inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-[var(--green-deep)] transition-opacity hover:opacity-70"
+              >
+                See the destinations <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </RevealRow>
+        </section>
+
+        <section className="bg-white pb-16 sm:pb-20">
+          <RevealRow className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
+            <div className="relative max-w-md">
+              <RowBackdrop />
+              <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
+                Pick the job first,
+                <br className="max-sm:hidden" /> then the degree
+              </h2>
+              <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
+                50 fields, mapped job by job: what the work is really like,
+                whether it needs a diploma, and where you can do it from. Every
+                job names the English level it asks for. Free, no account.
+              </p>
+              <Link
+                href="/kasb"
+                className="mt-6 inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-[var(--green-deep)] transition-opacity hover:opacity-70"
+              >
+                Open the career maps <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+            <CareerMapTile />
+          </RevealRow>
+        </section>
+
+        <section className="bg-white pb-16 sm:pb-20">
+          <RevealRow className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
             <StudyPlannerTile />
-            <div className="max-w-md">
-              <RowSpot name="row-planner" />
+            <div className="relative max-w-md">
+              <RowBackdrop />
               <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
                 A plan that moves
                 <br className="max-sm:hidden" /> when you do
               </h2>
               <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
-                Tell us your test date and target band, and every morning you get
-                one route — cut from the skills you&rsquo;re actually behind on. Miss a
-                day and it re-plans itself, so you never open the app wondering
-                what to study.
+                Give us your test date and target band. Every morning you get
+                one route, cut from the skills you&rsquo;re behind on — and it
+                re-plans itself when you miss a day.
               </p>
             </div>
-          </div>
+          </RevealRow>
         </section>
 
-        <section className="bg-white pb-24 sm:pb-32">
-          <div className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
-            <div className="max-w-md">
-              <RowSpot name="row-streak" />
+        <section className="bg-white pb-16 sm:pb-20">
+          <RevealRow className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
+            <div className="relative max-w-md">
+              <RowBackdrop />
               <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
                 The hard part is
                 <br className="max-sm:hidden" /> showing up daily
               </h2>
               <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
-                So we made that the game. Every correct answer pays XP, every day
-                you practise extends the streak, and levels mark how far
-                you&rsquo;ve come. Three months of consistency is what a band 7
-                actually costs.
+                So we made that the game. Every correct answer pays XP, every
+                day you practise extends your streak, and levels mark how far
+                you&rsquo;ve come.
               </p>
             </div>
             <StreakTile />
-          </div>
+          </RevealRow>
         </section>
 
         {/* ── Closing CTA ─────────────────────────────────────────────────
@@ -325,8 +447,9 @@ export default function ImoraLanding() {
                     Your test date isn&rsquo;t moving.
                   </h2>
                   <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-600">
-                    Neither should your prep. Start free — your first mock test,
-                    drill and lesson are on us, no card needed.
+                    Neither is the application deadline. Start free — your first
+                    mock test, drill and lesson are on us, and the career maps
+                    are open to everyone, no card needed.
                   </p>
 
                   {user ? (
@@ -343,12 +466,31 @@ export default function ImoraLanding() {
                     </button>
                   )}
 
+                  {/* Four facts, one per step of the journey the Pillars block
+                      opened with, in the same order. Five would not fit on one
+                      line at this size and a wrapped strip reads as a list of
+                      features rather than as a spine. */}
                   <p className="mt-5 text-[13px] text-neutral-500">
-                    200+ Cambridge mocks · 2,700+ drills · AI marking on all four skills
+                    200+ Cambridge mocks · AI marking on all four skills · 23
+                    destinations · 50 career maps
                   </p>
                 </div>
 
-                <div className="h-[180px] w-full max-w-[300px] shrink-0 self-center empty:hidden sm:h-[230px] lg:max-w-[370px]">
+                {/*
+                  Wider and shorter than the other art boxes on purpose: this
+                  slot holds three mascots side by side (~1.77:1), so a box cut
+                  for a single upright figure would letterbox it down to about
+                  100px of actual drawing. The cap keeps it below the copy
+                  column's `max-w-xl` — mascot art is the second thing in the
+                  tray, never the largest.
+
+                  Each width is its height x 1.77, i.e. the art's own ratio.
+                  `object-contain` fits to whichever axis binds first, so a box
+                  wider than that leaves dead space inside the flex row that
+                  reads as a gap between the copy and the art rather than as
+                  padding around it.
+                */}
+                <div className="h-[160px] w-full max-w-[290px] shrink-0 self-center empty:hidden sm:h-[215px] sm:max-w-[390px] lg:h-[240px] lg:max-w-[430px]">
                   <Illustration name="cta-graduation" alt="" />
                 </div>
               </div>

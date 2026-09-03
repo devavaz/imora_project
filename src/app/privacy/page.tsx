@@ -204,22 +204,36 @@ export default function PrivacyPage() {
       >
         <p>
           We keep your data for as long as your account is active, so your progress is there when
-          you come back. You can delete your account and all associated personal data at any time:
+          you come back. You can delete your account and all associated personal data at any time,
+          two ways:
         </p>
         <ul className="space-y-2">
           <li className={legalLi}>
             <span>
-              email <strong>support@imora.uz</strong> from the address on your account with the
-              subject &ldquo;Delete my account&rdquo;.
+              in the mobile app, under <strong>Profile → Account → Delete account</strong>. This
+              acts immediately: your profile, practice history, results, course and vocabulary
+              progress, study plan, leaderboard entries and sign-in credential are erased as you
+              confirm it.
+            </span>
+          </li>
+          <li className={legalLi}>
+            <span>
+              by emailing <strong>support@imora.uz</strong> from the address on your account with
+              the subject &ldquo;Delete my account&rdquo; — the route to use if you can no longer
+              sign in. We verify the request and erase the account within <strong>30 days</strong>.
             </span>
           </li>
         </ul>
         <p>
-          We verify the request and permanently delete your account details, practice history, and
-          submissions within <strong>30 days</strong>. Limited records may be retained longer only
-          where the law requires it — for example, payment and tax records — and residual copies in
-          encrypted backups are purged on the backup rotation cycle. Deletion is available to all
-          users, including those who signed up through the mobile apps.
+          Full details of what is erased and what is kept are on our{" "}
+          <a href="/account/delete" className="font-semibold text-primary hover:underline">
+            account deletion page
+          </a>
+          . Limited records are retained longer only where the law requires it — completed payments
+          are kept as accounting records for tax purposes, and are not linked to a usable account
+          once it is deleted. Residual copies in encrypted backups are purged on the backup rotation
+          cycle rather than being rewritten on request. Deletion is available to all users,
+          including those who signed up through the mobile apps or with Telegram.
         </p>
       </LegalSection>
 

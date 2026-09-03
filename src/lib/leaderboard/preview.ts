@@ -77,9 +77,82 @@ export function previewField(board: FieldBoard, uid: string, youRank = 9) {
   }).map((r, i) => ({ ...r, id: `preview-${i}`, photo: "", isYou: false }));
 
   rows.sort((a, b) => b.xp - a.xp);
-  const me = rows[Math.min(youRank - 1, rows.length - 1)];
+  const field = rows.map((r, i) => ({ ...r, rank: i + 1, inField: true }));
+
+  // `youRank` past the end of the field is the case worth designing against:
+  // the caller is outside the top N, so their row arrives appended and flagged
+  // out of field, exactly as route.ts does it for a real learner.
+  if (youRank > field.length) {
+    const last = field[field.length - 1];
+    return [
+      ...field,
+      {
+        ...last,
+        id: uid || "preview-you",
+        name: "You",
+        xp: Math.round((last.xp * 0.45) / 5) * 5,
+        days: Math.max(1, Math.round(last.days * 0.6)),
+        streak: Math.max(0, Math.round(last.streak * 0.5)),
+        rank: youRank,
+        isYou: true,
+        inField: false,
+      },
+    ];
+  }
+
+  // `youRank` of 0 means "not on this board at all" — the fixture for the
+  // strip's invitation state.
+  if (youRank <= 0) return field;
+
+  const me = field[Math.max(0, youRank - 1)];
   me.isYou = true;
   me.id = uid || "preview-you";
   me.name = "You";
-  return rows.map((r, i) => ({ ...r, rank: i + 1 }));
+  return field;
+}
+
+export type PreviewRow = ReturnType<typeof previewField>[number];
+
+/** The caller's standing, read back off the synthetic field. */
+export function previewStanding(rows: PreviewRow[]) {
+  const me = rows.find((r) => r.isYou);
+  if (!me) return null;
+  // Outside the field there is no rank-1-above row to read, so the fixture
+  // invents the neighbour the real query would have returned.
+  const above =
+    rows.find((r) => r.rank === me.rank - 1) ??
+    (me.inField ? null : { name: NAMES[me.rank % NAMES.length], xp: me.xp + 140 });
+  return {
+    rank: me.rank,
+    xp: me.xp,
+    days: me.days,
+    nextName: above?.name ?? null,
+    nextXp: above?.xp ?? null,
+    // A field is a top-N of a larger population; the fixture invents one so
+    // the "of N ranked" line has something honest-looking to show.
+    total: rows.filter((r) => r.inField).length * 7,
+    inField: me.inField,
+  };
+}
+
+/**
+ * Window meta for the fixture — a season mid-flight, so the clock has work.
+ * `hoursLeft` forces the close nearer, which is the only way to see the last
+ * day's gold treatment without waiting for a Sunday.
+ */
+export function previewWindow(board: FieldBoard, hoursLeft?: number) {
+  const now = Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  if (board === "alltime") {
+    return { eyebrow: "All time", label: "Every learner, ever", endsAt: null, startsAt: null };
+  }
+  const span = board === "monthly" ? 30 * day : 7 * day;
+  const left =
+    hoursLeft != null ? hoursLeft * 60 * 60 * 1000 : board === "monthly" ? 19 * day : 2.6 * day;
+  return {
+    eyebrow: board === "monthly" ? "This month" : "Season 138",
+    label: board === "monthly" ? "Preview month" : "Preview week",
+    startsAt: now + left - span,
+    endsAt: now + left,
+  };
 }

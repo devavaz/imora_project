@@ -1,0 +1,16 @@
+web2.txt — Webster's Second International (1934), the FreeBSD `web2` wordlist.
+
+Vendored from /usr/share/dict/web2, which macOS ships and ubuntu-latest does
+not. Public domain: "The 1934 copyright has lapsed, according to the supplier"
+(/usr/share/dict/README, @(#)README 8.1 (Berkeley) 6/5/93).
+
+It is in the repo rather than read off the machine because text.mjs promises a
+pure, deterministic scorer and a machine-dependent wordlist is neither. Two
+things broke on that: the OCR tests passed on macOS and failed on CI, and
+`npm run cambridge:audit` — same scorer, `--fail-below 0.80` — flagged every
+passage as damaged on any box without the file, silently and with exit 1.
+
+web2 is a base-form list, which is why text.mjs carries suffix rules and an
+EXTRA set for words postdating 1934. Replacing this with an inflected list
+(Debian's SCOWL-derived `wamerican`, say) would change every score in the
+pipeline and invalidate that threshold. Do not swap it casually.

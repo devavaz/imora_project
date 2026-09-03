@@ -11,6 +11,7 @@ const PUBLIC_EXACT = new Set([
   "/general",
   "/general/grammar",
   "/partners",
+  "/news",
   "/auth/action",
   "/profile/about",
   "/learn",
@@ -22,7 +23,7 @@ const PUBLIC_EXACT = new Set([
   "/drills/reading",
   "/drills/listening",
   "/courses",
-  "/curriculum",
+  "/grammar",
   "/vocabulary",
   "/podcast",
 ]);
@@ -32,12 +33,17 @@ export function isPublicPath(pathname: string | null): boolean {
   if (PUBLIC_EXACT.has(pathname)) return true;
   if (pathname.startsWith("/pricing/")) return true;
   if (pathname.startsWith("/admission/")) return true;
+  // The career map and every job page — the addresses search sends people to.
+  if (pathname === "/kasb" || pathname.startsWith("/kasb/")) return true;
   // Skill hub + course overview — not /courses/:skill/:course/:lesson
   if (/^\/courses\/[^/]+$/.test(pathname)) return true;
   if (/^\/courses\/[^/]+\/[^/]+$/.test(pathname)) return true;
   // Drill type catalogs (the runner is the same path with ?id=)
   if (/^\/drills\/[^/]+$/.test(pathname)) return true;
   if (/^\/podcast\/[^/]+$/.test(pathname)) return true;
+  // A news post's permalink — the address an announcement is shared at, so it
+  // cannot sit behind the sign-in gate.
+  if (/^\/news\/[^/]+$/.test(pathname)) return true;
   // Deck browse, not /vocabulary/review or /vocabulary/:id/review
   if (
     /^\/vocabulary\/[^/]+$/.test(pathname) &&

@@ -290,6 +290,87 @@ codebase, in two ways that are invisible from here unless you know to look:
 (`../ImoraAdmin` still carries its own copy of `ielts-curriculum.ts` — not yet
 on the shared module.)
 
+### The Telegram Mini App is a separate app that talks to this one
+
+`../imoraminiapp` is the Imora Mini App — the URL registered with @BotFather
+as the bot's Web App. It is a **third** consumer of this repo, alongside the
+phone app: its design is imoramobile's (a port of that app's tokens and
+screens, not this site's), and everything it knows about an account comes
+from the routes here.
+
+It briefly lived at `/mini` inside this app. Moving it out cost one thing —
+same-origin API calls — and the replacement is better than what it replaced,
+because the same-origin version was quietly broken on the desktop client. See
+that app's own CLAUDE.md for the reasoning; what matters at *this* end is the
+seam:
+
+- **`POST /api/auth/telegram/miniapp` is the whole of the Mini App's
+  authority here.** It verifies `initData` (`src/lib/telegram/init-data.ts`)
+  and mints the same custom token the 6-digit code path does, so the website,
+  the phone and the Mini App all land on one `telegram:<id>` account rather
+  than three. The Mini App holds no bot token and no service account: it
+  forwards the credential and this route proves it.
+- **An existing account wins over a new `telegram:<id>` one.** Before minting,
+  the route looks up `telegramChats/<telegram id>.uid` — for a one-to-one chat
+  the chat id *is* the user id — and if that names a different account, it
+  mints for that one instead. Without this, a reader who signed up on the web
+  with Google and then opened the Mini App got a **second, empty account**:
+  two uids, two XP totals, two streaks, two plans. A link pointing at a
+  deleted account falls back to the ordinary path rather than failing the
+  sign-in.
+- **`/api/auth/telegram/claim-token` → `/link/telegram` → `/api/auth/telegram/claim`
+  is how that link gets made, and it is also how Google reaches the Mini App.**
+  Google sign-in cannot run inside a Telegram webview — `signInWithPopup`
+  needs a popup the client blocks, and `signInWithRedirect` is broken in the
+  cross-origin iframe Telegram Desktop uses — so the reader is sent out
+  through `WebApp.openLink` to `/link/telegram`, which sits **behind
+  `AuthGate` on purpose**: the modal it meets is the site's own sign-in, with
+  Google in it. **Both halves are required**: the one-time token proves which
+  Telegram person is asking (its `initData` was verified when the token was
+  minted), the session proves who owns the account. Neither alone can link
+  anything. Single-use via transaction, and it refuses to move a Telegram id
+  off a *real* account — only off the auto-made `telegram:<id>` one.
+- **`initData` verification lives here and only here.** Two details are
+  load-bearing and both fail silently and totally when wrong: `signature` is
+  excluded from the check string alongside `hash` (Telegram's Ed25519 field is
+  not part of the HMAC — including it rejects every current client and looks
+  exactly like a wrong bot token), and values are compared **decoded**, or a
+  Cyrillic first name never signs in. `auth_date` is checked too, without
+  which a leaked initData string is a permanent credential.
+  `init-data.test.ts` signs its own fixtures longhand rather than calling the
+  module's helper: a test that shares the implementation proves the two agree,
+  not that either is right.
+- **`src/lib/lesson-blocks.ts` is the one MDX→blocks parser.** This app
+  renders lesson bodies as MDX; neither of the other two can (React Native has
+  no MDX runtime, and the Mini App is not shipping one over a chat
+  connection), so the same vocabulary resolves to a typed block union anything
+  can draw. It began as a private function inside
+  `imoramobile/scripts/gen-courses.mjs` and moved here when a second app
+  needed the same answer — **the phone's generator should import it rather
+  than keep its copy**; until it does, the two are a `git diff` apart. It has
+  zero imports so `@shared` can mirror it. `GET /api/curriculum/lesson` serves
+  the parsed blocks, authenticated but not Pro-gated (same line the phone
+  draws: bodies ship regardless, `locked` gates the interface).
+- **Five read-only routes exist for it**, each a third *reader* of something
+  this repo already owns rather than a new source of truth:
+  `/api/drills/types` (`lib/drills-wire.ts`), `/api/curriculum/lesson`
+  (`lib/lesson-blocks.ts`), `/api/podcast/episodes` and `/api/podcast/episode`
+  (`data/bbc/queries.ts` + `parseTurns`), and `/api/vocab/words`
+  (`app/vocabulary/pools.ts`). The podcast list computes `freeIds` from the
+  **whole** catalogue, never a filtered one — per-show is the unit, so a set
+  derived from the current filter is right by accident under a single show and
+  wrong the moment the reader taps "All".
+- **Everything else it calls is an ordinary API route, authenticated the
+  ordinary way.** The Mini App's server exchanges a Firebase ID token for a
+  `__session` cookie at `POST /api/auth/session` and replays it, server to
+  server. Nothing here special-cases it, and nothing should: a route that
+  works for the website works for the Mini App by construction.
+
+**Do not add a `/mini` route back to this app**, and do not re-add the
+`embedded`/`SameSite=None` branch to `/api/auth/session` — both were built,
+shipped and removed when the Mini App moved out, and the cookie never crosses
+a browser boundary any more.
+
 ### Tech stack
 Next.js 16 (App Router) + React 19, TypeScript, Tailwind CSS v4, Firebase Auth (session cookie), **Neon Postgres** as the product document store (`src/lib/db` — Firestore-shaped wrapper over a `documents` table), Firebase Admin **only** as the Cambridge catalog fallback, Cloudflare R2 for media, LemonSqueezy + UzCard for payments, Telegram login + reminders, Vitest for unit tests.
 
@@ -504,6 +585,162 @@ Telegram login is supported alongside Firebase. Telegram messages are sent via b
 After any exam or drill submission, call `recordPracticeSession()` from `src/lib/activity/record.ts` (client-side). This hits `POST /api/sessions`, which writes `practice_sessions` (plus `profiles/{uid}/aggregates/*`) through the Neon document store, awards XP, and updates streaks. Full reading/listening exams use `POST /api/exams/submit` instead (server-scored, higher XP rate). Always pass `module`, `correct`, `total`, and `source`.
 
 XP policy is in `src/lib/session-xp.ts`: server-scored exams earn 10 XP/correct (max 200), client-reported drills earn 5 XP/correct (max 50) to limit farming. Levels are computed from XP in `src/lib/levels.ts` (threshold = 100 × (level-1)²).
+
+### Lesson XP
+
+Practice sessions are one XP path; **finishing a lesson is the other**, and it has exactly one implementation: `awardLessonCompletion()` in `src/lib/lessons/award.ts`. All four lesson surfaces go through it — `/courses`, `/admission/packages/*`, `/grammar` and `/general/grammar` (The Road) — and each pays `XP_PER_LESSON` (25, shared with imoramobile via `src/lib/curriculum-core.ts`), plus the day's streak, the `dailyActivity` row (lesson count, study seconds, one problem solved) and ranked XP under the leaderboard's own daily cap.
+
+Idempotency is the completion map `profiles/{uid}.courseProgress`, not a client flag: **one key, one payout, forever**. Keys are built in `src/lib/lessons/keys.ts` — course keys keep their bare `<skill>/<course>/<lesson>` shape; the others are namespaced (`admission/…`, `curriculum/…`, `grammar/…`). Write them as a **dotted path** (`courseProgress.<key>`): `set(..., {merge:true})` on this store *replaces* a top-level object instead of deep-merging it (`lib/db/patch.ts`), so the nested form wipes the whole map and re-arms the XP guard for every lesson already paid for. `src/lib/lessons/award.test.ts` locks that down.
+
+### Lesson practice (exercises)
+
+**Naming.** The grammar path lives at **`/grammar`** (sidebar: "Grammar") — it was `/curriculum` until the rename, and `next.config.ts` keeps a permanent 308 off the old URL. Everything *behind* the route still says `curriculum` on purpose and must stay that way: `src/data/curriculum/**` (bodies + exercise sets), `src/lib/curriculum-core.ts` (the `@shared` module imoramobile imports), the `kind: "curriculum"` API value, and above all the `curriculum/<node>` completion keys — those are persisted in `profiles.courseProgress` for real accounts, so renaming the namespace would orphan every completion and re-pay the XP behind it. The URL is a name; the key is a record.
+
+**The roadmap is the one for the reader's level.** `CurriculumLevel` in `nodes.ts` is Beginner / Intermediate / Advanced, every node declares one (the preface declares `"all"`), and `nodesForLevel()` is what the rail, the live tile, "next lesson" and the chapter seal all run on. 23 nodes is a wall to anyone who does not yet know which of them are theirs: a candidate writing fragments and one chasing "frequent error-free sentences" have different work, and showing each the other's makes the road look longer and the next step harder to find. The split is the course's own argument from its preface — foundation and tenses *reduce errors* (to ~6.5), complex sentences and precision *widen range and clean up* (6.5 → 7), register is what is left once the grammar is already right. The choice is device-local (`lib/curriculum/level.ts`, same external-store shape as `local-done.ts`) and deliberately **not** on the account: completion keys are `curriculum/<id>` and owe nothing to level, so switching never orphans progress or re-pays XP, and a profile field would buy a round trip for a choice re-made in one tap. `selected` indexes the *slice*, so it resets on a level change — without that, switching lands the reader on whichever node inherited that position.
+
+**Each level declares its content language** (`LEVELS[...].lang`), and Advanced is `"en"`: a Band 7 candidate is assessed on reading English, and a translation at that point costs them the exposure. Below it the opposite holds. This governs the lesson body and the exercises only — **the UI chrome is English at every level** (see the `COPY` note in `stage.tsx`); the split is that nothing in a component file is content and everything in `data/curriculum/**` is. `nodes.test.ts` enforces both halves: every node is on a road somebody can reach, and a body or exercise set filed under an English level must not contain Uzbek `o'`/`g'` digraphs — an Uzbek body on the Advanced road defeats the feature *silently*, since it renders perfectly.
+
+A lesson body teaches; the exercises are where the reader finds out whether they learned it. A `/grammar` lesson is **three screens — read → practise → done** (`src/app/grammar/stage.tsx`), and the XP is paid on the third: reading is exposure, answering is evidence.
+
+The screens exist to keep the footer honest. When practice sat under the article in the same scroll, one button was gated on two different things and needed a checklist beside it saying which half was still owed. **One screen, one job, one button** — and the button is never disabled on the read screen, because it *is* the reading. On the practice screen the footer **stands down entirely**: the deck's verdict band is that screen's button, and a greyed-out "Darsni tugatish" beneath it was still a button — taking a strip of the screen, inviting a click, answering with nothing. It returns for the receipt, where finishing the lesson is once again the only thing to do. (The rail's own "Continue" hides on the same principle: it means *take me back to where I left off*, so on the lesson it would jump to it is a button whose job is already done — the index button takes the width and names itself instead.) Moving between screens is *not* navigation: the node never changes and nothing advances to the next lesson until the reader presses for it on the done screen. Both panes stay mounted with `display` toggled inline (not a utility class, which would lose the specificity fight) so going back to re-read a rule cannot throw away a half-finished set.
+
+**The read screen reveals the lesson a beat at a time**, the button adding the next section and nothing ever being taken away, so the article builds itself under the reader and can be scrolled back over. This is not pacing, it is nerve: a page of a foreign language arriving all at once reads as *how much is left* before it reads as a lesson, and that is where a learner leaves. It also deleted the screen's disabled state — the old button greyed out until an IntersectionObserver saw the foot of the article, which could tell a reader who had genuinely finished a short lesson to keep reading.
+
+**A beat is a section, not a paragraph** (`src/data/curriculum/beats.ts`). Splitting at every blank line turns a 300-word lesson into eleven clicks, trading dread for drudgery; headings are where the author already decided one idea ends, with `BEAT_MAX_WORDS` (110, about a phone screen) underneath so a long section still splits. The cut happens **on the server, on the MDX source** — `LessonBody` compiles to an opaque ReactNode and no client component can take one apart — so each beat is its own MDX compile. `/grammar` is statically rendered, so that is build time; past a few dozen written lessons it is the cost to look at, along with `path.tsx`'s note about shipping every body at once. `beats.test.ts` holds the two invariants a reader would otherwise discover in production: **every beat closes what it opens** (a split through a `<Compare>` takes the page down) and **no word is lost or duplicated** (the reveal is a curtain, not an edit).
+
+Two things that look like details and are not. Unrevealed beats are **not mounted** — a `hidden` beat is still in the document, which is a screen reader and a find-on-page reading straight past the curtain. And the scroll to a new beat uses `behavior: "auto"`: the pane carries `.lesson-fade`, a `mask-image`, and Chrome silently refuses a smooth programmatic scroll on a masked scroll container (measured: `scrollTop` 0 under `"smooth"`, 1,857px under `"auto"`). A glide that never happens is worse than a jump that does.
+
+One progress bar spans the lesson — reading fills the first half (beats revealed, not pixels scrolled), practice the second (exercises settled, reported by the deck's `onProgress`). The deck therefore draws no indicator of its own; a second bar under the first was two answers to one question.
+
+**Two budgets govern authoring, and both are enforced by tests rather than left as taste.**
+
+**Body length** — `src/data/curriculum/body-budget.ts`. A rule node is **160–340 words** of prose (a `/courses` lesson is ~1,100 for scale); the `start` preface gets 300–620 because it argues rather than teaches. A node has four jobs and no more: what the rule is and what it costs, the one mechanic that makes it usable, the wrong version learners actually write beside the right one, and where it is scored. `bodies.test.ts` fails the build on an overrun and on a body that is unbroken prose (every one carries at least one `Compare`/`Callout`/`Steps`/table). Component tags and table pipes are stripped from the count, so a lesson cannot buy budget by moving a paragraph into a table.
+
+**Exercise kinds** — five, and they are a **ladder, not a menu** (`EXERCISE_LADDER` in `types.ts`):
+
+| Rung | Kind | Demands | Interaction |
+|---|---|---|---|
+| 0 | `flashcard` | *recall* — say the rule back from a cue | the vocabulary review's flip card; the reader rates themselves |
+| 1 | `verdict` | *notice* — is this sentence wrong? | two buttons; a wrong sentence must carry its `fix` |
+| 2 | `gap` | *choose* — which form fills the blank | 2–4 options of the *same* thing; the pick drops into the sentence |
+| 3 | `error-hunt` | *repair* — which word, and what instead | tap the token; the correction replaces it in place |
+| 4 | `builder` | *produce* — write the structure from parts | tap-to-place tiles, never drag (needs a pointer polyfill on iOS, dead to keyboards) |
+
+`validateSet` enforces that a set **climbs**: kinds appear in non-decreasing rung order, at least two distinct kinds, 2–5 exercises. So every set ends on the hardest rung it uses, and production is where it finishes — noticing an error and being able to write the structure that avoids one are different skills, and only the last rung moves a band. Free-text ("rewrite this sentence") is deliberately absent: it cannot be graded without shipping the answer key to the client or sending every keypress to a model; `builder` is the honest version.
+
+**`flashcard` is rung 0 because the ladder ranks evidence, not effort.** Recalling a rule from a bare cue is harder than spotting a broken sentence, but the card is graded by the reader — "Bildim" is a claim, not a demonstration — so it primes the rule and hands over to the rungs that can prove something. Being lowest is also what keeps it out of the last slot: the climb rule plus "at least two kinds" means a set can open with a card and never finish on one. Two consequences follow: **it earns no bonus** (`SELF_GRADED_KINDS` in `types.ts`; `isFlawless` drops those results, or a button labelled "I knew it" would hand out the XP the graded rungs are for), and **"Bilmadim" is an ordinary wrong attempt** — the card turns back to its cue and is asked again, the same "Again" the vocabulary review deals, which is what keeps the deck's one rule ("you do not move on until you have it") intact. `Flashcard.tsx` is that review card's flip, reused: same `[perspective]` / `preserve-3d` / `rotateY(180deg)`, two ratings instead of four (nothing here schedules a next review), and a hidden third face sizing the frame so the card cannot resize mid-flip.
+
+The engine is pure and `@shared`-shaped like `curriculum-core.ts`, so imoramobile can take it as-is: `src/lib/exercises/types.ts` (the `Exercise` union + the ladder), `check.ts` (grading, the seeded bank shuffle, `validateExercise`, `validateSet`), `score.ts` (the bonus). None of the tap kinds has a Check button — the tap is the answer — and an un-settled pick is by definition a wrong one (a correct answer settles on the spot), which is how a standing wrong choice is marked without any extra state.
+
+**Authoring is a JSON file, not more MDX**: `src/data/curriculum/exercises/<node-id>.json`, read by `practice.server.ts` beside the body. Answer keys stay out of MDX because the body sanitizer escapes `{`/`}`. A broken exercise is dropped on load (one typo must not take a lesson page down) and `src/data/curriculum/exercises.test.ts` is what fails loudly instead — it checks every set against the engine, requires both kinds in a set, and requires each builder to carry at least one distractor. **Gotchas:** tile banks are matched by a real subset-permutation search (`matchTiles`), so a reworded `accept` with a stale bank is caught rather than trapping a reader; and the bank shuffle is seeded from the exercise id, so server and client agree and a re-render never reshuffles tiles under a finger. New sets need `src/data/curriculum/exercises/**` traced in `next.config.ts` (already there) or practice vanishes in production only.
+
+**The deck header names the task, and the prompt line is gone.** "Xatoni toping" above "Bitta so'z xato. Uni toping." is one sentence printed twice, and the second copy pushes the thing the reader is meant to be looking at further down the screen. The `prompt` stays in the data (it is `@shared`, and the phone has no rung chips) and renders `sr-only`, so assistive tech still gets the fuller wording. A per-exercise constraint therefore has nowhere to appear — if one ever matters, it belongs in the exercise itself, not in an instruction line.
+
+**The verdict is a band pinned to the foot of the screen**, not a paragraph that grows under the question. It always occupies the same strip, so the reader's eye learns one place to look, and the `why` — the half that actually teaches — can never land below the fold on a laptop. The inline version needed a `scrollIntoView` on every settle to drag itself up; pinning deletes that problem rather than managing it. The band is also where the only pending action lives, so there is exactly one thing to press at any moment: **Check** while a builder has tiles down, **Continue** once the exercise has settled. Its tint is the verdict — green for right, coral for not yet, grey for revealed — and a wrong answer gets no `why`, because the reader still has the answer to find. No band renders when there is nothing to say and nothing to press: an empty strip is a promise that something is about to happen there. The action sits **beside** a one-line message and **beneath** a paragraph: sharing the row with the `why` cost the explanation half its width — the same sentence ran to six lines instead of four — and parked the button at the top of a block the reader finishes at the bottom. It wears the *same* green pill as the lesson footer's own button (`ACTION` in the file) — the two sit one above the other on this screen, and two different-looking primary buttons stacked read as two different kinds of action when only one is ever live. Above the band, the header stays pinned to the top and the exercise is centred in what is left: a three-line question pinned to the top of a tall pane leaves the reader looking at a field of white.
+
+That layout needs the pane's full height to divide, so `PracticeDeck` **is** the practice screen — the stage hands it a bare `flex-1 overflow-hidden` box and the deck scrolls its own question column. The old `variant="section"` (practice inline under a lesson body, one scroll) is gone: nothing had used it since `/grammar` split into three screens, and a pinned band is meaningless inside someone else's scroll.
+
+**The header names the task and nothing else.** It once carried four things at once — an eyebrow reading "Mashq", a live bonus pill, an "n of m" counter and a row of progress segments — a status bar sitting where the question should be, every element answering a question the reader had not asked. What a reader needs before reading a prompt is what kind of thing is being asked, so that is what is there: the rung's name and mark, in the rung's colour (`KIND` in `PracticeDeck.tsx`). The top-right slot is the one escape hatch and holds whichever help the exercise currently offers — a builder's authored `hint` once an attempt has been spent (it was declared in the type and rendered nowhere until then), and after two wrong tries the reveal. A hint behind a hover tooltip is a hint a phone cannot read, so it opens inline.
+
+Gamification: a flawless set (every graded exercise first try, none revealed) pays `PRACTICE_BONUS_XP` on top of the lesson, shown on the receipt once earned rather than advertised on every question — a reward on screen all the way through is a running scoreboard, not an incentive. It is client-reported, so it is bounded twice — only a lesson that actually has exercises can claim it, and it is idempotent per lesson key like every other lesson payout.
+
+Client side: `useLessonXp()` (`src/lib/lessons/progress-client.ts`) is the map, the write and the reward in one hook — `complete(vars, { source })` marks the lesson, bumps XP optimistically, and calls `celebrateXp()` so the pressed button pops and a "+25 XP" badge arcs into `#xp-pill` (or the toast pill on boards that have none). It no-ops on an already-finished lesson and never promises XP to a signed-out reader. Endpoints: `POST /api/lessons/progress` for every kind (paid content is gated there as well as on the page); `/api/courses/lesson-progress` stays for the courses client and the mobile app and writes through the same helper. Adding a fifth surface means a key builder, a `resolveLesson()` branch in `resolve.server.ts`, and nothing else.
+
+### Career map (`/kasb`) — researched, bilingual job pages
+
+A field is a landscape of jobs; opening a plate opens a panel written as a
+lesson. Everything that panel prints beyond its geometry is **researched, not
+remembered** — see `scripts/kasb/AGENT.md` for the full contract.
+
+```bash
+npm run kasb:field -- it                    # research → write → cite → check
+npm run kasb:field -- it --only=qa-tester   # one job
+npm run kasb:field -- it --fallback         # retry failures on the next CLI in the ring
+npm run kasb:ai -- it                       # backfill the automation-exposure section
+npm run kasb:field-copy                     # translate the field catalogue
+npm run kasb:admission-map                  # re-freeze the /admission join
+npx vitest run src/data/kasb/kasb.test.ts
+```
+
+`agy` (antigravity-cli) drives the research with web search; `cursor-agent`,
+`codex` and `opencode` are also wired (`KASB_CLI=` to swap, and `--fallback`
+walks the ring). Four steps, each reading the last one's file: dossier
+(`scripts/kasb/briefs/<field>/<job>.md`, 14 sections) → answers
+(`src/data/kasb/content/<field>.json`) → citations
+(`src/data/kasb/sources/<field>.json`) → `kasb:validate`.
+
+**"Which CLI" and "which model" fail separately, and the second is invisible.**
+A CLI whose *configured* model is out of quota returns a bare "Agent execution
+terminated due to error." on every job while `agy models` still lists fourteen
+ids and every other model on the same account answers — and `--fallback` cannot
+help, because it swaps the CLI, not the model. Diagnose with three probes, not
+one: list the models, then send a one-word prompt to the default and to a named
+model. `KASB_MODEL` picks it.
+
+**The split between hand-authored and generated is the thing to preserve.** A
+field module (`src/data/kasb/<field>.ts`) owns geometry, names, edges and a
+first-pass Uzbek answer, so a new field ships readable on day one. The pipeline
+owns what the panel says, and it lands in JSON merged over the map at load
+(`content.ts`) — a regenerated answer must never be able to move a plate.
+
+Answers are `Bilingual`: a bare string is Uzbek (where ~790 unresearched jobs
+sit), `{uz, en}` once researched, read only through `say()`. English is not a
+localisation afterthought but the reading a student practising for IELTS
+actually wants.
+
+**The UZ/EN switch is on the hub beside the title, not only on a job panel** —
+a reader who wants English wants it before reading fifty Uzbek cards to find
+their field. One stored value (`lib/kasb/lang.ts`) backs both, so the choice
+follows them hub → map → job. That is why `npm run kasb:field-copy` exists: it
+translates the 50-field catalogue into `fields.en.json`, read through
+`fieldCopy()`, so the cards under the switch actually change. It is a
+*translation* step, deliberately outside `kasb:field` — there is nothing to
+verify against a register, and the dossier machinery would invite the model to
+"improve" copy that was a deliberate choice. `src/app/kasb/page.tsx` stays a
+server component for its metadata; `hub.tsx` is the client half.
+
+**The eighth answer is `aiRisk` — "will AI replace this job?"** It is `day`'s
+second half, which is the pairing the panel was missing, and it is a *lookup*
+rather than an opinion: dossier section (1) collects the job's **ISCO-08 unit
+group**, and the ILO, OECD and WEF exposure indices are keyed to that code, so
+the answer carries a score, a scale, a year and a publishing body. It must name
+which tasks are exposed rather than deliver a verdict on the job, and must say
+when an index measures *task* exposure rather than *job* elimination. Dossiers
+researched before section (14) existed are backfilled by `npm run kasb:ai`,
+which appends only that section — a `kasb:dossiers --force` re-run would rewrite
+every figure and fail `validate` against answers that were already correct.
+
+**`kasb:validate` is the gate and it catches sharpening, not invention.** Every
+number in an answer must appear in that job's own dossier digit for digit (EUR
+726 written as EUR 700 reads identically and destroys the page's credibility),
+every domain named must appear there too (an invented job board is the most
+costly thing this product can print), and the English must not be byte-identical
+to the Uzbek.
+
+**The pay table is the seam with `/admission`.** Its countries are exactly the
+23 the admission catalogue sells packages for, so each row links to that
+package and carries the route's language gate and tuition, frozen into
+`admission-map.json` by `npm run kasb:admission-map`. It is frozen rather than
+imported because `data/admission/packages.tsx` pulls in all 24 lesson bodies and
+the panel is a client component; `kasb.test.ts` re-derives it and fails on
+drift, so re-run the script after editing a package's stat strip. **Seven of the
+23 are not gated on IELTS** — Austria on German, Japan JLPT, China HSK, the US
+TOEFL, plus France, Spain and Czechia — so the label always travels with the
+value, and a test asserts those seven are never marked IELTS.
+
+### Product news
+
+`/news` is the changelog the app shows its own learners, and `src/data/news.ts` is the publish button: add an entry at the top of `NEWS`, deploy, done. No Firestore collection and no admin screen — news is written by the team, not a user, so a TS file that ships with the build cannot render a half-written draft. `news.test.ts` fails on an out-of-order list, a duplicate id or an off-site link.
+
+Ids are permanent: they anchor a post (`/news#vocabulary-games`) **and** they are the read-state key, so renaming one re-notifies everyone who had already read it. Dates are plain `YYYY-MM-DD` calendar days, parsed and formatted from the string (`src/lib/news.ts`) rather than through `new Date()` — an instant would put the same post on different days for a reader in Tashkent and one in London, and a locale-formatted date would break hydration.
+
+Unread state is device-local (`localStorage: imora.news.seen`, a list of ids) and deliberately does not reconcile with the account: nothing here gates access, so re-reading a post on a second phone costs nothing and a server round trip would buy nothing. Two rules decide the count — a post is unread until its **id** is stored (not until a timestamp passes, which two same-day posts would race), and only posts from the last `UNREAD_WINDOW_DAYS` can be unread at all, so a first-time visitor is not met with the whole archive as a "9+" badge.
+
+Each post also has a permalink at `/news/<id>` (public, in the sitemap, `generateStaticParams` over the whole list) — the address an announcement is shared at, since the feed marks everything read on sight. `detail` is the longer body shown only there; `screens` is a gallery of iPhone frames (`phone-mockup.tsx`). A screen with no `src` draws a skeleton of the app's own layout rather than a grey box — an announcement written ahead of the build is claiming the screen exists, so it should look like it does; dropping a capture in `/public` and naming it in `src/data/news.ts` is the whole swap.
+
+The pure half of the logic (dates, the unread rule) is `src/lib/news-core.ts`, not `news.ts` — the permalink renders on the server, and a `"use client"` module's exports are references there, not callable functions. Same reason the category chip lives in `post-parts.tsx`: Phosphor icons render through a React context and cannot mount in a server component.
+
+`MoreMenu` owns the badge and is the only route to News at every width — the rail's scrolling nav puts it below the fold on a 900px window, and its pinned footer has no slot to spare. Nothing else may render the count, or the same unread state gets drawn twice and drifts.
 
 ### Content cache
 

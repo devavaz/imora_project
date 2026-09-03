@@ -70,7 +70,7 @@ export default function HomeLoading() {
             <Card>
               <CardHeader
                 icon={<Compass size={16} weight="duotone" className="text-primary" />}
-                label="Today's Route"
+                label="Today's Plan"
                 badge={
                   <span className="tag">Recommended</span>
                 }

@@ -45,7 +45,8 @@ export default function LessonStage({
   lesson: Lesson;
   index: number;
   wasDone: boolean;
-  onCleared: (id: string) => void;
+  /** Receives the pressed button so the XP badge can fly out of it. */
+  onCleared: (id: string, source: HTMLElement) => void;
   onNext: () => void;
 }) {
   const [step, setStep] = useState(0);
@@ -70,12 +71,12 @@ export default function LessonStage({
     setChecked(false);
   };
 
-  const advance = () => {
+  const advance = (source: HTMLElement) => {
     const next = step + 1;
     setChoice(null);
     setChecked(false);
     setStep(next);
-    if (next >= lesson.drills.length) onCleared(lesson.id);
+    if (next >= lesson.drills.length) onCleared(lesson.id, source);
   };
 
   const replay = () => {
@@ -273,7 +274,7 @@ export default function LessonStage({
             <p className="text-[13px] leading-snug text-muted max-sm:text-center">{drill.why}</p>
             <button
               type="button"
-              onClick={advance}
+              onClick={(e) => advance(e.currentTarget)}
               className="flex shrink-0 items-center gap-2 rounded-lg bg-primary px-8 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97]"
             >
               {step === lesson.drills.length - 1 ? "Finish" : "Continue"}

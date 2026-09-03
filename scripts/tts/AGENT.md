@@ -1215,6 +1215,15 @@ Despite the Get9 branding opener, every drill must follow the structural convent
 ```
 Add `"gapAfterMs": 4000` — this is the preparation pause where the student reads the questions. Real IELTS gives 30–45 seconds; we compress to 4 s for a drill.
 
+**If the scene is a phone call, add `"sfxAfter": "phone_ring"` to that same narrator turn.** The renderer drops a UK ringing tone and a handset pickup into the tail of the preparation pause, so the student reads the questions, hears the phone ring, and the call opens — which is how a real Cambridge Section 1 sounds. Without it the recording cuts from the narrator to a receptionist already mid-greeting.
+
+Rules the validator enforces:
+- One cue per drill, and it goes on the **Narrator** turn. A ring between two speakers is a phone going off in the middle of a call.
+- The turn needs `"gapAfterMs": 1500` or more, so the cue has room before the next voice. The standard 4000 is fine.
+- Use `phone_ring` unless you have a reason not to. It is not one sound: the renderer picks a ring from the drill's own id, varying the tone pair, how many times it rings before someone answers, and whether you hear a handset, a relay click or nothing. Across the Section 1 pool that is 18 distinct openings; for any one drill it never changes. Do not try to pick a variant yourself.
+- `phone_ring_short` (answered on the first double-ring) and `phone_ring_long` (two double-rings before anyone gets to it) pin the ring count when the script calls for it — a returned call is answered fast, a small office kept waiting is not.
+- Face-to-face scenes — a counter, a desk, a tour — take no cue. Silence is correct there.
+
 **Between groups (narrator, multi-group drills only):**
 When group 1 ends and group 2 begins, insert a narrator turn:
 ```
@@ -1230,7 +1239,7 @@ Add `"gapAfterMs": 800`.
 
 ### Example full S1 narrator sequence
 ```json
-{ "speaker": "Narrator", "text": "Get9 note completion and table completion practice. You will hear a phone call between a man and a coordinator at the Wayside Camera Club. First, you have some time to look at questions one to five.", "gapAfterMs": 4000 },
+{ "speaker": "Narrator", "text": "Get9 note completion and table completion practice. You will hear a phone call between a man and a coordinator at the Wayside Camera Club. First, you have some time to look at questions one to five.", "gapAfterMs": 4000, "sfxAfter": "phone_ring" },
 ... (group 1 dialogue) ...
 { "speaker": "Narrator", "text": "Now look at questions six to ten.", "gapAfterMs": 2500 },
 ... (group 2 dialogue) ...

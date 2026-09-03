@@ -307,7 +307,7 @@ export default function OnboardingModal({
                       onClick={() => setBand(b)}
                       className={`min-w-[3.4rem] rounded-lg border-[1.5px] px-3 py-2.5 text-sm font-black tabular-nums transition-all ${
                         band === b
-                          ? "border-primary bg-primary/10 text-primary shadow-[0_0_0_3px_rgba(46,204,113,0.10)]"
+                          ? "border-primary bg-primary/10 text-primary shadow-[0_0_0_3px_rgba(109,184,2,0.10)]"
                           : "border-border bg-white text-foreground hover:border-primary/40"
                       }`}
                     >
@@ -364,7 +364,7 @@ export default function OnboardingModal({
                           onClick={() => setLevel(opt.value)}
                           className={`min-w-[4rem] rounded-lg border-[1.5px] px-3 py-2.5 text-sm font-black tabular-nums transition-all ${
                             level === opt.value
-                              ? "border-primary bg-primary/10 text-primary shadow-[0_0_0_3px_rgba(46,204,113,0.10)]"
+                              ? "border-primary bg-primary/10 text-primary shadow-[0_0_0_3px_rgba(109,184,2,0.10)]"
                               : "border-border bg-white text-foreground hover:border-primary/40"
                           }`}
                         >
@@ -488,7 +488,7 @@ export default function OnboardingModal({
                         onClick={() => toggleSkill(opt.value)}
                         className={`flex items-center gap-2.5 rounded-lg border-[1.5px] px-3.5 py-3 text-left transition-all ${
                           active
-                            ? "border-primary bg-primary/10 shadow-[0_0_0_3px_rgba(46,204,113,0.10)]"
+                            ? "border-primary bg-primary/10 shadow-[0_0_0_3px_rgba(109,184,2,0.10)]"
                             : "border-border bg-white hover:border-primary/40"
                         }`}
                       >
@@ -520,7 +520,7 @@ export default function OnboardingModal({
                       onClick={() => setMins(m)}
                       className={`rounded-lg border-[1.5px] px-2 py-3 text-center transition-all ${
                         mins === m
-                          ? "border-primary bg-primary/10 text-primary shadow-[0_0_0_3px_rgba(46,204,113,0.10)]"
+                          ? "border-primary bg-primary/10 text-primary shadow-[0_0_0_3px_rgba(109,184,2,0.10)]"
                           : "border-border bg-white text-foreground hover:border-primary/40"
                       }`}
                     >
@@ -537,7 +537,7 @@ export default function OnboardingModal({
                       onClick={() => setXp(opt.value)}
                       className={`rounded-lg border-[1.5px] px-2 py-3 text-center transition-all ${
                         xp === opt.value
-                          ? "border-primary bg-primary/10 shadow-[0_0_0_3px_rgba(46,204,113,0.10)]"
+                          ? "border-primary bg-primary/10 shadow-[0_0_0_3px_rgba(109,184,2,0.10)]"
                           : "border-border bg-white hover:border-primary/40"
                       }`}
                     >
@@ -623,7 +623,7 @@ export default function OnboardingModal({
                 <button
                   onClick={() => void finish()}
                   disabled={saving}
-                  className="flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98] disabled:opacity-60"
+                  className="flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(109,184,2,0.3)] active:scale-[0.98] disabled:opacity-60"
                 >
                   {saving ? "Building your plan…" : "Start learning"}
                   {!saving && <Check size={16} weight="bold" />}
@@ -632,7 +632,7 @@ export default function OnboardingModal({
                 <button
                   onClick={next}
                   disabled={!canContinue}
-                  className="flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-primary disabled:hover:shadow-none disabled:active:scale-100"
+                  className="flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(109,184,2,0.3)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-primary disabled:hover:shadow-none disabled:active:scale-100"
                 >
                   Continue
                   <ArrowRight size={16} weight="bold" />

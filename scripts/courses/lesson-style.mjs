@@ -91,6 +91,33 @@ export const COURSE_SHAPES = {
     "MUALLIF BILAN SUHBAT: the questions a sceptical adult learner would put to this author, each answered from what the book and the research actually say.",
     "KUTUBXONA XARITASI: place this book among its neighbours — what it answers that the others do not — and teach its distinctive contribution through those contrasts.",
   ],
+  // Mechanism-of-change course: each lesson is ONE lever of the self — a belief,
+  // a motivation, a habit, a way of meeting failure — plus the evidence for and
+  // against moving it. The exam-technique shapes have nothing to bite on here,
+  // and the aniq-fikrlash bank is built around a bias rather than a change, so
+  // this course carries its own bank of twenty.
+  "tafakkur-tarzi": [
+    "TAJRIBA XONASI: put the reader inside the landmark study as a participant — give them the task, let them predict their own result — before anything is named or explained.",
+    "MASHHUR MASLAHAT: open with the advice everyone repeats about this topic, show precisely where it came from, and follow the evidence until the reader can see what survives of it.",
+    "TAKRORLANISH HISOBOTI: the construct's replication history is the spine — the original result, the doubts, the large preregistered re-test, and its standing today.",
+    "IKKI TADQIQOTCHI: two competent researchers who disagree about this mechanism; run the disagreement at full strength on both sides, then say what a reader should do given the disagreement.",
+    "OLTI HAFTA: follow one adult across six weeks of trying to change this one thing — what they tried, what failed, what the research predicted — and teach the mechanism through the log.",
+    "RAQAM TARIXI: build the lesson around a single number the reader has heard (66 kun, 10,000 soat, 21 kun) — where it came from, what it does not mean, and how to use it without superstition.",
+    "IKKI ODAM: two learners with the same ability and the same plan; one changes and one does not; find the mechanism in the difference rather than in their characters.",
+    "EFFEKT KATTALIGI: teach the mechanism through the honest size of its effect — who it moved, by how much, and what a small-but-real effect is actually worth to one person.",
+    "TESKARI MISOL: open with a situation where this celebrated quality makes things WORSE, then find the conditions under which it genuinely helps.",
+    "MEXANIZM: show how the change actually happens step by step inside a person, then teach the reader exactly where the chain can be strengthened or broken.",
+    "HAFTALIK REJA USTIDA: take one real study week — a bad one — and rebuild it in stages using this mechanism, explaining each repair as it is made.",
+    "SAVOL-JAVOB: the questions a sceptical adult would put to this research, each answered from what the studies actually found, including the questions with no good answer yet.",
+    "TISHLI CHEKLIST: a checklist where every item carries its own failure condition — how the reader knows they are doing it wrong rather than doing it slowly.",
+    "UCH SINOV: three short self-tests the reader takes as they read, each revealing a different face of the same mechanism.",
+    "NIMA ISHLAMAYDI: begin with the versions of this fix that FAILED under testing — warnings, willpower, motivation videos — and arrive at the few that hold up.",
+    "TARIXIY VOQEA: one documented episode where this mechanism decided an outcome — a career, a study, a public failure — the story first, the principle extracted from it.",
+    "KITOB VA MAQOLA: set the bestseller's version against the paper it came from, line by line, and teach the mechanism through what was lost in translation.",
+    "OZ USTIDA TAJRIBA: design a two-week n-of-1 experiment on the reader themselves — the measure, the baseline, the change, the stopping rule — and teach the mechanism while designing it.",
+    "MADANIYAT SINOVI: start from the fact that this research was run on Western students, ask honestly what transfers to a reader in Uzbekistan, and teach the mechanism through that test.",
+    "XARITA: place this mechanism among its neighbours — what it explains that the nearby ones do not — and teach it through those contrasts.",
+  ],
   // Mechanism-per-lesson course: each lesson is ONE way reasoning fails, plus
   // the evidence for the fix. The default exam-technique shapes do not fit a
   // subject with no question types, so this bank replaces them outright.

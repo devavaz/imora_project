@@ -59,8 +59,21 @@ function dossierHas(number, window) {
   return false;
 }
 
-/** Currency codes read as acronyms and sit next to every figure in the package. */
-const CURRENCY = new Set(["EUR", "USD", "GBP", "CHF", "TRY", "KRW", "UZS", "PPP"]);
+/**
+ * Currency codes read as acronyms and sit next to every figure in the package.
+ *
+ * This list has to cover every destination the product ships, not just the ones
+ * it shipped first. Adding eight countries without extending it turned the
+ * tracer's output from 3 flags to 57 overnight — CAD, AUD, PLN, HUF, RMB and JPY
+ * each became an "anchor" vouching for every figure in its own sentence, which
+ * is exactly the noise the anchor heuristic was rewritten to remove. Add the
+ * currency here whenever a package is added.
+ */
+const CURRENCY = new Set([
+  "EUR", "USD", "GBP", "CHF", "TRY", "KRW", "UZS", "PPP",
+  "CAD", "AUD", "PLN", "HUF", "CNY", "RMB", "JPY", "NZD", "SEK", "NOK", "DKK",
+  "CZK", "AED", "MYR", "RM",
+]);
 
 /**
  * All-caps words that are not organisations. Uzbek and English both capitalise

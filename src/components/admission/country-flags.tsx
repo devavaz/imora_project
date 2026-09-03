@@ -21,7 +21,30 @@ import { useId } from "react";
  * here in the rectangular form used everywhere outside Swiss officialdom.
  */
 
-export type CountryCode = "it" | "ch" | "de" | "gb" | "kr" | "tr";
+export type CountryCode =
+  | "it"
+  | "ch"
+  | "de"
+  | "gb"
+  | "kr"
+  | "tr"
+  | "us"
+  | "ca"
+  | "au"
+  | "at"
+  | "pl"
+  | "hu"
+  | "cn"
+  | "jp"
+  | "nl"
+  | "fr"
+  | "es"
+  | "ie"
+  | "cz"
+  | "lv"
+  | "lt"
+  | "ae"
+  | "my";
 
 type SvgProps = { className?: string; style?: React.CSSProperties };
 
@@ -144,6 +167,299 @@ function FlagTR({ className }: SvgProps) {
   );
 }
 
+/**
+ * A five-pointed star as a polygon, point-up, circumscribed by radius `r`.
+ * Four of the flags below are mostly stars, and hand-writing each one's ten
+ * vertices is how a star ends up subtly lopsided on one flag and not another.
+ */
+function starPoints(cx: number, cy: number, r: number, rot = 0): string {
+  const pts: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const rad = (i % 2 === 0 ? r : r * 0.382);
+    const a = (Math.PI / 5) * i - Math.PI / 2 + (rot * Math.PI) / 180;
+    pts.push(`${(cx + rad * Math.cos(a)).toFixed(2)},${(cy + rad * Math.sin(a)).toFixed(2)}`);
+  }
+  return pts.join(" ");
+}
+
+function FlagAT({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="8" y="0" fill="#ED2939" />
+      <rect width="36" height="8" y="8" fill="#fff" />
+      <rect width="36" height="8" y="16" fill="#ED2939" />
+    </svg>
+  );
+}
+
+function FlagPL({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="12" y="0" fill="#fff" />
+      <rect width="36" height="12" y="12" fill="#DC143C" />
+    </svg>
+  );
+}
+
+function FlagHU({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="8" y="0" fill="#CD2A3E" />
+      <rect width="36" height="8" y="8" fill="#fff" />
+      <rect width="36" height="8" y="16" fill="#436F4D" />
+    </svg>
+  );
+}
+
+/** Hinomaru. The disc is 3/5 of the hoist, centred — not oversized. */
+function FlagJP({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#fff" />
+      <circle cx="18" cy="12" r="7.2" fill="#BC002D" />
+    </svg>
+  );
+}
+
+/**
+ * Wu Xing Hong Qi. The four small stars each point at the centre of the large
+ * one — that rotation is the detail that separates a correct rendering from a
+ * scattering of stars, so each is rotated by its own bearing.
+ */
+function FlagCN({ className }: SvgProps) {
+  const big = { x: 6, y: 6, r: 3.6 };
+  const small = [
+    { x: 12, y: 2.4 },
+    { x: 14.4, y: 4.8 },
+    { x: 14.4, y: 8.4 },
+    { x: 12, y: 10.8 },
+  ];
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#DE2910" />
+      <polygon points={starPoints(big.x, big.y, big.r)} fill="#FFDE00" />
+      {small.map((s, i) => {
+        const bearing = (Math.atan2(big.y - s.y, big.x - s.x) * 180) / Math.PI + 90;
+        return (
+          <polygon key={i} points={starPoints(s.x, s.y, 1.2, bearing)} fill="#FFDE00" />
+        );
+      })}
+    </svg>
+  );
+}
+
+/**
+ * Stars and Stripes. Thirteen stripes, red first and last. The union is 7
+ * stripes tall and 2/5 of the fly, and its fifty stars are drawn as dots: a
+ * correct 0.4px star is a smudge at chip size, and a regular 9-row grid of
+ * 6 and 5 is what the eye actually reads there.
+ */
+function FlagUS({ className }: SvgProps) {
+  const stripe = 24 / 13;
+  const stars: React.ReactElement[] = [];
+  for (let row = 0; row < 9; row++) {
+    const n = row % 2 === 0 ? 6 : 5;
+    for (let col = 0; col < n; col++) {
+      const x = 1.2 + col * 2.4 + (row % 2 === 0 ? 0 : 1.2);
+      const y = 1.05 + row * 1.4;
+      stars.push(<circle key={`${row}-${col}`} cx={x} cy={y} r="0.42" fill="#fff" />);
+    }
+  }
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#fff" />
+      {Array.from({ length: 7 }, (_, i) => (
+        <rect key={i} y={i * 2 * stripe} width="36" height={stripe} fill="#B31942" />
+      ))}
+      <rect width="14.4" height={stripe * 7} fill="#0A3161" />
+      {stars}
+    </svg>
+  );
+}
+
+/** The eleven-point leaf, on a pale (1:2:1) band structure. */
+const MAPLE_LEAF =
+  "M50,88 L48.5,63 L28,66 L31,57 L11,41 L17,38 L13,24 L27,27 L30,20 L42,33 " +
+  "L38,10 L46,14 L50,4 L54,14 L62,10 L58,33 L70,20 L73,27 L87,24 L83,38 " +
+  "L89,41 L69,57 L72,66 L51.5,63 Z";
+
+function FlagCA({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#fff" />
+      <rect width="9" height="24" x="0" fill="#D80621" />
+      <rect width="9" height="24" x="27" fill="#D80621" />
+      <g transform="translate(8.4 1.2) scale(0.204)">
+        <path d={MAPLE_LEAF} fill="#D80621" />
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * The Australian flag is 1:2, where the canton is exactly the top-left
+ * quarter and so shares the Union Jack's own 2:1 proportion. Drawn into the
+ * 3:2 box every chip here uses, the canton widens slightly — the same
+ * compromise this file already makes for Switzerland, and preferable to one
+ * flag breaking the grid.
+ */
+function FlagAU({ className }: SvgProps) {
+  const id = useId();
+  const cross = [
+    { x: 27.5, y: 5.5, r: 1.5 },
+    { x: 30.5, y: 12.5, r: 1.9 },
+    { x: 26.5, y: 18.5, r: 1.5 },
+    { x: 23.0, y: 13.6, r: 1.5 },
+    { x: 28.6, y: 9.8, r: 0.9 },
+  ];
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#00247D" />
+      <g transform="scale(0.3 0.4)">
+        <clipPath id={id}>
+          <path d="M30,15 L60,15 L60,30 Z M30,15 L30,30 L0,30 Z M30,15 L0,15 L0,0 Z M30,15 L30,0 L60,0 Z" />
+        </clipPath>
+        <rect width="60" height="30" fill="#00247D" />
+        <path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" strokeWidth="6" />
+        <path
+          d="M0,0 L60,30 M60,0 L0,30"
+          stroke="#C8102E"
+          strokeWidth="4"
+          clipPath={`url(#${id})`}
+        />
+        <path d="M30,0 V30 M0,15 H60" stroke="#fff" strokeWidth="10" />
+        <path d="M30,0 V30 M0,15 H60" stroke="#C8102E" strokeWidth="6" />
+      </g>
+      {/* Commonwealth Star, under the canton. */}
+      <polygon points={starPoints(9, 18, 3.4)} fill="#fff" />
+      {cross.map((s, i) => (
+        <polygon key={i} points={starPoints(s.x, s.y, s.r)} fill="#fff" />
+      ))}
+    </svg>
+  );
+}
+
+
+/* --- second wave: nine more destinations, same 36x24 box --- */
+
+function FlagNL({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="8" y="0" fill="#AE1C28" />
+      <rect width="36" height="8" y="8" fill="#FFFFFF" />
+      <rect width="36" height="8" y="16" fill="#21468B" />
+    </svg>
+  );
+}
+
+function FlagFR({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="12" height="24" x="0" fill="#002395" />
+      <rect width="12" height="24" x="12" fill="#FFFFFF" />
+      <rect width="12" height="24" x="24" fill="#ED2939" />
+    </svg>
+  );
+}
+
+/** Bandera de Espana without the arms — 1:2:1, not equal thirds. */
+function FlagES({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="6" y="0" fill="#AA151B" />
+      <rect width="36" height="12" y="6" fill="#F1BF00" />
+      <rect width="36" height="6" y="18" fill="#AA151B" />
+    </svg>
+  );
+}
+
+function FlagIE({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="12" height="24" x="0" fill="#169B62" />
+      <rect width="12" height="24" x="12" fill="#FFFFFF" />
+      <rect width="12" height="24" x="24" fill="#FF883E" />
+    </svg>
+  );
+}
+
+/**
+ * The Czech flag's blue wedge reaches exactly the centre of the flag — half the
+ * length, not a token corner. That depth is what stops it reading as Poland
+ * with a decoration.
+ */
+function FlagCZ({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="12" y="0" fill="#FFFFFF" />
+      <rect width="36" height="12" y="12" fill="#D7141A" />
+      <polygon points="0,0 18,12 0,24" fill="#11457E" />
+    </svg>
+  );
+}
+
+/** Carmine, and 2:1:2 — the white stripe is a fifth, not a third. */
+function FlagLV({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="9.6" y="0" fill="#9E3039" />
+      <rect width="36" height="4.8" y="9.6" fill="#FFFFFF" />
+      <rect width="36" height="9.6" y="14.4" fill="#9E3039" />
+    </svg>
+  );
+}
+
+function FlagLT({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="8" y="0" fill="#FDB913" />
+      <rect width="36" height="8" y="8" fill="#006A44" />
+      <rect width="36" height="8" y="16" fill="#C1272D" />
+    </svg>
+  );
+}
+
+/** Three horizontal bands with a red band down the hoist — a quarter of the fly. */
+function FlagAE({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="8" y="0" fill="#00732F" />
+      <rect width="36" height="8" y="8" fill="#FFFFFF" />
+      <rect width="36" height="8" y="16" fill="#000000" />
+      <rect width="9" height="24" x="0" fill="#FF0000" />
+    </svg>
+  );
+}
+
+/**
+ * Jalur Gemilang. Fourteen stripes, red first and last, and a canton whose
+ * star carries fourteen points — one per state and the federal territories.
+ * The star is drawn as its own polygon rather than through `starPoints`,
+ * which only makes five.
+ */
+function FlagMY({ className }: SvgProps) {
+  const stripe = 24 / 14;
+  const star: string[] = [];
+  for (let i = 0; i < 28; i++) {
+    const r = i % 2 === 0 ? 2.6 : 1.15;
+    const a = (Math.PI / 14) * i - Math.PI / 2;
+    star.push(`${(11.4 + r * Math.cos(a)).toFixed(2)},${(6 + r * Math.sin(a)).toFixed(2)}`);
+  }
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#FFFFFF" />
+      {Array.from({ length: 7 }, (_, i) => (
+        <rect key={i} y={i * 2 * stripe} width="36" height={stripe} fill="#CC0001" />
+      ))}
+      <rect width="18" height={stripe * 8} fill="#010066" />
+      {/* Crescent: a yellow disc with the field's blue bitten out of it. */}
+      <circle cx="6.6" cy="6" r="3.5" fill="#FFCC00" />
+      <circle cx="7.9" cy="6" r="2.9" fill="#010066" />
+      <polygon points={star.join(" ")} fill="#FFCC00" />
+    </svg>
+  );
+}
+
 /* ----------------------------------------------------------------- motifs */
 /* Single-colour, `currentColor`, cropped for use as an oversized watermark. */
 
@@ -214,6 +530,200 @@ function MotifTR({ className, style }: SvgProps) {
   );
 }
 
+function MotifAT({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="6" y="14" width="88" height="15" rx="7.5" />
+      <rect x="6" y="42" width="88" height="15" rx="7.5" opacity="0.35" />
+      <rect x="6" y="70" width="88" height="15" rx="7.5" />
+    </svg>
+  );
+}
+
+function MotifPL({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="6" y="22" width="88" height="24" rx="12" opacity="0.4" />
+      <rect x="6" y="54" width="88" height="24" rx="12" />
+    </svg>
+  );
+}
+
+function MotifHU({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="6" y="14" width="88" height="15" rx="7.5" />
+      <rect x="6" y="42" width="88" height="15" rx="7.5" opacity="0.35" />
+      <rect x="6" y="70" width="88" height="15" rx="7.5" opacity="0.7" />
+    </svg>
+  );
+}
+
+/** One disc. Nothing else on the flag, and nothing else needed. */
+function MotifJP({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <circle cx="50" cy="50" r="34" />
+    </svg>
+  );
+}
+
+function MotifCN({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <polygon points={starPoints(38, 42, 30)} />
+      <polygon points={starPoints(76, 20, 11, 20)} opacity="0.55" />
+      <polygon points={starPoints(88, 44, 11, 45)} opacity="0.55" />
+      <polygon points={starPoints(84, 72, 11, 70)} opacity="0.55" />
+      <polygon points={starPoints(64, 86, 11, 100)} opacity="0.55" />
+    </svg>
+  );
+}
+
+/** Stripes and a star — the two halves of the flag, not fifty dots. */
+function MotifUS({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="4" y="54" width="92" height="10" rx="5" />
+      <rect x="4" y="70" width="92" height="10" rx="5" opacity="0.55" />
+      <rect x="4" y="86" width="92" height="10" rx="5" />
+      <polygon points={starPoints(50, 28, 26)} />
+    </svg>
+  );
+}
+
+function MotifCA({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <path d={MAPLE_LEAF} />
+    </svg>
+  );
+}
+
+/** The Southern Cross — the half of the flag that is only Australia's. */
+function MotifAU({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <polygon points={starPoints(52, 10, 13)} />
+      <polygon points={starPoints(80, 44, 16)} />
+      <polygon points={starPoints(46, 90, 13)} />
+      <polygon points={starPoints(18, 52, 13)} />
+      <polygon points={starPoints(58, 34, 7)} opacity="0.6" />
+    </svg>
+  );
+}
+
+/* --- second wave --- */
+
+/*
+ * Four of the nine below are plain tricolours, and a plain tricolour reduces to
+ * bars — there is nothing else in it. Where two share an axis they are separated
+ * by the one thing that is actually different about them: the Spanish band is
+ * double height, the Latvian one is a fifth, and the rest carry their own
+ * opacity step so no two watermarks read the same at card size.
+ */
+
+function MotifNL({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="6" y="14" width="88" height="15" rx="7.5" opacity="0.75" />
+      <rect x="6" y="42" width="88" height="15" rx="7.5" opacity="0.3" />
+      <rect x="6" y="70" width="88" height="15" rx="7.5" />
+    </svg>
+  );
+}
+
+function MotifFR({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="14" y="6" width="15" height="88" rx="7.5" />
+      <rect x="42" y="6" width="15" height="88" rx="7.5" opacity="0.3" />
+      <rect x="70" y="6" width="15" height="88" rx="7.5" opacity="0.65" />
+    </svg>
+  );
+}
+
+/** The wide middle band is the whole of what makes this flag Spanish. */
+function MotifES({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="6" y="16" width="88" height="13" rx="6.5" />
+      <rect x="6" y="37" width="88" height="26" rx="13" opacity="0.45" />
+      <rect x="6" y="71" width="88" height="13" rx="6.5" />
+    </svg>
+  );
+}
+
+function MotifIE({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="14" y="6" width="15" height="88" rx="7.5" />
+      <rect x="42" y="6" width="15" height="88" rx="7.5" opacity="0.3" />
+      <rect x="70" y="6" width="15" height="88" rx="7.5" opacity="0.85" />
+    </svg>
+  );
+}
+
+/** The wedge, half the length of the flag — nothing else needed. */
+function MotifCZ({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <path d="M6,10 L62,50 L6,90 Z" />
+      <rect x="66" y="26" width="28" height="14" rx="7" opacity="0.4" />
+      <rect x="66" y="60" width="28" height="14" rx="7" opacity="0.4" />
+    </svg>
+  );
+}
+
+/** A fifth, not a third — the Latvian stripe is the narrowest in Europe. */
+function MotifLV({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="6" y="14" width="88" height="28" rx="14" />
+      <rect x="6" y="48" width="88" height="10" rx="5" opacity="0.3" />
+      <rect x="6" y="64" width="88" height="28" rx="14" />
+    </svg>
+  );
+}
+
+function MotifLT({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="6" y="14" width="88" height="15" rx="7.5" opacity="0.4" />
+      <rect x="6" y="42" width="88" height="15" rx="7.5" opacity="0.7" />
+      <rect x="6" y="70" width="88" height="15" rx="7.5" />
+    </svg>
+  );
+}
+
+/** The hoist band across the three horizontals — the flag's own L-shape. */
+function MotifAE({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="6" y="8" width="20" height="84" rx="10" />
+      <rect x="34" y="16" width="60" height="15" rx="7.5" opacity="0.75" />
+      <rect x="34" y="42" width="60" height="15" rx="7.5" opacity="0.3" />
+      <rect x="34" y="68" width="60" height="15" rx="7.5" opacity="0.75" />
+    </svg>
+  );
+}
+
+/** Crescent and the fourteen-point star, at watermark scale. */
+function MotifMY({ className, style }: SvgProps) {
+  const star: string[] = [];
+  for (let i = 0; i < 28; i++) {
+    const r = i % 2 === 0 ? 26 : 11.5;
+    const a = (Math.PI / 14) * i - Math.PI / 2;
+    star.push(`${(70 + r * Math.cos(a)).toFixed(2)},${(56 + r * Math.sin(a)).toFixed(2)}`);
+  }
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <path d="M46,50 A32,32 0 1,1 19.2,18.6 A26,26 0 1,0 19.2,81.4 A32,32 0 0,1 46,50 Z" />
+      <polygon points={star.join(" ")} opacity="0.55" />
+    </svg>
+  );
+}
+
 /* --------------------------------------------------------------- registry */
 
 export interface CountryMeta {
@@ -234,6 +744,23 @@ export const COUNTRIES: Record<CountryCode, CountryMeta> = {
   gb: { name: "United Kingdom", endonym: "Great Britain", accent: "#012169", Flag: FlagGB, Motif: MotifGB },
   kr: { name: "South Korea", endonym: "한국 · Hanguk", accent: "#0047A0", Flag: FlagKR, Motif: MotifKR },
   tr: { name: "Türkiye", endonym: "Türkiye", accent: "#B01823", Flag: FlagTR, Motif: MotifTR },
+  us: { name: "United States", endonym: "United States", accent: "#0A3161", Flag: FlagUS, Motif: MotifUS },
+  ca: { name: "Canada", endonym: "Canada", accent: "#A5112A", Flag: FlagCA, Motif: MotifCA },
+  au: { name: "Australia", endonym: "Australia", accent: "#00247D", Flag: FlagAU, Motif: MotifAU },
+  at: { name: "Austria", endonym: "Österreich", accent: "#C8102E", Flag: FlagAT, Motif: MotifAT },
+  pl: { name: "Poland", endonym: "Polska", accent: "#B01D3C", Flag: FlagPL, Motif: MotifPL },
+  hu: { name: "Hungary", endonym: "Magyarország", accent: "#3F6647", Flag: FlagHU, Motif: MotifHU },
+  cn: { name: "China", endonym: "中国 · Zhongguo", accent: "#B8210D", Flag: FlagCN, Motif: MotifCN },
+  jp: { name: "Japan", endonym: "日本 · Nihon", accent: "#BC002D", Flag: FlagJP, Motif: MotifJP },
+  nl: { name: "Netherlands", endonym: "Nederland", accent: "#21468B", Flag: FlagNL, Motif: MotifNL },
+  fr: { name: "France", endonym: "France", accent: "#002395", Flag: FlagFR, Motif: MotifFR },
+  es: { name: "Spain", endonym: "España", accent: "#AA151B", Flag: FlagES, Motif: MotifES },
+  ie: { name: "Ireland", endonym: "Éire", accent: "#0E7A4C", Flag: FlagIE, Motif: MotifIE },
+  cz: { name: "Czechia", endonym: "Česko", accent: "#11457E", Flag: FlagCZ, Motif: MotifCZ },
+  lv: { name: "Latvia", endonym: "Latvija", accent: "#8E2A32", Flag: FlagLV, Motif: MotifLV },
+  lt: { name: "Lithuania", endonym: "Lietuva", accent: "#046A38", Flag: FlagLT, Motif: MotifLT },
+  ae: { name: "United Arab Emirates", endonym: "الإمارات · al-Imarat", accent: "#00732F", Flag: FlagAE, Motif: MotifAE },
+  my: { name: "Malaysia", endonym: "Malaysia", accent: "#010066", Flag: FlagMY, Motif: MotifMY },
 };
 
 /**

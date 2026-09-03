@@ -9,6 +9,8 @@
 
 import { useCallback, useRef, useState } from "react";
 
+import { toast } from "@/lib/toast";
+
 export interface FlyXpPayload {
   amount: number;
   sourceRect: DOMRect;
@@ -88,6 +90,14 @@ export function flyXp(payload: FlyXpPayload): void {
   fn?.(payload);
 }
 
+/** A short squash-and-pop on whatever the learner just clicked. */
+const CLICK_POP: Keyframe[] = [
+  { transform: "scale(1)" },
+  { transform: "scale(0.94)", offset: 0.2 },
+  { transform: "scale(1.06)", offset: 0.55 },
+  { transform: "scale(1)" },
+];
+
 const PILL_POP: Keyframe[] = [
   { transform: "scale(1)" },
   { transform: "scale(1.18)" },
@@ -116,4 +126,52 @@ export function flyXpToPill(amount: number, source: Element, onArrive?: () => vo
     },
   });
   return true;
+}
+
+/** True when the learner has asked the OS for less motion. */
+function reducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+/** The press feedback on its own — a click that earns nothing still lands. */
+export function pulse(el: HTMLElement): void {
+  if (reducedMotion()) return;
+  el.animate(CLICK_POP, { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+}
+
+/**
+ * The reward animation for a click that earns XP.
+ *
+ * One call, every lesson surface, whatever chrome the page happens to have:
+ * the clicked element pops, and a "+N XP" badge arcs into the header pill when
+ * the page carries one (`#xp-pill`). Boards with no pill — `/grammar`, The
+ * Road — get the toast pill instead, which is where the app already shows XP
+ * that has nowhere to land.
+ *
+ * `onDone` always fires exactly once, including under reduced motion, so a
+ * caller can navigate on it.
+ */
+export function celebrateXp(
+  amount: number,
+  source: Element | null,
+  opts: { label?: string; onDone?: () => void } = {},
+): void {
+  const { label = "", onDone } = opts;
+  if (source instanceof HTMLElement) pulse(source);
+
+  let settled = false;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    onDone?.();
+  };
+
+  if (source && flyXpToPill(amount, source, finish)) return;
+
+  toast.xp(amount, label);
+  // Match the flight so the two paths hand over at the same moment.
+  window.setTimeout(finish, reducedMotion() ? 0 : FLIGHT_MS);
 }
