@@ -34,6 +34,7 @@ import {
   type SkillStats,
 } from "@/lib/skill-stats";
 import { addCalendarDays, localDateString, profileTimeZone } from "@/lib/local-day";
+import { weeklyXp as sumWeeklyXp } from "@/lib/daily-xp";
 
 export type HomePayload = {
   profile: Record<string, unknown>;
@@ -88,6 +89,15 @@ function scrubRetiredPlanTasks(
   return out;
 }
 
+/** The dashboard's week: seven local calendar days ending today. One
+ *  definition — the `dailyActivity` read, the XP sum and the study graph all
+ *  have to agree on which days those are. */
+function weekDays(today: string): string[] {
+  const days: string[] = [];
+  for (let i = 6; i >= 0; i--) days.push(addCalendarDays(today, -i));
+  return days;
+}
+
 /** In-process only. Per-user, 30s: coalesces the home RSC + `/api/home`
  *  double-fetch on one instance, and a refresh storm, without holding a
  *  dashboard that just recorded a session. Next.js Data Cache is the wrong
@@ -132,58 +142,58 @@ async function loadHomePayload(user: SessionUserLike): Promise<HomePayload> {
   const recentRef = profileRef.collection(AGGREGATES_COLLECTION).doc(RECENT_DOC);
   const skillsRef = profileRef.collection(AGGREGATES_COLLECTION).doc(SKILLS_DOC);
 
-  const [
-    profileDoc,
-    recentDoc,
-    skillsDoc,
-    dailyDrillCounts,
-    listeningDrillCounts,
-  ] = await Promise.all([
-    profileRef.get(),
-    recentRef.get(),
-    skillsRef.get(),
-    getDailyDrillTypeCounts(),
-    getListeningDrillTypeCounts(),
-  ]);
+  // Two round trips, not three. Everything that does not need the profile's
+  // timezone goes in the first; the day-keyed reads go in the second, keyed
+  // off the timezone the stored profile already carries. `resolveProfile`
+  // only changes that timezone when it provisions a brand-new profile, so the
+  // re-read below is the rare path.
+  const [profileDoc, recentDoc, dailyDrillCounts, listeningDrillCounts, planDoc] =
+    await Promise.all([
+      profileRef.get(),
+      recentRef.get(),
+      getDailyDrillTypeCounts(),
+      getListeningDrillTypeCounts(),
+      db.collection("study_plans").doc(uid).get(),
+    ]);
 
   const rawProfile = profileDoc.exists ? profileDoc.data() : null;
   const tzHint = profileTimeZone(rawProfile);
   const todayHint = localDateString(tzHint);
 
-  const [profileData, activityDoc, planDoc] = await Promise.all([
+  // The week of dailyActivity rows: today's row for the counters, the rest for
+  // lesson study time (lessons are credited with their declared `minutes`, so
+  // "Studied · 7 days" counts them beside practice time). Rows are keyed by
+  // the local day, so this is one primary-key lookup rather than a scan of
+  // the user's whole activity history for a `date` field.
+  const readWeek = async (today: string) => {
+    const snap = await profileRef
+      .collection("dailyActivity")
+      .where("__name__", "in", weekDays(today))
+      .get();
+    const byDay = new Map<string, Record<string, unknown>>();
+    for (const d of snap.docs) byDay.set(d.id, d.data() ?? {});
+    return byDay;
+  };
+
+  const [profileData, weekHint] = await Promise.all([
     resolveProfile(user, profileDoc),
-    profileRef.collection("dailyActivity").doc(todayHint).get(),
-    db.collection("study_plans").doc(uid).get(),
+    readWeek(todayHint).catch((e) => {
+      console.error("dailyActivity week read failed:", e);
+      return new Map<string, Record<string, unknown>>();
+    }),
   ]);
 
   const tz = profileTimeZone(profileData);
   const today = localDateString(tz);
-  let activityData = activityDoc.exists ? activityDoc.data()! : {};
-  if (today !== todayHint) {
-    const corrected = await profileRef.collection("dailyActivity").doc(today).get();
-    activityData = corrected.exists ? corrected.data()! : {};
-  }
-  const problemsSolved: number = activityData.problemsSolved || 0;
-  const lessonsCompleted: number = activityData.lessonsCompleted || 0;
+  const week = today === todayHint ? weekHint : await readWeek(today);
 
-  // Course lessons are not timed yet — POST /api/courses/lesson-progress credits
-  // each completion with the curriculum's declared `minutes`. Pull the week's
-  // worth so "Studied · 7 days" counts lesson time alongside practice time.
-  const weekDays: string[] = [];
-  for (let i = 6; i >= 0; i--) weekDays.push(addCalendarDays(today, -i));
+  const days = weekDays(today);
+  const activityData = week.get(today) ?? {};
+  const problemsSolved: number = Number(activityData.problemsSolved) || 0;
+  const lessonsCompleted: number = Number(activityData.lessonsCompleted) || 0;
   const lessonSecondsByDay: Record<string, number> = {};
-  try {
-    const weekSnap = await profileRef
-      .collection("dailyActivity")
-      .where("date", "in", weekDays)
-      .get();
-    for (const d of weekSnap.docs) {
-      const data = d.data() ?? {};
-      const day = typeof data.date === "string" ? data.date : d.id;
-      lessonSecondsByDay[day] = (lessonSecondsByDay[day] ?? 0) + (Number(data.lessonSeconds) || 0);
-    }
-  } catch (e) {
-    console.error("dailyActivity week read failed:", e);
+  for (const [day, data] of week) {
+    lessonSecondsByDay[day] = Number(data.lessonSeconds) || 0;
   }
 
   const planData = planDoc.exists
@@ -230,8 +240,9 @@ async function loadHomePayload(user: SessionUserLike): Promise<HomePayload> {
   // Keep the field so the wire shape does not drift under cached clients.
   const activeCourse: Record<string, unknown> | null = null;
 
+  // Computed live from the recent fingerprints; the stored skills aggregate
+  // is a write-side mirror for other readers and is not read here.
   const liveSkillStats: SkillStats = computeSkillStats(sessionDatas);
-  void skillsDoc;
   const skillBands = liveSkillStats.skillBands;
   const skillMeta = liveSkillStats.skillMeta;
   const overallBand = liveSkillStats.overallBand;
@@ -246,8 +257,11 @@ async function loadHomePayload(user: SessionUserLike): Promise<HomePayload> {
     { weakestSkill, weakestType },
   );
 
-  const weekAgoMs = Date.now() - 7 * 86_400_000;
-  let weeklyXp = 0;
+  // Practice XP per local day. Not the weekly figure itself — that is the
+  // `dailyActivity` counter (`lib/daily-xp.ts`), which also carries lesson and
+  // streak-claim XP. This is the floor it reconciles against for days written
+  // before that counter existed.
+  const sessionXpByDay: Record<string, number> = {};
   let dailySeconds = 0;
   const secondsByDay: Record<string, number> = {};
   const todaysSessions: SessionLike[] = [];
@@ -260,10 +274,12 @@ async function loadHomePayload(user: SessionUserLike): Promise<HomePayload> {
     const ts =
       completedDate && !Number.isNaN(completedDate.getTime()) ? completedDate.getTime() : 0;
     const secs = typeof s.time_spent_seconds === "number" ? s.time_spent_seconds : 0;
-    if (ts >= weekAgoMs) weeklyXp += typeof s.xp_earned === "number" ? s.xp_earned : 0;
     if (completedDate && ts > 0) {
       const day = localDateString(tz, completedDate);
       secondsByDay[day] = (secondsByDay[day] ?? 0) + secs;
+      if (typeof s.xp_earned === "number" && s.xp_earned > 0) {
+        sessionXpByDay[day] = (sessionXpByDay[day] ?? 0) + s.xp_earned;
+      }
       if (day === today) {
         dailySeconds += secs;
         todaysSessions.push(s as SessionLike);
@@ -280,6 +296,7 @@ async function loadHomePayload(user: SessionUserLike): Promise<HomePayload> {
       });
     }
   }
+  const weeklyXp = sumWeeklyXp(days, week, sessionXpByDay);
   const dailyMinutes = Math.round((dailySeconds + (lessonSecondsByDay[today] ?? 0)) / 60);
 
   const { remaining: challenges, progress: challengeProgress } = resolveChallengeProgress(
@@ -288,17 +305,11 @@ async function loadHomePayload(user: SessionUserLike): Promise<HomePayload> {
   );
 
   const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const dailyStudy: { date: string; label: string; minutes: number }[] = [];
-  for (let i = 6; i >= 0; i--) {
-    const [y, m, d] = today.split("-").map(Number);
-    const utc = new Date(Date.UTC(y, m - 1, d - i));
-    const key = utc.toISOString().slice(0, 10);
-    dailyStudy.push({
-      date: key,
-      label: DOW[utc.getUTCDay()],
-      minutes: Math.round(((secondsByDay[key] ?? 0) + (lessonSecondsByDay[key] ?? 0)) / 60),
-    });
-  }
+  const dailyStudy = days.map((key) => ({
+    date: key,
+    label: DOW[new Date(`${key}T00:00:00Z`).getUTCDay()],
+    minutes: Math.round(((secondsByDay[key] ?? 0) + (lessonSecondsByDay[key] ?? 0)) / 60),
+  }));
 
   return {
     profile: profileData,

@@ -20,6 +20,7 @@ import {
 } from "@/lib/daily-rewards";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { invalidateHomePayload } from "@/lib/home-data";
+import { dayXpIncrement } from "@/lib/daily-xp";
 
 /**
  * Days of claim history kept on the profile. `lastClaimDate` is the
@@ -154,9 +155,8 @@ async function claimDailyReward(
     }
 
     // All reads must precede writes inside the transaction.
-    const activitySnap = await tx.get(
-      profileRef.collection("dailyActivity").doc(today),
-    );
+    const activityRef = profileRef.collection("dailyActivity").doc(today);
+    const activitySnap = await tx.get(activityRef);
     const problemsSolved: number = activitySnap.exists
       ? activitySnap.data()?.problemsSolved || 0
       : 0;
@@ -198,6 +198,18 @@ async function claimDailyReward(
     if (freezeDelta) updates.streakFreezes = FieldValue.increment(freezeDelta);
 
     tx.set(profileRef, updates, { merge: true });
+
+    // The claim is XP the learner earned today, so it belongs on the day's row
+    // beside practice and lessons — that counter is what the dashboard sums for
+    // "XP this week" (`lib/daily-xp.ts`). The row is guaranteed to exist here:
+    // the claim is gated on it already holding `STREAK_MIN_PROBLEMS`.
+    if (reward.xp) {
+      tx.set(
+        activityRef,
+        { ...dayXpIncrement(reward.xp), date: today, timezone: tz },
+        { merge: true },
+      );
+    }
 
     return {
       ok: true as const,
