@@ -51,13 +51,17 @@ async function run(req: Request) {
   let done = true;
   const errors: string[] = [];
 
-  const sendOne = async (uid: string, localDate: string) => {
-    const res = await sendTodaysPlan(uid, { force: false });
-    // Stamp the day even on a quiet (no-task) day so we don't re-check hourly.
-    await db.collection("profiles").doc(uid).set(
-      { telegramLastSentDate: localDate },
-      { merge: true },
-    );
+  const sendOne = async (uid: string, localDate: string, profile: Record<string, unknown>) => {
+    const res = await sendTodaysPlan(uid, { force: false, profile });
+    // Stamp the day even on a quiet (no-task) day so we don't re-check hourly —
+    // but not on a failed send, or a Telegram blip costs the reminder for the
+    // whole day and a `?force=1` re-run has nothing left to retry.
+    if (res.reason !== "send-failed") {
+      await db.collection("profiles").doc(uid).set(
+        { telegramLastSentDate: localDate },
+        { merge: true },
+      );
+    }
     return res.sent;
   };
 
@@ -71,10 +75,16 @@ async function run(req: Request) {
 
     const snap = await query.get();
     if (snap.empty) break;
-    cursor = snap.docs[snap.docs.length - 1].id;
+    // Where the *next* page starts, once this page is fully sent. Held back
+    // from `cursor` until then: `cursor` is the resume point handed to the
+    // caller, and advancing it to the end of the page before sending meant a
+    // budget break mid-page resumed *past* everyone still unsent — up to 199
+    // readers silently losing that day's reminder, since nothing stamped them
+    // either. `cursor` now only ever names someone already dealt with.
+    const pageEnd = snap.docs[snap.docs.length - 1].id;
 
     // Gate to users who are due right now, before spending any send time.
-    const due: { uid: string; localDate: string }[] = [];
+    const due: { uid: string; localDate: string; profile: Record<string, unknown> }[] = [];
     for (const doc of snap.docs) {
       const p = doc.data() as Record<string, unknown>;
       if (!p.telegramChatId) continue;
@@ -93,7 +103,7 @@ async function run(req: Request) {
       // Right hour in the user's timezone, and not already sent today.
       if (!forceHour && now.hour !== hour) continue;
       if (p.telegramLastSentDate === localDate) continue;
-      due.push({ uid: doc.id, localDate });
+      due.push({ uid: doc.id, localDate, profile: p });
     }
 
     // Send in bounded concurrent batches so one slow Telegram call doesn't
@@ -105,7 +115,7 @@ async function run(req: Request) {
       }
       const batch = due.slice(i, i + CONCURRENCY);
       const results = await Promise.allSettled(
-        batch.map(({ uid, localDate }) => sendOne(uid, localDate)),
+        batch.map(({ uid, localDate, profile }) => sendOne(uid, localDate, profile)),
       );
       results.forEach((r, j) => {
         if (r.status === "fulfilled") {
@@ -114,8 +124,13 @@ async function run(req: Request) {
           errors.push(`${batch[j].uid}: ${(r.reason as Error)?.message ?? r.reason}`);
         }
       });
+      // Everyone up to here has been attempted (and stamped, unless the send
+      // itself failed). Anyone between them and the next due reader is not due
+      // and costs only a re-read to skip.
+      cursor = batch[batch.length - 1].uid;
     }
 
+    cursor = pageEnd;
     if (snap.docs.length < PAGE_SIZE) break;
     if (Date.now() - startedAt > TIME_BUDGET_MS) {
       done = false;

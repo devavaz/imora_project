@@ -57,14 +57,12 @@ import {
 import { PageHeader } from "@/components/PageShell";
 import { Badge } from "@/components/ui/badge";
 import { LangSwitch, useKasbLang } from "@/components/kasb/lang-switch";
-import {
-  FIELDS,
-  PAY_SOURCED,
-  fieldCopy,
-  type Field,
-  type FieldSlug,
-  type Lang,
-} from "@/data/kasb/it";
+// Not from the `it.ts` barrel: it imports `content.ts`, which statically
+// imports all 50 fields' dossiers, so one import of `FIELDS` for a list of
+// card labels pulled ~5MB of research into this client bundle.
+import { FIELDS } from "@/data/kasb/fields";
+import { PAY_SOURCED, type Field, type FieldSlug, type Lang } from "@/data/kasb/layout";
+import { fieldCopy } from "@/data/kasb/field-copy";
 import { cn } from "@/lib/utils";
 
 /**

@@ -23,7 +23,7 @@ describe("lesson keys", () => {
     expect(curriculumLessonKey("clause")).toBe("curriculum/clause");
     expect(grammarLessonKey("articles")).toBe("grammar/articles");
 
-    const skills = ["start", "listening", "reading", "writing", "speaking"];
+    const skills = ["start", "mindset", "listening", "reading", "writing", "speaking"];
     for (const prefix of ["admission", "curriculum", "grammar"]) {
       expect(skills).not.toContain(prefix);
     }

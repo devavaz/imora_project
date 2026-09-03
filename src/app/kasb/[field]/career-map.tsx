@@ -26,21 +26,18 @@ import {
   NODE_W,
   bandOf,
   boardWidth,
-  fieldCopy,
-  fieldEdges,
-  fieldJobs,
-  fieldSources,
   formatUsd,
   jobHeadline,
-  peakPay,
   say,
-  COUNTRY_CODE,
-  sourcedJobIds,
+  type Edge,
   type Field,
   type Job,
   type JobKind,
   type Lang,
-} from "@/data/kasb/it";
+} from "@/data/kasb/layout";
+import { COUNTRY_CODE, peakPay } from "@/data/kasb/pay";
+import { fieldCopy } from "@/data/kasb/field-copy";
+import { sourcedIdsOf, type KasbSource } from "@/data/kasb/sources-core";
 import { useKasbLang } from "@/components/kasb/lang-switch";
 import * as intentStore from "@/lib/kasb/intent";
 import { JobPanel } from "./job-panel";
@@ -64,7 +61,7 @@ function dot(color: string) {
  * page that already had the segmented row on it. */
 function filtersFor(lang: Lang): TabItem[] {
   return [
-    { key: "all", label: lang === "en" ? "All" : "Hammasi" },
+    { key: "all", label: COPY.all[lang] },
     { key: "remote", label: say(KIND_META.remote.label, lang), icon: dot(KIND_META.remote.color) },
     { key: "local", label: say(KIND_META.local.label, lang), icon: dot(KIND_META.local.color) },
     { key: "abroad", label: say(KIND_META.abroad.label, lang), icon: dot(KIND_META.abroad.color) },
@@ -74,6 +71,25 @@ function filtersFor(lang: Lang): TabItem[] {
 const PARAM = "ish";
 /** One dialog, one heading — the popup labels itself from the panel's h2. */
 const TITLE_ID = "kasb-job-title";
+
+/**
+ * The map's own chrome, in both languages.
+ *
+ * The panel behind a plate has carried a `COPY` dict since the switch shipped;
+ * the board around it did not, so picking English left the axis labels and the
+ * plate names translated and the buttons between them in Uzbek. Same shape as
+ * `job-panel.tsx`'s, deliberately — one dict per surface, read through `t`.
+ */
+const COPY = {
+  back: { uz: "Kasb yoʻllariga qaytish", en: "Back to all career paths" },
+  all: { uz: "Hammasi", en: "All" },
+  youAreHere: { uz: "Siz shu yerdasiz", en: "You are here" },
+  zoomOut: { uz: "Kichraytirish", en: "Zoom out" },
+  zoomIn: { uz: "Kattalashtirish", en: "Zoom in" },
+  fit: { uz: "Ekranga sigʻdirish", en: "Fit to screen" },
+  sourced: { uz: "Maosh manbaga ulangan", en: "Pay is traced to a source" },
+  perMonth: { uz: "oy", en: "mo" },
+} as const;
 
 const ZOOM_MIN = 0.5;
 /* How far the opening fit may shrink the board. Past this the plate names stop
@@ -109,10 +125,27 @@ const STRETCH_MAX = 1.35;
  * Base UI's dialog owns the focus trap, Escape and scroll lock; this only says
  * when it is open and which heading labels it.
  */
-export function CareerMap({ field }: { field: Field }) {
+export function CareerMap({
+  field,
+  jobs,
+  edges,
+  sources,
+}: {
+  field: Field;
+  /**
+   * The field's own map and citations, handed down by the server page.
+   *
+   * Read here through `fieldJobs`/`fieldSources` once, which meant this
+   * client component imported the module that statically imports all 50
+   * fields' dossiers and citations — ~5MB of research in every visitor's
+   * bundle to draw one landscape. Props keep the reader's download to the
+   * field they opened.
+   */
+  jobs: Job[];
+  edges: Edge[];
+  sources: KasbSource[];
+}) {
   const lang = useKasbLang();
-  const jobs = fieldJobs(field.slug);
-  const edges = fieldEdges(field.slug);
   const byId = useMemo(() => new Map(jobs.map((j) => [j.id, j])), [jobs]);
 
   const params = useSearchParams();
@@ -336,8 +369,7 @@ export function CareerMap({ field }: { field: Field }) {
   const lift = Math.max(0, viewH - screenH);
 
   const selected = selectedId ? (byId.get(selectedId) ?? null) : null;
-  const sources = fieldSources(field.slug);
-  const sourced = sourcedJobIds(field.slug);
+  const sourced = new Set(sourcedIdsOf(sources));
   const sourceLayer = sourced.size > 0;
 
   return (
@@ -359,7 +391,7 @@ export function CareerMap({ field }: { field: Field }) {
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
         <Link
           href="/kasb"
-          aria-label={lang === "en" ? "Back to all career paths" : "Kasb yoʻllariga qaytish"}
+          aria-label={COPY.back[lang]}
           className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground ring-1 ring-foreground/10 transition-colors hover:bg-surface hover:text-foreground"
         >
           <ArrowLeft size={15} weight="bold" />
@@ -530,6 +562,7 @@ export function CareerMap({ field }: { field: Field }) {
                   muted={Boolean(focusId) && !onFocusPath.has(job.id)}
                   sourced={sourceLayer && sourced.has(job.id)}
                   intent={intents[job.id]}
+                  lang={lang}
                   onSelect={select}
                   onPeek={setHovered}
                 />
@@ -541,7 +574,7 @@ export function CareerMap({ field }: { field: Field }) {
                 style={{ top: (boardH - 34) * zoom, left: "50%" }}
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                Siz shu yerdasiz
+                {COPY.youAreHere[lang]}
               </span>
             </div>
           </div>
@@ -553,18 +586,18 @@ export function CareerMap({ field }: { field: Field }) {
         {/* Zoom sits on the board, top-right — bottom-right is the global
             feedback launcher, and the two used to occupy the same corner. */}
         <div className="absolute top-3 right-3 z-10 flex items-center gap-1 rounded-lg bg-card/95 p-1 shadow-sm ring-1 ring-foreground/10 backdrop-blur-sm">
-          <ZoomButton label="Kichraytirish" onClick={() => nudgeZoom(-ZOOM_STEP)} disabled={zoom <= ZOOM_MIN}>
+          <ZoomButton label={COPY.zoomOut[lang]} onClick={() => nudgeZoom(-ZOOM_STEP)} disabled={zoom <= ZOOM_MIN}>
             <Minus size={13} weight="bold" />
           </ZoomButton>
           <button
             type="button"
             onClick={fitToWidth}
-            title="Ekranga sigʻdirish"
+            title={COPY.fit[lang]}
             className="h-7 min-w-[46px] rounded-md px-1.5 text-xs font-semibold tabular-nums text-muted-foreground hover:bg-surface hover:text-foreground"
           >
             {Math.round(zoom * 100)}%
           </button>
-          <ZoomButton label="Kattalashtirish" onClick={() => nudgeZoom(ZOOM_STEP)} disabled={zoom >= ZOOM_MAX}>
+          <ZoomButton label={COPY.zoomIn[lang]} onClick={() => nudgeZoom(ZOOM_STEP)} disabled={zoom >= ZOOM_MAX}>
             <Plus size={13} weight="bold" />
           </ZoomButton>
         </div>
@@ -585,6 +618,9 @@ export function CareerMap({ field }: { field: Field }) {
                 key={selected.id}
                 field={field}
                 job={selected}
+                jobs={jobs}
+                edges={edges}
+                sources={sources}
                 titleId={TITLE_ID}
                 intent={intents[selected.id] ?? null}
                 onIntent={(v) => intentStore.setIntent(selected.id, v)}
@@ -609,6 +645,7 @@ function Plate({
   muted,
   sourced,
   intent,
+  lang,
   onSelect,
   onPeek,
 }: {
@@ -624,6 +661,7 @@ function Plate({
   /** Manbalar layer: this plate's headline traces to a listing. Off until data. */
   sourced: boolean;
   intent: intentStore.Intent | undefined;
+  lang: Lang;
   onSelect: (id: string) => void;
   onPeek: (id: string | null) => void;
 }) {
@@ -640,7 +678,7 @@ function Plate({
       data-dim={dim}
       data-muted={muted}
       aria-pressed={active}
-      aria-label={`${job.name} — ${bandOf(job).label}, ${meta.label}, ${formatUsd(jobHeadline(job))} / oy`}
+      aria-label={`${say(job.name, lang)} — ${say(bandOf(job).label, lang)}, ${say(meta.label, lang)}, ${formatUsd(jobHeadline(job))} / ${COPY.perMonth[lang]}`}
       style={
         {
           "--kind": meta.color,
@@ -656,13 +694,15 @@ function Plate({
         active && "ring-2 shadow-md",
       )}
     >
-      <span className="km-node-name font-semibold tracking-tight">{job.name}</span>
+      <span className="km-node-name font-semibold tracking-tight">
+        {say(job.name, lang)}
+      </span>
       <span className="km-node-pay text-muted-foreground tabular-nums">
         {formatUsd(jobHeadline(job))} · {COUNTRY_CODE[peakPay(job.pay).country]}
       </span>
       {sourced && (
         <span
-          title="Maosh manbaga ulangan"
+          title={COPY.sourced[lang]}
           className="absolute -left-1.5 -top-1.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-emerald-600 text-white ring-2 ring-card"
         >
           <ShieldCheck size={10} weight="fill" />

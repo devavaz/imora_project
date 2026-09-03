@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
 import Navbar from "@/components/Navbar";
-import { FIELDS, findField } from "@/data/kasb/it";
+import { FIELDS, fieldEdges, fieldJobs, fieldSources, findField } from "@/data/kasb/it";
 import { ogImages } from "@/lib/og";
 import { CareerMap } from "./career-map";
 
@@ -57,7 +57,16 @@ export default async function FieldPage({ params }: Props) {
       <Navbar />
       <main className="flex h-full min-h-0 w-full flex-col gap-2.5 px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] min-[1120px]:px-5 min-[1120px]:py-4">
         <Suspense fallback={null}>
-          <CareerMap field={f} />
+          {/* Read here, on the server, and passed down: these three modules
+              statically import all 50 fields' dossiers and citations, so a
+              client component that called them shipped every field's research
+              to every visitor. */}
+          <CareerMap
+            field={f}
+            jobs={fieldJobs(f.slug)}
+            edges={fieldEdges(f.slug)}
+            sources={fieldSources(f.slug)}
+          />
         </Suspense>
       </main>
     </div>

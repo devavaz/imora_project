@@ -562,7 +562,10 @@ class StoreExec {
           `${expr} ${s.order?.dir === "desc" ? ">" : "<"} $${params.length}`,
         );
       }
-    } else if (orderField === "__name__") {
+    } else {
+      // No orderBy, or orderBy("__name__"): id order. `dir` already carries
+      // the limitToLast flip, so the unordered case honours it too — it used
+      // to stay pinned to `id ASC` and return the *first* N reversed.
       orderSql = `id ${dir === "desc" ? "DESC" : "ASC"}`;
       if (s.after !== undefined) {
         params.push(String(s.after));

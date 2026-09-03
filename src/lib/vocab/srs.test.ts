@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  intervalLabelForRating,
   applyPracticeRating,
   applyRating,
   buildPracticeQueue,
@@ -52,6 +53,21 @@ describe("migrateProgressKeys", () => {
     expect(out["w:exacerbate"].box).toBe(4);
   });
 
+  it("lets a canonical entry beat a legacy copy even at a lower box", () => {
+    // Lapsed after the migration: the live `w:` record is box 1, the old
+    // deck-scoped key still says box 4 — the lapse must survive the read.
+    const map: VocabProgressMap = {
+      "health:exacerbate": entry({ box: 4, updatedAt: NOW - 5000 }),
+      [wordKey("exacerbate")]: entry({ box: 1, updatedAt: NOW }),
+    };
+    expect(migrateProgressKeys(map)["w:exacerbate"].box).toBe(1);
+    const reversed: VocabProgressMap = {
+      [wordKey("exacerbate")]: entry({ box: 1, updatedAt: NOW }),
+      "health:exacerbate": entry({ box: 4, updatedAt: NOW - 5000 }),
+    };
+    expect(migrateProgressKeys(reversed)["w:exacerbate"].box).toBe(1);
+  });
+
   it("is idempotent on already-migrated maps", () => {
     const map: VocabProgressMap = { [wordKey("mitigate")]: entry() };
     expect(migrateProgressKeys(migrateProgressKeys(map))).toEqual(map);
@@ -93,6 +109,20 @@ describe("applyRating", () => {
     const b = applyRating(a, "easy", NOW);
     expect(b.box).toBe(4);
     expect(b.state).toBe("learning");
+  });
+});
+
+describe("intervalLabelForRating", () => {
+  it("mirrors applyRating instead of a second schedule", () => {
+    // New word: Good → box 1 (1 day), Easy → box 2 (3 days), Hard → half of 1 day.
+    expect(intervalLabelForRating(null, "good")).toBe("1 day");
+    expect(intervalLabelForRating(null, "easy")).toBe("3 days");
+    expect(intervalLabelForRating(null, "hard")).toBe("12 hours");
+    expect(intervalLabelForRating(null, "again")).toBe("<1 min");
+    // Box 3 (1 week): Hard halves it, Good → 2 weeks, Easy → 1 month.
+    expect(intervalLabelForRating({ box: 3 }, "hard")).toBe("3.5 days");
+    expect(intervalLabelForRating({ box: 3 }, "good")).toBe("2 weeks");
+    expect(intervalLabelForRating({ box: 3 }, "easy")).toBe("1 month");
   });
 });
 

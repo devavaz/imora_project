@@ -11,17 +11,15 @@ import {
   countryName,
   KIND_META,
   bandOf,
-  fieldEdges,
-  fieldJobs,
   formatUsd,
-  jobSources,
-  payRows,
-  peakPay,
   say,
+  type Edge,
   type Field,
   type Job,
   type Lang,
-} from "@/data/kasb/it";
+} from "@/data/kasb/layout";
+import { payRows, peakPay } from "@/data/kasb/pay";
+import { pickJobSources, type KasbSource } from "@/data/kasb/sources-core";
 import {
   admissionFor,
   admissionHref,
@@ -133,6 +131,9 @@ const COPY = {
 export function JobPanel({
   field,
   job,
+  jobs,
+  edges,
+  sources: fieldSources,
   intent,
   onIntent,
   onClose,
@@ -142,6 +143,14 @@ export function JobPanel({
 }: {
   field: Field;
   job: Job;
+  /**
+   * The field's map and citations, passed in rather than read from the data
+   * modules: importing them here put all 50 fields' research into the client
+   * bundle (see the note on `CareerMap`).
+   */
+  jobs: Job[];
+  edges: Edge[];
+  sources: KasbSource[];
   intent: Intent | null;
   onIntent: (next: Intent | null) => void;
   onClose?: () => void;
@@ -160,7 +169,7 @@ export function JobPanel({
 
   const meta = KIND_META[job.kind];
   const page = variant === "page";
-  const sources = jobSources(field.slug, job.id);
+  const sources = pickJobSources(fieldSources, job.id);
 
   const peak = peakPay(job.pay);
   const facts: Array<[string, React.ReactNode]> = [
@@ -206,7 +215,7 @@ export function JobPanel({
         id={titleId}
         className="mb-6 text-[22px] font-semibold leading-tight tracking-tight text-foreground"
       >
-        {job.name}
+        {say(job.name, lang)}
       </h1>
 
       {/* The numbers, as the body's own table rather than chips in a header:
@@ -307,7 +316,15 @@ export function JobPanel({
         ))}
       </div>
 
-      <NextSteps field={field} job={job} lang={lang} onSelect={onSelect} page={page} />
+      <NextSteps
+        field={field}
+        job={job}
+        jobs={jobs}
+        edges={edges}
+        lang={lang}
+        onSelect={onSelect}
+        page={page}
+      />
 
       <hr className="my-8 border-border/60" />
 
@@ -529,19 +546,21 @@ function RouteNote({ pkg, lang }: { pkg: AdmissionLink; lang: Lang }) {
 function NextSteps({
   field,
   job,
+  jobs,
+  edges,
   lang,
   onSelect,
   page,
 }: {
   field: Field;
   job: Job;
+  jobs: Job[];
+  edges: Edge[];
   lang: Lang;
   onSelect?: (id: string) => void;
   page: boolean;
 }) {
-  const jobs = fieldJobs(field.slug);
   const byId = new Map(jobs.map((j) => [j.id, j]));
-  const edges = fieldEdges(field.slug);
   const up = edges.filter((e) => e.from === job.id);
   const from = edges.filter((e) => e.to === job.id);
   if (!up.length && !from.length) return null;
@@ -551,7 +570,7 @@ function NextSteps({
     if (!target) return null;
     const label = (
       <>
-        {target.name}
+        {say(target.name, lang)}
         {retrain && (
           <span className="ml-1 text-[10px] font-normal text-muted">
             · {COPY.retrain[lang]}

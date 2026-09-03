@@ -153,8 +153,8 @@ export default function RoadmapRail({
             {doneIds.size}/{lessons.length}
           </span>
         </div>
-        {/* A count is a fact; a bar is a distance. The path is 23 nodes long,
-            and "1/23" alone reads as "no progress" rather than "just started". */}
+        {/* A count is a fact; a bar is a distance. The path is long enough that
+            "1/N" alone reads as "no progress" rather than "just started". */}
         <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-border/70">
           <div
             className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"

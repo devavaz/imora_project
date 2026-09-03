@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAnswerCorrect, normalize, scoreGroup } from "./scoring";
+import { expandKey, isAnswerCorrect, normalize, scoreGroup } from "./scoring";
 import type { QuestionGroup } from "@/data/cambridge/types";
 
 describe("normalize", () => {
@@ -13,7 +13,77 @@ describe("normalize", () => {
   });
 });
 
+describe("expandKey — answer-key notation", () => {
+  it("is the identity on a plain key", () => {
+    expect(expandKey("Not Given")).toEqual(["not given"]);
+  });
+
+  it("treats (word) as optional and // or ' / ' as whole alternatives", () => {
+    expect(expandKey("(the) harbour / harbor")).toEqual(["the harbour", "harbour", "harbor"]);
+    expect(expandKey("door broken // broken door")).toEqual(["door broken", "broken door"]);
+  });
+
+  it("expands an attached optional suffix and a hyphen as a space", () => {
+    expect(expandKey("waterfall(s) // water fall(s) // water-fall(s)")).toEqual([
+      "waterfalls",
+      "waterfall",
+      "water falls",
+      "water fall",
+    ]);
+  });
+
+  it("alternates one word at a time on an inline slash", () => {
+    expect(expandKey("4/four sides")).toEqual(["4 sides", "four sides"]);
+    expect(expandKey("(£)115")).toEqual(["£115", "115"]);
+    expect(expandKey("two/2 weeks'/wks'")).toEqual(["two weeks'", "two wks'", "2 weeks'", "2 wks'"]);
+  });
+
+  /**
+   * A bracket beside a bracket is a word boundary, not an attachment.
+   * `(overseas)(student(s'))(tuition) fees` is cambridge-3 test-2's real key;
+   * gluing the groups produced "overseasstudents'tuition fees" and marked a
+   * candidate who wrote the phrase out in full wrong.
+   */
+  it("keeps adjacent optional groups as separate words", () => {
+    const v = expandKey("(overseas)(student(s'))(tuition) fees");
+    expect(v).toContain("overseas students' tuition fees");
+    expect(v).toContain("fees");
+    expect(v.some((x) => x.includes("overseasstudent"))).toBe(false);
+  });
+
+  it("binds a currency symbol to its amount however the key spaces it", () => {
+    // cambridge-3 test-1 writes the symbol as its own optional group.
+    const v = expandKey("(£) 250 (pounds) (to) (£) (about) 500 (pounds)");
+    expect(v).toContain("£250 to £500");
+    expect(v).toContain("250 to 500");
+  });
+});
+
 describe("isAnswerCorrect", () => {
+  it("accepts every spelling a notated string key allows", () => {
+    expect(isAnswerCorrect("harbour", "(the) harbour / harbor")).toBe(true);
+    expect(isAnswerCorrect("the harbor", "(the) harbour / harbor")).toBe(false);
+    expect(isAnswerCorrect("Harbor", "(the) harbour / harbor")).toBe(true);
+    expect(isAnswerCorrect("broken door", "door broken // broken door")).toBe(true);
+    expect(isAnswerCorrect("water-falls", "waterfall(s) // water fall(s)")).toBe(true);
+    expect(isAnswerCorrect("115", "(£)115")).toBe(true);
+    expect(isAnswerCorrect("port", "(the) harbour / harbor")).toBe(false);
+  });
+
+  it("marks the real corpus keys that once failed", () => {
+    expect(isAnswerCorrect("overseas students' tuition fees", "(overseas)(student(s')) (tuition) fees")).toBe(true);
+    expect(isAnswerCorrect("£250 to £500", "(£) 250 (pounds) (to) (£) (about) 500 (pounds)")).toBe(true);
+    expect(isAnswerCorrect("the student noticeboards", "(the) (student) noticeboard(s)")).toBe(true);
+    expect(isAnswerCorrect("cooperative", "rural co(-)operative")).toBe(false);
+    expect(isAnswerCorrect("rural cooperative", "rural co(-)operative")).toBe(true);
+    expect(isAnswerCorrect("answering the phone", "answer(ing) (the) phone")).toBe(true);
+  });
+
+  it("still matches a key in an array that carries notation", () => {
+    expect(isAnswerCorrect("musical instruments", ["(musical) instruments"])).toBe(true);
+    expect(isAnswerCorrect("water.", "water")).toBe(true);
+  });
+
   it("rejects missing answers", () => {
     expect(isAnswerCorrect(undefined, "TRUE")).toBe(false);
     expect(isAnswerCorrect("TRUE", undefined)).toBe(false);

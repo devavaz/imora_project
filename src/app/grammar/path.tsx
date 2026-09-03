@@ -19,7 +19,7 @@ import { XP_PER_LESSON } from "@/lib/curriculum-core";
  * IELTS Grammar Curriculum board + road. Same split pane as The Road.
  *
  * **The roadmap is the one for the reader's level.** `nodesForLevel` slices the
- * 23 nodes down to the ones a Beginner, an Intermediate or an Advanced
+  * 43 nodes down to the ones a Beginner, an Intermediate or an Advanced
  * candidate is actually here for, and everything downstream — the rail, the
  * live tile, "next lesson", the chapter seal — runs on that slice rather than
  * on `NODES`. Two things must stay true when touching this: completion keys are

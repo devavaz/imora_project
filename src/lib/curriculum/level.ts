@@ -6,7 +6,7 @@ import { LEVEL_ORDER, type CurriculumLevel } from "@/app/grammar/nodes";
  * Which roadmap this device is walking, as an external store.
  *
  * Device-local on purpose, and not on the account. The level is not progress —
- * it is a view of the same 23 nodes, and every completion key
+ * it is a view of the same 43 nodes, and every completion key
  * (`curriculum/<id>`) is level-blind, so nothing is lost or double-paid by
  * changing it. Putting it on the profile would buy a round trip on every load
  * and one more field to migrate, in exchange for a choice a reader re-makes in

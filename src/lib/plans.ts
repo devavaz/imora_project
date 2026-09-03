@@ -20,7 +20,9 @@ export const PLANS = {
 export type PlanId = keyof typeof PLANS;
 
 export function isPlanId(plan: unknown): plan is PlanId {
-  return typeof plan === "string" && plan in PLANS;
+  // Own keys only: `"constructor" in PLANS` is true, and that string reaching
+  // `PLANS[plan].durationDays` produces a NaN expiry.
+  return typeof plan === "string" && Object.hasOwn(PLANS, plan);
 }
 
 /**

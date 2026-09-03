@@ -5,6 +5,7 @@ describe("plans helpers", () => {
   it("validates plan ids", () => {
     expect(isPlanId("1month")).toBe(true);
     expect(isPlanId("fivemonth")).toBe(false);
+    expect(isPlanId("constructor")).toBe(false);
     expect(isPlanId(null)).toBe(false);
   });
 

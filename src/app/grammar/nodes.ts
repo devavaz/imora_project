@@ -23,7 +23,7 @@
 /**
  * Which student a node is for.
  *
- * The path is 23 nodes long, and 23 nodes is a wall to anyone who does not yet
+ * The path is 43 nodes long, and 43 nodes is a wall to anyone who does not yet
  * know which of them are theirs. A candidate writing sentence fragments and one
  * chasing "frequent error-free sentences" are not early and late in the same
  * queue — they have different work, and showing each of them the other's makes
@@ -130,12 +130,44 @@ export const NODES: CurriculumNode[] = [
     rule: "Uchinchi shaxs birlikdagi -s. Baholovchi eng ko'p sanaydigan grammatik xato.",
   },
   {
+    id: "modals",
+    title: "Modal verbs",
+    glyph: "can",
+    chapter: "foundation",
+    level: "beginner",
+    rule: "Modal'dan keyin to kelmaydi: can to do. Task 2'dagi har ikkinchi gapda modal bor — shakli buzilsa, gap buziladi.",
+  },
+  {
+    id: "there-is-are",
+    title: "There is and there are",
+    glyph: "T-be",
+    chapter: "foundation",
+    level: "beginner",
+    rule: "There have many people xatosi. Task 1 overview va Listening to'ldirishda borliq gaplari tinmay kerak bo'ladi.",
+  },
+  {
+    id: "possessives",
+    title: "Possessives and apostrophes",
+    glyph: "'s",
+    chapter: "foundation",
+    level: "beginner",
+    rule: "its va it's, books va book's. Bitta apostrof xatosi butun so'zni boshqa so'zga aylantiradi — Writing'da ham, Listening javobida ham.",
+  },
+  {
     id: "word-order",
     title: "Word order",
     glyph: "SVO",
     chapter: "foundation",
     level: "beginner",
     rule: "Ingliz tilida so'z tartibi erkin emas — ravish va to'ldiruvchining o'rni qat'iy.",
+  },
+  {
+    id: "basic-connectors",
+    title: "And, but, because, so",
+    glyph: "and",
+    chapter: "foundation",
+    level: "beginner",
+    rule: "Because'dan keyin gap keladi, nuqta emas. And/but bilan boshlangan har ikkinchi jumla fragment yoki run-on bo'lib chiqadi.",
   },
   {
     id: "punctuation",
@@ -164,6 +196,22 @@ export const NODES: CurriculumNode[] = [
     rule: "Bir xatboshi ichida zamonni almashtirib yubormaslik — Speaking Part 2'da ham xuddi shunday.",
   },
   {
+    id: "past-continuous",
+    title: "Past continuous",
+    glyph: "when",
+    chapter: "time",
+    level: "beginner",
+    rule: "was doing — cho'zilgan fon, did — bitta voqea. Speaking Part 2 hikoyasida shu ikkisi aralashib ketadi.",
+  },
+  {
+    id: "used-to",
+    title: "Used to and would",
+    glyph: "used",
+    chapter: "time",
+    level: "beginner",
+    rule: "used to do va be used to doing — turli narsalar. Speaking Part 1 bolalik savollarida eng ko'p yanglishiladigan juftlik.",
+  },
+  {
     id: "present-perfect",
     title: "Present perfect",
     glyph: "have",
@@ -190,12 +238,20 @@ export const NODES: CurriculumNode[] = [
 
   /* Murakkab gap — 6 dan 7 ga. */
   {
+    id: "parallelism",
+    title: "Parallel structure",
+    glyph: "||",
+    chapter: "complex",
+    level: "beginner",
+    rule: "reading and to swim xatosi. Ro'yxatdagi har bir bo'lak bir xil shaklda bo'lishi shart — Task 2'da har xatboshida ro'yxat bor.",
+  },
+  {
     id: "relative-clauses",
     title: "Relative clauses",
     glyph: "who",
     chapter: "complex",
     level: "intermediate",
-    rule: "which, who, that. Band 7 murakkabligiga eng arzon va eng ishonchli yo'l.",
+    rule: "which, who, that — va ularning tushirib qoldirilishi. Band 7 murakkabligiga eng arzon va eng ishonchli yo'l.",
   },
   {
     id: "conditionals",
@@ -203,7 +259,7 @@ export const NODES: CurriculumNode[] = [
     glyph: "if",
     chapter: "complex",
     level: "intermediate",
-    rule: "Task 2'da oqibat, Part 3'da faraz. Ikkinchi shart gapi eng ko'p noto'g'ri tuziladi.",
+    rule: "Task 2'da oqibat, Part 3'da faraz. Ikkinchi shart eng ko'p noto'g'ri tuziladi, aralash shart esa deyarli hech kimda yo'q.",
   },
   {
     id: "contrast",
@@ -212,6 +268,14 @@ export const NODES: CurriculumNode[] = [
     chapter: "complex",
     level: "intermediate",
     rule: "although, despite, whereas — eng ko'p noto'g'ri ishlatiladigan uchlik.",
+  },
+  {
+    id: "cause-effect",
+    title: "Cause and effect links",
+    glyph: "so",
+    chapter: "complex",
+    level: "intermediate",
+    rule: "because of + gap va the reason is because. Task 2 sabab-oqibat zanjiri shu bog'lovchilarda turadi.",
   },
   {
     id: "noun-clauses",
@@ -232,6 +296,30 @@ export const NODES: CurriculumNode[] = [
 
   /* Aniqlik — Listening va Reading'dagi yo'qolgan ballarni qaytaradi. */
   {
+    id: "time-prepositions",
+    title: "In, on, at for time",
+    glyph: "date",
+    chapter: "precision",
+    level: "beginner",
+    rule: "in 2010, on Monday, at 7:30. Task 1 sanalari va Listening javoblari shu uch so'zda turadi.",
+  },
+  {
+    id: "word-forms",
+    title: "Word forms: noun, verb, adjective",
+    glyph: "form",
+    chapter: "precision",
+    level: "beginner",
+    rule: "affect/effect, success/successful. Noto'g'ri turkumdagi so'z gapni ham, Listening javobini ham yaroqsiz qiladi.",
+  },
+  {
+    id: "comparatives",
+    title: "Comparatives",
+    glyph: "-er",
+    chapter: "precision",
+    level: "beginner",
+    rule: "more better taqiqlanadi. Task 1 taqqoslash shu shakllarda — than'siz comparativ ball olmaydi.",
+  },
+  {
     id: "articles",
     title: "Articles: a, an, the",
     glyph: "the",
@@ -240,12 +328,28 @@ export const NODES: CurriculumNode[] = [
     rule: "To'rttala bo'limda ham ball turadi va to'rttalasida ham eng ko'p takrorlanadi.",
   },
   {
+    id: "reference",
+    title: "Reference: it, this, they",
+    glyph: "it",
+    chapter: "precision",
+    level: "intermediate",
+    rule: "they, it, this egalari noaniq qolsa, butun xatboshi kim haqida ekani yo'qoladi. Coherence ball shu yerda ketadi.",
+  },
+  {
     id: "countability",
     title: "Countable and uncountable",
     glyph: "much",
     chapter: "precision",
     level: "intermediate",
     rule: "information, advice, research — sanoqsiz. much va many tanlovi shundan kelib chiqadi.",
+  },
+  {
+    id: "quantifiers",
+    title: "Quantifiers",
+    glyph: "few",
+    chapter: "precision",
+    level: "intermediate",
+    rule: "most of people, a large amount of people. Task 1 miqdor tili va Task 2 umumlashmalari shu xatolarda qoqiladi.",
   },
   {
     id: "plural-forms",
@@ -274,12 +378,28 @@ export const NODES: CurriculumNode[] = [
     rule: "Task 1 jarayon diagrammalari va shaxssiz akademik ohang uchun.",
   },
   {
+    id: "reported-speech",
+    title: "Reported speech",
+    glyph: "said",
+    chapter: "register",
+    level: "advanced",
+    rule: "Backshift and reporting verbs. Retelling what people said in Part 2 without dragging every verb into the past.",
+  },
+  {
     id: "nominalisation",
     title: "Nominalisation",
     glyph: "-ion",
     chapter: "register",
     level: "advanced",
     rule: "Fe'lni otga aylantirish — akademik zichlikni oshiradigan asosiy vosita.",
+  },
+  {
+    id: "gerund-infinitive",
+    title: "Gerund vs infinitive",
+    glyph: "stop",
+    chapter: "register",
+    level: "advanced",
+    rule: "Stop doing is not stop to do. Examiners read verb-pattern errors as basic — one per essay caps your range score.",
   },
   {
     id: "hedging",
@@ -290,11 +410,51 @@ export const NODES: CurriculumNode[] = [
     rule: "may, tend to, is likely to. Reading'dagi Not Given ham shu tildan o'qiladi.",
   },
   {
+    id: "modal-perfect",
+    title: "Modal perfects",
+    glyph: "done",
+    chapter: "register",
+    level: "advanced",
+    rule: "Should have done, must have been. Criticism and past speculation in Task 2 conclusions and Speaking Part 3.",
+  },
+  {
     id: "comparison",
     title: "Comparison language",
     glyph: "than",
     chapter: "register",
     level: "advanced",
     rule: "Task 1'da ma'lumotni taqqoslash tili — twice as many, a slight rise in.",
+  },
+  {
+    id: "inversion",
+    title: "Inversion",
+    glyph: "rare",
+    chapter: "register",
+    level: "advanced",
+    rule: "Rarely, not only, had I known. One inverted sentence in a Task 2 conclusion signals Band 8 control.",
+  },
+  {
+    id: "cleft",
+    title: "Cleft sentences",
+    glyph: "what",
+    chapter: "register",
+    level: "advanced",
+    rule: "It is X that, what matters is. Emphasis without new vocabulary — the difference between a flat and a native-sounding Part 3 answer.",
+  },
+  {
+    id: "unreal-past",
+    title: "Wish and unreal past",
+    glyph: "wish",
+    chapter: "register",
+    level: "advanced",
+    rule: "Wish, if only, it's time. Past forms for present wishes — Part 2 regrets and Task 2 alternatives.",
+  },
+  {
+    id: "ellipsis",
+    title: "Ellipsis and substitution",
+    glyph: "ones",
+    chapter: "register",
+    level: "advanced",
+    rule: "Do so, one/ones, so/not. Deleting the repeated half of a sentence — cohesion without repetition.",
   },
 ];

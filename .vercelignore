@@ -33,3 +33,7 @@ public/landing/platform-showcase.png
 # OCR scratch (also gitignored)
 .tmp-c17/**
 tmp/**
+
+# Landing mascot PNG masters — the app renders the pre-sized .webp beside each
+# (see src/components/landing/illustration.tsx); keep the sources, don't ship them.
+public/landing/illustrations/*.png

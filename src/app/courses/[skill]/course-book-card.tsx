@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 /** Per-skill cover hue — the module colours, not the card-chip tints. */
 const COVER_HUE: Record<SkillKey, string> = {
   start: "var(--color-module-start)",
+  mindset: "var(--color-module-mindset)",
   listening: "var(--color-module-listening)",
   reading: "var(--color-module-reading)",
   writing: "var(--color-module-writing)",

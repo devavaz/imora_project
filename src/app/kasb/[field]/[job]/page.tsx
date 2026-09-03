@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import Navbar from "@/components/Navbar";
 import { PageShell } from "@/components/PageShell";
-import { COUNTRY_UZ, FIELDS, KIND_META, fieldJobs, findField, findJob, formatUsd, peakPay } from "@/data/kasb/it";
+import { COUNTRY_UZ, FIELDS, KIND_META, fieldEdges, fieldJobs, fieldSources, findField, findJob, formatUsd, peakPay, say } from "@/data/kasb/it";
 import { ogImages } from "@/lib/og";
 import { JobPage } from "./job-page";
 
@@ -25,9 +25,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!f || !job) return { title: "Kasb yoʻllari" };
 
   const peak = peakPay(job.pay);
-  const title = `${job.name} — kim bu, qancha oladi, qanday boʻlish mumkin`;
+  // Metadata is written once, on the server, for search — so it is Uzbek, the
+  // language the page is indexed in, whatever a reader later picks on the hub.
+  // Every field here is `Bilingual`, and reading one without `say` prints
+  // "[object Object]" into the description search shows.
+  const name = say(job.name, "uz");
+  const title = `${name} — kim bu, qancha oladi, qanday boʻlish mumkin`;
   const description =
-    `${job.name}: eng yuqori ${formatUsd(peak.usd)} / oy (${COUNTRY_UZ[peak.country]}). ${KIND_META[job.kind].label}. Birinchi maoshgacha ${job.time}.`.slice(
+    `${name}: eng yuqori ${formatUsd(peak.usd)} / oy (${COUNTRY_UZ[peak.country]}). ${say(KIND_META[job.kind].label, "uz")}. Birinchi maoshgacha ${say(job.time, "uz")}.`.slice(
       0,
       200,
     );
@@ -37,7 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { images: ogImages, title: `${job.name} | Imora`, description, url, type: "article" },
+    openGraph: { images: ogImages, title: `${name} | Imora`, description, url, type: "article" },
   };
 }
 
@@ -55,7 +60,13 @@ export default async function JobRoute({ params }: Props) {
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
       <PageShell as="main" narrow>
-        <JobPage field={f} job={job} />
+        <JobPage
+          field={f}
+          job={job}
+          jobs={fieldJobs(f.slug)}
+          edges={fieldEdges(f.slug)}
+          sources={fieldSources(f.slug)}
+        />
       </PageShell>
     </div>
   );

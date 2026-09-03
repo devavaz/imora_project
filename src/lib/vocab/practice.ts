@@ -165,6 +165,20 @@ export function subscribePractice(onChange: () => void): () => void {
 
 /* ─────────────────────────────── reading ───────────────────────────────── */
 
+/**
+ * The calendar day `i` days before `now`, in the reader's own zone.
+ *
+ * Stepped with `setDate`, not by subtracting 24h multiples from midnight: the
+ * day after a spring-forward clock change is 23 hours long, so midnight minus
+ * 24h lands at 23:00 two days back and the streak walk skips yesterday.
+ */
+function stampDaysAgo(now: number, i: number): string {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - i);
+  return dayStamp(d.getTime());
+}
+
 /** Did the reader work at all on this day — studied, or drilled. */
 function turnedUp(row: DayLog | undefined): boolean {
   return !!row && ((row.seen ?? 0) > 0 || (row.drilled ?? 0) > 0);
@@ -181,11 +195,9 @@ function turnedUp(row: DayLog | undefined): boolean {
  * which teaches the reader not to trust it.
  */
 export function streakFrom(s: PracticeLog, now: number = Date.now()): number {
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
   let n = 0;
   for (let i = 0; i < LOG_DAYS; i++) {
-    if (turnedUp(s.log[dayStamp(start.getTime() - i * 86_400_000)])) n += 1;
+    if (turnedUp(s.log[stampDaysAgo(now, i)])) n += 1;
     else if (i > 0) break;
   }
   return n;
@@ -215,13 +227,11 @@ export function trendFrom(
   days = 7,
   now: number = Date.now(),
 ): { drilled: number; tried: number; right: number; accuracy: number | null } {
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
   let drilled = 0;
   let tried = 0;
   let right = 0;
   for (let i = 0; i < days; i++) {
-    const row = s.log[dayStamp(start.getTime() - i * 86_400_000)];
+    const row = s.log[stampDaysAgo(now, i)];
     if (!row) continue;
     drilled += row.drilled ?? 0;
     tried += row.tried ?? 0;

@@ -62,6 +62,31 @@ export function intervalLabelForBox(box: number): string {
   return map[b] ?? "1 day";
 }
 
+/**
+ * The interval a rating would actually schedule, as a button subtitle.
+ *
+ * Derived from `applyRating` rather than from a box formula of its own: the
+ * review card once printed "3 days" for Good on a new word (real: 1 day) and
+ * the full interval for Hard (real: half), because a second copy of the
+ * schedule had drifted from the one that writes `dueAt`.
+ */
+export function intervalLabelForRating(
+  prev: Pick<VocabProgressEntry, "box"> | null | undefined,
+  rating: VocabRating,
+): string {
+  if (rating === "again") return "<1 min";
+  const now = 0;
+  const entry: VocabProgressEntry | null = prev
+    ? { box: prev.box, dueAt: 0, lapses: 0, state: stateFromBox(prev.box), updatedAt: 0 }
+    : null;
+  const ms = applyRating(entry, rating, now).dueAt - now;
+  if (ms < DAY_MS) return `${Math.round(ms / 3_600_000)} hours`;
+  const days = ms / DAY_MS;
+  if (days < 7) return days === 1 ? "1 day" : `${Number.isInteger(days) ? days : days.toFixed(1)} days`;
+  if (days < 28) return days === 7 ? "1 week" : days === 14 ? "2 weeks" : `${Math.round(days)} days`;
+  return days >= 30 ? "1 month" : `${Math.round(days)} days`;
+}
+
 export function stateFromBox(box: number): VocabWordState {
   if (box >= MASTERED_BOX) return "mastered";
   if (box >= 1) return "learning";
@@ -86,19 +111,36 @@ function legacyWordOf(key: string): string | null {
 }
 
 /**
- * Collapse legacy `deckId:word` keys onto the global `w:word` key, keeping the
- * furthest-along entry when the same word was studied in two decks (higher box
- * wins; ties break on `updatedAt`). Idempotent — safe to run on every read.
+ * Collapse legacy `deckId:word` keys onto the global `w:word` key. Between two
+ * legacy copies the furthest-along wins (higher box; ties on `updatedAt`); a
+ * canonical `w:` entry always wins over any legacy copy. Idempotent — safe to
+ * run on every read.
  */
 export function migrateProgressKeys(map: Readonly<VocabProgressMap>): VocabProgressMap {
   const out: VocabProgressMap = {};
+  // Whether the entry stored under a canonical key came from a canonical key.
+  const canonical = new Set<string>();
   for (const [k, v] of Object.entries(map)) {
     if (!v) continue;
     const legacy = legacyWordOf(k);
     const key = legacy === null ? k : wordKey(legacy);
     const cur = out[key];
+    if (!cur) {
+      out[key] = v;
+      if (legacy === null) canonical.add(key);
+      continue;
+    }
+    // A `w:` entry is what the app has written since the migration, so it is
+    // the live record: a legacy copy must never beat it, or a lapse ("again"
+    // takes a box-4 word to box 1) is undone on the next read by the stale
+    // box-4 the old deck-scoped key still holds.
+    if (legacy === null && !canonical.has(key)) {
+      out[key] = v;
+      canonical.add(key);
+      continue;
+    }
+    if (legacy !== null && canonical.has(key)) continue;
     if (
-      !cur ||
       v.box > cur.box ||
       (v.box === cur.box && (v.updatedAt ?? 0) > (cur.updatedAt ?? 0))
     ) {

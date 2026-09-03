@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { RotateCcw, Sparkles, Trophy } from "lucide-react";
 
@@ -343,61 +343,69 @@ export function useRoundLog(
     entriesRef.current = entries;
   }, [entries]);
 
-  return {
-    hit: useCallback((w: Word | string) => {
-      const headword = typeof w === "string" ? w : w.word;
-      hits.current.set(wordKey(headword), headword);
-    }, []),
-    miss: useCallback((w: Word) => {
-      misses.current.set(wordKey(w.word), w);
-    }, []),
-    reset: useCallback(() => {
-      hits.current = new Map();
-      misses.current = new Map();
-    }, []),
-    missed: useCallback(() => [...misses.current.values()], []),
-    /** Distinct words right and wrong so far. For the games that ask each word
-     *  once and need the tally from inside a timer. */
-    counts: useCallback(
-      () => ({ right: hits.current.size, wrong: misses.current.size }),
-      [],
-    ),
-    close: useCallback(
-      ({
+  const hit = useCallback((w: Word | string) => {
+    const headword = typeof w === "string" ? w : w.word;
+    hits.current.set(wordKey(headword), headword);
+  }, []);
+  const miss = useCallback((w: Word) => {
+    misses.current.set(wordKey(w.word), w);
+  }, []);
+  const reset = useCallback(() => {
+    hits.current = new Map();
+    misses.current = new Map();
+  }, []);
+  const missed = useCallback(() => [...misses.current.values()], []);
+  /** Distinct words right and wrong so far. For the games that ask each word
+   *  once and need the tally from inside a timer. */
+  const counts = useCallback(
+    () => ({ right: hits.current.size, wrong: misses.current.size }),
+    [],
+  );
+  const close = useCallback(
+    ({
+      asked,
+      attempts,
+      right,
+      score,
+    }: {
+      /** *Words* that reached the reader — not the round size. Speed ends on
+       *  a clock with cards still in the deck, and Collocations drops any
+       *  word it cannot cut a usable blank from. */
+      asked: number;
+      /** *Answers given.* Equal to `asked` in the three card games, higher in
+       *  Match and Memory where a wrong pair buys another go. */
+      attempts: number;
+      right: number;
+      score?: number;
+    }): RoundReceipt => {
+      const clean: string[] = [];
+      for (const [key, headword] of hits.current) {
+        if (!misses.current.has(key)) clean.push(headword);
+      }
+      return practiceRound({
+        game,
+        focus: focusId,
+        length,
         asked,
         attempts,
         right,
+        correct: clean,
         score,
-      }: {
-        /** *Words* that reached the reader — not the round size. Speed ends on
-         *  a clock with cards still in the deck, and Collocations drops any
-         *  word it cannot cut a usable blank from. */
-        asked: number;
-        /** *Answers given.* Equal to `asked` in the three card games, higher in
-         *  Match and Memory where a wrong pair buys another go. */
-        attempts: number;
-        right: number;
-        score?: number;
-      }): RoundReceipt => {
-        const clean: string[] = [];
-        for (const [key, headword] of hits.current) {
-          if (!misses.current.has(key)) clean.push(headword);
-        }
-        return practiceRound({
-          game,
-          focus: focusId,
-          length,
-          asked,
-          attempts,
-          right,
-          correct: clean,
-          score,
-          entries: entriesRef.current,
-        });
-      },
-      [game, focusId, length],
-    ),
-  };
+        entries: entriesRef.current,
+      });
+    },
+    [game, focusId, length],
+  );
+
+  // One object for the life of the round. The games hang their `finish`
+  // callbacks and timer effects off this value, so it must be referentially
+  // stable: a fresh literal each render re-armed the Speed Round countdown on
+  // every answer, dropping the elapsed fraction of each second and running a
+  // "60s" round about a third long.
+  return useMemo(
+    () => ({ hit, miss, reset, missed, counts, close }),
+    [hit, miss, reset, missed, counts, close],
+  );
 }
 
 /**

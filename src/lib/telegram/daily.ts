@@ -19,7 +19,6 @@ import {
 import type { QuestionType } from "@/data/cambridge/types";
 import type { SkillKey } from "@/lib/skill-stats";
 import { AGGREGATES_COLLECTION, SKILLS_DOC } from "@/lib/aggregates";
-import { computeSkillStats } from "@/lib/skill-stats";
 
 export const DEFAULT_TZ = "Asia/Tashkent";
 /** Default daily send hour (local) when the user has not picked one. */
@@ -49,6 +48,15 @@ async function loadChallengePools(): Promise<ChallengePools> {
   return { readingTypes, listeningTypes };
 }
 
+const SKILL_KEYS = new Set<string>(["listening", "reading", "writing", "speaking"]);
+
+/**
+ * The skills aggregate is the write-side mirror of `computeSkillStats` (see
+ * session-write), so `weakestSkill` is already on the document. It used to be
+ * fed back through `computeSkillStats`, which takes the *session list* — the
+ * object has no `.filter`, so every reminder threw here, swallowed it, and
+ * went out unpersonalised after paying for the read.
+ */
 async function loadPersonalization(uid: string): Promise<ChallengePersonalization> {
   try {
     const snap = await db
@@ -58,9 +66,10 @@ async function loadPersonalization(uid: string): Promise<ChallengePersonalizatio
       .doc(SKILLS_DOC)
       .get();
     if (!snap.exists) return {};
-    const stats = computeSkillStats(snap.data() as never);
+    const weakest = snap.data().weakestSkill;
     return {
-      weakestSkill: (stats.weakestSkill as SkillKey | null) ?? null,
+      weakestSkill:
+        typeof weakest === "string" && SKILL_KEYS.has(weakest) ? (weakest as SkillKey) : null,
     };
   } catch {
     return {};
@@ -72,16 +81,27 @@ async function loadPersonalization(uid: string): Promise<ChallengePersonalizatio
  */
 export async function sendTodaysPlan(
   uid: string,
-  { force = false }: { force?: boolean } = {},
+  {
+    force = false,
+    profile: knownProfile,
+  }: {
+    force?: boolean;
+    /**
+     * The profile document, when the caller already holds it. The hourly cron
+     * pages through profiles to decide who is due, so re-reading each due one
+     * here doubled its Neon reads per send.
+     */
+    profile?: Record<string, unknown>;
+  } = {},
 ): Promise<SendResult> {
   const [planSnap, profileSnap, pools, personalization] = await Promise.all([
     db.collection("study_plans").doc(uid).get(),
-    db.collection("profiles").doc(uid).get(),
+    knownProfile ? null : db.collection("profiles").doc(uid).get(),
     loadChallengePools(),
     loadPersonalization(uid),
   ]);
 
-  const profile = (profileSnap.data() ?? {}) as Record<string, unknown>;
+  const profile = (knownProfile ?? profileSnap?.data() ?? {}) as Record<string, unknown>;
   const chatId = profile.telegramChatId as string | number | undefined;
   if (!chatId) return { sent: false, reason: "not-linked" };
 

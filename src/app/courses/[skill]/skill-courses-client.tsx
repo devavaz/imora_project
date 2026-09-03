@@ -12,6 +12,7 @@ import {
   PencilLine,
   Microphone,
   Stack,
+  Brain,
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
 import { findSection, SKILL_META, SKILL_ORDER, type SkillKey, type CurriculumSkill } from "@/data/courses/ielts-curriculum";
@@ -28,6 +29,7 @@ const ICONS: Record<string, PhIcon> = {
   BookOpen,
   PencilLine,
   Microphone,
+  Brain,
 };
 
 const ALL_BLURB =

@@ -377,6 +377,24 @@ async function listCompletedOrdersForPartner(
 }
 
 /** List students attributed to a teacher (bought first, then newest). */
+/**
+ * Profiles for a set of ids in one query per 100 ids (`id = ANY(...)` on the
+ * primary key), instead of one round trip per student — a teacher with 200
+ * referrals paid 200 sequential-ish Neon HTTP calls per dashboard load.
+ * Missing rows are simply absent from the map.
+ */
+async function getProfilesByIds(ids: string[]): Promise<Map<string, DocSnap>> {
+  const out = new Map<string, DocSnap>();
+  for (let i = 0; i < ids.length; i += 100) {
+    const snap = await db
+      .collection("profiles")
+      .where("__name__", "in", ids.slice(i, i + 100))
+      .get();
+    for (const d of snap.docs) out.set(d.id, d);
+  }
+  return out;
+}
+
 export async function listTeacherStudents(
   teacherUid: string,
   opts?: { commissionPct?: number; discountPct?: number; code?: string; limit?: number },
@@ -392,10 +410,8 @@ export async function listTeacherStudents(
     .get();
 
   const studentUids = snap.docs.map((d) => d.id);
-  const [profileSnaps, orders] = await Promise.all([
-    Promise.all(
-      studentUids.map((id) => db.collection("profiles").doc(id).get()),
-    ),
+  const [profileSnapById, orders] = await Promise.all([
+    getProfilesByIds(studentUids),
     opts?.code
       ? listCompletedOrdersForPartner(opts.code, teacherUid)
       : Promise.resolve([] as PaidOrder[]),
@@ -408,9 +424,10 @@ export async function listTeacherStudents(
     displayName: string | null;
   };
   const profileByUid = new Map<string, ProfileBits>();
-  for (const p of profileSnaps) {
-    if (!p.exists) {
-      profileByUid.set(p.id, {
+  for (const id of studentUids) {
+    const p = profileSnapById.get(id);
+    if (!p) {
+      profileByUid.set(id, {
         isPro: false,
         proPlan: null,
         proExpiresAt: null,

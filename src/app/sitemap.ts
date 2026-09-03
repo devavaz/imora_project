@@ -34,7 +34,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
 
   // ── Courses by skill ────────────────────────────────────────────────────────
-  const skillPages: MetadataRoute.Sitemap = ["start", "listening", "reading", "writing", "speaking"].map(
+  const skillPages: MetadataRoute.Sitemap = ["start", "mindset", "listening", "reading", "writing", "speaking"].map(
     (skill) => ({
       url: `${siteUrl}/courses/${skill}`,
       lastModified: now,

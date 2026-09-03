@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { apiError, apiUnauthorized } from "@/lib/api-error";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
-import { planStamp } from "@/lib/planner/stamp";
+import { fetchPlanStamp } from "@/lib/planner/stamp.server";
 
 export const dynamic = "force-dynamic";
 
@@ -35,8 +34,7 @@ export async function GET(req: Request) {
   });
   if (limited) return limited;
   try {
-    const doc = await db.collection("study_plans").doc(user.uid).get();
-    const updatedAt = doc.exists ? planStamp(doc.data() as Record<string, unknown>) : null;
+    const updatedAt = await fetchPlanStamp(user.uid);
     const etag = updatedAt ?? 'empty';
     if (req.headers.get("if-none-match") === etag) {
       return new NextResponse(null, {

@@ -13,6 +13,107 @@ export function normalize(value: string): string {
 }
 
 /**
+ * Comparison form for free-text answers: `normalize`, plus the two things
+ * Cambridge's own keys treat as equivalent — a hyphen is a space
+ * ("water-fall" / "water fall") and the trailing full stop a candidate types
+ * out of habit is not part of the answer.
+ */
+function comparable(value: string): string {
+  return normalize(
+    value
+      .replace(/-/g, " ")
+      .replace(/\.\s*$/, "")
+      // A currency symbol binds to its amount. The key writes the symbol as
+      // its own optional group -- `(£) 250` -- which expands to "£ 250", and
+      // nobody types the space.
+      .replace(/([£$€])\s+/g, "$1"),
+  );
+}
+
+/** Hard cap on the alternatives one key may expand to. */
+const MAX_KEY_VARIANTS = 64;
+
+/**
+ * Expand answer-key notation into every accepted spelling.
+ *
+ * Keys are stored the way the book prints them, and the book's notation is a
+ * grammar, not a string: `//` and ` / ` separate whole alternatives,
+ * `4/four sides` alternates one word, `(the) harbour` marks a word optional
+ * and `waterfall(s)` an optional suffix. Most keys have been expanded into
+ * arrays by the content pipeline, but ~200 still carry the notation as one
+ * string — and matching that literally marked "harbour" wrong against
+ * "(the) harbour / harbor". Every branch is idempotent on a plain key.
+ *
+ * One shape is deliberately *not* handled: a slash that alternates only part
+ * of a compound, as in `3/three(-)dimensional`, which yields "3" and
+ * "three-dimensional" but not "3-dimensional". It is not fixable here —
+ * `34/thirty-four` is lexically identical and means the opposite (two whole
+ * alternatives), so any rule that repairs one breaks the other. Verified
+ * against all 6,121 stored keys: the tail-sharing heuristic fixed that single
+ * key and broke `34/thirty-four` and `12.00 (pm)/noon/mid-day`. Fix such a key
+ * in the content instead, by writing both readings out.
+ */
+export function expandKey(key: string): string[] {
+  const out = new Set<string>();
+  const whole = key
+    .split(/\s*\/\/\s*|\s+\/\s+/)
+    .map((v) => v.trim())
+    .filter(Boolean);
+  for (const variant of whole.length > 0 ? whole : [key]) {
+    for (const v of expandOptional(variant)) {
+      for (const w of expandSlashes(v)) {
+        const c = comparable(w);
+        if (c) out.add(c);
+        if (out.size >= MAX_KEY_VARIANTS) return [...out];
+      }
+    }
+  }
+  return [...out];
+}
+
+/**
+ * `(the) harbour` → ["the harbour", "harbour"]; `waterfall(s)` → ["waterfalls", "waterfall"].
+ *
+ * A group is *attached* — spliced in with no space — only when a real word
+ * character sits against it, which is what makes `waterfall(s)` one word.
+ * A neighbouring bracket does not count: `(overseas)(student(s'))(tuition)
+ * fees` is four words, and treating the `)` as attachment glued them into
+ * "overseasstudents'tuition fees", so a candidate who wrote the whole phrase
+ * out was marked wrong.
+ */
+function expandOptional(text: string): string[] {
+  const m = /\(([^()]*)\)/.exec(text);
+  if (!m) return [text];
+  const before = text.slice(0, m.index);
+  const after = text.slice(m.index + m[0].length);
+  const attached = /[^\s()]$/.test(before) || /^[^\s()]/.test(after);
+  const withIt = attached ? `${before}${m[1]}${after}` : `${before} ${m[1]} ${after}`;
+  const withoutIt = `${before}${attached ? "" : " "}${after}`;
+  return [...expandOptional(withIt), ...expandOptional(withoutIt)];
+}
+
+/** `4/four sides` → ["4 sides", "four sides"], one word at a time. */
+function expandSlashes(text: string): string[] {
+  const tokens = text.split(/\s+/).filter(Boolean);
+  let variants: string[][] = [[]];
+  for (const token of tokens) {
+    const options = token.includes("/") ? token.split("/").filter(Boolean) : [token];
+    const next: string[][] = [];
+    for (const v of variants) for (const o of options) next.push([...v, o]);
+    variants = next.slice(0, MAX_KEY_VARIANTS);
+  }
+  return variants.map((v) => v.join(" "));
+}
+
+/** One typed answer against one key entry (which may carry notation). */
+function matchesKey(user: string, key: string): boolean {
+  const u = comparable(user);
+  if (!u) return false;
+  if (u === comparable(key)) return true;
+  return expandKey(key).includes(u);
+}
+
+/**
  * Score an entire question group, returning the number of marks earned.
  *
  * For `multiple_choice_multi` groups, this avoids the "user picks fewer letters
@@ -78,7 +179,7 @@ export function isAnswerCorrect(
         const correctSet = new Set(correct.map(normalize));
         if (userSet.size !== correctSet.size) {
           // try alt-answer mode: any user answer matching any correct alt
-          return userAnswer.some((u) => correct.some((c) => normalize(u) === normalize(c)));
+          return userAnswer.some((u) => correct.some((c) => matchesKey(u, c)));
         }
         for (const v of userSet) if (!correctSet.has(v)) return false;
         return true;
@@ -89,11 +190,11 @@ export function isAnswerCorrect(
       return true;
     }
     // single value vs array of accepted alternatives
-    return correct.some((c) => normalize(c) === normalize(userAnswer));
+    return correct.some((c) => matchesKey(userAnswer, c));
   }
   // correct is a string
   if (Array.isArray(userAnswer)) {
-    return userAnswer.some((u) => normalize(u) === normalize(correct));
+    return userAnswer.some((u) => matchesKey(u, correct));
   }
-  return normalize(userAnswer) === normalize(correct);
+  return matchesKey(userAnswer, correct);
 }
