@@ -73,3 +73,16 @@ export function computeSessionXp(input: {
   );
   return Math.min(cappedCorrect * XP_PER_CORRECT_CLIENT, MAX_XP_CLIENT_SCORED);
 }
+
+/**
+ * What a repeat attempt at the same test or drill pays, as a fraction of the
+ * first.
+ *
+ * The dedupe window above only stops a double-click; past three minutes the
+ * same paper paid full price again, and `/api/exams/submit` hands the answer
+ * key back in its own response — so one honest attempt yielded the answers and
+ * every replay after it yielded another 200 XP. Retakes still pay, because
+ * re-sitting a paper is real practice and a product that pays nothing for it
+ * teaches people not to, but they no longer out-earn new work.
+ */
+export const RETAKE_XP_FACTOR = 0.25;

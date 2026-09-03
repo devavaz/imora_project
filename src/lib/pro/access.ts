@@ -223,7 +223,7 @@ export function courseAccessKey(skill: string, courseSlug: string): string {
 
 /**
  * First N courses in each skill section are free.
- * Sections should be in curriculum order (start → listening → reading → writing → speaking).
+ * Sections should be in curriculum order (start → mindset → listening → reading → writing → speaking).
  */
 export function selectFreeCourseKeys(
   sections: ReadonlyArray<{

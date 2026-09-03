@@ -23,7 +23,7 @@
  *     in the same sitting.
  */
 
-export type SkillKey = "start" | "listening" | "reading" | "writing" | "speaking";
+export type SkillKey = "start" | "mindset" | "listening" | "reading" | "writing" | "speaking";
 
 /** XP granted the first time a curriculum lesson is completed. */
 export const XP_PER_LESSON = 25;

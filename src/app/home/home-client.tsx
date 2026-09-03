@@ -371,21 +371,10 @@ export default function HomeClient({
     refetchOnWindowFocus: false,
   });
 
-  // Keep Skill balance / Daily Challenge / accuracy live after every practice
-  // write (exams, drills, speaking cue card). Fired from recordPracticeSession.
-  useEffect(() => {
-    if (!user) return;
-    const onSession = () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["home", user.uid],
-        refetchType: "active",
-      });
-      void queryClient.invalidateQueries({ queryKey: ["profile"] });
-      void queryClient.invalidateQueries({ queryKey: ["planner"] });
-    };
-    window.addEventListener("imora:session-recorded", onSession);
-    return () => window.removeEventListener("imora:session-recorded", onSession);
-  }, [user, queryClient]);
+  // Skill balance / Daily Challenge / accuracy / plan ticks stay live after a
+  // practice write through `SessionRefresh` in `QueryProvider` — above the
+  // router, so it also hears the sessions finished on a drill or exam page,
+  // which is every one of them.
 
   // Prefer planner embedded in /api/home; fall back to /api/planner only if the
   // home payload is old/cached without `planner` (transition / partial cache).

@@ -20,13 +20,11 @@ interface CachedEntry {
   color: string;
 }
 
-let cache: { data: CachedEntry[]; expiresAt: number } | null = null;
 const TTL = 30 * 60 * 1000; // 30 minutes
 
 export async function getCachedLeaderboard(currentUid: string) {
   // The top-60 read goes through the shared two-layer cache so it survives cold
-  // starts and is shared across instances (the module-level `cache` below is
-  // kept only so getUserRankFromCache stays a sync, zero-read lookup).
+  // starts and is shared across instances.
   const data = await cached<CachedEntry[]>(
     "leaderboard:top60-v1",
     async () => {
@@ -52,12 +50,5 @@ export async function getCachedLeaderboard(currentUid: string) {
     TTL,
   );
 
-  cache = { data, expiresAt: Date.now() + TTL };
   return data.map(e => ({ ...e, isYou: e.id === currentUid }));
-}
-
-/** Returns user's rank from cache without a DB read. null if cache is cold. */
-export function getUserRankFromCache(uid: string): number | null {
-  if (!cache) return null;
-  return cache.data.find(e => e.id === uid)?.rank ?? null;
 }

@@ -27,6 +27,15 @@ import { unstable_cache, revalidateTag } from "next/cache";
 
 const store = new Map<string, { at: number; value: unknown }>();
 
+/**
+ * Misses in flight, by key. A cold instance taking several requests at once
+ * (every home load calls `getDailyDrillTypeCounts`; every exam page calls the
+ * catalog) used to run the loader once *per request* until the first one
+ * landed. Now the first miss owns the load and the rest await the same
+ * promise, so a burst costs one read instead of N.
+ */
+const inflight = new Map<string, Promise<unknown>>();
+
 const DEFAULT_TTL_MS = 5 * 60 * 1000;
 
 /**
@@ -80,24 +89,30 @@ export async function cached<T>(
   const now = Date.now();
   if (hit && now - hit.at < effectiveTtl) return hit.value as T;
 
+  const pending = inflight.get(key);
+  if (pending) return pending as Promise<T>;
+
   // Dev: only use the in-process Map — skip Next Data Cache so cold starts
   // still re-fetch. Prod: dual-layer as before.
-  if (IS_DEV) {
-    const value = await fn();
-    store.set(key, { at: now, value });
+  const load = (async () => {
+    const value = IS_DEV
+      ? await fn()
+      : await unstable_cache(fn, [key], {
+          revalidate: Math.max(1, Math.ceil(effectiveTtl / 1000)),
+          tags: [CONTENT_CACHE_TAG, ...tags],
+        })();
+    // Stamped when the value *arrives*, not when the miss started. A loader
+    // slower than its own TTL (the 48-query drill-meta rebuild) would
+    // otherwise be born already expired and re-run on the very next request.
+    store.set(key, { at: Date.now(), value });
     return value;
-  }
-
-  const revalidate = Math.max(1, Math.ceil(effectiveTtl / 1000));
-  const allTags = [CONTENT_CACHE_TAG, ...tags];
-
-  const value = await unstable_cache(fn, [key], {
-    revalidate,
-    tags: allTags,
   })();
-
-  store.set(key, { at: now, value });
-  return value;
+  inflight.set(key, load);
+  try {
+    return await load;
+  } finally {
+    inflight.delete(key);
+  }
 }
 
 /**
@@ -112,6 +127,7 @@ export function invalidateContentCache(key?: string): void {
   // catalog entries stale for up to TTL after admin edits.
   void key;
   store.clear();
+  inflight.clear();
 
   try {
     // Immediate expire so the next request recomputes rather than serving

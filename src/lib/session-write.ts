@@ -30,8 +30,11 @@ import {
   MAX_XP_CLIENT_SCORED,
   MAX_XP_PER_SESSION,
   MAX_XP_WRITING_SPEAKING,
+  RETAKE_XP_FACTOR,
 } from "@/lib/session-xp";
 import { invalidateHomePayload } from "@/lib/home-data";
+import { dayXpIncrement } from "@/lib/daily-xp";
+import { autoCompletePlanTasks } from "@/lib/planner/auto-complete.server";
 
 export {
   computeSessionXp,
@@ -41,6 +44,7 @@ export {
   MAX_XP_CLIENT_SCORED,
   MAX_XP_PER_SESSION,
   MAX_XP_WRITING_SPEAKING,
+  RETAKE_XP_FACTOR,
 };
 
 const DEDUPE_WINDOW_MS = 3 * 60_000;
@@ -92,6 +96,9 @@ export interface WriteSessionResult {
   xp_earned: number;
   duplicate?: boolean;
   sessionId?: string;
+  /** Local calendar day the session was filed under (the learner's timezone).
+   *  Absent when the write was a dedupe hit — nothing was filed. */
+  day?: string;
 }
 
 export async function writePracticeSession(
@@ -137,7 +144,7 @@ export async function writePracticeSession(
       )
     : [];
 
-  const xp_earned = computeSessionXp({
+  const baseXp = computeSessionXp({
     module: rawModule,
     correct_count,
     total_questions,
@@ -176,9 +183,6 @@ export async function writePracticeSession(
       : null);
 
   const userRef = db.collection("profiles").doc(input.uid);
-  const profileSnap = await userRef.get();
-  const tz = profileTimeZone(profileSnap.exists ? profileSnap.data() : null);
-  const today = localDateString(tz);
 
   const details = sanitizeDetails(input.details);
 
@@ -188,7 +192,6 @@ export async function writePracticeSession(
       typeof input.topic === "string" ? input.topic.slice(0, 200) : input.topic,
     total_questions,
     correct_count,
-    xp_earned,
     time_spent_seconds: duration,
     ...(rawModule ? { module: rawModule } : {}),
     ...(hasBand ? { band_estimate: input.band_estimate } : {}),
@@ -240,18 +243,19 @@ export async function writePracticeSession(
     const existing = (
       recentSnap.exists ? recentSnap.data()?.sessions : []
     ) as SessionFingerprint[];
-    const fp = toFingerprint(sessionRecord);
-    const sessions = prependCapped(existing ?? [], fp, RECENT_SESSIONS_LIMIT);
 
-    // Streak: crossing today's practice bar advances the streak in
-    // this same atomic write. Read profile + today's activity now, before any
-    // writes (Firestore forbids reads after writes in a transaction).
+    // Streak: crossing today's practice bar advances the streak in this same
+    // atomic write. The profile is read once, here, under the row lock — the
+    // timezone that names today's activity row comes off this snapshot, not a
+    // separate pre-transaction read of the same document (one Neon round trip
+    // fewer per session and exam submit; the same shape lessons/award uses).
+    // Reads happen before any write.
+    const profileTxSnap = await tx.get(userRef);
+    const tz = profileTimeZone(profileTxSnap.exists ? profileTxSnap.data() : null);
+    const today = localDateString(tz);
     const dailyRef = userRef.collection("dailyActivity").doc(today);
     const problemInc = incomplete ? 0 : 1;
-    const [profileTxSnap, dailyTxSnap] = await Promise.all([
-      tx.get(userRef),
-      tx.get(dailyRef),
-    ]);
+    const dailyTxSnap = await tx.get(dailyRef);
     const problemsToday =
       (dailyTxSnap.exists ? Number(dailyTxSnap.data()?.problemsSolved) || 0 : 0) +
       problemInc;
@@ -261,6 +265,36 @@ export async function writePracticeSession(
       today,
       problemsToday >= STREAK_MIN_PROBLEMS,
     );
+
+    // Has this exact paper (or every drill in this set) been finished before?
+    // Read from the same aggregates that already record it, so nothing new is
+    // stored to answer the question. Both reads happen here, before any write,
+    // because the completed lists are appended to further down.
+    const completedTestsRef = userRef
+      .collection(AGGREGATES_COLLECTION)
+      .doc(COMPLETED_TESTS_DOC);
+    const completedTestsSnap = testKey ? await tx.get(completedTestsRef) : null;
+    const drillsSnap = drillIds.length > 0 ? await tx.get(drillsRef) : null;
+    const doneDrillIds = (
+      drillsSnap?.exists ? (drillsSnap.data()?.ids as string[]) : []
+    ) ?? [];
+
+    const seenBefore = testKey
+      ? (
+          (completedTestsSnap?.exists
+            ? (completedTestsSnap.data()?.keys as string[])
+            : []) ?? []
+        ).includes(testKey)
+      : drillIds.length > 0 && drillIds.every((id) => doneDrillIds.includes(id));
+
+    const xp_earned = seenBefore ? Math.round(baseXp * RETAKE_XP_FACTOR) : baseXp;
+
+    // Built here, not earlier: `xp_earned` is one of the fingerprint's fields
+    // and the home dashboard sums it for "XP this week", so a fingerprint made
+    // before the retake reduction would report the full award and drift from
+    // the profile total.
+    const fp = toFingerprint({ ...sessionRecord, xp_earned });
+    const sessions = prependCapped(existing ?? [], fp, RECENT_SESSIONS_LIMIT);
 
     // Ranked (leaderboard) XP — same transaction, different number. Profile XP
     // is private and generous; ranked XP is a public claim about effort, so it
@@ -287,10 +321,7 @@ export async function writePracticeSession(
     // Optional trim of completed drills if we're about to grow the list a lot.
     let drillIdsToWrite = drillIds;
     if (drillIds.length > 0) {
-      const drillsSnap = await tx.get(drillsRef);
-      const existingIds = (
-        drillsSnap.exists ? (drillsSnap.data()?.ids as string[]) : []
-      ) ?? [];
+      const existingIds = doneDrillIds;
       if (existingIds.length + drillIds.length > MAX_COMPLETED_DRILL_IDS) {
         // Keep newest union, drop oldest overflow (arrayUnion can't reorder —
         // rewrite capped list).
@@ -309,6 +340,8 @@ export async function writePracticeSession(
     tx.set(sessionRef, {
       user_id: input.uid,
       ...sessionRecord,
+      xp_earned,
+      ...(seenBefore ? { retake: true } : {}),
     });
 
     const userUpdate: Record<string, unknown> = { last_active_date: today };
@@ -320,11 +353,20 @@ export async function writePracticeSession(
     }
     tx.set(userRef, userUpdate, { merge: true });
 
-    if (problemInc > 0) {
+    // The day's row carries both counters, and each is written on its own
+    // condition: today's XP is what the dashboard sums for "XP this week"
+    // (`lib/daily-xp.ts`) — the capped session list is only a floor — so a
+    // payout must reach the row even if the XP policy ever starts crediting an
+    // attempt that does not count as a problem solved (today an incomplete one
+    // earns nothing, so the two conditions coincide).
+    if (problemInc > 0 || xp_earned > 0) {
       tx.set(
         dailyRef,
         {
-          problemsSolved: FieldValue.increment(problemInc),
+          ...(problemInc > 0
+            ? { problemsSolved: FieldValue.increment(problemInc) }
+            : {}),
+          ...(xp_earned > 0 ? dayXpIncrement(xp_earned) : {}),
           date: today,
           timezone: tz,
         },
@@ -341,7 +383,7 @@ export async function writePracticeSession(
     }
     if (testKey) {
       tx.set(
-        userRef.collection(AGGREGATES_COLLECTION).doc(COMPLETED_TESTS_DOC),
+        completedTestsRef,
         { keys: FieldValue.arrayUnion(testKey), updatedAt: completedAt },
         { merge: true },
       );
@@ -363,8 +405,29 @@ export async function writePracticeSession(
       ok: true as const,
       xp_earned,
       sessionId: sessionRef.id,
+      day: today,
     };
   });
+
+  // Today's Plan ticks itself for work it can prove the learner did — the
+  // drill the plan linked to, the paper it named. Best-effort and after the
+  // commit: it is derived from a session that is already recorded, so a plan
+  // that cannot be written must not take the session down with it. Before
+  // `invalidateHomePayload`, or the dashboard could re-cache the untick.
+  if (!result.duplicate && result.day) {
+    try {
+      await autoCompletePlanTasks(input.uid, result.day, {
+        module: rawModule,
+        source: typeof input.source === "string" ? input.source : null,
+        activityType: typeof input.activity_type === "string" ? input.activity_type : null,
+        drillIds: drillIds,
+        incomplete,
+      });
+    } catch (e) {
+      console.error("plan auto-complete failed:", e);
+    }
+  }
+
   invalidateHomePayload(input.uid);
   return result;
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeSessionXp,
   computeXp,
+  RETAKE_XP_FACTOR,
   MAX_XP_CLIENT_SCORED,
   MAX_XP_PER_SESSION,
   MAX_XP_WRITING_SPEAKING,
@@ -66,6 +67,32 @@ describe("computeSessionXp", () => {
         incomplete: true,
       }),
     ).toBe(0);
+  });
+});
+
+describe("RETAKE_XP_FACTOR", () => {
+  /**
+   * The exam submit route returns the answer key in its own response, and the
+   * dedupe window is three minutes, so before this a learner could re-post the
+   * paper they had just been given the answers to and collect the full 200 XP
+   * again every three minutes. A retake still pays — re-sitting a paper is real
+   * practice — but it must not out-earn new work.
+   */
+  it("prices a repeat attempt well below a first one", () => {
+    const first = computeSessionXp({
+      module: "reading",
+      correct_count: 40,
+      total_questions: 40,
+      server_scored: true,
+    });
+    expect(first).toBe(MAX_XP_PER_SESSION);
+    expect(Math.round(first * RETAKE_XP_FACTOR)).toBe(50);
+    expect(RETAKE_XP_FACTOR).toBeGreaterThan(0);
+    expect(RETAKE_XP_FACTOR).toBeLessThan(1);
+  });
+
+  it("never turns a zero award into a positive one", () => {
+    expect(Math.round(0 * RETAKE_XP_FACTOR)).toBe(0);
   });
 });
 

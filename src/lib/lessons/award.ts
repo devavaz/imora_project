@@ -30,6 +30,7 @@ import { DEFAULT_TIER } from "@/lib/leaderboard/leagues";
 import { invalidateHomePayload } from "@/lib/home-data";
 import { XP_PER_LESSON } from "@/lib/curriculum-core";
 import { isValidLessonKey } from "@/lib/lessons/keys";
+import { dayXpIncrement } from "@/lib/daily-xp";
 
 /**
  * Study time credited when a lesson does not declare its own. Lessons are not
@@ -147,6 +148,10 @@ export async function awardLessonCompletion(
         lessonsCompleted: FieldValue.increment(1),
         lessonSeconds: FieldValue.increment(seconds),
         problemsSolved: FieldValue.increment(1),
+        // The dashboard's "XP this week" reads this counter, not the practice
+        // session list a lesson never joins — without it, a week of lessons
+        // moved the XP total and left the weekly bar at zero.
+        ...(xpAward > 0 ? dayXpIncrement(xpAward) : {}),
         date: today,
         timezone: tz,
       },

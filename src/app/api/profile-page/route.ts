@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { resolveProfile } from "@/lib/profile-server";
-import { getCourse } from "@/lib/courses";
-import { getCachedLeaderboard, getUserRankFromCache } from "@/lib/leaderboard-cache";
 import { aiDailyLimit, aiDayKey, canAiToday, type AiUsageDoc } from "@/lib/ai-quota";
 import {
   gradePeriodForTier,
@@ -33,9 +31,13 @@ export async function GET(req: Request) {
     const profileRef = db.collection("profiles").doc(uid);
 
     // ── Parallel reads ────────────────────────────────────────────────────────
-    const [profileDoc, coursesSnapshot, aiUsageSnap, gradeUsageSnap] = await Promise.all([
+    // Three documents, all by primary key. This used to also scan
+    // `users/<uid>/courses` and warm the leaderboard cache for a `rank` field:
+    // the subcollection came over from the SAT app and nothing in this repo has
+    // ever written to it, and the profile page reads `profile` and `aiUsage`
+    // and nothing else — so both were paid for on every load and shown nowhere.
+    const [profileDoc, aiUsageSnap, gradeUsageSnap] = await Promise.all([
       profileRef.get(),
-      db.collection("users").doc(uid).collection("courses").get(),
       db.collection("ai_usage").doc(uid).get(),
       db.collection("grade_usage").doc(uid).get(),
     ]);
@@ -88,34 +90,9 @@ export async function GET(req: Request) {
       resetsAt: gradePeriod === "day" ? ("UTC midnight" as const) : ("monthly" as const),
     };
 
-    // ── Courses ───────────────────────────────────────────────────────────────
-    const courses = coursesSnapshot.docs.map(doc => {
-      const data = doc.data();
-      const courseDef = getCourse(data.courseSlug);
-      const totalCount = courseDef?.lessons.length || 1;
-      const completedCount = data.completedLessons?.length || 0;
-      return {
-        courseSlug: data.courseSlug,
-        name: courseDef?.title || data.courseSlug,
-        progress: Math.round((completedCount / totalCount) * 100),
-        completedCount,
-        totalCount,
-      };
-    });
-
-    // ── Rank — try cache first, warm it if cold ───────────────────────────────
-    let rank: number | null = getUserRankFromCache(uid);
-    if (rank === null) {
-      // Cache is cold — warm it (one collection scan, then cached 10 min)
-      const leaderboard = await getCachedLeaderboard(uid);
-      rank = leaderboard.find(e => e.isYou)?.rank ?? null;
-    }
-
     return NextResponse.json({
       profile: profileData,
-      courses,
       bookmarks,
-      rank,
       aiUsage,
     });
   } catch (error) {

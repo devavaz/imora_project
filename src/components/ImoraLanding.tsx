@@ -211,35 +211,6 @@ export default function ImoraLanding() {
               <br className="max-sm:hidden" /> a new{" "}
               <span className="accent-serif relative inline-block whitespace-nowrap px-1">
                 world
-                {/*
-                  The loop has to clear an *italic* word with two ascenders, so
-                  the box is deliberately much larger than the text: at a tight
-                  inset the curve drops away from the top edge exactly where the
-                  "ld" rise and cuts straight through them. -rotate-2 tilts the
-                  right side up to sit with the italic lean.
-
-                  The path closes the ellipse and then keeps going — the last
-                  curve is the overshoot, and it rides the outside of the top
-                  edge rather than ending over a letter, which is what makes it
-                  read as one hand-drawn stroke instead of a stray slash.
-                */}
-                <svg
-                  viewBox="0 0 240 100"
-                  fill="none"
-                  preserveAspectRatio="none"
-                  className="absolute -inset-x-5 -inset-y-2 h-[calc(100%+1rem)] w-[calc(100%+2.5rem)] -rotate-2"
-                  aria-hidden
-                >
-                  <path
-                    d="M96 6 C 166 2, 235 18, 236 50 C 237 83, 158 97, 95 95 C 33 93, 4 77, 5 49 C 6 21, 40 8, 96 6 C 134 5, 178 9, 212 19"
-                    pathLength={1}
-                    className="draw-circle"
-                    stroke="var(--green)"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                </svg>
               </span>
             </h1>
 

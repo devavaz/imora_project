@@ -26,6 +26,8 @@ import {
 const BATCH_SIZE = 8;
 /** Debounce idle after last rating before auto-flush. */
 const DEBOUNCE_MS = 2_500;
+/** Entries per request — mirrors MAX_BATCH in /api/vocab/progress. */
+const FLUSH_CHUNK = 80;
 
 /**
  * Load + update vocabulary SRS progress (cost-efficient).
@@ -56,19 +58,27 @@ export function useVocabProgress() {
 
     flushing.current = true;
     try {
-      const res = await fetch("/api/vocab/progress", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entries: dirty }),
-        // Survive tab close when possible
-        keepalive: true,
-      });
-      if (res.ok) {
-        clearDirty(keys);
-        dirtyCount.current = Math.max(0, readDirtyKeys().length);
-        return true;
+      // The route merges at most FLUSH_CHUNK entries per request and drops the
+      // rest silently, so a backlog (a guest's week of ratings landing at
+      // sign-in) has to go up in slices, each cleared only once its own
+      // request succeeds — clearing everything on the first 200 lost every
+      // rating past the cap.
+      for (let i = 0; i < keys.length; i += FLUSH_CHUNK) {
+        const chunkKeys = keys.slice(i, i + FLUSH_CHUNK);
+        const chunk: VocabProgressMap = {};
+        for (const k of chunkKeys) chunk[k] = dirty[k];
+        const res = await fetch("/api/vocab/progress", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ entries: chunk }),
+          // Survive tab close when possible
+          keepalive: true,
+        });
+        if (!res.ok) return false;
+        clearDirty(chunkKeys);
       }
-      return false;
+      dirtyCount.current = Math.max(0, readDirtyKeys().length);
+      return true;
     } catch {
       return false;
     } finally {

@@ -107,6 +107,7 @@ export function TrueFalseClient() {
   const [done, setDone] = useState<RoundReceipt | null>(null);
   const [ready, setReady] = useState(false);
   const seeded = useRef(false);
+  const advanceTimer = useRef<number | null>(null);
 
   const deal = useCallback(() => {
     log.reset();
@@ -137,9 +138,25 @@ export function TrueFalseClient() {
     if (done) void flushProgress();
   }, [done, flushProgress]);
 
+  // A pending auto-advance must not fire into an unmounted round.
+  useEffect(
+    () => () => {
+      if (advanceTimer.current !== null) window.clearTimeout(advanceTimer.current);
+    },
+    [],
+  );
+
   const item = items[index];
 
   const next = useCallback(() => {
+    // A correct call auto-advances on a timer, and Enter/Space advance by hand.
+    // Whichever fires first owns the move: without cancelling the other, a
+    // keypress inside the 600ms window advanced twice — one card was never
+    // shown, and on the last card the round was written to the log twice.
+    if (advanceTimer.current !== null) {
+      window.clearTimeout(advanceTimer.current);
+      advanceTimer.current = null;
+    }
     // The last card stays under the overlay rather than being wiped.
     if (index + 1 >= items.length) {
       // One card, one call: words reached and answers given are the same.
@@ -165,7 +182,10 @@ export function TrueFalseClient() {
       if (said === item.isTrue) {
         log.hit(item.w);
         setCorrect((c) => c + 1);
-        window.setTimeout(() => nextRef.current(), ADVANCE_MS);
+        advanceTimer.current = window.setTimeout(() => {
+          advanceTimer.current = null;
+          nextRef.current();
+        }, ADVANCE_MS);
         return;
       }
       setMissed((m) => m + 1);

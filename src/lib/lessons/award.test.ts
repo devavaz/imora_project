@@ -55,6 +55,7 @@ vi.mock("@/lib/home-data", () => ({ invalidateHomePayload: vi.fn() }));
 
 const { awardLessonCompletion } = await import("./award");
 const { XP_PER_LESSON } = await import("@/lib/curriculum-core");
+const { DAY_XP_FIELD } = await import("@/lib/daily-xp");
 
 const UID = "u1";
 const PROFILE = `profiles/${UID}`;
@@ -120,6 +121,25 @@ describe("awardLessonCompletion", () => {
     expect(daily.lessonsCompleted).toBe(1);
     expect(daily.lessonSeconds).toBe(8 * 60);
     expect(daily.problemsSolved).toBe(1);
+  });
+
+  it("puts the payout on the day's XP counter, so home's weekly bar sees it", async () => {
+    // A lesson writes no `practice_sessions` row, so this counter is the only
+    // place the dashboard can find the XP it just paid.
+    await awardLessonCompletion({ uid: UID, key: "curriculum/clause" });
+    await awardLessonCompletion({ uid: UID, key: "curriculum/tense" });
+
+    const today = String(profile().last_active_date);
+    const daily = docs.get(`${PROFILE}/dailyActivity/${today}`)!;
+    expect(daily[DAY_XP_FIELD]).toBe(2 * XP_PER_LESSON);
+  });
+
+  it("adds nothing to the day's XP when the lesson pays nothing", async () => {
+    await awardLessonCompletion({ uid: UID, key: "curriculum/free", xp: 0 });
+
+    const today = String(profile().last_active_date);
+    const daily = docs.get(`${PROFILE}/dailyActivity/${today}`)!;
+    expect(daily[DAY_XP_FIELD]).toBeUndefined();
   });
 
   it("credits ranked XP so lessons show up on the leaderboard", async () => {

@@ -16,6 +16,7 @@
     "kasb:sources": "node scripts/kasb/gen-sources.mjs",
     "kasb:ai": "node scripts/kasb/gen-ai.mjs",
     "kasb:field-copy": "node scripts/kasb/gen-field-copy.mjs",
+    "kasb:job-names": "node scripts/kasb/gen-job-names.mjs",
     "kasb:validate": "node scripts/kasb/validate.mjs",
     "kasb:field": "node scripts/kasb/run-field.mjs",
     "dev": "next dev",

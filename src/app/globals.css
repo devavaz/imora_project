@@ -66,6 +66,8 @@
    * hub / drills recolor per skill while staying on get9's palette. */
   --color-module-start: #d97706;             /* amber */
   --color-module-start-surface: #fef3e2;
+  --color-module-mindset: #db2777;            /* pink */
+  --color-module-mindset-surface: #fce7f3;
   --color-module-reading: #4a90d9;            /* blue */
   --color-module-reading-surface: #eaf3fb;
   --color-module-listening: #8b5cf6;          /* violet */

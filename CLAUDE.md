@@ -596,7 +596,7 @@ Idempotency is the completion map `profiles/{uid}.courseProgress`, not a client 
 
 **Naming.** The grammar path lives at **`/grammar`** (sidebar: "Grammar") — it was `/curriculum` until the rename, and `next.config.ts` keeps a permanent 308 off the old URL. Everything *behind* the route still says `curriculum` on purpose and must stay that way: `src/data/curriculum/**` (bodies + exercise sets), `src/lib/curriculum-core.ts` (the `@shared` module imoramobile imports), the `kind: "curriculum"` API value, and above all the `curriculum/<node>` completion keys — those are persisted in `profiles.courseProgress` for real accounts, so renaming the namespace would orphan every completion and re-pay the XP behind it. The URL is a name; the key is a record.
 
-**The roadmap is the one for the reader's level.** `CurriculumLevel` in `nodes.ts` is Beginner / Intermediate / Advanced, every node declares one (the preface declares `"all"`), and `nodesForLevel()` is what the rail, the live tile, "next lesson" and the chapter seal all run on. 23 nodes is a wall to anyone who does not yet know which of them are theirs: a candidate writing fragments and one chasing "frequent error-free sentences" have different work, and showing each the other's makes the road look longer and the next step harder to find. The split is the course's own argument from its preface — foundation and tenses *reduce errors* (to ~6.5), complex sentences and precision *widen range and clean up* (6.5 → 7), register is what is left once the grammar is already right. The choice is device-local (`lib/curriculum/level.ts`, same external-store shape as `local-done.ts`) and deliberately **not** on the account: completion keys are `curriculum/<id>` and owe nothing to level, so switching never orphans progress or re-pays XP, and a profile field would buy a round trip for a choice re-made in one tap. `selected` indexes the *slice*, so it resets on a level change — without that, switching lands the reader on whichever node inherited that position.
+**The roadmap is the one for the reader's level.** `CurriculumLevel` in `nodes.ts` is Beginner / Intermediate / Advanced, every node declares one (the preface declares `"all"`), and `nodesForLevel()` is what the rail, the live tile, "next lesson" and the chapter seal all run on. 43 nodes is a wall to anyone who does not yet know which of them are theirs: a candidate writing fragments and one chasing "frequent error-free sentences" have different work, and showing each the other's makes the road look longer and the next step harder to find. The split is the course's own argument from its preface — foundation and tenses *reduce errors* (to ~6.5), complex sentences and precision *widen range and clean up* (6.5 → 7), register is what is left once the grammar is already right. The choice is device-local (`lib/curriculum/level.ts`, same external-store shape as `local-done.ts`) and deliberately **not** on the account: completion keys are `curriculum/<id>` and owe nothing to level, so switching never orphans progress or re-pays XP, and a profile field would buy a round trip for a choice re-made in one tap. `selected` indexes the *slice*, so it resets on a level change — without that, switching lands the reader on whichever node inherited that position.
 
 **Each level declares its content language** (`LEVELS[...].lang`), and Advanced is `"en"`: a Band 7 candidate is assessed on reading English, and a translation at that point costs them the exposure. Below it the opposite holds. This governs the lesson body and the exercises only — **the UI chrome is English at every level** (see the `COPY` note in `stage.tsx`); the split is that nothing in a component file is content and everything in `data/curriculum/**` is. `nodes.test.ts` enforces both halves: every node is on a road somebody can reach, and a body or exercise set filed under an English level must not contain Uzbek `o'`/`g'` digraphs — an Uzbek body on the Advanced road defeats the feature *silently*, since it renders perfectly.
 
@@ -658,6 +658,7 @@ npm run kasb:field -- it --only=qa-tester   # one job
 npm run kasb:field -- it --fallback         # retry failures on the next CLI in the ring
 npm run kasb:ai -- it                       # backfill the automation-exposure section
 npm run kasb:field-copy                     # translate the field catalogue
+npm run kasb:job-names                      # translate the plate names
 npm run kasb:admission-map                  # re-freeze the /admission join
 npx vitest run src/data/kasb/kasb.test.ts
 ```
@@ -698,6 +699,21 @@ translates the 50-field catalogue into `fields.en.json`, read through
 verify against a register, and the dossier machinery would invite the model to
 "improve" copy that was a deliberate choice. `src/app/kasb/page.tsx` stays a
 server component for its metadata; `hub.tsx` is the client half.
+
+**The plate names are the other half of that, and `Job.name` is `Bilingual`
+because of it.** The names are authored in Uzbek in the field module, beside the
+coordinates that place the plate; `npm run kasb:job-names` writes the English to
+`jobs.en.json` and `job-copy.ts` lays it over the map in `fieldJobs()`, so
+nothing downstream does anything but `say(job.name, lang)`. Same split as the
+catalogue and the researched answers: generated copy never lands in the
+hand-edited source someone moves plates in. It is all-or-nothing by test —
+`kasb.test.ts` fails on a job with no English name, and on an "English" name
+still carrying an `oʻ`/`gʻ` digraph — because one Uzbek plate among sixteen is
+the whole switch looking broken. The map's own chrome (zoom, "you are here",
+the axis) reads from a `COPY` dict in `career-map.tsx` for the same reason.
+Metadata on `/kasb/<field>/<job>` stays Uzbek: it is written once on the server,
+for search, and `say(…, "uz")` is what keeps a `Bilingual` from printing
+`[object Object]` into a description.
 
 **The eighth answer is `aiRisk` — "will AI replace this job?"** It is `day`'s
 second half, which is the pairing the panel was missing, and it is a *lookup*

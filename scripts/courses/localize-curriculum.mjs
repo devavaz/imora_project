@@ -5,6 +5,7 @@ const c = JSON.parse(fs.readFileSync("./src/data/courses/curriculum.json", "utf8
 // Skill titles
 const skillTitles = {
   "start": { title: "Boshlang'ich va asoslar", description: "IELTS ga ilk qadamlar, samarali til o'rganish metodikasi va dalillarga asoslangan fikrlash." },
+  "mindset": { title: "Tafakkur tarzi", description: "Samarali til o'rganish metodikasi, to'g'ri kitoblar va dalillarga asoslangan fikrlash." },
   "listening": { title: "IELTS Listening (Eshitish)", description: "Audio tuzoqlari, aksentlar, xarita va jadvallarni to'ldirish bo'yicha Band 8.0+ strategiyalari." },
   "reading": { title: "IELTS Reading (O'qish)", description: "Skimming, scanning, True/False/Not Given va murakkab ilmiy matnlarni tezkor tahlil qilish." },
   "writing": { title: "IELTS Writing (Yozish)", description: "Task 1 vizual tahlili va Task 2 insholarining mantiqiy tuzilishi, Band 8.5+ modellar." },

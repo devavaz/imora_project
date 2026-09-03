@@ -121,6 +121,18 @@ CREATE INDEX IF NOT EXISTS documents_orders_promo_idx
 CREATE INDEX IF NOT EXISTS documents_orders_teacher_meta_idx
   ON documents (collection, (data #> '{meta,teacherUid}'));
 
+-- Daily drills by question type (+ difficulty for the per-level counts).
+-- Both the list page's projected SQL (src/data/drills/list.ts) and the count
+-- queries in src/data/drills/counts.ts filter on these, and without the index
+-- each one sequentially scanned every document in the table -- pulling ~3MB of
+-- drill bodies off disk to answer a question about 65 rows.
+CREATE INDEX IF NOT EXISTS documents_drills_type_idx
+  ON documents (
+    collection,
+    (data #> '{question_type}'),
+    (data #> '{difficulty}')
+  );
+
 -- Weekly leaderboard: one division's board, ranked.
 -- src/lib/leaderboard/queries.ts writes these expressions by hand and they
 -- must byte-match, or the RANK() query degrades to a scan of the whole table.

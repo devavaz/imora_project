@@ -7,7 +7,9 @@ import React, { useCallback, useState } from "react";
  *
  * Two sources feed the same slots. The originals are unDraw SVGs; they are
  * being replaced slot by slot with renders of the Imo mascot, which arrive as
- * PNG. Which one a slot is on is recorded in `ILLUSTRATIONS[name].ext`.
+ * PNG and ship as WebP, pre-sized to 2x the slot's rendered width (the 1200px
+ * PNG masters stay beside them as the re-encode source). Which one a slot is
+ * on is recorded in `ILLUSTRATIONS[name].ext`.
  *
  * ── Where the unDraw files come from ───────────────────────────────────────
  * https://undraw.co — free for commercial use, **no attribution and no credit
@@ -52,20 +54,21 @@ import React, { useCallback, useState } from "react";
  * Manifest: slot name → the file it expects.
  *
  * `ext` exists because the slots are being migrated from unDraw SVG to mascot
- * PNG one at a time (see MASCOT-PROMPTS.md). ChatGPT cannot emit real vector,
- * so a mascot slot is a `.png`; every slot still on unDraw is a `.svg`. Both
+ * renders one at a time (see MASCOT-PROMPTS.md). ChatGPT cannot emit real
+ * vector, so a mascot slot is a `.webp` (~20KB at 300px against ~70KB for the
+ * 600px PNG it came from); every slot still on unDraw is a `.svg`. Both
  * render through the same `<img>`, so swapping a slot is this one field plus
  * the file — no change to the sections that consume it.
  */
 export const ILLUSTRATIONS = {
-  "cta-graduation": { ext: "png", source: "Imo mascot — graduation trio", url: "" },
+  "cta-graduation": { ext: "webp", source: "Imo mascot — graduation trio", url: "" },
 
   /* Feature-row spot art — see `RowSpot` below for why these are small. */
-  "row-band-score": { ext: "png", source: "Imo mascot — holding a marked report card", url: "" },
-  "row-reading-trace": { ext: "png", source: "Imo mascot — magnifying glass and a fan of cards", url: "" },
-  "row-listening": { ext: "png", source: "Imo mascot — headphones and music notes", url: "" },
-  "row-planner": { ext: "png", source: "Imo mascot — at a desk with a monitor and stopwatch", url: "" },
-  "row-streak": { ext: "png", source: "Imo mascot — over a stack of question cards", url: "" },
+  "row-band-score": { ext: "webp", source: "Imo mascot — holding a marked report card", url: "" },
+  "row-reading-trace": { ext: "webp", source: "Imo mascot — magnifying glass and a fan of cards", url: "" },
+  "row-listening": { ext: "webp", source: "Imo mascot — headphones and music notes", url: "" },
+  "row-planner": { ext: "webp", source: "Imo mascot — at a desk with a monitor and stopwatch", url: "" },
+  "row-streak": { ext: "webp", source: "Imo mascot — over a stack of question cards", url: "" },
 
   /* The two guidance rows ship without a spot on purpose. No slug is named
      here because the README's own warning applies — plenty of slugs that turn
