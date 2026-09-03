@@ -35,7 +35,7 @@ export function Callout({ type = "tip", title, children }: { type?: CalloutType;
       <div className={`mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide ${c.tint}`}>
         <Icon size={15} weight="duotone" /> {title || c.label}
       </div>
-      <div className="text-[14px] leading-relaxed text-foreground/85 [&>p]:mb-2 [&>p:last-child]:mb-0">{children}</div>
+      <div className="text-[15px] leading-relaxed text-foreground/85 [&>p]:mb-2 [&>p:last-child]:mb-0">{children}</div>
     </div>
   );
 }
@@ -91,7 +91,7 @@ export function Do({ children }: { children: ReactNode }) {
       <div className="mb-1 flex items-center gap-1.5 text-xs font-bold text-emerald-600">
         <CheckCircle size={14} weight="fill" /> Do
       </div>
-      <div className="text-[13px] leading-relaxed text-foreground/85 [&>p]:m-0">{children}</div>
+      <div className="text-sm leading-relaxed text-foreground/85 [&>p]:m-0">{children}</div>
     </div>
   );
 }
@@ -102,7 +102,7 @@ export function Dont({ children }: { children: ReactNode }) {
       <div className="mb-1 flex items-center gap-1.5 text-xs font-bold text-coral">
         <XCircle size={14} weight="fill" /> Don&apos;t
       </div>
-      <div className="text-[13px] leading-relaxed text-foreground/85 [&>p]:m-0">{children}</div>
+      <div className="text-sm leading-relaxed text-foreground/85 [&>p]:m-0">{children}</div>
     </div>
   );
 }

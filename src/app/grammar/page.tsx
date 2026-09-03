@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Navbar from "@/components/Navbar";
 import { LessonBody } from "@/components/lesson/mdx-body";
 import { readCurriculumBody, writtenCurriculumIds } from "@/data/curriculum/bodies.server";
+import { splitBeats } from "@/data/curriculum/beats";
 import { readCurriculumPractice } from "@/data/curriculum/practice.server";
 import GrammarPath from "./path";
 import { NODES } from "./nodes";
@@ -18,14 +19,20 @@ export default function CurriculumPage() {
   // MDX compiles on the server; the board is a client component, so the
   // rendered nodes are handed down as props. Only written lessons are here —
   // the rest fall back to the stage's placeholder.
+  //
+  // A body arrives already cut into beats — the pieces the read screen reveals
+  // one at a time. The cut has to happen here, on the source: `LessonBody`
+  // compiles to an opaque ReactNode and no client component can take one apart.
   const written = new Set(writtenCurriculumIds());
-  const bodies: Record<string, ReactNode> = {};
+  const bodies: Record<string, ReactNode[]> = {};
   const practice: Record<string, Exercise[]> = {};
   for (const node of NODES) {
     if (!written.has(node.id)) continue;
     const source = readCurriculumBody(node.id);
     if (!source) continue;
-    bodies[node.id] = <LessonBody source={source} />;
+    bodies[node.id] = splitBeats(source).map((beat, i) => (
+      <LessonBody key={i} source={beat} />
+    ));
     // Exercises ride down with the body: they are small, and a node with a
     // body but no practice is a valid (if weaker) lesson.
     const exercises = readCurriculumPractice(node.id);

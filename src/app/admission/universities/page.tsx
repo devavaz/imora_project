@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { GraduationCap } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, GraduationCap } from "lucide-react";
 
 import Navbar from "@/components/Navbar";
 import { PageHeader, PageShell } from "@/components/PageShell";
@@ -17,6 +18,17 @@ export default function UniversitiesPage() {
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
       <PageShell as="main" width="wide">
+        {/* The only way back. This route lost its sidebar row — it is a shell,
+            and the rail slot was pushing Job Map below the fold — so it is
+            entered from the /admission tab row and has to offer the return
+            trip itself. */}
+        <Link
+          href="/admission"
+          className="flex w-fit items-center gap-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Admission
+        </Link>
         <PageHeader
           title="Universities"
           description="Browse universities by IELTS requirements, acceptance rates, and international admission guides."

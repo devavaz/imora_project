@@ -266,7 +266,7 @@ function AuthActionInner() {
               </p>
               <Link
                 href="/"
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-sm font-bold text-white transition-all hover:bg-brand-wine hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98]"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-sm font-bold text-white transition-all hover:bg-brand-wine hover:shadow-[0_0_20px_rgba(109,184,2,0.3)] active:scale-[0.98]"
               >
                 Back to Imora
                 <ArrowRight size={16} weight="bold" />
@@ -324,7 +324,7 @@ function AuthActionInner() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-sm font-bold text-white transition-all hover:bg-brand-wine hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-sm font-bold text-white transition-all hover:bg-brand-wine hover:shadow-[0_0_20px_rgba(109,184,2,0.3)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? "Updating…" : "Update password"}
                 {!submitting && <ArrowRight size={16} weight="bold" />}
@@ -350,7 +350,7 @@ function AuthActionInner() {
                   }
                   router.push(safeContinue);
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-sm font-bold text-white transition-all hover:bg-brand-wine hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98]"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-sm font-bold text-white transition-all hover:bg-brand-wine hover:shadow-[0_0_20px_rgba(109,184,2,0.3)] active:scale-[0.98]"
               >
                 {mode === "resetPassword"
                   ? "Sign in"
@@ -413,7 +413,7 @@ export default function AuthActionPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[420px]"
         style={{
           background:
-            "radial-gradient(ellipse 80% 60% at 50% -10%, rgba(46,204,113,0.10) 0%, transparent 70%)",
+            "radial-gradient(ellipse 80% 60% at 50% -10%, rgba(109,184,2,0.10) 0%, transparent 70%)",
         }}
         aria-hidden
       />

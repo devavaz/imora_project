@@ -157,7 +157,7 @@ function TaskModal({ initial, onSave, onDelete, onClose }: {
           <div className="flex items-center gap-2">
             <button onClick={onClose} className="rounded-xl border border-border px-4 py-2 text-xs font-bold text-muted hover:bg-surface transition-all">Cancel</button>
             <button onClick={handleSave} disabled={!title.trim()}
-              className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_16px_rgba(46,204,113,0.3)] active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed">
+              className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_16px_rgba(109,184,2,0.3)] active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed">
               <Check size={13} weight="bold" /> {isEdit ? "Save" : "Add Task"}
             </button>
           </div>
@@ -721,7 +721,7 @@ export default function CalendarPlanner() {
                             {day.toFormat("ccc")}
                           </span>
                           <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-black ${
-                            isToday ? "bg-primary text-white shadow-[0_0_12px_rgba(46,204,113,0.35)]"
+                            isToday ? "bg-primary text-white shadow-[0_0_12px_rgba(109,184,2,0.35)]"
                                     : isWeekend ? "text-muted/60" : "text-foreground"
                           }`}>
                             {day.toFormat("d")}

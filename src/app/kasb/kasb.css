@@ -1,0 +1,137 @@
+/* ══════════════════════════════════════════════════════════════════════
+ * Career map — the few things the design system can't express.
+ *
+ * The board is a canvas: it is sized in map pixels, can run wider than the
+ * viewport, and the reader pans and zooms it. So the plate is a
+ * fixed size here rather than a share of its container — see NODE_W in
+ * data/kasb/layout.ts, which the component hands over as an inline width.
+ *
+ * Plate positions come out of the same file and the SVG connectors are drawn
+ * from those numbers — change one, change both.
+ * ════════════════════════════════════════════════════════════════════ */
+
+.km-viewport {
+  /* Grab is a promise there is more board off-screen; a fitted map makes none. */
+  cursor: default;
+  /* Sideways is the board's own axis — a horizontal flick must not walk the
+   * browser back a page. Vertical belongs to the document: the board rarely
+   * overflows downward, and trapping the wheel over it would leave the reader
+   * unable to scroll the page from the middle of the screen. */
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+  touch-action: pan-x pan-y;
+  /* The board is panned by dragging it; the bars are a position readout, not
+   * the control. A platform bar at full weight lands as a black slab across
+   * the bottom of the map. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+.km-viewport[data-pannable="true"] {
+  cursor: grab;
+}
+.km-viewport::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+.km-viewport::-webkit-scrollbar-track {
+  background: transparent;
+}
+.km-viewport::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--color-border);
+  background-clip: content-box;
+}
+.km-viewport:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--color-foreground) 25%, transparent);
+  background-clip: content-box;
+}
+
+.km-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-height: 74px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 10px 8px 13px;
+  text-align: left;
+  border-radius: 10px;
+  /* Dealt in from the entry row upward: the eye starts where the reader
+   * stands and the paths grow out of it. Mirrors `gp-deal` on the path. */
+  animation: km-deal 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i) * 35ms);
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms,
+    opacity 200ms;
+}
+.km-node::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--kind);
+}
+.km-node:hover,
+.km-node:focus-visible {
+  transform: translate(-50%, -50%) translateY(-2px);
+}
+
+/* Two ways a plate recedes, and they stack. `dim` is the location filter
+ * answering "not what you asked for"; `muted` is the hover answering "not on
+ * this path". */
+.km-node[data-muted="true"] {
+  opacity: 0.4;
+}
+.km-node[data-dim="true"] {
+  opacity: 0.25;
+}
+.km-node[data-active="true"] {
+  --tw-ring-color: var(--kind);
+}
+
+/* The name wraps rather than the plate widening to hold it: two lines cost
+ * height, which the board has to spare, and width, which it does not — see the
+ * geometry note in data/kasb/layout.ts. Clamped at two so a long title cannot
+ * push the pay figure out of the plate.
+ *
+ * 13/12 sits one step under the interface scale (16 body, 14 aside, 12 label),
+ * and deliberately: a plate is a chart label read at a glance, not prose read
+ * for minutes, and plate width — not taste — is what caps it. "Soliq
+ * maslahatchisi" at 14px does not fit 116px, and widening the plate to hold it
+ * costs eight times over on the entry row. */
+.km-node-name {
+  font-size: 13px;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+.km-node-pay {
+  font-size: 12px;
+}
+
+@keyframes km-deal {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .km-node {
+    animation: none;
+    transition: none;
+  }
+}

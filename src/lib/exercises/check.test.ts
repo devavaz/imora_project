@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   bankCanBuild,
+  checkFlashcard,
   checkGap,
   checkVerdict,
   rankOfKind,
@@ -23,6 +24,7 @@ import type {
   BuilderExercise,
   ErrorHuntExercise,
   Exercise,
+  FlashcardExercise,
   GapExercise,
   VerdictExercise,
 } from "./types";
@@ -258,6 +260,16 @@ const VERDICT: VerdictExercise = {
   why: "…",
 };
 
+const CARD: FlashcardExercise = {
+  kind: "flashcard",
+  id: "f1",
+  prompt: "Eslang, keyin kartani aylantiring.",
+  front: "Clause bo'lishi uchun nima kerak?",
+  back: "Ega va shaxsli fe'l.",
+  example: "The number of cars is increasing.",
+  why: "…",
+};
+
 const GAP: GapExercise = {
   kind: "gap",
   id: "g1",
@@ -329,12 +341,14 @@ describe("validateExercise — gap", () => {
 
 describe("the ladder", () => {
   it("ranks the kinds by what they demand", () => {
+    expect(rankOfKind("flashcard")).toBeLessThan(rankOfKind("verdict"));
     expect(rankOfKind("verdict")).toBeLessThan(rankOfKind("gap"));
     expect(rankOfKind("gap")).toBeLessThan(rankOfKind("error-hunt"));
     expect(rankOfKind("error-hunt")).toBeLessThan(rankOfKind("builder"));
   });
 
   it("accepts a set that climbs", () => {
+    expect(validateSet([CARD, VERDICT, GAP, HUNT, BUILD])).toBeNull();
     expect(validateSet([VERDICT, GAP, HUNT, BUILD])).toBeNull();
     expect(validateSet([HUNT, BUILD])).toBeNull();
     // Repeats of one rung are fine as long as the set still rises.
@@ -343,6 +357,9 @@ describe("the ladder", () => {
 
   it("rejects a set that goes back downhill", () => {
     expect(validateSet([BUILD, HUNT])).toMatch(/has to climb/);
+    // The self-graded rung is the lowest, so it can only ever open a set —
+    // which is what stops one from *finishing* on a card and proving nothing.
+    expect(validateSet([VERDICT, CARD])).toMatch(/has to climb/);
     expect(validateSet([HUNT, GAP, BUILD])).toMatch(/has to climb/);
   });
 
@@ -357,11 +374,59 @@ describe("the ladder", () => {
   });
 });
 
-describe("checkExercise — all four kinds", () => {
+describe("checkExercise — every kind", () => {
   it("dispatches on kind and refuses a mismatched answer shape", () => {
     expect(checkExercise(VERDICT, false)).toBe(true);
     expect(checkExercise(VERDICT, 0)).toBe(false);
     expect(checkExercise(GAP, 0)).toBe(true);
     expect(checkExercise(GAP, true)).toBe(false);
+    expect(checkExercise(CARD, true)).toBe(true);
+    expect(checkExercise(CARD, false)).toBe(false);
+    expect(checkExercise(CARD, 1)).toBe(false);
+  });
+});
+
+// ── Recall: the self-graded rung ─────────────────────────────────────────────
+
+describe("checkFlashcard", () => {
+  it("takes the reader at their word — there is nothing else to grade", () => {
+    expect(checkFlashcard(CARD, true)).toBe(true);
+    expect(checkFlashcard(CARD, false)).toBe(false);
+  });
+});
+
+describe("validateExercise — flashcard", () => {
+  it("accepts a card with a cue and an answer", () => {
+    expect(validateExercise(CARD)).toBeNull();
+    expect(validateExercise({ ...CARD, example: undefined })).toBeNull();
+  });
+
+  it("refuses a face it cannot show", () => {
+    expect(validateExercise({ ...CARD, front: "  " })).toMatch(/missing front/);
+    expect(validateExercise({ ...CARD, back: "" })).toMatch(/missing back/);
+    expect(validateExercise({ ...CARD, example: "  " })).toMatch(/blank example/);
+  });
+
+  it("refuses a back that just repeats the front", () => {
+    // Nothing to recall: read the answer, flip, read it again, claim you knew.
+    expect(validateExercise({ ...CARD, back: CARD.front })).toMatch(/repeats the front/);
+    expect(validateExercise({ ...CARD, back: `${CARD.front}  ` })).toMatch(/repeats the front/);
+  });
+});
+
+describe("the practice bonus and self-graded kinds", () => {
+  it("ignores flashcards when deciding a set was flawless", async () => {
+    const { isFlawless } = await import("./score");
+    const card = result({ kind: "flashcard", firstTry: false, attempts: 2 });
+    // "I didn't know it" is honesty, not a miss — the graded half still stands.
+    expect(isFlawless([card, result()])).toBe(true);
+    expect(isFlawless([card, result({ firstTry: false })])).toBe(false);
+  });
+
+  it("pays nothing for a set that graded nothing", async () => {
+    const { isFlawless, bonusFor } = await import("./score");
+    const card = result({ kind: "flashcard" });
+    expect(isFlawless([card, { ...card, id: "y" }])).toBe(false);
+    expect(bonusFor([card])).toBe(0);
   });
 });

@@ -67,7 +67,7 @@ export default function SentenceBuilder({
       >
         {placed.length === 0 && (
           <span className="select-none py-2 text-sm text-muted/70">
-            Pastdagi so&apos;zlarni bosib gapni tuzing
+            Tap the words below to build the sentence
           </span>
         )}
         {placed.map((bankIndex, position) => (
@@ -122,7 +122,7 @@ export default function SentenceBuilder({
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted transition-colors hover:text-foreground"
           >
             <ArrowUUpLeft size={13} weight="bold" />
-            Orqaga
+            Undo
           </button>
           <button
             type="button"
@@ -130,7 +130,7 @@ export default function SentenceBuilder({
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted transition-colors hover:text-foreground"
           >
             <Eraser size={13} weight="bold" />
-            Tozalash
+            Clear
           </button>
         </div>
       )}

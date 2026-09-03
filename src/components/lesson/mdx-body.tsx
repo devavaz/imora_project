@@ -91,9 +91,25 @@ function calloutTypeFor(text: string): CalloutType {
   return "tip";
 }
 
+/**
+ * The reading scale, and the only one a lesson body uses.
+ *
+ * This codebase had twenty sizes in play (8, 9, 9.5, 10, 10.5, 11, 11.5, 12,
+ * 12.5, 13, 13.5, 14, 14.5, 15, 15.5, 16, 17, 19, 26, 28), which is a list,
+ * not a scale. This is the scale, and every reading surface uses it:
+ *
+ *   h2   18  ·  h3   16  ·  body/li  15  ·  table/aside  14  ·  label  12
+ *
+ * The headings are deliberately quiet. A 20px `h2` over 15px prose is a 1.33
+ * jump, and a body carrying several short headings — a job's six questions,
+ * a lesson's four rules — reads as a stack of announcements at that ratio.
+ * At 18 the heading is still unmistakably a heading and the page settles down.
+ * Weight does the rest of the work: every level here is bold against prose
+ * that is not.
+ */
 export const mdxComponents = {
-  h1: (p: React.HTMLAttributes<HTMLHeadingElement>) => <h2 className="mt-8 mb-3 text-xl font-bold text-foreground" {...p} />,
-  h2: (p: React.HTMLAttributes<HTMLHeadingElement>) => <h2 className="mt-8 mb-3 text-xl font-bold text-foreground max-md:text-lg" {...p} />,
+  h1: (p: React.HTMLAttributes<HTMLHeadingElement>) => <h2 className="mt-8 mb-3 text-lg font-bold text-foreground" {...p} />,
+  h2: (p: React.HTMLAttributes<HTMLHeadingElement>) => <h2 className="mt-8 mb-3 text-lg font-bold text-foreground" {...p} />,
   h3: (p: React.HTMLAttributes<HTMLHeadingElement>) => <h3 className="mt-6 mb-2 text-base font-bold text-foreground" {...p} />,
   p: (p: React.HTMLAttributes<HTMLParagraphElement>) => <p className="mb-3 text-[15px] leading-relaxed text-foreground/80" {...p} />,
   ul: (p: React.HTMLAttributes<HTMLUListElement>) => <ul className="mb-4 mt-3 space-y-2" {...p} />,
@@ -116,7 +132,7 @@ export const mdxComponents = {
   Figure,
   table: (p: React.HTMLAttributes<HTMLTableElement>) => (
     <div className="my-5 overflow-x-auto rounded-xl border border-border">
-      <table className="w-full min-w-[28rem] border-collapse text-left text-[13px] leading-snug" {...p} />
+      <table className="w-full min-w-[28rem] border-collapse text-left text-sm leading-snug" {...p} />
     </div>
   ),
   thead: (p: React.HTMLAttributes<HTMLTableSectionElement>) => (

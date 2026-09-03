@@ -3,15 +3,19 @@
 import React, { useCallback, useState } from "react";
 
 /**
- * An unDraw illustration served straight from `/public`.
+ * A landing illustration served straight from `/public`.
  *
- * ── Where the files come from ──────────────────────────────────────────────
+ * Two sources feed the same slots. The originals are unDraw SVGs; they are
+ * being replaced slot by slot with renders of the Imo mascot, which arrive as
+ * PNG. Which one a slot is on is recorded in `ILLUSTRATIONS[name].ext`.
+ *
+ * ── Where the unDraw files come from ───────────────────────────────────────
  * https://undraw.co — free for commercial use, **no attribution and no credit
  * line required**, which is why it was chosen over Storyset (whose free tier
  * legally requires a visible credit on the page).
  *
  * Every file here ships recoloured: unDraw's accent is `#6c63ff`, and a plain
- * string swap to `#2ecc71` is exactly what their own colour picker does, so
+ * string swap to `#6db802` is exactly what their own colour picker does, so
  * downloading at the default and replacing afterwards gives a byte-identical
  * result to picking the brand green on the site. Do the same when replacing one.
  *
@@ -19,17 +23,22 @@ import React, { useCallback, useState } from "react";
  * came through the site's download button rather than by scraping the CDN, but
  * do not add a script that pulls them on a schedule.
  *
- * Drop each SVG in `public/landing/illustrations/` under the exact name the
- * consuming section asks for. `ILLUSTRATIONS` below is the manifest — every
- * entry names its source illustration so a missing or replaced file can be
- * re-sourced without guessing what it used to be.
+ * Drop each file in `public/landing/illustrations/` under the exact name and
+ * extension the manifest asks for. `ILLUSTRATIONS` below is that manifest —
+ * every entry names its source so a missing or replaced file can be re-sourced
+ * without guessing what it used to be.
  *
  * ── Why a plain `<img>` and not `next/image` ───────────────────────────────
  * `next/image` refuses to optimise SVG unless `dangerouslyAllowSVG` is on, and
  * next.config.ts scopes that to a host allowlist for remote Wikimedia diagrams.
- * Widening it for local decoration would be the wrong trade. There is nothing
- * to optimise anyway: these are a few KB of vector, already the smallest form
- * they have, and running them through the optimiser would only rasterise them.
+ * Widening it for local decoration would be the wrong trade, and there is
+ * nothing to optimise in a few KB of vector anyway.
+ *
+ * The mascot PNGs *could* go through `next/image`, but then half the slots
+ * would render through one component and half through another, and the
+ * missing-file fallback below — the whole reason a section can lose its art
+ * without losing its layout — only exists on this path. They ship pre-sized
+ * and quantised instead; see the README for the target dimensions.
  *
  * ── Why it can vanish ──────────────────────────────────────────────────────
  * If a file is missing the component renders nothing rather than a broken-image
@@ -39,16 +48,33 @@ import React, { useCallback, useState } from "react";
  * before the SVGs are downloaded.
  */
 
-/** Manifest: slot name → the unDraw illustration it expects. */
+/**
+ * Manifest: slot name → the file it expects.
+ *
+ * `ext` exists because the slots are being migrated from unDraw SVG to mascot
+ * PNG one at a time (see MASCOT-PROMPTS.md). ChatGPT cannot emit real vector,
+ * so a mascot slot is a `.png`; every slot still on unDraw is a `.svg`. Both
+ * render through the same `<img>`, so swapping a slot is this one field plus
+ * the file — no change to the sections that consume it.
+ */
 export const ILLUSTRATIONS = {
-  "cta-graduation": { source: "Graduation", url: "https://undraw.co/illustration/graduation_u7uc" },
+  "cta-graduation": { ext: "png", source: "Imo mascot — graduation trio", url: "" },
 
   /* Feature-row spot art — see `RowSpot` below for why these are small. */
-  "row-band-score": { source: "Reading Notes", url: "https://undraw.co/illustration/reading-notes_dg9z" },
-  "row-reading-trace": { source: "Reading book", url: "https://undraw.co/illustration/reading-book_qe4h" },
-  "row-listening": { source: "Music", url: "https://undraw.co/illustration/music_3vas" },
-  "row-planner": { source: "Calendar", url: "https://undraw.co/illustration/calendar_8r6s" },
-  "row-streak": { source: "Celebration", url: "https://undraw.co/illustration/celebration_wtm8" },
+  "row-band-score": { ext: "png", source: "Imo mascot — holding a marked report card", url: "" },
+  "row-reading-trace": { ext: "png", source: "Imo mascot — magnifying glass and a fan of cards", url: "" },
+  "row-listening": { ext: "png", source: "Imo mascot — headphones and music notes", url: "" },
+  "row-planner": { ext: "png", source: "Imo mascot — at a desk with a monitor and stopwatch", url: "" },
+  "row-streak": { ext: "png", source: "Imo mascot — over a stack of question cards", url: "" },
+
+  /* The two guidance rows ship without a spot on purpose. No slug is named
+     here because the README's own warning applies — plenty of slugs that turn
+     up in search 404, and a wrong one is worse than none. `RowSpot` collapses
+     when a file is missing, so both rows are already correct; pick the art on
+     undraw.co, drop the recoloured SVG in under exactly these names, and the
+     spots appear with no code change. */
+  "row-destinations": { ext: "svg", source: "Unpicked — look for a map, a passport or a departures board", url: "https://undraw.co/illustrations" },
+  "row-career": { ext: "svg", source: "Unpicked — look for a career ladder, an office or a job interview", url: "https://undraw.co/illustrations" },
 } as const;
 
 export type IllustrationName = keyof typeof ILLUSTRATIONS;
@@ -57,11 +83,19 @@ export function Illustration({
   name,
   alt,
   className = "",
+  loading = "lazy",
 }: {
   name: IllustrationName;
   /** Empty string marks it decorative — correct when adjacent copy already says it. */
   alt: string;
   className?: string;
+  /**
+   * `eager` for art that is swapped in response to a click rather than met by
+   * scrolling. `Showcase` re-keys its panel on every tab change, which remounts
+   * this `<img>`; left lazy, each switch re-fetches and the corner sits blank
+   * for a beat. Everything reached by scrolling stays lazy.
+   */
+  loading?: "lazy" | "eager";
 }) {
   const [failed, setFailed] = useState(false);
 
@@ -92,10 +126,10 @@ export function Illustration({
     // eslint-disable-next-line @next/next/no-img-element
     <img
       ref={checkOnAttach}
-      src={`/landing/illustrations/${name}.svg`}
+      src={`/landing/illustrations/${name}.${ILLUSTRATIONS[name].ext}`}
       alt={alt}
       aria-hidden={alt === "" || undefined}
-      loading="lazy"
+      loading={loading}
       decoding="async"
       onError={() => setFailed(true)}
       className={`h-full w-full object-contain ${className}`}

@@ -43,7 +43,7 @@ const INK_FAINT = "#98a0ae";
 const CARD = "#ffffff";
 const GROUND = "#f7f8fa";
 const RULE = "#e8e8ef";
-const BRAND = "#2ecc71";
+const BRAND = "#6db802";
 
 export function escapeHtml(s: string): string {
   return s

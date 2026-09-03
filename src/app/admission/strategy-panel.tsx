@@ -48,7 +48,7 @@ import { cn } from "@/lib/utils";
  */
 
 /** Shared with the package cards — the 1-on-1 wears the brand green. */
-const ACCENT = "#2ecc71";
+const ACCENT = "#6db802";
 
 const STEPS = [
   "How it works",
@@ -204,7 +204,7 @@ export function StrategyPanel() {
                           done
                             ? "border-primary bg-primary text-white"
                             : current
-                              ? "border-primary bg-card text-primary shadow-[0_0_0_3px_rgba(46,204,113,0.12)]"
+                              ? "border-primary bg-card text-primary shadow-[0_0_0_3px_rgba(109,184,2,0.12)]"
                               : "border-border bg-card text-muted-foreground",
                         )}
                       >
@@ -408,7 +408,7 @@ export function StrategyPanel() {
                                   className={cn(
                                     "rounded-xl border px-3 py-2.5 text-left transition-all",
                                     on
-                                      ? "border-primary bg-primary/8 shadow-[0_0_0_3px_rgba(46,204,113,0.10)]"
+                                      ? "border-primary bg-primary/8 shadow-[0_0_0_3px_rgba(109,184,2,0.10)]"
                                       : "border-border bg-card hover:border-primary/40",
                                   )}
                                 >
@@ -442,7 +442,7 @@ export function StrategyPanel() {
                               className={cn(
                                 "rounded-xl border px-2 py-2.5 text-center text-[12.5px] font-bold transition-all",
                                 on
-                                  ? "border-primary bg-primary/8 text-primary shadow-[0_0_0_3px_rgba(46,204,113,0.10)]"
+                                  ? "border-primary bg-primary/8 text-primary shadow-[0_0_0_3px_rgba(109,184,2,0.10)]"
                                   : "border-border bg-card text-foreground hover:border-primary/40",
                               )}
                             >
@@ -502,7 +502,7 @@ export function StrategyPanel() {
               {!isLast ? (
                 <button
                   onClick={() => setStep((s) => s + 1)}
-                  className="flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98]"
+                  className="flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(109,184,2,0.3)] active:scale-[0.98]"
                 >
                   Continue
                   <ArrowRight size={16} strokeWidth={2.5} aria-hidden />
@@ -523,7 +523,7 @@ export function StrategyPanel() {
                   target="_blank"
                   rel="noopener noreferrer"
                   className={cn(
-                    "flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(46,204,113,0.3)] active:scale-[0.98]",
+                    "flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(109,184,2,0.3)] active:scale-[0.98]",
                     proLoading && "pointer-events-none opacity-60",
                   )}
                 >

@@ -156,7 +156,7 @@ function PricingContent() {
           className="pointer-events-none absolute inset-x-0 -top-6 -z-10 h-[300px]"
           style={{
             background:
-              "radial-gradient(ellipse 70% 55% at 50% 0%, rgba(46,204,113,0.12), transparent 72%)",
+              "radial-gradient(ellipse 70% 55% at 50% 0%, rgba(109,184,2,0.12), transparent 72%)",
           }}
         />
 
@@ -218,7 +218,7 @@ function PricingContent() {
                   className={cn(
                     "relative flex cursor-pointer items-center gap-3 rounded-2xl bg-white px-4 py-3.5 transition-all sm:px-5",
                     isSel
-                      ? "border-2 border-primary shadow-[0_8px_24px_-10px_rgba(46,204,113,0.35)]"
+                      ? "border-2 border-primary shadow-[0_8px_24px_-10px_rgba(109,184,2,0.35)]"
                       : "border border-border/80 hover:border-border",
                   )}
                 >
@@ -335,7 +335,7 @@ function PricingContent() {
         <button
           type="button"
           onClick={() => setModal(selected)}
-          className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-primary py-4 text-[15px] font-black text-white shadow-[0_8px_22px_-6px_rgba(46,204,113,0.45)] transition-all hover:bg-primary-hover active:scale-[0.99]"
+          className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-primary py-4 text-[15px] font-black text-white shadow-[0_8px_22px_-6px_rgba(109,184,2,0.45)] transition-all hover:bg-primary-hover active:scale-[0.99]"
         >
           Get Pro · {chosen.formattedPrice} so&apos;m
           <ArrowRight size={16} weight="bold" />

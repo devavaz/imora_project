@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   currentSeason,
+  monthLabel,
+  monthStartYmd,
+  nextMonthStartYmd,
   localMidnightMs,
   seasonEndsAtMs,
   seasonFromYmd,
@@ -113,5 +116,28 @@ describe("currentSeason", () => {
     // so it belongs to the *next* season.
     const s = currentSeason(new Date("2026-08-23T20:00:00Z"), "Asia/Tashkent");
     expect(s.startYmd).toBe("2026-08-24");
+  });
+});
+
+describe("month window", () => {
+  it("snaps to the first of the month", () => {
+    expect(monthStartYmd("2026-08-20")).toBe("2026-08-01");
+    expect(monthStartYmd("2026-08-01")).toBe("2026-08-01");
+  });
+
+  it("rolls the year over at December", () => {
+    expect(nextMonthStartYmd("2026-08-20")).toBe("2026-09-01");
+    expect(nextMonthStartYmd("2026-12-31")).toBe("2027-01-01");
+    expect(nextMonthStartYmd("2026-01-05")).toBe("2026-02-01");
+  });
+
+  it("pads single-digit months", () => {
+    expect(nextMonthStartYmd("2026-08-31")).toBe("2026-09-01");
+    expect(nextMonthStartYmd("2026-09-01")).toBe("2026-10-01");
+  });
+
+  it("labels the month in full", () => {
+    expect(monthLabel("2026-08-20")).toBe("August 2026");
+    expect(monthLabel("2026-01-01")).toBe("January 2026");
   });
 });

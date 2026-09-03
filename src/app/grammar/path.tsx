@@ -2,7 +2,9 @@
 
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import "../general/grammar/grammar.css";
-import { CHAPTERS, NODES } from "./nodes";
+import { CHAPTERS, nodesForLevel } from "./nodes";
+import LevelSwitch from "./level-switch";
+import { getLevel, getServerLevel, setLevel, subscribeLevel } from "@/lib/curriculum/level";
 import GrammarStage from "./stage";
 import RoadmapRail from "../general/grammar/roadmap-rail";
 import { curriculumLessonKey } from "@/lib/lessons/keys";
@@ -15,6 +17,16 @@ import { XP_PER_LESSON } from "@/lib/curriculum-core";
 
 /**
  * IELTS Grammar Curriculum board + road. Same split pane as The Road.
+ *
+ * **The roadmap is the one for the reader's level.** `nodesForLevel` slices the
+ * 23 nodes down to the ones a Beginner, an Intermediate or an Advanced
+ * candidate is actually here for, and everything downstream — the rail, the
+ * live tile, "next lesson", the chapter seal — runs on that slice rather than
+ * on `NODES`. Two things must stay true when touching this: completion keys are
+ * `curriculum/<id>` and owe nothing to level, so switching never orphans
+ * progress; and `selected` is an index *into the slice*, so it is reset when
+ * the slice changes or a level switch would land the reader on whatever node
+ * happened to inherit that position.
  *
  * Selection is local state, so moving between nodes costs no navigation —
  * which is why `bodies` arrives as a map of every written lesson rather than
@@ -37,11 +49,14 @@ export default function GrammarPath({
   bodies,
   practice,
 }: {
-  bodies: Record<string, ReactNode>;
+  /** Each written lesson, already cut into the beats the read screen reveals. */
+  bodies: Record<string, ReactNode[]>;
   /** Exercises per node id — the practice that follows each written body. */
   practice: Record<string, Exercise[]>;
 }) {
   const [selected, setSelected] = useState(0);
+  const level = useSyncExternalStore(subscribeLevel, getLevel, getServerLevel);
+  const nodes = useMemo(() => nodesForLevel(level), [level]);
   const boardRef = useRef<HTMLDivElement>(null);
   const { progress, complete } = useLessonXp();
   const localDone = useSyncExternalStore(
@@ -51,18 +66,18 @@ export default function GrammarPath({
   );
 
   const doneIds = useMemo(() => {
-    const known = new Set(NODES.map((n) => n.id));
+    const known = new Set(nodes.map((n) => n.id));
     const ids = new Set<string>(localDone.filter((id) => known.has(id)));
     for (const id of known) if (progress[curriculumLessonKey(id)]) ids.add(id);
     return ids;
-  }, [progress, localDone]);
+  }, [progress, localDone, nodes]);
 
-  /** The live tile: the first node still unfinished. */
-  const firstOpen = NODES.findIndex((n) => !doneIds.has(n.id));
-  const currentIndex = firstOpen === -1 ? NODES.length - 1 : firstOpen;
-  const index = Math.min(selected, NODES.length - 1);
-  const node = NODES[index];
-  const chapterEnd = index === NODES.length - 1 || NODES[index + 1].chapter !== node.chapter;
+  /** The live tile: the first node of this level still unfinished. */
+  const firstOpen = nodes.findIndex((n) => !doneIds.has(n.id));
+  const currentIndex = firstOpen === -1 ? nodes.length - 1 : firstOpen;
+  const index = Math.min(selected, nodes.length - 1);
+  const node = nodes[index];
+  const chapterEnd = index === nodes.length - 1 || nodes[index + 1].chapter !== node.chapter;
 
   const focusBoard = useCallback(() => {
     if (!window.matchMedia("(min-width: 1120px)").matches) {
@@ -105,9 +120,9 @@ export default function GrammarPath({
         <GrammarStage
           key={node.id}
           node={node}
-          body={bodies[node.id] ?? null}
+          beats={bodies[node.id] ?? EMPTY_BEATS}
           exercises={practice[node.id] ?? EMPTY_EXERCISES}
-          hasNext={index < NODES.length - 1}
+          hasNext={index < nodes.length - 1}
           chapterEnd={chapterEnd}
           onFinish={finish}
           onNext={() => select(index + 1)}
@@ -115,8 +130,18 @@ export default function GrammarPath({
       </div>
 
       <RoadmapRail
-        title="Grammatika"
-        lessons={NODES}
+        title="Grammar"
+        lessons={nodes}
+        control={
+          <LevelSwitch
+            level={level}
+            onChange={(next) => {
+              setLevel(next);
+              // `selected` indexes the slice, so it cannot survive a new one.
+              setSelected(0);
+            }}
+          />
+        }
         chapters={CHAPTERS}
         doneIds={doneIds}
         currentIndex={currentIndex}
@@ -128,6 +153,7 @@ export default function GrammarPath({
   );
 }
 
+const EMPTY_BEATS: ReactNode[] = [];
 const EMPTY_EXERCISES: Exercise[] = [];
 
 const localStore = createDoneStore("imora:curriculum:done:v1");

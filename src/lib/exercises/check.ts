@@ -20,6 +20,7 @@ import {
   type ErrorHuntExercise,
   type Exercise,
   type ExerciseKind,
+  type FlashcardExercise,
   type GapExercise,
   type VerdictExercise,
 } from "./types";
@@ -103,6 +104,18 @@ export function shuffledBank(exercise: BuilderExercise): string[] {
   return seededShuffle(exercise.bank, seedFrom(exercise.id));
 }
 
+/**
+ * A flashcard grades itself: the reader tells us whether they recalled it.
+ *
+ * There is nothing to compare against — that is the kind's definition, not a
+ * gap in it. What the function buys is one place where "knew it" turns into
+ * "correct", so the deck's state machine treats this rung like every other one
+ * and `SELF_GRADED_KINDS` stays the only place the difference is expressed.
+ */
+export function checkFlashcard(_exercise: FlashcardExercise, knew: boolean): boolean {
+  return knew;
+}
+
 export function checkVerdict(exercise: VerdictExercise, picked: boolean): boolean {
   return picked === exercise.correct;
 }
@@ -126,6 +139,8 @@ export function checkExercise(
   answer: number | boolean | readonly string[],
 ): boolean {
   switch (exercise.kind) {
+    case "flashcard":
+      return typeof answer === "boolean" && checkFlashcard(exercise, answer);
     case "verdict":
       return typeof answer === "boolean" && checkVerdict(exercise, answer);
     case "gap":
@@ -207,6 +222,20 @@ export function validateExercise(exercise: Exercise): string | null {
   if (!exercise.prompt?.trim()) return `${exercise.id}: missing prompt`;
   if (!exercise.why?.trim()) return `${exercise.id}: missing why`;
 
+  if (exercise.kind === "flashcard") {
+    if (!exercise.front.trim()) return `${exercise.id}: missing front`;
+    if (!exercise.back.trim()) return `${exercise.id}: missing back`;
+    // A card whose back repeats its front has nothing to recall — the reader
+    // reads the answer, flips, reads it again and reports that they knew it.
+    if (normalizeSentence(exercise.front) === normalizeSentence(exercise.back)) {
+      return `${exercise.id}: the back repeats the front`;
+    }
+    if (exercise.example !== undefined && !exercise.example.trim()) {
+      return `${exercise.id}: blank example`;
+    }
+    return null;
+  }
+
   if (exercise.kind === "verdict") {
     if (!exercise.sentence.trim()) return `${exercise.id}: missing sentence`;
     // A wrong sentence without its repair teaches suspicion, not grammar; a
@@ -282,6 +311,10 @@ export function validateExercise(exercise: Exercise): string | null {
  *    than the exercise before it did.
  * 2. **It varies.** At least two distinct kinds. Four verdicts in a row is a
  *    quiz about one skill wearing the costume of a practice set.
+ *
+ * Together those two also settle the flashcard: it is the lowest rung, so a
+ * climbing set that uses a second kind can only ever open with it. A set that
+ * *ended* on a self-graded card would close having proved nothing.
  */
 export function validateSet(exercises: readonly Exercise[]): string | null {
   if (exercises.length < 2) return "a set needs at least 2 exercises";

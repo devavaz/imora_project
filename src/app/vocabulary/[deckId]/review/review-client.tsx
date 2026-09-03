@@ -453,7 +453,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
           particleCount: 110,
           spread: 70,
           origin: { x: 0.5, y: 0.7 },
-          colors: ["#2ECC71", "#FBBF24", "#F97316", "#3B82F6", "#A855F7"],
+          colors: ["#6DB802", "#FBBF24", "#F97316", "#3B82F6", "#A855F7"],
           startVelocity: 32,
           // Behind the completion modal (z-100), not over it: at 9999 the
           // burst crossed the primary button and left it unreadable for the

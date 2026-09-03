@@ -28,6 +28,22 @@ const PRACTISE = [
   { href: "/podcast", label: "Podcast Room" },
 ] as const;
 
+/*
+  Its own column rather than two more rows under Practise. These are not
+  practice surfaces — they are the half of the platform that is about where the
+  practice leads, and burying them under "Practise" is precisely the confusion
+  the landing page was rebuilt to fix.
+
+  `/admission/universities` is deliberately absent: it is a Coming Soon shell
+  and carries `robots: noindex`, so a footer link on every page of the site
+  would be both a dead end for readers and a crawl instruction we contradict.
+  Add it here when the database ships.
+*/
+const PLAN = [
+  { href: "/admission", label: "Study destinations" },
+  { href: "/kasb", label: "Career maps" },
+] as const;
+
 const COMPANY = [
   { href: "/pricing", label: "Pricing" },
   { href: "/pricing#faq", label: "FAQ" },
@@ -95,9 +111,14 @@ export default function Footer() {
               <span className="text-[22px] font-black tracking-tight text-neutral-950">Imora</span>
             </Link>
 
+            {/* The blurb runs on every page of the site, so it has to describe
+                the platform rather than its first product. Four clauses, one
+                per step of the journey the landing page opens with, in the
+                same order. */}
             <p className="mt-5 text-[14.5px] leading-[1.6] text-neutral-500">
-              IELTS preparation on real Cambridge papers, with AI marking on all
-              four skills — built for the band you actually need.
+              IELTS on real Cambridge papers with AI marking, 23 study
+              destinations, admission mentoring, and 50 career maps — the whole
+              way from a band to the job it was for.
             </p>
 
             {/* Support. The one thing in the footer people come looking for, so
@@ -118,8 +139,9 @@ export default function Footer() {
           </div>
 
           {/* Link map */}
-          <div className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3 lg:justify-items-end">
+          <div className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-4 lg:justify-items-end">
             <FooterColumn title="Practise" links={PRACTISE} />
+            <FooterColumn title="Plan ahead" links={PLAN} />
             <FooterColumn title="Company" links={COMPANY} />
             <FooterColumn title="Legal" links={LEGAL} />
           </div>

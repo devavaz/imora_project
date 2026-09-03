@@ -15,7 +15,7 @@ import type { VerdictExercise } from "@/lib/exercises/types";
  * "That was wrong" on its own teaches suspicion; the corrected sentence sitting
  * where the broken one was is the actual lesson.
  */
-const COPY = { right: "To'g'ri", wrong: "Xato" };
+const COPY = { right: "Correct", wrong: "Wrong" };
 
 export default function Verdict({
   exercise,

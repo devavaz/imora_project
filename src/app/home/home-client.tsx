@@ -25,7 +25,7 @@ import {
   WarningCircle,
 } from "@phosphor-icons/react";
 
-import { useState, useEffect, useMemo, useRef, Fragment } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback, Fragment } from "react";
 import dynamic from "next/dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { intensityFromWeeklyXp, type PlanTask, type TaskMap } from "@/lib/planner/plan";
@@ -33,6 +33,13 @@ import { isUnavailablePlanTaskHref } from "@/data/cambridge/retired";
 import TodayRoute, { SKILL_BORDER, TILE } from "./today-route";
 import { homeQueryKey, usePlanSync, usePlanTaskToggle } from "./plan-sync";
 import AnimatedNumber from "@/components/AnimatedNumber";
+import StatHoverCard, { type StatCardMode } from "@/components/home/StatHoverCard";
+import {
+  XpCard,
+  LevelCard,
+  LessonsCard,
+  StreakCard,
+} from "@/components/home/stat-cards";
 import StreakCounter from "@/components/StreakCounter";
 import { flyXp } from "@/components/XpFlyIn";
 import { playStreakUp } from "@/lib/sound";
@@ -63,9 +70,6 @@ import {
 } from "@/app/vocabulary/deck-stats";
 
 // Modals are closed by default — load only when opened.
-const AchievementsModal = dynamic(() => import("@/components/AchievementsModal"), {
-  ssr: false,
-});
 const OnboardingModal = dynamic(() => import("@/components/OnboardingModal"), {
   ssr: false,
 });
@@ -777,7 +781,19 @@ export default function HomeClient({
   }, [rewardState.claimableStreak, currentRewardDay, hasClaimedToday]);
 
   const [claiming, setClaiming] = useState(false);
-  const [achievementsOpen, setAchievementsOpen] = useState(false);
+  /* Which stat card is open, and whether a click pinned it. Held here rather
+     than in each card so hovering from one stat to the next swaps cards
+     instead of stacking them, and so a card cannot stay pinned after a
+     sibling took over. */
+  const [openStat, setOpenStat] = useState<{ id: string; mode: StatCardMode } | null>(null);
+  const handleStatOpen = useCallback((id: string, mode: StatCardMode) => {
+    setOpenStat({ id, mode });
+  }, []);
+  /* Resolved against current state, not against what the closing card
+     believed when it armed its timer — see StatHoverCard's `onClose`. */
+  const handleStatClose = useCallback((id: string) => {
+    setOpenStat((prev) => (prev?.id === id ? null : prev));
+  }, []);
   const [claimBurst, setClaimBurst] = useState(0);
   const streakRef = useRef<HTMLDivElement>(null);
 
@@ -799,7 +815,7 @@ export default function HomeClient({
           startVelocity: 26,
           scalar: 0.85,
           origin,
-          colors: ["#F59E0B", "#FB923C", "#FBBF24", "#2ECC71", "#FFFFFF"],
+          colors: ["#F59E0B", "#FB923C", "#FBBF24", "#6DB802", "#FFFFFF"],
           zIndex: 9999,
           disableForReducedMotion: true,
         });
@@ -964,36 +980,97 @@ export default function HomeClient({
               </div>
 
               {/* Stat rail — one surface, hairline-separated, colour in the
-                  glyphs only. */}
+                  glyphs only. Each stat opens its own card on hover; see
+                  StatHoverCard for why that replaced a click-to-open modal. */}
               <div className="pane flex flex-wrap items-center rounded-full px-1 py-0.5 max-md:w-full max-md:flex-nowrap max-md:justify-between max-md:rounded-lg max-md:py-1">
-                <StatPill id="xp-pill" icon={Star} iconClass="text-amber-500">
+                <StatHoverCard
+                  id="xp"
+                  pillId="xp-pill"
+                  label="Total XP"
+                  openId={openStat?.id ?? null}
+                  openMode={openStat?.mode ?? "closed"}
+                  onOpen={handleStatOpen}
+                  onClose={handleStatClose}
+                  card={
+                    <XpCard
+                      xp={profile?.xp || 0}
+                      weeklyXp={weeklyXp}
+                      weeklyXpGoal={weeklyXpGoal}
+                    />
+                  }
+                >
+                  <Star size={14} weight="fill" className="text-amber-500 max-md:size-[16px]" />
                   <AnimatedNumber
                     value={profile?.xp || 0}
                     className="text-xs font-bold text-foreground max-md:text-[11px]"
                     suffix=""
                   />
-                </StatPill>
+                </StatHoverCard>
                 <StatDivider />
-                <button
-                  onClick={() => setAchievementsOpen(true)}
-                  aria-label="View levels and achievements"
-                  className="flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 transition-colors hover:bg-surface active:scale-[0.96] max-md:flex-1 max-md:justify-center max-md:gap-1 max-md:px-2"
+                <StatHoverCard
+                  id="level"
+                  label={`Level ${levelInfo.level} — ${levelInfo.title}`}
+                  openId={openStat?.id ?? null}
+                  openMode={openStat?.mode ?? "closed"}
+                  onOpen={handleStatOpen}
+                  onClose={handleStatClose}
+                  card={<LevelCard level={levelInfo} />}
                 >
                   <Trophy size={14} weight="fill" className="text-violet-500 max-md:size-[16px]" />
                   <span className="text-xs font-bold text-foreground max-md:text-[11px]">
                     Lv {levelInfo.level}
                   </span>
-                </button>
+                </StatHoverCard>
                 <StatDivider />
-                <StatPill icon={CheckCircle} iconClass="text-primary">
-                  {profile?.completedLessons || 0}
-                  <span className="font-medium text-muted max-md:hidden"> lessons</span>
-                </StatPill>
+                <StatHoverCard
+                  id="lessons"
+                  label="Lessons finished"
+                  openId={openStat?.id ?? null}
+                  openMode={openStat?.mode ?? "closed"}
+                  onOpen={handleStatOpen}
+                  onClose={handleStatClose}
+                  card={
+                    <LessonsCard
+                      lessons={profile?.completedLessons || 0}
+                      today={homeData?.dailyActivity?.lessonsCompleted || 0}
+                    />
+                  }
+                >
+                  <CheckCircle size={14} weight="fill" className="text-primary max-md:size-[16px]" />
+                  <span className="text-xs font-bold text-foreground max-md:text-[11px]">
+                    {profile?.completedLessons || 0}
+                    <span className="font-medium text-muted max-md:hidden">
+                      {" "}
+                      {(profile?.completedLessons || 0) === 1 ? "lesson" : "lessons"}
+                    </span>
+                  </span>
+                </StatHoverCard>
                 <StatDivider />
-                <StatPill icon={Flame} iconClass="text-orange-500">
-                  {profile?.streak || 0}
-                  <span className="font-medium text-muted max-md:hidden"> days</span>
-                </StatPill>
+                <StatHoverCard
+                  id="streak"
+                  label="Day streak"
+                  openId={openStat?.id ?? null}
+                  openMode={openStat?.mode ?? "closed"}
+                  onOpen={handleStatOpen}
+                  onClose={handleStatClose}
+                  card={
+                    <StreakCard
+                      streak={profile?.streak || 0}
+                      longest={profile?.longest_streak || profile?.streak || 0}
+                      freezes={freezesHeld}
+                      days={dailyStudy}
+                    />
+                  }
+                >
+                  <Flame size={14} weight="fill" className="text-orange-500 max-md:size-[16px]" />
+                  <span className="text-xs font-bold text-foreground max-md:text-[11px]">
+                    {profile?.streak || 0}
+                    <span className="font-medium text-muted max-md:hidden">
+                      {" "}
+                      {(profile?.streak || 0) === 1 ? "day" : "days"}
+                    </span>
+                  </span>
+                </StatHoverCard>
               </div>
             </>
           )}
@@ -1489,13 +1566,6 @@ export default function HomeClient({
         </div>
       </main>
 
-      <AchievementsModal
-        open={achievementsOpen}
-        onOpenChange={setAchievementsOpen}
-        xp={profile?.xp || 0}
-        streak={profile?.streak || 0}
-        lessons={profile?.completedLessons || 0}
-      />
       <LevelUpWatcher xp={profile?.xp} uid={user?.uid ?? null} />
 
       {needsOnboarding && (
@@ -1518,34 +1588,6 @@ export default function HomeClient({
 }
 
 /* ── Reusable Components ── */
-
-/**
- * One stat inside the header rail. Deliberately unfilled: the rail supplies the
- * single white surface, hairline dividers separate the stats, and the only
- * colour is the icon glyph. Five tinted pills side by side was the loudest
- * thing on the page.
- */
-function StatPill({
-  icon: Icon,
-  iconClass,
-  children,
-  id,
-}: {
-  icon: React.ElementType;
-  iconClass: string;
-  children: React.ReactNode;
-  id?: string;
-}) {
-  return (
-    <div
-      id={id}
-      className="flex items-center gap-1.5 px-3 py-1.5 max-md:flex-1 max-md:justify-center max-md:gap-1 max-md:px-2"
-    >
-      <Icon size={14} weight="fill" className={`${iconClass} max-md:size-[16px]`} />
-      <span className="text-xs font-bold text-foreground max-md:text-[11px]">{children}</span>
-    </div>
-  );
-}
 
 /** Hairline divider between stats in the header rail. */
 function StatDivider() {
@@ -1679,8 +1721,8 @@ function SkillRadar({
       >
         <defs>
           <linearGradient id="radarFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#38d97f" stopOpacity="0.34" />
-            <stop offset="100%" stopColor="#2ecc71" stopOpacity="0.10" />
+            <stop offset="0%" stopColor="#8fce07" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="#6db802" stopOpacity="0.10" />
           </linearGradient>
         </defs>
 

@@ -124,3 +124,32 @@ export function seasonLabel(season: Season): string {
   };
   return `${fmt(season.startYmd)} – ${fmt(season.endYmd)}`;
 }
+
+/* ── Calendar month, the monthly board's window ────────────────────────────
+ * The monthly board is not a season — it is the calendar month in the same
+ * fixed timezone, so it needs its own start/end pair. Kept here beside the
+ * season helpers because the two share `localMidnightMs` and must agree on
+ * what "midnight" means. */
+
+/** First day of the month containing `ymd`. */
+export function monthStartYmd(ymd: string): string {
+  return `${ymd.slice(0, 7)}-01`;
+}
+
+/** First day of the month *after* the one containing `ymd` — i.e. when it ends. */
+export function nextMonthStartYmd(ymd: string): string {
+  const [y, m] = ymd.split("-").map(Number);
+  if (!y || !m) return monthStartYmd(ymd);
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+}
+
+/** "August 2026" */
+export function monthLabel(ymd: string): string {
+  const [y, m] = ymd.split("-").map(Number);
+  if (!y || !m) return ymd;
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 
-const GREEN = new THREE.Color("#2ecc71");
+const GREEN = new THREE.Color("#6db802");
 const LIME = new THREE.Color("#eafff2");
 
 type Edge = { a: number; b: number };
@@ -93,7 +93,7 @@ function glowTexture() {
   const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   grd.addColorStop(0, "rgba(255,255,255,1)");
   grd.addColorStop(0.32, "rgba(180,255,210,0.9)");
-  grd.addColorStop(1, "rgba(46,204,113,0)");
+  grd.addColorStop(1, "rgba(109,184,2,0)");
   g.fillStyle = grd;
   g.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(c);

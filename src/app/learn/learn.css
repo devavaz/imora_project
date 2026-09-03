@@ -28,7 +28,7 @@
 
 .learn-doc .learn-kicker {
   margin: 0 0 0.45em;
-  color: #27ae60;
+  color: #5cad02;
   font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.16em;
@@ -101,7 +101,7 @@
   content: counter(chapter, decimal-leading-zero);
   flex: none;
   width: 1.6rem;
-  color: #2ecc71;
+  color: #6db802;
   font-size: 0.78em;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
@@ -132,7 +132,7 @@
 }
 
 .learn-doc a {
-  color: #27ae60;
+  color: #5cad02;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;

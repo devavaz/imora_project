@@ -18,8 +18,14 @@ This is a sibling of `scripts/courses/`, not a flag on it. It shares only
 - `united-states` (13), `canada`, `australia`, `poland`, `china`, `japan` (10
   each), `austria` and `hungary` (9 each) — the second wave, sized to what the
   country actually imposes rather than to a house length.
+- `france` (12), `netherlands`, `spain`, `ireland`, `czechia`, `latvia`,
+  `lithuania`, `uae`, `malaysia` (11 each) — the third wave. They were drafted
+  at a flat ten and then extended, which was the wrong way round: ten is a
+  house length, and the second lesson-count rule below exists precisely to stop
+  that. France earned two more because its parallel *grandes écoles* system and
+  its first-year attrition are each a lesson; the rest earned one apiece.
 
-All seven ship from `ADMISSION_PACKAGES` in `packages.tsx`. Adding a country
+All twenty-four ship from `ADMISSION_PACKAGES` in `packages.tsx`. Adding a country
 track means a `plan/<pkg>.json`, a `briefs/<pkg>/_contract.md`, a run of the
 pipeline, and three registrations: the barrel import in `packages.tsx`, the
 package in `sources.ts`'s `REGISTRY`, and the slug in `admission:build`. The
@@ -43,10 +49,29 @@ that country, and the lesson list follows from it.
 | `hungary` | a bilateral scholarship where the first deadline is in Uzbekistan and the sending side nominates |
 | `china` | every claim has a government list behind it, and "scholarship" means two different things |
 | `japan` | the real choice is apply-from-home versus enter through a language school; the COE, not the visa, is the gate |
+| `netherlands` | two legally distinct systems that both say "university" in English, and a language law actively shrinking the English-taught catalogue |
+| `france` | a compulsory pre-consular procedure that closes months before any university deadline, and a national fee most universities decline to charge |
+| `spain` | admission is a number produced by a national body before the application, then seventeen regional systems with their own prices and dates |
+| `ireland` | the framework level of the course decides the fee, the work rights and the length of the post-study stay — and a course off the eligible list carries none of them |
+| `czechia` | study in Czech is free by law, so the whole decision is a language year against several years of paid foreign-language tuition |
+| `latvia` | the cheapest visible Schengen route and therefore the most brokered; the package teaches the register checks the intermediary charges for |
+| `lithuania` | the university admits quickly and the Migration Department decides separately whether the study purpose is genuine |
+| `uae` | federal accreditation and free-zone authorisation are different documents, and the university sponsors the visa it can also end |
+| `malaysia` | one agency processes every student pass, one register states a programme's real level, and twinning decides whose degree it is |
 
 Lesson counts differ for the same reason (9 to 13). A fixed ten is itself a
 form of sameness, and padding a short procedure to reach it is what the word
 floor then fights.
+
+The inverse is just as real and is what the third wave got wrong first: a
+country whose system genuinely imposes more than ten things loses a lesson's
+worth of teaching to the house length. Every one of those nine had at least one
+load-bearing topic with nowhere to go — the Dutch *bindend studieadvies* that
+expels a first-year, Ireland's accommodation crisis, the co-official language a
+"Spanish-taught" degree in Catalonia is partly delivered in, whether a foreign
+undergraduate can enter a Malaysian public university at all. **Size the list to
+the country in the plan, before the pipeline runs**; adding a lesson afterwards
+costs a dossier, a generation, a `--only` sources run and a rebuild.
 
 A country track is not the primer with a flag on it. Foundation teaches the
 decision; a country track teaches an application system — four bodies that do
@@ -177,6 +202,39 @@ Two of Germany's hooks were written expecting one answer and came back with
 another — the APS certificate does not apply to Uzbekistan at all, and one
 Bundesland does charge non-EU tuition — and both corrections went straight into
 the lesson. A refuted hook is a better outcome than a confirmed one.
+
+### The word floor moved again on the third wave, and so did the fix
+
+The nine third-wave packages reproduced the boundary problem the section above
+describes, one band lower. Lessons clustered at **1,150-1,450 Uzbek words** where
+the first two waves ran 1,300-1,600, and the tell was the same: re-running a
+failed lesson returned a *tight* cluster (1,204 / 1,211 / 1,246 for one lesson),
+not a rising one. The cause is subject, not writing — a procedure package spends
+more of its budget in tables, checklists and figures, and `checkBlocks` counts
+prose.
+
+Two changes, in the order the AGENT already prescribes. Declared `minutes` came
+down to 12-13 across all nine (the honest reading time of ~1,300 Uzbek words),
+and `wordsPerMinute` was set to `[95, 135]` in those plans. **95 is the observed
+floor of the failures, not a number picked to make them pass** — the same
+discipline as "lower the estimate; never inflate the lesson".
+
+One genuinely thin dossier still had to be re-researched rather than argued
+with: two Netherlands dossiers came back at 2,040 and 2,344 words against a
+package average of ~3,300, and `--force` returned 3,097 and 2,756. Both lessons
+then wrote first time. Check the dossier's length before touching the plan.
+
+### A straight apostrophe is a substitution, not a judgement call
+
+`checkBlocks` rejects `\p{L}'\p{L}` because Uzbek wants `o’`, `g’`, `ta’lim`,
+and that rule is right. It was also throwing away whole lessons over French and
+Dutch elision — `l'universite`, `d'admission` — which the re-ask cannot reliably
+fix, because the model is not doing anything wrong. Three lessons failed twice
+each on nothing else.
+
+`gen-lessons.mjs` now normalises U+0027 to U+2019 between two letters before
+`checkBlocks` runs. Both causes want the same glyph, so there is no ambiguity to
+resolve; the check still holds the invariant, and it no longer costs a lesson.
 
 ### Nothing checks that two lessons agree with each other
 

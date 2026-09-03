@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp } from "@phosphor-icons/react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { createAvatar } from "@dicebear/core";
-import { notionists } from "@dicebear/collection";
 import { cn } from "@/lib/utils";
 import { levelFromXp } from "@/lib/levels";
+import { doodleFor } from "./face";
+import SeasonClock, { type BoardWindow } from "./season-clock";
 
 /**
  * The leaderboard as a field, in three windows. Weekly and monthly plot XP in
@@ -14,10 +14,14 @@ import { levelFromXp } from "@/lib/levels";
  * the current day streak. Either way the y-axis is √-scaled so the top
  * learner cannot flatten everyone else onto the axis.
  *
- * Dots are faces: the account's Auth photo when it has one (mirrored onto the
- * profile doc by resolveProfile), otherwise a deterministic Notion-style
- * doodle generated locally from the uid (DiceBear `notionists`, CC0) — no
- * network fetch, and the same learner always gets the same face.
+ * Dots are faces — see `face.ts`, shared with the standing strip so a learner
+ * is never two different people on one screen.
+ *
+ * Most learners are outside the top N, so the caller's own row arrives
+ * appended and flagged `inField: false`. It is plotted like any other dot —
+ * that dot is the whole reason the page is about you — but it is kept out of
+ * the statistics: the trend line, r and pace describe *the field*, and one
+ * point far below it would bend all three.
  *
  * The dashed line is a least-squares fit through the field: above it means
  * more XP than that streak predicts. There is no promotion cut on a lifetime
@@ -44,43 +48,31 @@ interface FieldRow {
   /** Lifetime XP, whatever the window — level in the tooltip reads this. */
   lifetimeXp: number;
   isYou: boolean;
+  /** False for the caller's row when the top-N left them out. */
+  inField: boolean;
 }
 
 interface FieldChartProps {
   mode: FieldMode;
   rows: FieldRow[];
+  /** Which window this board covers, and when it closes. */
+  window: BoardWindow;
+  /** Everyone ranked in the window, so the field can say what it is a top of. */
+  total?: number;
 }
 
-const MODE_COPY: Record<
-  FieldMode,
-  { title: string; xAxis: string; yAxis: string; above: string; right: string; strong: string; weak: string }
-> = {
+const MODE_COPY: Record<FieldMode, { title: string; above: string }> = {
   weekly: {
     title: "XP vs days practised",
-    xAxis: "Days practised this week",
-    yAxis: "XP this week",
     above: "Above the line — more XP than those days predict",
-    right: "Further right — more days practised this week",
-    strong: "XP climbs with days practised — the week pays for showing up",
-    weak: "Days are an open lane this week — big sessions still rule",
   },
   monthly: {
     title: "XP vs days practised",
-    xAxis: "Days practised this month",
-    yAxis: "XP this month",
     above: "Above the line — more XP than those days predict",
-    right: "Further right — more days practised this month",
-    strong: "XP climbs with days practised — the month pays for showing up",
-    weak: "Days are an open lane this month — big sessions still rule",
   },
   alltime: {
     title: "XP vs streak",
-    xAxis: "Day streak",
-    yAxis: "Lifetime XP",
     above: "Above the line — more XP than that streak predicts",
-    right: "Further right — a longer daily streak",
-    strong: "XP climbs with streak — the field pays for showing up daily",
-    weak: "Streaks are an open lane — the top is reachable without one",
   },
 };
 
@@ -125,36 +117,25 @@ function streakTicks(max: number): number[] {
   return ticks;
 }
 
-function pearson(pts: { x: number; y: number }[]): number | null {
-  const n = pts.length;
-  if (n < 4) return null;
-  const mx = pts.reduce((s, p) => s + p.x, 0) / n;
-  const my = pts.reduce((s, p) => s + p.y, 0) / n;
-  let cov = 0;
-  let vx = 0;
-  let vy = 0;
-  for (const p of pts) {
-    cov += (p.x - mx) * (p.y - my);
-    vx += (p.x - mx) ** 2;
-    vy += (p.y - my) ** 2;
-  }
-  if (vx === 0 || vy === 0) return null;
-  return cov / Math.sqrt(vx * vy);
-}
-
 /** A three-point crown sitting just above the leader's dot. */
 function crownPath(r: number): string {
   const b = -r - 4;
   return `M -6 ${b - 2} L -4 ${b - 7} L -1.6 ${b - 3.5} L 0 ${b - 8} L 1.6 ${b - 3.5} L 4 ${b - 7} L 6 ${b - 2} L 5 ${b} L -5 ${b} Z`;
 }
 
-/* Doodle backgrounds pull from the app's own skill-surface tints, so faces
-   without a photo still sit on the palette. */
-const DOODLE_BG = ["e9f9f0", "eaf3fb", "fef3e2", "f2edfe", "ffeceb"];
-
 const springIn = { type: "spring", stiffness: 320, damping: 22 } as const;
 
-export default function FieldChart({ mode, rows }: FieldChartProps) {
+/**
+ * The chart is the whole board, so it takes the whole screen: the pane's
+ * header and caption keep their natural height and the plot flexes into
+ * everything in between. The subtracted figure is the page chrome above it —
+ * navbar, page header, and the standing strip — so the loading skeleton has
+ * to reuse the same value or the board jumps on arrival.
+ */
+export const CHART_MIN_H =
+  "min-h-[min(calc(100dvh-330px),800px)] max-md:min-h-[min(calc(100dvh-406px),620px)]";
+
+export default function FieldChart({ mode, rows, window: boardWindow, total }: FieldChartProps) {
   const copy = MODE_COPY[mode];
   const containerRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -182,7 +163,7 @@ export default function FieldChart({ mode, rows }: FieldChartProps) {
   const doodles = useMemo(() => {
     const m = new Map<string, string>();
     for (const r of scored) {
-      m.set(r.uid, createAvatar(notionists, { seed: r.uid, backgroundColor: DOODLE_BG }).toDataUri());
+      m.set(r.uid, doodleFor(r.uid));
     }
     return m;
   }, [scored]);
@@ -194,16 +175,25 @@ export default function FieldChart({ mode, rows }: FieldChartProps) {
   const compact = width > 0 && width < 560;
   const height = Math.max(300, box.h);
   const M = compact
-    ? { top: 26, right: 14, bottom: 44, left: 38 }
-    : { top: 30, right: 30, bottom: 48, left: 50 };
+    ? { top: 26, right: 14, bottom: 28, left: 34 }
+    : { top: 30, right: 30, bottom: 32, left: 44 };
   const innerW = Math.max(0, width - M.left - M.right);
   const innerH = height - M.top - M.bottom;
 
   const geometry = useMemo(() => {
-    if (width === 0 || scored.length === 0) return null;
+    if (width === 0) return null;
     const xOf = (r: FieldRow) => (mode === "alltime" ? r.streak : r.days);
-    const maxXp = Math.max(...scored.map((r) => r.xp));
-    const maxX = Math.max(...scored.map(xOf));
+    /* The axes must contain every dot, including the caller's appended one;
+       everything below the plotting block describes the field alone. */
+    const field = scored.filter((r) => r.inField);
+    const stat = field.length >= 3 ? field : scored;
+    /* An empty board still draws its axes. A grid with no dots on it says
+       "nobody has scored yet" better than any sentence, where a blank pane
+       just reads as a chart that failed to load. 100 XP across a week is the
+       shape of a first week, so the empty axes are the ones the first learner
+       will actually land on. */
+    const maxXp = scored.length ? Math.max(...scored.map((r) => r.xp)) : 100;
+    const maxX = scored.length ? Math.max(...scored.map(xOf)) : 7;
     const yMax = niceCeil(maxXp * 1.12);
     // A week is always a seven-day axis; the other windows scale to the data.
     const xMax = mode === "weekly" ? 7.6 : Math.max(7, Math.ceil(maxX * 1.15));
@@ -237,11 +227,18 @@ export default function FieldChart({ mode, rows }: FieldChartProps) {
 
     // Least-squares fit in data space, drawn as a sampled path because the
     // √ y-scale bends a straight line.
-    const n = scored.length;
-    const mx = scored.reduce((s, r) => s + xOf(r), 0) / n;
-    const my = scored.reduce((s, r) => s + r.xp, 0) / n;
-    const vx = scored.reduce((s, r) => s + (xOf(r) - mx) ** 2, 0);
-    const slope = vx === 0 ? null : scored.reduce((s, r) => s + (xOf(r) - mx) * (r.xp - my), 0) / vx;
+    /* Three points minimum, as before — the chart used to refuse to render
+       below that, so the line has never been drawn through fewer. Two define
+       a line but not a trend, and zero define NaN, which the sampled path
+       below would happily emit as `M NaN NaN`. */
+    const n = stat.length;
+    const mx = n ? stat.reduce((s, r) => s + xOf(r), 0) / n : 0;
+    const my = n ? stat.reduce((s, r) => s + r.xp, 0) / n : 0;
+    const vx = stat.reduce((s, r) => s + (xOf(r) - mx) ** 2, 0);
+    const slope =
+      n < 3 || vx === 0
+        ? null
+        : stat.reduce((s, r) => s + (xOf(r) - mx) * (r.xp - my), 0) / vx;
     const intercept = slope == null ? null : my - slope * mx;
     const predict =
       slope == null || intercept == null ? null : (s: number) => intercept + slope * s;
@@ -258,25 +255,21 @@ export default function FieldChart({ mode, rows }: FieldChartProps) {
       if (seg.length >= 2) trendPath = seg.join(" ");
     }
 
-    const r = pearson(scored.map((p) => ({ x: xOf(p), y: p.xp })));
-
     // Third caption chip: streak record for all-time, pace for the windows.
-    const maxStreak = Math.max(...scored.map((p) => p.streak));
-    const paces = scored
+    const maxStreak = stat.length ? Math.max(...stat.map((p) => p.streak)) : 0;
+    const paces = stat
       .filter((p) => xOf(p) > 0)
       .map((p) => p.xp / xOf(p))
       .sort((a, b) => a - b);
     const pace = paces.length ? Math.round(paces[Math.floor(paces.length / 2)] / 5) * 5 : 0;
 
-    return { points, drawOrder, yTicks, xTicks, yPos, xPos, xMax, predict, trendPath, r, maxStreak, pace, xOf };
+    return { points, drawOrder, yTicks, xTicks, yPos, xPos, xMax, predict, trendPath, maxStreak, pace, xOf, fieldSize: field.length };
   }, [width, scored, compact, innerW, innerH, M.left, M.top, mode]);
 
   const activeUid = pinned ?? hover;
   const activePt = geometry?.points.find((p) => p.row.uid === activeUid) ?? null;
   const anchorPt =
     activePt ?? geometry?.points.find((p) => p.row.uid === anchorUid) ?? null;
-
-  if (scored.length < 3) return null;
 
   const tooltipLeft = anchorPt ? Math.min(Math.max(anchorPt.x, 124), Math.max(width - 124, 124)) : 0;
   const tooltipAbove = anchorPt ? anchorPt.y - anchorPt.r - 12 > 140 : true;
@@ -297,31 +290,19 @@ export default function FieldChart({ mode, rows }: FieldChartProps) {
     : "";
 
   return (
-    /* The chart is the whole board, so the pane takes the whole screen: the
-       header and caption keep their natural height and the plot flexes into
-       everything in between. */
     <MotionConfig reducedMotion="user">
-      <section className="pane flex min-h-[min(calc(100dvh-230px),860px)] flex-col p-5 max-md:min-h-[min(calc(100dvh-250px),700px)] max-md:p-4">
+      <section className={`pane flex flex-col p-5 max-md:p-4 ${CHART_MIN_H}`}>
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-black uppercase tracking-[0.16em] text-muted">The field</p>
-            <h2 className="mt-1 text-xl font-black tracking-tight text-foreground max-md:text-lg">
+            <h2 className="text-xl font-black tracking-tight text-foreground max-md:text-lg">
               {copy.title}
             </h2>
-            <div className="mt-2 space-y-1">
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-                <span className="h-px w-4 shrink-0 border-t border-dashed border-muted" aria-hidden />
-                {copy.above}
-              </p>
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-border" aria-hidden />
-                {copy.right}
-              </p>
-            </div>
+            <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-muted">
+              <span className="h-px w-4 shrink-0 border-t border-dashed border-muted" aria-hidden />
+              {copy.above}
+            </p>
           </div>
-          <p className="shrink-0 text-[11px] font-bold tabular-nums text-muted">
-            top {scored.length} learners
-          </p>
+          <SeasonClock window={boardWindow} />
         </div>
 
         <div
@@ -387,21 +368,6 @@ export default function FieldChart({ mode, rows }: FieldChartProps) {
                 y2={height - M.bottom}
                 stroke="var(--color-border)"
               />
-              <text
-                x={M.left + innerW / 2}
-                y={height - 6}
-                textAnchor="middle"
-                className="fill-muted text-[9px] font-black uppercase tracking-[0.16em]"
-              >
-                {copy.xAxis}
-              </text>
-              <text
-                transform={`translate(${compact ? 10 : 12} ${M.top + innerH / 2}) rotate(-90)`}
-                textAnchor="middle"
-                className="fill-muted text-[9px] font-black uppercase tracking-[0.16em]"
-              >
-                {copy.yAxis}
-              </text>
 
               {/* the trend — what a streak of that length usually earns */}
               {geometry.trendPath && (
@@ -613,19 +579,16 @@ export default function FieldChart({ mode, rows }: FieldChartProps) {
           )}
         </div>
 
-        {geometry && (
+        {/* No chips on an empty board: "n=0" and "pace ~ 0 XP / active day"
+            are statements about nobody, and a pace of zero is the one number
+            here that could be read as a fact about the reader. */}
+        {geometry && scored.length > 0 && (
           <>
-            <p className="mt-3 text-center text-[13px] font-black tracking-tight text-foreground">
-              {geometry.r != null && geometry.r >= 0.35 ? copy.strong : copy.weak}
-            </p>
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-              {geometry.r != null && (
-                <span className="rounded-full bg-surface px-3 py-1 text-[11px] font-bold tabular-nums text-muted ring-1 ring-black/[0.06]">
-                  r={geometry.r.toFixed(2)}
-                </span>
-              )}
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
               <span className="rounded-full bg-surface px-3 py-1 text-[11px] font-bold tabular-nums text-muted ring-1 ring-black/[0.06]">
-                n={scored.length}
+                {total && total > geometry.fieldSize
+                  ? `top ${geometry.fieldSize} of ${total.toLocaleString()}`
+                  : `n=${geometry.fieldSize}`}
               </span>
               <span className="rounded-full bg-surface px-3 py-1 text-[11px] font-bold tabular-nums text-muted ring-1 ring-black/[0.06]">
                 {mode === "alltime"

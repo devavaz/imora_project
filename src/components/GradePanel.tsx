@@ -8,7 +8,7 @@ import type { GradeStatus } from "@/hooks/useGrade";
 // for genuinely weak scores. Rendered inside `.imora-landing`-scoped shells.
 function bandTone(band: number) {
   if (band >= 6.5)
-    return { text: "t-green", bar: "linear-gradient(90deg, #38d97f, #2ecc71)" };
+    return { text: "t-green", bar: "linear-gradient(90deg, #8fce07, #6db802)" };
   if (band >= 5)
     return { text: "text-amber-600", bar: "linear-gradient(90deg, #f5c451, #e8a13c)" };
   return { text: "text-[#d6453f]", bar: "linear-gradient(90deg, #ff8a8a, #ff6b6b)" };

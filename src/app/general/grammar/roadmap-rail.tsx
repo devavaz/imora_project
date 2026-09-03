@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Check, ListBullets, Lock, Path, X } from "@phosphor-icons/react";
 import { CHAPTERS, LESSONS } from "./grammar-data";
 
@@ -82,6 +82,7 @@ const GLYPH: Record<State, string> = {
 
 export default function RoadmapRail({
   doneIds,
+  control,
   currentIndex,
   selectedIndex,
   onSelect,
@@ -92,6 +93,12 @@ export default function RoadmapRail({
   extraLocked,
 }: {
   doneIds: Set<string>;
+  /**
+   * Optional control rendered under the title — `/grammar` puts its level
+   * switch here, because the thing it changes is this road. The Road passes
+   * nothing and the header keeps its old shape.
+   */
+  control?: ReactNode;
   currentIndex: number;
   selectedIndex: number;
   onSelect: (index: number) => void;
@@ -122,6 +129,8 @@ export default function RoadmapRail({
     y: item.top + G.node / 2,
   }));
   const walked = wire.slice(0, Math.min(currentIndex, items.length - 1) + 1);
+  /** The reader is looking at some lesson other than the one they are up to. */
+  const away = selectedIndex !== currentIndex;
 
   const stateOf = (index: number, lesson: PathNode): State =>
     extraLocked?.(index)
@@ -152,6 +161,7 @@ export default function RoadmapRail({
             style={{ width: `${(doneIds.size / Math.max(1, lessons.length)) * 100}%` }}
           />
         </div>
+        {control}
       </header>
 
       <div
@@ -259,23 +269,36 @@ export default function RoadmapRail({
         </div>
       </div>
 
+      {/* "Continue" means *take me back to where I left off*, so it only makes
+          sense while the reader is somewhere else. On the lesson it would jump
+          to — which is where the page opens — it is a button whose whole job is
+          already done, and it sat beside the board's own action looking just as
+          important. When it stands down the index button takes the width and
+          says what it is, so the footer still reads as a footer. */}
       <footer className="flex shrink-0 gap-2 border-t border-border/60 bg-white px-5 py-4">
         <button
           type="button"
           onClick={() => setIndexOpen(true)}
           aria-label="All lessons"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface text-muted ring-1 ring-black/[0.06] transition-all hover:text-foreground active:scale-[0.97]"
+          className={
+            away
+              ? "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface text-muted ring-1 ring-black/[0.06] transition-all hover:text-foreground active:scale-[0.97]"
+              : "flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-surface text-sm font-bold text-muted ring-1 ring-black/[0.06] transition-all hover:text-foreground active:scale-[0.97]"
+          }
         >
           <ListBullets size={18} weight="bold" />
+          {!away && "All lessons"}
         </button>
-        <button
-          type="button"
-          onClick={onStart}
-          className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-white px-6 py-3 text-sm font-bold text-primary ring-1 ring-primary/30 transition-all hover:bg-primary/[0.06] active:scale-[0.97]"
-        >
-          {doneIds.size > 0 ? "Continue" : "Start lesson"}
-          <ArrowRight size={15} weight="bold" />
-        </button>
+        {away && (
+          <button
+            type="button"
+            onClick={onStart}
+            className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-white px-6 py-3 text-sm font-bold text-primary ring-1 ring-primary/30 transition-all hover:bg-primary/[0.06] active:scale-[0.97]"
+          >
+            {doneIds.size > 0 ? "Continue" : "Start lesson"}
+            <ArrowRight size={15} weight="bold" />
+          </button>
+        )}
       </footer>
 
       {indexOpen && (

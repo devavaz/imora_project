@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -30,12 +31,26 @@ import type { Exercise, ExerciseResult } from "@/lib/exercises/types";
  * for it on the done screen. Both panes stay mounted (display toggled inline)
  * so going back to re-read a rule cannot throw away a half-finished set.
  *
+ * **The read screen reveals the lesson a beat at a time.** The button adds the
+ * next section; nothing is taken away, so the article builds itself under the
+ * reader and can be scrolled back over. The reason is not pacing but nerve: a
+ * page of a foreign language arriving all at once is read as *how much is left*
+ * before it is read as a lesson, and that is the moment a learner leaves.
+ *
+ * It also deletes the read screen's disabled state. The old button was greyed
+ * out until an IntersectionObserver saw the foot of the article, which meant a
+ * reader who had genuinely finished a short lesson could be told to keep
+ * reading by a sentinel that had not scrolled. Now the same button always does
+ * the one thing available: another beat, then practice, then finish. The screen
+ * is still the caption — it just no longer has to apologise.
+ *
  * A node with no body keeps the centred placeholder, so an unwritten lesson
  * still looks like part of the path rather than a broken page.
  *
- * `body` arrives already compiled: the server page renders the MDX and hands
- * the ReactNode down (see page.tsx). This component never touches MDX itself —
- * it is a client component and the renderer is server-only.
+ * `beats` arrive already compiled: the server page cuts the MDX source into
+ * sections (`data/curriculum/beats.ts`) and renders each one, handing the
+ * ReactNodes down (see page.tsx). This component never touches MDX itself — it
+ * is a client component and both the renderer and the splitter are server-side.
  *
  * The finish beat has three sizes — a lesson, the last lesson of a chapter, the
  * last lesson of the path — so the road has landmarks and not just twenty-three
@@ -44,29 +59,38 @@ import type { Exercise, ExerciseResult } from "@/lib/exercises/types";
  * State resets by remount — the parent keys this component on `node.id`.
  */
 
-/** Uzbek apostrophes are data, not JSX text — keeps them out of the markup. */
+/**
+ * Every string this screen puts on a button or a label, in one place.
+ *
+ * **The chrome is English; the lesson is not.** A reader here is studying for
+ * an English exam, so the words around the lesson are the cheapest English they
+ * will read all day — and they are the same words on every screen, learned
+ * once. What stays in the reader's own language is what carries meaning they
+ * cannot yet get in English: the lesson body (`data/curriculum/lessons/*.mdx`)
+ * and the exercises (`data/curriculum/exercises/*.json`). Nothing in this file
+ * is content; everything in those two is.
+ */
 const COPY = {
   pending:
-    "Bu dars yozilmoqda. Yo'l shu yerda turadi, shunda butun kursning shaklini oldindan ko'rib turasiz.",
-  readOn: "Avval darsni oxirigacha o'qing",
-  practiceOn: "Avval mashqni yeching",
-  toPractice: "Mashqqa o'tish",
-  backToText: "Dars matni",
-  finish: "Darsni tugatish",
-  next: "Keyingi dars",
-  soon: "Tez orada",
-  lessonDone: "Dars tugadi",
-  chapterDone: "Bosqich tugadi",
-  pathDone: "Yo'l tugadi",
-  after: "Endi shu qoidani bugun yozadigan har qanday matningizda ongli ravishda ishlating.",
-  exercises: "mashq",
+    "This lesson is being written. The path stays here so you can see the shape of the whole course.",
+  toPractice: "Practice",
+  more: "Continue",
+  backToText: "Lesson",
+  finish: "Finish lesson",
+  next: "Next lesson",
+  soon: "Coming soon",
+  lessonDone: "Lesson complete",
+  chapterDone: "Stage complete",
+  pathDone: "Path complete",
+  after: "Now use this rule deliberately in the next thing you write.",
+  exercises: "exercises",
 };
 
 type Screen = "read" | "practice" | "done";
 
 export default function GrammarStage({
   node,
-  body,
+  beats,
   exercises,
   hasNext,
   chapterEnd,
@@ -74,7 +98,8 @@ export default function GrammarStage({
   onNext,
 }: {
   node: CurriculumNode;
-  body: ReactNode | null;
+  /** The lesson, in the order it is revealed. Empty means it is unwritten. */
+  beats: ReactNode[];
   /** Practice for this node. Empty is allowed — the lesson is then reading only. */
   exercises: Exercise[];
   hasNext: boolean;
@@ -88,12 +113,14 @@ export default function GrammarStage({
   onNext: () => void;
 }) {
   const readScrollRef = useRef<HTMLDivElement>(null);
-  const practiceScrollRef = useRef<HTMLDivElement>(null);
-  const endRef = useRef<HTMLSpanElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
 
   const hasPractice = exercises.length > 0;
-  const [read, setRead] = useState(false);
+  /** Beats on screen. The lesson opens with the first one already showing. */
+  const [shown, setShown] = useState(1);
+  const read = shown >= beats.length;
+  /** Exercises settled so far — the practice half of the one progress bar. */
+  const [answered, setAnswered] = useState(0);
   const [practised, setPractised] = useState(false);
   const [flawless, setFlawless] = useState(false);
   const [sealed, setSealed] = useState(false);
@@ -108,64 +135,64 @@ export default function GrammarStage({
    * single continuous answer to "how much of this lesson is left" across both
    * screens instead of two bars that each restart at zero.
    *
-   * Deliberately not React state: the reading half fires on every scroll frame
-   * over a whole compiled MDX tree, and re-rendering that to move a 3px bar is
-   * the difference between a smooth pane and a janky one.
+   * Deliberately not React state: it is written from an effect and from event
+   * handlers, and a 3px bar is not worth re-rendering a compiled MDX tree for.
    */
-  const paintRatio = useCallback((ratio: number) => {
+  const paintRatio = (ratio: number) => {
     const bar = progressRef.current;
     if (bar) bar.style.transform = `scaleX(${Math.max(0, Math.min(1, ratio))})`;
-  }, []);
-
-  const paintReading = useCallback(() => {
-    const box = readScrollRef.current;
-    if (!box) return;
-    const scrollable = box.scrollHeight - box.clientHeight;
-    const ratio = scrollable > 8 ? Math.min(1, box.scrollTop / scrollable) : 1;
-    paintRatio(hasPractice ? ratio / 2 : ratio);
-  }, [hasPractice, paintRatio]);
-
-  useEffect(() => {
-    paintReading();
-  }, [paintReading, body]);
-
-  // "Read" means the foot of the article came into view. Watching a sentinel
-  // beats scroll arithmetic: it survives images and MDX blocks that settle
-  // late, and a body too short to scroll reports as visible on mount, so a
-  // one-screen lesson never holds the button hostage.
-  useEffect(() => {
-    const end = endRef.current;
-    const root = readScrollRef.current;
-    if (!end || !root) return;
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) setRead(true);
-      },
-      { root, rootMargin: "0px 0px 24px 0px" },
-    );
-    io.observe(end);
-    return () => io.disconnect();
-  }, []);
-
-  const goPractice = () => {
-    setOnPractice(true);
-    paintRatio(0.5);
-    practiceScrollRef.current?.scrollTo({ top: 0 });
   };
 
-  const finishPractice = useCallback(
-    (results: ExerciseResult[]) => {
-      setPractised(true);
-      setFlawless(isFlawless(results));
-      paintRatio(1);
-    },
-    [paintRatio],
-  );
+  // Reading is measured in beats revealed, not pixels scrolled. That is the
+  // honest number now: the reader cannot have missed a section that has not
+  // been put on screen, and a short lesson no longer reports 100% on mount
+  // because it happens not to overflow its pane.
+  useEffect(() => {
+    const reading = beats.length > 0 ? Math.min(1, shown / beats.length) : 1;
+    const practising = exercises.length > 0 ? answered / exercises.length : 1;
+    if (!hasPractice) {
+      paintRatio(reading);
+      return;
+    }
+    // Reading fills the first half, practice the second — and the practice half
+    // moves per exercise, which is why the deck no longer draws segments of its
+    // own. One bar, one answer to "how much of this lesson is left".
+    paintRatio(practised ? 1 : onPractice ? 0.5 + practising / 2 : reading / 2);
+  }, [shown, beats.length, hasPractice, onPractice, practised, answered, exercises.length]);
+
+  // Bring a newly revealed beat into view. `nearest` scrolls the minimum that
+  // works, so the tail of the previous beat stays on screen and the reader can
+  // see what the new one is continuing from.
+  //
+  // The beat is found by its `data-beat` index rather than held in a ref. A ref
+  // passed conditionally to "whichever child is last" is attached and detached
+  // on every reveal, and the order those two happen in is React's business, not
+  // ours — get it wrong and the ref reads null, the scroll silently never
+  // happens, and the button looks broken while doing exactly what it should.
+  //
+  // `behavior: "auto"`, deliberately: this pane carries `.lesson-fade`, a
+  // `mask-image` that fades its last 22px, and Chrome silently refuses to run a
+  // smooth programmatic scroll on a masked scroll container — measured, both
+  // `scrollTo` and `scrollIntoView` returned scrollTop 0 while the same call
+  // with "auto" moved 1,857px. A glide that never happens is worse than a jump
+  // that does; the beat's own fade-in is what softens the arrival.
+  useEffect(() => {
+    if (shown < 2) return;
+    readScrollRef.current
+      ?.querySelector(`[data-beat="${shown - 1}"]`)
+      ?.scrollIntoView({ behavior: "auto", block: "nearest" });
+  }, [shown]);
+
+  const goPractice = () => setOnPractice(true);
+
+  const finishPractice = (results: ExerciseResult[]) => {
+    setPractised(true);
+    setFlawless(isFlawless(results));
+  };
 
   const seal = (source: HTMLElement) => {
     if (sealed) return;
     setSealed(true);
-    paintRatio(1);
     onFinish(source, { flawless });
   };
 
@@ -177,7 +204,7 @@ export default function GrammarStage({
       ? `${COPY.chapterDone} — ${CHAPTERS[node.chapter].label}`
       : COPY.lessonDone;
 
-  if (!body) {
+  if (beats.length === 0) {
     return (
       <section className="flex h-full min-h-0 flex-col overflow-hidden bg-white">
         <header className="shrink-0 px-5 pb-2.5 pt-3.5 max-md:px-4">
@@ -229,10 +256,7 @@ export default function GrammarStage({
                again must not have to re-open the node to get it. */
             <button
               type="button"
-              onClick={() => {
-                setOnPractice(false);
-                paintReading();
-              }}
+              onClick={() => setOnPractice(false)}
               className="inline-flex items-center gap-1.5 text-[11px] font-bold text-muted transition-colors hover:text-foreground"
             >
               <ArrowLeft size={12} weight="bold" />
@@ -284,7 +308,6 @@ export default function GrammarStage({
               a utility class, so nothing can lose the specificity fight. */}
           <div
             ref={readScrollRef}
-            onScroll={paintReading}
             aria-hidden={screen !== "read"}
             style={{ display: screen === "read" ? "flex" : "none" }}
             className="lesson-fade min-h-0 flex-1 flex-col overflow-y-auto px-8 py-4 max-md:px-4"
@@ -295,28 +318,52 @@ export default function GrammarStage({
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-muted">{node.rule}</p>
               <hr className="my-6 border-border/60" />
-              {body}
-              <span ref={endRef} aria-hidden className="block h-px" />
+
+              {/* Revealed beats stay. The lesson builds into the article it
+                  always was, so re-reading costs a scroll and not a rewind.
+                  Unrevealed ones are not mounted — a `hidden` beat is still in
+                  the document, which is a screen reader and a find-on-page
+                  reading straight past the curtain. (The markup for all of them
+                  does ship: they are props on this client component, like every
+                  other body on the board — see `path.tsx`.) */}
+              {beats.slice(0, shown).map((beat, i) => (
+                <div
+                  key={i}
+                  data-beat={i}
+                  className={i > 0 ? "animate-in fade-in slide-in-from-bottom-3 duration-500" : undefined}
+                >
+                  {beat}
+                </div>
+              ))}
             </article>
           </div>
 
+          {/* The deck owns this pane outright: it scrolls its own question
+              column and pins the verdict band to the foot of it, which it can
+              only do if the pane is its height to divide. */}
           <div
-            ref={practiceScrollRef}
             aria-hidden={screen !== "practice"}
             style={{ display: screen === "practice" ? "flex" : "none" }}
-            className="min-h-0 flex-1 flex-col overflow-y-auto px-8 py-6 max-md:px-4"
+            className="min-h-0 flex-1 flex-col overflow-hidden"
           >
-            <div className="mx-auto my-auto w-full max-w-[42rem]">
-              {hasPractice && (
-                <PracticeDeck variant="page" exercises={exercises} onDone={finishPractice} />
-              )}
-            </div>
+            {hasPractice && (
+              <PracticeDeck
+                exercises={exercises}
+                onProgress={setAnswered}
+                onDone={finishPractice}
+              />
+            )}
           </div>
         </>
       )}
 
-      {/* One screen, one button. The disabled state needs no caption because
-          the screen it sits under is the caption. */}
+      {/* One screen, one button — and on the practice screen the deck's own
+          verdict band *is* that button, so the footer stands down rather than
+          sitting under it greyed out. A disabled button is still a button: it
+          takes a strip of the screen, invites a click and answers it with
+          nothing. The footer comes back for the receipt, where finishing the
+          lesson is once again the only thing to do. */}
+      {(screen !== "practice" || practised) && (
       <footer className="flex shrink-0 items-center justify-center gap-3 border-t border-border/50 px-5 py-4 max-md:px-4">
         {screen === "done" ? (
           <button
@@ -328,14 +375,21 @@ export default function GrammarStage({
             {COPY.next}
             <ArrowRight size={15} weight="bold" />
           </button>
+        ) : screen === "read" && !read ? (
+          /* The lesson's own pace. Never disabled — it is the reading. */
+          <button
+            type="button"
+            onClick={() => setShown((n) => Math.min(beats.length, n + 1))}
+            className="flex items-center gap-2 rounded-lg bg-primary px-10 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97]"
+          >
+            {COPY.more}
+            <ArrowDown size={15} weight="bold" />
+          </button>
         ) : screen === "read" && hasPractice ? (
           <button
             type="button"
-            disabled={!read}
             onClick={goPractice}
-            title={read ? undefined : COPY.readOn}
-            aria-label={read ? undefined : `${COPY.toPractice} — ${COPY.readOn}`}
-            className="flex items-center gap-2 rounded-lg bg-primary px-10 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97] disabled:bg-surface disabled:text-muted disabled:ring-1 disabled:ring-black/[0.06]"
+            className="flex items-center gap-2 rounded-lg bg-primary px-10 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97]"
           >
             {COPY.toPractice}
             <ArrowRight size={15} weight="bold" />
@@ -343,24 +397,15 @@ export default function GrammarStage({
         ) : (
           <button
             type="button"
-            disabled={screen === "read" ? !read : !practised}
             onClick={(e) => seal(e.currentTarget)}
-            title={
-              screen === "read"
-                ? read
-                  ? undefined
-                  : COPY.readOn
-                : practised
-                  ? undefined
-                  : COPY.practiceOn
-            }
-            className="flex items-center gap-2 rounded-lg bg-primary px-10 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97] disabled:bg-surface disabled:text-muted disabled:ring-1 disabled:ring-black/[0.06]"
+            className="flex items-center gap-2 rounded-lg bg-primary px-10 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97]"
           >
             <Check size={16} weight="bold" />
             {COPY.finish}
           </button>
         )}
       </footer>
+      )}
     </section>
   );
 }

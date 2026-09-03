@@ -76,8 +76,10 @@ WRITE THE DOSSIER FOR LESSON ${index + 1}:
       : ""
   }
 
-The six destination countries this product covers, in case the lesson is comparative:
-Italy, Switzerland, Germany, the United Kingdom, South Korea, Türkiye.
+The destination countries this product covers, in case the lesson is comparative:
+Italy, Switzerland, Germany, the United Kingdom, South Korea, Türkiye, the United States,
+Canada, Australia, Austria, Poland, Hungary, China, Japan, the Netherlands, France, Spain,
+Ireland, Czechia, Latvia, Lithuania, the United Arab Emirates, Malaysia.
 
 Use exactly these sections, in this order, as markdown headings:
 

@@ -124,7 +124,7 @@ screen. Uzbek students are price-sensitive; the Pro pitch must be concrete
 ## 5. Visual direction (existing system — extend it, do not replace it)
 
 - **Light theme only. There is no dark mode and we are not adding one.**
-- Primary green `#2ecc71`, pressed `#27ae60`, tinted surface `#e9f9f0`
+- Primary green `#6db802`, pressed `#5cad02`, tinted surface `#e9f9f0`
 - Coral `#ff6b6b`, blue `#4a90d9`
 - Background `#f7f8fa`, ink `#1a1a2e`, muted text `#5c5c7a`, border `#e8e8ef`
 - **Per-module colours** (used consistently across cards, charts, tags):

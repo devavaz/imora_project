@@ -72,6 +72,7 @@ function dossierHas(number, window) {
 const CURRENCY = new Set([
   "EUR", "USD", "GBP", "CHF", "TRY", "KRW", "UZS", "PPP",
   "CAD", "AUD", "PLN", "HUF", "CNY", "RMB", "JPY", "NZD", "SEK", "NOK", "DKK",
+  "CZK", "AED", "MYR", "RM",
 ]);
 
 /**

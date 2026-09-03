@@ -12,13 +12,13 @@ export const MAX_TOTAL_BY_MODULE: Record<string, number> = {
 };
 
 /** Server-scored Reading/Listening exams (trusted). */
-const XP_PER_CORRECT_SERVER = 10;
+export const XP_PER_CORRECT_SERVER = 10;
 export const MAX_XP_PER_SESSION = 200;
 /**
  * Client-reported scores (drills until fully receipt-bound, …).
  * Lower rate + hard cap limits leaderboard farming.
  */
-const XP_PER_CORRECT_CLIENT = 5;
+export const XP_PER_CORRECT_CLIENT = 5;
 export const MAX_XP_CLIENT_SCORED = 50;
 /** Writing/Speaking: band-based award, not client correct_count. */
 export const MAX_XP_WRITING_SPEAKING = 40;

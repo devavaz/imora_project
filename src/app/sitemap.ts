@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 import { getListenEpisodes } from "@/data/bbc/queries";
 import { NEWS } from "@/data/news";
+import { FIELDS, fieldJobs } from "@/data/kasb/it";
 
 const siteUrl = "https://imora.uz";
 
@@ -76,8 +77,26 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.5,
   }));
 
+  // ── Career map + one page per job ────────────────────────────────────────────
+  // The job pages are the ones written to rank; the map is where they lead.
+  const careerPages: MetadataRoute.Sitemap = FIELDS.flatMap((f) => [
+    {
+      url: `${siteUrl}/kasb/${f.slug}`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    },
+    ...fieldJobs(f.slug).map((job) => ({
+      url: `${siteUrl}/kasb/${f.slug}/${job.id}`,
+      lastModified: now,
+      changeFrequency: "monthly" as const,
+      priority: 0.7,
+    })),
+  ]);
+
   return [
     ...staticPages,
+    ...careerPages,
     ...skillPages,
     ...readingDrillPages,
     ...listeningDrillPages,

@@ -38,7 +38,7 @@ function emit(t: Omit<ToastItem, "id">) {
           particleCount: 80,
           spread: 60,
           origin: { x: 0.5, y: 0.85 },
-          colors: ["#2ECC71", "#FBBF24", "#F97316", "#3B82F6", "#A855F7"],
+          colors: ["#6DB802", "#FBBF24", "#F97316", "#3B82F6", "#A855F7"],
           startVelocity: 30,
           zIndex: 9999,
         }),

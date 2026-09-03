@@ -11,7 +11,7 @@
  *   - **Zero imports.** No React, no fs, no db. React Native evaluates this.
  *   - Additions are fine; renames need both repos typechecking in one sitting.
  *
- * Four kinds ship, and they are a ladder rather than a menu — see
+ * Five kinds ship, and they are a ladder rather than a menu — see
  * `EXERCISE_LADDER` below for the rungs and why a set has to climb them.
  *
  * A free-text answer is deliberately absent. "Rewrite this sentence" is the
@@ -21,11 +21,17 @@
  * structure themselves, out of parts, and the grading stays exact.
  */
 
-export type ExerciseKind = "verdict" | "gap" | "error-hunt" | "builder";
+export type ExerciseKind =
+  | "flashcard"
+  | "verdict"
+  | "gap"
+  | "error-hunt"
+  | "builder";
 
 /**
- * The four kinds, ordered by what they demand of the reader.
+ * The five kinds, ordered by what they demand of the reader.
  *
+ *   flashcard   — *recall*  : say the rule back before the lesson tests it.
  *   verdict     — *notice*  : something is wrong here. Yes or no.
  *   gap         — *choose*  : which form belongs in this slot.
  *   error-hunt  — *repair*  : which word is wrong, and what should it be.
@@ -35,13 +41,31 @@ export type ExerciseKind = "verdict" | "gap" | "error-hunt" | "builder";
  * (`validateSet`). Noticing an error and being able to write the structure that
  * avoids one are different skills, and only the last rung moves a band — a set
  * that never gets there has tested recognition four times and production none.
+ *
+ * **`flashcard` sits at rung 0 for a reason that is not about difficulty.**
+ * Recalling a rule from a bare cue is *harder* than spotting a broken sentence.
+ * But the ladder ranks evidence, not effort, and a flashcard is graded by the
+ * reader — "I knew it" is a claim, never a demonstration. So it primes the rule
+ * and then hands over to the rungs that can prove something. Being lowest is
+ * also what keeps it out of the last slot: a set climbs and must use at least
+ * two kinds, so it can never *finish* on the self-graded one.
  */
 export const EXERCISE_LADDER: readonly ExerciseKind[] = [
+  "flashcard",
   "verdict",
   "gap",
   "error-hunt",
   "builder",
 ] as const;
+
+/**
+ * Kinds whose result is the reader's own claim rather than a graded answer.
+ *
+ * `score.ts` drops these before deciding a set was flawless — the bonus has to
+ * keep meaning "you answered correctly, unaided", and a button labelled "I knew
+ * it" cannot carry that.
+ */
+export const SELF_GRADED_KINDS: readonly ExerciseKind[] = ["flashcard"] as const;
 
 interface ExerciseBase {
   /** Stable within its lesson; used as a React key and in results. */
@@ -119,7 +143,32 @@ export interface GapExercise extends ExerciseBase {
   answer: number;
 }
 
+/**
+ * A cue on the front, the rule on the back, and the reader's own verdict on
+ * whether they had it. The one kind that asks for *recall* — everything below
+ * it on the page is already showing the reader the answer somewhere.
+ *
+ * It is the same card the vocabulary review deals, pointed at a grammar rule
+ * instead of a headword: read the cue, answer it in your head, flip, be honest.
+ * Honesty is the whole mechanism, which is why it earns no bonus (see
+ * `SELF_GRADED_KINDS`) — nothing here is worth lying to yourself for.
+ *
+ * `front` is the cue and `back` the answer being recalled; `prompt` stays the
+ * instruction, as on every other kind. `example` is one sentence showing the
+ * rule at work — a rule stated abstractly is a definition, not a usable form.
+ */
+export interface FlashcardExercise extends ExerciseBase {
+  kind: "flashcard";
+  /** The cue. A question about the rule, short enough to hold in your head. */
+  front: string;
+  /** What the reader was trying to recall. */
+  back: string;
+  /** One sentence showing the rule in use. Shown with the back. */
+  example?: string;
+}
+
 export type Exercise =
+  | FlashcardExercise
   | VerdictExercise
   | GapExercise
   | ErrorHuntExercise

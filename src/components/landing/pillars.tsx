@@ -1,40 +1,67 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 
 /**
- * "What Imora is" — the three jobs the platform does, as concept cards.
+ * "What Imora is" — the four decisions the platform carries, as concept cards.
  *
  * ── Why this section exists ────────────────────────────────────────────────
- * Imora stopped being only a test-prep app: it is now prep + an admission
- * mentoring practice, with the gamification layer holding the two together
- * over the months between them. A visitor cannot infer that from the feature
- * rows further down — those prove individual capabilities (marking, karaoke,
- * planner) and say nothing about scope. So this block sits directly under the
- * hero and answers the scope question once, before the rows start proving
+ * Imora is not a test-prep app. A student here makes four decisions in
+ * sequence — what band, which country, which application, which job — and the
+ * product has a surface for each: /tests and /drills, the 23 country tracks
+ * under /admission, the mentoring beside them, and the 50 field maps at
+ * /kasb. A visitor cannot infer any of that from the feature rows further
+ * down; those prove individual capabilities (marking, karaoke, a shortlist)
+ * and say nothing about scope. So this block sits directly under the hero and
+ * answers the scope question once, in order, before the rows start proving
  * individual claims.
+ *
+ * The numbered steps are load-bearing. Unnumbered, "Choose" and "Get in" read
+ * as two adjacent features rather than as two points on one path, which is the
+ * misreading — prep in one place, an agency in another — this whole section
+ * exists to correct.
  *
  * ── Why the art is drawn here and not sourced ──────────────────────────────
  * The feature tiles (tiles.tsx) freeze *real product UI*. These cards are
  * something else — they sit at concept altitude, so each carries a small
- * diagram of the idea itself: a band report, a practice heatmap, an
- * application timeline. Drawn inline in CSS because they are a dozen elements
- * each, they must recolour with the brand tokens, and a stock drawing of
- * "admission" would say less than a track with two stages ticked.
+ * diagram of the idea itself: a band report, a shortlist narrowing, an
+ * application timeline, a career ladder. Drawn inline in CSS because they are
+ * a dozen elements each, they must recolour with the brand tokens, and a stock
+ * drawing of "admission" would say less than a track with two stages ticked.
  *
- * All three share the `Figure` skeleton below — same caption line, same body
+ * All four share the `Figure` skeleton below — same caption line, same body
  * height, same footnote — so they read as one instrument panel. They also
  * share one motion vocabulary, `.pf-grow` / `.pf-pop` / `.pf-breathe` in
  * globals.css, started by `useLiveOnView` when the section is scrolled to.
  *
  * Trays reuse the three tints from tiles.tsx so the page keeps reading as one
  * system. `--green` stays the only saturated colour.
+ *
+ * ── The practice heatmap that used to be card 2 ────────────────────────────
+ * Fourteen weeks of practice days, denser towards today, one week missed. It
+ * was cut when this section became the journey rather than a feature list:
+ * showing up daily is how you cross these four steps, not one of them. The
+ * claim it carried now lives in the streak feature row (`StreakTile`), which
+ * says the same thing with real session names against it.
  */
 
-const TRAY_TINT = {
-  sage: "bg-[#eef4ef]",
-  sky: "bg-[#edf2f8]",
-  sand: "bg-[#f7f3ea]",
+/**
+ * One tint per step, and the card is filled with it edge to edge rather than
+ * wearing it as a tray strip. That single change is what makes the row read
+ * from across a page: four near-white cards with hairline borders are one
+ * shape repeated, four tinted blocks are four things.
+ *
+ * A notch deeper than the tray tints in tiles.tsx (`#eef4ef` and friends),
+ * because a colour that works as a 186px band under a white card disappears
+ * when it becomes the card. Still pale enough that neutral-950 body copy sits
+ * on it at full contrast — the tint is the surface, never the message.
+ */
+const CARD_TINT = {
+  sky: "bg-[#e7effa]",
+  sage: "bg-[#e5f2ea]",
+  sand: "bg-[#f9f1e1]",
+  lilac: "bg-[#efeafa]",
 } as const;
 
 /**
@@ -152,64 +179,58 @@ function BandReport() {
   );
 }
 
-/* ── Card 2 — the months, not the day ──────────────────────────────────────
-   A practice heatmap rather than a single week: the copy promises three months
-   of showing up, and only the long view shows what that looks like — sparse at
-   the start, a week lost in the middle, solid at the end.
+/* ── Card 2 — the shortlist, narrowing ─────────────────────────────────────
+   The step nobody sells: 23 country tracks is not an answer, it is a menu,
+   and the work is cutting it down. So the diagram is a narrowing rather than
+   a list — the band and the family budget do most of the cutting, and the
+   last bar is the decision the whole platform exists to make well.
 
-   Weeks read left to right, days top to bottom (Mon–Sun); each digit is a
-   practice load, 0 = a day off. Hand-authored so the shape tells that story,
-   and so it renders identically on the server and the client — a random fill
-   would hydrate to a different grid. The last five columns carry no 0, which
-   is what makes the 35-day streak in the caption true. */
-const HEATMAP = [
-  "0100010",
-  "0201100",
-  "1210110",
-  "1211200",
-  "2211201",
-  "0100000",
-  "1201101",
-  "2212101",
-  "1221210",
-  "1221321",
-  "2231232",
-  "2321223",
-  "3223132",
-  "2332321",
-];
-
-const LOAD_TINT = ["bg-neutral-100", "bg-[#c9edd9]", "bg-[#7cd9a5]", "bg-[var(--green)]"];
-
-function PracticeHeatmap() {
-  const lastWeek = HEATMAP.length - 1;
+   The counts are real: `ADMISSION_PACKAGES` ships 23 country tracks plus the
+   primer that teaches the cut. `landing-facts.test.ts` pins the 23. */
+function DestinationShortlist() {
+  const stages = [
+    { label: "countries", n: "23", width: 100 },
+    { label: "fit your band", n: "6", width: 46 },
+    { label: "you apply to", n: "1", width: 13, final: true },
+  ];
 
   return (
-    <Figure label="14 weeks" stat="🔥 35-day streak" footnote="Level 6 · 4,120 XP">
-      <div
-        className="grid grid-flow-col justify-center gap-[3px]"
-        style={{ gridTemplateRows: "repeat(7, 8px)", gridAutoColumns: "8px" }}
-        role="img"
-        aria-label="Fourteen weeks of practice days, denser towards today, with one week missed"
-      >
-        {HEATMAP.flatMap((week, w) =>
-          [...week].map((load, d) => {
-            // Today is the last day of the last column — the one cell that
-            // keeps moving after the sweep finishes.
-            const today = w === lastWeek && d === 6;
-            return (
-              <span
-                key={`${w}-${d}`}
-                className={`pf-pop rounded-[2px] ${LOAD_TINT[Number(load)]} ${
-                  today ? "pf-breathe" : ""
+    <Figure
+      label="Shortlist"
+      stat="23 → 1"
+      footnote="University matching — coming soon"
+    >
+      {/*
+        Three columns, and the widths are the whole design problem. At four
+        cards across, the card's inner width is ~272px: the first version gave
+        the label 104px and the bar what was left, which was 78px — a funnel
+        drawn in less space than the words describing it, so the narrowing
+        (the only thing the diagram says) was invisible. Number and label are
+        now both pinned narrow and the bar takes the remainder.
+      */}
+      <div className="flex flex-col gap-[9px]">
+        {stages.map((st, i) => (
+          <div key={st.label} className="flex items-center gap-2">
+            <span
+              className={`w-[17px] shrink-0 text-right text-[10px] font-bold leading-none tabular-nums ${
+                st.final ? "text-[var(--green-deep)]" : "text-neutral-500"
+              }`}
+            >
+              {st.n}
+            </span>
+            <div className="h-[13px] flex-1">
+              <div
+                className={`pf-grow h-full rounded-[3px] ${
+                  st.final ? "bg-[var(--green)] pf-breathe" : "bg-neutral-200"
                 }`}
-                /* Delay by column, so the fill sweeps week by week towards
-                   today rather than all 98 cells landing at once. */
-                style={{ transitionDelay: `${w * 28}ms` }}
+                style={{ width: `${st.width}%`, transitionDelay: `${i * 110}ms` }}
               />
-            );
-          })
-        )}
+            </div>
+            <span className="w-[72px] shrink-0 text-[9.5px] leading-tight text-neutral-500">
+              {st.label}
+            </span>
+          </div>
+        ))}
       </div>
     </Figure>
   );
@@ -280,37 +301,156 @@ function AdmissionTrack() {
     </Figure>
   );
 }
+/* ── Card 4 — the job the degree is for ────────────────────────────────────
+   A career map is a landscape, not a road, and the tile in the feature rows
+   below shows it as one. At concept altitude the point is simpler and it is
+   the one a seventeen-year-old is actually asking: the first job is reachable
+   without a degree, and there is a named rung above it, and another above
+   that. So three rungs, rising.
+
+   ── Everything on it is read off the map, not written for the card ────────
+   The rungs are `frontend-dasturchi` → `fullstack-dasturchi` → `jamoa-lideri`,
+   a real chain in IT_EDGES. The year notes are the map's own y-axis labels
+   (`BANDS` in layout.ts — the axis those three jobs are actually plotted
+   against), not a plausible-looking "+2 yrs" typed here; and "no degree" is
+   the bottom job's `degree` flag. All three are green because all three are
+   `kind: "remote"`, which is the most striking single fact about IT in this
+   data and the reason the field leads the hub.
+
+   An earlier draft of this card invented the years and painted Team lead blue.
+   Both were wrong, neither was checkable by eye, and `landing-facts.test.ts`
+   now pins the ids, the kinds, the band labels and the degree flag — along
+   with `FIELDS.length` and the job count in the caption. */
+function CareerLadder() {
+  // Bottom-up: y is the rung's height in the 84px body, x walks right so the
+  // climb reads as a climb rather than a stack. `id` and `kind` are carried so
+  // the test can check the card against the map rather than against itself.
+  const rungs = [
+    { id: "frontend-dasturchi", kind: "remote", label: "Frontend dev", note: "0–1 yrs · no degree", x: 4, y: 4 },
+    { id: "fullstack-dasturchi", kind: "remote", label: "Fullstack", note: "2–4 yrs", x: 26, y: 34 },
+    { id: "jamoa-lideri", kind: "remote", label: "Team lead", note: "5+ yrs", x: 48, y: 64 },
+  ] as const;
+
+  /* One hue, because all three jobs are `kind: "remote"`. The tile in the
+     feature rows carries the three-colour encoding; repeating it here with a
+     colour the data does not support was the bug this replaced. */
+  const DOT = "var(--green)";
+
+  return (
+    <Figure label="Career map" stat="50 fields" footnote="800+ jobs · pay, entry, English">
+      <div className="relative h-[76px]">
+        {/* The rise, drawn *before* the rungs so it paints under their dots.
+            A `-z-10` on the SVG instead put it behind the card's own white
+            background and it vanished — an absolutely positioned sibling with
+            no stacking context to sit in has nothing to be "above" but the
+            page. Percent geometry only, and the same x/y the rungs use, so the
+            line and the dots cannot drift when the card resizes. */}
+        <svg
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="absolute inset-0 h-full w-full"
+          aria-hidden
+        >
+          <path
+            d="M5 92 L27 62 L49 32"
+            fill="none"
+            stroke="#dfe3dd"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+
+        {rungs.map((r, i) => (
+          <div
+            key={r.label}
+            className="pf-pop absolute flex items-center gap-1.5"
+            style={{ left: `${r.x}%`, bottom: `${r.y}%`, transitionDelay: `${i * 120}ms` }}
+          >
+            <span
+              className="h-2 w-2 shrink-0 rounded-full"
+              style={{ background: DOT }}
+              aria-hidden
+            />
+            <span className="whitespace-nowrap text-[10.5px] font-medium leading-none text-neutral-800">
+              {r.label}
+            </span>
+            <span className="whitespace-nowrap text-[9.5px] leading-none text-neutral-400">
+              {r.note}
+            </span>
+          </div>
+        ))}
+      </div>
+    </Figure>
+  );
+}
+
 const PILLARS: {
+  step: string;
   eyebrow: string;
   title: string;
   body: string;
-  tint: keyof typeof TRAY_TINT;
+  tint: keyof typeof CARD_TINT;
   art: React.ReactNode;
+  /**
+   * The 3D object that bleeds off the card's bottom-right corner. Transparent
+   * PNG, ~1200px square, dropped in `public/landing/pillars/` under exactly
+   * this name — see the README there for the render brief.
+   *
+   * A missing file costs nothing: `alt=""` means a failed load renders as
+   * nothing at all rather than a broken-image glyph, so the section ships
+   * correctly with none, some or all four in place and the art can land one at
+   * a time.
+   *
+   * This used to be an `onError` handler setting `display: none`. That is
+   * worse than doing nothing — the style is permanent once set, so a single
+   * transient failure (a cold optimizer, a CDN blip) blanks the object for the
+   * rest of the page's life, and it cannot come back on retry. Empty alt gets
+   * the same result for a genuinely missing file and self-heals for a
+   * temporary one.
+   */
+  artSrc: string;
   facts: string[];
 }[] = [
   {
+    step: "01",
     eyebrow: "Prepare",
     title: "The exam, exactly",
     body: "200+ real Cambridge papers on a rebuilt test-day screen, 2,700+ drills cut by question type, and AI that marks writing and speaking against all four official criteria.",
     tint: "sky",
     art: <BandReport />,
+    artSrc: "/landing/pillars/01-prepare.png",
     facts: ["200+ full mocks", "2,700+ drills", "4 skills marked"],
   },
   {
-    eyebrow: "Stay in it",
-    title: "Three months of showing up",
-    body: "The gap between your diagnostic and your target is measured in habits, not hours. XP on every correct answer, a streak that survives a bad day, and levels that show the distance covered.",
-    tint: "sand",
-    art: <PracticeHeatmap />,
-    facts: ["Daily plan", "XP + levels", "Streaks"],
+    step: "02",
+    eyebrow: "Choose",
+    title: "Where that band can go",
+    body: "Twenty-three destinations, each with its real fee range, its language gate and its deadline — plus the primer that teaches you to cut a menu down to a shortlist on evidence rather than a ranking screenshot.",
+    tint: "sage",
+    art: <DestinationShortlist />,
+    artSrc: "/landing/pillars/02-choose.png",
+    facts: ["23 countries", "Fees + deadlines", "Universities soon"],
   },
   {
+    step: "03",
     eyebrow: "Get in",
     title: "The part after the band",
-    body: "A score is a ticket, not an admission. Package courses and a mentor take you through the shortlist, the statement, the scholarship forms and the visa interview.",
-    tint: "sage",
+    body: "A score is a ticket, not an admission. Country tracks and a mentor take you through the shortlist, the statement, the scholarship forms and the visa interview.",
+    tint: "sand",
     art: <AdmissionTrack />,
-    facts: ["Package courses", "1-on-1 strategy", "Scholarship + visa"],
+    artSrc: "/landing/pillars/03-get-in.png",
+    facts: ["Country tracks", "1-on-1 strategy", "Scholarship + visa"],
+  },
+  {
+    step: "04",
+    eyebrow: "Work",
+    title: "The job the degree is for",
+    body: "Fifty fields mapped job by job: what a day in it is, whether it needs a diploma, how long to a first salary, and the English level it actually asks for — because that is the number the exam upstairs was always about.",
+    tint: "lilac",
+    art: <CareerLadder />,
+    artSrc: "/landing/pillars/04-work.png",
+    facts: ["50 fields", "800+ jobs", "Entry + English"],
   },
 ];
 
@@ -355,59 +495,100 @@ export function Pillars() {
       <div className="container-wide">
         <div className="max-w-2xl">
           <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--green-deep)]">
-            One platform
+            One platform, four decisions
           </span>
           <h2 className="mt-4 text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
             From your first mock
-            <br className="max-sm:hidden" /> to your first offer
+            <br className="max-sm:hidden" /> to your first payslip
           </h2>
           <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
-            Most students buy prep in one place, then pay an agency again for the
-            application — and the two never speak to each other. Imora is both,
-            on one record of what you&rsquo;ve actually done.
+            A band, a country, an application, a career. Most students buy those
+            four from four places — a prep centre, an agency, a forum, and
+            whoever an uncle happens to know — and none of them ever speaks to
+            the others. Imora is all four, on one record of what you&rsquo;ve
+            actually done.
           </p>
         </div>
 
-        <div className="mt-14 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Two across, not four. Each card carries a heading, a paragraph, a
+            fact strip, a UI panel *and* an object bleeding off its corner —
+            at a quarter of `container-wide` (~272px) there is room for about
+            two of those five. Two up gives ~570px and everything fits at the
+            size it was drawn for. The steps still read 01→02→03→04 in reading
+            order, which is the only thing the single row was protecting. */}
+        <div className="mt-14 grid grid-cols-1 gap-6 lg:grid-cols-2">
           {PILLARS.map((p) => (
             <article
               key={p.eyebrow}
-              className="flex flex-col overflow-hidden rounded-2xl border border-neutral-200/80 bg-white transition-shadow duration-300 hover:shadow-[0_1px_2px_rgba(12,23,17,0.04),0_16px_40px_-20px_rgba(12,23,17,0.22)]"
+              className={`relative isolate flex flex-col overflow-hidden rounded-[26px] p-7 pb-8 transition-transform duration-300 hover:-translate-y-0.5 sm:p-9 sm:pb-10 ${CARD_TINT[p.tint]}`}
             >
-              {/* Diagram tray — fixed height so three unequal diagrams share a
-                  baseline and the titles below line up across the row. */}
-              <div
-                className={`flex h-[186px] items-center justify-center px-6 ${TRAY_TINT[p.tint]}`}
-              >
-                <div className="w-full max-w-[19rem] rounded-xl border border-neutral-200/70 bg-white p-4 shadow-[0_1px_2px_rgba(12,23,17,0.04),0_8px_24px_-14px_rgba(12,23,17,0.16)]">
+              {/* The step number is what turns four cards into one journey.
+                  Without it "Choose" and "Get in" read as two features that
+                  happen to sit side by side, which is the exact confusion
+                  this section exists to remove. */}
+              <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--green-deep)]">
+                <span className="tabular-nums text-neutral-950/25">{p.step}</span>
+                {p.eyebrow}
+              </span>
+              <h3 className="mt-3 text-[clamp(1.3rem,2vw,1.6rem)] font-medium leading-[1.2] tracking-[-0.015em] text-neutral-950">
+                {p.title}
+              </h3>
+              {/* Held to ~46 characters so the paragraph never runs under the
+                  object in the corner — the art is placed against a measure,
+                  not against whatever width the grid happens to give. */}
+              <p className="mt-3 max-w-[46ch] text-[14.5px] leading-[1.6] text-neutral-600">
+                {p.body}
+              </p>
+
+              <ul className="flex list-none flex-wrap gap-x-2 gap-y-2 pt-5">
+                {p.facts.map((f) => (
+                  <li
+                    key={f}
+                    className="rounded-full bg-white/70 px-2.5 py-1 text-[11.5px] font-medium text-neutral-700"
+                  >
+                    {f}
+                  </li>
+                ))}
+              </ul>
+
+              {/* The UI panel sits on the tint like a screenshot pinned to a
+                  board, pushed to the card foot by mt-auto so the four panels
+                  share a baseline however long the paragraphs run.
+
+                  The right inset is tuned against the object's width: every
+                  diagram right-aligns a value (a band, a count, a "+5 yrs"),
+                  and the object may land on the panel's corner but must never
+                  cover those. Inset ≈ object width − 30px of deliberate
+                  overlap. Change one and change the other. */}
+              <div className="mt-auto w-full pt-8 sm:pr-[112px]">
+                <div className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(12,23,17,0.04),0_18px_44px_-22px_rgba(12,23,17,0.30)]">
                   {p.art}
                 </div>
               </div>
 
-              <div className="flex flex-1 flex-col p-6 sm:p-7">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--green-deep)]">
-                  {p.eyebrow}
-                </span>
-                <h3 className="mt-3 text-[19px] font-medium leading-[1.25] tracking-[-0.01em] text-neutral-950">
-                  {p.title}
-                </h3>
-                <p className="mt-3 text-[14.5px] leading-[1.6] text-neutral-500">
-                  {p.body}
-                </p>
+              {/* The object. Two thirds of it hangs outside the card, which is
+                  what sells the depth — a drawing framed inside the padding is
+                  an icon, one breaking the edge is a photograph of a thing.
+                  `overflow-hidden` on the article does the cropping, so the
+                  PNG needs no matte of its own.
 
-                {/* Facts sit at the card foot, pinned by mt-auto so the strip
-                    aligns across the row even when the bodies differ in length. */}
-                <ul className="mt-auto flex list-none flex-wrap gap-x-2 gap-y-2 pt-6">
-                  {p.facts.map((f) => (
-                    <li
-                      key={f}
-                      className="rounded-full border border-neutral-200 px-2.5 py-1 text-[11.5px] font-medium text-neutral-600"
-                    >
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+                  The drop-shadow is deliberately light. These renders already
+                  carry their own soft contact shading, and the heavier shadow
+                  this started with read as a second one stacked under the
+                  first — a sticker stuck onto a sticker.
+
+                  Decorative: empty alt and aria-hidden, because every claim it
+                  illustrates is already written above it in text. */}
+              <Image
+                src={p.artSrc}
+                alt=""
+                aria-hidden
+                width={800}
+                height={800}
+                sizes="196px"
+                loading="lazy"
+                className="pointer-events-none absolute -bottom-6 -right-7 z-10 hidden h-auto w-[168px] select-none drop-shadow-[0_12px_20px_rgba(12,23,17,0.10)] sm:block sm:w-[196px]"
+              />
             </article>
           ))}
         </div>

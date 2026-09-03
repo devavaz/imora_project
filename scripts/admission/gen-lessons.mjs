@@ -205,6 +205,29 @@ function extractJson(raw) {
   }
 }
 
+/**
+ * A straight apostrophe BETWEEN two letters is never right in this corpus, and
+ * it arrives two different ways: the writer typing `ta'lim` for `ta’lim`, and a
+ * legitimately elided foreign word the lesson has to quote — `l'universite`,
+ * `d'admission`, `dell'ateneo`. Both want U+2019, so this is a substitution and
+ * not a judgement call.
+ *
+ * It runs before `checkBlocks` rather than instead of it: the check still holds
+ * the invariant, and a whole lesson is no longer thrown away over a glyph the
+ * re-ask cannot reliably fix — three France and Netherlands lessons failed twice
+ * each on nothing else.
+ */
+function normaliseApostrophes(node) {
+  if (typeof node === "string") return node.replace(/(\p{L})'(?=\p{L})/gu, "$1\u2019");
+  if (Array.isArray(node)) return node.map(normaliseApostrophes);
+  if (node && typeof node === "object") {
+    return Object.fromEntries(
+      Object.entries(node).map(([k, v]) => [k, normaliseApostrophes(v)]),
+    );
+  }
+  return node;
+}
+
 const contract = fs.readFileSync(path.join(briefDir, "_contract.md"), "utf8");
 let queue = plan.lessons.filter((l) => !only || only.has(l.slug));
 queue = applyShard(queue, shard);
@@ -271,6 +294,7 @@ should get more to use, not more to read.`;
       continue;
     }
 
+    parsed = normaliseApostrophes(parsed);
     const [minWords, maxWords] = wordBounds(plan, lesson);
     problems = checkBlocks(parsed, { minWords, maxWords, kinds: BLOCK_KINDS });
     if (problems.length === 0) blocks = parsed;

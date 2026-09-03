@@ -10,13 +10,18 @@ import { resolveCambridgeAsset } from "@/data/cambridge/assets";
  * Safari drops Range headers across a 302 to a different origin, so we ask
  * the route for a JSON `{ url }` and set that as `src` — R2 then handles
  * Range itself, and the bytes never transit Vercel.
+ *
+ * The signed URL is stored *with the gated path it was fetched for*, and the
+ * return value is derived from that pair rather than reset in an effect. Two
+ * things follow: there is no setState in the effect body, and — the reason it
+ * matters — switching tracks no longer serves the previous track's signed URL
+ * for the render between the new path arriving and the effect clearing it.
  */
 export function useGatedAudioSrc(path: string | null | undefined): string {
   const gated = resolveCambridgeAsset(path);
-  const [src, setSrc] = useState(gated);
+  const [signed, setSigned] = useState<{ path: string; url: string } | null>(null);
 
   useEffect(() => {
-    setSrc(gated);
     if (!gated.startsWith("/api/cambridge-audio")) return;
     const sep = gated.includes("?") ? "&" : "?";
     let cancelled = false;
@@ -24,7 +29,9 @@ export function useGatedAudioSrc(path: string | null | undefined): string {
       .then((res) => (res.ok ? res.json() : null))
       .then((body: { url?: unknown } | null) => {
         if (cancelled) return;
-        if (typeof body?.url === "string" && body.url) setSrc(body.url);
+        if (typeof body?.url === "string" && body.url) {
+          setSigned({ path: gated, url: body.url });
+        }
       })
       .catch(() => {
         /* keep the gated path — 302 or stream, depending on the route */
@@ -34,5 +41,5 @@ export function useGatedAudioSrc(path: string | null | undefined): string {
     };
   }, [gated]);
 
-  return src;
+  return signed?.path === gated ? signed.url : gated;
 }

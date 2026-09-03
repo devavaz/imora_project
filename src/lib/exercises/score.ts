@@ -11,19 +11,27 @@
  * much larger feature. Same trade the drill rate in `session-xp.ts` makes.
  */
 
-import type { ExerciseResult } from "./types";
+import { SELF_GRADED_KINDS, type ExerciseResult } from "./types";
 
 /** Paid on top of the lesson when the whole set lands first try. */
 export const PRACTICE_BONUS_XP = 10;
 
 /**
- * Every exercise right on the first attempt, none revealed.
+ * Every *graded* exercise right on the first attempt, none revealed.
  *
  * An empty set is not flawless. A lesson with no practice must not collect a
  * practice bonus, and "vacuously true" is exactly how it would.
+ *
+ * Self-graded kinds are dropped first. A flashcard's result is the reader's own
+ * "I knew it", and a bonus that a button can hand out stops meaning anything —
+ * worse, it gives an honest reader a reason not to be. `validateSet` guarantees
+ * at least one graded exercise in any set, so the filter cannot empty a real
+ * one; a set that somehow held nothing but cards scores no bonus, which is the
+ * right answer rather than a degenerate case.
  */
 export function isFlawless(results: readonly ExerciseResult[]): boolean {
-  return results.length > 0 && results.every((r) => r.firstTry && !r.revealed);
+  const graded = results.filter((r) => !SELF_GRADED_KINDS.includes(r.kind));
+  return graded.length > 0 && graded.every((r) => r.firstTry && !r.revealed);
 }
 
 /** Trailing run of first-try answers — what the bonus pill is showing. */

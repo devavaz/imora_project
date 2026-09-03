@@ -89,6 +89,12 @@ export function createDoneStore(storageKey: string): DoneStore {
       try {
         localStorage.setItem(storageKey, JSON.stringify({ done: next }));
         rawCache = undefined;
+        // Storage accepted the write, so it is the record again. Leaving
+        // `memory` set would keep `getSnapshot` short-circuiting on the array
+        // from the last failure — one full disk or one private-mode write
+        // and every lesson finished afterwards stayed invisible to the rail
+        // until a reload, with the road still locked.
+        memory = null;
       } catch {
         memory = next;
       }

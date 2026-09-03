@@ -33,6 +33,8 @@ export function isPublicPath(pathname: string | null): boolean {
   if (PUBLIC_EXACT.has(pathname)) return true;
   if (pathname.startsWith("/pricing/")) return true;
   if (pathname.startsWith("/admission/")) return true;
+  // The career map and every job page — the addresses search sends people to.
+  if (pathname === "/kasb" || pathname.startsWith("/kasb/")) return true;
   // Skill hub + course overview — not /courses/:skill/:course/:lesson
   if (/^\/courses\/[^/]+$/.test(pathname)) return true;
   if (/^\/courses\/[^/]+\/[^/]+$/.test(pathname)) return true;
