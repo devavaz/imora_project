@@ -10,7 +10,7 @@ import Image from "next/image";
  * Imora is not a test-prep app. A student here makes four decisions in
  * sequence — what band, which country, which application, which job — and the
  * product has a surface for each: /tests and /drills, the 23 country tracks
- * under /admission, the mentoring beside them, and the 50 field maps at
+ * under /admission, the mentoring beside them, and the 51 field maps at
  * /kasb. A visitor cannot infer any of that from the feature rows further
  * down; those prove individual capabilities (marking, karaoke, a shortlist)
  * and say nothing about scope. So this block sits directly under the hero and
@@ -337,7 +337,7 @@ function CareerLadder() {
   const DOT = "var(--green)";
 
   return (
-    <Figure label="Career map" stat="50 fields" footnote="800+ jobs · pay, entry, English">
+    <Figure label="Career map" stat="51 fields" footnote="800+ jobs · pay, entry, English">
       <div className="relative h-[76px]">
         {/* The rise, drawn *before* the rungs so it paints under their dots.
             A `-z-10` on the SVG instead put it behind the card's own white
@@ -416,7 +416,7 @@ const PILLARS: {
     step: "01",
     eyebrow: "Prepare",
     title: "The exam, exactly",
-    body: "200+ real Cambridge papers on a rebuilt test-day screen, 2,700+ drills cut by question type, and AI that marks writing and speaking against all four official criteria.",
+    body: "206 real exam papers on a rebuilt test-day screen — 76 of them Cambridge, the rest from fourteen partner books — 2,700+ drills cut by question type, and AI that marks writing and speaking against all four official criteria.",
     tint: "sky",
     art: <BandReport />,
     artSrc: "/landing/pillars/01-prepare.png",
@@ -446,11 +446,11 @@ const PILLARS: {
     step: "04",
     eyebrow: "Work",
     title: "The job the degree is for",
-    body: "Fifty fields mapped job by job: what a day in it is, whether it needs a diploma, how long to a first salary, and the English level it actually asks for — because that is the number the exam upstairs was always about.",
+    body: "Fifty-one fields mapped job by job: what a day in it is, whether it needs a diploma, how long to a first salary, and the English level it actually asks for — because that is the number the exam upstairs was always about.",
     tint: "lilac",
     art: <CareerLadder />,
     artSrc: "/landing/pillars/04-work.png",
-    facts: ["50 fields", "800+ jobs", "Entry + English"],
+    facts: ["51 fields", "800+ jobs", "Entry + English"],
   },
 ];
 

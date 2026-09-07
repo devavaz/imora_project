@@ -39,7 +39,7 @@ import {
   type AnswerValue,
 } from "../reading/reading-questions";
 import { CdQuestions } from "../cd-questions";
-import { SectionTranscript } from "./section-transcript";
+import { AnswerTranscript } from "./answer-transcript";
 import { resolveLayoutProfile } from "@/data/cambridge/layout-profiles";
 
 import type { MockHooks } from "@/lib/mock-exam";
@@ -400,6 +400,20 @@ export function ListeningExam({
     [visibleSections],
   );
 
+  /**
+   * The lowest question number the reader got wrong — the one place in the
+   * transcript column worth arriving at. Computed once here rather than by
+   * four independent panes each deciding to scroll itself into view.
+   */
+  const firstWrongQuestion = useMemo(() => {
+    if (!submitted) return null;
+    const wrong = Object.keys(correctAnswers)
+      .map(Number)
+      .filter((q) => Number.isFinite(q) && !isAnswerCorrect(answers[q], correctAnswers[q]))
+      .sort((a, b) => a - b);
+    return wrong[0] ?? null;
+  }, [submitted, correctAnswers, answers]);
+
   const audioLive = audioStarted && !isPaused && !submitted && !submitting;
 
   return (
@@ -563,6 +577,13 @@ export function ListeningExam({
               {visibleSections.map((section) => {
                 const text =
                   reviewTranscripts[section.number] || section.transcript || "";
+                // Only the section that actually holds the paper's first wrong
+                // answer scrolls itself into view. With all four doing it the
+                // reader landed on Section 4's — the last effect to run wins.
+                const ownsFirstWrong =
+                  firstWrongQuestion !== null &&
+                  firstWrongQuestion >= section.questionRange[0] &&
+                  firstWrongQuestion <= section.questionRange[1];
                 return (
                   <div key={section.number} className="space-y-2.5">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -572,7 +593,14 @@ export function ListeningExam({
                       </span>
                     </p>
                     {text ? (
-                      <SectionTranscript text={text} />
+                      <AnswerTranscript
+                        transcript={text}
+                        groups={section.groups ?? []}
+                        correctAnswers={correctAnswers}
+                        range={section.questionRange}
+                        autoFocusFirstWrong={ownsFirstWrong}
+                        isCorrect={(q) => isAnswerCorrect(answers[q], correctAnswers[q])}
+                      />
                     ) : (
                       <p className="text-sm text-slate-400 italic">
                         Transcript unavailable.

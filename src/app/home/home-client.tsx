@@ -60,14 +60,9 @@ import {
 } from "@/lib/daily-rewards";
 import { dailyRewardState } from "@/lib/streak";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
-// Vocabulary library summary (real deck word counts; SRS progress not tracked
-// yet) — from deck-stats, not ./data, to keep word lists out of this bundle.
-import {
-  DECK_STATS,
-  VOCAB_DECK_COUNT,
-  VOCAB_MAX_DECK,
-  VOCAB_TOTAL_WORDS,
-} from "@/app/vocabulary/deck-stats";
+// Vocabulary library summary — deck sizes read from the corpus by the server
+// page and passed down, so this bundle carries no word list and no counts.
+import type { VocabStats } from "@/lib/content/vocabulary";
 
 // Modals are closed by default — load only when opened.
 const OnboardingModal = dynamic(() => import("@/components/OnboardingModal"), {
@@ -255,6 +250,8 @@ type HomeClientProps = {
   /** Server-loaded payload from session cookie — paints before client auth. */
   initialData?: HomeQueryData | null;
   initialUid?: string | null;
+  /** Deck sizes for the vocabulary card, read from the corpus on the server. */
+  vocab: VocabStats;
 };
 
 /** `/api/home` answered, but not with a payload. Carries the status so the
@@ -314,6 +311,7 @@ const MOTIVATION_QUOTES = [
 export default function HomeClient({
   initialData = null,
   initialUid = null,
+  vocab,
 }: HomeClientProps) {
   const queryClient = useQueryClient();
   const { showXp } = useXpPill();
@@ -931,7 +929,7 @@ export default function HomeClient({
             <button
               type="button"
               onClick={() => void refetchHome()}
-              className="shrink-0 rounded-full border border-amber-500/40 px-3 py-1.5 text-xs font-bold text-amber-600 transition hover:bg-amber-500/15 dark:text-amber-400"
+              className="shrink-0 rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-bold text-amber-600 transition hover:bg-amber-500/15 dark:text-amber-400"
             >
               Try again
             </button>
@@ -1525,21 +1523,21 @@ export default function HomeClient({
                       <BookOpen size={20} weight="duotone" className="text-emerald-500 max-md:size-[16px]" />
                       <span className="text-sm font-black text-foreground max-md:text-xs">Vocabulary</span>
                     </div>
-                    <span className="tag">{VOCAB_DECK_COUNT} decks</span>
+                    <span className="tag">{vocab.deckCount} decks</span>
                   </div>
 
                   <div className="mt-3 flex items-baseline gap-1">
-                    <span className="text-2xl font-black text-foreground max-md:text-xl">{VOCAB_TOTAL_WORDS}</span>
+                    <span className="text-2xl font-black text-foreground max-md:text-xl">{vocab.distinctWords}</span>
                     <span className="text-xs font-semibold text-muted">words ready to learn</span>
                   </div>
 
                   {/* Library composition — one bar per deck, sized by word count */}
                   <div className="mt-3 flex h-[44px] items-end gap-1.5 max-md:h-[38px]">
-                    {DECK_STATS.map((d) => (
+                    {vocab.decks.map((d) => (
                       <div
                         key={d.id}
                         className="flex-1 rounded-[3px] bg-emerald-500/25 transition-all duration-500 hover:bg-emerald-500/45"
-                        style={{ height: `${Math.max(16, (d.total / VOCAB_MAX_DECK) * 100)}%` }}
+                        style={{ height: `${Math.max(16, (d.total / vocab.maxDeck) * 100)}%` }}
                         title={`${d.title} · ${d.total} words`}
                       />
                     ))}

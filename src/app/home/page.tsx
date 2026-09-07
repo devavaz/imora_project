@@ -1,4 +1,5 @@
 import { getUser } from "@/lib/auth-server";
+import { getVocabStats } from "@/lib/content/vocabulary";
 import { getHomePayload, toPlainHomePayload } from "@/lib/home-data";
 import HomeClient from "./home-client";
 
@@ -10,10 +11,13 @@ export const dynamic = "force-dynamic";
  * auth + /api/home waterfall for returning users.
  */
 export default async function HomePage() {
-  const user = await getUser();
+  // Deck sizes for the vocabulary card. Read from the corpus files (memoised
+  // per instance, ~1ms) rather than typed into a client module, so the card
+  // cannot drift from the decks and the client bundle carries no counts.
+  const [user, vocab] = await Promise.all([getUser(), getVocabStats()]);
 
   if (!user) {
-    return <HomeClient initialData={null} initialUid={null} />;
+    return <HomeClient initialData={null} initialUid={null} vocab={vocab} />;
   }
 
   let initialData: Parameters<typeof HomeClient>[0]["initialData"] = null;
@@ -26,5 +30,5 @@ export default async function HomePage() {
     // Client will recover via /api/home after auth.
   }
 
-  return <HomeClient initialData={initialData} initialUid={user.uid} />;
+  return <HomeClient initialData={initialData} initialUid={user.uid} vocab={vocab} />;
 }

@@ -17,7 +17,7 @@ export default function BottomNav() {
 
   const items = [
     ...track.mobileItems,
-    { href: "/profile", label: "Profile", icon: UserCircle, tint: "", match: undefined },
+    { href: "/profile", label: "Profile", icon: UserCircle, match: undefined },
   ];
 
   return (

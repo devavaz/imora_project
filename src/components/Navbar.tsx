@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useState, Suspense, useRef } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
@@ -18,6 +18,7 @@ import NavFlyout from "@/components/track/NavFlyout";
 import {
   getTrack,
   isNavGroup,
+  NAV_ICON,
   navSectionsFor,
   trackFromPath,
   type NavSection,
@@ -47,7 +48,6 @@ function NavbarContent() {
               href: adminUrl,
               label: "Admin",
               icon: ShieldCheck,
-              tint: "text-foreground",
               match: () => false,
             },
           ],
@@ -70,8 +70,29 @@ function NavbarContent() {
     setAuthOpen(true);
   };
 
-  // After first paint, warm the routes users open most — makes nav feel instant.
+  /**
+   * After first paint, warm the handful of routes a reader actually opens
+   * next. Prefetching is a *sample*, not a sitemap.
+   *
+   * This list used to name all fifty career-map fields, which cost **986 KB of
+   * RSC payloads on every page load of the entire site** — measured on
+   * `/pricing`, a page with one link to `/kasb` and nothing else to do with
+   * it. Fifty fields warmed so that the one a reader might open is instant is
+   * a megabyte spent to save a hundred kilobytes, and it was spent on every
+   * visit, including the visits that never touched the career map.
+   *
+   * `/kasb` is warmed instead: it is the door, and once a reader is standing
+   * in it Next's own `<Link>` prefetching warms the fields actually on screen.
+   *
+   * Warmed once per page load, not once per `router` identity — that
+   * dependency changed four times on a cold load, so every route in this list
+   * was fetched four times over.
+   */
+  const warmed = useRef(false);
   useEffect(() => {
+    if (warmed.current) return;
+    warmed.current = true;
+
     const routes = [
       "/home",
       "/drills/reading",
@@ -81,56 +102,7 @@ function NavbarContent() {
       "/planner",
       "/vocabulary",
       "/admission",
-      "/kasb/it",
-      "/kasb/moliya",
-      "/kasb/tibbiyot",
-      "/kasb/talim",
-      "/kasb/turizm",
-      "/kasb/qurilish",
-      "/kasb/huquq",
-      "/kasb/marketing",
-      "/kasb/logistika",
-      "/kasb/sanoat",
-      "/kasb/kadrlar",
-      "/kasb/jurnalistika",
-      "/kasb/dizayn",
-      "/kasb/energetika",
-      "/kasb/aviatsiya",
-      "/kasb/psixologiya",
-      "/kasb/tadqiqot",
-      "/kasb/ekologiya",
-      "/kasb/dengiz",
-      "/kasb/oyin",
-      "/kasb/kino",
-      "/kasb/veterinariya",
-      "/kasb/moda",
-      "/kasb/diplomatiya",
-      "/kasb/sport",
-      "/kasb/arxitektura",
-      "/kasb/aktuar",
-      "/kasb/musiqa",
-      "/kasb/kosmik",
-      "/kasb/mehmonxona",
-      "/kasb/sotsial",
-      "/kasb/patent",
-      "/kasb/oziqovqat",
-      "/kasb/yadro",
-      "/kasb/farmatsevt",
-      "/kasb/radiologiya",
-      "/kasb/klimat",
-      "/kasb/robotika",
-      "/kasb/gemmologiya",
-      "/kasb/bioinformatika",
-      "/kasb/logopediya",
-      "/kasb/geologiya",
-      "/kasb/kiberxavfsizlik",
-      "/kasb/shahar",
-      "/kasb/okyanografiya",
-      "/kasb/sanat",
-      "/kasb/perfuziya",
-      "/kasb/tarjimon",
-      "/kasb/fotografiya",
-      "/kasb/dietologiya",
+      "/kasb",
       "/news",
     ];
     let cancelled = false;
@@ -239,7 +211,7 @@ function NavbarContent() {
                         <Icon
                           size={20}
                           weight={isActive ? "fill" : "duotone"}
-                          className={isActive ? "text-primary" : item.tint}
+                          className={isActive ? "text-primary" : NAV_ICON}
                         />
                         <div className="flex flex-1 items-center gap-1 min-w-0">
                           <span className="truncate">{item.label}</span>
@@ -306,7 +278,7 @@ function NavbarContent() {
                 <UserCircle
                   size={26}
                   weight={pathname === "/profile" ? "fill" : "duotone"}
-                  className={`shrink-0 ${pathname === "/profile" ? "text-primary" : "text-foreground/70"}`}
+                  className={`shrink-0 ${pathname === "/profile" ? "text-primary" : NAV_ICON}`}
                 />
               )}
               <span className="min-w-0 flex-1 truncate text-sm font-bold">
@@ -385,7 +357,7 @@ function NavbarContent() {
             ) : (
               <button
                 onClick={openSignIn}
-                className="rounded-full border-[1.5px] border-foreground px-4 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-foreground hover:text-white"
+                className="rounded-lg border-[1.5px] border-foreground px-4 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-foreground hover:text-white"
               >
                 Sign in
               </button>

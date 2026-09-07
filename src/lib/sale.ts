@@ -146,15 +146,13 @@ export function showsSaleBar(pathname: string | null | undefined): boolean {
   }
 
   // Reading/listening drill player uses the exam shell — same rule as a paper.
-  // /drills/listening and /drills/reading are hubs, not players: static routes
-  // win over /drills/[type], so they can never be a drill id.
-  if (
-    segments[0] === "drills" &&
-    segments.length >= 2 &&
-    segments[1] !== "listening" &&
-    segments[1] !== "reading"
-  ) {
-    return false;
+  // /drills/listening, /drills/reading, /drills/writing and /drills/speaking
+  // are hubs, not players: static routes win over /drills/[type], so they can
+  // never be a drill id. A writing/speaking *player* sits one segment deeper
+  // (/drills/writing/<kind>) and is a full-height board like the grammar path.
+  if (segments[0] === "drills" && segments.length >= 2) {
+    const hub = ["listening", "reading", "writing", "speaking"].includes(segments[1]!);
+    if (!hub || segments.length >= 3) return false;
   }
 
   // Path boards are full-viewport — the bar would push Start lesson off a

@@ -2,7 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
-import type { Edge, Field, Job } from "@/data/kasb/layout";
+import type { Edge, Field } from "@/data/kasb/layout";
+import type { TeaserJob } from "@/lib/kasb/body";
 import type { KasbSource } from "@/data/kasb/sources-core";
 import * as intentStore from "@/lib/kasb/intent";
 import { JobPanel } from "../job-panel";
@@ -16,8 +17,8 @@ export function JobPage({
   sources,
 }: {
   field: Field;
-  job: Job;
-  jobs: Job[];
+  job: TeaserJob;
+  jobs: TeaserJob[];
   edges: Edge[];
   sources: KasbSource[];
 }) {

@@ -5,11 +5,12 @@
  *
  * Episode: "Stress-free family meals" (ep-260625). Audio already downloaded to
  * public/bbc/. Transcript + vocab come from the cached episode page (/tmp/ep.html).
- * Writes src/data/bbc/episodes.json.
+ * Writes content/podcast/episodes/<id>.json for each demo episode.
  *
  * NOTE: BBC content — local demo only. Secure a licence before publishing.
  */
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { saveEpisodes } from "../lib/podcast-episodes.mjs";
 import { resolve, dirname, join } from "node:path";
 
 const ROOT = resolve(dirname(new URL(import.meta.url).pathname), "../..");
@@ -54,7 +55,6 @@ const episodes = [
   },
 ];
 
-mkdirSync(join(ROOT, "src/data/bbc"), { recursive: true });
-writeFileSync(join(ROOT, "src/data/bbc/episodes.json"), JSON.stringify(episodes, null, 2) + "\n");
-console.log(`✓ Wrote src/data/bbc/episodes.json — ${episodes.length} episode(s)`);
+saveEpisodes(episodes);
+console.log(`✓ Wrote content/podcast/episodes/ — ${episodes.length} episode(s)`);
 console.log(`  transcript: ${episodes[0].transcript.length} chars · vocab: ${episodes[0].vocab.length}`);

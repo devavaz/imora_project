@@ -5,7 +5,7 @@
  * Many seeded listening sections have an empty `transcript` — students see
  * nothing when they "review transcripts" after submitting. This transcribes the
  * section's audio (pulled from R2) with Gemini and writes it into the test JSON.
- * Re-seed afterwards: `node scripts/seed-firestore.mjs --only=cambridge`.
+ * Re-seed afterwards: `node scripts/db/seed-firestore.mjs --only=cambridge`.
  *
  * R2 key for a section = its `audioUrl` minus the leading slash, e.g.
  *   /cambridge/cambridge-3/test-1/listening-section-1.mp3
@@ -235,7 +235,7 @@ for (const [path, { json, items }] of byPath) {
       if (err.message === "DAILY_CAP") {
         console.error("\n⛔ Gemini daily free-tier quota exhausted — stopping. Re-run tomorrow to continue (idempotent).");
         console.log(`\nDone (partial). transcribed=${done} failed=${failed}`);
-        console.log("Next: node scripts/seed-firestore.mjs --only=cambridge   (to publish what's done)");
+        console.log("Next: node scripts/db/seed-firestore.mjs --only=cambridge   (to publish what's done)");
         process.exit(2);
       }
       console.error(`  ✗ ${t.key}: ${err.message || err}`);
@@ -245,5 +245,5 @@ for (const [path, { json, items }] of byPath) {
 }
 
 console.log(`\nDone. transcribed=${done} failed=${failed}`);
-console.log("Next: node scripts/seed-firestore.mjs --only=cambridge   (to publish)");
+console.log("Next: node scripts/db/seed-firestore.mjs --only=cambridge   (to publish)");
 if (failed) process.exitCode = 1;

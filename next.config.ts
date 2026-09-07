@@ -4,7 +4,13 @@ import type { NextConfig } from "next";
 const CAMBRIDGE_BOOKS = ["./src/data/cambridge/books/**/*"];
 /** TTS listening bodies (~3.4MB). Listing uses episodes-index.json; only
  *  drill-open routes read the full catalog via fs. Do not add this to /home. */
-const TTS_EPISODES = ["./src/data/tts/episodes.json"];
+// The manifest plus the answer timings beside it. Both are read with `fs`, so
+// NFT cannot see either — a missing timings file is silent (review just loses
+// its replay buttons), which is exactly why it has to be listed here.
+const TTS_EPISODES = [
+  "./src/data/tts/episodes.json",
+  "./src/data/tts/timings/**",
+];
 /**
  * Grammar curriculum lesson bodies and the practice sets that follow them, both
  * read off disk (bodies.server.ts / practice.server.ts). Two globs, one const:
@@ -45,8 +51,8 @@ const nextConfig: NextConfig = {
     "/api/admin/cambridge-assets": CAMBRIDGE_BOOKS,
     "/api/speaking/cues": CAMBRIDGE_BOOKS,
     "/api/planner/**": CAMBRIDGE_BOOKS,
-    "/podcast/[id]": ["./src/data/bbc/episodes.json"],
     "/grammar": CURRICULUM_LESSONS,
+    "/grammar/**": CURRICULUM_LESSONS,
     // The lesson-XP route resolves a curriculum node by reading its body off
     // disk — without this entry every `/curriculum` completion 400s in
     // production while working fine locally.
@@ -192,6 +198,26 @@ const nextConfig: NextConfig = {
       // hands its ranking over rather than competing with the new one — it has
       // been in the sitemap, and it is what any existing link points at.
       { source: "/curriculum", destination: "/grammar", permanent: true },
+      // The Writing hub's Skills tab is gone — folded into Task 1/Task 2 (see
+      // src/data/drills/productive/kinds.ts). Old links land on the tab or
+      // type page closest to what they trained, permanently.
+      {
+        source: "/drills/writing",
+        has: [{ type: "query", key: "tab", value: "skills" }],
+        destination: "/drills/writing?tab=task-2",
+        permanent: true,
+      },
+      { source: "/drills/writing/thesis", destination: "/drills/writing?tab=task-2", permanent: true },
+      { source: "/drills/writing/error-hunt", destination: "/drills/writing?tab=task-2", permanent: true },
+      { source: "/drills/writing/chart-overview", destination: "/drills/writing?tab=task-1", permanent: true },
+      // paraphrase, cohesion and examiner-eye are now type-tied rounds inside
+      // each Task 2 type's own session (see TASK2_COHESION / TASK2_EXAMINER
+      // in task-content.ts); sprint closes that same session. None has a
+      // standalone page any more.
+      { source: "/drills/writing/paraphrase", destination: "/drills/writing?tab=task-2", permanent: true },
+      { source: "/drills/writing/cohesion", destination: "/drills/writing?tab=task-2", permanent: true },
+      { source: "/drills/writing/examiner-eye", destination: "/drills/writing?tab=task-2", permanent: true },
+      { source: "/drills/writing/sprint", destination: "/drills/writing?tab=task-2", permanent: true },
     ];
   },
 

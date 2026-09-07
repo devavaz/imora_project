@@ -19,7 +19,7 @@ import {
   packageAccent,
   type AdmissionLessonBlock,
 } from "@/data/admission/packages";
-import { getAdmissionLessonSources } from "@/data/admission/sources";
+import type { LessonSource } from "@/data/courses/sources";
 import { useAdmissionProgress } from "@/lib/admission/lesson-notes";
 import { packageLessonKey } from "@/lib/lessons/keys";
 import { useLessonXp } from "@/lib/lessons/progress-client";
@@ -48,7 +48,14 @@ function pick(v: string | string[] | undefined): string {
  * so clearing storage re-ticks the lesson but never re-pays it.
  * Unwritten lessons stay inert segments rather than dead links.
  */
-export function LessonClient({ blocks }: { blocks: AdmissionLessonBlock[] }) {
+export function LessonClient({
+  blocks,
+  sources,
+}: {
+  blocks: AdmissionLessonBlock[];
+  /** Resolved by the server page — see the note there. */
+  sources: LessonSource[];
+}) {
   const params = useParams();
   const packageId = pick(params.packageId);
   const lessonSlug = pick(params.lessonSlug);
@@ -89,7 +96,6 @@ export function LessonClient({ blocks }: { blocks: AdmissionLessonBlock[] }) {
   // Either store counts as finished: the device's own tick, or the server's —
   // which is the one that survives a new phone.
   const done = isDone(pkg.slug, lesson.slug) || isPaidFor(lessonKeyForXp);
-  const sources = getAdmissionLessonSources(pkg.slug, lesson.slug);
   const isLast = !next;
   const streak = profile?.streak || 0;
   const xp = profile?.xp || 0;

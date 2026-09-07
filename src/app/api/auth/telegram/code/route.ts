@@ -8,8 +8,8 @@ import { callerKey, checkRateLimit } from "@/lib/rate-limit";
  *
  * The code is minted by the Telegram bot (get9-admin project) when the user
  * sends /login. The bot writes a `loginCodes/{code}` document; here we verify
- * it, burn it (single-use, via transaction), and mint the same custom token the
- * Mini App path produces so the client can `signInWithCustomToken`.
+ * it, burn it (single-use, via transaction), and mint a custom token so the
+ * client can `signInWithCustomToken`.
  *
  * Expected `loginCodes/{code}` shape:
  *   { telegramId, firstName, lastName?, username?, photoUrl?,

@@ -16,7 +16,7 @@
  * a letter that is not drawn on the plan fails the build.
  *
  * Writes public/drills/maps/<id>.svg (upload source of truth for R2 — see
- * scripts/upload-cambridge-to-r2.mjs --root=drills) and rewrites, per drill:
+ * scripts/media/upload-cambridge-to-r2.mjs --root=drills) and rewrites, per drill:
  *   group.imageUrl   → the plan
  *   group.choices    → the lettered positions on the plan, bare letters only
  *   group.instructions → the letter range actually drawn

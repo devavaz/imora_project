@@ -15,6 +15,7 @@ import {
   AiMarkingTile,
   CountryCompareTile,
   CareerMapTile,
+  WritingTypesTile,
 } from "@/components/landing/tiles";
 import { UniversityRow } from "@/components/landing/university-marks";
 import { Pillars } from "@/components/landing/pillars";
@@ -100,6 +101,58 @@ function RevealRow({ className, children }: { className: string; children: React
     </div>
   );
 }
+
+/*
+  The foot of a feature row.
+
+  Borrowed from the card skeleton in lieflat-charts' `mono-tokens.js` —
+  title → sub → figure → *source* — of which our rows had the first three and
+  then simply stopped. The line says what the claim above it is drawn from,
+  and every number in one is derived from the data it describes and pinned by
+  `landing-facts.test.ts`. That pinning is the point rather than a nicety: a
+  provenance line that can go stale is worse than no provenance line, because
+  it is the one element on the page claiming to have been checked.
+
+  It hangs off the container rather than sitting inside the copy column
+  because the copy swaps sides down the page — a source line that jumped left
+  and right with it would be something the reader has to find on every row
+  instead of somewhere they learn to look. Written in normal case; `.src`
+  uppercases it in CSS, so assistive tech still reads words.
+
+  The rule under it is the row's own foot, not a divider between rows: the
+  cards in that system carry no border and are separated by whitespace, so a
+  full rule in the gap would be drawing a box the design deliberately doesn't
+  have. The last row omits it — the CTA tray is the page's own ending.
+*/
+function RowFoot({ children, last = false }: { children: React.ReactNode; last?: boolean }) {
+  return (
+    <div className="container-wide mt-12 sm:mt-14">
+      <p className="src">{children}</p>
+      {!last && <div className="row-rule mt-4" />}
+    </div>
+  );
+}
+
+/*
+  The closing figures — one per step of the journey the Pillars block opens
+  with, in the same order, which is why "4 skills" keeps its place in a ladder
+  of much larger numbers: the spine matters more than the size of any rung.
+
+  They replace a dot-separated sentence that attributed every one of the 206
+  papers to Cambridge. Only 76 of them are; the rest come from fourteen partner
+  books, which the FAQ has always said and the closing line did not. Setting
+  the figures as values rather than prose is what surfaced it — a number pulled
+  out of a sentence has to survive being looked at on its own.
+
+  Pinned in `landing-facts.test.ts` against the books directory, the admission
+  catalogue and the career maps.
+*/
+const CLOSING_FIGURES: ReadonlyArray<[figure: string, caption: string]> = [
+  ["206", "Practice papers"],
+  ["4", "Skills marked by AI"],
+  ["23", "Destinations"],
+  ["51", "Career maps"],
+];
 
 // Tiny 32×22 WebP (~274B) of the park panorama — paints instantly under the
 // full hero while /newhero.webp (≈140KB) streams in.
@@ -268,6 +321,7 @@ export default function ImoraLanding() {
             </div>
             <AiMarkingTile />
           </RevealRow>
+          <RowFoot>AI marking · Writing Task 1 and 2, Speaking Parts 1–3 · Four official criteria</RowFoot>
         </section>
 
         <section className="bg-white pb-16 pt-16 sm:pb-20 sm:pt-20">
@@ -286,6 +340,7 @@ export default function ImoraLanding() {
               </p>
             </div>
           </RevealRow>
+          <RowFoot>Cambridge 1–19 and 14 partner books · 206 practice papers · 16 question types</RowFoot>
         </section>
 
         <section className="bg-white pb-16 sm:pb-20">
@@ -304,6 +359,38 @@ export default function ImoraLanding() {
             </div>
             <ListeningKaraokeTile />
           </RevealRow>
+          <RowFoot>Cambridge audio and 378 BBC Learning English episodes · Word-level karaoke timings</RowFoot>
+        </section>
+
+        {/* The third row of exam mechanics, and the one that answers "what do
+            I actually do in here". Reading and Listening are recognisable from
+            any prep app; Writing is where a candidate is most often left with
+            a blank box and a band descriptor, so the tile shows the opposite —
+            the paper's shapes, enumerated, each one openable. */}
+        <section className="bg-white pb-16 sm:pb-20">
+          <RevealRow className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
+            <WritingTypesTile />
+            <div className="relative max-w-md">
+              <RowBackdrop />
+              <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
+                A bar chart and a map
+                <br className="max-sm:hidden" /> aren&rsquo;t the same essay
+              </h2>
+              <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
+                Twelve question types, each wanting a different first sentence
+                and a different set of verbs. Open one and answer what an
+                examiner would ask about it — which overview, which comparison,
+                which verb of change — and find out on the spot.
+              </p>
+              <Link
+                href="/drills/writing"
+                className="mt-6 inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-[var(--green-deep)] transition-opacity hover:opacity-70"
+              >
+                Open the Writing drills <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </RevealRow>
+          <RowFoot>7 Task 1 visuals · 5 Task 2 question types · Every answer checked on the spot</RowFoot>
         </section>
 
         {/* ── The guidance half ────────────────────────────────────────────
@@ -336,6 +423,7 @@ export default function ImoraLanding() {
               </Link>
             </div>
           </RevealRow>
+          <RowFoot>23 destination tracks · Published fee, entry score and deadline · 7 not gated on IELTS</RowFoot>
         </section>
 
         <section className="bg-white pb-16 sm:pb-20">
@@ -347,7 +435,7 @@ export default function ImoraLanding() {
                 <br className="max-sm:hidden" /> then the degree
               </h2>
               <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
-                50 fields, mapped job by job: what the work is really like,
+                51 fields, mapped job by job: what the work is really like,
                 whether it needs a diploma, and where you can do it from. Every
                 job names the English level it asks for. Free, no account.
               </p>
@@ -360,6 +448,7 @@ export default function ImoraLanding() {
             </div>
             <CareerMapTile />
           </RevealRow>
+          <RowFoot>51 fields · 800+ jobs · Every answer researched and cited · Free, no account</RowFoot>
         </section>
 
         <section className="bg-white pb-16 sm:pb-20">
@@ -378,6 +467,7 @@ export default function ImoraLanding() {
               </p>
             </div>
           </RevealRow>
+          <RowFoot>Built from your test date, target band and session history · Replans on a missed day</RowFoot>
         </section>
 
         <section className="bg-white pb-16 sm:pb-20">
@@ -396,6 +486,7 @@ export default function ImoraLanding() {
             </div>
             <StreakTile />
           </RevealRow>
+          <RowFoot last>Exam 10 XP a correct answer · Drill 5 XP · Lesson 25 XP · Daily streak and levels</RowFoot>
         </section>
 
         {/* ── Closing CTA ─────────────────────────────────────────────────
@@ -437,14 +528,21 @@ export default function ImoraLanding() {
                     </button>
                   )}
 
-                  {/* Four facts, one per step of the journey the Pillars block
-                      opened with, in the same order. Five would not fit on one
-                      line at this size and a wrapped strip reads as a list of
-                      features rather than as a spine. */}
-                  <p className="mt-5 text-[13px] text-neutral-500">
-                    200+ Cambridge mocks · AI marking on all four skills · 23
-                    destinations · 50 career maps
-                  </p>
+                  {/* The same four facts the page has always closed on, set as
+                      values rather than prose — see CLOSING_FIGURES. A sentence
+                      makes four claims the eye reads as one; a ladder makes the
+                      scale of each one visible, which is the only reason to
+                      print a number at all. Two columns on a phone, four from
+                      `sm`: a wrapped one-line strip read as a list of features
+                      rather than as a spine, and a grid does not wrap. */}
+                  <dl className="mt-9 grid max-w-md grid-cols-2 gap-x-8 gap-y-6 sm:max-w-lg sm:grid-cols-4 sm:gap-x-6">
+                    {CLOSING_FIGURES.map(([figure, caption]) => (
+                      <div key={caption}>
+                        <dd className="fig text-[30px] sm:text-[33px]">{figure}</dd>
+                        <dt className="src mt-2">{caption}</dt>
+                      </div>
+                    ))}
+                  </dl>
                 </div>
 
                 {/*

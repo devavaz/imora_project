@@ -12,6 +12,7 @@ import {
   Clapperboard,
   Code2,
   Compass,
+  Crown,
   Factory,
   FlaskConical,
   Frame,
@@ -56,9 +57,13 @@ import {
 
 import { PageHeader } from "@/components/PageShell";
 import { Badge } from "@/components/ui/badge";
+import { CARD_CHIP } from "@/components/ProPaywall";
+import { usePro } from "@/hooks/usePro";
+import { canAccess } from "@/lib/pro/access";
+import { isKasbFieldFree } from "@/lib/pro/kasb";
 import { LangSwitch, useKasbLang } from "@/components/kasb/lang-switch";
 // Not from the `it.ts` barrel: it imports `content.ts`, which statically
-// imports all 50 fields' dossiers, so one import of `FIELDS` for a list of
+// imports all 51 fields' dossiers, so one import of `FIELDS` for a list of
 // card labels pulled ~5MB of research into this client bundle.
 import { FIELDS } from "@/data/kasb/fields";
 import { PAY_SOURCED, type Field, type FieldSlug, type Lang } from "@/data/kasb/layout";
@@ -79,12 +84,6 @@ const COPY = {
     uz: "Sohani tanlang — Oʻzbekistonda kam topiladigan yoki qabul davlatida ochiq kasblar. Pastda bugun ochiq eshiklar, tepada besh yildan keyin qayerda boʻlishingiz mumkin. Har bir ish: nima qilasiz, nima kerak va 23 ta qabul davlatida qancha toʻlanadi.",
     en: "Pick a field — work that is hard to find in Uzbekistan, or open to you in a destination country. The bottom row is the doors open to you today; the top is where you could be in five years. For every job: what you do, what you need, and what it pays in each of the 23 destination countries.",
   },
-  soonTitle: { uz: "Ergoterapiya", en: "Occupational therapy" },
-  soonBlurb: {
-    uz: "HCPC occupational therapist — NHS va reabilitatsiya qabul davlatida, UZ da alohida roʻyxat kam.",
-    en: "HCPC occupational therapist — the NHS and rehabilitation services in the destination countries; there is little separate registration in Uzbekistan.",
-  },
-  soon: { uz: "Tez orada", en: "Coming soon" },
   sampleTag: { uz: "Namuna", en: "Sample" },
   sample: {
     uz: "Maosh raqamlari hali manbaga ulanmagan — oʻylab topilgan. Tuzilmani koʻrsatish uchun turibdi.",
@@ -105,6 +104,13 @@ const COPY = {
 export function KasbHub() {
   const lang = useKasbLang();
   const t = (key: keyof typeof COPY) => COPY[key][lang];
+  // Read once here rather than in all fifty cards: `usePro` is a hook over the
+  // shared profile query, so fifty calls are fifty subscriptions to one value.
+  //
+  // `loading` counts as Pro, like every other gate on the site: a chip drawn
+  // while the profile is still in flight puts "PRO" on forty-nine cards in
+  // front of a paying reader and then takes it away again.
+  const { isPro, loading: proLoading } = usePro();
 
   return (
     <>
@@ -118,14 +124,16 @@ export function KasbHub() {
         actions={<LangSwitch lang={lang} />}
       />
 
-      {/* Four across on a wide screen. Fifty live fields and one that is not
-          built yet — the placeholder is a card rather than a hidden row,
-          because a missing card answers "bormi?" wrong. */}
+      {/* Four across on a wide screen — every field is live. */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {FIELDS.map((field) => (
-          <FieldCard key={field.slug} field={field} lang={lang} />
+          <FieldCard
+            key={field.slug}
+            field={field}
+            lang={lang}
+            isPro={isPro || proLoading}
+          />
         ))}
-        <SoonCard lang={lang} />
       </div>
 
       {!PAY_SOURCED && (
@@ -139,15 +147,6 @@ export function KasbHub() {
     </>
   );
 }
-
-/**
- * The placeholder card's chip, in the shape `/tests` already uses.
- *
- * Same component and size as the category badge on a test card, so a reader
- * moving between the two boards is reading one vocabulary rather than two.
- */
-const CARD_CHIP = "text-xsmall px-1.5 py-0 font-medium";
-const CHIP_NEUTRAL = "border-border/70 bg-background/50 text-muted-foreground";
 
 /** Glyph and hue per field — chrome, so it lives with the page, not the data. */
 const LOOK: Record<FieldSlug, { icon: React.ElementType; tint: string }> = {
@@ -201,11 +200,23 @@ const LOOK: Record<FieldSlug, { icon: React.ElementType; tint: string }> = {
   tarjimon: { icon: Languages, tint: "#2563eb" },
   fotografiya: { icon: Camera, tint: "#171717" },
   dietologiya: { icon: Apple, tint: "#65a30d" },
+  ergoterapiya: { icon: Activity, tint: "#0d9f6e" },
 };
 
-function FieldCard({ field, lang }: { field: Field; lang: Lang }) {
+/**
+ * One field.
+ *
+ * The card is never itself locked — a reader has to be able to see what the
+ * fifty landscapes are before deciding whether one is worth paying for, and a
+ * grid of grey padlocks says nothing about any of them. The chip is the whole
+ * signal: the free field carries none, and everything else says Pro, so the
+ * shape of the offer is legible from the hub without a single card being taken
+ * away.
+ */
+function FieldCard({ field, lang, isPro }: { field: Field; lang: Lang; isPro: boolean }) {
   const { icon: Icon, tint } = LOOK[field.slug];
   const copy = fieldCopy(field, lang);
+  const locked = !canAccess(isPro, isKasbFieldFree(field.slug));
 
   return (
     <Link
@@ -229,8 +240,14 @@ function FieldCard({ field, lang }: { field: Field; lang: Lang }) {
           className="mb-1.5 block h-[3px] w-[22px] rounded-full"
           style={{ backgroundColor: tint }}
         />
-        <h2 className="text-base font-semibold leading-tight tracking-tight text-foreground">
+        <h2 className="flex items-center gap-1.5 text-base font-semibold leading-tight tracking-tight text-foreground">
           {copy.label}
+          {locked && (
+            <Badge variant="secondary" className={cn(CARD_CHIP, "gap-1")}>
+              <Crown className="h-2.5 w-2.5" />
+              Pro
+            </Badge>
+          )}
         </h2>
         <p className="text-sm leading-snug text-muted-foreground">{copy.blurb}</p>
       </div>
@@ -238,34 +255,3 @@ function FieldCard({ field, lang }: { field: Field; lang: Lang }) {
   );
 }
 
-function SoonCard({ lang }: { lang: Lang }) {
-  return (
-    <div className="pane relative flex min-h-[13.5rem] flex-col overflow-hidden p-5 opacity-70 lg:min-h-[16rem]">
-      <div className="relative flex shrink-0 flex-wrap items-center gap-1">
-        <Badge variant="outline" className={cn(CARD_CHIP, CHIP_NEUTRAL)}>
-          {COPY.soon[lang]}
-        </Badge>
-      </div>
-
-      <span
-        aria-hidden
-        className="pointer-events-none flex flex-1 items-center justify-center text-muted-foreground/40"
-      >
-        <Activity className="h-28 w-28" strokeWidth={1.5} />
-      </span>
-
-      <div className="relative space-y-1.5">
-        <span
-          aria-hidden
-          className="mb-1.5 block h-[3px] w-[22px] rounded-full bg-border"
-        />
-        <h2 className="text-base font-semibold leading-tight tracking-tight text-foreground">
-          {COPY.soonTitle[lang]}
-        </h2>
-        <p className="text-sm leading-snug text-muted-foreground">
-          {COPY.soonBlurb[lang]}
-        </p>
-      </div>
-    </div>
-  );
-}

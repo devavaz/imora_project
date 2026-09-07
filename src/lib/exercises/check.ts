@@ -1,6 +1,6 @@
 /**
  * Grading and shuffling for lesson exercises. Pure, zero imports — the same
- * `@shared` rules as `types.ts`, so the phone grades identically to the web.
+ * rule as `types.ts`.
  *
  * The interesting work here is not "is this string equal to that string". It is
  * the three things that make an authored exercise wrong in production:
@@ -17,11 +17,13 @@
 import {
   EXERCISE_LADDER,
   type BuilderExercise,
+  type ChoiceExercise,
   type ErrorHuntExercise,
   type Exercise,
   type ExerciseKind,
   type FlashcardExercise,
   type GapExercise,
+  type MatchingExercise,
   type VerdictExercise,
 } from "./types";
 
@@ -56,6 +58,47 @@ export function joinTokens(tokens: readonly string[]): string {
   let out = "";
   for (const token of tokens) out = joinStep(out, token);
   return normalizeSentence(out);
+}
+
+/**
+ * Lowercase the first character and nothing else.
+ *
+ * The *first* character is the only one a sentence frame owns: everything after
+ * it is either a proper noun or a genuine capitalisation choice, and folding
+ * those would forgive an error rather than a frame.
+ */
+function decapitalise(s: string): string {
+  return s ? s[0].toLowerCase() + s.slice(1) : s;
+}
+
+/**
+ * The sentence minus its frame — the opening capital and the closing mark.
+ *
+ * A tile bank used to carry both: exactly one tile began with a capital and
+ * exactly one ended in a full stop, which pinned the first and last words
+ * before the reader had read any of them. Measured over the corpus, 59 of 73
+ * builders handed over both endpoints that way, so an inversion exercise could
+ * be half-solved by typography and finished by elimination.
+ *
+ * So the frame moved out of the data and into the UI: tiles are bare, and the
+ * answer line prints the capital on whichever tile is placed first and the
+ * terminator after whichever is placed last. Grading has to forgive exactly
+ * that much and no more — `normalizeSentence` still refuses to fold an internal
+ * comma or a mid-answer full stop, because those are the grammar.
+ *
+ * Only a *trailing* mark is stripped: `punctuation` and `linking-adverbials`
+ * both build two sentences, and the period between them is the lesson.
+ */
+export function unframeSentence(s: string): string {
+  return decapitalise(normalizeSentence(s).replace(/[.?!]+$/, "").trim());
+}
+
+/**
+ * The mark the answer line prints after the last tile, or "" for an answer
+ * that is a phrase rather than a sentence (`complex-noun-phrases`).
+ */
+export function sentenceTerminator(sentence: string): string {
+  return /[.?!]+$/.exec(normalizeSentence(sentence))?.[0] ?? "";
 }
 
 /** Append one tile to a partial sentence, applying the spacing rule once. */
@@ -105,6 +148,68 @@ export function shuffledBank(exercise: BuilderExercise): string[] {
 }
 
 /**
+ * The right column's order: pair indices, in the order they are shown.
+ *
+ * Authors write `pairs` in the order that reads best, so without this the
+ * answer is "tap straight across" and the exercise tests nothing. The shuffle
+ * is seeded from the id like every other one here, so server, client, re-render
+ * and phone all deal the same board.
+ *
+ * **A shuffle is allowed to come back as the identity, and that is the one
+ * outcome this has to prevent.** One exercise in a few dozen would otherwise
+ * ship already solved — and it would be the kind of bug nobody reports, because
+ * the reader just breezes through it. Rotating by one is enough: it is
+ * deterministic, it keeps the permutation arbitrary, and it cannot itself be
+ * the identity for the lengths this kind allows.
+ */
+export function matchingRights(exercise: MatchingExercise): number[] {
+  const order = exercise.pairs.map((_, i) => i);
+  const shuffled = seededShuffle(order, seedFrom(exercise.id));
+  if (shuffled.length > 1 && shuffled.every((at, i) => at === i)) {
+    return shuffled.map((_, i) => shuffled[(i + 1) % shuffled.length]);
+  }
+  return shuffled;
+}
+
+/**
+ * The display order for a `choice` or `gap` exercise's options: entry `i` is
+ * the authored index to draw in position `i`.
+ *
+ * **Authoring put the key first, every time.** Across `task-content.ts` and
+ * `task1-sourced.ts` all 100 `answer` fields are `0` — an author writes the
+ * right answer, then thinks of the wrong ones, and nothing ever moved it. A
+ * reader who taps the top row scores full marks on every one of those
+ * exercises without reading the question, which is worse than a broken item:
+ * it is a drill that returns a perfect score for no skill, and the reader
+ * has no way to tell.
+ *
+ * Fixing it at the data layer would mean re-keying every exercise by hand and
+ * trusting the next batch to be different. Permuting on the way to the screen
+ * fixes the corpus that exists and immunises the one that has not been
+ * written yet.
+ *
+ * Deterministic from the exercise id, like `shuffledBank` and
+ * `matchingRights`: server and client agree, and a re-render cannot reshuffle
+ * the options under a reader's finger mid-answer. The identity guard is there
+ * for the same reason it is on `matchingRights` — without it a short option
+ * list can hash straight back to the order it came in, and that exercise
+ * ships answer-first anyway.
+ *
+ * This is a *view* concern: `answer` still indexes the authored array, so
+ * `checkChoice` / `checkGap` and every stored result stay in authored index
+ * space. Callers map a tapped position back through this array before
+ * reporting it.
+ */
+export function optionOrder(id: string, count: number): number[] {
+  const order = Array.from({ length: count }, (_, i) => i);
+  const shuffled = seededShuffle(order, seedFrom(id));
+  if (shuffled.length > 1 && shuffled.every((at, i) => at === i)) {
+    return shuffled.map((_, i) => shuffled[(i + 1) % shuffled.length]);
+  }
+  return shuffled;
+}
+
+/**
  * A flashcard grades itself: the reader tells us whether they recalled it.
  *
  * There is nothing to compare against — that is the kind's definition, not a
@@ -120,8 +225,28 @@ export function checkVerdict(exercise: VerdictExercise, picked: boolean): boolea
   return picked === exercise.correct;
 }
 
+export function checkChoice(exercise: ChoiceExercise, picked: number): boolean {
+  return picked === exercise.answer;
+}
+
 export function checkGap(exercise: GapExercise, picked: number): boolean {
   return picked === exercise.answer;
+}
+
+/**
+ * One pairing, graded on its own.
+ *
+ * Both arguments index `pairs`, which is what makes the whole kind cheap: a
+ * left card and a right card belong together exactly when they came from the
+ * same entry. The *exercise* is settled by the deck once every pair is placed;
+ * this only ever answers "does this one go here".
+ */
+export function checkMatch(
+  _exercise: MatchingExercise,
+  left: number,
+  right: number,
+): boolean {
+  return left === right;
 }
 
 export function checkErrorHunt(exercise: ErrorHuntExercise, picked: number): boolean {
@@ -129,9 +254,12 @@ export function checkErrorHunt(exercise: ErrorHuntExercise, picked: number): boo
 }
 
 export function checkBuilder(exercise: BuilderExercise, picked: readonly string[]): boolean {
-  const answer = joinTokens(picked);
+  // Compared unframed: the opening capital and the closing mark are drawn by
+  // the answer line, not placed by the reader, so they are not theirs to get
+  // wrong. Everything between the two is still graded exactly.
+  const answer = unframeSentence(joinTokens(picked));
   if (!answer) return false;
-  return exercise.accept.some((candidate) => normalizeSentence(candidate) === answer);
+  return exercise.accept.some((candidate) => unframeSentence(candidate) === answer);
 }
 
 export function checkExercise(
@@ -141,10 +269,18 @@ export function checkExercise(
   switch (exercise.kind) {
     case "flashcard":
       return typeof answer === "boolean" && checkFlashcard(exercise, answer);
+    case "choice":
+      return typeof answer === "number" && checkChoice(exercise, answer);
     case "verdict":
       return typeof answer === "boolean" && checkVerdict(exercise, answer);
     case "gap":
       return typeof answer === "number" && checkGap(exercise, answer);
+    case "matching":
+      // A matching exercise has no single answer to check — it is graded pair
+      // by pair through `checkMatch`, and "correct" only means every pair has
+      // been placed. Answering here would have to invent a wire format for a
+      // whole board, which is exactly the state the deck already holds.
+      return Array.isArray(answer) && answer.length === exercise.pairs.length;
     case "error-hunt":
       return typeof answer === "number" && checkErrorHunt(exercise, answer);
     case "builder":
@@ -172,7 +308,7 @@ export function matchTiles(
   bank: readonly string[],
   sentence: string,
 ): string[] | null {
-  const target = normalizeSentence(sentence);
+  const target = unframeSentence(sentence);
   if (!target) return null;
   const used = new Array<boolean>(bank.length).fill(false);
   const picked: string[] = [];
@@ -183,10 +319,15 @@ export function matchTiles(
     if (steps++ > MATCH_BUDGET) return false;
     for (let i = 0; i < bank.length; i++) {
       if (used[i]) continue;
-      const next = normalizeSentence(joinStep(out, bank[i]));
+      const next = decapitalise(normalizeSentence(joinStep(out, bank[i])));
       // Prefix test on a word boundary, so "rise" cannot stand in for "risen".
+      // A boundary is a space *or* one of the marks `joinStep` glues on with no
+      // space in front of it — otherwise a bare "," tile, which that function
+      // exists to support, can never be placed: the walk reaches "…was small"
+      // and refuses to continue because the next character is a comma rather
+      // than a space. That is what used to make a fronted clause unbuildable.
       if (!target.startsWith(next)) continue;
-      if (next.length < target.length && target[next.length] !== " ") continue;
+      if (next.length < target.length && !/[ ,.;:!?)\]]/.test(target[next.length])) continue;
       used[i] = true;
       picked.push(bank[i]);
       if (walk(next)) return true;
@@ -233,6 +374,45 @@ export function validateExercise(exercise: Exercise): string | null {
     if (exercise.example !== undefined && !exercise.example.trim()) {
       return `${exercise.id}: blank example`;
     }
+    return null;
+  }
+
+  if (exercise.kind === "choice") {
+    if (!exercise.question.trim()) return `${exercise.id}: missing question`;
+    // It is a question, and a question mark is the cheapest way to keep the
+    // kind from quietly becoming "a statement with options under it".
+    if (!exercise.question.trim().endsWith("?")) {
+      return `${exercise.id}: the question does not end in "?"`;
+    }
+    if (exercise.options.length < 3 || exercise.options.length > 5) {
+      return `${exercise.id}: needs 3-5 options`;
+    }
+    if (exercise.options.some((o) => !o.trim())) return `${exercise.id}: blank option`;
+    const seen = new Set(exercise.options.map(normalizeSentence));
+    if (seen.size !== exercise.options.length) return `${exercise.id}: duplicate options`;
+    if (!Number.isInteger(exercise.answer)) return `${exercise.id}: answer is not an index`;
+    if (exercise.answer < 0 || exercise.answer >= exercise.options.length) {
+      return `${exercise.id}: answer ${exercise.answer} is outside the options`;
+    }
+    return null;
+  }
+
+  if (exercise.kind === "matching") {
+    // Two pairs means the second one is free. Three is the floor at which the
+    // reader has to get something right before elimination hands them the rest.
+    if (exercise.pairs.length < 3 || exercise.pairs.length > 5) {
+      return `${exercise.id}: needs 3-5 pairs`;
+    }
+    for (const pair of exercise.pairs) {
+      if (!pair.left?.trim()) return `${exercise.id}: blank left card`;
+      if (!pair.right?.trim()) return `${exercise.id}: blank right card`;
+    }
+    // A repeated card on either side makes at least one pairing ambiguous: two
+    // boards would both be "correct" and only one of them scores.
+    const lefts = new Set(exercise.pairs.map((p) => normalizeSentence(p.left)));
+    if (lefts.size !== exercise.pairs.length) return `${exercise.id}: duplicate left card`;
+    const rights = new Set(exercise.pairs.map((p) => normalizeSentence(p.right)));
+    if (rights.size !== exercise.pairs.length) return `${exercise.id}: duplicate right card`;
     return null;
   }
 
@@ -313,12 +493,22 @@ export function validateExercise(exercise: Exercise): string | null {
  *    quiz about one skill wearing the costume of a practice set.
  *
  * Together those two also settle the flashcard: it is the lowest rung, so a
- * climbing set that uses a second kind can only ever open with it. A set that
- * *ended* on a self-graded card would close having proved nothing.
+ * climbing set that uses it can only ever open with it. A set that *ended* on a
+ * self-graded card would close having proved nothing.
+ *
+ * **The ceiling is 8, and it used to be 5.** At five, every set in the corpus
+ * was five — 71 of 73 — and a lesson's practice became a rhythm a reader stops
+ * hearing somewhere in the second week. The cap was doing that: five is enough
+ * for one rung each and nothing left over, so a node with four sub-cases
+ * (articles, verb patterns) got the same three minutes as one with a single
+ * form to place, and neither author nor reader had anywhere to put the
+ * difference. Eight leaves room to spend the extra on the rungs that earn it —
+ * a second production item, or the matching board a contrast needs — without
+ * becoming a worksheet. Past eight it is a worksheet.
  */
 export function validateSet(exercises: readonly Exercise[]): string | null {
   if (exercises.length < 2) return "a set needs at least 2 exercises";
-  if (exercises.length > 5) return "a set of more than 5 stops being practice";
+  if (exercises.length > 8) return "a set of more than 8 stops being practice";
 
   let floor = -1;
   for (const exercise of exercises) {

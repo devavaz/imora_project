@@ -3,6 +3,7 @@ import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 import { getListenEpisodes } from "@/data/bbc/queries";
 import { NEWS } from "@/data/news";
 import { FIELDS, fieldJobs } from "@/data/kasb/it";
+import { NODES } from "@/app/grammar/nodes";
 
 const siteUrl = "https://imora.uz";
 
@@ -22,6 +23,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${siteUrl}/drills`,           lastModified: now, changeFrequency: "weekly",  priority: 0.9 },
     { url: `${siteUrl}/drills/reading`,   lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
     { url: `${siteUrl}/drills/listening`, lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
+    { url: `${siteUrl}/drills/writing`, lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
+    { url: `${siteUrl}/drills/speaking`, lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
     { url: `${siteUrl}/courses`,       lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
     { url: `${siteUrl}/grammar`,       lastModified: now, changeFrequency: "weekly",  priority: 0.7 },
     { url: `${siteUrl}/vocabulary`,    lastModified: now, changeFrequency: "weekly",  priority: 0.7 },
@@ -68,6 +71,17 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.4,
   }));
 
+  // ── Grammar lessons — one page per written node ─────────────────────────────
+  // Checkpoints are rail rows, not articles; they have nothing to index.
+  const grammarPages: MetadataRoute.Sitemap = NODES.filter((n) => n.kind !== "checkpoint").map(
+    (n) => ({
+      url: `${siteUrl}/grammar/${n.id}`,
+      lastModified: now,
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
+    }),
+  );
+
   // ── BBC podcast episode pages ────────────────────────────────────────────────
   const episodes = getListenEpisodes();
   const episodePages: MetadataRoute.Sitemap = episodes.map((ep) => ({
@@ -101,6 +115,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...readingDrillPages,
     ...listeningDrillPages,
     ...newsPages,
+    ...grammarPages,
     ...episodePages,
   ];
 }

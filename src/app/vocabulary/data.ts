@@ -24,10 +24,15 @@ import {
 } from "lucide-react";
 
 /* ─────────────────────────────────────────────────────────────────────────
- * Vocabulary decks + curated IELTS word content. The words are real and
- * browsable as flashcards. Spaced-repetition progress (mastery, streaks,
- * due-today scheduling) is not persisted yet — every word starts fresh — so
- * the UI shows no fabricated progress. Wire to Firestore SRS later.
+ * The vocabulary deck catalogue — what a deck is called, how it is drawn.
+ *
+ * No word lives here. The bodies are content, in
+ * `content/vocabulary/decks/<id>.json`, opened only by the server
+ * (`src/lib/content/vocabulary.ts`) and handed to the browser by
+ * `GET /api/vocab/corpus` — which is also where deck sizes come from, so
+ * nothing in this file has to be kept in step with a count. This module is
+ * safe to import from any client component: it is a list of titles, tints
+ * and icons.
  * ──────────────────────────────────────────────────────────────────────── */
 
 export type Tint = { accent: string; surface: string; ring: string };
@@ -70,8 +75,6 @@ export type Deck = {
   blurb: string;
   icon: React.ElementType;
   tint: Tint;
-  /** Deduped headword count — kept in sync by scripts/vocab/gen-deck-words.mjs. */
-  total: number;
   pinned?: boolean;
 };
 
@@ -91,7 +94,6 @@ export const DECKS: Deck[] = [
     blurb: "Words you save from any deck — your personal review list.",
     icon: Bookmark,
     tint: TINTS.green,
-    total: 0,
     pinned: true,
   },
   {
@@ -100,7 +102,6 @@ export const DECKS: Deck[] = [
     blurb: "A hand-picked starter set of high-frequency band 7+ vocabulary.",
     icon: BookText,
     tint: TINTS.green,
-    total: 38,
   },
   {
     id: "awl-1",
@@ -108,7 +109,167 @@ export const DECKS: Deck[] = [
     blurb: "The 60 highest-frequency academic words. Band 7+ backbone.",
     icon: GraduationCap,
     tint: TINTS.blue,
-    total: 60,
+  },
+  {
+    id: "awl-2",
+    title: "Academic Word List · 2",
+    blurb: "Sublist 2 of Coxhead's AWL — the next 60 by frequency.",
+    icon: GraduationCap,
+    tint: TINTS.blue,
+  },
+  {
+    id: "awl-3",
+    title: "Academic Word List · 3",
+    blurb: "Sublist 3: reasoning, evidence and the shape of an argument.",
+    icon: GraduationCap,
+    tint: TINTS.blue,
+  },
+  {
+    id: "awl-4",
+    title: "Academic Word List · 4",
+    blurb: "Sublist 4: process, evidence and the language of method.",
+    icon: GraduationCap,
+    tint: TINTS.blue,
+  },
+  {
+    id: "awl-5",
+    title: "Academic Word List · 5",
+    blurb: "Sublist 5: change, capacity and the vocabulary of policy.",
+    icon: GraduationCap,
+    tint: TINTS.blue,
+  },
+  {
+    id: "awl-6",
+    title: "Academic Word List · 6",
+    blurb: "Sublist 6: precision words that lift a Band 7 answer to 7.5.",
+    icon: GraduationCap,
+    tint: TINTS.blue,
+  },
+  {
+    id: "awl-7",
+    title: "Academic Word List · 7",
+    blurb: "Sublist 7: comparison, category and abstract nouns.",
+    icon: GraduationCap,
+    tint: TINTS.blue,
+  },
+  {
+    id: "awl-8",
+    title: "Academic Word List · 8",
+    blurb: "Sublist 8: nuance — bias, implicit, arbitrary, inevitable.",
+    icon: GraduationCap,
+    tint: TINTS.blue,
+  },
+  {
+    id: "awl-9",
+    title: "Academic Word List · 9",
+    blurb: "Sublist 9: the formal register examiners reward in Task 2.",
+    icon: GraduationCap,
+    tint: TINTS.blue,
+  },
+  {
+    id: "awl-10",
+    title: "Academic Word List · 10",
+    blurb: "Sublist 10: the last 30, and the least common of the 570.",
+    icon: GraduationCap,
+    tint: TINTS.blue,
+  },
+  {
+    id: "nawl-research",
+    title: "Research & Evidence",
+    blurb: "The language of method, data and proof — NAWL, for Reading and Task 1.",
+    icon: FlaskConical,
+    tint: TINTS.violet,
+  },
+  {
+    id: "nawl-science",
+    title: "Science & the Natural World",
+    blurb: "Academic science vocabulary — the register of the Reading passages.",
+    icon: Leaf,
+    tint: TINTS.violet,
+  },
+  {
+    id: "nawl-society",
+    title: "Society, Politics & Economy",
+    blurb: "The abstract nouns Task 2 turns on — equality, autonomy, consensus.",
+    icon: Landmark,
+    tint: TINTS.violet,
+  },
+  {
+    id: "nawl-language-mind",
+    title: "Language, Mind & Study",
+    blurb: "How learning, thinking and language itself are talked about.",
+    icon: Brain,
+    tint: TINTS.violet,
+  },
+  {
+    id: "nawl-health",
+    title: "Health, Medicine & the Body",
+    blurb: "Clinical and wellbeing vocabulary for a recurring Task 2 theme.",
+    icon: Heart,
+    tint: TINTS.violet,
+  },
+  {
+    id: "nawl-measurement",
+    title: "Numbers, Shapes & Measurement",
+    blurb: "Axis, ratio, threshold — the words a Task 1 report is built from.",
+    icon: BookText,
+    tint: TINTS.violet,
+  },
+  {
+    id: "nawl-materials",
+    title: "Objects, Materials & Making",
+    blurb: "Concrete nouns and process verbs — the vocabulary of a diagram task.",
+    icon: Cpu,
+    tint: TINTS.violet,
+  },
+  {
+    id: "sport",
+    title: "Sport, Fitness & Leisure",
+    blurb: "Health, habits and free time — a Speaking Part 1 staple.",
+    icon: HeartHandshake,
+    tint: TINTS.amber,
+  },
+  {
+    id: "money",
+    title: "Money, Business & Finance",
+    blurb: "Economy, work and personal finance — dense Task 2 territory.",
+    icon: Briefcase,
+    tint: TINTS.amber,
+  },
+  {
+    id: "housing",
+    title: "Housing, Architecture & Design",
+    blurb: "Buildings, planning and the built environment — for map and plan tasks too.",
+    icon: Building2,
+    tint: TINTS.amber,
+  },
+  {
+    id: "generations",
+    title: "Generations & the Life Course",
+    blurb: "Ageing, family and the stages of life — a Task 2 theme that keeps returning.",
+    icon: Users,
+    tint: TINTS.amber,
+  },
+  {
+    id: "energy",
+    title: "Energy, Climate & Sustainability",
+    blurb: "The policy vocabulary behind the most common Task 2 topic of all.",
+    icon: Globe,
+    tint: TINTS.amber,
+  },
+  {
+    id: "argument",
+    title: "Ideas & Argument",
+    blurb: "Concede, refute, qualify — how a Band 8 essay actually moves.",
+    icon: Scale,
+    tint: TINTS.amber,
+  },
+  {
+    id: "precision",
+    title: "Precision & Nuance",
+    blurb: "Band 8 adjectives and verbs — the words that say one thing exactly.",
+    icon: Palette,
+    tint: TINTS.coral,
   },
   {
     id: "environment",
@@ -116,7 +277,6 @@ export const DECKS: Deck[] = [
     blurb: "Sustainability, climate, conservation — a top exam topic.",
     icon: Leaf,
     tint: TINTS.emerald,
-    total: 70,
   },
   {
     id: "technology",
@@ -124,7 +284,6 @@ export const DECKS: Deck[] = [
     blurb: "Automation, data, the digital world. High-yield for Task 2.",
     icon: Cpu,
     tint: TINTS.violet,
-    total: 76,
   },
   {
     id: "education",
@@ -132,7 +291,6 @@ export const DECKS: Deck[] = [
     blurb: "Schooling, pedagogy, skills — recurring Writing & Speaking theme.",
     icon: BookText,
     tint: TINTS.amber,
-    total: 66,
   },
   {
     id: "health",
@@ -140,7 +298,6 @@ export const DECKS: Deck[] = [
     blurb: "Wellbeing, healthcare, lifestyle. Strong collocation practice.",
     icon: Heart,
     tint: TINTS.coral,
-    total: 64,
   },
   {
     id: "work",
@@ -148,7 +305,6 @@ export const DECKS: Deck[] = [
     blurb: "Careers, economy, the workplace. Precise, formal lexis.",
     icon: Briefcase,
     tint: TINTS.blue,
-    total: 60,
   },
   {
     id: "society",
@@ -156,7 +312,6 @@ export const DECKS: Deck[] = [
     blurb: "Community, identity, tradition. Nuanced abstract vocabulary.",
     icon: Users,
     tint: TINTS.violet,
-    total: 63,
   },
   {
     id: "crime",
@@ -164,7 +319,6 @@ export const DECKS: Deck[] = [
     blurb: "Justice, regulation, ethics. Sharpens argument vocabulary.",
     icon: Scale,
     tint: TINTS.amber,
-    total: 63,
   },
   {
     id: "media",
@@ -172,7 +326,6 @@ export const DECKS: Deck[] = [
     blurb: "Press, journalism, advertising — high-yield for opinion essays.",
     icon: Newspaper,
     tint: TINTS.coral,
-    total: 53,
   },
   {
     id: "travel",
@@ -180,7 +333,6 @@ export const DECKS: Deck[] = [
     blurb: "Tourism, heritage, mobility. A common Speaking Part 1–2 theme.",
     icon: Plane,
     tint: TINTS.blue,
-    total: 61,
   },
   {
     id: "government",
@@ -188,7 +340,6 @@ export const DECKS: Deck[] = [
     blurb: "Policy, governance, public spending. Formal Task 2 lexis.",
     icon: Landmark,
     tint: TINTS.violet,
-    total: 64,
   },
   {
     id: "science",
@@ -196,7 +347,6 @@ export const DECKS: Deck[] = [
     blurb: "Discovery, experiments, evidence. Precise academic vocabulary.",
     icon: FlaskConical,
     tint: TINTS.emerald,
-    total: 68,
   },
   {
     id: "art",
@@ -204,7 +354,6 @@ export const DECKS: Deck[] = [
     blurb: "Creativity, heritage, the arts. Adds colour to Speaking answers.",
     icon: Palette,
     tint: TINTS.amber,
-    total: 62,
   },
   {
     id: "family",
@@ -212,7 +361,6 @@ export const DECKS: Deck[] = [
     blurb: "Upbringing, generations, social bonds. Everyday-to-formal range.",
     icon: HeartHandshake,
     tint: TINTS.coral,
-    total: 48,
   },
   {
     id: "globalisation",
@@ -220,7 +368,6 @@ export const DECKS: Deck[] = [
     blurb: "World economy, trade, interdependence. Strong Task 2 backbone.",
     icon: Globe,
     tint: TINTS.blue,
-    total: 48,
   },
   {
     id: "urban",
@@ -228,7 +375,6 @@ export const DECKS: Deck[] = [
     blurb: "Cities, infrastructure, planning. A recurring development topic.",
     icon: Building2,
     tint: TINTS.violet,
-    total: 47,
   },
   {
     id: "transport",
@@ -236,7 +382,6 @@ export const DECKS: Deck[] = [
     blurb: "Roads, rail, aviation, logistics. Frequent Task 1 & Task 2 topic.",
     icon: Train,
     tint: TINTS.blue,
-    total: 45,
   },
   {
     id: "food",
@@ -244,7 +389,6 @@ export const DECKS: Deck[] = [
     blurb: "Diet, agriculture, food security. Versatile everyday-to-academic range.",
     icon: Utensils,
     tint: TINTS.amber,
-    total: 42,
   },
   {
     id: "psychology",
@@ -252,7 +396,6 @@ export const DECKS: Deck[] = [
     blurb: "Mental health, behaviour, motivation. Growing IELTS essay topic.",
     icon: Brain,
     tint: TINTS.violet,
-    total: 43,
   },
   {
     id: "wildlife",
@@ -260,7 +403,6 @@ export const DECKS: Deck[] = [
     blurb: "Animals, ecosystems, conservation. Distinct from general environment vocab.",
     icon: Bird,
     tint: TINTS.emerald,
-    total: 40,
   },
   {
     id: "language",
@@ -268,7 +410,6 @@ export const DECKS: Deck[] = [
     blurb: "Linguistics, multilingualism, discourse. Precise academic register.",
     icon: Languages,
     tint: TINTS.coral,
-    total: 44,
   },
 ];
 

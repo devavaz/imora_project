@@ -5,6 +5,9 @@ import Navbar from "@/components/Navbar";
 import { PageShell } from "@/components/PageShell";
 import { COUNTRY_UZ, FIELDS, KIND_META, fieldEdges, fieldJobs, fieldSources, findField, findJob, formatUsd, peakPay, say } from "@/data/kasb/it";
 import { ogImages } from "@/lib/og";
+import { pickJobSources } from "@/data/kasb/sources-core";
+import { isKasbFieldFree } from "@/lib/pro/kasb";
+import { stripJobBody } from "@/lib/kasb/body";
 import { JobPage } from "./job-page";
 
 const SITE = "https://imora.uz";
@@ -56,16 +59,28 @@ export default async function JobRoute({ params }: Props) {
   const job = f ? findJob(f.slug, jobId) : null;
   if (!f || !job) notFound();
 
+  // The paid half never enters a locked field's HTML — see the note on the
+  // map page, and `lib/kasb/body` for where the line is drawn.
+  const open = isKasbFieldFree(f.slug);
+  const jobs = fieldJobs(f.slug);
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
       <PageShell as="main" narrow>
         <JobPage
           field={f}
-          job={job}
-          jobs={fieldJobs(f.slug)}
+          job={open ? job : stripJobBody(job)}
+          /* Always stripped, free field included: the only thing this page
+             reads from the other jobs is `NextSteps`' link labels, so the
+             free field was shipping twenty jobs' research on every one of its
+             job pages — 400KB of HTML to print a row of names. */
+          jobs={jobs.map(stripJobBody)}
           edges={fieldEdges(f.slug)}
-          sources={fieldSources(f.slug)}
+          /* This job's own citations, never the field's: a job page had no
+             use for the other twenty jobs' sources, and a locked one has no
+             use for its own — they cite the half that was withheld. */
+          sources={open ? pickJobSources(fieldSources(f.slug), job.id) : []}
         />
       </PageShell>
     </div>

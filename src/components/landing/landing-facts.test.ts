@@ -5,6 +5,11 @@ import { describe, expect, it } from "vitest";
 import { ADMISSION_PACKAGES } from "@/data/admission/packages";
 import { admissionFor, isIelts } from "@/data/kasb/admission";
 import { FIELDS, KASB_COUNTRIES, bandOf, fieldEdges, fieldJobs, say } from "@/data/kasb/it";
+import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/lib/drills-wire";
+import { XP_PER_LESSON } from "@/lib/curriculum-core";
+import { XP_PER_CORRECT_CLIENT, XP_PER_CORRECT_SERVER } from "@/lib/session-xp";
+import { TASK1_TYPES, TASK2_TYPES } from "@/data/drills/productive/task-types";
+import { hasTypePreview } from "@/components/drills/productive/type-preview";
 
 /**
  * The landing page prints counts.
@@ -67,16 +72,16 @@ describe("destination counts on the landing page", () => {
 describe("career-map counts on the landing page", () => {
   const jobs = FIELDS.reduce((n, f) => n + fieldJobs(f.slug).length, 0);
 
-  it("there are still 50 fields", () => {
-    expect(FIELDS).toHaveLength(50);
+  it("there are still 51 fields", () => {
+    expect(FIELDS).toHaveLength(51);
   });
 
-  it("every surface that names the field count says 50", () => {
-    // "50 fields" and the footer's "50 career maps" — one map per field.
+  it("every surface that names the field count says 51", () => {
+    // "51 fields" and the footer's "51 career maps" — one map per field.
     const claims = [...ALL.matchAll(/(\d{2})\s+(?:fields|career maps)/gi)];
     expect(claims.length).toBeGreaterThan(0);
     for (const [text, n] of claims) {
-      expect(`${text} → ${n}`).toBe(`${text} → 50`);
+      expect(`${text} → ${n}`).toBe(`${text} → 51`);
     }
   });
 
@@ -250,5 +255,198 @@ describe("the destination comparison tile", () => {
     });
     expect(nonIelts).toHaveLength(7);
     expect(ALL).toMatch(/[Ss]even of (?:them|the twenty-three)/);
+  });
+});
+
+/*
+ * The source lines under the feature rows, and the closing figures.
+ *
+ * These came in with the editorial layer borrowed from lieflat-charts, whose
+ * card grammar ends every card with an all-caps line naming where its numbers
+ * came from. That is a stronger claim than marketing copy makes — it says the
+ * figure was checked — so it has to be true in a way a headline does not, and
+ * the block below is what makes it true. Each number is re-derived from the
+ * thing it describes: the books directory, the episode manifest, the drill
+ * type catalogue, the XP policy, the admission catalogue, the career maps.
+ *
+ * The first thing it caught was the line it replaced. The page closed on
+ * "200+ Cambridge mocks" for the whole of its life; 76 of the 206 papers are
+ * Cambridge and the other 130 come from fourteen partner books.
+ */
+
+const BOOKS_DIR = path.join(root, "src/data/cambridge/books");
+
+const books = fs
+  .readdirSync(BOOKS_DIR, { withFileTypes: true })
+  .filter((d) => d.isDirectory())
+  .map((d) => d.name);
+
+const papers = books.reduce(
+  (n, b) =>
+    n + fs.readdirSync(path.join(BOOKS_DIR, b)).filter((f) => /^test-\d+\.json$/.test(f)).length,
+  0,
+);
+
+const cambridgeBooks = books.filter((b) => /^cambridge-\d+$/.test(b));
+const cambridgeHighest = Math.max(...cambridgeBooks.map((b) => Number(b.split("-")[1])));
+
+/** The seven provenance lines, read off the page's own `<RowFoot>` calls. */
+const FEET = [...LANDING.matchAll(/<RowFoot[^>]*>([^<]+)<\/RowFoot>/g)].map((m) => m[1]);
+const SOURCE_LINES = FEET.join("\n");
+
+describe("the source line under every feature row", () => {
+  it("every row has one", () => {
+    // A row that quietly loses its foot is the failure this layer exists to
+    // prevent: the remaining lines then read as a claim about the whole page.
+    // Eight since the Writing question-type row joined the exam-mechanics
+    // block. The literal is kept rather than compared to itself: two equal
+    // counts would still pass if a row and its foot were deleted together.
+    expect(LANDING.match(/<RevealRow\s/g) ?? []).toHaveLength(8);
+    expect(FEET).toHaveLength(8);
+  });
+
+  it("names the library it is actually drawn from, not just the Cambridge half", () => {
+    expect(SOURCE_LINES).toContain(
+      `Cambridge 1–${cambridgeHighest} and ${books.length - cambridgeBooks.length} partner books`,
+    );
+    expect(SOURCE_LINES).toContain(`${papers} practice papers`);
+  });
+
+  it("counts the question types the drill catalogue actually ships", () => {
+    // Reading carries fifteen; listening adds map labelling, which has no
+    // reading equivalent. The union is what a reader is being promised.
+    const types = new Set([...DRILL_TYPES, ...LISTENING_DRILL_TYPES].map((t) => t.type));
+    expect(SOURCE_LINES).toContain(`${types.size} question types`);
+  });
+
+  it("counts the podcast episodes the manifest actually holds", () => {
+    const episodes = fs
+      .readdirSync(path.join(root, "content/podcast/episodes"))
+      .filter((f) => f.endsWith(".json"));
+    expect(SOURCE_LINES).toContain(`${episodes.length} BBC Learning English episodes`);
+  });
+
+  it("quotes the XP policy rather than rounding it", () => {
+    /*
+      The three rates differ on purpose — a server-scored exam pays double a
+      client-reported drill because only one of them can be trusted — and a
+      source line that flattened them to one number would be advertising the
+      higher rate for the cheaper work. See `session-xp.ts`.
+    */
+    expect(SOURCE_LINES).toContain(`Exam ${XP_PER_CORRECT_SERVER} XP a correct answer`);
+    expect(SOURCE_LINES).toContain(`Drill ${XP_PER_CORRECT_CLIENT} XP`);
+    expect(SOURCE_LINES).toContain(`Lesson ${XP_PER_LESSON} XP`);
+  });
+
+  it("counts the destinations and the fields off their own catalogues", () => {
+    expect(SOURCE_LINES).toContain(
+      `${ADMISSION_PACKAGES.filter((p) => p.country).length} destination tracks`,
+    );
+    expect(SOURCE_LINES).toContain(`${FIELDS.length} fields`);
+  });
+});
+
+describe("the closing figures", () => {
+  const block = LANDING.match(/const CLOSING_FIGURES[^=]*= \[([\s\S]*?)\n\];/);
+  if (!block) throw new Error("CLOSING_FIGURES not found in ImoraLanding.tsx");
+  const figures = [...block[1].matchAll(/\["([^"]+)", "([^"]+)"\]/g)].map(
+    (m) => [m[1], m[2]] as const,
+  );
+
+  it("is four rungs, one per step of the journey", () => {
+    expect(figures).toHaveLength(4);
+  });
+
+  it("prints the counts their own data reports", () => {
+    const by = new Map(figures.map(([n, caption]) => [caption, n]));
+    expect(by.get("Practice papers")).toBe(String(papers));
+    expect(by.get("Destinations")).toBe(String(ADMISSION_PACKAGES.filter((p) => p.country).length));
+    expect(by.get("Career maps")).toBe(String(FIELDS.length));
+    // The four skills are IELTS's, not ours, so this one is a constant — but
+    // it still has to be four, and the AI has to mark all of them.
+    expect(by.get("Skills marked by AI")).toBe("4");
+  });
+
+  it("never re-attributes the partner papers to Cambridge", () => {
+    /*
+      The claim that closed this page for years: "200+ Cambridge mocks", when
+      206 is the whole library and only 76 of it is Cambridge. It survived so
+      long because it is true of the *number* and false of the noun beside it,
+      which is exactly the kind of sentence a source line makes impossible to
+      write — you cannot cite a figure to a book that did not print it.
+
+      One optional word is allowed between the count and "Cambridge" so that
+      "200+ real Cambridge papers" is caught too; the FAQ's "200+ authentic
+      Cambridge and partner practice tests" is not, and should not be — it
+      names both halves.
+    */
+    const cambridgePapers = cambridgeBooks.reduce(
+      (n, b) =>
+        n +
+        fs.readdirSync(path.join(BOOKS_DIR, b)).filter((f) => /^test-\d+\.json$/.test(f)).length,
+      0,
+    );
+    expect(cambridgePapers).toBeLessThan(papers);
+
+    for (const [text, n] of ALL.matchAll(
+      /(\d{2,4})\+?\s+(?:\w+\s+)?Cambridge\s+(?:mocks|papers|tests)/gi,
+    )) {
+      const verdict =
+        Number(n) <= cambridgePapers ? "ok" : `only ${cambridgePapers} papers are Cambridge`;
+      expect(`${text} → ${verdict}`).toBe(`${text} → ok`);
+    }
+  });
+});
+
+describe("the writing question-type row", () => {
+  /*
+    The row and its tile both quote the size of the Writing library — "7 Task 1
+    visuals", "5 Task 2 question types", "Twelve question types" — and all three
+    are hand-typed copies of two array lengths. Adding an eighth Task 1 type
+    would leave the page understating it, in the row copy, in the tile's own
+    footer line and in the headline's spelled-out total, none of which the type
+    system connects to anything.
+  */
+  it("the hub still offers 7 Task 1 and 5 Task 2 types", () => {
+    expect(TASK1_TYPES).toHaveLength(7);
+    expect(TASK2_TYPES).toHaveLength(5);
+  });
+
+  it("every surface that names the Task 1 or Task 2 count agrees", () => {
+    const claims = [...ALL.matchAll(/(\d+)\s+Task\s+([12])\s+(?:visuals?|question types?)/gi)];
+    expect(claims.length).toBeGreaterThan(0);
+    for (const [text, n, task] of claims) {
+      const want = task === "1" ? TASK1_TYPES.length : TASK2_TYPES.length;
+      expect(`${text} → ${n}`).toBe(`${text} → ${want}`);
+    }
+  });
+
+  it("the spelled-out total matches the two lists added together", () => {
+    // The headline copy says "Twelve question types". A digit would have been
+    // caught by the rule above; a word has to be checked on its own.
+    const total = TASK1_TYPES.length + TASK2_TYPES.length;
+    const words: Record<number, string> = { 10: "Ten", 11: "Eleven", 12: "Twelve", 13: "Thirteen", 14: "Fourteen" };
+    const spelled = [...ALL.matchAll(/(Ten|Eleven|Twelve|Thirteen|Fourteen)\s+question types/gi)];
+    expect(spelled.length).toBeGreaterThan(0);
+    for (const [text, word] of spelled) {
+      expect(`${text} → ${word}`).toBe(`${text} → ${words[total]}`);
+    }
+  });
+
+  it("every type the tile draws is a real one, drawn by the hub's own component", () => {
+    // The tile hardcodes six slugs. A renamed type would render an empty box
+    // on the landing page and nowhere else, which is the kind of breakage a
+    // visual check misses because the card keeps its label.
+    // Scoped to the array itself: `tiles.tsx` is full of [slug, label]
+    // tuples (the career-map crop draws its own), and an unscoped match
+    // walked those into this assertion.
+    const block = TILES.match(/const SHOWN_TYPES[\s\S]*?\n\];/)?.[0] ?? "";
+    const slugs = [...block.matchAll(/\["([a-z-]+)",/g)].map((m) => m[1]);
+    const known = new Set([...TASK1_TYPES, ...TASK2_TYPES].map((t) => t.slug));
+    expect(slugs.length).toBeGreaterThan(0);
+    for (const slug of slugs) {
+      expect(`${slug} → known`).toBe(`${slug} → ${known.has(slug) ? "known" : "MISSING"}`);
+      expect(hasTypePreview(slug)).toBe(true);
+    }
   });
 });

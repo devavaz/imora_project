@@ -13,8 +13,10 @@ import {
   TABLE_LAYOUTS,
   NOTE_LAYOUTS,
   SUMMARY_LAYOUTS,
+  countPeerLayouts,
   loadPeerLayoutCounts,
 } from "./context-layout.mjs";
+import { neonReadingDrills } from "./drill-corpus.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const kindFilter = (process.argv[2] || "").replace(/-/g, "_");
@@ -64,11 +66,21 @@ scan(
   (j) => j.drill?.group || j.group || null,
   "listening",
 );
-scan(
-  path.join(ROOT, "src/data/reading-drills"),
-  (j) => j.data?.group || j.group || null,
-  "reading",
-);
+// The reading corpus is rows in Neon, not files: count the live groups.
+if (scope === "all" || scope === "reading") {
+  const groups = await neonReadingDrills()
+    .then((rows) => rows.map((r) => r.group))
+    .catch((e) => {
+      console.warn(`⚠ reading skipped — could not read the live corpus (${e.message})`);
+      return null;
+    });
+  if (groups) {
+    for (const [kind, allowed] of Object.entries(kinds)) {
+      if (kindFilter && kindFilter !== kind && kindFilter !== `${kind}_completion`) continue;
+      print("reading", kind, countPeerLayouts(groups, kind), [...allowed]);
+    }
+  }
+}
 
 console.log(`
 Tip: before authoring, pick a layout marked ← unused (or the lowest count).

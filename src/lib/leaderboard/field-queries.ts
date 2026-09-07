@@ -4,7 +4,7 @@
  *
  * Raw SQL for the same reason as queries.ts: ranking and jsonb aggregation
  * are not things the Firestore-shaped wrapper models. The WHERE expressions
- * byte-match the ones in scripts/db-init.mjs so the
+ * byte-match the ones in scripts/db/db-init.mjs so the
  * (collection, season_id, …) expression index keeps carrying these queries.
  *
  * None of this ever scans all users: weekly touches one season's score docs,

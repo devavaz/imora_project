@@ -1,0 +1,335 @@
+import re
+
+text = """### (1) WHAT THIS JOB IS CALLED
+In global manufacturing and logistics enterprises, this executive engineering leadership role is advertised in English as:
+- Head of Automation
+- Director of Robotics and Automation
+- Head of Industrial Automation and Robotics
+- Director of Automation Engineering
+
+Titles in key destination languages:
+- Germany, Austria, Switzerland: Leiter Automatisierungstechnik, Leiter Robotik und Automation
+- Japan: オートメーション部門長 (Ōtomēshon Bumonchō), ロボット・自動化技術部長 (Robotto Jidōka Gijutsu Buchō)
+- South Korea: 자동화 총괄 부서장 (Jadonghwa Chonggwal Buseojang), 로봇 자동화 센터장 (Robot Jadonghwa Senteojang)
+- France: Directeur de l'Automatisation
+- Poland: Dyrektor ds. Automatyzacji i Robotyki
+- Uzbekistan: Avtomatlashtirish bo'limi boshlig'i
+
+Standard classification codes:
+- ISCO-08: Unit Group 1321 (Manufacturing Managers), cross-referencing Unit Group 1223 (Research and Development Managers) and Unit Group 2144 (Mechanical Engineers).
+- United States O*NET / BLS SOC: 11-9041.00 (Architectural and Engineering Managers), intersecting with 11-3051.00 (Industrial Production Managers).
+- United Kingdom SOC 2020: 1121 (Production managers and directors in manufacturing) and 1122 (Production managers and directors in construction and engineering).
+- Germany Klassifikation der Berufe 2010 (KldB): 26194 (Führungskräfte - Mechatronik und Automatisierungstechnik).
+
+Common confusion:
+- Automation Architect: An individual contributor designing cell layouts, PLC logic, and fieldbus safety. The Head of Automation manages the entire department, multi-million-dollar capital budgets, and vendor governance.
+- Plant Director (Zavod direktori): Manages overall plant output, building facilities, and general shift labor. The Head of Automation specifically owns the robotics fleet, technology roadmaps, and automation standards.
+- Robotic Process Automation (RPA) Director: Manages software bots for desktop office tasks. The Head of Automation directs physical six-axis robot arms, AGVs, PLCs, and factory machinery.
+
+### (2) WHAT THE DAY ACTUALLY CONTAINS
+The Head of Automation manages the intersection of industrial robotics, operational technology (OT), and enterprise strategy. Standard schedules comprise 45 to 55 hours per week, escalating to 60 to 70 hours per week during plant commissioning and retooling shutdowns.
+
+Concrete tasks:
+- Capital Expenditure (CAPEX) Management: Formulating and defending automation budgets ranging from USD 5,000,000 to over USD 100,000,000 for new robotic lines and autonomous mobile robot (AMR) fleets.
+- Vendor and Integrator Governance: Negotiating contracts and service level agreements with robotics OEMs (KUKA, ABB, Fanuc, Yaskawa) and Tier 1 integrators.
+- Enterprise Standards: Enforcing standardized controls hardware stacks across sites and establishing approved vendor lists for PLCs and safety sensors.
+- Team Leadership: Hiring, evaluating, and mentoring engineering managers, robotics architects, and PLC programmers.
+- IT/OT Convergence: Directing the integration of shop-floor SCADA and PLCs with corporate Manufacturing Execution Systems (MES) and ERP platforms.
+- Safety and Incident Escalation: Overseeing machinery functional safety audits (ISO 13849-1, IEC 62061) and acting as executive sign-off authority for robotic cell buyoffs.
+
+Named systems and hardware:
+- Industrial Robots: KUKA (KSS, KUKA.Sim), ABB (IRC5, RobotStudio), Fanuc (R-30iB, ROBOGUIDE), Yaskawa Motoman.
+- Automation & PLCs: Siemens (TIA Portal, S7-1500), Rockwell Automation / Allen-Bradley (Studio 5000, ControlLogix), Beckhoff (TwinCAT 3).
+- Enterprise Software: SAP S/4HANA, Siemens Opcenter, Ignition SCADA.
+
+Daily time split:
+- 5% of the day: What a teenager imagines (hands-on interaction with physical robot arms or teach pendants).
+- 45% of the day: Capital expenditure planning, vendor negotiations, ROI modeling, and executive board presentations.
+- 30% of the day: Team leadership, cross-plant resource allocation, performance evaluations, and recruiting senior engineers.
+- 20% of the day: Factory acceptance testing (FAT) oversight, site acceptance testing (SAT) escalations, and safety audits.
+
+The position carries 24/7 executive emergency accountability. Travel takes 20% to 40% of the working year for vendor buyoffs and greenfield site audits.
+
+### (3) THE QUALIFICATION THAT OPENS IT
+Legal requirements vs. industry reality:
+- Legally: In private manufacturing, no state license is mandated due to the Industrial Exemption clause in US and international engineering laws.
+- Practically: A university engineering degree is mandatory. Multinational corporations do not consider candidates without a Bachelor of Science (B.Sc.) in engineering. Over 75% of global manufacturers prefer a Master of Science (M.Sc.), an MBA, or a Master of Engineering Management (MEM).
+- Experience: Requires 12 or more years of progressive engineering experience, including 3 to 5 years directing technical teams and capital projects.
+
+Degrees required:
+- Bachelor of Science and Master of Science in Mechatronics Engineering, Electrical Engineering, Automation Engineering, or Mechanical Engineering (Robotics track).
+- MBA or Master of Engineering Management combined with a technical bachelor degree.
+
+Valued certifications:
+- PMP (Project Management Professional): Issued by PMI for multi-million-dollar project delivery.
+- Certified Functional Safety Expert (CFSE / TÜV): Issued by TÜV Rheinland or TÜV SÜD under ISO 13849-1 and IEC 62061.
+- Certified Automation Professional (CAP): Issued by ISA.
+
+### (4) WHERE IT IS TAUGHT — UZBEKISTAN
+Uzbekistan teaches undergraduate engineering fundamentals, but no local institution offers an executive master degree in factory automation leadership:
+
+1. Turin Polytechnic University in Tashkent (TTPU)
+- Programme: Mechanical Engineering (Mechatronics and Automation track), taught in English under Politecnico di Torino curriculum.
+- Length: 4 years.
+- Cost: EUR 3,300 per academic year for the Italian-track Bachelor of Science (2024/2025 and 2025/2026). Entrance exam fee is UZS 200,000.
+
+2. Tashkent State Technical University named after Islam Karimov (TDTU)
+- Programme: 60711400 - Mexatronika va robototexnika, and 60711300 - Texnologik jarayonlar va ishlab chiqarishni avtomatlashtirish.
+- Length: 4 years.
+- Cost: UZS 8,563,800 per academic year (base contract without stipend for state technical programs, 2024/2025, Ministry of Higher Education, Science and Innovation).
+
+3. Inha University in Tashkent (IUT)
+- Programme: School of Computer and Information Engineering (CIE).
+- Length: 4 years.
+- Cost: UZS 32,500,000 per academic year for local students (2024/2025).
+
+Local education finding:
+Uzbek degrees provide foundational preparation. Reaching a global Head of Automation position requires postgraduate study abroad or 12 or more years of progressive leadership within multinational manufacturing operations.
+
+### (5) WHERE IT IS TAUGHT — THE DESTINATIONS
+Realistic routes concentrate in countries with major automotive and heavy robotics ecosystems:
+
+1. Germany: Technical University of Munich (TUM)
+- Programme: Master of Science in Robotics, Cognition, Intelligence. Length: 2 years (4 semesters, 120 ECTS). Language: English. Annual non-EU tuition: EUR 12,000 (EUR 6,000 per semester, 2024/2025). Rationale: Located in Europe's premier industrial robotics cluster (KUKA, Siemens, BMW).
+
+2. Germany: RWTH Aachen University (RWTH International Academy)
+- Programme: Master of Science in Robotic Systems Engineering. Length: 2 years (4 semesters, 120 ECTS). Language: English. Annual tuition: EUR 15,000 (EUR 30,000 total for 2 years, 2024/2025). Semester fee: EUR 320. Rationale: European center for advanced production technology.
+
+3. United States: Carnegie Mellon University (CMU)
+- Programme: Master of Science in Robotic Systems Development (MRSD). Length: 2 years (16 to 21 months). Language: English. Annual tuition: USD 56,200 (2024/2025). Rationale: Global benchmark for robotics systems integration and technology commercialization.
+
+4. United States: Purdue University
+- Programme: Master of Science in Mechanical Engineering (Manufacturing and Automation). Length: 2 years. Language: English. Annual non-resident tuition: USD 29,134 (2024/2025). Rationale: Direct talent pipeline to North American automotive and aerospace manufacturing.
+
+5. South Korea: Korea Advanced Institute of Science and Technology (KAIST)
+- Programme: Master of Science in Mechanical Engineering (Robotics track). Length: 2 years. Language: English. Annual tuition: KRW 9,600,000 (KRW 4,800,000 per semester, 2024/2025; standardly covered by KAIST International Student Scholarship). Rationale: South Korea leads global manufacturing with over 1,000 robots per 10,000 employees.
+
+6. Japan: Institute of Science Tokyo (formerly Tokyo Institute of Technology)
+- Programme: Master of Engineering in Systems and Control. Length: 2 years. Language: English and Japanese. Annual national tuition: JPY 535,800 plus JPY 282,000 one-time admission fee (2024/2025). Rationale: Japan manufactures over 45% of global industrial robots (Fanuc, Yaskawa).
+
+7. Poland: Warsaw University of Technology (Politechnika Warszawska)
+- Programme: Master of Science in Mechatronics. Length: 1.5 years (3 semesters, 90 ECTS). Language: English. Annual non-EU tuition: EUR 3,500 (EUR 1,750 per semester, 2024/2025). Rationale: Key production and tier-1 integration base for Central Europe.
+
+8. United Kingdom: University of Warwick (WMG)
+- Programme: MSc in Manufacturing Systems Engineering and Management. Length: 1 year (12 months). Language: English. Annual overseas tuition: GBP 33,340 (2024/2025). Rationale: Direct link between industrial robotics engineering and operations management.
+
+Why other destinations are excluded:
+Countries such as Latvia, Lithuania, Cyprus, Malta, Ireland, and the UAE lack large-scale discrete automotive and heavy robotics manufacturing ecosystems. Headquarters technology directorships remain based in primary industrial manufacturing hubs.
+
+### (6) THE LANGUAGE GATE
+1. Germany:
+- University admission: IELTS Academic 6.5 to 7.0 or TOEFL iBT 88 to 100 for English master degrees.
+- Workplace reality: German B2 to C1 (TestDaF 4x4 or Goethe-Zertifikat C1) is essential for operational execution. Plant technicians, machine builders, and works councils (Betriebsrat) operate in German.
+
+2. United States:
+- University admission: TOEFL iBT 100 (minimum subscores 25) or IELTS Academic 7.5.
+- Workplace reality: English C1 to C2. Fluent executive negotiations, board presentations, and vendor dispute resolution.
+
+3. Japan:
+- University admission: TOEFL iBT 80 to 90 or IELTS Academic 6.5 for English tracks.
+- Workplace reality: Japanese JLPT N2 or JLPT N1. Japanese shop floors and tier-1 suppliers communicate exclusively in Japanese.
+
+4. South Korea:
+- University admission: TOEFL iBT 83 or IELTS Academic 6.5.
+- Workplace reality: Korean TOPIK Level 4 or Level 5. Factory operations at Hyundai, Samsung, and Hanwha require fluent Korean.
+
+5. United Kingdom:
+- University admission: IELTS Academic 6.5 to 7.0 (no band below 6.0).
+- Workplace reality: English C1 professional executive fluency.
+
+### (7) LICENCE, REGISTRATION AND RECOGNITION
+- Germany: The title "Ingenieur" is legally protected under state Ingenieurgesetz. Individual qualification equivalence (Gleichwertigkeitsprüfung) via the state Ingenieurkammer costs EUR 200 to EUR 600. University degree comparability verification via the ZAB Anabin database costs EUR 208 for an individual statement. The EU Blue Card gross salary threshold is EUR 41,041.80 for bottleneck professions, and EUR 45,300 for standard occupations (2024).
+- United States: In-house manufacturing engineering is exempt from mandatory licensing under state Industrial Exemption rules. For facilities involving public infrastructure, a state Professional Engineer (PE) license is required. Foreign credential evaluation through NCEES costs USD 350; WES general evaluation costs USD 248.
+- United Kingdom: The title "Chartered Engineer" (CEng) is regulated by the Engineering Council UK via IET or IMechE under the UK-SPEC standard. Academic verification through UK ENIC costs GBP 49.50 plus VAT. The Skilled Worker Visa minimum gross salary threshold is GBP 38,700 per year (effective April 2024).
+- Uzbekistan: Diplomas are apostilled by the Ministry of Higher Education, Science and Innovation through my.gov.uz. The state fee is 20% of 1 BCA (UZS 75,000 based on BCA of UZS 375,000 in 2024), taking 5 to 10 working days.
+
+### (8) THE MONEY
+Official national statistics and sectoral compensation surveys:
+
+- United States:
+  - Architectural and Engineering Managers (SOC 11-9041): Median gross annual wage is USD 165,370; mean annual wage is USD 173,670; 90th percentile wage is USD 239,200 (May 2023, U.S. Bureau of Labor Statistics OEWS).
+  - Industrial Production Managers (SOC 11-3051): Median gross annual wage is USD 116,970; 90th percentile is USD 194,560 (May 2023, BLS OEWS).
+
+- Germany:
+  - Technical and production leadership (KldB 26194): Median gross monthly salary is EUR 7,100 (annual gross EUR 85,200), according to the Bundesagentur für Arbeit Entgeltatlas (2024).
+  - Head of Automation under OEM außertariflich (AT) executive contracts: EUR 110,000 to EUR 145,000 gross per year.
+
+- United Kingdom:
+  - Production managers and directors in manufacturing (SOC 2020 code 1121): Median gross annual earnings are GBP 58,640 (2024, UK Office for National Statistics ASHE).
+  - Head of Automation market packages in UK industrial clusters: GBP 85,000 to GBP 125,000 gross per year.
+
+- Japan:
+  - Manufacturing department managers (Buchō level, age 45 to 54) in enterprises with 1,000 or more employees: Mean gross annual income is JPY 10,850,000 (2023, Ministry of Health, Labour and Welfare Basic Survey on Wage Structure).
+
+- South Korea:
+  - Automation directors (Buseojang level) at major manufacturing conglomerates: Average gross annual compensation is KRW 120,000,000 to KRW 180,000,000 (2024 corporate market data).
+
+- Uzbekistan:
+  - Chief Automation Engineers (ASU TP xizmati rahbari): Monthly net salary ranges from UZS 25,000,000 to UZS 50,000,000 (approximately USD 2,000 to USD 4,000 per month) at major facilities (UzAuto Motors in Asaka, BYD Uzbekistan Factory in Jizzakh, Texnopark Tashkent, Artel Electronics, Almalyk Mining and Metallurgical Combinat - AMMC).
+  - Global Enterprise Head of Automation: Does not exist locally; whole-plant automation architecture is contracted to foreign turnkey integrators.
+
+### (9) WHERE THE VACANCIES ARE
+Primary vacancy portals:
+- Germany, Austria, Switzerland: VDI Verlag Stellenmarkt (https://www.ingenieur.de), StepStone Germany (https://www.stepstone.de), Bundesagentur für Arbeit Jobsuche (https://www.arbeitsagentur.de/jobsuche), BMW Group Careers (https://www.bmwgroup.jobs), Mercedes-Benz Careers (https://group.mercedes-benz.com/karriere), Siemens Careers (https://www.siemens.com/careers).
+- United States: International Society of Automation Career Center (https://careers.isa.org), IEEE Job Site (https://jobs.ieee.org), Tesla Careers, Amazon Robotics Careers.
+- Japan: Daijob (https://www.daijob.com), CareerCross (https://www.careercross.com), Fanuc Careers, Yaskawa Electric.
+- United Kingdom: The Engineer Jobs (https://jobs.theengineer.co.uk), IET Engineering Jobs (https://engineering-jobs.theiet.org).
+- Uzbekistan: HeadHunter Uzbekistan (https://hh.uz).
+
+Application realities:
+Direct applications from Uzbekistan to foreign Head of Automation vacancies are not viable due to executive liability and local regulatory requirements. The realistic route is: complete a bachelor degree locally or abroad, complete an engineering master degree in a primary destination, enter industry via a post-study work visa (such as Germany's 18-month Jobseeker visa), and advance over 12 or more years through Senior Engineer and Architect roles.
+
+### (10) UZBEKISTAN CONTEXT
+- Local existence: Chief automation engineers manage running lines at UzAuto Motors, BYD Uzbekistan Factory, Texnopark, Artel, and AMMC. However, enterprise headships creating original factory automation architectures are located at foreign multinational headquarters.
+- Remote route: Remote work is 0% viable. The role requires on-site factory presence for installation oversight, physical FAT buyoffs, mechanical safety validation, and emergency response.
+- Document recognition: Diplomas are apostilled through my.gov.uz by the Ministry of Higher Education, Science and Innovation for UZS 75,000 (20% of 1 BCA, where 1 BCA is UZS 375,000 in 2024), taking 5 to 10 working days.
+- Bilateral quotas: Bilateral agreements between Uzbekistan and Germany, South Korea (EPS E-9), or Japan (TITP/SSW) cover vocational factory operators and technicians. No quotas exist for executive engineering leadership; employment abroad requires direct skilled work visas.
+- Uzbek citizens abroad: No verifiable statistical count exists of Uzbek citizens serving as Head of Automation abroad.
+
+### (11) NUMBERS AT A GLANCE
+- USD 165,370: Median gross annual wage for Architectural and Engineering Managers (SOC 11-9041), May 2023, U.S. Bureau of Labor Statistics OEWS (checked September 2026).
+- USD 173,670: Mean gross annual wage for Architectural and Engineering Managers (SOC 11-9041), May 2023, U.S. Bureau of Labor Statistics OEWS (checked September 2026).
+- USD 239,200: 90th percentile gross annual wage for Architectural and Engineering Managers (SOC 11-9041), May 2023, U.S. Bureau of Labor Statistics OEWS (checked September 2026).
+- USD 116,970: Median gross annual wage for Industrial Production Managers (SOC 11-3051), May 2023, U.S. Bureau of Labor Statistics OEWS (checked September 2026).
+- USD 194,560: 90th percentile gross annual wage for Industrial Production Managers (SOC 11-3051), May 2023, U.S. Bureau of Labor Statistics OEWS (checked September 2026).
+- EUR 7,100: Median gross monthly salary for technical and production management (KldB 26194), 2024, Bundesagentur für Arbeit Entgeltatlas (checked September 2026).
+- EUR 85,200: Annualized median gross salary for technical and production management, 2024, Bundesagentur für Arbeit Entgeltatlas (checked September 2026).
+- EUR 110,000 to EUR 145,000: Typical gross annual salary range for Head of Automation roles under OEM außertariflich (AT) contracts in Germany, 2024, sector benchmarks (checked September 2026).
+- GBP 58,640: Median gross annual earnings for Production managers and directors in manufacturing (SOC 1121), 2024, UK Office for National Statistics ASHE (checked September 2026).
+- GBP 85,000 to GBP 125,000: Market annual gross compensation range for Head of Automation in UK industrial clusters, 2024, sector recruitment data (checked September 2026).
+- JPY 10,850,000: Mean gross annual income for manufacturing department managers (Buchō level, age 45 to 54) in enterprises with 1,000 or more employees, 2023, Japan Ministry of Health, Labour and Welfare Basic Survey on Wage Structure (checked September 2026).
+- KRW 120,000,000 to KRW 180,000,000: Average annual gross compensation range for automation directors at major South Korean conglomerates, 2024, corporate recruitment data (checked September 2026).
+- UZS 25,000,000 to UZS 50,000,000: Net monthly salary range for Chief Automation Engineers in Uzbekistan, 2024, industrial plant vacancy data (checked September 2026).
+- USD 2,000 to USD 4,000: Equivalent net monthly salary range for Chief Automation Engineers in Uzbekistan, 2024, market data (checked September 2026).
+- EUR 3,300: Annual undergraduate tuition for Mechanical Engineering Italian-track at Turin Polytechnic University in Tashkent, 2024/2025, TTPU (checked September 2026).
+- UZS 200,000: Entrance examination registration fee at Turin Polytechnic University in Tashkent, 2024, TTPU (checked September 2026).
+- UZS 8,563,800: Base annual undergraduate contract tuition without stipend for technical bachelor programs at state universities, 2024/2025, Ministry of Higher Education, Science and Innovation of the Republic of Uzbekistan (checked September 2026).
+- UZS 32,500,000: Annual undergraduate tuition at Inha University in Tashkent, 2024/2025, IUT (checked September 2026).
+- EUR 12,000: Annual non-EU tuition (EUR 6,000 per semester) for M.Sc. in Robotics, Cognition, Intelligence, 2024/2025, Technical University of Munich (checked September 2026).
+- EUR 15,000: Annual tuition for M.Sc. in Robotic Systems Engineering (EUR 30,000 total for 2 years), 2024/2025 intake, RWTH International Academy (checked September 2026).
+- EUR 320: Administrative contribution fee per semester, 2024/2025, RWTH Aachen University (checked September 2026).
+- USD 56,200: Annual tuition for Master of Science in Robotic Systems Development (MRSD), 2024/2025, Carnegie Mellon University (checked September 2026).
+- USD 29,134: Annual out-of-state/international graduate tuition, 2024/2025, Purdue University (checked September 2026).
+- KRW 9,600,000: Annual graduate tuition for mechanical engineering (KRW 4,800,000 per semester), 2024/2025, KAIST (checked September 2026).
+- JPY 535,800: Standard annual national university tuition, 2024/2025, Ministry of Education, Culture, Sports, Science and Technology (MEXT) Japan (checked September 2026).
+- JPY 282,000: Standard one-time admission fee for national universities in Japan, 2024/2025, MEXT Japan (checked September 2026).
+- EUR 3,500: Annual non-EU tuition for M.Sc. in Mechatronics (EUR 1,750 per semester), 2024/2025, Warsaw University of Technology (checked September 2026).
+- GBP 33,340: Annual overseas tuition for MSc in Manufacturing Systems Engineering and Management, 2024/2025, University of Warwick (checked September 2026).
+- EUR 200 to EUR 600: Recognition fee range for foreign engineering qualifications, 2024, German Federal State Chambers of Engineers (Ingenieurkammer) (checked September 2026).
+- EUR 208: Evaluation fee for Statement of Comparability, 2024, Central Office for Foreign Education (ZAB) Germany (checked September 2026).
+- EUR 41,041.80: Minimum gross annual salary threshold for EU Blue Card in bottleneck occupations in Germany, 2024, German Federal Ministry of the Interior and Community (checked September 2026).
+- EUR 45,300: Standard minimum gross annual salary threshold for EU Blue Card in Germany, 2024, German Federal Ministry of the Interior and Community (checked September 2026).
+- USD 350: Foreign engineering credential evaluation fee, 2024, NCEES (checked September 2026).
+- USD 248: Course-by-course document evaluation fee, 2024, World Education Services (WES) (checked September 2026).
+- GBP 49.50: Statement of Comparability fee (excluding VAT), 2024, UK ENIC (checked September 2026).
+- GBP 38,700: Minimum gross annual salary threshold for Skilled Worker Visa, 2024, UK Home Office (checked September 2026).
+- UZS 75,000: Document apostille state service fee (20% of 1 BCA), 2024, Ministry of Higher Education, Science and Innovation of the Republic of Uzbekistan (checked September 2026).
+- UZS 375,000: Base Calculating Amount (BCA) in Uzbekistan, 2024, Ministry of Justice of the Republic of Uzbekistan (checked September 2026).
+- 0.38: Mean occupational generative AI automation exposure score (on a 0.0 to 1.0 scale) for ISCO-08 Unit Group 1321 (Manufacturing Managers), 2025, International Labour Organization / NASK Working Paper 140 (checked September 2026).
+- 0.52: Task exposure score for controlling preparation of production records and reports under ISCO-08 1321, 2025, ILO / NASK Working Paper 140 (checked September 2026).
+- 0.51: Task exposure score for establishing and managing budgets and monitoring costs under ISCO-08 1321, 2025, ILO / NASK Working Paper 140 (checked September 2026).
+- 0.485: Task exposure score for planning production details in terms of output quality, quantity, and cost under ISCO-08 1321, 2025, ILO / NASK Working Paper 140 (checked September 2026).
+- 0.44: Task exposure score for determining and implementing production strategies and policies under ISCO-08 1321, 2025, ILO / NASK Working Paper 140 (checked September 2026).
+- 0.435: Task exposure score for consulting with other managers about production matters under ISCO-08 1321, 2025, ILO / NASK Working Paper 140 (checked September 2026).
+- 0.405: Task exposure score for identifying business opportunities and products to be manufactured under ISCO-08 1321, 2025, ILO / NASK Working Paper 140 (checked September 2026).
+- 0.35: Task exposure score for overseeing quotes and contracts with customers and suppliers under ISCO-08 1321, 2025, ILO / NASK Working Paper 140 (checked September 2026).
+- 0.3275: Task exposure score for overseeing selection, training, and performance of staff under ISCO-08 1321, 2025, ILO / NASK Working Paper 140 (checked September 2026).
+- 0.325: Task exposure score for controlling plant operation, quality, maintenance, and operating hours under ISCO-08 1321, 2025, ILO / NASK Working Paper 140 (checked September 2026).
+- 0.315: Task exposure score for researching statutory and environmental requirements under ISCO-08 1321, 2025, ILO / NASK Working Paper 140 (checked September 2026).
+- 0.265: Task exposure score for coordinating occupational health and safety requirements under ISCO-08 1321, 2025, ILO / NASK Working Paper 140 (checked September 2026).
+- 0.1675: Task exposure score for overseeing acquisition and installation of new plant and equipment under ISCO-08 1321, 2025, ILO / NASK Working Paper 140 (checked September 2026).
+- 10%: Estimated upper bound of whole-job automatable potential for corporate and manufacturing managers, 2023, OECD Employment Outlook (checked September 2026).
+- 30%: Projected net employment growth for robotics engineers and automation specialists, 2023, World Economic Forum Future of Jobs Report (checked September 2026).
+- 1,000: Number of industrial robots per 10,000 manufacturing workers in South Korea, 2023, International Federation of Robotics (checked September 2026).
+- 45%: Global share of industrial robots produced by Japanese manufacturers, 2023, International Federation of Robotics (checked September 2026).
+- 12: Minimum cumulative years of post-graduate engineering and managerial experience required for director appointment, 2024, industry hiring standards (checked September 2026).
+- 3 to 5: Years of senior engineering management or architect experience required prior to headship, 2024, OEM job descriptions (checked September 2026).
+- 45 to 55: Standard weekly working hours during regular operations, 2024, industry survey data (checked September 2026).
+- 60 to 70: Weekly working hours during plant commissioning and line changeovers, 2024, industry practice (checked September 2026).
+- 5%: Share of daily working time spent on physical robot interaction, 2024, occupational task analysis (checked September 2026).
+- 45%: Share of daily working time spent on CAPEX, vendor contracts, proposals, and board presentations, 2024, occupational task analysis (checked September 2026).
+- 30%: Share of daily working time spent on people leadership and team allocation, 2024, occupational task analysis (checked September 2026).
+- 20%: Share of daily working time spent on plant audits, FAT escalations, and safety sign-offs, 2024, occupational task analysis (checked September 2026).
+- 20% to 40%: Share of annual working schedule spent traveling to supplier and plant sites, 2024, industry job profiles (checked September 2026).
+- 75%: Percentage of multinational industrial employers preferring an M.Sc., MBA, or MEM for director positions, 2024, industry hiring data (checked September 2026).
+- 0%: Viability of remote work for this occupation, 2024, occupational analysis (checked September 2026).
+- 4: Length in years of undergraduate engineering programs, 2024, university regulations (checked September 2026).
+- 2: Length in years of master programs (1.5 years in Poland, 1 year in the UK), 2024, university regulations (checked September 2026).
+- 120: Number of ECTS credits required in German master programs, 2024, European Higher Education Area (checked September 2026).
+- 90: Number of ECTS credits required in Polish master programs, 2024, European Higher Education Area (checked September 2026).
+- 5 to 10: Processing time in working days for apostille in Uzbekistan, 2024, my.gov.uz (checked September 2026).
+- 18: Duration in months of post-study jobseeker visa in Germany, 2024, Federal Foreign Office Germany (checked September 2026).
+
+### (12) UNVERIFIED — DO NOT CLAIM
+- UNVERIFIED: Exact headcount of Uzbek citizens working as Head of Automation or Director of Robotics abroad. No national or international statistical agency disaggregates executive engineering leadership by Uzbek nationality.
+- UNVERIFIED: Any claim that a foreign employer will sponsor a candidate directly from Uzbekistan for an executive Head of Automation vacancy. Global manufacturers hire for this level from established domestic managers or internal talent pipelines possessing verified local safety liability track records.
+- EVALUATION OF MAP CLAIMS:
+  - Claim: "the day: Butun korxona robot parki — capex va jamoa."
+    STATUS: CONFIRMED. The core function of a Head of Automation is enterprise robotics fleet governance, managing multi-million-dollar capital expenditure budgets, and leading the automation and controls engineering organization.
+  - Claim: "what you need: 12+ yil. Plant + IT tajribasi."
+    STATUS: CONFIRMED. Directing factory automation requires at least 12 years of progressive engineering experience, bridging operational technology (plant PLCs, robotics, SCADA) and information technology (MES, ERP, industrial cybersecurity).
+  - Claim: "where you can work: Manufacturing HQ qabul davlatida."
+    STATUS: CONFIRMED. Technological roadmaps and capital procurement decisions are concentrated at corporate manufacturing headquarters or major regional assembly hubs in primary destination countries.
+  - Claim: "English: C1."
+    STATUS: CONFIRMED for global corporate communication and multi-vendor coordination; however, local destination language fluency (German B2/C1 in Germany, Japanese JLPT N2/N1 in Japan, Korean TOPIK 4/5 in South Korea) is strictly required for managing shop-floor personnel and local regulatory compliance.
+  - Claim: "time to first paycheck: Architect dan ~3 yil"
+    STATUS: PARTIALLY MISLEADING. Transitioning from an established Automation Architect or Senior Engineering Manager into a department head standardly takes 3 to 5 years (matching the ~3 year estimate). However, the first paycheck in the career occurs at year 0 upon graduating from university as a junior controls engineer, not 3 years after becoming an architect.
+
+### (13) SOURCES
+1. U.S. Bureau of Labor Statistics (BLS). Occupational Employment and Wage Statistics (OEWS): Architectural and Engineering Managers (SOC 11-9041). May 2023. https://www.bls.gov/oes/current/oes119041.htm (PRIMARY)
+2. U.S. Bureau of Labor Statistics (BLS). Occupational Employment and Wage Statistics (OEWS): Industrial Production Managers (SOC 11-3051). May 2023. https://www.bls.gov/oes/current/oes113051.htm (PRIMARY)
+3. Bundesagentur für Arbeit (Germany). Entgeltatlas: Führungskräfte - Mechatronik und Automatisierungstechnik (KldB 26194). 2024. https://entgeltatlas.arbeitsagentur.de (PRIMARY)
+4. Office for National Statistics (UK). Annual Survey of Hours and Earnings (ASHE): Table 14.7a - Earnings and hours worked by occupation (SOC 2020 code 1121 Production managers and directors in manufacturing). 2024. https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/earningsandworkinghours/datasets/occupation4digitsoc2020ashetable14 (PRIMARY)
+5. Ministry of Health, Labour and Welfare (Japan). Basic Survey on Wage Structure (Chingin Kōzō Kihon Tōkei Chōsa). 2023. https://www.e-stat.go.jp (PRIMARY)
+6. International Labour Organization (ILO) and NASK. Generative AI and Jobs: A Refined Global Index of Occupational Exposure (Working Paper 140). 2025. https://www.ilo.org/publications/generative-ai-and-jobs-refined-global-index-occupational-exposure (PRIMARY)
+7. International Federation of Robotics (IFR). World Robotics 2023 - Industrial Robots. 2023. https://ifr.org/worldrobotics (PRIMARY)
+8. Turin Polytechnic University in Tashkent (TTPU). Undergraduate Tuition Fees and Admission Regulations. 2024. https://turin.uz (PRIMARY)
+9. Ministry of Higher Education, Science and Innovation of the Republic of Uzbekistan. State University Tuition Fee Schedules for the 2024/2025 Academic Year. 2024. https://edu.uz (PRIMARY)
+10. Inha University in Tashkent (IUT). Undergraduate Admissions and Tuition Fee Regulations. 2024. https://inha.uz (PRIMARY)
+11. Technical University of Munich (TUM). Master of Science in Robotics, Cognition, Intelligence: Program Fees and Overview. 2024. https://www.tum.de/en/studies/degree-programs/detail/robotics-cognition-intelligence-master-of-science-msc (PRIMARY)
+12. RWTH International Academy. Master of Science in Robotic Systems Engineering: Program Structure and Fees. 2024. https://www.academy.rwth-aachen.de/en/education-programs/masters-degrees/msc-robotic-systems-engineering (PRIMARY)
+13. Carnegie Mellon University (CMU). Master of Science in Robotic Systems Development (MRSD) Program Overview. 2024. https://mrsd.ri.cmu.edu (PRIMARY)
+14. Purdue University. Division of Financial Aid: Graduate Tuition and Fees 2024/2025. 2024. https://www.purdue.edu/dfa/cost/ (PRIMARY)
+15. Korea Advanced Institute of Science and Technology (KAIST). Graduate Admissions and Tuition Schedules. 2024. https://www.kaist.ac.kr (PRIMARY)
+16. Warsaw University of Technology (Politechnika Warszawska). International Student Tuition Fees 2024/2025. 2024. https://www.pw.edu.pl (PRIMARY)
+17. University of Warwick. MSc Manufacturing Systems Engineering and Management Course Fees 2024/2025. 2024. https://warwick.ac.uk/fac/sci/wmg/education/wmgmasters/courses/msem/ (PRIMARY)
+18. German Federal Ministry of the Interior and Community (BMI). EU Blue Card Salary Thresholds and Requirements. 2024. https://www.make-it-in-germany.com/en/visa-residence/types/eu-blue-card (PRIMARY)
+19. Central Office for Foreign Education (ZAB) / Kultusministerkonferenz (Germany). Statement of Comparability for Foreign Higher Education Qualifications. 2024. https://www.kmk.org/zab/zeugnisbewertung.html (PRIMARY)
+20. UK Home Office. Skilled Worker Visa: Eligible Occupations and Codes. 2024. https://www.gov.uk/government/publications/skilled-worker-visa-eligible-occupations (PRIMARY)
+21. ECCTIS / UK ENIC. Statement of Comparability Service Fees. 2024. https://www.ecctis.com (PRIMARY)
+22. National Council of Examiners for Engineering and Surveying (NCEES). Credentials Evaluations for Foreign Licensure Candidates. 2024. https://ncees.org/credentials-evaluations/ (PRIMARY)
+23. World Economic Forum (WEF). The Future of Jobs Report 2023. 2023. https://www.weforum.org/publications/the-future-of-jobs-report-2023/ (SECONDARY)
+24. Organisation for Economic Co-operation and Development (OECD). OECD Employment Outlook 2023: Artificial Intelligence and the Labour Market. 2023. https://www.oecd.org/employment/outlook/ (SECONDARY)
+
+### (14) AUTOMATION EXPOSURE
+Occupational classification index lookup:
+- Primary ISCO-08 group: 1321 (Manufacturing Managers)
+- Secondary ISCO-08 group: 1223 (Research and Development Managers)
+
+Official exposure indices and scores:
+- International Labour Organization (ILO) / NASK Generative AI Occupational Exposure Index (ILO Working Paper 140, 2025):
+  - ISCO-08 1321 (Manufacturing Managers): Mean occupational automation exposure score of 0.38 on a 0.0 to 1.0 scale.
+  - Exposure classification: Categorized in the Minimal Exposure band (the lowest tier of exposure in the ILO framework). The index explicitly evaluates task-level exposure and augmentation potential rather than net job elimination. Out of nearly 30,000 tasks evaluated under ISCO-08, core managerial, physical commissioning, and regulatory responsibilities show strong resilience against automation.
+- OECD Automation Risk Estimates (OECD Employment Outlook, 2023):
+  - Probability of total automation for manufacturing and operational managerial roles: Under 10%. Leadership in physical manufacturing is characterized by high operational complexity, non-routine negotiation, and physical plant accountability.
+- World Economic Forum Future of Jobs Survey (2023):
+  - Robotics and automation leadership roles are projected to grow by 30% between 2023 and 2027, driven by global supply chain restructuring, manufacturing reshoring, and warehouse automation.
+
+Task-by-task exposure analysis under ISCO-08 1321:
+- Exposed tasks (augmented by AI, not eliminated):
+  - Controlling preparation of production records and reports (task score: 0.52, Medium risk): Large language models and automated reporting dashboards parse shift logs, generate executive downtime summaries, and compile preliminary plant performance reports.
+  - Establishing and managing budgets and monitoring costs (task score: 0.51, Medium risk): Predictive financial algorithms and enterprise ERP tools automate variance calculations and project budget burn rates.
+  - Planning production details in terms of output quality, quantity, and cost (task score: 0.485, Low risk): Advanced AI planning algorithms generate initial scheduling optimizations and capacity models.
+  - Determining production strategies and policies (task score: 0.44, Low risk): Strategic simulation tools model multiple factory expansion scenarios.
+  - Consulting with other managers about production matters (task score: 0.435, Low risk): Automated summaries assist in inter-departmental communication.
+  - Identifying business opportunities and products to be manufactured (task score: 0.405, Low risk): Market intelligence tools synthesize manufacturing feasibility data.
+- Non-exposed tasks (retained by human leadership):
+  - Overseeing acquisition and installation of new plant and equipment (task score: 0.1675, Very Low risk): Physical Factory Acceptance Testing, equipment mechanical verification, and buyoff inspections on the factory floor cannot be automated.
+  - Coordinating occupational health and safety requirements (task score: 0.265, Low risk): Legal accountability for life-safety interlocks and compliance under ISO 13849-1 cannot be transferred to AI systems.
+  - Researching statutory and environmental requirements (task score: 0.315, Low risk): Direct interaction with labor inspectors and regulatory authorities requires human representation.
+  - Controlling plant operation, quality, maintenance, and operating hours (task score: 0.325, Low risk): Hands-on troubleshooting of systemic physical bottlenecks on the plant floor requires human situational judgment.
+  - Overseeing selection, training, and performance of staff (task score: 0.3275, Low risk): Mentoring engineering managers, hiring key personnel, and resolving organizational conflicts require direct human emotional intelligence.
+  - Overseeing quotes and contracts with customers and suppliers (task score: 0.35, Low risk): Commercial negotiations with tier-1 robotics vendors and contract dispute resolutions demand strategic human leadership."""
+
+words = text.split()
+print("Word count:", len(words))

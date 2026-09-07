@@ -1,69 +1,30 @@
 import Navbar from "@/components/Navbar";
+import { PageShell } from "@/components/PageShell";
+import { ProfileSkeleton } from "./profile-skeleton";
 
-const CARD = "pane";
-
-/* Mirrors the /profile two-column settings layout with the shared `skeleton`
-   shimmer, so the route fallback matches the page's own loading state. */
+/**
+ * Route fallback for /profile. Same shell the page renders itself into
+ * (`PageShell width="wide"`, `space-y-0`) and the same identity header, so the
+ * only thing that changes on hydrate is the content of the cards. The body is
+ * `ProfileSkeleton` — the page's own loading state — rather than a second copy
+ * that drifts from it.
+ */
 export default function ProfileLoading() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
 
-      <main className="mx-auto max-w-[1080px] px-8 pt-7 pb-24 max-md:px-4 max-md:pt-5 max-md:pb-28">
+      <PageShell as="main" width="wide" className="space-y-0">
         <div className="mb-6 flex items-center gap-4 max-md:mb-5">
-          <div className="h-12 w-12 rounded-2xl skeleton max-md:h-11 max-md:w-11" />
+          <div className="h-12 w-12 rounded-2xl skeleton max-md:h-11 max-md:w-11 max-md:rounded-lg" />
           <div className="space-y-2">
             <div className="h-6 w-40 rounded-lg skeleton" />
             <div className="h-4 w-48 rounded skeleton" />
           </div>
         </div>
 
-        <div className="grid grid-cols-[1fr_320px] gap-5 max-lg:grid-cols-1 max-md:gap-4">
-          <div className="flex flex-col gap-5 max-md:gap-4">
-            <div className={`${CARD} p-5 max-md:p-4`}>
-              <div className="mb-3.5 flex items-center gap-2.5 border-b border-border/40 pb-3.5">
-                <div className="h-8 w-8 rounded-lg skeleton" />
-                <div className="h-4 w-20 rounded skeleton" />
-              </div>
-              {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="border-b border-border/50 py-3.5 last:border-0">
-                  <div className="h-3 w-24 rounded skeleton" />
-                  <div className="mt-2 h-4 w-40 rounded skeleton" />
-                </div>
-              ))}
-            </div>
-            <div className={`${CARD} p-5 max-md:p-4`}>
-              <div className="mb-3.5 h-4 w-28 rounded skeleton" />
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="flex items-center gap-3 border-b border-border/50 py-3.5 last:border-0">
-                  <div className="h-9 w-9 rounded-lg skeleton" />
-                  <div className="h-4 w-32 rounded skeleton" />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-5 max-md:gap-4">
-            <div className={`${CARD} p-5 max-md:p-4`}>
-              <div className="mb-3.5 h-4 w-28 rounded skeleton" />
-              <div className="space-y-3">
-                {[1, 2].map((i) => (
-                  <div key={i} className="h-4 w-full rounded skeleton" />
-                ))}
-              </div>
-              <div className="mt-4 h-12 w-full rounded-lg skeleton" />
-            </div>
-            <div className={`${CARD} p-5 max-md:p-4`}>
-              <div className="mb-3.5 h-4 w-24 rounded skeleton" />
-              <div className="space-y-4">
-                <div className="h-9 w-full rounded-lg skeleton" />
-                <div className="h-6 w-full rounded skeleton" />
-              </div>
-            </div>
-            <div className="h-12 w-full rounded-2xl skeleton" />
-          </div>
-        </div>
-      </main>
+        <ProfileSkeleton />
+      </PageShell>
     </div>
   );
 }

@@ -9,8 +9,9 @@ import {
   Check,
   Sparkle,
   Handshake,
+  Gift,
 } from "@phosphor-icons/react";
-import { NEWS_HREF, NEWS_NAV, TRACKS, type Track } from "@/lib/tracks";
+import { NAV_ICON, NEWS_HREF, NEWS_NAV, TRACKS, type Track } from "@/lib/tracks";
 import { useUnreadNews } from "@/lib/news";
 
 /**
@@ -94,7 +95,7 @@ export default function MoreMenu({
           <DotsThreeCircle
             size={20}
             weight={open ? "fill" : "duotone"}
-            className={open ? "text-primary" : "text-foreground/70"}
+            className={open ? "text-primary" : NAV_ICON}
           />
           <span className="flex-1 text-left">More</span>
           {unreadNews > 0 && (
@@ -141,7 +142,7 @@ export default function MoreMenu({
                 <Icon
                   size={19}
                   weight={isActive ? "fill" : "duotone"}
-                  className={isActive ? "text-primary" : "text-muted"}
+                  className={isActive ? "text-primary" : NAV_ICON}
                 />
                 <span className="min-w-0 flex-1 truncate text-[14px] font-bold">
                   {track.label}
@@ -165,6 +166,9 @@ export default function MoreMenu({
           {[
             { href: NEWS_NAV.href, label: NEWS_NAV.label, icon: NEWS_NAV.icon },
             { href: "/pricing", label: "Upgrade to Pro", icon: Sparkle },
+            // Above Partner on purpose: every reader can send an invite, only
+            // a teacher can become one.
+            { href: "/invite", label: "Invite a friend", icon: Gift },
             { href: "/partners", label: "Become a Partner", icon: Handshake },
           ].map((link) => {
             const Icon = link.icon;
@@ -176,7 +180,7 @@ export default function MoreMenu({
                 onClick={() => setOpen(false)}
                 className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-foreground/85 transition-colors hover:bg-surface"
               >
-                <Icon size={19} weight="duotone" className="text-muted" />
+                <Icon size={19} weight="duotone" className={NAV_ICON} />
                 <span className="min-w-0 flex-1 truncate text-[14px] font-bold">
                   {link.label}
                 </span>

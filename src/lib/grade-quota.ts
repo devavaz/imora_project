@@ -2,8 +2,15 @@
  * AI-grade budgets (writing + speaking, separate counters).
  *
  * Two reset cadences by tier:
- *  - Free: 50 per module per **calendar month** (env GRADE_FREE_MONTHLY).
+ *  - Free: **0** — AI grading is Pro-only (env GRADE_FREE_MONTHLY to re-open it).
  *  - Pro:  6 per module per **day** (env GRADE_PRO_DAILY).
+ *
+ * Free used to get 50 per module per month, which no real candidate ever
+ * exhausted (a student writes 8-15 essays a month), so the paywall never
+ * arrived and the Gemini spend bought no conversion. The monthly machinery is
+ * kept intact rather than deleted: `GRADE_FREE_MONTHLY` re-opens a free
+ * allowance without a deploy, and existing `writingMonth`/`speakingMonth`
+ * counters stay readable.
  *
  * The daily helpers below are still used by the chat budget (ai-quota) and the
  * Pro grade path; the monthly/period-aware helpers layer on top for the free tier.
@@ -27,10 +34,14 @@ export function gradeDailyLimit(isPro: boolean): number {
   return isPro ? proGradeDailyLimit() : freeGradeDailyLimit();
 }
 
-/** Free monthly cap per module (writing + speaking counted separately). */
+/**
+ * Free monthly cap per module (writing + speaking counted separately).
+ * Zero by default — AI grading is a Pro feature. Set `GRADE_FREE_MONTHLY` to
+ * run a free allowance (e.g. a promo) without shipping code.
+ */
 export function freeGradeMonthlyLimit(): number {
   const n = Number(process.env.GRADE_FREE_MONTHLY);
-  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 50;
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
 }
 
 /** Which reset cadence applies to a tier: Pro = daily, Free = monthly. */
@@ -38,7 +49,7 @@ export function gradePeriodForTier(isPro: boolean): GradePeriod {
   return isPro ? "day" : "month";
 }
 
-/** Per-module cap for a tier in its period: Pro 6/day, Free 50/month. */
+/** Per-module cap for a tier in its period: Pro 6/day, Free 0 (Pro-only). */
 export function gradeTierLimit(isPro: boolean): number {
   return isPro ? proGradeDailyLimit() : freeGradeMonthlyLimit();
 }

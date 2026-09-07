@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import {
   ArrowLeftRight,
+  Crown,
   LayoutGrid,
   Lightbulb,
   Link2,
@@ -12,9 +13,12 @@ import {
 } from "lucide-react";
 
 import { usePro } from "@/hooks/usePro";
+import { Badge } from "@/components/ui/badge";
+import { CARD_CHIP } from "@/components/ProPaywall";
+import { canAccess, isFreeVocabGame } from "@/lib/pro/access";
+import type { VocabGame } from "@/lib/vocab/seen";
 import { useSavedWords } from "@/hooks/useSavedWords";
 import { useVocabProgress } from "@/hooks/useVocabProgress";
-import { canAccess, isFreeVocabDeck } from "@/lib/pro/access";
 import { cn } from "@/lib/utils";
 import {
   focusSnapshot,
@@ -38,11 +42,9 @@ import {
   subscribeDaily,
 } from "@/lib/vocab/daily";
 import { countAvailable, countPracticeable } from "@/lib/vocab/srs";
+import { useVocabCorpus } from "@/hooks/useVocabCorpus";
+import { deckHeadwords, deckIsOpen } from "@/lib/vocab/wire";
 import { DECKS, TINTS } from "./data";
-// Headwords only. The board counts the corpus; it never renders a word body,
-// and importing ./pools here would drag ~600KB of definitions into the hub's
-// client bundle.
-import { getDeckHeadwords } from "./deck-words";
 import { FocusBar } from "./focus-bar";
 import { FocusPicker } from "./focus-picker";
 import { buildFocusSets, focusSet, focusUsable } from "./focus-sets";
@@ -92,9 +94,8 @@ import { buildFocusSets, focusSet, focusUsable } from "./focus-sets";
  * onto one corpus. They read better told apart: the glyph and the bar are the
  * only things distinguishing a tile at a glance, and a board of one colour
  * makes the reader parse every heading to find the door they want. Learn keeps
- * the amber — #f59e0b is what the mobile app spends as its vocabulary skill
- * colour, so the subject's own marker is still on the board, on the tile that
- * opens the scheduled session. The rest are spread around the wheel rather
+ * the amber — #f59e0b is the vocabulary skill colour, so the subject's own
+ * marker is still on the board, on the tile that opens the scheduled session. The rest are spread around the wheel rather
  * than picked to taste, which is why `TINTS` grew pink and indigo — True or
  * False was teal for a version, and teal sits 13 degrees off Collocations'
  * emerald, which on a board where the glyph is the label meant two tiles in
@@ -128,10 +129,11 @@ import { buildFocusSets, focusSet, focusUsable } from "./focus-sets";
  * in any of them puts that word back in the review queue.
  */
 export function PracticeBoard() {
-  const { isPro } = usePro();
+  const { isPro, loading: proLoading } = usePro();
   const { entries, loading: progressLoading } = useVocabProgress();
   const { asFlashcards, loading: savedLoading } = useSavedWords();
-  const loading = progressLoading || savedLoading;
+  const { corpus, loading: corpusLoading } = useVocabCorpus();
+  const loading = progressLoading || savedLoading || corpusLoading;
 
   // The focus and the practice record both live in localStorage, so both are
   // read through an external store: the server renders the defaults and the
@@ -154,8 +156,8 @@ export function PracticeBoard() {
   // dialog that costs a network round trip to open is a dialog that opens
   // late.
   const sets = useMemo(
-    () => buildFocusSets({ entries, saved: asFlashcards, isPro }),
-    [entries, asFlashcards, isPro],
+    () => buildFocusSets({ entries, saved: asFlashcards, isPro, corpus }),
+    [entries, asFlashcards, isPro, corpus],
   );
 
   // A stored deck id can outlive the account's access to it — a lapsed Pro
@@ -204,14 +206,16 @@ export function PracticeBoard() {
     serverDailySnapshot,
   );
 
-  /** What today's session would actually draw from — accessible decks only. */
+  /** What today's session would actually draw from — the decks the server
+   *  opened for this account, plus the reader's own saved words. */
   const availability = useMemo(() => {
-    const candidates = DECKS.filter((d) =>
-      canAccess(isPro, isFreeVocabDeck(d.id)),
+    const candidates = DECKS.filter(
+      (d) => d.id === MY_WORDS_DECK_ID || deckIsOpen(corpus, d.id),
     ).flatMap((d) =>
-      (d.id === MY_WORDS_DECK_ID ? asFlashcards : getDeckHeadwords(d.id)).map(
-        (w) => ({ deckId: d.id, w }),
-      ),
+      (d.id === MY_WORDS_DECK_ID
+        ? asFlashcards.map((w) => w.word)
+        : deckHeadwords(corpus, d.id)
+      ).map((word) => ({ deckId: d.id, w: { word } })),
     );
     return {
       ...countAvailable(candidates, entries),
@@ -220,7 +224,7 @@ export function PracticeBoard() {
       // door, and the session behind it is no longer one.
       practiceCount: countPracticeable(candidates, entries),
     };
-  }, [entries, asFlashcards, isPro]);
+  }, [entries, asFlashcards, corpus]);
 
   const left = remainingToday(dailyGoal(isPro), daily);
   const todayTotal =
@@ -243,6 +247,10 @@ export function PracticeBoard() {
   // scored out of a fixed round and a "best" is a number you match rather than
   // beat.
   const speedBest = bestFrom(practice, "speed", focusId, length);
+  /** Match is the free room; the other four carry a Pro chip. Never while the
+   *  profile is still resolving — see the same note on the career-map hub. */
+  const gameLocked = (game: VocabGame) =>
+    !proLoading && !canAccess(isPro, isFreeVocabGame(game));
   // Ordered by what the game asks for, not by when it was built: the
   // scheduled session first, then the four that test recognition, then
   // Collocations — the one game a generic word list could not play. At three
@@ -283,6 +291,7 @@ export function PracticeBoard() {
     },
     {
       href: "/vocabulary/speed",
+      locked: gameLocked("speed"),
       icon: Zap,
       tint: TINTS.coral.accent,
       title: "Speed Round",
@@ -295,6 +304,7 @@ export function PracticeBoard() {
     },
     {
       href: "/vocabulary/true-false",
+      locked: gameLocked("true-false"),
       icon: Scale,
       tint: TINTS.pink.accent,
       title: "True or False",
@@ -303,6 +313,7 @@ export function PracticeBoard() {
     },
     {
       href: "/vocabulary/memory",
+      locked: gameLocked("memory"),
       icon: LayoutGrid,
       tint: TINTS.indigo.accent,
       title: "Memory",
@@ -315,6 +326,7 @@ export function PracticeBoard() {
     },
     {
       href: "/vocabulary/collocations",
+      locked: gameLocked("collocations"),
       icon: Link2,
       tint: TINTS.emerald.accent,
       title: "Collocations",
@@ -357,9 +369,16 @@ type Mode = {
   title: string;
   blurb: string;
   meta: string;
+  /**
+   * Behind the paywall for this account. The tile still links through — the
+   * gate lives on the room's own page, which is where the offer can be made
+   * properly. A dead tile would take the game off the board entirely, and a
+   * reader cannot want what they cannot see.
+   */
+  locked?: boolean;
 };
 
-function ModeTile({ href, icon: Icon, tint, title, blurb, meta }: Mode) {
+function ModeTile({ href, icon: Icon, tint, title, blurb, meta, locked }: Mode) {
   return (
     <Link
       href={href}
@@ -404,8 +423,14 @@ function ModeTile({ href, icon: Icon, tint, title, blurb, meta }: Mode) {
           className="mb-1.5 block h-[3px] w-[22px] rounded-full"
           style={{ backgroundColor: tint }}
         />
-        <h2 className="text-[19px] font-semibold leading-tight tracking-tight text-foreground">
+        <h2 className="flex items-center gap-1.5 text-[19px] font-semibold leading-tight tracking-tight text-foreground">
           {title}
+          {locked && (
+            <Badge variant="secondary" className={cn(CARD_CHIP, "gap-1")}>
+              <Crown className="h-2.5 w-2.5" />
+              Pro
+            </Badge>
+          )}
         </h2>
         <p className="text-[13px] leading-snug text-muted-foreground">
           {blurb}

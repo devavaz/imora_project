@@ -65,7 +65,7 @@ export function MapLabelingBlock({ url, label = "Map / Plan", emptyText = "[Map 
             disabled={!canZoomOut}
             title="Smaller"
             aria-label="Make image smaller"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-secondary/60 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-background text-foreground hover:bg-secondary/60 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
           >
             <Minus className="h-3.5 w-3.5" />
           </button>
@@ -78,7 +78,7 @@ export function MapLabelingBlock({ url, label = "Map / Plan", emptyText = "[Map 
             disabled={!canZoomIn}
             title="Larger"
             aria-label="Make image larger"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-secondary/60 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-background text-foreground hover:bg-secondary/60 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>

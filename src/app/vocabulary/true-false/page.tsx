@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 
 import { TrueFalseClient } from "./true-false-client";
+import { VocabGameGate } from "../game-gate";
+
+/* Per request: the Pro gate below reads the session cookie. Nothing here was
+   worth prerendering anyway — the room is a client sitting, and its metadata
+   (which is what search sees) is static either way. */
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "True or False — IELTS Vocabulary Practice",
@@ -9,7 +15,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://imora.uz/vocabulary/true-false" },
 };
 
-export default function TrueFalsePage() {
+export default async function TrueFalsePage() {
   // No shell here: the client renders its own — see collocations/page.tsx.
-  return <TrueFalseClient />;
+  return (
+    <VocabGameGate game="true-false" title="True or False">
+      <TrueFalseClient />
+    </VocabGameGate>
+  );
 }

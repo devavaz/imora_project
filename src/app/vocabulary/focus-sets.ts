@@ -14,20 +14,20 @@ import {
   type DeckProgressSummary,
   type VocabProgressMap,
 } from "@/lib/vocab/srs";
+import {
+  deckHeadwords,
+  deckIsOpen,
+  type VocabCorpus,
+} from "@/lib/vocab/wire";
 import { DECKS, TINTS, type Word } from "./data";
-// Headwords only. The board and the picker between them render twenty-five
-// rows of counts and progress; answering that off ./pools would drag ~600KB of
-// definitions into the hub's bundle to draw a list of titles.
-import { getDeckHeadwords } from "./deck-words";
 
 /**
  * The choosable focuses, with everything a row needs to draw itself.
  *
- * **Counted without loading a single definition.** Deck totals come from the
- * generated headword index, and the two computed sets are an intersection of
- * that index with the progress map — neither is a word body. The whole point
- * of `deck-words.ts` is that counting never costs the corpus, and a picker
- * listing twenty-five rows is exactly the surface that would break it.
+ * **Counted off the corpus the server already sent.** Deck totals are the
+ * headword lists in `VocabCorpus.decks` — present for every deck, locked or
+ * not — and the two computed sets are an intersection of those with the
+ * progress map. No word body is read to draw a row.
  *
  * **The Pro gate is on the rows, not behind them.** A locked deck is listed
  * with its real count and a lock, rather than hidden: a free reader who cannot
@@ -100,23 +100,21 @@ const ALL = {
  * `DeckStat.total`.
  */
 function accessibleHeadwords(
-  isPro: boolean,
+  corpus: VocabCorpus,
   saved: ReadonlyArray<Word>,
 ): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const d of DECKS) {
-    if (!canAccess(isPro, isFreeVocabDeck(d.id))) continue;
-    const words =
-      d.id === MY_WORDS_DECK_ID
-        ? saved.map((w) => w.word)
-        : getDeckHeadwords(d.id).map((w) => w.word);
-    for (const w of words) {
-      const key = wordKey(w);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(w);
-    }
+  const push = (w: string) => {
+    const key = wordKey(w);
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(w);
+  };
+  for (const w of saved) push(w.word);
+  for (const d of corpus.decks) {
+    if (!deckIsOpen(corpus, d.id)) continue;
+    for (const w of d.headwords) push(w);
   }
   return out;
 }
@@ -125,12 +123,14 @@ export function buildFocusSets({
   entries,
   saved,
   isPro,
+  corpus,
 }: {
   entries: VocabProgressMap;
   saved: ReadonlyArray<Word>;
   isPro: boolean;
+  corpus: VocabCorpus;
 }): FocusSet[] {
-  const open = accessibleHeadwords(isPro, saved);
+  const open = accessibleHeadwords(corpus, saved);
 
   const countWhere = (test: (e: Parameters<typeof isWeak>[0]) => boolean) =>
     open.reduce((n, w) => (test(entries[wordKey(w)]) ? n + 1 : n), 0);
@@ -157,7 +157,7 @@ export function buildFocusSets({
     const words =
       d.id === MY_WORDS_DECK_ID
         ? saved.map((w) => ({ word: w.word }))
-        : getDeckHeadwords(d.id);
+        : deckHeadwords(corpus, d.id).map((word) => ({ word }));
     return {
       id: d.id,
       title: d.title,
@@ -191,9 +191,9 @@ export function focusTitle(id: FocusId): string {
 /**
  * What a session bar should say a round is drilling, or nothing.
  *
- * **"All words" is nothing** — see `SessionTopBar`. The phone applies the same
- * rule from `railTopic`, and the two are deliberately the same shape so a
- * change of mind about it is one decision rather than two.
+ * **"All words" is nothing** — see `SessionTopBar`. `railTopic` applies the
+ * same rule, and the two are deliberately the same shape so a change of mind
+ * about it is one decision rather than two.
  */
 export function sessionTopic(id: FocusId): { title: string; tint: string } | null {
   if (id === "all") return null;

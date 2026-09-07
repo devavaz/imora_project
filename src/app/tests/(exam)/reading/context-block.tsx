@@ -332,25 +332,49 @@ export function ContextBlock({
     const parsePipeRow = (raw: string): string[] => {
       const line = raw.replace(/\r$/, "").replace(/\s+$/, "");
       if (!line.trim()) return [];
-      let cells = line.split("|").map((c) => c.trim());
-      // Drop a single leading empty from markdown `| A | B |` only when the
-      // line started with `|` (not when the first data cell is intentionally empty
-      // via `" | continuation"` which also yields a leading empty — keep that).
-      // Rule: if line has outer markdown pipes on BOTH ends, strip both empties.
-      const trimmed = line.trimStart();
-      if (
-        trimmed.startsWith("|") &&
-        line.trimEnd().endsWith("|") &&
-        cells.length >= 3
-      ) {
-        if (cells[0] === "") cells = cells.slice(1);
-        if (cells[cells.length - 1] === "") cells = cells.slice(0, -1);
-      }
-      return cells;
+      return line.split("|").map((c) => c.trim());
     };
-    const rows = tableLines
-      .map(parsePipeRow)
-      .filter((r) => r.length > 0 && r.some((c) => c.length > 0));
+    /** `| a | b |` — outer pipes on both ends, so the end cells are fence. */
+    const isFencedRow = (cells: string[]) =>
+      cells.length >= 3 && cells[0] === "" && cells[cells.length - 1] === "";
+    /**
+     * Whether to drop those outer empties is decided across the whole table,
+     * never line by line — a continuation row (` | b | c | `, first column
+     * empty on purpose) is lexically identical to a fenced one, and reading it
+     * as a fence shifts every value one column left. That is the same failure
+     * as the C15 nutmeg spill noted above, in its both-ends form: gold-1/test-43
+     * rendered "Lecturer: John Smith from the 12___" under LOCATION instead of
+     * CONTENT, putting a live exam question in the wrong column.
+     *
+     * Fencing only ever makes a row *wider*, so: if every row is fenced it is a
+     * markdown table and the fence comes off; if the table mixes the two, the
+     * unfenced rows state its true width and only the rows overshooting it are
+     * fenced.
+     */
+    const stripTableFence = (rows: string[][]): string[][] => {
+      if (rows.length === 0) return rows;
+      if (rows.every(isFencedRow)) return rows.map((r) => r.slice(1, -1));
+      const freq = new Map<number, number>();
+      for (const r of rows) {
+        if (!isFencedRow(r)) freq.set(r.length, (freq.get(r.length) ?? 0) + 1);
+      }
+      let target = Infinity;
+      let best = -1;
+      for (const [len, n] of freq) {
+        if (n > best || (n === best && len < target)) {
+          best = n;
+          target = len;
+        }
+      }
+      return rows.map((r) =>
+        isFencedRow(r) && r.length > target ? r.slice(1, -1) : r,
+      );
+    };
+    const rows = stripTableFence(
+      tableLines
+        .map(parsePipeRow)
+        .filter((r) => r.length > 0 && r.some((c) => c.length > 0)),
+    );
     // Skip separator row (e.g. ":---")
     let filtered = rows.filter((r) => !r.every((cell) => /^[:\-| ]+$/.test(cell)));
     // Single-cell rows after multi-column rows are almost always right-column

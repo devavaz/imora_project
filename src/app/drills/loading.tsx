@@ -5,6 +5,16 @@ function Bar({ className }: { className?: string }) {
   return <div className={`skeleton rounded ${className ?? ""}`} />;
 }
 
+/**
+ * Mirrors the reading/listening hubs (`drills-client.tsx`), the two routes
+ * under `/drills` that actually fetch — header, the level filter, the
+ * "Choose a question type" heading, then the card grid. The writing and
+ * speaking hubs share this fallback and differ only in the control row;
+ * they render from static data, so it is barely on screen there.
+ *
+ * Keep in sync with the hub: this drew a Cambridge/Daily tab row and an
+ * explainer card for a release after both had been taken off the page.
+ */
 export default function DrillsLoading() {
   return (
     <div className="min-h-screen bg-background text-foreground flex-col transition-colors duration-300">
@@ -17,27 +27,7 @@ export default function DrillsLoading() {
           <Bar className="h-3 w-80 max-w-full" />
         </div>
 
-        {/* Category tabs (Cambridge / Daily) */}
-        <div className="flex gap-1 w-fit rounded-xl border border-border p-1">
-          {Array.from({ length: 2 }).map((_, i) => (
-            <Bar key={i} className="h-9 w-28 rounded-lg" />
-          ))}
-        </div>
-
-        {/* Explainer card */}
-        <div className="rounded-lg bg-brand-surface ring-1 ring-brand-primary/10 p-4 flex items-start gap-3">
-          <Bar className="h-8 w-8 rounded-lg shrink-0" />
-          <div className="flex-1 space-y-1.5">
-            <Bar className="h-4 w-72" />
-            <Bar className="h-3 w-full max-w-md" />
-          </div>
-          <div className="hidden sm:flex flex-col items-end gap-1 shrink-0">
-            <Bar className="h-2.5 w-14" />
-            <Bar className="h-5 w-10" />
-          </div>
-        </div>
-
-        {/* Level filter (Daily-only, but reserve the slot) */}
+        {/* Level filter (Reading only, but reserve the slot) */}
         <div className="flex items-center gap-3">
           <Bar className="h-3 w-10" />
           <Bar className="h-7 w-24 rounded-lg" />

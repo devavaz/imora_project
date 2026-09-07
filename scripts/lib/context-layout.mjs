@@ -386,15 +386,14 @@ export function layoutVarietyVerdict(kind, layout, peerCounts, allowedLayouts, o
  * @param {(obj: any) => any | any[] | null} opts.extractGroups  return group or groups
  */
 export function loadPeerLayoutCounts({ dir, selfPath, kind, extractGroups, readFileSync, readdirSync, join, resolve }) {
-  /** @type {Record<string, number>} */
-  const counts = {};
   let files = [];
   try {
     files = readdirSync(dir).filter((f) => f.endsWith(".json"));
   } catch {
-    return counts;
+    return {};
   }
 
+  const groups = [];
   for (const f of files) {
     const fp = join(dir, f);
     if (selfPath && resolve(fp) === resolve(selfPath)) continue;
@@ -405,13 +404,27 @@ export function loadPeerLayoutCounts({ dir, selfPath, kind, extractGroups, readF
       continue;
     }
     const raw = extractGroups(j);
-    const groups = !raw ? [] : Array.isArray(raw) ? raw : [raw];
-    for (const g of groups) {
-      const c = classifyGroupLayout(g);
-      if (!c || c.kind !== kind) continue;
-      if (!c.layout || c.layout === "unknown") continue;
-      counts[c.layout] = (counts[c.layout] || 0) + 1;
-    }
+    if (!raw) continue;
+    groups.push(...(Array.isArray(raw) ? raw : [raw]));
+  }
+  return countPeerLayouts(groups, kind);
+}
+
+/**
+ * The same tally over groups already in memory — what the reading tools use,
+ * since the reading corpus is rows in Neon rather than files in a directory.
+ * @param {Iterable<object>} groups
+ * @param {string} kind
+ * @returns {Record<string, number>}
+ */
+export function countPeerLayouts(groups, kind) {
+  /** @type {Record<string, number>} */
+  const counts = {};
+  for (const g of groups) {
+    const c = classifyGroupLayout(g);
+    if (!c || c.kind !== kind) continue;
+    if (!c.layout || c.layout === "unknown") continue;
+    counts[c.layout] = (counts[c.layout] || 0) + 1;
   }
   return counts;
 }

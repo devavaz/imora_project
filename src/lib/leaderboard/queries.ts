@@ -7,7 +7,7 @@
  * writes stay transactional with the rest of the session write.
  *
  * IMPORTANT: the WHERE/ORDER expressions below must byte-match the expression
- * index in scripts/db-init.mjs (`documents_leaderboard_scores_idx`). Postgres
+ * index in scripts/db/db-init.mjs (`documents_leaderboard_scores_idx`). Postgres
  * matches expression indexes by parse-tree equality — swapping `#>>` for `->>`
  * silently turns this into a sequential scan over every document in the table.
  */

@@ -5,9 +5,14 @@ import { notFound } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { FIELDS, fieldEdges, fieldJobs, fieldSources, findField } from "@/data/kasb/it";
 import { ogImages } from "@/lib/og";
+import type { KasbSource } from "@/data/kasb/sources-core";
+import { isKasbFieldFree } from "@/lib/pro/kasb";
+import { stripJobBody } from "@/lib/kasb/body";
 import { CareerMap } from "./career-map";
 
 const SITE = "https://imora.uz";
+
+const EMPTY_SOURCES: KasbSource[] = [];
 
 interface Props {
   params: Promise<{ field: string }>;
@@ -48,6 +53,21 @@ export default async function FieldPage({ params }: Props) {
   const f = findField(field);
   if (!f) notFound();
 
+  /**
+   * A locked field's map carries no research at all.
+   *
+   * This page hands `CareerMap` the whole field, and the panel it opens is the
+   * same one the job route renders — so before this line the map's HTML
+   * contained *every* job's six researched answers, and the gate that hid
+   * them ran in the browser afterwards. The plates need names, kinds, pay and
+   * timing; none of that is what Pro buys. See `lib/kasb/body`.
+   *
+   * Whether a field is free is a property of the catalogue, not of the
+   * viewer, so this decision is made at build time and the page stays static.
+   */
+  const open = isKasbFieldFree(f.slug);
+  const jobs = open ? fieldJobs(f.slug) : fieldJobs(f.slug).map(stripJobBody);
+
   return (
     /* `--promo-bar-h` because the sale bar is a sibling above `#app-main` in the
        root layout: a plain `h-dvh` here is a viewport taller than what is left
@@ -58,14 +78,16 @@ export default async function FieldPage({ params }: Props) {
       <main className="flex h-full min-h-0 w-full flex-col gap-2.5 px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] min-[1120px]:px-5 min-[1120px]:py-4">
         <Suspense fallback={null}>
           {/* Read here, on the server, and passed down: these three modules
-              statically import all 50 fields' dossiers and citations, so a
+              statically import all 51 fields' dossiers and citations, so a
               client component that called them shipped every field's research
               to every visitor. */}
           <CareerMap
             field={f}
-            jobs={fieldJobs(f.slug)}
+            jobs={jobs}
             edges={fieldEdges(f.slug)}
-            sources={fieldSources(f.slug)}
+            /* Empty for a locked field: citations are provenance for the
+               researched answers, and they go where those go. */
+            sources={open ? fieldSources(f.slug) : EMPTY_SOURCES}
           />
         </Suspense>
       </main>

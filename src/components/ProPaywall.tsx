@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { track } from "@/lib/analytics/client";
 import { Crown, Lock, Sparkles, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { pricingHref } from "@/lib/pro/return-path";
@@ -49,6 +51,15 @@ export function ProPaywall({
   secondaryLabel = "Browse free tests",
 }: ProPaywallProps) {
   const pricingUrl = usePricingHref();
+  const pathname = usePathname();
+
+  // The paywall is the funnel's hinge: everything before it is activation,
+  // everything after is conversion. `title` is what distinguishes one gate
+  // from another (AI feedback vs a locked Cambridge paper), so it is the
+  // property to break the report down by.
+  useEffect(() => {
+    track("paywall_viewed", { gate: title, surface: variant, path: pathname });
+  }, [title, variant, pathname]);
 
   if (variant === "inline") {
     return (

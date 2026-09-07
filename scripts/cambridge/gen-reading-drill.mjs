@@ -3,9 +3,11 @@
  *
  * Fetches an open-source passage, asks the Antigravity CLI (`agy -p`) to author
  * ONE question group against the official IELTS conventions encoded in
- * buildPrompt(), writes the result to src/data/reading-drills/<id>.json, and
- * gates publication on scripts/cambridge/validate-reading-drill.mjs — the same
- * audit the existing corpus is held to. Nothing is seeded unless it passes.
+ * buildPrompt(), writes the result as a draft to .tmp/reading-drills/<id>.json,
+ * and gates publication on scripts/cambridge/validate-reading-drill.mjs — the
+ * same audit the live corpus is held to. Nothing is published unless it
+ * passes; publishing writes the Neon `drills` row (the only copy the product
+ * reads) and removes the draft.
  *
  * The per-type rules in buildPrompt() are the single source of truth for what a
  * correct drill looks like. They come from the IELTS Academic Reading format
@@ -22,11 +24,17 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { writeFileSync, readFileSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { db } from "../lib/fb.mjs";
+import { writeFileSync } from "node:fs";
 import { rebuildDrillCounts } from "../lib/rebuild-drill-counts.mjs";
-import { loadPeerLayoutCounts } from "../lib/context-layout.mjs";
+import { countPeerLayouts } from "../lib/context-layout.mjs";
+import {
+  deleteDraft,
+  draftPath,
+  ensureDraftsDir,
+  neonReadingDrills,
+  upsertNeonDrill,
+} from "../lib/drill-corpus.mjs";
+import { bustContentCache } from "../lib/bust-content-cache.mjs";
 
 // ── CLI args ────────────────────────────────────────────────────────────────
 const arg  = (k, d) => { const a = process.argv.find(x => x.startsWith(`--${k}=`)); return a ? a.split("=")[1] : d; };
@@ -76,7 +84,37 @@ const TOPIC_BANK = [
   "tea history culture",
 ];
 
+/**
+ * Yes/No/Not Given needs an argument, and Wikipedia does not have opinions.
+ *
+ * The type asks whether a statement matches *the writer's claims*, so it needs
+ * a passage that makes claims. Fed the ordinary bank, the model kept declining
+ * — "passage is factual, not argumentative" — and it was right: neutral point
+ * of view is Wikipedia policy. That is the whole reason the library has six
+ * YNGN drills and twenty TFNG ones, and it reads as neglect when it is a source
+ * mismatch. Controversies are the corner of Wikipedia that does carry attributed
+ * argument ("proponents contend…", "critics counter…"), which is exactly the
+ * register the type is testing.
+ */
+const ARGUMENT_TOPIC_BANK = [
+  "nuclear power debate", "genetically modified food controversy",
+  "four-day working week", "universal basic income debate",
+  "animal testing ethics", "gig economy criticism",
+  "space tourism criticism", "ecotourism criticism",
+  "homework debate education", "standardised testing criticism",
+  "urban congestion charging debate", "wind farm opposition",
+  "screen time children debate", "zoo conservation debate",
+  "open plan office criticism", "self-driving car ethics",
+  "fast fashion criticism", "carbon offsetting criticism",
+  "remote work debate", "museum repatriation debate",
+];
+
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+/** The bank a type should be drawn from when no --topic was given. */
+function topicBankFor(qType) {
+  return qType === "yes_no_not_given" ? ARGUMENT_TOPIC_BANK : TOPIC_BANK;
+}
 
 // ── Wikipedia fetch ─────────────────────────────────────────────────────────
 async function searchWikipedia(query) {
@@ -210,6 +248,18 @@ const ID_PREFIX = {
   flow_chart_completion: "fc", short_answer: "sa", diagram_labeling: "dl",
 };
 
+/**
+ * The live reading corpus — the rows the product serves — so the layout
+ * rotation below is measured against what learners actually see rather than
+ * against whatever drafts happen to be on this machine.
+ */
+const LIVE_GROUPS = await neonReadingDrills()
+  .then((rows) => rows.map((r) => r.group))
+  .catch((e) => {
+    console.warn(`⚠ could not read the live corpus (${e.message}); layout rotation is blind`);
+    return [];
+  });
+
 /** Which shapes are currently thin in the reading corpus, so new drills rotate. */
 function underusedLayouts(qType) {
   const kindByType = {
@@ -219,13 +269,7 @@ function underusedLayouts(qType) {
   const kind = kindByType[qType];
   if (!kind) return null;
   try {
-    const counts = loadPeerLayoutCounts({
-      dir: join(process.cwd(), "src/data/reading-drills"),
-      selfPath: join(process.cwd(), "src/data/reading-drills", "__new__.json"),
-      kind,
-      extractGroups: (j) => j.data?.group || j.group || null,
-      readFileSync, readdirSync, join, resolve,
-    });
+    const counts = countPeerLayouts(LIVE_GROUPS, kind);
     const allowed = CONTEXT_LAYOUTS[qType] || [];
     const min = Math.min(...allowed.map((l) => counts[l] || 0));
     const thin = allowed.filter((l) => (counts[l] || 0) === min);
@@ -260,7 +304,7 @@ TYPE: true_false_not_given — statements about FACTS stated in the passage.
 - The set MUST contain at least one of each verdict. Never all the same.
 - instructions: "Do the following statements agree with the information given in the reading passage? Write TRUE if the statement agrees with the information, FALSE if the statement contradicts the information, NOT GIVEN if there is no information on this."
 - Shape: { "range":[1,6], "type":"true_false_not_given", "instructions":"…",
-  "items":[{ "number":1, "prompt":"statement", "evidence":"verbatim sentence" }] }
+  "items":[{ "number":1, "prompt":"the claim to judge", "evidence":"verbatim sentence" }] }
 - answers: { "1":"TRUE", "2":"FALSE", "3":"NOT GIVEN" }`,
 
     yes_no_not_given: `
@@ -301,10 +345,17 @@ TYPE: matching_information — "Which paragraph contains the following informati
 
     matching_features: `
 TYPE: matching_features
-- group.choices = 4–6 named entities from the passage (people, species, places, periods).
+- group.choices = named entities from the passage (people, species, places, periods).
 - 5–7 statements, each uniquely attributable to one entity.
-- Supply MORE options than needed; options may be reused. If any letter
-  repeats, the instructions MUST end with "NB You may use any letter more than once."
+- TWO legitimate shapes, and real Cambridge uses both — pick one deliberately:
+  (a) OVER-SUPPLIED: more options than statements, each option used at most
+      once, some options unused. 168 real groups.
+  (b) REUSE: FEWER options than statements (three entities, six statements),
+      so letters necessarily repeat. 107 real groups. This is not a mistake.
+- If a letter repeats AND the pool is not smaller than the statement count,
+  nothing in the task tells the candidate reuse is allowed, so the instructions
+  MUST end with "NB You may use any letter more than once." Under shape (b) the
+  arithmetic already says it and the note is optional.
 - Never write a statement that fits two entities equally well.
 - Each item carries "evidence" = a verbatim sentence naming that entity.
 - instructions: "Match each statement with the correct <entity type>, A–F, below. Write the correct letter, A–F, in boxes 1–6 on your answer sheet."`,
@@ -323,22 +374,42 @@ TYPE: matching_sentence_endings
     multiple_choice: `
 TYPE: multiple_choice
 - 4–5 questions, each with its own options on item.options (NOT group.choices).
-- Use A, B, C or A, B, C, D. Exactly one correct.
+- FOUR options, A–D, exactly one correct. Academic Reading MC is A–D in 91% of
+  real Cambridge papers (545 of 598 questions); three options is the LISTENING
+  convention, not this one. Use A–C only if the passage genuinely supports no
+  fourth plausible reading.
 - Distractors must be plausible and drawn from the passage's own subject matter.
-  NEVER build a distractor around "only", "exclusively", "always" or "never" —
-  an absolute word gives the answer away by elimination.
+  NEVER build a distractor around "only", "exclusively", "solely", "always",
+  "never", "all of" or "none of" — an absolute word is ruled out by a candidate
+  who has learned that trick rather than by one who read the passage. Real
+  Cambridge puts an absolute in 1.9% of options; a generated batch measured
+  5.3%, so assume you are over-reaching for them and cut every one you can.
 - Answers follow passage order. Vary the correct letter across questions.
 - Each item carries "evidence" = the verbatim sentence proving the key.
 - instructions: "Choose the correct letter, A, B, C or D."`,
 
     multiple_choice_multi: `
 TYPE: multiple_choice_multi
-- 1–3 questions. Each offers five options A–E with EXACTLY TWO correct.
-- The answer is an ARRAY of two letters keyed under the item's number.
+- This is ONE question worth two marks, NOT two questions. It occupies TWO
+  consecutive question numbers, and both numbers carry the SAME answer array.
+  242 of the 245 multi-select groups in real Cambridge papers are shaped this way.
+- ONE option pool of five, A–E, shared by the whole group. Put it on
+  group.choices AND on every item's options — identical in both. Never give
+  item 2 a different option list from item 1: the renderer shows the first
+  item's options and mirrors one answer across the range, so a second pool
+  would draw no options at all and its key could never be entered. Nine drills
+  shipped that way and 21 questions were unanswerable on screen.
+- EXACTLY TWO of the five are correct.
 - Vary which pair is correct — never make "B and C" the answer every time.
 - "evidence" is an ARRAY: one verbatim sentence per correct option.
 - instructions: "Choose TWO letters, A–E."
-- answers: { "1": ["A","C"] }`,
+- Shape: { "range":[1,2], "type":"multiple_choice_multi", "instructions":"Choose TWO letters, A–E.",
+  "choices":[{"label":"A","text":"…"}, … five of them],
+  "items":[{ "number":1, "prompt":"the question", "options":[…the same five…], "evidence":["…","…"] },
+           { "number":2, "prompt":"the same question", "options":[…the same five…], "evidence":["…","…"] }] }
+- answers: { "1": ["A","C"], "2": ["A","C"] }   ← the same array under both numbers
+- If you have more than one multi-select question to ask, author a SEPARATE
+  drill for each. One drill is one question group.`,
 
     sentence_completion: `
 TYPE: sentence_completion
@@ -441,12 +512,35 @@ breaks one is unusable:
    words in your key. "AND/OR A NUMBER" permits one numeric token on top of the
    word budget; without that phrase, digits count as words.
 4. ${ordered
-      ? "Questions follow the order of information in the passage: the answer to Q1 appears before the answer to Q2, and so on."
-      : "Questions need NOT follow passage order for this type — spread the answers around the passage rather than walking it top to bottom."}
+      ? "ORDER — questions follow the order of information in the passage: the answer to Q1 appears " +
+        "before the answer to Q2, and so on. This is what lets a candidate read forward once instead of " +
+        "re-scanning for every item. Official: \"the questions are in the same order as the information in the text\"."
+      : "ORDER — the answers to this type do NOT run in passage order. Scramble them: the candidate should " +
+        "have to locate each one rather than walk the text top to bottom. Official: \"the answers may not come " +
+        "in the same order as in the text; however, they will usually come from one part of the text\" " +
+        "(ielts.org). The second half of that is already satisfied here and needs no extra effort from you: a " +
+        "real Academic Reading passage runs ~5,200 characters and a real completion task draws from a 1,583-" +
+        "character span at the median, which is the whole length of this drill passage. Do not contort the task " +
+        "to squeeze into two paragraphs of an already-short passage — just make sure consecutive answers are " +
+        "not simply consecutive sentences."}
 5. ${LABEL_ANSWER_TYPES.has(qType)
-      ? 'Every item needs an "evidence" field: ONE verbatim sentence copied from the passage that justifies the key. Omit evidence only on NOT GIVEN items. Do not abridge with "…".'
+      ? 'Every item object uses exactly the keys "number", "prompt" and "evidence" — ' +
+        'never rename "prompt". ' +
+        '"evidence" is ONE verbatim sentence copied from the passage. ' +
+        'For TRUE/FALSE/YES/NO it is the sentence that proves the key. ' +
+        'For NOT GIVEN there is nothing to prove, so quote the NEAR MISS instead: ' +
+        'the sentence the item comes closest to, which still never asserts it — ' +
+        'the passage names the topic, the claim is absent. That is what the reader ' +
+        'is shown when they ask why, and without it they are shown nothing at all. ' +
+        'Do not abridge with "…".'
       : "No evidence field is needed for this type — the answer itself is the passage text."}
 6. British spelling throughout.
+6a. CONTRACTIONS ARE NEVER TESTED. "Contracted words such as 'they're' will not
+   be tested" (ielts.org) — a candidate cannot know whether to write the long or
+   short form, so no key may contain one. Possessives are a different thing and
+   ARE tested: "children's books" and "a month's rent" are real Cambridge keys.
+6b. A hyphenated word counts as ONE word against the limit ("check-in" is one),
+   and so does a number written in digits when the limit says "AND/OR A NUMBER".
 7. BLANK FORMAT — every blank in group.context must be written as the digits
    immediately followed by at least five underscores, with nothing between:
    1_____   2_____   3_____
@@ -506,14 +600,15 @@ function precheck(group, answers) {
 
 // ── Write JSON, then gate on the real validator ─────────────────────────────
 /**
- * The drill lands in src/data/reading-drills as the source of truth and is then
- * put through validate-reading-drill.mjs — the same audit the corpus is held
- * to. Nothing is seeded until that passes, so a generated drill can no longer
- * reach users without meeting the standard.
+ * The drill lands in `.tmp/reading-drills/` as a draft and is then put
+ * through validate-reading-drill.mjs — the same audit the live corpus is held
+ * to. Nothing is published until that passes, so a generated drill can no
+ * longer reach users without meeting the standard. A draft is scratch: the
+ * published row in Neon is the only copy that counts.
  */
 function writeDrill(id, doc) {
-  const dir = join(process.cwd(), "src/data/reading-drills");
-  const file = join(dir, `${id}.json`);
+  ensureDraftsDir();
+  const file = draftPath(id);
   writeFileSync(file, JSON.stringify(doc, null, 2), "utf8");
   return file;
 }
@@ -536,8 +631,8 @@ const MAX_ATTEMPTS = count * 4;
 
 while (generated < count && attempts < MAX_ATTEMPTS) {
   attempts++;
-  const topic   = topicArg || pick(TOPIC_BANK);
   const qType   = typeArg  || pick(READING_TYPES);
+  const topic   = topicArg || pick(topicBankFor(qType));
 
   console.log(`\n[${generated + 1}/${count}] topic="${topic}" type=${qType} difficulty=${difficulty}`);
 
@@ -591,29 +686,36 @@ while (generated < count && attempts < MAX_ATTEMPTS) {
     };
 
     if (dryRun) {
-      console.log(`  [dry-run] would write src/data/reading-drills/${id}.json`);
+      console.log(`  [dry-run] would write .tmp/reading-drills/${id}.json`);
       generated++;
       continue;
     }
 
-    // 6) Write the JSON source of truth, then gate on the full validator
+    // 6) Write the draft, then gate on the full validator
     const file = writeDrill(id, doc);
     console.log(`  ✓ wrote ${file.replace(process.cwd() + "/", "")}`);
 
     const verdict = runValidator(id);
     if (!verdict.ok) {
-      console.log("  ✗ validation FAILED — drill kept on disk for repair, not seeded:");
+      console.log("  ✗ validation FAILED — draft kept for repair, not published:");
       console.log(verdict.out.split("\n").filter((l) => /ERROR|error\(s\)/.test(l)).map((l) => `      ${l.trim()}`).join("\n"));
       continue;
     }
     console.log("  ✓ validation clean");
 
-    // 7) Seed only on an explicit --seed, and only after a clean pass
+    // 7) Publish only on an explicit --seed, and only after a clean pass. A
+    //    fresh id that collides with a live row is a topic already covered —
+    //    the guard is the same one seed-reading-drill applies.
     if (doSeed) {
-      await db.collection("drills").doc(id).set(doc);
-      console.log(`  ✓ seeded → drills/${id}`);
+      const { written } = await upsertNeonDrill(doc, { overwrite: false });
+      if (written) {
+        deleteDraft(id);
+        console.log(`  ✓ published → drills/${id}`);
+      } else {
+        console.log(`  ✗ drills/${id} is already published — draft kept; seed-reading-drill --overwrite to replace`);
+      }
     } else {
-      console.log("  · not seeded (pass --seed to publish)");
+      console.log("  · draft only (pass --seed to publish, or cambridge:seed-reading later)");
     }
 
     generated++;
@@ -632,4 +734,5 @@ if (generated > 0 && !dryRun && doSeed) {
   } catch (err) {
     console.warn("⚠ drills_meta rebuild failed:", err?.message ?? err);
   }
+  await bustContentCache();
 }

@@ -39,6 +39,17 @@ export interface ChallengeMatch {
   sourcePrefix?: string;
   /** Alternate accepted prefixes (any match wins). */
   sourcePrefixes?: string[];
+  /**
+   * The skill a drill session must belong to. `module: "drill"` covers both
+   * reading and listening, and 11 of the 15 question types are shared between
+   * them, so `activity_type` cannot tell them apart — the source prefix used
+   * to carry that alone, and it is a hand-kept list of strings written by the
+   * content generators. This is the authoritative field: `skill` is set by the
+   * drill runner, persisted by `/api/sessions`, and carried in the session
+   * fingerprint. It is checked only when the session *has* it, so rows written
+   * before the field existed still match on their prefix.
+   */
+  skill?: "reading" | "listening";
 }
 
 export interface DailyChallengeItem {
@@ -101,7 +112,11 @@ function readingItem(type: QuestionType, personalized = false): DailyChallengeIt
     match: {
       module: "drill",
       activityType: type,
+      skill: "reading",
       // Daily / AI-gen reading drills — both prefixes appear as content grows.
+      // `daily:` is also the fallback source for *any* stored drill with no
+      // source of its own (data/drills/list.ts), listening ones included —
+      // `skill` is what keeps those off this tile.
       sourcePrefixes: ["ai-gen", "daily:"],
     },
     personalized,
@@ -122,10 +137,14 @@ function listeningItem(type: QuestionType, personalized = false): DailyChallenge
     bg: "bg-violet-500/10",
     xp: 30,
     // New drills: source "listening/<id>". Legacy gen-drill rows: "tts/…-kokoro".
+    // VOA episodes (scripts/voa/gen-drill.mjs) write "voa/<show>/<id>" — they
+    // are listening drills served through the same shell, and were invisible
+    // to this matcher until the prefix was added.
     match: {
       module: "drill",
       activityType: type,
-      sourcePrefixes: ["listening/", "tts/"],
+      skill: "listening",
+      sourcePrefixes: ["listening/", "tts/", "voa/"],
     },
     personalized,
   };
@@ -222,6 +241,8 @@ export function buildDailyChallenges(
 export interface SessionLike {
   module?: unknown;
   mode?: unknown;
+  /** "reading" | "listening" for drills — set since drills started recording it. */
+  skill?: unknown;
   activity_type?: unknown;
   source?: unknown;
   correct_count?: unknown;
@@ -242,6 +263,20 @@ export function sessionFulfils(item: DailyChallengeItem, session: SessionLike): 
     (typeof session.mode === "string" ? session.mode : null);
   if (mod !== item.match.module) return false;
   if (item.match.activityType && session.activity_type !== item.match.activityType) {
+    return false;
+  }
+  // A guard, not a substitute: `skill` can only ever *reject* here. It rules
+  // out the cross-skill false positive the prefixes cannot see (a listening
+  // drill with no source of its own falls back to `daily:<id>`, which is on
+  // the reading tile's prefix list), while the prefixes below keep deciding
+  // provenance — a Cambridge-sliced reading drill is still not a Daily one.
+  // Skipped when the session predates the field.
+  if (
+    item.match.skill &&
+    typeof session.skill === "string" &&
+    session.skill &&
+    session.skill !== item.match.skill
+  ) {
     return false;
   }
   const prefixes = [

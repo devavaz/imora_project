@@ -238,7 +238,17 @@ function validateGroup(group, path, skill, issues) {
     }
 
     if (MCQ_TYPES.has(type)) {
-      if (!it.options || it.options.length < 2) {
+      // `multiple_choice_multi` asks one question of a *shared* pool ("choose
+      // THREE letters A-G"), so the options may legitimately sit on the group
+      // instead of being copied onto each item. `cd-questions.tsx` reads
+      // `first.options?.length ? first.options : group.choices`, so a group
+      // carrying only `choices` renders correctly — flagging it as missing
+      // options failed two real, complete tests (succeed-ielts-9/test-3).
+      // A single-answer `multiple_choice` has its own options per question and
+      // gets no such fallback.
+      const pooled =
+        type === "multiple_choice_multi" && (group.choices?.length ?? 0) >= 2;
+      if (!pooled && (!it.options || it.options.length < 2)) {
         issues.push(
           issue(
             "error",
@@ -247,7 +257,7 @@ function validateGroup(group, path, skill, issues) {
             `MCQ Q${it.number} needs options[]`,
           ),
         );
-      } else {
+      } else if (it.options?.length >= 2) {
         const ph = it.options.filter((o) =>
           PLACEHOLDER_OPTION_RE.test(String(o?.text ?? "").trim()),
         );

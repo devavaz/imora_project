@@ -25,6 +25,15 @@
   --color-background: var(--theme-bg);
   --color-foreground: var(--theme-fg);
   --color-muted: var(--theme-muted);
+  /* The logo green, on purpose. White on it is 2.47:1 and `text-primary` on
+   * white is the same, so this does not meet WCAG AA — chosen deliberately
+   * after seeing the alternatives side by side, for brand consistency with
+   * the mark. Do not "fix" it to a darker green without asking; that has
+   * been tried and reverted.
+   *
+   * The one carve-out is .link-logo further down, which stays dark. It is
+   * 12px body text where the failure is worst, and it was already dark
+   * before any of this. */
   --color-primary: #6db802;
   --color-primary-hover: #5cad02;
   --color-coral: #ff6b6b;
@@ -76,6 +85,8 @@
   --color-module-writing-surface: #ffeceb;
   --color-module-speaking: #10b981;           /* emerald */
   --color-module-speaking-surface: #e7f8f1;
+  --color-module-software: #0284c7;           /* sky */
+  --color-module-software-surface: #e5f2fb;
   --color-module-drill: #f59e0b;              /* amber */
   --color-module-drill-surface: #fef3e2;
 
@@ -952,7 +963,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 999px;
+  border-radius: 13px;           /* matches .btn-solid's slab, not the old pill — one primary shape app-wide */
   background: linear-gradient(180deg, #8fce07 0%, #6db802 46%, #4a9f02 100%);
   color: #fff;
   font-weight: 600;
@@ -983,26 +994,179 @@ body {
     0 0 20px rgba(109, 184, 2, 0.38);
 }
 
+/* The one in-product primary. Depth is the affordance: the hard, zero-blur
+   offset in the ramp's own dark tone reads as the *side* of a solid object,
+   which is what tells a finger there is somewhere for it to go. A black
+   shadow greys the green where the two meet; a blurred one says "floating",
+   an object with no bottom, and nothing floating has a direction to be
+   pushed in.
+
+   Travel equals depth and the side collapses by the same amount in the same
+   frame, so the control's total height never changes and nothing below it
+   reflows on press. Breaking that pairing is the usual bug in hand-rolled
+   versions of this button — it looks fine at rest and shifts the page when
+   pressed.
+
+   Paint, geometry and press only — no padding, no width, no display — so it
+   composes over the horizontal and vertical padding the call sites
+   already carry (same contract as
+   .btn-logo above). It is deliberately unlayered: Tailwind's utilities live
+   in @layer utilities, so these declarations win over a stray
+   `rounded-lg` / `transition-all` / `active:scale-*` left at a call site.
+
+   The ramp is exposed as four tokens so the paint can be retuned without
+   touching the mechanics below it. Recolouring the button is these four
+   lines and nothing else.
+
+   Contrast is a known, accepted shortfall: white on this ramp runs 2.09–2.86
+   against WCAG's 4.5 for the 14–15px labels these buttons carry. A darker
+   ramp (#448602/#3B7D02/#316E02, worst band 4.51) was built and compared
+   against this one on a full screen, and the logo green was chosen over it
+   for brand consistency with the mark. Raising it again is a product
+   decision, not a cleanup. */
+.btn-solid {
+  --depth: 4px;
+  /* The logo ramp, narrowed so the label's contrast varies as little as
+     possible across the face: 2.09 / 2.47 / 2.86 top to bottom. Still short
+     of AA — see the note on --color-primary. */
+  --btn-face-top: #7CC703;
+  --btn-face-mid: #6DB802;
+  --btn-face-bot: #5CA302;
+  --btn-side:     #3F7C02;
+
+  min-height: 46px;              /* clears the 44px touch target */
+  margin-bottom: var(--depth);   /* reserve the side — see .btn-ghost below */
+  border-radius: 13px;           /* ~28% of height — a slab, not a pill */
+  color: #fff;
+  background: linear-gradient(
+    180deg,
+    var(--btn-face-top) 0%,
+    var(--btn-face-mid) 52%,
+    var(--btn-face-bot) 100%
+  );
+  /* Rim highlight is lime, not white, for the same reason .cta-primary's is:
+     the logo's hue rotates toward yellow as it lights, and a white rim
+     flattens the mark back to "one green, lit". */
+  box-shadow:
+    inset 0 1px 0 rgba(230, 250, 140, 0.62),
+    0 var(--depth) 0 0 var(--btn-side),
+    0 calc(var(--depth) + 6px) 16px -8px rgba(45, 105, 3, 0.45);
+  transform: translateY(0);
+  transition:
+    transform 90ms cubic-bezier(0.2, 0, 0.2, 1),
+    box-shadow 90ms cubic-bezier(0.2, 0, 0.2, 1),
+    filter 140ms ease;
+}
+.btn-solid:hover:not(:disabled) { filter: saturate(1.06) brightness(1.04); }
+.btn-solid:active:not(:disabled) {
+  transform: translateY(var(--depth));
+  box-shadow:
+    inset 0 1px 0 rgba(230, 250, 140, 0.28),
+    0 0 0 0 var(--btn-side),
+    0 1px 3px 0 rgba(45, 105, 3, 0.30);
+}
+.btn-solid:focus-visible {
+  outline: 3px solid rgba(109, 184, 2, 0.55);
+  outline-offset: 3px;
+}
+/* Sitting flat is the disabled signal: a control with a side still looks
+   pressable, which is exactly what a disabled one must not do. */
+.btn-solid:disabled {
+  cursor: not-allowed;
+  background: var(--color-surface, #f1f2ed);
+  color: var(--color-muted, #7c8474);
+  box-shadow: inset 0 0 0 1px rgba(12, 23, 17, 0.08);
+  transform: translateY(0);
+  filter: none;
+}
+/* Secondary sizes take less side. .btn-ghost below takes the same depth as
+   this — see the note there for why it is not the primary's alone. */
+.btn-solid-sm { --depth: 3px; min-height: 38px; border-radius: 10px; }
+
+/* The secondary that sits beside it. Same box, same depth, same press.
+
+   Everything about the geometry is copied rather than approximated, because
+   the pair is almost always rendered in one flex row and the eye reads any
+   difference as a mistake before it reads it as hierarchy. They differed by
+   2px of height, 3px of radius and one font weight — exactly the amount that
+   looks broken rather than deliberate — and they pressed in different
+   languages: the solid descended into its side, this one ran
+   `active:scale-[0.97]` and shrank.
+
+   It carries a side too, and that is a correction of an earlier call here.
+   Withholding depth from the secondary so the primary could "own" it sounds
+   principled and is wrong on the screen: the two objects then end at
+   different heights and the row has no bottom line, which reads as a
+   misalignment rather than as a ranking. Depth is not what makes a button
+   primary — colour is. Every key on a keyboard has a side; only one of them
+   is green.
+
+   The 4px of margin is that depth, reserved on both. box-shadow paints
+   outside the layout box, so without it the side is 4px the layout does not
+   know about: the faces land 2px apart in a row, and whatever follows can be
+   overlapped. With it, the painted object is what gets centred and both the
+   tops and the bottoms line up.
+
+   The three greys are literals, not color-mix(). Lightning CSS silently
+   collapses `color-mix(in srgb, var(--a) 34%, var(--b))` to plain `var(--a)`
+   — it cannot resolve the mix at build time and emits only its fallback, so
+   the side came out the same colour as the border and the hover jumped to
+   the full border tone instead of a third of it. Both compiled clean and
+   looked broken. These are the values that mix would have produced, derived
+   from --theme-border #e8e8ef and --theme-surface #f7f7fb; if those move,
+   these move with them by hand. */
+.btn-ghost {
+  --depth: 4px;
+  min-height: 46px;
+  margin-bottom: var(--depth);
+  border-radius: 13px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  box-shadow: 0 var(--depth) 0 0 #D3D3DC;
+  transform: translateY(0);
+  transition:
+    transform 90ms cubic-bezier(0.2, 0, 0.2, 1),
+    box-shadow 90ms cubic-bezier(0.2, 0, 0.2, 1),
+    background-color 120ms ease;
+}
+.btn-ghost:hover:not(:disabled) {
+  background: #F2F2F7;
+}
+.btn-ghost:active:not(:disabled) {
+  transform: translateY(var(--depth));
+  background: #EFEFF4;
+  box-shadow:
+    0 0 0 0 #D3D3DC,
+    0 1px 2px 0 rgba(12, 23, 17, 0.10);
+}
+.btn-ghost:focus-visible {
+  outline: 3px solid rgba(109, 184, 2, 0.55);
+  outline-offset: 3px;
+}
+/* Flat is the disabled signal on both: a control with a side still looks
+   pressable, which is what a disabled one must not do. */
+.btn-ghost:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+  box-shadow: none;
+  transform: translateY(0);
+}
+.btn-ghost-sm { --depth: 3px; min-height: 38px; border-radius: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-ghost { transition: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-solid { transition: none; }
+}
+
 /* Text-weight logo green. Deliberately pulled to the dark end of the logo ramp
    (#357F03 sits near the mark's own shadow tone) — the #6DB802 button green is
    only 2.47:1 on white and unreadable at 12px. */
 .link-logo { color: #357F03; }
 .link-logo:hover { color: #237302; }
-.cta-ghost {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: 999px;
-  border: 1px solid var(--line-strong);
-  background: rgba(255, 255, 255, 0.55);
-  color: var(--ink);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  backdrop-filter: blur(8px);
-  transition: background 0.2s, border-color 0.2s, transform 0.2s;
-}
-.cta-ghost:hover { background: #fff; border-color: rgba(12, 23, 17, 0.28); transform: translateY(-1px); }
 
 .chip {
   display: inline-flex;
@@ -1355,6 +1519,69 @@ body {
 .lesson-fade {
   -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent 100%);
   mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent 100%);
+}
+
+/* ── The grammar lesson's revealed sections (app/grammar/stage.tsx) ──
+   The read screen adds one section per Continue, and the reader has to be able
+   to see *which* one. A 500ms fade cannot carry that on its own: it is over
+   before the eye lands, and while the article is still shorter than its pane
+   nothing moves at all — the click looks like it did nothing.
+
+   So the current beat keeps a rail. It is a standing mark rather than a
+   transition, it travels down with each Continue instead of piling up, and it
+   costs the layout nothing: every beat reserves the same width and only the
+   colour changes, so revealing a section never nudges the text sideways.
+
+   `scroll-margin-top` is the other half, read by the `block: "start"`
+   scrollIntoView in stage.tsx: the new section's top lands just below the top
+   of the pane, leaving a line or two of the previous one above it so the
+   reader can see what this continues from. */
+.gp-beat {
+  position: relative;
+  padding-left: 0.875rem;
+  margin-left: -0.875rem;
+  scroll-margin-top: 3.25rem;
+}
+
+/* The pane's own gutter is 32px on a laptop but 16px on a phone, and a rail
+   hung 14px into it would sit two pixels off the screen edge. Half the offset
+   on the small breakpoint keeps it clear of the edge and still touching the
+   text it marks. */
+@media (max-width: 767px) {
+  .gp-beat {
+    padding-left: 0.5rem;
+    margin-left: -0.5rem;
+  }
+}
+
+/* The rail is a pseudo-element, not a `border-left`, so it can draw itself
+   down the section without clipping the text beside it — the reveal reads as
+   "this part, starting here" rather than as a border that was always there.
+   One-shot and under half a second, like every other beat of motion in a
+   lesson. It has no exit: the mark hands straight over to the next section,
+   which is the point of it. */
+.gp-beat-new::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--color-primary);
+  transform-origin: top;
+  animation: gp-beat-rail 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes gp-beat-rail {
+  from { transform: scaleY(0); opacity: 0.4; }
+  to   { transform: scaleY(1); opacity: 1; }
+}
+
+/* Reduced motion keeps the mark and drops the sweep — the rail is information,
+   the drawing of it is decoration. */
+@media (prefers-reduced-motion: reduce) {
+  .gp-beat-new::before { animation: none; }
 }
 
 /* ════════════════════ Lesson practice ════════════════════ */
@@ -1741,4 +1968,147 @@ body {
   background-size: 20px 20px;
   -webkit-mask-image: radial-gradient(68% 68% at 50% 50%, #000 0%, rgba(0, 0, 0, 0.5) 52%, transparent 76%);
   mask-image: radial-gradient(68% 68% at 50% 50%, #000 0%, rgba(0, 0, 0, 0.5) 52%, transparent 76%);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   EDITORIAL LAYER — the proof stack below the hero
+   ──────────────────────────────────────────────────────────────────────────
+   Borrowed from lieflat-charts (`mono-tokens.js`), whose grammar is: a paper
+   ground rather than white, cards with no border (whitespace separates them),
+   hairline rules, values set at weight 800 so lightness carries importance,
+   and — the part worth stealing — an all-caps letterspaced *source line* at
+   the foot of every card naming where its numbers came from.
+
+   The feature rows below the hero already were that card: a conclusion-style
+   title, one sub line, a figure (the tile). What they lacked was the foot.
+   Every number in one is derived from the data it describes and pinned in
+   `landing-facts.test.ts`, which is the whole point of adding them: a
+   provenance line that can go stale is worse than none at all, because it is
+   the one element on the page claiming to have been checked.
+
+   Deliberately NOT borrowed: the mono no-colour rule (the mark is green and
+   the hero is a photograph, so grayscale would cost both), the dark cards,
+   and the hand-drawn blob geometry.
+   ══════════════════════════════════════════════════════════════════════════ */
+.imora-landing {
+  --rule-ed: rgba(12, 23, 17, 0.11);
+  --src-ed: #8b897f;
+}
+
+/* The source line. Under the usual size floor on purpose — it is provenance,
+   not copy, and it should fall below the paragraph in the reading order by
+   size as well as by position. Set in normal case in the DOM and uppercased
+   here, so a screen reader still gets words rather than an initialism.
+   Tabular figures so digits line up down the page from row to row. */
+.imora-landing .src {
+  font-size: 9.75px;
+  line-height: 1.6;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--src-ed);
+  font-variant-numeric: tabular-nums;
+}
+.imora-landing .row-rule {
+  height: 1px;
+  background: var(--rule-ed);
+}
+
+/* Values. Weight 800 is the tokens' one rule for a figure (`FONT.value`):
+   a number carries its own emphasis, so it never needs a colour to be the
+   loudest thing in its cell. */
+.imora-landing .fig {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* ── The drill topic reel ─────────────────────────────────────────────────
+   A slot machine that has already decided. The strip holds a runway of
+   filler rows with the winner last, starts translated fully above the
+   window, and eases to 0 so the winner is the row left in view.
+
+   The easing is the whole effect: `cubic-bezier(0.12, 0.9, 0.1, 1)` spends
+   most of its time near the end, which reads as a wheel losing momentum
+   rather than a list scrolling. `linear` here feels like a page scroll and
+   kills the anticipation the reel exists for. */
+@keyframes reel-spin {
+  from { transform: translateY(var(--reel-from)); }
+  to { transform: translateY(0); }
+}
+@keyframes reel-land {
+  0% { transform: translateY(-6px); opacity: 0.6; }
+  60% { transform: translateY(1px); opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+.reel-strip {
+  animation: reel-spin var(--reel-ms, 900ms) cubic-bezier(0.12, 0.9, 0.1, 1) both;
+  will-change: transform;
+}
+.reel-land {
+  animation: reel-land 0.28s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The component already skips the spin; this covers the landing bounce
+     and any strip mid-flight when the setting changes. */
+  .reel-strip,
+  .reel-land {
+    animation: none;
+  }
+}
+
+/* ── The drill board's question column ───────────────────────────────────
+   A Task 1 drill puts a chart, a question and four options on one screen.
+   The chart is the thing being read — the exercise is "look at this and judge
+   a sentence about it" — so it keeps its size, and the question column is
+   what gives: it holds text, and text at 18px is the same question it was at
+   21px.
+
+   Scoped to `.drill-board`, so the same deck inside a grammar lesson is
+   untouched: that screen has no chart to share the height with.
+
+   `zoom` rather than a font-size cascade because the sizes live as literal px
+   in seven exercise components (`text-[21px]`, `h-11 w-11`, `px-4 py-2.5`) —
+   scaling the column brings the badges and the padding down with the type in
+   one rule, and keeps those components free of viewport concerns. Where
+   `zoom` is unsupported it simply does not scale, which is the old behaviour.
+   The one ref into this column only calls `scrollTo({top:0})`, so nothing
+   here measures pixels that zoom would move.
+
+   The steps below are for a short screen, where the chart and the question
+   are competing for the same few hundred pixels. */
+.drill-visual {
+  max-height: 34vh;
+}
+.drill-frame {
+  padding: 0.75rem;
+}
+.drill-ask {
+  padding-top: 1.5rem;
+  padding-bottom: 1.5rem;
+}
+/* The gap between a question and its options. */
+.drill-stack > * + * {
+  margin-top: 1.75rem;
+}
+.drill-board .drill-ask {
+  zoom: 0.88;
+}
+@media (max-height: 900px) {
+  .drill-board .drill-ask { zoom: 0.84; }
+  .drill-ask { padding-top: 1rem; padding-bottom: 1rem; }
+  .drill-stack > * + * { margin-top: 1.25rem; }
+}
+@media (max-height: 780px) {
+  .drill-board .drill-ask { zoom: 0.78; }
+  .drill-ask { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+  .drill-stack > * + * { margin-top: 1rem; }
+}
+@media (max-height: 660px) {
+  .drill-board .drill-ask { zoom: 0.72; }
+  .drill-ask { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+  .drill-stack > * + * { margin-top: 0.75rem; }
 }

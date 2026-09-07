@@ -1,8 +1,29 @@
 // IELTS Writing/Speaking grading via the Gemini API.
 // Server-only — reads GEMINI_API_KEY. Returns a band + per-criterion feedback.
-// Tuned for cost: short system prompt, cheap default model, capped output.
+//
+// The band descriptors live in `lib/ielts-rubric.ts` and are sent with every
+// call. They used to not be: the prompt said "grade strictly on official band
+// descriptors" and supplied none, which is how an AI examiner ends up rating
+// every candidate 6.5-7.0. See that file's header for why that is the most
+// expensive defect this product can ship.
 
-import { clampBand } from "@/lib/ielts-bands";
+import {
+  GRAMMAR_TAG_TITLES,
+  MAX_GRAMMAR_TAGS,
+  grammarTagCatalogue,
+  normalizeGrammarTags,
+} from "@/lib/grammar/tags";
+import {
+  CALIBRATION,
+  countWords,
+  overallFromCriteria,
+  rubricBlock,
+  speakingCriteria,
+  writingCriteria,
+  writingWordMinimum,
+  assertCompleteRubric,
+  clampBandValue as clampBand,
+} from "@/lib/ielts-rubric";
 
 export interface CriterionScore {
   name: string;
@@ -15,6 +36,26 @@ export interface GradeResult {
   criteria: CriterionScore[];
   summary: string;
   improvements: string[];
+  /** Writing only: words as an examiner counts them. */
+  wordCount?: number;
+  /** Writing only: the minimum printed on this task (150 / 250). */
+  wordMinimum?: number;
+  /**
+   * Grammar curriculum node ids for the errors actually seen in the response —
+   * the link from a criterion comment to the lesson that fixes it.
+   *
+   * Validated against the real node list on the way out of the model
+   * (`normalizeGrammarTags`), so a value here is always a node that exists.
+   * Absent on grades produced before the field existed, and on any response
+   * whose JSON was truncated — which is why it is last in the schema.
+   */
+  grammarTags?: string[];
+  /**
+   * The same tags with their lesson titles, joined on the server so the
+   * panel that draws them never imports the curriculum. `grammarTags` stays
+   * as the id list `flagGrammarNodes` reads.
+   */
+  grammarLinks?: Array<{ id: string; title: string }>;
 }
 
 export interface GradeInput {
@@ -26,25 +67,6 @@ export interface GradeInput {
   /** The candidate's essay text or speaking transcript. */
   text: string;
 }
-
-function writingCriteria(taskType?: string): string[] {
-  const firstCriterion = /task\s*2/i.test(taskType ?? "")
-    ? "Task Response"
-    : "Task Achievement";
-  return [
-    firstCriterion,
-    "Coherence & Cohesion",
-    "Lexical Resource",
-    "Grammatical Range & Accuracy",
-  ];
-}
-
-const SPEAKING_CRITERIA = [
-  "Fluency & Coherence",
-  "Lexical Resource",
-  "Grammatical Range & Accuracy",
-  "Pronunciation",
-];
 
 /** Default grading model — override with GEMINI_GRADE_MODEL. Prefer Flash-Lite class. */
 export function gradeModelId(): string {
@@ -58,28 +80,127 @@ export function gradeModelId(): string {
   );
 }
 
+/**
+ * Parse the model's JSON, surviving a response truncated by the output cap.
+ * The old fallback sliced between the first `{` and the last `}`, which cannot
+ * help when the cap landed mid-object — there is no closing brace to find, and
+ * the throw cost the candidate a grade out of a six-a-day allowance. Closing
+ * the open string and the open containers recovers every field that did
+ * arrive, and the criteria come first in the schema, so a truncated report
+ * still scores.
+ */
+export function parseGradeJson(raw: string): Record<string, unknown> {
+  const attempt = (s: string): Record<string, unknown> | null => {
+    try {
+      const v = JSON.parse(s);
+      return v && typeof v === "object" ? (v as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const direct = attempt(raw);
+  if (direct) return direct;
+
+  const start = raw.indexOf("{");
+  if (start === -1) throw new Error("Gemini returned no JSON");
+
+  const body = raw.slice(start);
+  const whole = attempt(body.slice(0, body.lastIndexOf("}") + 1));
+  if (whole) return whole;
+
+  // Truncated: walk the text tracking structure, then close what is open.
+  let inString = false;
+  let escaped = false;
+  const stack: string[] = [];
+  for (const ch of body) {
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (ch === "\\" && inString) {
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      continue;
+    }
+    if (inString) continue;
+    if (ch === "{" || ch === "[") stack.push(ch);
+    else if (ch === "}" || ch === "]") stack.pop();
+  }
+
+  let repaired = body;
+  if (inString) repaired += '"';
+  // Drop a dangling `"key":` or trailing comma the cut may have left behind.
+  repaired = repaired.replace(/,\s*"[^"]*"\s*:?\s*$/, "").replace(/,\s*$/, "");
+  for (let i = stack.length - 1; i >= 0; i--) {
+    repaired += stack[i] === "{" ? "}" : "]";
+  }
+
+  const fixed = attempt(repaired);
+  if (fixed) return fixed;
+  throw new Error("Gemini returned no parseable JSON");
+}
+
 export async function gradeWithGemini(input: GradeInput): Promise<GradeResult> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error("GEMINI_API_KEY not configured");
 
   const model = gradeModelId();
-  const criteria =
-    input.module === "writing" ? writingCriteria(input.taskType) : SPEAKING_CRITERIA;
+  const isWriting = input.module === "writing";
 
-  // Compact examiner brief — fewer input tokens than a long system essay.
-  const promptText = `IELTS examiner. Grade strictly on official band descriptors (0–9, 0.5 steps). Evidence-based, concise.
+  // Pronunciation is not assessable from a transcript. The old prompt asked
+  // for it anyway with "estimate from transcript only; say estimated" — an
+  // honest hedge attached to a number that was still drawn as a band and
+  // still averaged into the overall. A criterion that cannot be evidenced is
+  // dropped rather than guessed; `POST /api/speaking/grade-audio` is the path
+  // that actually hears the candidate and does score it.
+  const criteria = isWriting
+    ? writingCriteria(input.taskType)
+    : speakingCriteria(false);
 
-Module: ${input.module}
-${input.taskType ? `Task: ${input.taskType}\n` : ""}${input.prompt ? `Prompt:\n${input.prompt}\n\n` : ""}Response:
+  const wordCount = isWriting ? countWords(input.text) : undefined;
+  const wordMinimum = isWriting ? writingWordMinimum(input.taskType) : undefined;
+
+  const lengthNote =
+    isWriting && wordCount !== undefined && wordMinimum !== undefined
+      ? `\nLength: the candidate wrote ${wordCount} words; this task requires at least ${wordMinimum}.${
+          wordCount < wordMinimum
+            ? ` It is UNDER-LENGTH — penalise ${criteria[0]}, which cannot be met by a response too short to develop its ideas, and say so in that comment.`
+            : ""
+        }\n`
+      : "";
+
+  const promptText = `You are a certified IELTS examiner. Score the response below against the band descriptors given. Be evidence-based and concise.
+
+Module: ${input.module}${isWriting ? "" : " (transcript — you cannot hear the candidate)"}
+${input.taskType ? `Task: ${input.taskType}\n` : ""}${input.prompt ? `Prompt:\n${input.prompt}\n` : ""}${lengthNote}
+Response:
 """
 ${input.text}
 """
 
-Criteria: ${criteria.join("; ")}.
-${input.module === "speaking" ? "Pronunciation: estimate from transcript only; say estimated.\n" : ""}
+BAND DESCRIPTORS
+${rubricBlock(criteria, input.module)}
+
+${CALIBRATION}
+${
+  input.prompt
+    ? `- If the response does not answer the prompt above, ${criteria[0]} is 4 or below however well written it is.\n`
+    : ""
+}
+Each comment must quote or name specific evidence from the response — the actual error, phrase or missing element — never a generic verdict.
+
 JSON only (no markdown):
-{"band":0,"criteria":[${criteria.map((c) => `{"name":"${c}","band":0,"comment":""}`).join(",")}],"summary":"","improvements":["","",""]}
-Rules: comment ≤25 words each; summary ≤50 words; exactly 3 improvements, specific.`;
+{"criteria":[${criteria
+    .map((c) => `{"name":"${c}","band":0,"comment":""}`)
+    .join(",")}],"summary":"","improvements":["","",""],"grammarTags":[]}
+Rules: comment <=30 words each; summary <=50 words; exactly 3 improvements, each naming a concrete change to make next time.
+
+Finally, "grammarTags": up to ${MAX_GRAMMAR_TAGS} ids from this list, naming grammar errors you actually saw in the response. Copy ids exactly; use [] if none. Do not let this change any band.
+${grammarTagCatalogue()}`;
 
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -90,9 +211,18 @@ Rules: comment ≤25 words each; summary ≤50 words; exactly 3 improvements, sp
         contents: [{ parts: [{ text: promptText }] }],
         generationConfig: {
           responseMimeType: "application/json",
-          temperature: 0.15,
-          // Band report is small; hard cap prevents runaway bills.
-          maxOutputTokens: 550,
+          // Scoring must be reproducible: the same essay resubmitted has to
+          // come back with the same band, or the number reads as a lottery.
+          temperature: 0,
+          // Four evidence-carrying comments + summary + 3 improvements. Raised
+          // from 550 because the evidence requirement lengthened the comments
+          // and a cap hit mid-JSON used to throw the grade away.
+          // Three slugs is ~15 tokens; the rest is headroom that also protects
+          // the fields above them. `grammarTags` is last in the schema, so a
+          // cap hit costs the links rather than a band.
+          maxOutputTokens: 1000,
+          // gemini-3.5-flash-lite REJECTS thinkingConfig with a 400 — the
+          // version guard stays until a 3.x model accepts it.
           ...(model.includes("2.5")
             ? { thinkingConfig: { thinkingBudget: 0 } }
             : {}),
@@ -108,28 +238,48 @@ Rules: comment ≤25 words each; summary ≤50 words; exactly 3 improvements, sp
 
   const data = await res.json();
   const raw: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+  const parsed = parseGradeJson(raw);
+  // Never trusted: anything that is not a real node id is dropped rather than
+  // matched fuzzily. A wrong link teaches the reader the links are noise.
+  const tags = normalizeGrammarTags(parsed.grammarTags);
 
-  let parsed: GradeResult;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    const a = raw.indexOf("{");
-    const b = raw.lastIndexOf("}");
-    if (a === -1 || b === -1) throw new Error("Gemini returned no JSON");
-    parsed = JSON.parse(raw.slice(a, b + 1));
-  }
+  const scored: CriterionScore[] = (
+    Array.isArray(parsed.criteria) ? parsed.criteria : []
+  )
+    .slice(0, criteria.length)
+    .map((entry) => {
+      const c = (entry ?? {}) as Record<string, unknown>;
+      return {
+        name: String(c.name ?? ""),
+        band: clampBand(Number(c.band)),
+        comment: String(c.comment ?? "").slice(0, 280),
+      };
+    });
+
+  // A partial rubric is a failed parse, not a low grade — and this response is
+  // about to be cached durably against the essay's hash. See
+  // `assertCompleteRubric`.
+  assertCompleteRubric(scored, criteria.length);
 
   return {
-    band: clampBand(Number(parsed.band)),
-    criteria: (parsed.criteria ?? []).slice(0, 4).map((c) => ({
-      name: String(c.name ?? ""),
-      band: clampBand(Number(c.band)),
-      comment: String(c.comment ?? "").slice(0, 280),
-    })),
+    // The overall is derived, never taken from the model — see
+    // `overallFromCriteria`. Asked for five numbers, a model does not check
+    // that the fifth is the mean of the other four, and the overall is the
+    // one the candidate actually reads.
+    band: overallFromCriteria(scored.map((c) => c.band)),
+    criteria: scored,
     summary: String(parsed.summary ?? "").slice(0, 500),
-    improvements: (parsed.improvements ?? [])
+    improvements: (Array.isArray(parsed.improvements) ? parsed.improvements : [])
       .map((s) => String(s).slice(0, 200))
       .filter(Boolean)
       .slice(0, 3),
+    ...(wordCount !== undefined ? { wordCount } : {}),
+    ...(wordMinimum !== undefined ? { wordMinimum } : {}),
+    ...(tags.length > 0
+      ? {
+          grammarTags: tags,
+          grammarLinks: tags.map((id) => ({ id, title: GRAMMAR_TAG_TITLES[id] ?? id })),
+        }
+      : {}),
   };
 }

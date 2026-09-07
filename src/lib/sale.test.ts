@@ -185,6 +185,11 @@ describe("showsSaleBar", () => {
     // Static routes — hubs with the sidebar, never a drill id.
     expect(showsSaleBar("/drills/reading")).toBe(true);
     expect(showsSaleBar("/drills/listening")).toBe(true);
+    expect(showsSaleBar("/drills/writing")).toBe(true);
+    expect(showsSaleBar("/drills/speaking")).toBe(true);
+    // Writing/speaking players are boards one level down.
+    expect(showsSaleBar("/drills/writing/chart-overview")).toBe(false);
+    expect(showsSaleBar("/drills/speaking/rapid-fire")).toBe(false);
   });
 
   it("ignores a trailing slash and handles no path", () => {

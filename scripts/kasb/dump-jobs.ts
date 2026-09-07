@@ -20,7 +20,12 @@ if (!field) {
 
 const jobs = fieldJobs(slug).map((j) => ({
   id: j.id,
-  name: j.name,
+  // Flattened, not passed through. `fieldJobs` lays the English name over the
+  // map (`job-copy.ts`), so a translated plate's `name` is `{uz, en}` and every
+  // prompt that interpolates it printed "[object Object]" — the research turn
+  // was told the job's id and band and never its name.
+  name: typeof j.name === "string" ? j.name : j.name.uz,
+  nameEn: typeof j.name === "string" ? undefined : j.name.en,
   kind: j.kind,
   degree: j.degree,
   band: j.y,

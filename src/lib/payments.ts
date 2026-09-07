@@ -1,6 +1,9 @@
 import { db, type Tx } from "@/lib/db";
 import { PLANS, isPlanId, type PlanId } from "@/lib/plans";
 import { markReferralConvertedToPro } from "@/lib/referrals/server";
+import { grantInviterReward } from "@/lib/invites/server";
+import { trackServerAsync } from "@/lib/analytics/server";
+import { runAfterResponse } from "@/lib/after-response";
 
 export { PLANS, isPlanId, isProActive, type PlanId } from "@/lib/plans";
 
@@ -93,15 +96,55 @@ export async function activateSubscription(
     activateSubscriptionInTx(tx, uid, plan, source),
   );
 
-  stampReferralConversion(uid);
+  onProActivated(uid, { plan, source });
   return expiresAt;
+}
+
+/**
+ * Everything that has to happen *because* an account became Pro, in the one
+ * place every activation path passes through.
+ *
+ * There are four such paths — the LemonSqueezy webhook, `activateSubscription`
+ * (admin console and the Telegram `/pro` command), and any future PSP — and
+ * three consequences that must fire for all of them: the teacher referral is
+ * stamped converted, the friend who invited them is paid their reward days,
+ * and the payment is recorded in analytics. Wiring those three separately at
+ * each call site is how one of them ends up missing from one path and nobody
+ * notices until a teacher asks where their commission went.
+ *
+ * All of it is best-effort and none of it is awaited: a reward or an analytics
+ * event must never be able to fail a payment that already succeeded. It is
+ * *anchored* all the same (`runAfterResponse`) — unawaited is not the same as
+ * unowned, and a bare `void` here meant the reward days and the revenue event
+ * raced the serverless freeze on the path that carries most real payments.
+ */
+export function onProActivated(
+  uid: string,
+  meta: { plan: AdminGrantPlan; source: ProGrantSource; amountSom?: number },
+): void {
+  stampReferralConversion(uid);
+
+  // A comped or lifetime grant is not a purchase. Both the invite reward and
+  // the revenue event hang off the same predicate, so an admin handing a
+  // friend free Pro cannot also mint 30 reward days for whoever invited them
+  // — the one way this loop could be farmed without spending a som.
+  const isPurchase = meta.source !== "admin" && meta.plan !== "lifetime";
+
+  if (isPurchase) {
+    runAfterResponse("invite reward grant", () => grantInviterReward(uid));
+  }
+
+  trackServerAsync("payment_confirmed", uid, {
+    plan: meta.plan,
+    source: meta.source,
+    amount_som: meta.amountSom,
+    is_revenue: isPurchase,
+  });
 }
 
 /** Best-effort: stamp teacher referral conversion (never block Pro grant). */
 export function stampReferralConversion(uid: string): void {
-  void markReferralConvertedToPro(uid).catch((e) =>
-    console.error("referral conversion stamp failed:", e),
-  );
+  runAfterResponse("referral conversion stamp", () => markReferralConvertedToPro(uid));
 }
 
 /** Immediately revoke Pro (free tier). */

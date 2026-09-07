@@ -37,6 +37,8 @@ npm run kasb:sources  -- it [--only=…] [--force]
 npm run kasb:validate -- it [--verbose]
 
 npm run kasb:ai       -- it [--only=…] [--force] [--shard=1/3]   # backfill section (14)
+npm run kasb:ai-answers -- it [--only=…] [--force]              # write `aiRisk` from it
+npm run kasb:trim     -- it [--only=…] [--dry-run]              # pull over-long answers back into band
 
 npm run kasb:field-copy                       # translate the field catalogue (hub cards)
 npm run kasb:admission-map                    # re-freeze the /admission join
@@ -206,6 +208,73 @@ shipping a field.
   words.
 - **No agencies, consultancies or bootcamp resellers**, ever. Universities,
   official registers, ministry portals and the employers themselves only.
+
+## Bringing an over-long answer back (`kasb:trim`)
+
+`kasb:answers` has no length gate. Its prompt asks for under 220 words, and 320
+for `study`, against a validator that allows 220 and 360 — and it still
+overshoots, routinely on `study`.en and by a lot: 362, 431, 510 words against a
+cap of 360. So the last step of a field is regularly `kasb:validate` reporting a
+dozen answers that are correct and too long.
+
+`kasb:trim` reads the field's own content file, finds every half that is over
+its band, and asks for that one paragraph again, shorter. It writes back only
+what came out shorter and intact.
+
+**It is not `kasb:answers --force`,** for the reason `kasb:ai` is not
+`kasb:dossiers --force`. A forced re-run rewrites all eight answers from the
+dossier to shorten one, so seven that already passed `kasb:validate` are
+re-rolled — and a re-roll lands different figures off the same dossier often
+enough that the job then needs its sources re-lifted too. It also does not
+converge on the one property being fixed, since the generator has no length
+gate: forcing it is a coin flip.
+
+**The prompt spends most of its words forbidding a reword, and the script
+refuses one it detects.** The failure mode of "shorten this" against a
+researched paragraph is not that it stays long — it is that a figure gets
+tidied on the way past. `EUR 726` becomes `about EUR 700`, `2023/24` becomes
+`recent`, and the result still satisfies `MAX_WORDS` while breaking the check
+that matters. So cutting whole clauses is named as the method, and every
+candidate is checked before it is written: **any number in the new text that was
+not in the old one is a rejection.** One-directional on purpose — a number that
+vanished with the sentence around it is a trim; a number that came back
+different is not. Codex was caught by this rewriting `2025/26`.
+
+**Three goes on the same CLI before the ring**, which is the opposite of the
+generators and right for a different reason. A dossier that failed failed at
+browsing, so `--fallback` there means "try a different account". A trim is one
+sampled paragraph against a hard threshold, and "357 when 360 was asked for" is
+a coin landing wrong, not a sick CLI.
+
+The bands come from `bands.mjs`, imported by both this and `kasb:validate`. A
+second copy of "study may reach 360" would let a trim target one number while
+the check enforced another.
+
+## The CLIs fail in four different ways, and all four happened in one sitting
+
+Worth writing down because each one looks like the others from the log, and
+three of them are invisible in the wording:
+
+| CLI | how it failed | what it looks like |
+|---|---|---|
+| `agy` | account cap | bare "Agent execution terminated due to error." on **every model** — `agy models` still lists fourteen |
+| `cursor` | plan, not quota | "Named models unavailable. Free plans can only use Auto." — permanent, no retry helps |
+| `codex` | usage limit | says so plainly, with a reset date |
+| `opencode` | rate limit under load | `ETIMEDOUT`, and it *hangs* rather than erroring |
+
+Two lessons are now in the code. **The ring skips a CLI that has proven dead**
+(`otherCli`, `isFatalCliError` in `cli.mjs`): with cursor on a free plan, every
+agy retry in a seventy-job run went to a CLI that could not answer any of them,
+every log line blamed cursor for a failure agy had caused, and three in a row
+tripped the breaker with agy healthy the whole time. And **the model probe has
+to cover more than one model** — agy failing on its default is a model problem;
+agy failing on `gemini-3.8-flash-high` *and* `gemini-3.1-pro-high` *and*
+`gemini-3.6-flash-medium` is the account, and no `KASB_MODEL` will fix it.
+
+**Concurrency is the thing that caused three of the four.** Eighteen fields in
+parallel finished a lot of research and then walked agy, codex and opencode into
+their limits within about an hour. Three or four concurrent fields is the rate
+that ran all day without one.
 
 ## The `/admission` join
 

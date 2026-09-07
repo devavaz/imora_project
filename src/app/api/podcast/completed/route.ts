@@ -11,8 +11,7 @@ import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 
 /**
  * Podcast episode completion — the account's copy of "which episodes are
- * finished", so the check the phone draws and the check the browser draws are
- * the same fact.
+ * finished", so the check is the same fact on every device the reader opens.
  *
  * The drills and tests aggregates are *derived*: `writePracticeSession` folds
  * them out of the session the runner posts anyway. An episode cannot work that

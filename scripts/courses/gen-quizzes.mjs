@@ -22,6 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { runCoursesCli, coursesCliName } from "./cli.mjs";
 import { langDirective } from "./course-lang.mjs";
+import { subjectFor } from "./subjects.mjs";
 
 const root = process.cwd();
 const CURRICULUM = path.join(root, "src/data/courses/curriculum.json");
@@ -174,7 +175,8 @@ function deshuffle(quiz, seed) {
 // ── prompt ──────────────────────────────────────────────────────────────────
 
 function buildPrompt({ skill, course, lesson, body, lang }) {
-  return `You are an IELTS teacher writing the knowledge check that closes ONE lesson in an IELTS prep app. The reader has just finished the lesson below and is about to be marked complete on it.
+  const subject = subjectFor(course);
+  return `${subject?.quiz?.author ?? "You are an IELTS teacher writing the knowledge check that closes ONE lesson in an IELTS prep app. The reader has just finished the lesson below and is about to be marked complete on it."}
 
 LESSON
 Skill: ${skill.title}
@@ -189,7 +191,7 @@ ${lang ? langDirective(lang) : ""}
 WRITE ${QUESTIONS} MULTIPLE-CHOICE QUESTIONS.
 
 WHAT MAKES A GOOD QUESTION HERE
-- It is answerable ONLY by someone who read THIS lesson. If a competent IELTS candidate who never opened the lesson could answer it from general knowledge, it is worthless — rewrite it.
+- It is answerable ONLY by someone who read THIS lesson. ${subject?.quiz?.cold ?? "If a competent IELTS candidate who never opened the lesson could answer it from general knowledge, it is worthless — rewrite it."}
 - It tests the lesson's actual teaching: the distinction it draws, the method it gives, the trap it names, the number or study it cites, the worked example it walks through.
 - Prefer application over recall: put the reader in a small concrete situation from the lesson's own subject matter and ask what the lesson says to do.
 - Spread the ${QUESTIONS} questions across DIFFERENT sections of the lesson. Do not test the same idea twice, and do not test only the opening.

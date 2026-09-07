@@ -25,7 +25,7 @@ See `CLAUDE.md` for architecture, Firestore collections, env vars, and content p
 | Telegram cron | `Authorization: Bearer <CRON_SECRET>` only (no query `?key=`) |
 | Firestore rules | Deploy after changes: `firebase deploy --only firestore:rules` |
 | Cambridge media | Private R2 audio + public R2 images; do not ship media under `public/` in prod (see `.vercelignore`) |
-| Admin Pro | `node scripts/set-admin.mjs <email-or-uid>` for `admin` custom claim |
+| Admin Pro | `node scripts/admin/set-admin.mjs <email-or-uid>` for `admin` custom claim |
 | Content re-seed | After stripping legacy `item.answer` fields: `npm run seed:firestore -- --only=cambridge` |
 
 ## Freemium

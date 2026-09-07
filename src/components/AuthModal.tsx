@@ -27,6 +27,7 @@ import {
 import { auth } from "@/lib/firebase/client";
 import { signInWithGoogle } from "@/lib/firebase/google-auth";
 import { needsEmailVerification } from "@/lib/email-verification";
+import { friendlyAuthError } from "@/lib/auth-errors";
 import { sendPasswordReset, sendVerification } from "@/lib/auth-action";
 
 async function apiSendVerification(): Promise<void> {
@@ -439,7 +440,7 @@ export default function AuthModal({
 
             <div className="text-center">
               {isTelegram && (
-                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#2AABEE]/10">
+                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-[#2AABEE]/10">
                   <PaperPlaneTilt size={22} weight="fill" className="text-[#2AABEE]" />
                 </div>
               )}
@@ -739,36 +740,4 @@ function VerifyBody({
       </button>
     </div>
   );
-}
-
-function friendlyAuthError(err: unknown): string {
-  const code =
-    err && typeof err === "object" && "code" in err
-      ? String((err as { code: unknown }).code)
-      : "";
-  switch (code) {
-    case "auth/email-already-in-use":
-      return "An account with this email already exists.";
-    case "auth/invalid-email":
-      return "Please enter a valid email address.";
-    case "auth/weak-password":
-      return "Password should be at least 6 characters.";
-    case "auth/user-not-found":
-    case "auth/wrong-password":
-    case "auth/invalid-credential":
-      return "Incorrect email or password.";
-    case "auth/too-many-requests":
-      return "Too many attempts. Please wait a moment and try again.";
-    case "auth/network-request-failed":
-      return "Network error. Check your connection and try again.";
-    case "auth/unauthorized-continue-uri":
-    case "auth/unauthorized-domain":
-      return "Google sign-in isn’t available on this domain. Use email or Telegram.";
-    case "auth/internal-error":
-      return "Google sign-in failed to start. Try again, disable strict tracking blockers for this site, or use email sign-in.";
-    case "auth/popup-blocked":
-      return "Pop-up was blocked. Allow pop-ups for this site, or try again.";
-    default:
-      return "Something went wrong. Please try again.";
-  }
 }

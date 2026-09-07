@@ -12,6 +12,8 @@ import {
 import { assertGradeQuota, incrementGradeQuota } from "@/lib/grade-quota-server";
 import { type GradeModule } from "@/lib/grade-quota";
 import { gradeWithGemini, type GradeResult } from "@/lib/grade";
+import { flagGrammarNodes } from "@/lib/grammar/flag-server";
+import { runAfterResponse } from "@/lib/after-response";
 import { getUserIsPro } from "@/lib/pro/session";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import {
@@ -142,7 +144,19 @@ export async function POST(request: Request) {
     // 5) Gemini (the expensive part)
     const grade = await gradeWithGemini(input);
     memSet(key, grade);
-    void durableSet(key, grade);
+    // Anchored, not a bare `void`: this write is what stops the next identical
+    // essay paying Gemini all over again, and an unanchored one raced the
+    // function freeze — the cache miss it caused is invisible except on the bill.
+    runAfterResponse("grade cache write", () => durableSet(key, grade));
+    // Seed the grammar review deck with what the examiner actually saw. Fresh
+    // grades only: a cache hit means this reader already had the essay graded
+    // and was flagged then. Fire-and-forget — the grade must not wait on it,
+    // and `flagGrammarNodes` swallows its own failures.
+    if (grade.grammarTags?.length) {
+      runAfterResponse("grammar node flagging", () =>
+        flagGrammarNodes(user.uid, grade.grammarTags!),
+      );
+    }
     const used = await incrementGradeQuota(user.uid, gradeModule, quota.period);
     const remaining = used < 0 ? -1 : Math.max(0, quota.limit - used);
 

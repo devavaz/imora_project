@@ -52,11 +52,25 @@ export type TrackId = "ielts" | "general";
 /** "live" = real content behind every nav item. "soon" = shell + overview only. */
 export type TrackStatus = "live" | "soon";
 
+/**
+ * The one colour every nav glyph is drawn in — rail rows, flyout rows, the
+ * More menu and its trigger.
+ *
+ * Each item used to carry its own `tint`, so the rail was a column of eleven
+ * different hues competing with the active row for attention. Colour in the
+ * sidebar now means exactly one thing: this is where you are. An inactive icon
+ * is this grey; the active row's icon is `text-primary`, and it is the only
+ * coloured thing in the rail.
+ *
+ * So a new nav item takes no colour of its own. If one ever needs to stand
+ * out, that is a badge, not a hue.
+ */
+export const NAV_ICON = "text-muted";
+
 export type NavItem = {
   href: string;
   label: string;
   icon: PhIcon;
-  tint: string;
   badge?: "new" | "soon";
   match?: (path: string, skill: string | null) => boolean;
 };
@@ -88,7 +102,6 @@ export type NavItem = {
 export type NavGroup = {
   label: string;
   icon: PhIcon;
-  tint: string;
   panel: NavSection[];
 };
 
@@ -151,8 +164,8 @@ export type Track = {
 const IELTS_SECTIONS: NavSection[] = [
   {
     items: [
-      { href: "/home", label: "Today", icon: SunHorizon, tint: "text-amber-500" },
-      { href: "/planner", label: "Study Plan", icon: CalendarCheck, tint: "text-violet-500" },
+      { href: "/home", label: "Today", icon: SunHorizon },
+      { href: "/planner", label: "Study Plan", icon: CalendarCheck },
     ],
   },
   {
@@ -182,30 +195,29 @@ const IELTS_SECTIONS: NavSection[] = [
       {
         label: "Drills",
         icon: Barbell,
-        tint: "text-primary",
         panel: [
           {
             header: "Drills",
             items: [
-              { href: "/drills/reading",   label: "Reading Drills",   icon: BookOpenText,     tint: "text-primary",     match: (p) => p.startsWith("/drills/reading") || (p.startsWith("/drills") && !p.startsWith("/drills/listening") && !p.startsWith("/drills/dictation") && !p.startsWith("/drills/writing") && !p.startsWith("/drills/speaking")) },
-              { href: "/drills/listening", label: "Listening Drills", icon: Headphones,       tint: "text-cyan-500",    match: (p) => p.startsWith("/drills/listening") || p.startsWith("/drills/dictation") || p.includes("skill=listening") },
-              { href: "/drills/writing",   label: "Writing Drills",   icon: PencilSimpleLine, tint: "text-rose-500",    badge: "soon", match: (p) => p.startsWith("/drills/writing") },
-              { href: "/drills/speaking",  label: "Speaking Drills",  icon: Microphone,       tint: "text-violet-500",  badge: "soon", match: (p) => p.startsWith("/drills/speaking") },
+              { href: "/drills/reading",   label: "Reading Drills",   icon: BookOpenText,     match: (p) => p.startsWith("/drills/reading") || (p.startsWith("/drills") && !p.startsWith("/drills/listening") && !p.startsWith("/drills/dictation") && !p.startsWith("/drills/writing") && !p.startsWith("/drills/speaking")) },
+              { href: "/drills/listening", label: "Listening Drills", icon: Headphones,       match: (p) => p.startsWith("/drills/listening") || p.startsWith("/drills/dictation") || p.includes("skill=listening") },
+              { href: "/drills/writing",   label: "Writing Drills",   icon: PencilSimpleLine, badge: "soon", match: (p) => p.startsWith("/drills/writing") },
+              { href: "/drills/speaking",  label: "Speaking Drills",  icon: Microphone,       badge: "soon", match: (p) => p.startsWith("/drills/speaking") },
             ],
           },
         ],
       },
-      { href: "/tests", label: "Mock Tests", icon: Exam, tint: "text-blue", match: (p) => p.startsWith("/tests") },
+      { href: "/tests", label: "Mock Tests", icon: Exam, match: (p) => p.startsWith("/tests") },
     ],
   },
   {
     header: "Learn",
     items: [
-      { href: "/grammar", label: "Grammar", icon: Path, tint: "text-violet-500", match: (p) => p.startsWith("/grammar") },
-      { href: "/courses", label: "Lessons", icon: GraduationCap, tint: "text-emerald-500", match: (p) => p.startsWith("/courses") },
-      { href: "/vocabulary", label: "Vocabulary", icon: Cards, tint: "text-amber-500", match: (p) => p.startsWith("/vocabulary") },
-      { href: "/podcast", label: "Podcast Room", icon: MicrophoneStage, tint: "text-cyan-500", match: (p) => p.startsWith("/podcast") },
-      { href: "/ai", label: "AI Tutor", icon: ChatTeardropText, tint: "text-blue", badge: "soon" },
+      { href: "/grammar", label: "Grammar", icon: Path, match: (p) => p.startsWith("/grammar") },
+      { href: "/courses", label: "Lessons", icon: GraduationCap, match: (p) => p.startsWith("/courses") },
+      { href: "/vocabulary", label: "Vocabulary", icon: Cards, match: (p) => p.startsWith("/vocabulary") },
+      { href: "/podcast", label: "Podcast Room", icon: MicrophoneStage, match: (p) => p.startsWith("/podcast") },
+      { href: "/ai", label: "AI Tutor", icon: ChatTeardropText, badge: "soon" },
     ],
   },
 ];
@@ -221,7 +233,7 @@ const IELTS_SECTIONS: NavSection[] = [
 const GENERAL_SECTIONS: NavSection[] = [
   {
     items: [
-      { href: "/general/grammar", label: "The Road", icon: Path, tint: "text-primary", match: (p) => p.startsWith("/general/grammar") },
+      { href: "/general/grammar", label: "The Road", icon: Path, match: (p) => p.startsWith("/general/grammar") },
     ],
   },
 ];
@@ -256,7 +268,6 @@ export const NEWS_NAV: NavItem = {
   href: NEWS_HREF,
   label: "News",
   icon: Megaphone,
-  tint: "text-rose-500",
   match: (p) => p.startsWith("/news"),
 };
 
@@ -272,10 +283,10 @@ export const TRACKS: Track[] = [
     sections: IELTS_SECTIONS,
     sharedNav: true,
     mobileItems: [
-      { href: "/home", label: "Today", icon: SunHorizon, tint: "text-amber-500" },
-      { href: "/drills/reading", label: "Drills", icon: BookOpenText, tint: "text-primary", match: (p) => p.startsWith("/drills") },
-      { href: "/tests", label: "Tests", icon: Exam, tint: "text-blue", match: (p) => p.startsWith("/tests") },
-      { href: "/vocabulary", label: "Vocab", icon: Cards, tint: "text-amber-500", match: (p) => p.startsWith("/vocabulary") },
+      { href: "/home", label: "Today", icon: SunHorizon },
+      { href: "/drills/reading", label: "Drills", icon: BookOpenText, match: (p) => p.startsWith("/drills") },
+      { href: "/tests", label: "Tests", icon: Exam, match: (p) => p.startsWith("/tests") },
+      { href: "/vocabulary", label: "Vocab", icon: Cards, match: (p) => p.startsWith("/vocabulary") },
     ],
   },
   {
@@ -289,7 +300,7 @@ export const TRACKS: Track[] = [
     sections: GENERAL_SECTIONS,
     sharedNav: false,
     mobileItems: [
-      { href: "/general/grammar", label: "The Road", icon: Path, tint: "text-primary", match: (p) => p.startsWith("/general/grammar") },
+      { href: "/general/grammar", label: "The Road", icon: Path, match: (p) => p.startsWith("/general/grammar") },
     ],
   },
 ];
@@ -299,8 +310,8 @@ export const SHARED_SECTIONS: NavSection[] = [
   {
     header: "Progress",
     items: [
-      { href: "/progress/attempts", label: "My Progress", icon: ChartLineUp, tint: "text-violet-500" },
-      { href: "/leaderboard", label: "Leaderboard", icon: Trophy, tint: "text-amber-500" },
+      { href: "/progress/attempts", label: "My Progress", icon: ChartLineUp },
+      { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
     ],
   },
   {
@@ -330,8 +341,8 @@ export const SHARED_SECTIONS: NavSection[] = [
        Job Map. Splitting the two needs its own flag. */
     header: "Future",
     items: [
-      { href: "/kasb", label: "Job Map", icon: Signpost, tint: "text-emerald-500", badge: "new", match: (p) => p.startsWith("/kasb") },
-      { href: "/admission", label: "Admission", icon: Buildings, tint: "text-rose-500", badge: "new", match: (p) => p.startsWith("/admission") },
+      { href: "/kasb", label: "Job Map", icon: Signpost, badge: "new", match: (p) => p.startsWith("/kasb") },
+      { href: "/admission", label: "Admission", icon: Buildings, badge: "new", match: (p) => p.startsWith("/admission") },
     ],
   },
 ];

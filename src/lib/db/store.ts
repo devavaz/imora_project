@@ -337,6 +337,25 @@ export type Tx = {
   set: (ref: DocRef, data: object, opts?: { merge?: boolean }) => void;
   update: (ref: DocRef, data: object) => void;
   delete: (ref: DocRef) => void;
+  /**
+   * Insert this document **only if it does not exist**, and say whether we are
+   * the transaction that created it. The one operation `get`-then-`set` cannot
+   * express.
+   *
+   * `tx.get` issues `SELECT … FOR UPDATE`, which takes no lock on a row that is
+   * not there — so under READ COMMITTED two concurrent transactions both see a
+   * document missing and both go on to write it, and the second `set` silently
+   * overwrites the first. Any "one of these per user, ever" rule built on a
+   * read-then-write is therefore not a rule at all. `INSERT … ON CONFLICT DO
+   * NOTHING` decides it in the one place that can: the unique index. A loser
+   * blocks until the winner commits (Postgres waits on the uncommitted row)
+   * and then returns false, so a re-read afterwards sees the winner's document
+   * rather than a phantom.
+   *
+   * Runs immediately rather than queueing with the other writes — the answer
+   * is what the rest of the transaction branches on.
+   */
+  claim: (ref: DocRef, data: object) => Promise<boolean>;
 };
 
 class StoreExec {
@@ -444,6 +463,23 @@ class StoreExec {
 
       const tx: Tx = {
         get: load,
+        async claim(ref, data) {
+          const next = applyDocumentUpdates(null, data as DocData, { merge: false });
+          const rows = await sqlTx.query<{ id: string }>(
+            `INSERT INTO documents (collection, id, data, updated_at)
+             VALUES ($1, $2, $3::jsonb, now())
+             ON CONFLICT (collection, id) DO NOTHING
+             RETURNING id`,
+            [ref.col, ref.id, JSON.stringify(next)],
+          );
+          const won = rows.length > 0;
+          // Either way the cache is now wrong: on a win the row is ours, on a
+          // loss somebody else's is committed. Drop it so the next `get`
+          // re-reads (and, on a loss, sees theirs).
+          if (won) cache.set(ref.path, next);
+          else cache.delete(ref.path);
+          return won;
+        },
         set(ref, data, opts) {
           writes.push({ kind: "set", ref, data, merge: opts?.merge === true });
         },

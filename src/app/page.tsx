@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Imora — IELTS, Study Abroad and Career Guidance",
     description:
-      "From your first mock to your first payslip. Real Cambridge tests · AI marking on all four skills · 23 study destinations · 50 career maps.",
+      "From your first mock to your first payslip. Real Cambridge tests · AI marking on all four skills · 23 study destinations · 51 career maps.",
     url: siteUrl,
     type: "website",
     images: ogImages,
@@ -71,7 +71,7 @@ const faqSchema = {
       name: "Does Imora help with choosing a career or a major?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Yes. Imora maps 50 fields — from IT, finance and medicine to nuclear engineering, gemmology and speech therapy — as landscapes of real jobs rather than lists of majors. Each job says what a working day in it is, whether it requires a degree, how long it takes to a first salary, the English level it asks for, and whether you can do it remotely from Uzbekistan, only in the country you move to, or only by moving again.",
+        text: "Yes. Imora maps 51 fields — from IT, finance and medicine to nuclear engineering, gemmology and speech therapy — as landscapes of real jobs rather than lists of majors. Each job says what a working day in it is, whether it requires a degree, how long it takes to a first salary, the English level it asks for, and whether you can do it remotely from Uzbekistan, only in the country you move to, or only by moving again.",
       },
     },
     {

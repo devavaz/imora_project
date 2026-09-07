@@ -17,7 +17,7 @@
  * per-word SRS state, batched to Firestore and merged across devices; this is
  * a local record of sessions, on the same footing as `daily.ts` and `seen.ts`
  * beside it. Syncing it would cost a write per round for a figure the reader
- * reads once, and the phone keeps its own for the same reason.
+ * reads once.
  *
  * **What is deliberately not kept: a round-by-round history.** Measured, a year
  * of ordinary use is 71KB as this stands and 317KB with every round appended —

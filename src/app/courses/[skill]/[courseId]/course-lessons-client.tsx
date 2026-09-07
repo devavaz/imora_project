@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { PageShell, PAGE_DESCRIPTION_CLASS, PAGE_TITLE_CLASS } from "@/components/PageShell";
+import { LessonPathSkeleton } from "@/components/lesson/lesson-path-skeleton";
 import {
   Check,
   CaretRight,
@@ -39,11 +40,22 @@ export default function CourseLessonsPage({ initial }: { initial: CurriculumSkil
       <div className="min-h-screen bg-background text-foreground">
         <Navbar />
         <PageShell as="main">
-          <div className="h-6 w-40 rounded skeleton" />
-          <div className="h-16 w-full rounded skeleton" />
-          <div className="overflow-hidden rounded-lg border border-border bg-card divide-y divide-border/50">
-            {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-16 rounded skeleton" />)}
+          {/* Same blocks the route fallback draws — see loading.tsx. */}
+          <div className="h-4 w-28 rounded skeleton" />
+          <div className="space-y-1.5">
+            <div className="h-3 w-24 rounded skeleton" />
+            <div className="h-7 w-64 max-w-full rounded skeleton" />
+            <div className="h-3 w-full max-w-md rounded skeleton" />
+            <div className="mt-3 flex items-center gap-3">
+              <div className="h-1.5 w-48 rounded-full skeleton max-md:w-36" />
+              <div className="h-3 w-32 rounded skeleton" />
+            </div>
           </div>
+          <div className="flex items-center justify-between pt-1">
+            <div className="h-5 w-20 rounded skeleton" />
+            <div className="h-3 w-10 rounded skeleton" />
+          </div>
+          <LessonPathSkeleton rows={6} />
         </PageShell>
       </div>
     );
@@ -118,6 +130,7 @@ export default function CourseLessonsPage({ initial }: { initial: CurriculumSkil
             </div>
             <span className="font-mono text-xsmall text-muted-foreground/70">{doneCount}/{total} lessons · {pct}%</span>
           </div>
+
         </div>
 
         {/* Section heading */}

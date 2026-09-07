@@ -15,12 +15,16 @@
 import React from "react";
 import { COUNTRIES, FlagChip, type CountryCode } from "@/components/admission/country-flags";
 import { admissionFor, type AdmissionLink } from "@/data/kasb/admission";
+import { TypeArt } from "@/components/drills/productive/type-preview";
 
 /** The one height every tile card is drawn at — see `Tray` for why it is a
     minimum rather than a fixed height. Sized to the tallest tile (the four-row
     destination list) so nothing has to lose a line to fit. */
 const TILE_MIN_H = "min-h-[26.5rem]";
 
+/* Tray tints, cut against a white page: each sits ~4 points of lightness below
+   it, which is enough to read as a tray and not enough to read as a card. They
+   are tied to the page colour — a ground that moves takes these with it. */
 const TRAY_TINT = {
   sage: "bg-[#eef4ef]",
   sky: "bg-[#edf2f8]",
@@ -1185,6 +1189,64 @@ export function CareerMapTile() {
           &ldquo;the idea that B1 English is enough is a myth&rdquo;
         </p>
       </div>
+    </Tray>
+  );
+}
+
+/*
+  Every Writing question type, as the hub actually draws them.
+
+  The one tile whose "real UI" is a *grid* rather than a single moment, and
+  deliberately so: the claim is coverage — every shape the paper can set — and
+  coverage is the one thing a single cropped screen cannot show. So the frame
+  is six of the twelve type cards at card scale, and the reader counts.
+
+  It also carries the distinction the tab itself is built on. The top four are
+  Task 1, drawn as charts because Task 1 prints a picture; the bottom two are
+  Task 2, drawn as pages of prose because Task 2 prints a question and asks
+  for writing. Both halves are the same components the drill hub renders —
+  `TypeArt` is imported, not redrawn — so this cannot drift from the product
+  the way a screenshot would.
+*/
+const SHOWN_TYPES: ReadonlyArray<[slug: string, label: string]> = [
+  ["bar-chart", "Bar chart"],
+  ["line-graph", "Line graph"],
+  ["pie-chart", "Pie chart"],
+  ["map", "Map"],
+  ["opinion", "Opinion"],
+  ["problem-solution", "Problem & solution"],
+];
+
+export function WritingTypesTile() {
+  return (
+    <Tray tint="sky">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-400">
+        Writing · choose a type
+      </p>
+
+      <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+        {SHOWN_TYPES.map(([slug, label], i) => (
+          <div
+            key={slug}
+            style={{ "--i": i } as React.CSSProperties}
+            className="tile-rise overflow-hidden rounded-lg border border-neutral-200/80 bg-white"
+          >
+            <div className="flex h-[52px] items-center justify-center border-b border-neutral-100 bg-neutral-50/60 px-3 py-2">
+              <TypeArt slug={slug} />
+            </div>
+            <p className="truncate px-2.5 py-1.5 text-[11.5px] font-medium text-neutral-700">{label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* The count is the point of the tile, so it is stated rather than
+          implied by six cards. Pinned in `landing-facts.test.ts` against the
+          type lists themselves. */}
+      <p className="mt-4 border-t border-neutral-100 pt-4 text-[12px] leading-relaxed text-neutral-500">
+        <span className="font-semibold text-neutral-900">7 Task 1 visuals</span> and{" "}
+        <span className="font-semibold text-neutral-900">5 Task 2 question types</span>, each with its
+        own deck.
+      </p>
     </Tray>
   );
 }

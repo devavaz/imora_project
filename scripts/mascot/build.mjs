@@ -3,7 +3,7 @@
  *
  * The output is generated, not authored — edit `imo.mjs` / `poses.mjs` and
  * re-run. `mascot.test.ts` rebuilds and fails on drift, the same way
- * `deck-words.test.ts` pins the vocabulary index.
+ * `catalog-index.test.ts` pins the Cambridge index.
  */
 import fs from "node:fs";
 import path from "node:path";

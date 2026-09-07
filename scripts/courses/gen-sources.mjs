@@ -17,6 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { runCoursesCli, coursesCliName } from "./cli.mjs";
+import { subjectFor } from "./subjects.mjs";
 
 const root = process.cwd();
 const curriculum = JSON.parse(
@@ -40,6 +41,10 @@ if (!course?.brief) {
   console.error(`Unknown course ${skillKey}/${courseSlug}, or it has no brief.`);
   process.exit(1);
 }
+
+// A subject course cites standards and inquiry reports, not landmark
+// experiments and replications, and the role labels have to say so.
+const subject = subjectFor(course);
 
 const briefDir = path.join(root, "scripts/courses/briefs", course.brief);
 const outDir = path.join(root, "src/data/courses/sources");
@@ -87,14 +92,13 @@ RULES
   source you merely know of. If the dossier names a study without a title or without a venue,
   leave that field as an empty string rather than filling it in from memory — an untitled
   reference is fine, an invented title is not.
-- List EVERY study the dossier cites across its landmark, further-evidence, critics and
-  replication sections. Missing one implies the lesson had no source for it.
+- ${subject?.sources?.sections ?? "List EVERY study the dossier cites across its landmark, further-evidence, critics and\n  replication sections. Missing one implies the lesson had no source for it."}
 - Skip anything the dossier marks UNVERIFIED, and skip its myth-correction entries.
-- "role" is one short phrase describing what the source does in this lesson, in Uzbek:
+- ${subject?.sources?.roles ?? `"role" is one short phrase describing what the source does in this lesson, in Uzbek:
   "asosiy tadqiqot" (the landmark study), "qo'shimcha dalil" (further evidence),
   "tanqid" (a critic), "takrorlanish tekshiruvi" (replication or meta-analysis),
-  "amaliy usul" (a debiasing method), "kitob" (a book).
-- Order: landmark study first, then further evidence, then critics, then replication work.
+  "amaliy usul" (a debiasing method), "kitob" (a book).`}
+- ${subject?.sources?.order ?? "Order: landmark study first, then further evidence, then critics, then replication work."}
 - Between 4 and 12 sources.
 
 Output RAW JSON ONLY — an array, no markdown fence, no commentary:

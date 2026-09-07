@@ -13,6 +13,7 @@ import {
   Microphone,
   Stack,
   Brain,
+  Code,
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
 import { findSection, SKILL_META, SKILL_ORDER, type SkillKey, type CurriculumSkill } from "@/data/courses/ielts-curriculum";
@@ -30,6 +31,7 @@ const ICONS: Record<string, PhIcon> = {
   PencilLine,
   Microphone,
   Brain,
+  Code,
 };
 
 const ALL_BLURB =
@@ -58,16 +60,24 @@ export default function SkillCoursesPage({ initial }: { initial: CurriculumSkill
 
   // Flattened course list: all sections in order, or just the active section.
   const items = allMode
-    ? sections.flatMap((s) => s.courses.map((c) => ({ skill: s, course: c, index: -1 })))
+    ? sections.flatMap((s) => s.courses.map((c, i) => ({ skill: s, course: c, index: i })))
     : section
       ? section.courses.map((c, i) => ({ skill: section, course: c, index: i }))
       : [];
 
   const notFound = !isLoading && !allMode && !section;
 
+  // Sections outside SKILL_ORDER that the server actually served us. An
+  // unpublished section reaches only an admin session (the curriculum loaders
+  // add it for nobody else), so its presence in `sections` IS the permission —
+  // there is no second admin check to keep in step with the first.
+  const extraTabs = sections
+    .filter((s) => s.internal && !SKILL_ORDER.includes(s.key))
+    .map((s) => s.key);
+
   const tabs: TabItem[] = [
     { key: "all", label: "All", icon: Stack, href: "/courses/all" },
-    ...SKILL_ORDER.map((k) => {
+    ...[...SKILL_ORDER, ...extraTabs].map((k) => {
       const m = SKILL_META[k];
       return {
         key: k,
@@ -99,13 +109,13 @@ export default function SkillCoursesPage({ initial }: { initial: CurriculumSkill
             <Link href="/courses" className="mt-2 inline-block text-xs font-semibold text-brand-primary hover:underline">Kurslarga qaytish</Link>
           </div>
         ) : isLoading ? (
-          <div className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:gap-x-7 sm:gap-y-10 md:grid-cols-3 lg:grid-cols-4">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="aspect-[3/4.2] rounded-l-[3px] rounded-r-[6px] skeleton" />
+              <div key={i} className="aspect-[3/4] rounded-l-[3px] rounded-r-[7px] skeleton" />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:gap-x-7 sm:gap-y-10 md:grid-cols-3 lg:grid-cols-4">
             {items.map(({ skill, course, index }) => {
               const rawKey = skill.key;
               const sKey = (

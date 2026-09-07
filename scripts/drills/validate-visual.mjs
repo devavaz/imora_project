@@ -18,14 +18,14 @@
  * only the file I/O and the printing.
  */
 
-import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { checkVisualDrill } from "../lib/visual-rules.mjs";
+import { neonReadingDrillDocs } from "../lib/drill-corpus.mjs";
 
 const ROOT = process.cwd();
 const PUBLIC = join(ROOT, "public");
 const EPISODES = join(ROOT, "src/data/tts/episodes.json");
-const READING_DIR = join(ROOT, "src/data/reading-drills");
 
 const argv = process.argv.slice(2);
 const only = argv.find((a) => !a.startsWith("--"));
@@ -38,7 +38,7 @@ const wantReading = !argv.includes("--listening");
  * rewrites every non-absolute path onto the R2 public domain as soon as
  * NEXT_PUBLIC_R2_PUBLIC_URL is set — which it is in .env.local too — so the
  * /public copy is never a runtime fallback. It is still the upload source of
- * truth (scripts/upload-cambridge-to-r2.mjs keys off public/), so a missing
+ * truth (scripts/media/upload-cambridge-to-r2.mjs keys off public/), so a missing
  * file here means a missing object there.
  */
 function imageResolves(url) {
@@ -69,16 +69,15 @@ if (wantListening && existsSync(EPISODES)) {
   }
 }
 
-if (wantReading && existsSync(READING_DIR)) {
-  for (const f of readdirSync(READING_DIR)) {
-    if (!f.endsWith(".json")) continue;
-    const raw = JSON.parse(readFileSync(join(READING_DIR, f), "utf8"));
+if (wantReading) {
+  // The published reading drills — the only copy there is.
+  for (const { id, doc: raw } of await neonReadingDrillDocs()) {
     const type = raw.question_type ?? raw.data?.group?.type;
     if (type !== "diagram_labeling" && type !== "map_labeling") continue;
-    if (only && raw.id !== only) continue;
+    if (only && id !== only) continue;
     const group = raw.data?.group ?? {};
     results.push({
-      id: raw.id ?? f.replace(/\.json$/, ""),
+      id,
       module: "reading",
       type,
       findings: checkVisualDrill(

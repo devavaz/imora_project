@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/planner/version — when the signed-in user's plan last changed.
  *
- * The cheap half of cross-device sync. Today's Route is optimistic on both the
- * web and the phone, so a tick is instant on the device that made it; what the
+ * The cheap half of cross-device sync. Today's Route is optimistic, so a tick
+ * is instant on the device that made it; what the
  * *other* device needs is a signal that something moved. This is that signal,
  * and it is deliberately not a socket: Vercel's runtime cannot hold a
  * connection open without holding a function invocation open with it, which is

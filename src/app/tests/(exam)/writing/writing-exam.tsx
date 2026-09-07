@@ -31,6 +31,7 @@ import { markTestDone } from "@/lib/completed-tests";
 import type { MockHooks } from "@/lib/mock-exam";
 import type { GradeResult } from "@/lib/grade";
 import type { GradeStatus } from "@/hooks/useGrade";
+import { track } from "@/lib/analytics/client";
 import type { CambridgeTest, WritingTask } from "@/data/cambridge/types";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
 import { slotId } from "@/data/cambridge/asset-slots";
@@ -324,7 +325,12 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
   } | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [grades, setGrades] = useState<Record<number, { status: GradeStatus; grade: GradeResult | null; error?: string }>>({});
+  const [grades, setGrades] = useState<
+    Record<
+      number,
+      { status: GradeStatus; grade: GradeResult | null; error?: string; proOnly?: boolean }
+    >
+  >({});
   const [overallBand, setOverallBand] = useState<number | null>(null);
 
   const [fontFamily, setFontFamily] = useState<"sans" | "serif">("sans");
@@ -477,6 +483,7 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
           return { number: t.number, band: existing.grade.band, criteria: existing.grade.criteria };
         }
         setGrades((g) => ({ ...g, [t.number]: { status: "loading", grade: null } }));
+        track("ai_grade_requested", { module: "writing", task: t.number });
         try {
           const res = await fetch("/api/grade", {
             method: "POST",
@@ -490,7 +497,23 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
             }),
           });
           const json = await res.json();
-          if (!res.ok) throw new Error(json.error || "Grading failed");
+          if (!res.ok) {
+            if (json?.proOnly === true) {
+              track("ai_grade_blocked", { module: "writing", task: t.number });
+            }
+            // Both tasks fail the same way on a free account; each cell shows
+            // the offer rather than an error, so `proOnly` rides along.
+            setGrades((g) => ({
+              ...g,
+              [t.number]: {
+                status: "error",
+                grade: null,
+                error: json.error || "Grading failed",
+                proOnly: json?.proOnly === true,
+              },
+            }));
+            return null;
+          }
           gradedTextRef.current[t.number] = text;
           setGrades((g) => ({ ...g, [t.number]: { status: "done", grade: json.grade } }));
           return { number: t.number, band: json.grade.band as number, criteria: json.grade.criteria as GradeResult["criteria"] };
@@ -688,7 +711,7 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
           <div className="absolute inset-y-0 -left-2 -right-2" />
           <span
             className={cn(
-              "absolute top-1/2 left-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md border border-border bg-white text-muted shadow-sm max-md:hidden",
+              "absolute top-1/2 left-1/2 flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-lg border border-border bg-white text-muted shadow-sm max-md:hidden",
               isDragging && "border-primary text-primary",
             )}
           >
@@ -973,6 +996,7 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
                       status={entry?.status ?? "idle"}
                       grade={entry?.grade ?? null}
                       error={entry?.error}
+                      proOnly={entry?.proOnly}
                       title={`Academic Task ${t.number}`}
                     />
                   </div>

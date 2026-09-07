@@ -1,95 +1,60 @@
 import Navbar from "@/components/Navbar";
+import { PAGE_SHELL_CLASS } from "@/components/PageShell";
 
-function Bar({ className }: { className?: string }) {
-  return <div className={`skeleton rounded ${className ?? ""}`} />;
+function Bar({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return <div style={style} className={`skeleton rounded ${className ?? ""}`} />;
 }
 
-export default function DrillRunnerLoading() {
+/**
+ * Mirrors `DrillListView` — the view this route opens on: back link, header,
+ * the difficulty chips and the drill card grid.
+ *
+ * Not the runner. The runner is mounted client-side from `?id=` and brings its
+ * own spinner (`DrillRunnerLoader`), so the split passage/questions screen this
+ * used to draw was never the thing that replaced it.
+ */
+export default function DrillTypeLoading() {
   return (
-    <div className="h-screen bg-background text-foreground flex overflow-hidden">
+    <div className="min-h-screen bg-background text-foreground flex-col transition-colors duration-300">
       <Navbar />
-
-      <main className="flex-1 flex flex-col min-w-0">
-        {/* Compact top bar */}
-        <header className="border-b border-border/45 px-5 md:px-7 py-3 flex items-center justify-between gap-3 shrink-0 bg-card/40">
-          <Bar className="h-3 w-10" />
-          <div className="flex items-center gap-2">
-            <Bar className="h-4 w-32" />
-            <Bar className="h-4 w-14" />
-            <Bar className="h-3 w-12" />
+      <div className={PAGE_SHELL_CLASS}>
+        <div>
+          <Bar className="mb-4 h-3 w-28" />
+          <div className="space-y-1">
+            <Bar className="h-7 w-56 max-w-full" />
+            <Bar className="h-3 w-40" />
           </div>
-        </header>
+        </div>
 
-        {/* Progress dots */}
-        <div className="border-b border-border/40 px-5 md:px-7 py-2.5 shrink-0 flex items-center gap-1.5">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Bar
-              key={i}
-              className={i === 0 ? "h-1.5 w-8" : "h-1.5 w-4"}
-            />
+        {/* Difficulty chips */}
+        <div className="flex flex-wrap gap-1.5">
+          {[48, 56, 68, 56].map((w) => (
+            <Bar key={w} className="h-[26px] rounded-full" style={{ width: w }} />
           ))}
         </div>
 
-        {/* Split panes */}
-        <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
-          {/* Passage column */}
-          <article className="md:basis-3/5 md:max-w-[760px] overflow-y-auto px-5 md:px-8 py-6 md:py-8 md:border-r border-b md:border-b-0 border-border/45">
-            <div className="space-y-2 mb-6">
-              <Bar className="h-7 w-2/3" />
-              <Bar className="h-3 w-5/6" />
-            </div>
-
-            {/* Paragraphs */}
-            <div className="space-y-4">
-              {Array.from({ length: 3 }).map((_, idx) => (
-                <div key={idx} className="flex gap-3">
-                  <Bar className="h-6 w-6 shrink-0 rounded" />
-                  <div className="flex-1 space-y-1.5">
-                    <Bar className="h-3 w-full" />
-                    <Bar className="h-3 w-full" />
-                    <Bar className="h-3 w-11/12" />
-                    <Bar className="h-3 w-5/6" />
-                  </div>
+        {/* Drill cards */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 9 }).map((_, i) => (
+            <div key={i} className="rounded-lg border border-l-2 border-black/[0.06] bg-card p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Bar className="h-4 w-11/12" />
+                  <Bar className="h-3 w-24" />
                 </div>
-              ))}
-            </div>
-          </article>
-
-          {/* Questions column */}
-          <section className="md:basis-2/5 flex-1 flex flex-col min-h-0 bg-secondary/15">
-            <div className="flex-1 px-5 md:px-6 py-6 space-y-4">
-              {/* Instructions block */}
-              <div className="space-y-1.5">
-                <Bar className="h-3 w-3/4" />
-                <Bar className="h-3 w-1/2" />
-              </div>
-
-              {/* Choice pool (if any) */}
-              <div className="space-y-1.5 pt-2">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Bar key={i} className="h-3 w-full" />
-                ))}
-              </div>
-
-              {/* Question items */}
-              <div className="space-y-3 pt-3">
-                {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="rounded-lg border border-border bg-card p-3 space-y-2">
-                    <Bar className="h-3 w-1/3" />
-                    <Bar className="h-8 w-full rounded-lg" />
-                  </div>
-                ))}
+                <Bar className="mt-0.5 h-4 w-12 shrink-0 rounded-full" />
               </div>
             </div>
-
-            {/* Sticky bottom CTA */}
-            <div className="border-t border-border/45 px-5 md:px-6 py-3 bg-card/80 shrink-0 flex items-center justify-between gap-3">
-              <Bar className="h-3 w-24" />
-              <Bar className="h-8 w-20 rounded-lg" />
-            </div>
-          </section>
+          ))}
         </div>
-      </main>
+
+        {/* Pagination */}
+        <div className="flex items-center justify-center gap-2">
+          <Bar className="h-8 w-8 rounded-lg" />
+          <Bar className="h-3 w-24" />
+          <Bar className="h-8 w-8 rounded-lg" />
+        </div>
+      </div>
     </div>
   );
 }

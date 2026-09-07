@@ -117,7 +117,7 @@ export default function Footer() {
                 same order. */}
             <p className="mt-5 text-[14.5px] leading-[1.6] text-neutral-500">
               IELTS on real Cambridge papers with AI marking, 23 study
-              destinations, admission mentoring, and 50 career maps — the whole
+              destinations, admission mentoring, and 51 career maps — the whole
               way from a band to the job it was for.
             </p>
 

@@ -22,9 +22,11 @@ import { cn } from "@/lib/utils";
 import { MY_WORDS_DECK_ID } from "@/lib/vocab/saved";
 import { mergeWordProgress, type VocabWordState } from "@/lib/vocab/srs";
 import { FREE_VOCAB_DECK_ID, getDeck, type Word } from "../data";
-import { getDeckWords } from "../pools";
+import { asCard } from "../word-pool";
 import { ProPaywall } from "@/components/ProPaywall";
 import { usePro } from "@/hooks/usePro";
+import { useVocabCorpus } from "@/hooks/useVocabCorpus";
+import { deckWords } from "@/lib/vocab/wire";
 
 function Ring({
   percent,
@@ -92,14 +94,18 @@ export function DeckClient({ deckId }: { deckId: string }) {
     unsaveWord,
     loading: savedLoading,
   } = useSavedWords();
+  const { corpus, loading: corpusLoading } = useVocabCorpus();
   const isMine = deckId === MY_WORDS_DECK_ID;
-  const loading = progressLoading || proLoading || (isMine && savedLoading);
+  const loading =
+    progressLoading || proLoading || (isMine ? savedLoading : corpusLoading);
   const allowed = canAccess(isPro, isFreeVocabDeck(deckId));
 
   const words = useMemo(() => {
-    const base = isMine ? (asFlashcards as Word[]) : getDeckWords(deckId);
+    const base = isMine
+      ? (asFlashcards as Word[])
+      : deckWords(corpus, deckId).map(asCard);
     return mergeWordProgress(base, entries);
-  }, [deckId, entries, isMine, asFlashcards]);
+  }, [deckId, entries, isMine, asFlashcards, corpus]);
 
   const [filter, setFilter] = useState<FilterId>("all");
   const [query, setQuery] = useState("");

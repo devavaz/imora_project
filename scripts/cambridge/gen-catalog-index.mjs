@@ -15,7 +15,7 @@
  *   npm run cambridge:gen-index
  *
  * `catalog-index.test.ts` fails if the committed file drifts from the books,
- * the same way `deck-words.test.ts` pins the vocabulary headword index.
+ * the same way `episodes-index.test.ts` pins the podcast index.
  */
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";

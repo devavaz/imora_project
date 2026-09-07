@@ -20,6 +20,7 @@
 //   is the tell.
 //
 // Usage: node scripts/kasb/validate.mjs <field> [--verbose]
+import { MAX_WORDS, MIN_WORDS, countWords } from "./bands.mjs";
 import { contentFile, dossierFor, loadField, parseArgs, readJson, sourcesFile } from "./plan.mjs";
 
 const { field, verbose } = parseArgs(process.argv.slice(2));
@@ -29,30 +30,6 @@ if (!field) {
 }
 
 const KEYS = ["day", "aiRisk", "need", "study", "fromUz", "findWork", "englishNote", "time"];
-/**
- * Words per language. `study` names institutions and needs the room.
- *
- * Both caps here were raised once, and both times for the same reason rather
- * than to make a red check go green: the honest answer needed the room, which
- * was verified by reading it before the line moved.
- *
- * `time` is a table cell, so it is capped hard — but at 20, not the 12 this
- * started at. Twelve was calibrated on IT, where "~10 oy" is the whole answer.
- * In a licensed or academic field the honest answer is a chain: "4 years
- * Bachelor + 2 years Master + 3 years PhD". Forcing that under twelve words
- * does not tighten it, it makes it drop a stage — and a reader who plans
- * around a career-map cell that quietly omitted the PhD has been misled by the
- * budget rather than by the research.
- *
- * `study` sits at 360 for the same reason. A senior role can have four Uzbek
- * feeder programmes with day/evening/distance contract rates and five
- * destinations with tuition, plus the recognition procedure — the agency-head
- * answer that forced this carries twelve currency figures in 340 words, one
- * fact per clause. At 320 it has to drop a university or a fee, and the
- * shorter answer is the less useful one. If an answer is over 360 it is
- * genuinely padded; check the figure density before touching this again.
- */
-const MAX_WORDS = { study: 360, time: 20, default: 220 };
 
 /**
  * Numbers written as words, which is a hole in the check below rather than a
@@ -83,14 +60,30 @@ const NUM_WORD =
   "sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|" +
   "hundred|thousand|million|bir|ikki|uch|to'rt|besh|olti|yetti|sakkiz|to'qqiz|o'n|yigirma|" +
   "o'ttiz|qirq|ellik|oltmish|yetmish|sakson|to'qson|yuz|ming|million";
-const SPELLED_COMPOUND = new RegExp(`\\b(${NUM_WORD})[- ]?(and[- ])?(${NUM_WORD})\\b`, "i");
-const SPELLED_PERCENT = new RegExp(`\\b(${NUM_WORD})[- ](per ?cent|foiz)\\b`, "i");
+/**
+ * A number word has to start a word, not finish one.
+ *
+ * `\b` is not enough on the Uzbek side, because a hyphen is a word boundary
+ * and `yuz` is both "hundred" and "face". "yuzma-yuz ikki tomonlama aloqa" —
+ * face-to-face two-way contact, ordinary Uzbek in an `aiRisk` answer — matched
+ * as the compound "yuz ikki" (a hundred and two) and was reported as a number
+ * hiding from the digit check. The lookbehind requires the first number word
+ * to be free-standing, which "yuz" in "yuzma-yuz" is not.
+ *
+ * It stays on the *first* word only: the compound deliberately allows a hyphen
+ * *between* its halves, so a real "yuz-ikki" is still caught.
+ */
+const STANDALONE = "(?<![\\w'’-])";
+const SPELLED_COMPOUND = new RegExp(
+  `${STANDALONE}(${NUM_WORD})[- ]?(and[- ])?(${NUM_WORD})\\b`,
+  "i",
+);
+const SPELLED_PERCENT = new RegExp(`${STANDALONE}(${NUM_WORD})[- ](per ?cent|foiz)\\b`, "i");
 
 /** The first spelled-out number in a text, or null. */
 function spelledNumber(text) {
   return (text.match(SPELLED_COMPOUND) || text.match(SPELLED_PERCENT) || [null])[0];
 }
-const MIN_WORDS = { time: 1, default: 25 };
 
 /**
  * The one answer allowed to be a single sentence.
@@ -101,8 +94,37 @@ const MIN_WORDS = { time: 1, default: 25 };
  * 25-word floor on that is a rule that asks the writer to pad the only answer
  * on the page whose whole value is that it does not speculate, and padding it
  * is how "no index exists" turns into a paragraph that sounds like a finding.
+ *
+ * Matched by shape, not by sentence. The Uzbek half generalises because
+ * "topilmadi" is a word; the English half kept being written as the one
+ * sentence the dossier prescribed, and every natural rewording of the same
+ * fact failed a floor it was written to be exempt from. Two widenings, both
+ * from real answers:
+ *
+ *   "No official occupation-level ... exposure index was found for ISCO-08 2431"
+ *   "No official exposure index covers ISCO 2643."          — says it, without "found"
+ *   "No official assessment was found for this occupation."  — no exposure noun at all
+ *
+ * So the shape is the claim rather than its wording: a negation, the *kind of
+ * thing* that is missing, and a verb of coverage — in either order, inside one
+ * sentence. Naming the exposure is no longer required, because an answer that
+ * has already said "no assessment was found for this occupation" has made the
+ * claim; demanding the word "exposure" too only rewards the house phrasing.
+ *
+ * What it still refuses is the failure this floor exists for: a truncated or
+ * refused answer. Those carry no negation ("The ILO index ..."), or no missing
+ * thing ("AI will not replace this job"), and neither gets the exemption.
  */
-const NULL_EXPOSURE = /topilmadi|no occupation-level exposure index found/i;
+const NEGATION = "no|not|none|neither";
+const MISSING_THING = "index|assessment|figure|score|rating|estimate|data|study";
+const COVERAGE =
+  "found|covers?|covered|covering|exists?|existed|available|publish(?:es|ed)?|assigns?|includes?|lists?|reports?";
+const NULL_EXPOSURE = new RegExp(
+  "topilmadi" +
+    `|\\b(?:${NEGATION})\\b[^.]*\\b(?:${MISSING_THING})\\b[^.]*\\b(?:${COVERAGE})\\b` +
+    `|\\b(?:${NEGATION})\\b[^.]*\\b(?:${COVERAGE})\\b[^.]*\\b(?:${MISSING_THING})\\b`,
+  "i",
+);
 
 const map = loadField(field);
 const content = readJson(contentFile(field), { jobs: {} });
@@ -112,7 +134,6 @@ const ids = new Set(map.jobs.map((j) => j.id));
 const problems = [];
 const fail = (job, msg) => problems.push(`${job}: ${msg}`);
 
-const words = (s) => s.trim().split(/\s+/).filter(Boolean).length;
 const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
 
 /**
@@ -253,7 +274,7 @@ for (const jobId of Object.keys(content.jobs ?? {})) {
         fail(jobId, `"${key}" has no ${lang}`);
         continue;
       }
-      const n = words(text);
+      const n = countWords(text);
       const max = MAX_WORDS[key] ?? MAX_WORDS.default;
       const min = MIN_WORDS[key] ?? MIN_WORDS.default;
       if (n > max) fail(jobId, `"${key}".${lang} is ${n} words (max ${max})`);

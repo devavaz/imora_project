@@ -898,6 +898,17 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
 
       return (
         <CdGroup group={group} showTitle={!titleInContext}>
+          {/*
+            The box the instructions promise. "Choose your answers from the box
+            below and write the correct letter, A–K" is printed above the notes
+            on the paper, and the CD player prints it there too. Left out, the
+            candidate is asked for a letter from a list that is not on screen —
+            292 questions across 58 exam groups were unanswerable that way, and
+            the legacy `CompletionView` had been drawing it all along.
+          */}
+          {(group.choices?.length ?? 0) > 0 && (
+            <CdOptionsList choices={group.choices!} />
+          )}
           {contextHasBlanks ? (
             <ContextBlock
               group={group}

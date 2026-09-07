@@ -7,7 +7,7 @@ import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea
 import {
   CaretLeft, CaretRight, SquaresFour, Circle, CheckCircle,
   Plus, X, PencilSimple, Trash, Check, Sparkle, Target,
-  ArrowRight, Path as PathIcon, Columns, Clock, NotePencil, Sliders,
+  ArrowRight, Path as PathIcon, Columns, Clock, NotePencil, Sliders, Crown,
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import { toast } from "@/lib/toast";
@@ -15,6 +15,10 @@ import { cn } from "@/lib/utils";
 import type { PlanTask, TaskType, TaskMap, PlanConfig, Skill } from "@/lib/planner/plan";
 import { INTENSITY_LABELS, defaultTaskHref } from "@/lib/planner/plan";
 import PlannerCanvas from "@/components/planner/PlannerCanvas";
+import { ProPaywall } from "@/components/ProPaywall";
+import { usePro } from "@/hooks/usePro";
+import { canUsePlannerCanvas } from "@/lib/pro/access";
+import { PlannerSkeleton } from "@/components/planner/planner-skeleton";
 
 // Re-exported alias so existing imports keep working.
 export type StudyTask = PlanTask;
@@ -112,7 +116,7 @@ function TaskModal({ initial, onSave, onDelete, onClose }: {
             <div className={`w-2.5 h-2.5 rounded-full ${s.dot}`} />
             <span className="text-sm font-bold text-foreground">{isEdit ? "Edit Task" : "Add Task"}</span>
           </div>
-          <button onClick={onClose} className="flex h-7 w-7 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-foreground transition-colors"><X size={15} weight="bold" /></button>
+          <button onClick={onClose} className="flex h-7 w-7 items-center justify-center rounded-xl text-muted hover:bg-surface hover:text-foreground transition-colors"><X size={15} weight="bold" /></button>
         </div>
         <div className="p-5 space-y-4">
           <div className="space-y-1.5">
@@ -413,6 +417,8 @@ export default function CalendarPlanner() {
   }
 
   const [activeTab, setActiveTab] = useState<"week" | "kanban" | "canvas" | "roadmap">("week");
+  const { isPro, loading: proLoading } = usePro();
+  const canvasLocked = !proLoading && !canUsePlannerCanvas(isPro);
   const [weekStart, setWeekStart] = useState<DateTime>(() => DateTime.now().startOf("week"));
   // Captured once at mount — "today" doesn't need to tick live, and impure
   // clock reads during render break React Compiler memoization.
@@ -559,14 +565,9 @@ export default function CalendarPlanner() {
     };
   })();
 
-  if (isLoading) {
-    return (
-      <div className="w-full">
-        <div className="mb-4 h-10 w-72 rounded-2xl skeleton" />
-        <div className="h-[520px] rounded-2xl skeleton" />
-      </div>
-    );
-  }
+  // Same blocks the route fallback draws, so the swap into the real planner
+  // moves nothing — see components/planner/planner-skeleton.tsx.
+  if (isLoading) return <PlannerSkeleton />;
 
   return (
     <>
@@ -596,6 +597,9 @@ export default function CalendarPlanner() {
                   )}>
                   <Icon size={16} className="shrink-0" />
                   <span>{label}</span>
+                  {t === "canvas" && canvasLocked && (
+                    <Crown size={13} weight="fill" className="shrink-0 text-amber-500" />
+                  )}
                 </button>
               );
             })}
@@ -862,8 +866,25 @@ export default function CalendarPlanner() {
           </div>
           )
         ) : activeTab === "canvas" ? (
-          /* ── CANVAS — a scratchpad, deliberately not gated on hasPlan ── */
-          <PlannerCanvas />
+          /* ── CANVAS — a scratchpad, deliberately not gated on hasPlan ──
+             Pro, unlike the plan beside it. The structured plan has to stay
+             free: `lib/home-data.ts` and the Telegram daily reminder both read
+             `study_plans`, so locking it would quietly take the dashboard and
+             the reminder off every free account. A bag of shapes feeds
+             neither, which is exactly what makes it the half that can be
+             sold. */
+          canvasLocked ? (
+            <ProPaywall
+              variant="page"
+              title="The canvas is a Pro feature"
+              description="A freeform scratchpad beside your plan — outline an essay, sketch a task 1 chart, map a speaking answer. Your week, your board and your roadmap stay free."
+              freeHint="Free: the full study plan · Pro: the canvas"
+              secondaryHref="/planner"
+              secondaryLabel="Back to the plan"
+            />
+          ) : (
+            <PlannerCanvas />
+          )
         ) : (
           /* ── ROADMAP & SETUP ── */
           <RoadmapSetup

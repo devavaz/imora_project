@@ -12,6 +12,27 @@ export function useMediaRecorder() {
   const [status, setStatus] = useState<RecorderStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  /**
+   * The clip itself, not just a URL for it.
+   *
+   * `<audio src={blobUrl}>` is a `media-src` load and the CSP allows `blob:`
+   * there, but `fetch(blobUrl)` is a `connect-src` request and the CSP does
+   * not — so anything that wants the *bytes* (the fluency map decoding them
+   * for analysis) has to be handed the Blob rather than sent to fetch its own
+   * copy. Which is also one round trip and one redundant copy cheaper.
+   */
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  /**
+   * The live stream, while one is open.
+   *
+   * Exposed so a drill can watch the reader's voice *as they speak* rather
+   * than only after — the shadowing drill hangs an `AnalyserNode` on this to
+   * tell, in real time, whether the reader is keeping up with the model. It
+   * is deliberately the same stream the recorder is using: opening a second
+   * `getUserMedia` for analysis would show two microphone indicators and, on
+   * some devices, fail outright.
+   */
+  const [stream, setStream] = useState<MediaStream | null>(null);
   const [durationSec, setDurationSec] = useState(0);
 
   const mediaRef = useRef<MediaRecorder | null>(null);
@@ -33,11 +54,13 @@ export function useMediaRecorder() {
       urlRef.current = null;
     }
     setAudioUrl(null);
+    setAudioBlob(null);
   };
 
   const stopStream = () => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
+    setStream(null);
   };
 
   const reset = useCallback(() => {
@@ -73,6 +96,7 @@ export function useMediaRecorder() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
+      setStream(stream);
 
       const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
         ? "audio/webm;codecs=opus"
@@ -100,6 +124,7 @@ export function useMediaRecorder() {
           const url = URL.createObjectURL(blob);
           urlRef.current = url;
           setAudioUrl(url);
+          setAudioBlob(blob);
         }
         setStatus("stopped");
       };
@@ -139,6 +164,8 @@ export function useMediaRecorder() {
     status,
     error,
     audioUrl,
+    audioBlob,
+    stream,
     durationSec,
     start,
     stop,

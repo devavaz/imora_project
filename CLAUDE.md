@@ -12,39 +12,64 @@ npm run lint         # eslint
 npm run test         # vitest watch mode
 npm run test:run     # vitest single run (CI)
 npx vitest run src/lib/scoring.test.ts   # single test file
-npm run vocab:gen-words                  # regenerate the vocabulary headword index
 ```
 
-`src/app/vocabulary/` is split by weight: `data.ts` holds deck metadata,
-`pools.ts` the ~600KB of word bodies, and the generated `deck-words.ts` a
-headword-only index. The deck list and home dashboard read the light modules —
-importing `pools.ts` from either drags the whole corpus into that route's client
-bundle. `word-pool.ts` is the gate onto `pools.ts`: it applies the free/Pro deck
-rules once and dedupes headwords, and the review session plus all five games
-(`match/`, `collocations/`, `speed/`, `true-false/`, `memory/`) all draw from
-it, so a game can never deal a deck the account cannot open. Question builders
-are pure and live in `src/lib/vocab/games.ts`; the shared chrome is
-`session-chrome.tsx` and `game-kit.tsx`, and a game's rotation log is keyed by
-its `VocabGame` id in `src/lib/vocab/seen.ts`. **A new game route needs adding
-to `VOCAB_GAME_PATHS` in `src/lib/sale.ts` as well** — it is a second copy of
-the route list, and three games once shipped full-bleed while the promo bar
-still hung 180px short of the left edge. Half the corpus is multi-word phrases
-and example sentences run ~16 tokens; that shape is what rules out
-letter-anagram and sentence-reordering games. After editing a pool, run `npm run vocab:gen-words`; `deck-words.test.ts`
-and `deck-stats.test.ts` fail if either derived copy drifts.
+## Content architecture — read `content/README.md` first
+
+**Every content type has one home, and content never enters a client
+bundle.** Authored content (word decks, lesson bodies, exercise sets, test
+papers) lives as data files under the top-level `content/` directory and is
+opened by exactly one `server-only` loader in `src/lib/content/<type>.ts`,
+which validates every file on load (`src/lib/content/validate.ts`).
+Generated-at-scale or runtime-edited content (daily drills) lives in Neon
+behind the same kind of loader. A client component receives content as props
+from a server component or as JSON from an API route — never by `import`.
+`src/lib/content/rules.test.ts` fails the build on a `"use client"` module
+that imports content or a loader.
+
+The vocabulary corpus is the reference implementation: `content/vocabulary/
+decks/<id>.json` (22 files), `src/lib/content/vocabulary.ts` (registry of
+static `import()`s — traced into each function automatically, no
+`outputFileTracingIncludes` entry to forget — with `getVocabCorpus(isPro)`
+and `getVocabStats()`), delivered to the browser by `GET /api/vocab/corpus`
+(session-aware, Pro gate applied **on the server**, `private` cache) through
+`useVocabCorpus()`. The wire shape is `src/lib/vocab/wire.ts`. Before this the
+bodies were a 600KB TypeScript module that seven `"use client"` files
+imported, so every deck, review and game route shipped the whole paid corpus
+and gated it afterwards; the three hand-kept copies of the deck counts
+(`total:`, `deck-stats.ts`, `deck-words.ts`) and their drift tests are gone —
+counts come from `getVocabStats()`.
+
+`src/app/vocabulary/data.ts` is the deck *catalogue* — titles, tints, icons —
+and is safe to import anywhere. `word-pool.ts` lays the reader's saved words
+beside the corpus and dedupes headwords; the review session plus all five
+games (`match/`, `collocations/`, `speed/`, `true-false/`, `memory/`) draw
+from it. Question builders are pure and live in `src/lib/vocab/games.ts`; the
+shared chrome is `session-chrome.tsx` and `game-kit.tsx`, and a game's
+rotation log is keyed by its `VocabGame` id in `src/lib/vocab/seen.ts`. **A
+new game route needs adding to `VOCAB_GAME_PATHS` in `src/lib/sale.ts` as
+well** — it is a second copy of the route list, and three games once shipped
+full-bleed while the promo bar still hung 180px short of the left edge. Half
+the corpus is multi-word phrases and example sentences run ~16 tokens; that
+shape is what rules out letter-anagram and sentence-reordering games.
+
+Three more places the same rule was applied in the same change, each a
+client import that looked ordinary: the admission lesson page resolved its
+citations in a `"use client"` file, which static-imported all 24 packages'
+source lists (870KB) — `page.tsx` now passes `sources` as a prop beside
+`blocks`; `GradePanel` imported `lib/grammar/tags.ts`, which imports the
+whole grammar node list to build a title map — `lib/grade.ts` now joins the
+titles on the server (`grammarLinks`) and `tags.ts` is `server-only`; and
+`RoadmapRail` defaulted `lessons`/`chapters` to The Road's corpus, pinning it
+into `/grammar`'s bundle where it was never read — both props are required.
 
 Publish local content JSON to Firestore (the app reads the JSON directly — seed
 only when content is ready to ship):
 ```bash
-npm run seed:firestore               # seed everything (new cambridge tests only)
-npm run seed:firestore:dry           # dry-run preview
-node scripts/seed-firestore.mjs --only=cambridge   # one collection
-node scripts/seed-firestore.mjs --only=cambridge --books=cambridge-19 --force  # push JSON edits over Firestore
-node scripts/seed-firestore.mjs --only=lessons   # Firestore copy (fallback only)
-node scripts/seed-lessons.mjs                   # lesson MDX → Neon (what the lesson page reads)
+node scripts/courses/seed-lessons.mjs                   # lesson MDX → Neon (what the lesson page reads)
 npm run seed:curriculum                         # curriculum.json → Neon (what /courses reads)
 npm run courses:publish                         # both of the above
-node scripts/seed-lessons.mjs --dry-run         # show which lesson bodies drifted
+node scripts/courses/seed-lessons.mjs --dry-run         # show which lesson bodies drifted
 ```
 
 Cambridge content pipeline (PDF → JSON):
@@ -54,7 +79,6 @@ npm run cambridge:normalize          # normalize schema across books
 npm run cambridge:scaffold           # scaffold a new book skeleton
 npm run cambridge:ocr                # PDF → verified text (see below)
 npm run cambridge:patch-reading      # patch reading passages from OCR output
-npm run cambridge:seed               # seed only cambridge collections
 ```
 See `scripts/cambridge/AGENT.md` for the full PDF extraction agent workflow.
 
@@ -170,7 +194,9 @@ npm run bbc:sync              # fetch new BBC episodes → R2 audio + episodes.j
 npm run bbc:align             # local Whisper karaoke timings (+ upload to R2 if env set)
 npm run bbc:upload-timings    # upload src/data/bbc/timings/*.json → R2 bbc/timings/
 ```
-Karaoke timings production source of truth is R2 (`bbc/timings/<id>.json`). Local files are an authoring cache for `next dev`.
+Karaoke timings production source of truth is R2 (`bbc/timings/<id>.json`). Local files under `src/data/bbc/timings/` are an authoring cache for `next dev` and are gitignored — 38MB of them were committed once, which is a third of the pack for files nothing deploys.
+
+**The episode catalogue is `content/podcast/episodes/<id>.json`, one file per episode**, written by `bbc:sync` / `bbc:backfill-transcripts` through `scripts/lib/podcast-episodes.mjs` and read by `src/lib/content/podcast.ts`: the hub takes the generated `episodes-index.json` (prebuild, pinned by test), an episode page `import()`s the one body it needs. It was a single 2.6MB `episodes.json` parsed whole on every cold start to serve one 5KB transcript, and read with `fs` — which is how the old `/api/podcast/episode` route shipped with no tracing entry and 404'd in production. Run `npm run bbc:gen-index` after a sync (prebuild does it too).
 
 TTS synthesis for listening drills:
 ```bash
@@ -218,6 +244,183 @@ its header: an image that resolves, more lettered positions than questions
 (the UCLES sample plan offers 9 for 5), a key that does not run in alphabetical
 order, and audio that never names the letter.
 
+**The same defect one level up: a corpus whose keys favour a letter.** A map
+keyed A B C D E is scoreable without the audio; a *library* that answers B 45%
+of the time is scoreable without it too, and that is what listening multiple
+choice was — 120 of 267 three-option questions, worth 12 points above chance to
+a student who never pressed play. Reading's four-option MC keyed D once in 23.
+
+```bash
+npm run drills:validate-keys                 # reading + listening, all types
+npm run drills:validate-keys -- --json       # same, for a dashboard
+npm run drills:rebalance-keys -- --dry-run   # show the reorderings
+npm run drills:rebalance-keys -- --min-n=20  # write them
+```
+
+Buckets are **skill × question type × pool width** and the test is chi-square
+against a flat key (α=0.01 fails, α=0.05 warns, under n=30 abstains), so a
+finding survives being argued with and a small pool is never called biased for
+having no H. Skill is part of the key because a student meets the two corpora
+separately — pooled, a fix that flattens the total can leave either half as
+skewed as it started. Roman-numbered headings are not a letter pool and are
+excluded.
+
+`rebalance-keys` reorders options; it never edits one. Before it writes, it
+proves every item still offers the same option texts and that the key still
+points at the same *text* — a run that cannot prove that writes nothing. It
+touches only `multiple_choice` and `multiple_choice_multi`, and refuses:
+
+- **map / diagram labelling** — those letters are drawn into the SVG by
+  `build-maps`, which derives the key from the drawing. Reordering here would
+  point the key at a different part of the picture.
+- **option sets that carry their own order** — "4.00 pm / 5.00 pm / 5.30 pm"
+  scrambled reads as a typo. Seven such items stay pinned, and their positions
+  are booked against the quota before anything else moves.
+- **the matching families** — the pool is prose whose order the author chose,
+  and `validate-keys` shows them flat anyway.
+
+`validate-reading-drill.mjs` carries the per-drill half of this, peer-aware the
+same way the layout-variety check is: a new drill whose key tips its bucket into
+skew is flagged on the draft being added, not discovered months later in a
+corpus report. `scripts/lib/key-balance.test.mjs` fails the build if any shipped
+listening bucket is beatable (reading needs the database, so it is
+`drills:validate-keys`' job).
+
+**The reading drills live in Neon and nowhere else.** A reading drill is
+authored as a *draft* in `.tmp/reading-drills/<id>.json` (gitignored scratch)
+by `cambridge:gen-reading`, checked by `cambridge:validate-reading` against
+the **live** corpus, and published to the `drills` row by
+`cambridge:seed-reading`, which then deletes the draft — from that moment the
+row is the only copy. `validate-reading-drill --live <id>` re-audits a
+published drill. `scripts/lib/drill-corpus.mjs` is the one loader; every
+corpus tool (`validate-keys`, `rebalance-keys`, `layout-inventory`,
+`validate-visual`, `build-diagrams`, `apply-not-given-evidence`) reads and
+patches the rows through it.
+
+There used to be 256 "authoring files" under `src/data/reading-drills/` beside
+1,008 rows, and it went wrong three separate ways before they were removed:
+measuring the files said `matching_sentence_endings` was flat while, live, its
+last five options were the answer 9% of the time between them; 233 of the files
+had gone stale behind admin edits to the rows; and — the one nobody noticed —
+`seed-reading-drill` and `rebuild-drill-counts` were still writing to
+**Firestore** through `firebase-admin` after the product store moved to Neon,
+so every publish and every badge refresh since the migration reached nothing,
+and eleven diagram drills whose SVGs `build-diagrams` had patched into the
+files shipped live with no image at all. Judge a seed script by its import,
+not its name.
+
+**Yes/No/Not Given cannot be generated from Wikipedia.** The type asks whether a
+statement matches *the writer's claims*, so it needs a passage that makes claims,
+and neutral point of view is Wikipedia policy — the model correctly declines with
+"passage is factual, not argumentative". That, not neglect, is why the library
+had six YNGN drills against twenty TFNG. `ARGUMENT_TOPIC_BANK` in
+`gen-reading-drill.mjs` feeds the type controversies instead ("nuclear power
+debate", "wind farm opposition"), which is the corner of Wikipedia that does
+carry attributed argument. Expect roughly one usable passage in three even so;
+ask for more than you need.
+
+**A failed generation still leaves its draft on disk.** Both `tts:gen` and
+`gen-reading-drill` write the last attempt and exit non-zero so it can be
+repaired by hand — so the presence of a file proves nothing. Run the validator
+over a batch before treating any of it as content; eight of fourteen hard
+listening scripts were failed drafts sitting beside six good ones.
+
+**Two words the generator prompts must not collide on.** The item schema example
+once read `"prompt":"statement"`, and a rule phrased in terms of "the statement"
+was enough to make the model emit `statement` as the key instead of `prompt` —
+every item in four drills, silently, until `validate-reading-drill` caught it.
+Placeholders in the schema block are values, not vocabulary: keep them
+descriptive ("the claim to judge") and name the required keys explicitly.
+
+**A script declares its cast, not its voices.** Authoring used to write a
+provider's voice ids into every script (`"Narrator": "bm_george"`), which meant
+the generator picked the TTS provider — a script written for one could not be
+rendered with another without editing every speaker first. New scripts carry
+`speakers` instead: name, gender hint, role. `validate.mjs` accepts either, and
+still checks the ids wherever the older `voices` form is present, so the 450-odd
+existing scripts keep their guard. Voices are assigned when the audio is made.
+
+**437 of 458 recordings say "Get9" out loud.** The narrator opener is spoken in
+the audio, so rebranding those is a re-synthesis, not an edit. `scripts/tts/AGENT.md`
+now says Imora, so everything generated from here on is right; the legacy audio
+is a spend decision, not a code change.
+
+**Listening review marks the answers in the transcript.** Reading review has
+always highlighted the sentence that proves an answer; listening handed over a
+six-minute transcript and a play button, which is a hunt, not a review. Nothing
+is authored for it: 1,545 of the 2,488 answers in the TTS corpus are completion
+answers, spoken verbatim, so `src/lib/listening/answer-locate.ts` finds the
+words themselves — including the Section 1 answers that are *spelled out*
+("LX482B" said "L, X, 4, 8, 2, B", "07700 900541" said as words, "7.30" said
+"half past seven"). The remaining 942 are letter answers with nothing to search
+for and fall back to authored `evidence`, exactly as reading does.
+
+`AnswerTranscript` draws it, in the drill and in the full paper. Two things it
+learned the hard way: the marks go *inside* the parsed turns (cutting the raw
+text on the anchors' offsets put every highlight on its own block and broke the
+sentence into three), and a section's anchors are scoped to its own question
+range (one key map covers all forty, so Section 1's script would otherwise be
+searched for Section 4's answers).
+
+```bash
+npm run tts:align -- --only=s2-repair-cafe     # one episode
+npm run tts:align -- --section=1 --limit=20    # a slice
+npm run tts:align                              # the corpus — an overnight run
+```
+
+**The replay button needs a real alignment; it cannot be estimated.** Text
+position over duration looks reasonable and is not — measured against Whisper on
+`s1-swimming-lesson-booking`, one answer came out 5s off and the next 104s off,
+because IELTS scripts hold long pauses for reading time and every answer after
+one is shifted by it. `scripts/tts/align-answers.ts` runs Whisper and then
+*forced-aligns* our own script to what it heard: searching the ASR text for the
+answer directly found three of six (Whisper writes a spelled-out phone number as
+digits and mishears an unfamiliar surname), while an LCS match between the two
+word sequences, interpolating across the gaps, finds all of them. Output is
+`src/data/tts/timings/<id>.json`, returned by `POST /api/drills/submit` and
+**listed in `outputFileTracingIncludes`** — it is read with `fs`, and a missing
+one is silent (review simply loses its replay buttons).
+
+**Not Given now explains itself.** A NOT GIVEN key has no sentence that proves
+it, so the corpus left `evidence` off — and clicking "why?" on 39 questions did
+nothing whatsoever. `evidence` on such an item is now the *near miss*: the line
+the statement comes closest to, which still never states it, labelled as such by
+the runner so it is never mistaken for proof. All 152 TFNG/YNGN items carry one.
+`scripts/drills/apply-not-given-evidence.mjs` applies a patch of them and
+refuses to write unless every excerpt is verbatim in its passage.
+
+**Reading drills are timed; listening drills are not.** `src/lib/drill-pace.ts`
+scores a set against the published allowance — 60 minutes for 40 questions, so
+90 seconds a question — and the completion screen states a slow run as what it
+costs on the real paper rather than as a scolding. Listening is deliberately
+excluded: the recording sets the pace there and the drill already runs its own
+ten-minute clock, so timing a student against a tape they cannot speed up is
+feedback on nothing they control. Time is measured per drill from the moment it
+is shown to the moment it is submitted (so reading the marked answers afterwards
+is not counted), capped per drill so one abandoned tab cannot report a two-hour
+set, and written to `time_spent_seconds` — which every drill session had been
+storing as 0.
+
+**The drills hub shows the learner their own numbers.** It used to list how many
+drills exist and nothing about the person looking at it. Every drill submission
+already writes `activity_type` (the question type) with its correct/total, and
+`profiles/{uid}/aggregates/recent` already caches the last 50 sessions — so
+`GET /api/drills/accuracy` is **one document read**, no query, no new column, no
+write path. Fetched by the client after paint rather than awaited in the page,
+so the hub still draws without a per-user read, and a signed-out visitor gets
+the grid exactly as before. A type needs ten questions behind it before it is
+given a verdict; pointing a learner at the type they got 1 of 2 on is worse than
+pointing them nowhere.
+
+**A word bank has to be drawn.** `cd-questions.tsx` renders the note / form /
+summary / table branch itself, and it used to drop `group.choices` on the floor
+— so "choose your answers from the box below and write the correct letter, A–K"
+printed with no box, across 292 exam questions in 58 groups. The legacy
+`CompletionView` had been drawing it the whole time; the CD branch now prints
+the same `CdOptionsList` the matching types use. Two drills whose instructions
+promised a box *and* "NO MORE THAN TWO WORDS from the passage" had that
+contradiction removed rather than the box.
+
 **Twelve drills whose audio reads the key aloud are staged, not live.** Their
 rewritten narration sits in `src/data/tts/scripts-pending/<id>.json` and their
 re-lettered plan in `src/data/drill-maps/<id>.pending.json`; `build-maps` skips
@@ -259,6 +462,60 @@ a runtime fallback. A drill image that exists only under `public/` 404s in dev
 and in production alike. That is how two diagram drills pointed at JPGs nobody
 could see.
 
+**Writing Task 1 charts print real, cited statistics — and that is copied from
+the exam, not invented as a differentiator.** `src/data/cambridge/books/**`
+holds 125 real Task 1 prompts (Cambridge 1–19, Gold, Kaplan, McGraw, ZIM, the
+Trainer), and read end to end they show a three-tier practice no published
+guide states: a **macro** topic is a real published statistic, selected and
+rounded (England & Wales housing tenure 1918–2011 is the census series; water
+use by world region is FAO; four Asian countries urbanising to 2040 is UN
+WUP); a **micro** topic is a plausible, unlookupable fiction (Burnaby Public
+Library, Ashdown Museum, Islip, Norblton, Garlsdon); and a **process** is
+real — not one invented process in 125 papers.
+
+**Every map in the corpus is a place that does not exist**, and that is the
+rule to copy: a candidate must not be able to *know* the answer, and a real
+town's real redevelopment is checkable in a way national statistics are not.
+So `task1-figures.test.ts` **forbids a `source` on a map** — a citation on an
+invented town claims a provenance that does not exist.
+
+**A process diagram's `layout` is a pedagogical field, not a decorative one.**
+Every process drill once rendered as the same eight-box snake — six sets, six
+identical pictures — and the shape is what the drill teaches: a ring is where
+"at which point the cycle begins again" comes from, a branch where "part of the
+mixture is diverted while the remainder …" comes from, a merge where "X, Y and
+Z are combined" comes from. Seven layouts ship (`linear`, `snake`, `vertical`,
+`cycle`, `branch`, `merge`, `panels`); the rules are in
+`src/lib/writing/process-rules.ts`, read by the renderer, the test and the CLI
+so the three cannot disagree, and `process-layouts.test.ts` caps any one shape
+at 35% of the corpus.
+
+```bash
+npm run writing:fetch-figures                    # sources.mjs → task1-figures.json
+npm run writing:fetch-figures -- --only=co2-per-capita --dry-run
+npm run writing:layouts                          # process-diagram shape inventory
+npm run writing:verify-sources                   # every cited URL still resolves
+```
+
+The split is the thing to preserve. `task-content.ts` is hand-authored — the
+fictions a person owns. `task1-sourced.ts` holds the sets whose figures a
+script fetched, and it must be written **against** `task1-figures.json`, never
+before it: a number typed first and sourced afterwards is a number nobody
+checked. `task1-figures.test.ts` fails if a printed figure is not in the
+fetched file, which is how a hand-rounded 18.9 → 19 gets caught.
+
+Two fetcher behaviours are load-bearing. A year with **no observation is an
+error**, not a gap — the API answers `null` and a chart built on it prints a
+hole. And a pie's shares must **close at 100**: `PieSvg` labels each slice as
+its share of whatever the values total, so `residual` computes the publisher's
+own unclassified remainder and `combine` merges slices too small to label,
+both in the script, so the printed number is still one a machine wrote.
+
+Six topics per Task 1 type is the floor, enforced by test. The topic reel is a
+slot machine, and five of the seven types shipped with exactly one topic —
+a machine with one symbol is a button that lies. There are 100 Task 1 sets now,
+fourteen or fifteen per type.
+
 R2 asset upload:
 ```bash
 npm run r2:upload        # upload Cambridge audio/images to R2
@@ -267,125 +524,21 @@ npm run r2:upload:dry    # dry-run preview
 
 ## Architecture
 
-### The mobile app compiles against this repo
-
-`../imoramobile` (the native iOS/Android app) is a second consumer of this
-codebase, in two ways that are invisible from here unless you know to look:
-
-- **`src/lib` is aliased into its bundle as `@shared`.** Pure modules only —
-  `vocab/srs.ts` and `curriculum-core.ts` today. React Native evaluates these
-  files: an import of `fs`, `next/*`, React, or anything reading
-  `localStorage` breaks the other app at *its* build, not yours.
-  `curriculum-core.ts` is the single declaration of the curriculum types, the
-  quiz shape, and `XP_PER_LESSON` — it exists because that constant was once
-  declared four times across three repos and drifted (mobile paid 20 against
-  the web's 25). Shared truth goes there, once; renames need both repos
-  typechecking in the same sitting.
-- **Its course content is generated from the same Neon rows this app serves**
-  (`documents` collections `curriculum` and `lessons`), by
-  `imoramobile/scripts/gen-courses.mjs`. Reshaping those documents or the MDX
-  block vocabulary means regenerating and re-shipping the mobile catalogue,
-  not just redeploying here.
-
-(`../ImoraAdmin` still carries its own copy of `ielts-curriculum.ts` — not yet
-on the shared module.)
-
-### The Telegram Mini App is a separate app that talks to this one
-
-`../imoraminiapp` is the Imora Mini App — the URL registered with @BotFather
-as the bot's Web App. It is a **third** consumer of this repo, alongside the
-phone app: its design is imoramobile's (a port of that app's tokens and
-screens, not this site's), and everything it knows about an account comes
-from the routes here.
-
-It briefly lived at `/mini` inside this app. Moving it out cost one thing —
-same-origin API calls — and the replacement is better than what it replaced,
-because the same-origin version was quietly broken on the desktop client. See
-that app's own CLAUDE.md for the reasoning; what matters at *this* end is the
-seam:
-
-- **`POST /api/auth/telegram/miniapp` is the whole of the Mini App's
-  authority here.** It verifies `initData` (`src/lib/telegram/init-data.ts`)
-  and mints the same custom token the 6-digit code path does, so the website,
-  the phone and the Mini App all land on one `telegram:<id>` account rather
-  than three. The Mini App holds no bot token and no service account: it
-  forwards the credential and this route proves it.
-- **An existing account wins over a new `telegram:<id>` one.** Before minting,
-  the route looks up `telegramChats/<telegram id>.uid` — for a one-to-one chat
-  the chat id *is* the user id — and if that names a different account, it
-  mints for that one instead. Without this, a reader who signed up on the web
-  with Google and then opened the Mini App got a **second, empty account**:
-  two uids, two XP totals, two streaks, two plans. A link pointing at a
-  deleted account falls back to the ordinary path rather than failing the
-  sign-in.
-- **`/api/auth/telegram/claim-token` → `/link/telegram` → `/api/auth/telegram/claim`
-  is how that link gets made, and it is also how Google reaches the Mini App.**
-  Google sign-in cannot run inside a Telegram webview — `signInWithPopup`
-  needs a popup the client blocks, and `signInWithRedirect` is broken in the
-  cross-origin iframe Telegram Desktop uses — so the reader is sent out
-  through `WebApp.openLink` to `/link/telegram`, which sits **behind
-  `AuthGate` on purpose**: the modal it meets is the site's own sign-in, with
-  Google in it. **Both halves are required**: the one-time token proves which
-  Telegram person is asking (its `initData` was verified when the token was
-  minted), the session proves who owns the account. Neither alone can link
-  anything. Single-use via transaction, and it refuses to move a Telegram id
-  off a *real* account — only off the auto-made `telegram:<id>` one.
-- **`initData` verification lives here and only here.** Two details are
-  load-bearing and both fail silently and totally when wrong: `signature` is
-  excluded from the check string alongside `hash` (Telegram's Ed25519 field is
-  not part of the HMAC — including it rejects every current client and looks
-  exactly like a wrong bot token), and values are compared **decoded**, or a
-  Cyrillic first name never signs in. `auth_date` is checked too, without
-  which a leaked initData string is a permanent credential.
-  `init-data.test.ts` signs its own fixtures longhand rather than calling the
-  module's helper: a test that shares the implementation proves the two agree,
-  not that either is right.
-- **`src/lib/lesson-blocks.ts` is the one MDX→blocks parser.** This app
-  renders lesson bodies as MDX; neither of the other two can (React Native has
-  no MDX runtime, and the Mini App is not shipping one over a chat
-  connection), so the same vocabulary resolves to a typed block union anything
-  can draw. It began as a private function inside
-  `imoramobile/scripts/gen-courses.mjs` and moved here when a second app
-  needed the same answer — **the phone's generator should import it rather
-  than keep its copy**; until it does, the two are a `git diff` apart. It has
-  zero imports so `@shared` can mirror it. `GET /api/curriculum/lesson` serves
-  the parsed blocks, authenticated but not Pro-gated (same line the phone
-  draws: bodies ship regardless, `locked` gates the interface).
-- **Five read-only routes exist for it**, each a third *reader* of something
-  this repo already owns rather than a new source of truth:
-  `/api/drills/types` (`lib/drills-wire.ts`), `/api/curriculum/lesson`
-  (`lib/lesson-blocks.ts`), `/api/podcast/episodes` and `/api/podcast/episode`
-  (`data/bbc/queries.ts` + `parseTurns`), and `/api/vocab/words`
-  (`app/vocabulary/pools.ts`). The podcast list computes `freeIds` from the
-  **whole** catalogue, never a filtered one — per-show is the unit, so a set
-  derived from the current filter is right by accident under a single show and
-  wrong the moment the reader taps "All".
-- **Everything else it calls is an ordinary API route, authenticated the
-  ordinary way.** The Mini App's server exchanges a Firebase ID token for a
-  `__session` cookie at `POST /api/auth/session` and replays it, server to
-  server. Nothing here special-cases it, and nothing should: a route that
-  works for the website works for the Mini App by construction.
-
-**Do not add a `/mini` route back to this app**, and do not re-add the
-`embedded`/`SameSite=None` branch to `/api/auth/session` — both were built,
-shipped and removed when the Mini App moved out, and the cookie never crosses
-a browser boundary any more.
-
 ### Tech stack
 Next.js 16 (App Router) + React 19, TypeScript, Tailwind CSS v4, Firebase Auth (session cookie), **Neon Postgres** as the product document store (`src/lib/db` — Firestore-shaped wrapper over a `documents` table), Firebase Admin **only** as the Cambridge catalog fallback, Cloudflare R2 for media, LemonSqueezy + UzCard for payments, Telegram login + reminders, Vitest for unit tests.
 
 ### Data flow: content pipeline
 
-The JSON under `src/data/cambridge/books/` is the **source of truth** for all IELTS content. `src/data/cambridge/queries.ts` reads those files straight off disk whenever the directory is present, so an edit — by hand or from the get9admin test editor — is live on the very next request. Firestore (`cambridge_books` + `cambridge_tests`) is the **fallback**, populated by `npm run seed:firestore` when content is ready to publish; it serves deploys that don't ship the books directory.
+The JSON under `src/data/cambridge/books/` is the **only** source of IELTS test content. `src/data/cambridge/queries.ts` reads those files straight off disk, so an edit — by hand or from the get9admin test editor — is live on the very next request. Production ships the files traced into each function that reads them; there is no database copy. (Firestore `cambridge_books` + `cambridge_tests` was a fallback for a function deployed without the books directory. Since `postbuild` fails any such build, the fallback — and the `seed:firestore` / `cambridge:seed` scripts that fed it — is gone. The collections can be deleted from the Firebase console.)
 
 ```
 PDF → scripts/cambridge/AGENT.md ─┐
 get9admin test editor ────────────┴→ src/data/cambridge/books/<bookId>/test-<n>.json
-                                          ↓                        ↓
-                    src/data/cambridge/local-loader.ts   npm run seed:firestore
-                              (fs, mtime-fresh)                    ↓
-                                          ↓          Firestore: cambridge_books
-                    src/data/cambridge/queries.ts ←── + cambridge_tests (fallback)
+                                          ↓
+                    src/data/cambridge/local-loader.ts
+                              (fs, mtime-fresh)
+                                          ↓
+                    src/data/cambridge/queries.ts
                         (server only, TTL-cached)
                                           ↓
                           page.tsx (server component, force-dynamic)
@@ -395,9 +548,9 @@ get9admin test editor ────────────┴→ src/data/cambri
 
 Exam pages are `export const dynamic = "force-dynamic"` (Next 16 + `cookies()` for Pro gating cannot be statically generated). Do not add `generateStaticParams` + `revalidate` back.
 
-Fix content in the JSON first, then seed. Both halves of every query — catalog,
-book index and single test — prefer local JSON, so `/tests`, the exam pages and
-Tier-1 drills all reflect an edit without a re-seed.
+Fix content in the JSON; there is nothing to seed. Every query — catalog, book
+index and single test — serves local JSON, so `/tests`, the exam pages and
+Tier-1 drills all reflect an edit at once.
 
 `local-loader.ts` reads with `fs`, not `require`: `require` memoises, so a file
 rewritten by the editor would keep serving stale content until the dev server
@@ -406,22 +559,11 @@ serverless function. File text is cached keyed by (size, mtime) and derived
 values (catalog, book index) are memoised on a signature of the whole directory,
 so an untouched tree costs one stat sweep.
 
-`CAMBRIDGE_SOURCE=firestore` forces the Firestore path even in dev (useful for
-checking exactly what production will serve); `CAMBRIDGE_BOOKS_DIR` overrides the
-books path.
-
-`CAMBRIDGE_SOURCE=local` is the opposite: serve JSON and **never** fall back to
-Firestore. Under the default `auto`, a book missing from disk silently falls
-through to a Firestore read — correct for deploys that do not ship the books
-directory, but while content is being authored it burns the Spark read quota
-invisibly and can serve a stale seeded copy over the JSON being edited. In
-`local` mode a missing book is an honest empty result. This is the mode to use
-when editing content through get9admin: the editor writes these JSON files
-directly, so a save is live on the next request with no re-seed. It is set in
-`.env.local` (dev only, gitignored). Do not set it in production unless every
-Cambridge-reading route is in `outputFileTracingIncludes` — without the fallback
-a missing entry serves an empty page instead of degrading to Firestore.
-`local-only.test.ts` guards this by making any Admin SDK call throw.
+`CAMBRIDGE_BOOKS_DIR` overrides the books path. A missing directory is an
+honest empty result plus an error in the log (`missingBooks`) — never a stale
+copy from somewhere else. `CAMBRIDGE_SOURCE` no longer exists; there is one
+source. `local-only.test.ts` makes any import of the Admin SDK from the
+queries throw, so a second store cannot come back quietly.
 
 **The /tests hub reads a generated index, not the corpus.**
 `src/data/cambridge/catalog-index.json` (302KB) holds the titles, test numbers
@@ -434,12 +576,12 @@ It is generated by `npm run cambridge:gen-index`, which also runs from
 `summariseTest` from the app rather than reimplementing it — there are already
 two copies of that logic and a third would drift.
 `catalog-index.test.ts` rebuilds it from the books and fails on any difference,
-the same way `deck-words.test.ts` pins the vocabulary headword index.
+the same way `episodes-index.test.ts` pins the podcast index.
 
-**Never used while content is being authored.** The index is skipped in dev and
-whenever `CAMBRIDGE_SOURCE=local` is set, because the get9admin editor writes
-these JSON files directly and a save must be live on the next request — a
-pre-built index would keep serving the previous titles and ranges.
+**Never used while content is being authored.** The index is skipped in dev,
+because the get9admin editor writes these JSON files directly and a save must
+be live on the next request — a pre-built index would keep serving the
+previous titles and ranges.
 `CAMBRIDGE_LIVE_INDEX=1` forces the live path unconditionally.
 It is imported statically, so Next traces it into every bundle automatically and
 it does **not** depend on `outputFileTracingIncludes`.
@@ -451,7 +593,11 @@ key copied all 13MB into every serverless function, `/api/auth/session`
 included. Missing an entry is not a breakage: that route silently falls back to
 the Firestore path (slower, more reads). Only local dev hides the mistake, since
 the books directory is always present there — verify against
-`.next/server/**/*.nft.json` after a build.
+`.next/server/**/*.nft.json` after a build. **Where there is no fallback the
+miss is total and silent**: a since-deleted `/api/podcast/episode` route
+read `episodes.json` with `fs` and no entry, and answered 404 for every id in
+production while passing locally. This is why new content types use static
+`import()` instead — see `content/README.md`, rule 5.
 
 ### Core data schema
 
@@ -490,7 +636,7 @@ There are two exam contexts, each with its own shell:
 
 2. **Drills** (`src/app/drills/[type]/`) — one question group at a time, orchestrated by `DrillTypeShell`. Two tiers:
    - **Tier 1**: sliced on-the-fly from the Cambridge catalog (local JSON, Firestore fallback — no `drills` doc, id derived from source coords).
-   - **Tier 3 / "Daily drills"**: AI-generated docs stored in the `drills` Firestore collection, with `difficulty: "easy"|"medium"|"hard"` and a real UUID.
+   - **Tier 3 / "Daily drills"**: AI-generated docs in the Neon `drills` collection, with `difficulty: "easy"|"medium"|"hard"` and a stable id.
 
 The exam layout (`src/app/tests/(exam)/layout.tsx`) escapes the global sidebar gutter with a negative margin so the exam fills the full viewport.
 
@@ -557,6 +703,124 @@ base64 into the scene, which would blow past the row size cap. Turning it on
 means routing uploads to R2 first. The library trigger is hidden in
 `globals.css` because it fetches shape packs from `libraries.excalidraw.com`.
 
+### Analytics — the product funnel
+
+`src/lib/analytics/` answers one question: of the people who sign up, how many
+reach the paywall and how many pay. Before it, the app shipped GA pageviews and
+**not one custom event**, so none of that was knowable.
+
+Three files. `events.ts` is the whole vocabulary (pure, no imports — read by
+both halves and by tests) plus `sanitizeProps`, which strips essay text,
+transcripts, prompts and emails on the way out; `client.ts` is the browser
+half; `server.ts` is a `fetch` to PostHog's `/i/v0/e/` with no SDK, because
+these routes run on functions that can be frozen the moment a response
+returns and a batching client's queue would go with the instance.
+
+Four rules, each of which has a way of being quietly broken:
+
+- **Autocapture and `capture_pageview` are OFF.** A named taxonomy is what
+  makes a funnel readable, and it is also what keeps volume inside PostHog's
+  free 1M events/month — autocapture on a study app fires a DOM event per
+  answered question. Pageviews are sent by `PostHogProvider` on `pathname`
+  change instead; posthog-js hangs its own on history events the App Router
+  does not reliably emit.
+- **Money and reward events are captured server-side.** A `payment_confirmed`
+  the browser sends is one anybody can send.
+- **`identify()` uses the same uid the server sends as `distinct_id`** — the
+  Firebase/Telegram uid. Without that agreement a payment lands on a different
+  person from the checkout that produced it.
+- **The SDK is lazy, the queue is not.** posthog-js is imported on the first
+  idle callback; events fired before it lands are held and flushed in order.
+  `track()` is safe to call anywhere, signed in or out, configured or not.
+
+Session replay is **off** unless `NEXT_PUBLIC_POSTHOG_RECORD=1` (it is the
+expensive quota: 5k recordings against 1M events), and inputs and text are
+masked either way — a reader's Task 2 essay must never appear in a replay.
+Blank `NEXT_PUBLIC_POSTHOG_KEY` disables everything, both halves, silently.
+
+`PostHogProvider` sits **inside `AuthProvider`** in the root layout, and reads
+the query string through `window.location.search` rather than
+`useSearchParams()` — that hook would opt every route beneath it out of static
+rendering.
+
+**`onProActivated` in `src/lib/payments.ts` is the one place a Pro activation
+settles up**: teacher-referral conversion, the inviter's reward days, and the
+`payment_confirmed` event. Four paths reach it — the LemonSqueezy webhook,
+`activateSubscription` (Telegram `/pro`), and get9admin's two console routes
+via `POST /api/admin/pro-activated` (shared bearer secret, same one
+`/api/admin/invalidate-content` takes). **Manual UzCard transfers activated
+from get9admin are the majority of real payments**, so that hop is not
+optional: without it the funnel shows almost no conversions and every invite
+reward goes unpaid. A comped or lifetime grant carries `source: "admin"`,
+which is what keeps it out of revenue *and* out of the invite economy.
+
+### AI grading is Pro-only
+
+`gradeTierLimit(false)` is **0**. Free accounts get no AI writing or speaking
+grades at all; Pro gets 6 per module per day.
+
+It was 50 per module per *month*, which no real candidate ever exhausted — a
+student writes 8–15 essays a month — so the paywall never arrived and the
+Gemini spend bought no conversion. The monthly machinery is kept rather than
+deleted: `GRADE_FREE_MONTHLY` re-opens an allowance without a deploy (a promo,
+a campaign) and the existing `writingMonth`/`speakingMonth` counters stay
+readable.
+
+`assertGradeQuota` distinguishes the two zeros. A free account is an **upsell**
+and the response carries `proOnly: true`, which `useGrade`, the writing exam
+and `GradePanel` read to render `ProPaywall` instead of an amber "couldn't
+grade this" card that reads as a bug and teaches the reader to retry. A *Pro*
+account at zero is a misconfigured `GRADE_PRO_DAILY` — an outage, not an offer.
+The HTTP status stays 429 and `code` stays `GRADE_LIMIT` on purpose: clients
+route that pair to the Pro screen, and changing either would break the upsell
+on every build already shipped.
+
+### Student invites
+
+`src/lib/invites/` — a second, separate referral system beside the teacher one
+in `src/lib/referrals/`. A teacher code buys the student a **discount** and
+pays the teacher **cash**; an invite code buys both sides **Pro time** and pays
+nobody. Different collections, so one account can carry both without either
+knowing the other exists.
+
+The deal (`config.ts`, pure): the friend gets **7 days of Pro on arrival**, the
+inviter gets **30 days when that friend buys**. Asymmetric on purpose —
+rewarding both at signup is what every referral farm exploits, and a Telegram
+account costs nothing here, so a signup-for-signup trade would print free Pro.
+A purchase cannot be faked by the person collecting. `INVITE_TRIAL_CAP` (20)
+bounds the Gemini bill one link can run up.
+
+- **Codes are random, not derived from the uid** (`codes.ts`): a derived code
+  cannot be rotated and leaks the id it came from. The alphabet drops `0 O 1 I
+  L`, because a code is read aloud in a voice note and typed back by someone
+  who has never seen it written. `normalizeInviteCode` **unwraps a pasted share
+  link first** — stripping non-alphabet characters up front turns
+  `https://imora.uz/?invite=ABC234` into `HTTPSI`, a valid-looking code
+  belonging to nobody.
+- **`invites/{invitedUid}` is keyed by the invited account**, like
+  `referrals/{studentUid}`, so "already invited by someone else" is a document
+  check inside the claim transaction rather than a query racing itself.
+- **Pro time is granted by `src/lib/pro/grant-days.ts`, never by
+  `activateSubscription`** — that would stamp `proPlan` with a catalog id and
+  the account would read as a paying customer in the revenue tools. `grantProDays`
+  extends from `max(now, existing expiry)` (so rewarding someone who already
+  bought 6 months adds to it), only claims the `proPlan` slot when nothing
+  active is in it (overwriting `"6month"` would revoke the Admission Center,
+  since `hasAdmissionAccess` reads that field), and leaves lifetime accounts
+  alone entirely — writing them an expiry would take Pro *away*.
+  `grant-days.test.ts` pins all four.
+- `INVITE_TRIAL_PLAN` / `INVITE_REWARD_PLAN` must never be `""`, `"6month"` or
+  `"lifetime"`, for that same `hasAdmissionAccess` reason. `config.test.ts`
+  asserts it against the real function.
+- `InviteCapture` (root layout, inside `AuthProvider`) parks `?invite=` in
+  **sessionStorage** and redeems it after sign-in — the link lands on a
+  signed-out visitor almost every time. sessionStorage, not localStorage: an
+  unredeemed code should not follow someone for weeks and fire on a visit they
+  have forgotten the reason for.
+
+Surfaces: `/invite` (share screen), a card on `/profile`, and a row in
+`MoreMenu`. Routes are `GET /api/invites/me` and `POST /api/invites/claim`.
+
 ### Freemium / Pro access
 
 Access rules live in `src/lib/pro/access.ts` (pure, no I/O). Server-side enforcement is in `src/lib/pro/server.ts`.
@@ -564,7 +828,7 @@ Access rules live in `src/lib/pro/access.ts` (pure, no I/O). Server-side enforce
 - **Free**: 1 full test pack per catalog category (Cambridge / ZIM / Real-Exam / Gold / 101), 1 drill per question-type, 1 vocab card, 1 course per skill.
 - **Pro**: full library. `isProActive(profile)` checks `isPro === true` and `proExpiresAt` (missing expiry = lifetime). Plans are in `src/lib/plans.ts` (1/3/6 month, prices in UZS via LemonSqueezy).
 - Pro is enforced **server-side** on exam pages, audio API, and `/api/exams/submit`. Client-side `ProPaywall` and `ProExamGate` components are secondary UI only.
-- `node scripts/set-admin.mjs <email-or-uid>` grants the `admin` custom claim for full access + admin panel.
+- `node scripts/admin/set-admin.mjs <email-or-uid>` grants the `admin` custom claim for full access + admin panel.
 
 ### Asset delivery
 
@@ -588,17 +852,73 @@ XP policy is in `src/lib/session-xp.ts`: server-scored exams earn 10 XP/correct 
 
 ### Lesson XP
 
-Practice sessions are one XP path; **finishing a lesson is the other**, and it has exactly one implementation: `awardLessonCompletion()` in `src/lib/lessons/award.ts`. All four lesson surfaces go through it — `/courses`, `/admission/packages/*`, `/grammar` and `/general/grammar` (The Road) — and each pays `XP_PER_LESSON` (25, shared with imoramobile via `src/lib/curriculum-core.ts`), plus the day's streak, the `dailyActivity` row (lesson count, study seconds, one problem solved) and ranked XP under the leaderboard's own daily cap.
+Practice sessions are one XP path; **finishing a lesson is the other**, and it has exactly one implementation: `awardLessonCompletion()` in `src/lib/lessons/award.ts`. All four lesson surfaces go through it — `/courses`, `/admission/packages/*`, `/grammar` and `/general/grammar` (The Road) — and each pays `XP_PER_LESSON` (25, declared once in `src/lib/curriculum-core.ts`), plus the day's streak, the `dailyActivity` row (lesson count, study seconds, one problem solved) and ranked XP under the leaderboard's own daily cap.
 
 Idempotency is the completion map `profiles/{uid}.courseProgress`, not a client flag: **one key, one payout, forever**. Keys are built in `src/lib/lessons/keys.ts` — course keys keep their bare `<skill>/<course>/<lesson>` shape; the others are namespaced (`admission/…`, `curriculum/…`, `grammar/…`). Write them as a **dotted path** (`courseProgress.<key>`): `set(..., {merge:true})` on this store *replaces* a top-level object instead of deep-merging it (`lib/db/patch.ts`), so the nested form wipes the whole map and re-arms the XP guard for every lesson already paid for. `src/lib/lessons/award.test.ts` locks that down.
 
+### Unpublished courses (`internal`)
+
+A skill in `curriculum.json` may carry `"internal": true`, and
+`scripts/courses/seed-curriculum.mjs` splits the file on it: internal sections are
+published to the Neon document **`curriculum/internal`**, everything else to
+**`curriculum/ielts`** as before. The first one is `software` /
+`software-engineering` — a non-IELTS, university-syllabus course written in
+Uzbek while it is still being reviewed.
+
+**The split is the access control, not a UI check.** `curriculum/ielts` is what
+the public `GET /api/curriculum` reads, so a section held back cannot leak
+through it by somebody forgetting one `if` in one more consumer. The only reader of
+the second document is `getViewerSections()` / `getViewerCurriculumIndex()` in
+`ielts-curriculum.server.ts`, which merge it in for an **admin session only**
+(`isAdminUser` — the custom claim, per `src/lib/admin.ts`).
+
+Consequences, all of them already wired:
+
+- Every `/courses` route and curriculum API calls the `getViewer*` loaders.
+  `getSections()` / `getCurriculumIndex()` stay non-auth-aware on purpose — they
+  are the hour-cached content reads, and a cache keyed on content must not vary
+  by viewer. The `getViewer*` wrappers add the second (separately cached)
+  document on top; both sit under the `curriculum-content` tag, so one
+  `invalidateContentCache()` still drops both.
+- `/api/curriculum` answers an admin with `private, no-store`. Without that the
+  CDN caches one admin response and serves the unpublished course to everyone —
+  the route was `public, s-maxage=3600` and would have done exactly that.
+- `/courses/[skill]` and `/courses/[skill]/[courseId]` became `force-dynamic`,
+  since they now read the session cookie.
+- `canAccessCourse` grew an admin branch. An internal course is not in the free
+  set (that set is built from the *published* curriculum), so without it an
+  admin previewing their own draft hits the Pro paywall on it.
+- The `/courses` tab for an internal section is derived from the sections the
+  server actually served, not from a second admin check in the client — the
+  section's presence in the payload *is* the permission.
+
+Publishing one for real means deleting the flag, adding the skill to
+`SKILL_ORDER` and to `src/app/sitemap.ts`, re-running `npm run courses:publish`,
+and deleting the stale `curriculum/internal` document.
+
+### Non-IELTS course subjects
+
+A course may carry `"subject": "<key>"`, which swaps the generator's entire
+factual contract (`scripts/courses/subjects.mjs`): writer persona, pinned ground
+truth, grounding instruction, fabrication bans, teacher voice, dossier section
+list, fact-checker persona, quiz-author persona. Not an addition — a
+replacement. Handed the IELTS facts as well, the pilot software lesson closed
+with a paragraph on describing a UML class diagram in Speaking Part 2, and
+`<BandScale>` is withheld from a subject course for the same reason.
+
+Details, including why the ground truth earns its place (a model gets Royce,
+Brooks, Conway and the 2020 Scrum Guide *nearly* right from memory, which is the
+dangerous kind of wrong) are in `scripts/courses/AGENT.md`.
+
 ### Lesson practice (exercises)
 
-**Naming.** The grammar path lives at **`/grammar`** (sidebar: "Grammar") — it was `/curriculum` until the rename, and `next.config.ts` keeps a permanent 308 off the old URL. Everything *behind* the route still says `curriculum` on purpose and must stay that way: `src/data/curriculum/**` (bodies + exercise sets), `src/lib/curriculum-core.ts` (the `@shared` module imoramobile imports), the `kind: "curriculum"` API value, and above all the `curriculum/<node>` completion keys — those are persisted in `profiles.courseProgress` for real accounts, so renaming the namespace would orphan every completion and re-pay the XP behind it. The URL is a name; the key is a record.
+**Naming.** The grammar path lives at **`/grammar`** (sidebar: "Grammar") — it was `/curriculum` until the rename, and `next.config.ts` keeps a permanent 308 off the old URL. Everything *behind* the route still says `curriculum` on purpose and must stay that way: `src/data/curriculum/**` (bodies + exercise sets), `src/lib/curriculum-core.ts` (the shared contract module), the `kind: "curriculum"` API value, and above all the `curriculum/<node>` completion keys — those are persisted in `profiles.courseProgress` for real accounts, so renaming the namespace would orphan every completion and re-pay the XP behind it. The URL is a name; the key is a record.
 
 **The roadmap is the one for the reader's level.** `CurriculumLevel` in `nodes.ts` is Beginner / Intermediate / Advanced, every node declares one (the preface declares `"all"`), and `nodesForLevel()` is what the rail, the live tile, "next lesson" and the chapter seal all run on. 43 nodes is a wall to anyone who does not yet know which of them are theirs: a candidate writing fragments and one chasing "frequent error-free sentences" have different work, and showing each the other's makes the road look longer and the next step harder to find. The split is the course's own argument from its preface — foundation and tenses *reduce errors* (to ~6.5), complex sentences and precision *widen range and clean up* (6.5 → 7), register is what is left once the grammar is already right. The choice is device-local (`lib/curriculum/level.ts`, same external-store shape as `local-done.ts`) and deliberately **not** on the account: completion keys are `curriculum/<id>` and owe nothing to level, so switching never orphans progress or re-pays XP, and a profile field would buy a round trip for a choice re-made in one tap. `selected` indexes the *slice*, so it resets on a level change — without that, switching lands the reader on whichever node inherited that position.
 
 **Each level declares its content language** (`LEVELS[...].lang`), and Advanced is `"en"`: a Band 7 candidate is assessed on reading English, and a translation at that point costs them the exposure. Below it the opposite holds. This governs the lesson body and the exercises only — **the UI chrome is English at every level** (see the `COPY` note in `stage.tsx`); the split is that nothing in a component file is content and everything in `data/curriculum/**` is. `nodes.test.ts` enforces both halves: every node is on a road somebody can reach, and a body or exercise set filed under an English level must not contain Uzbek `o'`/`g'` digraphs — an Uzbek body on the Advanced road defeats the feature *silently*, since it renders perfectly.
+
+**A lesson is a route segment: `/grammar/<node>`.** The board — rail, level, done store, review pool — is `src/app/grammar/layout.tsx` + `path.tsx` and persists across navigations; the page under it (`[node]/page.tsx`, statically generated for every node) compiles that one lesson's MDX and renders `lesson-slot.tsx`, which reads the board through `useGrammarBoard()` and draws the stage, the checkpoint sitting or the review. Selection *is* the URL (`useSelectedLayoutSegment`), so the rail, the header and the body can never disagree, and picking a node is a soft navigation that fetches ~86KB. Before this, every written body rode down with the board in one map — a design that said of itself "past roughly a dozen bodies the page is shipping HTML nobody reads" — and at 73 lessons `/grammar` was **2.9MB of HTML**. The exercises for every node still come down in the layout, on purpose: the review and the checkpoints deal from finished lessons, so the board needs the map, and they are client-graded by design. `/grammar` alone lands the reader on their current node with `router.replace`; `/grammar?node=<id>` (the shape old grade reports link to) is forwarded by the same effect — one effect, because as two the default-node one ran second and overrode the deep link.
 
 A lesson body teaches; the exercises are where the reader finds out whether they learned it. A `/grammar` lesson is **three screens — read → practise → done** (`src/app/grammar/stage.tsx`), and the XP is paid on the third: reading is exposure, answering is evidence.
 
@@ -606,7 +926,7 @@ The screens exist to keep the footer honest. When practice sat under the article
 
 **The read screen reveals the lesson a beat at a time**, the button adding the next section and nothing ever being taken away, so the article builds itself under the reader and can be scrolled back over. This is not pacing, it is nerve: a page of a foreign language arriving all at once reads as *how much is left* before it reads as a lesson, and that is where a learner leaves. It also deleted the screen's disabled state — the old button greyed out until an IntersectionObserver saw the foot of the article, which could tell a reader who had genuinely finished a short lesson to keep reading.
 
-**A beat is a section, not a paragraph** (`src/data/curriculum/beats.ts`). Splitting at every blank line turns a 300-word lesson into eleven clicks, trading dread for drudgery; headings are where the author already decided one idea ends, with `BEAT_MAX_WORDS` (110, about a phone screen) underneath so a long section still splits. The cut happens **on the server, on the MDX source** — `LessonBody` compiles to an opaque ReactNode and no client component can take one apart — so each beat is its own MDX compile. `/grammar` is statically rendered, so that is build time; past a few dozen written lessons it is the cost to look at, along with `path.tsx`'s note about shipping every body at once. `beats.test.ts` holds the two invariants a reader would otherwise discover in production: **every beat closes what it opens** (a split through a `<Compare>` takes the page down) and **no word is lost or duplicated** (the reveal is a curtain, not an edit).
+**A beat is a section, not a paragraph** (`src/data/curriculum/beats.ts`). Splitting at every blank line turns a 300-word lesson into eleven clicks, trading dread for drudgery; headings are where the author already decided one idea ends, with `BEAT_MAX_WORDS` (110, about a phone screen) underneath so a long section still splits. The cut happens **on the server, on the MDX source** — `LessonBody` compiles to an opaque ReactNode and no client component can take one apart — so each beat is its own MDX compile. `/grammar/<node>` is statically rendered, so that is build time, one lesson per page. `beats.test.ts` holds the two invariants a reader would otherwise discover in production: **every beat closes what it opens** (a split through a `<Compare>` takes the page down) and **no word is lost or duplicated** (the reveal is a curtain, not an edit).
 
 Two things that look like details and are not. Unrevealed beats are **not mounted** — a `hidden` beat is still in the document, which is a screen reader and a find-on-page reading straight past the curtain. And the scroll to a new beat uses `behavior: "auto"`: the pane carries `.lesson-fade`, a `mask-image`, and Chrome silently refuses a smooth programmatic scroll on a masked scroll container (measured: `scrollTop` 0 under `"smooth"`, 1,857px under `"auto"`). A glide that never happens is worse than a jump that does.
 
@@ -630,11 +950,11 @@ One progress bar spans the lesson — reading fills the first half (beats reveal
 
 **`flashcard` is rung 0 because the ladder ranks evidence, not effort.** Recalling a rule from a bare cue is harder than spotting a broken sentence, but the card is graded by the reader — "Bildim" is a claim, not a demonstration — so it primes the rule and hands over to the rungs that can prove something. Being lowest is also what keeps it out of the last slot: the climb rule plus "at least two kinds" means a set can open with a card and never finish on one. Two consequences follow: **it earns no bonus** (`SELF_GRADED_KINDS` in `types.ts`; `isFlawless` drops those results, or a button labelled "I knew it" would hand out the XP the graded rungs are for), and **"Bilmadim" is an ordinary wrong attempt** — the card turns back to its cue and is asked again, the same "Again" the vocabulary review deals, which is what keeps the deck's one rule ("you do not move on until you have it") intact. `Flashcard.tsx` is that review card's flip, reused: same `[perspective]` / `preserve-3d` / `rotateY(180deg)`, two ratings instead of four (nothing here schedules a next review), and a hidden third face sizing the frame so the card cannot resize mid-flip.
 
-The engine is pure and `@shared`-shaped like `curriculum-core.ts`, so imoramobile can take it as-is: `src/lib/exercises/types.ts` (the `Exercise` union + the ladder), `check.ts` (grading, the seeded bank shuffle, `validateExercise`, `validateSet`), `score.ts` (the bonus). None of the tap kinds has a Check button — the tap is the answer — and an un-settled pick is by definition a wrong one (a correct answer settles on the spot), which is how a standing wrong choice is marked without any extra state.
+The engine is pure, like `curriculum-core.ts`: `src/lib/exercises/types.ts` (the `Exercise` union + the ladder), `check.ts` (grading, the seeded bank shuffle, `validateExercise`, `validateSet`), `score.ts` (the bonus). None of the tap kinds has a Check button — the tap is the answer — and an un-settled pick is by definition a wrong one (a correct answer settles on the spot), which is how a standing wrong choice is marked without any extra state.
 
 **Authoring is a JSON file, not more MDX**: `src/data/curriculum/exercises/<node-id>.json`, read by `practice.server.ts` beside the body. Answer keys stay out of MDX because the body sanitizer escapes `{`/`}`. A broken exercise is dropped on load (one typo must not take a lesson page down) and `src/data/curriculum/exercises.test.ts` is what fails loudly instead — it checks every set against the engine, requires both kinds in a set, and requires each builder to carry at least one distractor. **Gotchas:** tile banks are matched by a real subset-permutation search (`matchTiles`), so a reworded `accept` with a stale bank is caught rather than trapping a reader; and the bank shuffle is seeded from the exercise id, so server and client agree and a re-render never reshuffles tiles under a finger. New sets need `src/data/curriculum/exercises/**` traced in `next.config.ts` (already there) or practice vanishes in production only.
 
-**The deck header names the task, and the prompt line is gone.** "Xatoni toping" above "Bitta so'z xato. Uni toping." is one sentence printed twice, and the second copy pushes the thing the reader is meant to be looking at further down the screen. The `prompt` stays in the data (it is `@shared`, and the phone has no rung chips) and renders `sr-only`, so assistive tech still gets the fuller wording. A per-exercise constraint therefore has nowhere to appear — if one ever matters, it belongs in the exercise itself, not in an instruction line.
+**The deck header names the task, and the prompt line is gone.** "Xatoni toping" above "Bitta so'z xato. Uni toping." is one sentence printed twice, and the second copy pushes the thing the reader is meant to be looking at further down the screen. The `prompt` stays in the data and renders `sr-only`, so assistive tech still gets the fuller wording. A per-exercise constraint therefore has nowhere to appear — if one ever matters, it belongs in the exercise itself, not in an instruction line.
 
 **The verdict is a band pinned to the foot of the screen**, not a paragraph that grows under the question. It always occupies the same strip, so the reader's eye learns one place to look, and the `why` — the half that actually teaches — can never land below the fold on a laptop. The inline version needed a `scrollIntoView` on every settle to drag itself up; pinning deletes that problem rather than managing it. The band is also where the only pending action lives, so there is exactly one thing to press at any moment: **Check** while a builder has tiles down, **Continue** once the exercise has settled. Its tint is the verdict — green for right, coral for not yet, grey for revealed — and a wrong answer gets no `why`, because the reader still has the answer to find. No band renders when there is nothing to say and nothing to press: an empty strip is a promise that something is about to happen there. The action sits **beside** a one-line message and **beneath** a paragraph: sharing the row with the `why` cost the explanation half its width — the same sentence ran to six lines instead of four — and parked the button at the top of a block the reader finishes at the bottom. It wears the *same* green pill as the lesson footer's own button (`ACTION` in the file) — the two sit one above the other on this screen, and two different-looking primary buttons stacked read as two different kinds of action when only one is ever live. Above the band, the header stays pinned to the top and the exercise is centred in what is left: a three-line question pinned to the top of a tall pane leaves the reader looking at a field of white.
 
@@ -644,7 +964,7 @@ That layout needs the pane's full height to divide, so `PracticeDeck` **is** the
 
 Gamification: a flawless set (every graded exercise first try, none revealed) pays `PRACTICE_BONUS_XP` on top of the lesson, shown on the receipt once earned rather than advertised on every question — a reward on screen all the way through is a running scoreboard, not an incentive. It is client-reported, so it is bounded twice — only a lesson that actually has exercises can claim it, and it is idempotent per lesson key like every other lesson payout.
 
-Client side: `useLessonXp()` (`src/lib/lessons/progress-client.ts`) is the map, the write and the reward in one hook — `complete(vars, { source })` marks the lesson, bumps XP optimistically, and calls `celebrateXp()` so the pressed button pops and a "+25 XP" badge arcs into `#xp-pill` (or the toast pill on boards that have none). It no-ops on an already-finished lesson and never promises XP to a signed-out reader. Endpoints: `POST /api/lessons/progress` for every kind (paid content is gated there as well as on the page); `/api/courses/lesson-progress` stays for the courses client and the mobile app and writes through the same helper. Adding a fifth surface means a key builder, a `resolveLesson()` branch in `resolve.server.ts`, and nothing else.
+Client side: `useLessonXp()` (`src/lib/lessons/progress-client.ts`) is the map, the write and the reward in one hook — `complete(vars, { source })` marks the lesson, bumps XP optimistically, and calls `celebrateXp()` so the pressed button pops and a "+25 XP" badge arcs into `#xp-pill` (or the toast pill on boards that have none). It no-ops on an already-finished lesson and never promises XP to a signed-out reader. Endpoints: `POST /api/lessons/progress` for every kind (paid content is gated there as well as on the page); `/api/courses/lesson-progress` stays for the courses client and writes through the same helper. Adding a fifth surface means a key builder, a `resolveLesson()` branch in `resolve.server.ts`, and nothing else.
 
 ### Career map (`/kasb`) — researched, bilingual job pages
 
@@ -657,6 +977,8 @@ npm run kasb:field -- it                    # research → write → cite → ch
 npm run kasb:field -- it --only=qa-tester   # one job
 npm run kasb:field -- it --fallback         # retry failures on the next CLI in the ring
 npm run kasb:ai -- it                       # backfill the automation-exposure section
+npm run kasb:ai-answers -- it               # write `aiRisk` from that section
+npm run kasb:trim -- it                     # pull over-long answers back inside their word bands
 npm run kasb:field-copy                     # translate the field catalogue
 npm run kasb:job-names                      # translate the plate names
 npm run kasb:admission-map                  # re-freeze the /admission join
@@ -726,6 +1048,15 @@ researched before section (14) existed are backfilled by `npm run kasb:ai`,
 which appends only that section — a `kasb:dossiers --force` re-run would rewrite
 every figure and fail `validate` against answers that were already correct.
 
+**`kasb:answers` has no length gate, so `kasb:trim` is a normal part of
+finishing a field.** The generator asks itself for 220/320 words against a
+validator allowing 220/360 and still comes back at 362–510, most often on
+`study`.en. `kasb:trim` re-asks for that one paragraph, shorter, and **refuses a
+candidate carrying any number the original did not** — the failure mode of
+"shorten this" is not that it stays long, it is that `EUR 726` becomes "about
+EUR 700" on the way past. Word bands live in `scripts/kasb/bands.mjs`, imported
+by both the trim and the check so the two cannot drift.
+
 **`kasb:validate` is the gate and it catches sharpening, not invention.** Every
 number in an answer must appear in that job's own dossier digit for digit (EUR
 726 written as EUR 700 reads identically and destroys the page's credibility),
@@ -737,9 +1068,10 @@ to the Uzbek.
 23 the admission catalogue sells packages for, so each row links to that
 package and carries the route's language gate and tuition, frozen into
 `admission-map.json` by `npm run kasb:admission-map`. It is frozen rather than
-imported because `data/admission/packages.tsx` pulls in all 24 lesson bodies and
-the panel is a client component; `kasb.test.ts` re-derives it and fails on
-drift, so re-run the script after editing a package's stat strip. **Seven of the
+imported because the panel is a client component and the package catalogue
+(`data/admission/packages.tsx` + 24 catalogue modules, ~115KB) has no place
+in it; `kasb.test.ts` re-derives it and fails on drift, so re-run the script
+after editing a package's stat strip. **Seven of the
 23 are not gated on IELTS** — Austria on German, Japan JLPT, China HSK, the US
 TOEFL, plus France, Spain and Czechia — so the label always travels with the
 value, and a test asserts those seven are never marked IELTS.
@@ -781,20 +1113,44 @@ CONTENT_CACHE_DEV_TTL_MS=600000 npm run dev   # hold content for 10 min
 
 ### Scripts
 
-All one-off data scripts are in `scripts/`. They load `.env.local` themselves and use the Admin SDK directly. Key ones:
+**`scripts/README.md` is the index — read it before adding a script.** Every
+data, content and ops script lives there, one folder per domain. Nothing sits
+loose at the repo root or at `scripts/`; a new script goes in an existing folder
+or gets a new one. They load `.env.local` themselves and use the Admin SDK
+directly.
+
+| Folder | What lives there |
+|---|---|
+| `scripts/courses/` | Courses, lessons, curriculum (the grammar spine) — author → verify → publish |
+| `scripts/admission/` | Admission-package lessons (`/admission`) |
+| `scripts/kasb/` | Career-map research (`/kasb`) |
+| `scripts/cambridge/` | Exam-book import: PDF → OCR → structured test JSON |
+| `scripts/bbc/`, `scripts/voa/`, `scripts/librivox/` | Outside audio sources |
+| `scripts/tts/` | Listening drills we write ourselves: write → validate → synth → upload |
+| `scripts/drills/` | Visual drill assets (plans, diagrams) + visual validation |
+| `scripts/vocab/`, `scripts/mascot/` | Vocabulary word index, mascot SVGs |
+| `scripts/db/` | Neon + Firestore: schema, health, migrations, seeding, backfills |
+| `scripts/admin/` | User / partner / email operations |
+| `scripts/media/` | R2 uploads and asset processing |
+| `scripts/lib/` | Shared helpers — imported, never run |
+| `scripts/archive/` | One-off scripts that already ran. Provenance only, never re-run blind |
+
+The most-used entry points:
 
 | Script | Purpose |
 |---|---|
-| `scripts/seed-firestore.mjs` | Seed all content to Firestore |
+| `scripts/db/db-init.mjs` | Create the Neon `documents` table + indexes |
 | `scripts/cambridge/AGENT.md` | Agent instructions for PDF → JSON extraction |
 | `scripts/cambridge/cli.mjs` | Cambridge CLI (validate, normalize, scaffold, patch-reading, seed) |
+| `scripts/courses/gen-lessons.mjs` | AI-generate lesson MDX content |
+| `scripts/drills/productive/AGENT.md` | Writing + Speaking drill generation (`/drills/writing`, `/drills/speaking`) |
+| `scripts/courses/seed-curriculum.mjs` + `seed-lessons.mjs` | Publish courses to Neon (`npm run courses:publish`) |
 | `scripts/voa/gen-drill.mjs` | Transcribe + gen IELTS drills from VOA MP3 via Gemini CLI |
 | `scripts/voa/import.mjs` | Fetch VOA episode manifests |
-| `scripts/gen-lessons.mjs` | AI-generate lesson MDX content |
 | `scripts/bbc/sync.mjs` | Sync BBC podcast episodes |
 | `scripts/tts/synth.mjs` | Synthesize TTS audio for listening drills |
-| `scripts/upload-cambridge-to-r2.mjs` | Upload Cambridge media to Cloudflare R2 |
-| `scripts/set-admin.mjs` | Grant `admin` custom claim to a user |
+| `scripts/media/upload-cambridge-to-r2.mjs` | Upload Cambridge media to Cloudflare R2 |
+| `scripts/admin/set-admin.mjs` | Grant `admin` custom claim to a user |
 
 ### Required environment variables
 
@@ -824,21 +1180,31 @@ See `.env.example` for the full list.
 
 `src/lib/db` is a Firestore-shaped API over Neon (`documents` table). Almost every product collection (`profiles`, `practice_sessions`, `study_plans`, `drills`, `curriculum`, payment orders, aggregates) lives there.
 
-**`scripts/seed-firestore.mjs` does *not* talk to that wrapper.** It imports
-`firebase-admin` directly and writes to real Firestore — the Cambridge catalog
-fallback, plus fallback copies of `curriculum` and `lessons` that nothing reads
-while Neon is healthy. The scripts that write the Neon copies the app actually
-serves are `seed-curriculum.mjs` and `seed-lessons.mjs` (`npm run
-courses:publish` runs both). Judge a seed script by its import, not its name.
+**No content is seeded to Firestore any more.** `scripts/db/seed-firestore.mjs`
+is gone: its Cambridge half fed a fallback no deploy can need, and its
+`curriculum`/`lessons` halves wrote copies nothing read. The scripts that
+write the Neon copies the app actually serves are `seed-curriculum.mjs` and
+`seed-lessons.mjs` (`npm run courses:publish` runs both). Judge a seed script
+by its import, not its name — `seed-reading-drill.mjs` and
+`rebuild-drill-counts.mjs` wrote to Firestore for months after the app
+stopped reading it.
 
-Firebase Admin (`adminDb`) is used **only** as the Cambridge catalog fallback when local JSON is missing (`cambridge_books` / `cambridge_tests`).
+**`npm run build` ends with `scripts/lib/check-tracing.mjs`** (`postbuild`):
+it reads every route's `.nft.json`, finds each `fs` read of `src/data/**` in
+the route's compiled chunks, and fails the build if that route traces none of
+the files it reads. That is the bug class `outputFileTracingIncludes` exists
+for, caught by the build instead of by a user. It is also why the Firestore
+Cambridge fallback could be deleted: a function that needs it can no longer
+be deployed.
+
+Firebase Admin (`adminDb`) touches **no content**: auth, `cambridge_assets` (admin image overrides), Telegram and account operations only.
 
 | Collection (logical) | Contents |
 |---|---|
-| `cambridge_books` | Book metadata — local JSON first, Firestore fallback |
-| `cambridge_tests` | Full `CambridgeTest` — local JSON first, Firestore fallback |
+| `src/data/cambridge/books/**` (files) | Book metadata + full `CambridgeTest` — the only copy |
 | `drills` | AI-generated daily drills with difficulty tags (Neon) |
 | `curriculum` / `lessons` | Course structure + MDX lesson bodies (Neon) |
+| `curriculum/internal` | Unpublished sections — admin sessions on the website only |
 | `practice_sessions` | Per-user practice history (Neon) |
 | `profiles/{uid}/aggregates/*` | Recent sessions, skill bands, completed tests/drills |
 | `cambridge_assets` | Admin image overrides |

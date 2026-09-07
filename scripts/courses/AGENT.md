@@ -45,6 +45,12 @@ unless asked.
   words look like unsourced study figures. Read the flagged sentence before
   changing anything — on the first run only two of eighteen were real.
 
+**Non-IELTS subject course:**
+- `software` / `software-engineering` (**Software Engineering: amaliy kurs**) — 20 lessons, a
+  university software-engineering syllabus in Uzbek, grounded in the per-lesson dossiers under
+  `briefs/software-engineering/`. It is the first course with `"subject"` set, and the first
+  section marked `"internal"`. See *Subject courses* and *Internal sections* below.
+
 See *Non-English courses* below before touching either.
 
 ---
@@ -114,13 +120,14 @@ only for runtime AI grading).
 
 | File | Role |
 |---|---|
-| `scripts/add-course.mjs` | Designs one course → `curriculum.json` + Firestore `curriculum/ielts` |
-| `scripts/gen-lessons.mjs` | Writes lesson MDX → `src/data/courses/lessons/<skill>/<course>/<lesson>.mdx` + Firestore `lessons` |
-| `scripts/verify-lessons.mjs` | Fact-checks + auto-fixes lessons; writes `verify-report.json` |
+| `scripts/courses/add-course.mjs` | Designs one course → `curriculum.json` + Firestore `curriculum/ielts` |
+| `scripts/courses/gen-lessons.mjs` | Writes lesson MDX → `src/data/courses/lessons/<skill>/<course>/<lesson>.mdx` + Firestore `lessons` |
+| `scripts/courses/verify-lessons.mjs` | Fact-checks + auto-fixes lessons; writes `verify-report.json` |
 | `scripts/courses/cli.mjs` | Shared `runCoursesCli` — `agy` (default) or `gemini` via `COURSES_CLI` |
 | `scripts/courses/ielts-facts.mjs` | **Ground truth** — `IELTS_FACTS` + `ACCURACY_RULES`, injected into every prompt |
 | `scripts/courses/lesson-style.mjs` | `VOICE` + `LESSON_SHAPES` (14) + `EXAMPLE_DOMAINS` + `VARIETY_RULES` |
 | `scripts/courses/course-lang.mjs` | Per-course `lang` + research-`brief` grounding blocks |
+| `scripts/courses/subjects.mjs` | Per-course `subject` — swaps the whole factual contract off IELTS |
 | `scripts/courses/localize-lessons.mjs` | Translates a FINISHED English course into Uzbek (see below) |
 | `scripts/courses/uz-transfer.mjs` | Uzbek-L1 → English transfer errors, scoped per skill |
 | `scripts/courses/proof-uz-lessons.mjs` | Uzbek orthography-only pass, gated against rewrites |
@@ -131,9 +138,9 @@ only for runtime AI grading).
 | `scripts/courses/gen-quizzes.mjs` | Authors each lesson's knowledge check → `src/data/courses/quizzes/` + `curriculum.json` |
 | `scripts/courses/gen-sources.mjs` | Lifts each lesson's citations out of its dossier → `src/data/courses/sources/` |
 | `scripts/courses/lesson-clean.mjs` | `cleanLessonBody` — strips generator commentary **and** LaTeX |
-| `scripts/validate-lessons.mjs` | Static MDX check (run before publishing) |
-| `scripts/seed-curriculum.mjs` | curriculum.json → Neon `curriculum/ielts` |
-| `scripts/seed-lessons.mjs` | lesson MDX → Neon `lessons` |
+| `scripts/courses/validate-lessons.mjs` | Static MDX check (run before publishing) |
+| `scripts/courses/seed-curriculum.mjs` | curriculum.json → Neon `curriculum/ielts` |
+| `scripts/courses/seed-lessons.mjs` | lesson MDX → Neon `lessons` |
 
 ---
 
@@ -441,3 +448,130 @@ single one-line paragraph, never a bullet list; avoid stray `<`/`>` outside comp
 - **Scope a verify/gen run** with `npm run courses:gen -- <skill> [courseSlug]` or
   `npm run courses:verify -- <skill> [courseSlug]`.
 - Everything syncs to Firestore on write; no separate seed step for courses.
+
+
+---
+
+## Subject courses (non-IELTS)
+
+Every prompt in this pipeline used to open with `IELTS_FACTS` + `ACCURACY_RULES`, because every
+course was an IELTS course. A course may now declare a subject:
+
+```json
+{ "slug": "software-engineering", "subject": "software-engineering", "lang": "uz",
+  "brief": "software-engineering", "words": "1000-1300" }
+```
+
+`scripts/courses/subjects.mjs` holds one entry per subject, and that entry **replaces** — not
+supplements — five things: the writer persona, the pinned ground truth, the grounding
+instruction, the fabrication bans, and the teacher voice. It also supplies the dossier section
+list for `courses:dossiers`, the fact-checker's persona for `courses:verify`, and the quiz
+author's persona for `courses:quizzes`. All four scripts read it; a course with no `subject`
+takes the IELTS path and nothing about it changes.
+
+**Why a swap rather than an addition.** Handing a software-engineering lesson the IELTS band
+descriptors does not merely waste context, it bends the lesson: the pilot run, before this
+file existed, produced a UML lesson that closed with a paragraph on describing a class diagram
+in Speaking Part 2. `<BandScale>` is also withheld from a subject course for the same reason —
+it is an IELTS component and a model handed it will find an excuse to use it.
+
+**The ground truth is where the value is.** A model gets software-engineering history *nearly*
+right from memory, which is the dangerous kind of wrong: Royce cited as the inventor of
+waterfall (his 1970 paper called the single-pass model "risky and invites failure"), Conway's
+law quoted with no source, Brooks' law stated as if adding people always slows a project, the
+pre-2020 Scrum Guide taught as current. `SOFTWARE_FACTS` pins those, and pinning them costs one
+paragraph per prompt against a class of error that a fact-checker sharing the same memory will
+not catch.
+
+The dossier section list is swapped for the same reason. The default asks for a landmark
+experiment, effect sizes and replication status — the evidence shape of a psychology topic. An
+architecture practice has a different one: an origin paper, real systems that use it, documented
+incidents, whatever empirical work exists (this field has far less than it claims), and the live
+practitioner disagreement.
+
+---
+
+## Internal sections (unpublished courses)
+
+A skill in `curriculum.json` may carry `"internal": true`. `seed-curriculum.mjs` then splits on
+it: internal sections go to the Neon doc **`curriculum/internal`**, everything else to
+**`curriculum/ielts`** as before.
+
+That split *is* the access control. `curriculum/ielts` is what the public
+`/api/curriculum` reads, so a section held back cannot leak through it by somebody
+forgetting one `if`. The only reader of
+the second document is `getViewerSections()` / `getViewerCurriculumIndex()` in
+`src/data/courses/ielts-curriculum.server.ts`, which merge it in for an **admin session only**
+(`isAdminUser`, the custom claim — see `src/lib/admin.ts`).
+
+Consequences worth knowing before marking a section internal:
+
+- Every `/courses` route and curriculum API must call the `getViewer*` loaders, not
+  `getSections` / `getCurriculumIndex`. The plain ones are the cached content reads and are
+  deliberately not auth-aware — a cache keyed on content must not vary by viewer.
+- `/api/curriculum` sends `private, no-store` when the caller is an admin. Without that the
+  CDN would cache one admin response and hand the unpublished course to everyone.
+- The skill and course pages become `force-dynamic`, since they now read the session cookie.
+- An internal course is not in the free-course set (that set is built from the *published*
+  curriculum), so `canAccessCourse` has an admin branch — otherwise an admin previewing their
+  own draft hits the Pro paywall on it.
+- The `/courses` tab for an internal section is derived from the sections the server actually
+  served (`s.internal && !SKILL_ORDER.includes(s.key)`), not from a second admin check. The
+  section's presence in the payload *is* the permission.
+- Sitemap and SEO need nothing: `src/app/sitemap.ts` lists skills by hand, and an internal
+  lesson `notFound()`s for an anonymous crawler.
+
+To publish one for real: delete the `"internal": true` line, add the skill to `SKILL_ORDER` and
+to the sitemap list, run `npm run courses:publish`, and delete the now-stale
+`curriculum/internal` document.
+
+
+---
+
+## Three things that make `agy` look like it hung (all measured on this course)
+
+`runCoursesCli` discards the CLI's stderr, so a prompt that sends `agy` into an
+unbounded loop looks exactly like a slow one: the node timeout fires, the lesson
+is logged `FAILED: ETIMEDOUT`, and nothing says why. All three causes below were
+found by dumping the exact prompt (`COURSES_DOSSIER_DUMP=<dir>`) and running it
+by hand.
+
+**0. It answers and then never exits.** This is the big one, and it is not a
+hang at all. On some prompts agy streams a complete answer and simply does not
+terminate. Under `execFileSync` that is indistinguishable from a wedge: the
+timeout fires, the child is killed, and the finished answer is discarded with
+it. It cost seven of this course's twenty dossiers, each "failing" three times
+against budgets of up to 25 minutes while having produced a perfect 16KB dossier
+inside the first minute — the evidence was a hung process whose redirected
+stdout file was already complete. `runCoursesCli` therefore judges completion on
+the **output** rather than the process: agy runs in the background writing to a
+file, and once that file has stopped growing for `COURSES_CLI_SETTLE_S` (default
+20) the child is killed and the text returned. Silence at zero bytes never
+counts — that is the browsing phase, which legitimately runs for minutes.
+
+**1. `--add-dir` on this repo.** It used to be passed unconditionally. `agy`
+indexes the directory before answering, and on a tree with `node_modules`,
+`.next` and 13MB of Cambridge JSON it does not finish: the same dossier prompt
+returned in 49s without it and timed out at 5m30 with it, on 17 of 20 lessons.
+Nothing in this pipeline needs the workspace — every prompt already carries its
+brief, dossier and lesson body inline — so `runCoursesCli` now defaults
+`workspace: false` and only adds the flag when a caller asks for it.
+
+**2. The opening line is a browsing budget.** The default dossier prompt opens by
+enumerating six kinds of source to visit ("Wikipedia for orientation, then the
+primary sources — the original papers, the journals, meta-analyses, replication
+reports, the researchers' own pages, reputable encyclopaedias"). `agy` reads that
+as a list of things to actually go and fetch. Replacing it with two sentences
+("Research assistant task: compile an evidence dossier. Browse the web and verify
+everything; prefer primary sources.") returned a **longer** dossier in 27 to 60
+seconds, reproducibly, with the rest of the prompt byte-identical. Careful
+rewrites that kept the enumerated shape — or that said "verify every fact" — kept
+timing out, also reproducibly. `subjects.mjs` therefore owns this line per
+subject (`research`).
+
+Neither of these is fully deterministic across topics: research time still varies
+with the subject, from 27s for requirements engineering to over nine minutes for
+the security lesson, which browses OWASP, STRIDE, Heartbleed and Equifax. Budget
+`COURSES_DOSSIER_TIMEOUT_MS` generously and lean on the fact that the script is
+resumable — repeated passes over the same course cost nothing for the dossiers
+already on disk.

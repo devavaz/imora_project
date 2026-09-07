@@ -50,6 +50,7 @@ export function LessonChrome({
   eyebrow,
   title,
   belowArticle,
+  readPercent: readPercentProp,
   aside,
   asideLabel = "Mashq",
   footer,
@@ -71,6 +72,13 @@ export function LessonChrome({
   title: string;
   /** Sits after the article, outside it — notes on admission. */
   belowArticle?: ReactNode;
+  /**
+   * Reading progress, when the caller knows it better than a scrollbar does.
+   * A lesson revealed a beat at a time is the case: until the revealed part
+   * overflows the pane there is nothing to scroll, so the internal measure
+   * below reports a lesson finished the moment it opens.
+   */
+  readPercent?: number;
   /** Right pane in `split` — the knowledge-check quiz on courses. */
   aside?: ReactNode;
   /** Mobile tab label for the right pane. */
@@ -83,7 +91,8 @@ export function LessonChrome({
   const [mobilePane, setMobilePane] = useState<"lesson" | "practice">("lesson");
   // Header track fills as the reading pane scrolls, so progress is live rather
   // than a step that only moves when the lesson is finished.
-  const [readPercent, setReadPercent] = useState(0);
+  const [scrolledPercent, setScrolledPercent] = useState(0);
+  const readPercent = readPercentProp ?? scrolledPercent;
   const [leftPercent, setLeftPercent] = useState(SPLIT_DEFAULT);
   const [isDragging, setIsDragging] = useState(false);
   const panesRef = useRef<HTMLDivElement>(null);
@@ -93,7 +102,7 @@ export function LessonChrome({
     const el = readRef.current;
     if (!el) return;
     const scrollable = el.scrollHeight - el.clientHeight;
-    setReadPercent(scrollable > 8 ? Math.min(100, (el.scrollTop / scrollable) * 100) : 100);
+    setScrolledPercent(scrollable > 8 ? Math.min(100, (el.scrollTop / scrollable) * 100) : 100);
   };
 
   useEffect(() => {

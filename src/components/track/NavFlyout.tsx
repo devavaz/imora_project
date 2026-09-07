@@ -16,6 +16,7 @@ import {
   groupBadge,
   isGroupActive,
   isNavGroup,
+  NAV_ICON,
   type NavGroup,
   type NavItem,
 } from "@/lib/tracks";
@@ -183,7 +184,7 @@ export default function NavFlyout({
           <ItemIcon
             size={19}
             weight={itemActive ? "fill" : "duotone"}
-            className={itemActive ? "text-primary" : item.tint}
+            className={itemActive ? "text-primary" : NAV_ICON}
           />
           {/* The panel has the width the 180px rail does not, so labels are
               not truncated and a Soon badge does not have to shrink to 9px to
@@ -261,7 +262,7 @@ export default function NavFlyout({
         <Icon
           size={20}
           weight={active ? "fill" : "duotone"}
-          className={active || open ? "text-primary" : group.tint}
+          className={active || open ? "text-primary" : NAV_ICON}
         />
         <div className="flex min-w-0 flex-1 items-center gap-1">
           <span className="truncate">{group.label}</span>

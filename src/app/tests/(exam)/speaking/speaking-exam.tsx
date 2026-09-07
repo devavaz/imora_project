@@ -56,6 +56,7 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
     status: gradeStatus,
     grade,
     error: gradeError,
+    proOnly: gradeProOnly,
     run: runGrade,
     reset: resetGrade,
   } = useGrade();
@@ -522,6 +523,7 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
                     status={gradeStatus}
                     grade={grade}
                     error={gradeError}
+                    proOnly={gradeProOnly}
                     title="Feedback"
                   />
                 </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlignLeft,
@@ -31,6 +31,10 @@ import type { QuestionType } from "@/data/cambridge/types";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 import { typeCardBlurb } from "@/data/drills/type-coaching";
 import type { DailyLevelMatrix, DrillDifficulty } from "@/data/drills/types";
+import {
+  MIN_QUESTIONS_FOR_VERDICT,
+  type TypeAccuracyMap,
+} from "@/lib/drills/type-accuracy";
 
 type LevelFilter = "All" | DrillDifficulty;
 
@@ -62,6 +66,43 @@ interface DrillsClientProps {
 
 type DrillTypeDef = { type: QuestionType; label: string; slug: string };
 
+/**
+ * The learner's own accuracy per question type.
+ *
+ * Fetched after paint rather than awaited in the server component: the hub is
+ * the same grid for everyone and should not wait on a per-user read to draw.
+ * A signed-out visitor gets a 401 and simply sees the grid as before.
+ */
+function useTypeAccuracy(skill: "reading" | "listening") {
+  const [state, setState] = useState<{
+    byType: TypeAccuracyMap;
+    weakest: QuestionType | null;
+  }>({ byType: {}, weakest: null });
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/drills/accuracy?skill=${skill}`, { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (cancelled || !d?.ok) return;
+        setState({ byType: d.byType ?? {}, weakest: d.weakest ?? null });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [skill]);
+
+  return state;
+}
+
+/** Accuracy reads as a band of colour, not a bare percentage. */
+function accuracyTone(accuracy: number): string {
+  if (accuracy >= 0.8) return "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300";
+  if (accuracy >= 0.6) return "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300";
+  return "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300";
+}
+
 function sumCounts(
   counts: Record<QuestionType, number>,
   types: ReadonlyArray<DrillTypeDef> = DRILL_TYPES,
@@ -85,6 +126,9 @@ export function DrillsClient({
   }
 
   const [selectedLevel, setSelectedLevel] = useState<LevelFilter>("All");
+  // Scoped to this hub's own skill — the two share almost every question type,
+  // and an unscoped fold shows a reader their reading record on /drills/listening.
+  const { byType, weakest } = useTypeAccuracy(isListening ? "listening" : "reading");
 
   const dailyFilteredCounts =
     selectedLevel === "All"
@@ -100,7 +144,6 @@ export function DrillsClient({
   const listeningTotal = sumCounts(listeningCounts, LISTENING_DRILL_TYPES);
 
   const counts = isListening ? listeningCounts : dailyFilteredCounts;
-  const totalAvailable = sumCounts(counts, activeTypes);
 
   const isActiveCategoryEmpty = isListening ? listeningTotal === 0 : dailyTotal === 0;
 
@@ -119,33 +162,6 @@ export function DrillsClient({
         <EmptyState />
       ) : (
         <>
-          {/* Explainer card — skill-specific */}
-          <div className="bg-brand-surface ring-1 ring-brand-primary/10 rounded-lg p-4 flex items-start gap-3">
-            <div className="h-8 w-8 rounded-lg bg-card border border-brand-primary/15 text-brand-primary flex items-center justify-center shrink-0">
-              <Target className="h-4 w-4" />
-            </div>
-            <div className="space-y-0.5 flex-1">
-              <h2 className="text-sm font-semibold text-foreground">
-                {isListening
-                  ? "Train one listening skill at a time"
-                  : "Train one reading skill at a time"}
-              </h2>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                {isListening
-                  ? "Each type targets a real exam move — spelling names, tracking map directions, holding options until the speaker corrects themselves. Pick your weak type and practise until the method sticks."
-                  : "Short passages with one question type. Each card tells you what skill it builds and how to improve — use that method, then check your mistakes carefully."}
-              </p>
-            </div>
-            <div className="hidden sm:flex flex-col items-end shrink-0">
-              <span className="text-xsmall uppercase font-mono text-muted-foreground/60 tracking-wider">
-                Available
-              </span>
-              <span className="text-base font-semibold text-brand-primary font-mono">
-                {totalAvailable}
-              </span>
-            </div>
-          </div>
-
           {/* Level filter — mirrors the Tests Hub pattern */}
           {showLevelFilter && (
             <div className="flex items-center gap-3 text-xs text-muted-foreground/55">
@@ -195,6 +211,8 @@ export function DrillsClient({
                 const Icon = ICON_BY_TYPE[type];
                 const count = counts[type] ?? 0;
                 const disabled = count === 0;
+                const mine = byType[type];
+                const isWeakest = weakest === type && !disabled;
 
                 const href = isListening
                   ? `/drills/${slug}?skill=listening`
@@ -209,6 +227,7 @@ export function DrillsClient({
                       disabled
                         ? "opacity-60 cursor-not-allowed"
                         : "cursor-pointer hover:ring-brand-primary/25 hover:border-brand-primary/15 group-hover:shadow-md",
+                      isWeakest && "ring-2 ring-amber-400/70 border-amber-300",
                     )}
                   >
                     <CardContent className="pt-1 pb-3 flex-1 flex flex-col gap-3">
@@ -230,6 +249,18 @@ export function DrillsClient({
                               className="text-xsmall px-1.5 py-0 border-border/70 bg-background/50 font-medium capitalize"
                             >
                               {selectedLevel}
+                            </Badge>
+                          )}
+                          {mine && mine.total >= MIN_QUESTIONS_FOR_VERDICT && (
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                "text-xsmall px-1.5 py-0 font-mono normal-case tracking-normal",
+                                accuracyTone(mine.accuracy),
+                              )}
+                              title={`Your last ${mine.total} questions of this type: ${mine.correct} correct`}
+                            >
+                              {Math.round(mine.accuracy * 100)}%
                             </Badge>
                           )}
                           <Badge
@@ -272,7 +303,11 @@ export function DrillsClient({
                     </CardContent>
                     <div className="py-2.5 px-4 flex items-center justify-between text-[11px] bg-secondary/25 border-t border-border/30">
                       <span className="text-xsmall text-muted-foreground/55 font-mono uppercase tracking-wider">
-                        {disabled ? "unavailable" : ""}
+                        {disabled
+                          ? "unavailable"
+                          : isWeakest
+                            ? "your weakest type"
+                            : ""}
                       </span>
                       {!disabled && (
                         <span className="text-[11px] font-semibold text-muted-foreground group-hover:text-brand-primary flex items-center gap-1 transition-colors">

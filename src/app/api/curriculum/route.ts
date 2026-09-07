@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurriculumIndex } from "@/data/courses/ielts-curriculum.server";
+import { getViewerCurriculumIndex, viewerIsAdmin } from "@/data/courses/ielts-curriculum.server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { apiError } from "@/lib/api-error";
 
@@ -15,12 +15,19 @@ export async function GET(req: Request) {
   });
   if (limited) return limited;
   try {
-    const skills = await getCurriculumIndex();
+    const [skills, isAdmin] = await Promise.all([
+      getViewerCurriculumIndex(),
+      viewerIsAdmin(),
+    ]);
+    // An admin's response carries unpublished sections, so it must never enter
+    // a shared cache. Everyone else gets the same public document as before.
     return NextResponse.json(
       { skills },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+          "Cache-Control": isAdmin
+            ? "private, no-store"
+            : "public, s-maxage=3600, stale-while-revalidate=86400",
         },
       },
     );

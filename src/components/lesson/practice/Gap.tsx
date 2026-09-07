@@ -1,6 +1,7 @@
 "use client";
 
 import { GAP_SLOT } from "@/lib/exercises/check";
+import { optionOrder } from "@/lib/exercises/check";
 import type { GapExercise } from "@/lib/exercises/types";
 
 /**
@@ -33,6 +34,13 @@ export default function Gap({
   const filled = show ? exercise.options[exercise.answer] : picked !== null ? exercise.options[picked] : null;
   const text = size === "lg" ? "text-[21px]" : "text-[17px]";
 
+  // Options are permuted on the way to the screen; `picked` stays in
+
+  // authored index space. See `optionOrder`.
+
+  const order = optionOrder(exercise.id, exercise.options.length);
+
+
   return (
     <div className="space-y-6">
       <p className={`leading-relaxed text-foreground/85 ${text}`}>
@@ -52,9 +60,10 @@ export default function Gap({
       </p>
 
       <div className="flex flex-wrap gap-2.5">
-        {exercise.options.map((option, i) => {
-          const isPicked = picked === i;
-          const isKey = i === exercise.answer;
+        {order.map((authored) => {
+          const option = exercise.options[authored];
+          const isPicked = picked === authored;
+          const isKey = authored === exercise.answer;
 
           let tone =
             "border-border bg-background text-foreground/85 hover:border-primary/45 hover:bg-primary/[0.06]";
@@ -73,7 +82,7 @@ export default function Gap({
               key={option}
               type="button"
               disabled={show}
-              onClick={() => onPick(i)}
+              onClick={() => onPick(authored)}
               className={`rounded-lg border font-semibold transition-all ${
                 show ? "cursor-default" : "cursor-pointer active:scale-[0.96]"
               } ${size === "lg" ? "px-4 py-2.5 text-[17px]" : "px-3.5 py-2 text-[15px]"} ${tone}`}

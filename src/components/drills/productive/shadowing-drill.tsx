@@ -1,0 +1,365 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, Play, SpeakerHigh } from "@phosphor-icons/react";
+
+import type { ShadowSet } from "@/data/drills/productive/content";
+import type { ProductiveKind } from "@/data/drills/productive/kinds";
+import { matchShadow, shadowVerdict, type LevelSample, type ShadowMatch, type WordMark } from "@/lib/speaking/shadow-match";
+import { scriptOverlap, wordCount, wordsPerMinute } from "@/lib/speaking/stats";
+import { playCorrect, playWrong } from "@/lib/sound";
+import { cn } from "@/lib/utils";
+import { RecordControl, TranscriptBox } from "./recorder";
+import { ACTION, Band, Brief, GHOST, Receipt, Stat } from "./shell";
+import { speak, stopSpeaking, useSpeech } from "./use-speech";
+
+const CAP = 40;
+
+/**
+ * Shadowing: hear the model, then speak over it.
+ *
+ * The browser's own voice reads the script and its word-boundary events
+ * drive the karaoke highlight, so no audio ships and no timings are
+ * authored.
+ *
+ * **Those same boundary events are the model's timeline**, which is what
+ * makes the timing check possible. The transcript can say which words came
+ * back; it cannot say *when*, and when is the entire skill — a reader who
+ * hears each phrase and then repeats it scores a perfect transcript and has
+ * not shadowed anything. So while the clip records, an `AnalyserNode` on the
+ * live microphone samples whether the reader is making sound, and
+ * `shadow-match.ts` lines that up against the model's word onsets.
+ *
+ * The reader sees it happen: the karaoke highlight goes green while they are
+ * audible and hollow while they are not, so falling behind is visible in the
+ * moment rather than explained afterwards.
+ */
+export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; sets: ShadowSet[] }) {
+  const [screen, setScreen] = useState<"brief" | "listen" | "shadow">("brief");
+  const [round, setRound] = useState(0);
+  const [at, setAt] = useState(-1);
+  const [playing, setPlaying] = useState(false);
+  const [modelSeconds, setModelSeconds] = useState(0);
+  const speech = useSpeech();
+  const set = sets[round % sets.length]!;
+  const startedAt = useRef(0);
+
+  /** One clock for both timelines — the model's words and the reader's voice. */
+  const originRef = useRef(0);
+  const marksRef = useRef<WordMark[]>([]);
+  const levelsRef = useRef<LevelSample[]>([]);
+  const [match, setMatch] = useState<ShadowMatch | null>(null);
+  /**
+   * The marks the match was computed from, kept beside it.
+   *
+   * `match.words` is one entry per *boundary event*, and boundary events are
+   * not guaranteed one-per-token: a voice may skip a word, fire twice inside
+   * one, or stay silent through punctuation. Indexing the script's tokens
+   * with a position from the marks array therefore drifts by however many
+   * were missing, and colours the wrong words — silently, and more the
+   * further into the script you read. The marks carry the token index they
+   * belong to, so the receipt joins on that instead of on position.
+   */
+  const [marks, setMarks] = useState<WordMark[]>([]);
+  /** Is the reader audible *right now* — the live half of the feedback. */
+  const [live, setLive] = useState(false);
+
+  const tokens = useMemo(() => {
+    const out: { text: string; start: number }[] = [];
+    const re = /\S+/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(set.script))) out.push({ text: m[0], start: m.index });
+    return out;
+  }, [set.script]);
+
+  const play = useCallback(async () => {
+    setPlaying(true);
+    setAt(0);
+    startedAt.current = Date.now();
+    await speak(set.script, {
+      rate: 0.92,
+      onWord: (charIndex) => {
+        let idx = 0;
+        for (let i = 0; i < tokens.length; i++) if (tokens[i]!.start <= charIndex) idx = i;
+        setAt(idx);
+        // Only while shadowing — a listen-through has no reader track to
+        // compare against, and recording marks then would leave a stale
+        // timeline for the run that follows.
+        if (originRef.current > 0 && marksRef.current.at(-1)?.index !== idx) {
+          marksRef.current.push({ index: idx, t: (performance.now() - originRef.current) / 1000 });
+        }
+      },
+    });
+    setModelSeconds((Date.now() - startedAt.current) / 1000);
+    setPlaying(false);
+    setAt(tokens.length);
+  }, [set.script, tokens]);
+
+  useEffect(() => () => stopSpeaking(), []);
+
+  /**
+   * Sample the reader's loudness while the clip records.
+   *
+   * The gate adapts inside the first second — a running floor and ceiling
+   * rather than a fixed number — because the live indicator has to be right
+   * on a laptop across the desk as well as a phone at the chin, and it has no
+   * clip to take percentiles over yet. `levelsRef` keeps the whole track for
+   * `matchShadow` to align afterwards; `live` is only for the highlight.
+   */
+  useEffect(() => {
+    const stream = speech.stream;
+    if (!stream || !speech.isRecording) return;
+    let raf: number | null = null;
+    let ctx: AudioContext | null = null;
+    try {
+      const Ctx =
+        window.AudioContext ??
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      ctx = new Ctx();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const buf = new Uint8Array(analyser.frequencyBinCount);
+      let lo = 1;
+      let hi = 0;
+      const tick = () => {
+        analyser.getByteTimeDomainData(buf);
+        let peak = 0;
+        for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+        const level = Math.min(1, peak / 128);
+        lo = Math.min(lo, level);
+        hi = Math.max(hi, level);
+        levelsRef.current.push({ t: (performance.now() - originRef.current) / 1000, v: level });
+        setLive(hi - lo > 0.02 && level > lo + (hi - lo) * 0.3);
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    } catch {
+      /* No Web Audio — the drill still scores the transcript. */
+    }
+    return () => {
+      if (raf != null) cancelAnimationFrame(raf);
+      void ctx?.close().catch(() => {});
+      setLive(false);
+    };
+  }, [speech.stream, speech.isRecording]);
+
+  useEffect(() => {
+    if (speech.isRecording && speech.durationSec >= CAP) speech.stop();
+  }, [speech.isRecording, speech.durationSec, speech]);
+
+  const finished = screen === "shadow" && speech.status === "stopped";
+
+  useEffect(() => {
+    if (!finished) return;
+    const r = scriptOverlap(set.script, speech.transcript);
+    if (r.ratio >= 0.8) playCorrect();
+    else playWrong();
+    const marks = [...marksRef.current];
+    const end = marks.length > 0 ? Math.max(marks.at(-1)!.t + 0.6, modelSeconds) : 0;
+    setMatch(matchShadow(marks, levelsRef.current, end));
+    setMarks(marks);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per clip, not per transcript edit
+  }, [finished]);
+
+  const shadow = async () => {
+    marksRef.current = [];
+    levelsRef.current = [];
+    setMatch(null);
+    setMarks([]);
+    const ok = await speech.start();
+    if (!ok) return;
+    // Set after the mic opens and before the model does, so the two timelines
+    // share an origin. `play()` reads it to stamp each word boundary.
+    originRef.current = performance.now();
+    await play();
+    // Give the reader a beat to finish the last phrase, then close the clip.
+    setTimeout(() => speech.stop(), 1500);
+  };
+
+  const again = () => {
+    stopSpeaking();
+    speech.reset();
+    setAt(-1);
+    setMatch(null);
+    setMarks([]);
+    marksRef.current = [];
+    levelsRef.current = [];
+    originRef.current = 0;
+    setRound((r) => r + 1);
+    setScreen("listen");
+  };
+
+  if (screen === "brief") return <Brief kind={kind} onStart={() => setScreen("listen")} />;
+
+  if (finished) {
+    const r = scriptOverlap(set.script, speech.transcript);
+    const pct = Math.round(r.ratio * 100);
+    const wpm = wordsPerMinute(speech.transcript, speech.durationSec);
+    const modelWpm = modelSeconds > 0 ? Math.round((wordCount(set.script) / modelSeconds) * 60) : 0;
+    const said = new Set(speech.transcript.toLowerCase().replace(/[^a-z0-9'\s-]/g, " ").split(/\s+/));
+    const timing = match && !match.thin ? shadowVerdict(match) : null;
+    const silentTokens = new Set<number>();
+    if (match && !match.thin) {
+      marks.forEach((w, i) => {
+        if (match.words[i] === false) silentTokens.add(w.index);
+      });
+    }
+    return (
+      <Receipt
+        kind={kind}
+        // Words of the script that came back. Nothing matched means nothing
+        // was shadowed — a silent run reaches this screen too.
+        record={{
+          score: { correct: r.matched, outOf: r.total, unit: "script words" },
+          durationSeconds: speech.durationSec,
+          worked: r.matched > 0,
+        }}
+        title={pct >= 90 ? "Almost word for word" : pct >= 70 ? "Most of it" : "Keep listening"}
+        note={pct >= 90 ? "Now the same script at full speed: press Shadow again and try to stay a half-word behind the voice." : "Highlighted words are the ones the recogniser missed. Say those phrases alone three times, then run it again."}
+        stats={
+          <>
+            <Stat label="Script matched" value={`${pct}%`} tone={pct >= 80 ? "good" : pct >= 60 ? "warn" : "bad"} hint={`${r.matched} of ${r.total} words`} />
+            <Stat label="Your pace" value={`${wpm} wpm`} hint={modelWpm ? `model ${modelWpm}` : undefined} tone={modelWpm && Math.abs(wpm - modelWpm) <= 20 ? "good" : "plain"} />
+            {match && !match.thin && (
+              <Stat
+                label="In step"
+                value={`${Math.round(match.coverage * 100)}%`}
+                tone={match.coverage >= 0.7 ? "good" : match.coverage >= 0.4 ? "warn" : "bad"}
+                hint={match.startLag !== null ? `joined in ${match.startLag.toFixed(1)}s` : "silent"}
+              />
+            )}
+          </>
+        }
+        onAgain={again}
+      >
+        {timing && (
+          <p
+            className={cn(
+              "text-sm font-bold tracking-tight",
+              timing.tone === "good" ? "text-primary" : timing.tone === "warn" ? "text-amber-600" : "text-coral",
+            )}
+          >
+            {timing.title}
+            <span className="ml-2 font-normal text-muted-foreground">{timing.note}</span>
+          </p>
+        )}
+        {/* Two signals on one paragraph, because they mean different things
+            and a reader needs to tell them apart. Coral is *timing*: the model
+            said this and you were not making any sound. The dotted underline
+            is the transcript: you were talking, but this word did not come
+            back — a pronunciation problem, not a rhythm one. A word can be
+            both, and colouring by only the transcript (as this did) made a
+            reader who never opened their mouth look identical to one who
+            shadowed the whole thing with a thick accent. */}
+        <p className="rounded-xl border border-border/70 bg-background/60 px-4 py-3 text-[16px] leading-[1.9]">
+          {tokens.map((t, i) => {
+            const clean = t.text.toLowerCase().replace(/[^a-z0-9'-]/g, "");
+            const heard = said.has(clean);
+            // A token with no boundary event is not evidence of silence, so
+            // it is simply absent from the set rather than assumed guilty.
+            const silent = silentTokens.has(i);
+            return (
+              <span
+                key={i}
+                className={cn(
+                  "mr-[0.3em] inline-block rounded px-0.5",
+                  silent && "bg-coral/15 text-coral",
+                  !heard && !silent && "underline decoration-amber-500/70 decoration-dotted underline-offset-4",
+                )}
+              >
+                {t.text}
+              </span>
+            );
+          })}
+        </p>
+        {match && !match.thin && (
+          <p className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground/55">
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-coral/60" aria-hidden /> you were silent
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-3 border-b-2 border-dotted border-amber-500/70" aria-hidden /> said, not recognised
+            </span>
+          </p>
+        )}
+        <button type="button" className={GHOST} onClick={() => { speech.reset(); setAt(-1); }}>
+          Shadow this one again
+        </button>
+        {speech.audioUrl && <audio controls src={speech.audioUrl} className="w-full" />}
+        <TranscriptBox value={speech.transcript} onChange={speech.setTranscript} supported={speech.supported} />
+      </Receipt>
+    );
+  }
+
+  const listening = screen === "listen";
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        <div className="mx-auto flex max-w-2xl flex-col items-center gap-6 pt-2">
+          <div className="w-full">
+            <p className="text-center text-[11px] font-bold uppercase tracking-wider text-module-speaking">Part 1 · model answer</p>
+            <p className="mt-1 text-center text-sm text-muted">{set.question}</p>
+          </div>
+          <p className="w-full rounded-2xl border border-border bg-surface px-5 py-5 text-[19px] leading-[1.9] tracking-tight" aria-live="off">
+            {tokens.map((t, i) => (
+              <span
+                key={i}
+                className={cn(
+                  "mr-[0.3em] inline-block rounded px-0.5 transition-colors duration-100",
+                  i < at && "text-foreground/45",
+                  // The word the model is on. While shadowing it also reports
+                  // the reader: filled while they are audible, hollow while
+                  // they are not — so dropping out is something you see as it
+                  // happens rather than something explained to you afterwards.
+                  i === at && playing && !speech.isRecording && "bg-primary/20 text-foreground",
+                  i === at && playing && speech.isRecording && live && "bg-module-speaking text-white",
+                  i === at &&
+                    playing &&
+                    speech.isRecording &&
+                    !live &&
+                    "text-foreground ring-1 ring-inset ring-coral/60",
+                  i > at && "text-foreground/85",
+                )}
+              >
+                {t.text}
+              </span>
+            ))}
+          </p>
+
+          {listening ? (
+            <button type="button" className={ACTION} onClick={() => void play()} disabled={playing}>
+              <SpeakerHigh size={18} weight="fill" /> {at === -1 ? "Play the model" : "Play again"}
+            </button>
+          ) : (
+            <RecordControl recording={speech.isRecording} seconds={speech.durationSec} cap={CAP} onStart={() => void shadow()} onStop={speech.stop} disabled={playing && !speech.isRecording} />
+          )}
+          {speech.error && <p className="text-sm text-coral">{speech.error}</p>}
+        </div>
+      </div>
+      {listening ? (
+        <Band
+          tone="plain"
+          body="Listen once for the rhythm. Which words are loud? Where does the voice drop?"
+          action={
+            <button type="button" className={ACTION} disabled={at === -1 || playing} onClick={() => setScreen("shadow")}>
+              Shadow it <ArrowRight size={16} weight="bold" />
+            </button>
+          }
+        />
+      ) : (
+        <Band
+          tone="plain"
+          body={speech.isRecording ? "Speak with the voice. Stay a half-word behind it." : "Press record. The model starts as you do — speak over it."}
+          action={
+            !speech.isRecording ? (
+              <button type="button" className={GHOST} onClick={() => setScreen("listen")}>
+                <Play size={14} weight="fill" /> Hear it again
+              </button>
+            ) : undefined
+          }
+        />
+      )}
+    </div>
+  );
+}

@@ -31,10 +31,10 @@ import {
   say,
   type Edge,
   type Field,
-  type Job,
   type JobKind,
   type Lang,
 } from "@/data/kasb/layout";
+import type { TeaserJob } from "@/lib/kasb/body";
 import { COUNTRY_CODE, peakPay } from "@/data/kasb/pay";
 import { fieldCopy } from "@/data/kasb/field-copy";
 import { sourcedIdsOf, type KasbSource } from "@/data/kasb/sources-core";
@@ -141,7 +141,7 @@ export function CareerMap({
    * bundle to draw one landscape. Props keep the reader's download to the
    * field they opened.
    */
-  jobs: Job[];
+  jobs: TeaserJob[];
   edges: Edge[];
   sources: KasbSource[];
 }) {
@@ -649,7 +649,7 @@ function Plate({
   onSelect,
   onPeek,
 }: {
-  job: Job;
+  job: TeaserJob;
   /** Column centre in board pixels — `job.x` after the centring offset. */
   left: number;
   /** Row centre in board pixels — `job.y` after the row stretch. */
