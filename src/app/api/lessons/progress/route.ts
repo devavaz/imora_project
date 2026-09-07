@@ -113,12 +113,15 @@ export async function POST(request: Request) {
 
     // `awarded` is false on a re-finish (the completion map is idempotent), so
     // it carries the difference between "learned something" and "opened it
-    // again" without a second event name.
+    // again" without a second event name — which is what this comment claimed
+    // while the property was not actually sent, leaving the funnel unable to
+    // tell a first completion from a reread.
     trackServerAsync("lesson_completed", user.uid, {
       kind,
       key: lesson.key,
       flawless: body.flawless === true,
       bonus,
+      awarded: result.firstTime,
     });
 
     return NextResponse.json({ ok: true, key: lesson.key, bonus, ...result });

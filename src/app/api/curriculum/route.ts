@@ -21,6 +21,12 @@ export async function GET(req: Request) {
     ]);
     // An admin's response carries unpublished sections, so it must never enter
     // a shared cache. Everyone else gets the same public document as before.
+    //
+    // `Vary: Cookie` is the other half of that, and without it the first half
+    // does nothing: the two responses share a URL, so a CDN that cached the
+    // public one would keep serving it to the admin — and, far worse, one that
+    // happened to cache an admin's would serve the unpublished course to
+    // everyone. Varying on the cookie makes them different cache entries.
     return NextResponse.json(
       { skills },
       {
@@ -28,6 +34,7 @@ export async function GET(req: Request) {
           "Cache-Control": isAdmin
             ? "private, no-store"
             : "public, s-maxage=3600, stale-while-revalidate=86400",
+          Vary: "Cookie",
         },
       },
     );

@@ -36,6 +36,7 @@ export async function POST(req: Request) {
       ok: true,
       code: result.code,
       trialGranted: result.trialGranted,
+      trialSkipped: result.trialSkipped ?? null,
       trialDays: result.trialDays,
       proExpiresAt: result.proExpiresAt,
       alreadyClaimed: result.alreadyClaimed,

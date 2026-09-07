@@ -21,15 +21,36 @@ import { createHash } from "node:crypto";
  * the uid straight back on the wire in a form anyone could reverse. Prefer a
  * dedicated `PUBLIC_ID_SALT`; the fallbacks are secrets that are already
  * required server-side, so a deploy cannot silently end up unsalted.
+ *
+ * "Cannot silently" was the claim; `|| ""` was the code. An environment
+ * missing all three fell through to the empty string and the board shipped
+ * reversible ids with nothing anywhere to say so — the one failure this whole
+ * module exists to prevent, arriving as the quietest possible default. So the
+ * empty case throws in production instead. Development gets a fixed
+ * placeholder, because a local board with no secrets configured is not a leak
+ * and refusing to render one helps nobody.
  */
-const SALT =
-  process.env.PUBLIC_ID_SALT ||
-  process.env.CRON_SECRET ||
-  process.env.FIREBASE_PRIVATE_KEY ||
-  "";
+const DEV_SALT = "dev-only-unsalted-public-id";
+
+function resolveSalt(): string {
+  const salt =
+    process.env.PUBLIC_ID_SALT ||
+    process.env.CRON_SECRET ||
+    process.env.FIREBASE_PRIVATE_KEY ||
+    "";
+  if (salt) return salt;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "publicFieldId: no salt configured (set PUBLIC_ID_SALT). Refusing to " +
+        "hash account ids unsalted — see lib/leaderboard/public-id.ts.",
+    );
+  }
+  return DEV_SALT;
+}
 
 /** Stable per-account, so a learner keeps the same doodle between loads. */
 export function publicFieldId(uid: string): string {
   if (!uid) return "";
-  return createHash("sha256").update(`${SALT}:leaderboard:${uid}`).digest("hex").slice(0, 16);
+  const salt = resolveSalt();
+  return createHash("sha256").update(`${salt}:leaderboard:${uid}`).digest("hex").slice(0, 16);
 }

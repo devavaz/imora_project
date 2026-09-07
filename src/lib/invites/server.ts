@@ -92,8 +92,14 @@ export type ClaimInviteResult =
   | {
       ok: true;
       code: string;
-      /** False when the inviter has exhausted INVITE_TRIAL_CAP. */
+      /** True only when Pro days were actually written. */
       trialGranted: boolean;
+      /**
+       * Why not, when `trialGranted` is false: `"cap"` — the inviter has spent
+       * their INVITE_TRIAL_CAP; `"already-pro"` — the account is lifetime, so
+       * there was nothing to extend. Null when a trial was granted.
+       */
+      trialSkipped?: "cap" | "already-pro" | null;
       trialDays: number;
       proExpiresAt: string | null;
       alreadyClaimed: boolean;
@@ -194,14 +200,25 @@ export async function claimInvite(opts: {
         INVITE_TRIAL_DAYS,
         INVITE_TRIAL_PLAN,
       );
+    }
+
+    /**
+     * **The grant decides this, not the cap.** `grantProDaysInTx` returns
+     * `null` when it correctly declines — a lifetime account, where writing an
+     * expiry would take Pro *away*. Reading `underCap` as "granted" then told
+     * that reader "7 days of Pro unlocked" when nothing had changed, stamped
+     * `trialGrantedAt`, and burned one of the inviter's twenty trials on a
+     * grant that never happened. Only a real grant costs the inviter anything.
+     */
+    const trialGranted = proExpiresAt !== null;
+    if (trialGranted) {
       // Only a granted trial counts against the cap, so a stream of
       // already-Pro friends does not burn an inviter's allowance.
       tx.set(inviterRef, { inviteTrialsGranted: granted + 1 }, { merge: true });
+      // The row already exists — `tx.claim` wrote it. Only the trial stamp was
+      // unknown at that point, so this fills it in rather than rewriting it.
+      tx.set(inviteRef, { trialGrantedAt: ts }, { merge: true });
     }
-
-    // The row already exists — `tx.claim` wrote it. Only the trial stamp was
-    // unknown at that point, so this fills it in rather than rewriting it.
-    if (underCap) tx.set(inviteRef, { trialGrantedAt: ts }, { merge: true });
 
     // Flat fields, not a nested object: `set(..., { merge: true })` on this
     // store replaces a top-level object wholesale (see lib/db/patch.ts), so a
@@ -215,7 +232,12 @@ export async function claimInvite(opts: {
     return {
       ok: true as const,
       code: codeDoc.code,
-      trialGranted: underCap,
+      trialGranted,
+      // Why there was no trial, so the two cases can be told apart on screen:
+      // an exhausted link is the inviter's doing, an already-Pro account is
+      // the reader's own, and "this link has given out all its free trials" is
+      // simply false for the second.
+      trialSkipped: trialGranted ? null : underCap ? ("already-pro" as const) : ("cap" as const),
       trialDays: INVITE_TRIAL_DAYS,
       proExpiresAt,
       alreadyClaimed: false,

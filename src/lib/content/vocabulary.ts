@@ -189,6 +189,20 @@ export type VocabStats = {
   maxDeck: number;
 };
 
+/**
+ * What a caller shows when the corpus could not be read. Not a fallback the
+ * loader ever returns — `getVocabStats` still throws, because a vocabulary
+ * surface without a corpus is broken — but a surface where the decks are one
+ * card among many (the dashboard) renders this instead of failing whole.
+ */
+export const EMPTY_VOCAB_STATS: VocabStats = {
+  decks: [],
+  deckCount: 0,
+  totalSlots: 0,
+  distinctWords: 0,
+  maxDeck: 1,
+};
+
 let statsCache: Promise<VocabStats> | undefined;
 
 /** Deck sizes for summary cards. Derived from the files, never typed by hand. */

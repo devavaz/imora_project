@@ -136,6 +136,13 @@ export default function InviteCapture() {
           toast.success(`${json.trialDays} days of Pro unlocked`, {
             description: "Your friend's invite is active — AI feedback is on.",
           });
+        } else if (json?.trialSkipped === "already-pro") {
+          // Nothing was granted because there was nothing to extend — this
+          // account already has Pro for good. Saying the link was exhausted
+          // would blame the inviter for the reader's own subscription.
+          toast.info("Invite accepted", {
+            description: "You already have Pro, so there was nothing to add.",
+          });
         } else {
           // The inviter is out of trials. Say so plainly rather than
           // pretending nothing happened; they are still linked, so their
