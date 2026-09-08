@@ -1,8 +1,12 @@
 import "server-only";
 
 import index from "@content/admission/universities/index.json";
-import { COUNTRIES } from "@/components/admission/country-flags";
-import type { CountryCode } from "@/components/admission/country-flags";
+/* From `country-meta`, never from `country-flags`: that module is
+   `"use client"`, and a value imported across the boundary arrives as a
+   client reference, not the object — `"gb" in COUNTRIES` was `false` in the
+   production build and this validator rejected every row in the corpus. */
+import { isCountryCode } from "@/components/admission/country-meta";
+import type { CountryCode } from "@/components/admission/country-meta";
 import type { SourceField, UniRow, UniSource } from "@/lib/admission/university-row";
 import { MOCK_UNIVERSITIES } from "@/data/admission/universities-mock";
 import { arr, nonEmpty, num, obj, oneOf, opt, str, ContentError } from "./validate";
@@ -47,8 +51,8 @@ const httpsUrl = (v: unknown, p: string) => {
 
 const countryCode = (v: unknown, p: string) => {
   const s = nonEmpty(v, p);
-  if (!(s in COUNTRIES)) throw new ContentError(p, `unknown country code "${s}"`);
-  return s as CountryCode;
+  if (!isCountryCode(s)) throw new ContentError(p, `unknown country code "${s}"`);
+  return s;
 };
 
 const SOURCE_FIELDS = [

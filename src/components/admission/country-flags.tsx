@@ -2,6 +2,8 @@
 
 import { useId } from "react";
 
+import { COUNTRY_META, type CountryCode, type CountryMetaData } from "./country-meta";
+
 /**
  * Country identity for the admission packages — flag, names, accent.
  *
@@ -21,36 +23,12 @@ import { useId } from "react";
  * here in the rectangular form used everywhere outside Swiss officialdom.
  */
 
-export type CountryCode =
-  | "it"
-  | "ch"
-  | "de"
-  | "gb"
-  | "kr"
-  | "tr"
-  | "us"
-  | "ca"
-  | "au"
-  | "at"
-  | "pl"
-  | "hu"
-  | "cn"
-  | "jp"
-  | "nl"
-  | "fr"
-  | "es"
-  | "ie"
-  | "cz"
-  | "lv"
-  | "lt"
-  | "ae"
-  | "my"
-  | "fi"
-  | "se"
-  | "hk"
-  | "tw"
-  | "nz"
-  | "no";
+/* `CountryCode` and the registry's data now live in `country-meta.ts`, which
+   carries no `"use client"` directive — see the note at the top of that file
+   for why a server module cannot read a value through this one. Re-exported
+   here so the existing import sites keep working. */
+export type { CountryCode } from "./country-meta";
+export { COUNTRY_META, isCountryCode } from "./country-meta";
 
 type SvgProps = { className?: string; style?: React.CSSProperties };
 
@@ -854,48 +832,49 @@ function MotifMY({ className, style }: SvgProps) {
 
 /* --------------------------------------------------------------- registry */
 
-export interface CountryMeta {
-  /** English name — the card headline. */
-  name: string;
-  /** The country's own name for itself. The card's quiet authenticity tell. */
-  endonym: string;
-  /** Drawn from the flag, dark enough to carry white text on the CTA pill. */
-  accent: string;
+export interface CountryMeta extends CountryMetaData {
   Flag: (props: SvgProps) => React.ReactElement;
   Motif: (props: SvgProps) => React.ReactElement;
 }
 
-export const COUNTRIES: Record<CountryCode, CountryMeta> = {
-  it: { name: "Italy", endonym: "Italia", accent: "#007A3D", Flag: FlagIT, Motif: MotifIT },
-  ch: { name: "Switzerland", endonym: "Svizzera", accent: "#D52B1E", Flag: FlagCH, Motif: MotifCH },
-  de: { name: "Germany", endonym: "Deutschland", accent: "#8A6D1F", Flag: FlagDE, Motif: MotifDE },
-  gb: { name: "United Kingdom", endonym: "Great Britain", accent: "#012169", Flag: FlagGB, Motif: MotifGB },
-  kr: { name: "South Korea", endonym: "한국 · Hanguk", accent: "#0047A0", Flag: FlagKR, Motif: MotifKR },
-  tr: { name: "Türkiye", endonym: "Türkiye", accent: "#B01823", Flag: FlagTR, Motif: MotifTR },
-  us: { name: "United States", endonym: "United States", accent: "#0A3161", Flag: FlagUS, Motif: MotifUS },
-  ca: { name: "Canada", endonym: "Canada", accent: "#A5112A", Flag: FlagCA, Motif: MotifCA },
-  au: { name: "Australia", endonym: "Australia", accent: "#00247D", Flag: FlagAU, Motif: MotifAU },
-  at: { name: "Austria", endonym: "Österreich", accent: "#C8102E", Flag: FlagAT, Motif: MotifAT },
-  pl: { name: "Poland", endonym: "Polska", accent: "#B01D3C", Flag: FlagPL, Motif: MotifPL },
-  hu: { name: "Hungary", endonym: "Magyarország", accent: "#3F6647", Flag: FlagHU, Motif: MotifHU },
-  cn: { name: "China", endonym: "中国 · Zhongguo", accent: "#B8210D", Flag: FlagCN, Motif: MotifCN },
-  jp: { name: "Japan", endonym: "日本 · Nihon", accent: "#BC002D", Flag: FlagJP, Motif: MotifJP },
-  nl: { name: "Netherlands", endonym: "Nederland", accent: "#21468B", Flag: FlagNL, Motif: MotifNL },
-  fr: { name: "France", endonym: "France", accent: "#002395", Flag: FlagFR, Motif: MotifFR },
-  es: { name: "Spain", endonym: "España", accent: "#AA151B", Flag: FlagES, Motif: MotifES },
-  ie: { name: "Ireland", endonym: "Éire", accent: "#0E7A4C", Flag: FlagIE, Motif: MotifIE },
-  cz: { name: "Czechia", endonym: "Česko", accent: "#11457E", Flag: FlagCZ, Motif: MotifCZ },
-  lv: { name: "Latvia", endonym: "Latvija", accent: "#8E2A32", Flag: FlagLV, Motif: MotifLV },
-  lt: { name: "Lithuania", endonym: "Lietuva", accent: "#046A38", Flag: FlagLT, Motif: MotifLT },
-  ae: { name: "United Arab Emirates", endonym: "الإمارات · al-Imarat", accent: "#00732F", Flag: FlagAE, Motif: MotifAE },
-  no: { name: "Norway", endonym: "Norge", accent: "#BA0C2F", Flag: FlagNO, Motif: MotifNO },
-  se: { name: "Sweden", endonym: "Sverige", accent: "#006AA7", Flag: FlagSE, Motif: MotifSE },
-  hk: { name: "Hong Kong", endonym: "香港", accent: "#DE2910", Flag: FlagHK, Motif: MotifHK },
-  tw: { name: "Taiwan", endonym: "臺灣", accent: "#000095", Flag: FlagTW, Motif: MotifTW },
-  nz: { name: "New Zealand", endonym: "Aotearoa", accent: "#00247D", Flag: FlagNZ, Motif: MotifNZ },
-  fi: { name: "Finland", endonym: "Suomi", accent: "#003580", Flag: FlagFI, Motif: MotifFI },
-  my: { name: "Malaysia", endonym: "Malaysia", accent: "#010066", Flag: FlagMY, Motif: MotifMY },
+/* Only the drawings are listed here; name, endonym and accent come off
+   `COUNTRY_META`. Two lists to keep in step was how Switzerland ended up with
+   an accent in one and not the other. */
+const ART: Record<CountryCode, Pick<CountryMeta, "Flag" | "Motif">> = {
+  it: { Flag: FlagIT, Motif: MotifIT },
+  ch: { Flag: FlagCH, Motif: MotifCH },
+  de: { Flag: FlagDE, Motif: MotifDE },
+  gb: { Flag: FlagGB, Motif: MotifGB },
+  kr: { Flag: FlagKR, Motif: MotifKR },
+  tr: { Flag: FlagTR, Motif: MotifTR },
+  us: { Flag: FlagUS, Motif: MotifUS },
+  ca: { Flag: FlagCA, Motif: MotifCA },
+  au: { Flag: FlagAU, Motif: MotifAU },
+  at: { Flag: FlagAT, Motif: MotifAT },
+  pl: { Flag: FlagPL, Motif: MotifPL },
+  hu: { Flag: FlagHU, Motif: MotifHU },
+  cn: { Flag: FlagCN, Motif: MotifCN },
+  jp: { Flag: FlagJP, Motif: MotifJP },
+  nl: { Flag: FlagNL, Motif: MotifNL },
+  fr: { Flag: FlagFR, Motif: MotifFR },
+  es: { Flag: FlagES, Motif: MotifES },
+  ie: { Flag: FlagIE, Motif: MotifIE },
+  cz: { Flag: FlagCZ, Motif: MotifCZ },
+  lv: { Flag: FlagLV, Motif: MotifLV },
+  lt: { Flag: FlagLT, Motif: MotifLT },
+  ae: { Flag: FlagAE, Motif: MotifAE },
+  no: { Flag: FlagNO, Motif: MotifNO },
+  se: { Flag: FlagSE, Motif: MotifSE },
+  hk: { Flag: FlagHK, Motif: MotifHK },
+  tw: { Flag: FlagTW, Motif: MotifTW },
+  nz: { Flag: FlagNZ, Motif: MotifNZ },
+  fi: { Flag: FlagFI, Motif: MotifFI },
+  my: { Flag: FlagMY, Motif: MotifMY },
 };
+
+export const COUNTRIES: Record<CountryCode, CountryMeta> = Object.fromEntries(
+  (Object.keys(COUNTRY_META) as CountryCode[]).map((c) => [c, { ...COUNTRY_META[c], ...ART[c] }]),
+) as Record<CountryCode, CountryMeta>;
 
 /**
  * The flag at chip size, in its "stamped on" housing — square-ish corners, a
