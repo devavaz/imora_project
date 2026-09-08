@@ -20,6 +20,7 @@ import {
   telegramChatUrl,
 } from "@/lib/telegram";
 import type { AppliedReferral } from "./referral-code-box";
+import { track } from "@/lib/analytics/client";
 
 interface Props {
   plan: ModalPlan;
@@ -78,6 +79,20 @@ export function PaymentModal({ plan, onClose, referral = null }: Props) {
     }),
   );
 
+  // Opening the modal is the checkout step; picking a method is the next one.
+  // Both are needed: the gap between them is people who reached the payment
+  // screen and could not see a way to pay they were willing to use.
+  useEffect(() => {
+    track("checkout_started", {
+      plan,
+      amount_som: metrics.totalPrice,
+      discount_pct: discount.pct,
+      discount_source: discount.source,
+    });
+    // Plan-scoped: reopening the modal on another plan is another checkout.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -100,6 +115,7 @@ export function PaymentModal({ plan, onClose, referral = null }: Props) {
   }
 
   async function handleLemonSqueezy() {
+    track("checkout_method_selected", { plan, method: "card" });
     setLoading(true);
     setError(null);
     try {
@@ -205,6 +221,7 @@ export function PaymentModal({ plan, onClose, referral = null }: Props) {
               <button
                 type="button"
                 onClick={() => {
+                  track("checkout_method_selected", { plan, method: "uzcard" });
                   setError(null);
                   setStep("uzcard");
                 }}

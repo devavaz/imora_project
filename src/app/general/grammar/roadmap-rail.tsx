@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Check, ListBullets, Lock, Path, X } from "@phosphor-icons/react";
-import { CHAPTERS, LESSONS } from "./grammar-data";
+import { ArrowRight, CaretDown, Check, ListBullets, Lock, Path, X } from "@phosphor-icons/react";
 
 /** Minimum a path rail needs — IELTS Curriculum and The Road both fit. */
 export type PathNode = {
@@ -42,13 +41,25 @@ type Placed = {
   chapterMark: string | null;
 };
 
+/**
+ * `visible` is the indices to draw, which is not always a suffix: a collapsed
+ * foundation hides the middle and keeps the preface, because the preface is the
+ * argument for the reader's own road and hiding it opens the course on a
+ * lesson.
+ *
+ * Indices stay absolute. Everything outside this file — selection, the live
+ * marker, `extraLocked` — addresses the whole road, and a rail that renumbered
+ * its own tiles would silently point all of it at the wrong lesson.
+ */
 function place(
   lessons: PathNode[],
   chapters: Record<string, { label: string }>,
+  visible: number[],
 ): { items: Placed[]; height: number } {
   let y = G.padTop;
-  const items = lessons.map((lesson, index) => {
-    const startsChapter = index > 0 && lesson.chapter !== lessons[index - 1].chapter;
+  const items = visible.map((index, slot) => {
+    const lesson = lessons[index];
+    const startsChapter = slot > 0 && lesson.chapter !== lessons[visible[slot - 1]].chapter;
     if (startsChapter) y += G.chapterGap;
     const dx = G.laneX[index % G.laneX.length];
     const item: Placed = {
@@ -64,12 +75,19 @@ function place(
   return { items, height: y - G.stepY + G.node + G.padBottom };
 }
 
-type State = "done" | "now" | "open" | "locked";
+/**
+ * `foundation` is a node before the reader's own starting point: open, not
+ * locked, and drawn quieter than the road ahead. It is the state that makes
+ * "level is a starting point, not a filter" visible — the work is there, the
+ * reader may take it or check it, and it is not what they are here for.
+ */
+type State = "done" | "now" | "open" | "foundation" | "locked";
 
 const TILE: Record<State, string> = {
   done: "bg-primary/10 ring-1 ring-primary/25",
   now: "bg-primary ring-1 ring-primary shadow-[0_10px_28px_-10px_var(--brand-glow)]",
   open: "bg-white ring-1 ring-black/[0.07]",
+  foundation: "bg-surface/70 ring-1 ring-black/[0.04]",
   locked: "bg-surface ring-1 ring-black/[0.05]",
 };
 
@@ -77,6 +95,7 @@ const GLYPH: Record<State, string> = {
   done: "text-primary",
   now: "text-white",
   open: "text-foreground/75",
+  foundation: "text-foreground/45",
   locked: "text-foreground/40",
 };
 
@@ -87,10 +106,12 @@ export default function RoadmapRail({
   selectedIndex,
   onSelect,
   onStart,
-  lessons = LESSONS,
-  chapters = CHAPTERS,
+  lessons,
+  chapters,
   title = "The Road",
   extraLocked,
+  review,
+  foundationBefore = 0,
 }: {
   doneIds: Set<string>;
   /**
@@ -103,15 +124,49 @@ export default function RoadmapRail({
   selectedIndex: number;
   onSelect: (index: number) => void;
   onStart: () => void;
-  lessons?: PathNode[];
-  chapters?: Record<string, { label: string }>;
+  /** Required, not defaulted: a default pinned The Road's whole corpus into
+   *  every bundle that drew this rail, `/grammar` included, where it is never
+   *  read. Each road passes its own. */
+  lessons: PathNode[];
+  chapters: Record<string, { label: string }>;
   title?: string;
   /** Extra lock (e.g. Pro) on top of the sequential path lock. */
   extraLocked?: (index: number) => boolean;
+  /**
+   * Rendered under the control, above the road — `/grammar` puts its review
+   * tile here. It sits in the header rather than the footer because it is a
+   * fact about the whole road (what the reader owes it), not an action on the
+   * lesson currently open; the footer belongs to the lesson. The Road passes
+   * nothing and its header keeps its old shape.
+   */
+  review?: ReactNode;
+  /**
+   * Index of the reader's own first node. Everything before it is foundation:
+   * open, drawn quieter, collapsed behind one row by default, and excluded
+   * from the progress figures — a Band 7 reader should not read "3/80" because
+   * the road now contains the beginner course they were never going to walk.
+   *
+   * Defaults to 0, which is The Road's behaviour unchanged.
+   */
+  foundationBefore?: number;
 }) {
+  /** Collapsed by default whenever there is a foundation to collapse. */
+  const [showFoundation, setShowFoundation] = useState(false);
+  /**
+   * The preface (index 0) is never folded away — it is this reader's own, and
+   * it is the node that says what the road is for.
+   */
+  const hidden = showFoundation ? 0 : Math.min(foundationBefore, lessons.length);
+  const visible = useMemo(() => {
+    const out: number[] = [];
+    for (let i = 0; i < lessons.length; i++) {
+      if (i === 0 || i >= hidden) out.push(i);
+    }
+    return out;
+  }, [lessons.length, hidden]);
   const { items, height } = useMemo(
-    () => place(lessons, chapters),
-    [lessons, chapters],
+    () => place(lessons, chapters, visible),
+    [lessons, chapters, visible],
   );
   const [indexOpen, setIndexOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -128,7 +183,11 @@ export default function RoadmapRail({
     x: G.width / 2 + item.dx,
     y: item.top + G.node / 2,
   }));
-  const walked = wire.slice(0, Math.min(currentIndex, items.length - 1) + 1);
+  // `wire` is indexed from the first *placed* tile, so the walked prefix has
+  // to be measured from there too — otherwise a collapsed foundation draws the
+  // progress line the length of the road behind it.
+  const walkedTo = visible.findIndex((i) => i >= currentIndex);
+  const walked = wire.slice(0, (walkedTo === -1 ? items.length - 1 : walkedTo) + 1);
   /** The reader is looking at some lesson other than the one they are up to. */
   const away = selectedIndex !== currentIndex;
 
@@ -139,9 +198,20 @@ export default function RoadmapRail({
         ? "done"
         : index === currentIndex
           ? "now"
-          : index < currentIndex
-            ? "open"
-            : "locked";
+          : index < foundationBefore
+            ? "foundation"
+            : index < currentIndex
+              ? "open"
+              : "locked";
+
+  /* Progress counts the reader's own road, not the whole curriculum. */
+  /** Nodes actually foldable: everything between the preface and the start. */
+  const foldable = Math.max(0, Math.min(foundationBefore, lessons.length) - 1);
+  const ownTotal = Math.max(1, lessons.length - foundationBefore);
+  const ownDone = lessons.reduce(
+    (n, lesson, i) => (i >= foundationBefore && doneIds.has(lesson.id) ? n + 1 : n),
+    0,
+  );
 
   return (
     <aside className="relative flex h-full min-h-0 flex-col overflow-hidden border-border/60 bg-surface/30 max-[1119px]:border-t min-[1120px]:border-l">
@@ -150,7 +220,7 @@ export default function RoadmapRail({
           <Path size={16} weight="duotone" className="text-primary" />
           <span className="text-sm font-bold text-foreground">{title}</span>
           <span className="tag ml-auto">
-            {doneIds.size}/{lessons.length}
+            {ownDone}/{ownTotal}
           </span>
         </div>
         {/* A count is a fact; a bar is a distance. The path is long enough that
@@ -158,16 +228,41 @@ export default function RoadmapRail({
         <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-border/70">
           <div
             className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
-            style={{ width: `${(doneIds.size / Math.max(1, lessons.length)) * 100}%` }}
+            style={{ width: `${(ownDone / ownTotal) * 100}%` }}
           />
         </div>
         {control}
+        {review}
       </header>
 
       <div
         ref={scrollRef}
         className="gp-fade relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain max-[1119px]:min-h-[62dvh]"
       >
+        {/* The foundation, folded away.
+            An Advanced reader meeting forty beginner tiles before their own
+            first lesson reads the road as "how much is left", which is the
+            thing the level filter was hiding content to avoid. One row says
+            the work exists and is theirs to take. */}
+        {foldable > 0 && (
+          <div className="mx-auto px-4 pt-3" style={{ width: G.width }}>
+            <button
+              type="button"
+              onClick={() => setShowFoundation((open) => !open)}
+              aria-expanded={showFoundation}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-surface/70 px-3 py-2 text-[11px] font-bold text-muted ring-1 ring-black/[0.04] transition-colors hover:bg-surface hover:text-foreground"
+            >
+              {showFoundation
+                ? "Hide earlier lessons"
+                : `${foldable} earlier ${foldable === 1 ? "lesson" : "lessons"}`}
+              <CaretDown
+                size={11}
+                weight="bold"
+                className={showFoundation ? "rotate-180 transition-transform" : "transition-transform"}
+              />
+            </button>
+          </div>
+        )}
         <div className="relative mx-auto" style={{ width: G.width, height }}>
           <svg
             className="pointer-events-none absolute inset-0"
@@ -282,8 +377,8 @@ export default function RoadmapRail({
           aria-label="All lessons"
           className={
             away
-              ? "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface text-muted ring-1 ring-black/[0.06] transition-all hover:text-foreground active:scale-[0.97]"
-              : "flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-surface text-sm font-bold text-muted ring-1 ring-black/[0.06] transition-all hover:text-foreground active:scale-[0.97]"
+              ? "btn-ghost flex w-11 shrink-0 items-center justify-center"
+              : "btn-ghost flex flex-1 items-center justify-center gap-2 text-sm font-bold"
           }
         >
           <ListBullets size={18} weight="bold" />
@@ -293,7 +388,7 @@ export default function RoadmapRail({
           <button
             type="button"
             onClick={onStart}
-            className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-white px-6 py-3 text-sm font-bold text-primary ring-1 ring-primary/30 transition-all hover:bg-primary/[0.06] active:scale-[0.97]"
+            className="btn-solid flex flex-1 items-center justify-center gap-2 px-6 text-sm font-bold"
           >
             {doneIds.size > 0 ? "Continue" : "Start lesson"}
             <ArrowRight size={15} weight="bold" />

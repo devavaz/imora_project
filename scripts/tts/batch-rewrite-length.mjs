@@ -27,6 +27,7 @@ import {
 } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
+import { loadEpisodes } from "../lib/tts-episodes.mjs";
 import { needsLengthRewrite, nonNarrWords, estimateDurationSec } from "./script-length.mjs";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
@@ -93,7 +94,7 @@ function unlock(id) {
   }
 }
 
-const episodes = loadJson(join(ROOT, "src/data/tts/episodes.json"), []);
+const episodes = loadEpisodes();
 const epById = new Map(episodes.map((e) => [e.id, e]));
 
 const allIds = readdirSync(SCRIPTS_DIR)

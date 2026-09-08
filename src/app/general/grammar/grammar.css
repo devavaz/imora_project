@@ -45,7 +45,19 @@
  * forward button asks once to be pressed. Both are one-shot: a celebration
  * that loops stops being one. */
 .gp-burst { animation: gp-burst 640ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-.gp-cheer { animation: gp-cheer 900ms ease-out 160ms both; }
+/* The ring rides on its own layer, not on the button's box-shadow. An
+ * animation's declarations outrank every normal one, so animating box-shadow
+ * here would replace .btn-solid's side for the whole 1.06s and snap it back
+ * at the end — the button would arrive flat and grow a side. */
+.gp-cheer { position: relative; }
+.gp-cheer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: gp-cheer 900ms ease-out 160ms both;
+}
 
 @keyframes gp-deal {
   from { opacity: 0; transform: translateY(18px) scale(0.92); }
@@ -91,7 +103,7 @@
   .gp-shake,
   .gp-pop,
   .gp-burst,
-  .gp-cheer {
+  .gp-cheer::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
   }

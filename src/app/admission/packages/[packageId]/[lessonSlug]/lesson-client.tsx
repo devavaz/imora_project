@@ -12,6 +12,7 @@ import { LessonChrome, type LessonSegment } from "@/components/lesson/LessonChro
 import LessonProvenance from "@/components/lesson/LessonProvenance";
 import { LessonBody } from "@/components/admission/LessonBody";
 import { LessonNotes } from "@/components/admission/LessonNotes";
+import { LessonSteps } from "@/components/admission/LessonSteps";
 import { LessonVideo } from "@/components/admission/LessonVideo";
 import {
   findAdmissionLesson,
@@ -19,7 +20,7 @@ import {
   packageAccent,
   type AdmissionLessonBlock,
 } from "@/data/admission/packages";
-import { getAdmissionLessonSources } from "@/data/admission/sources";
+import type { LessonSource } from "@/data/courses/sources";
 import { useAdmissionProgress } from "@/lib/admission/lesson-notes";
 import { packageLessonKey } from "@/lib/lessons/keys";
 import { useLessonXp } from "@/lib/lessons/progress-client";
@@ -34,12 +35,14 @@ function pick(v: string | string[] | undefined): string {
 }
 
 /**
- * Lesson shell for admission packages: watch, read, take notes.
+ * Lesson shell for admission packages: watch, read, tick off the steps, take
+ * notes.
  *
  * Same `LessonChrome` player as course lessons (`variant="split"`) so the two
  * learning surfaces are one product — reading pane on the left, a working pane
  * on the right, one forward button in the footer. Courses put a knowledge check
- * in that right pane; packages have no quiz, so it holds the note pad.
+ * in that right pane; a package's equivalent is its own action items, so the
+ * pane holds this lesson's steps with the note pad beneath them.
  *
  * Completing a package lesson pays the same XP as a course lesson, through the
  * same server ledger (`lib/lessons/award`) — the header counters are live, not
@@ -48,7 +51,14 @@ function pick(v: string | string[] | undefined): string {
  * so clearing storage re-ticks the lesson but never re-pays it.
  * Unwritten lessons stay inert segments rather than dead links.
  */
-export function LessonClient({ blocks }: { blocks: AdmissionLessonBlock[] }) {
+export function LessonClient({
+  blocks,
+  sources,
+}: {
+  blocks: AdmissionLessonBlock[];
+  /** Resolved by the server page — see the note there. */
+  sources: LessonSource[];
+}) {
   const params = useParams();
   const packageId = pick(params.packageId);
   const lessonSlug = pick(params.lessonSlug);
@@ -89,7 +99,6 @@ export function LessonClient({ blocks }: { blocks: AdmissionLessonBlock[] }) {
   // Either store counts as finished: the device's own tick, or the server's —
   // which is the one that survives a new phone.
   const done = isDone(pkg.slug, lesson.slug) || isPaidFor(lessonKeyForXp);
-  const sources = getAdmissionLessonSources(pkg.slug, lesson.slug);
   const isLast = !next;
   const streak = profile?.streak || 0;
   const xp = profile?.xp || 0;
@@ -156,7 +165,7 @@ export function LessonClient({ blocks }: { blocks: AdmissionLessonBlock[] }) {
       nextHref={nextOpen && next ? `${packagePath}/${next.slug}` : null}
       segments={segments}
       barColor={accent}
-      asideLabel="Qaydlar"
+      asideLabel="Qadamlar"
       headerRight={
         /* Counters, not chips — the player header carries one accent (the
            track), so pills would fight it for attention. */
@@ -191,7 +200,19 @@ export function LessonClient({ blocks }: { blocks: AdmissionLessonBlock[] }) {
       }
       title={lesson.title}
       aside={
-        <LessonNotes packageSlug={pkg.slug} lessonSlug={lesson.slug} accent={accent} />
+        /* The working pane, in the order the reader needs it: the lesson's
+           steps first — they are this surface's answer to a course lesson's
+           knowledge check — and the free-text pad under them for what a
+           checklist cannot hold. It used to be the pad alone. */
+        <div className="space-y-3">
+          <LessonSteps
+            blocks={blocks}
+            packageSlug={pkg.slug}
+            lessonSlug={lesson.slug}
+            accent={accent}
+          />
+          <LessonNotes packageSlug={pkg.slug} lessonSlug={lesson.slug} accent={accent} />
+        </div>
       }
       footer={
         <button
@@ -225,7 +246,12 @@ export function LessonClient({ blocks }: { blocks: AdmissionLessonBlock[] }) {
     >
       <div className="space-y-6">
         <LessonVideo video={lesson.video} title={lesson.title} accent={accent} />
-        <LessonBody blocks={blocks} accent={accent} />
+        <LessonBody
+          blocks={blocks}
+          accent={accent}
+          packageSlug={pkg.slug}
+          lessonSlug={lesson.slug}
+        />
       </div>
     </LessonChrome>
     </ProExamGate>

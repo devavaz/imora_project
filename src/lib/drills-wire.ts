@@ -1,11 +1,9 @@
 // The drill wire contract — the question model, the drill shapes, and the
 // type catalogue that /api/drills/* puts on the wire.
 //
-// This lives in src/lib (not src/data) because it is shared truth: the mobile
-// app's `@shared` alias reaches exactly this folder, so declaring these here
-// is what lets both apps compile against one copy instead of hand-mirroring
-// twenty shapes. Keep this module pure — no imports, no React, no I/O —
-// or it stops being portable.
+// This lives in src/lib (not src/data) because it is shared truth: one copy
+// of twenty shapes instead of hand-mirrored declarations that drift. Keep this
+// module pure — no imports, no React, no I/O.
 //
 // The old declaration sites re-export from here, so existing imports of
 // `@/data/cambridge/types`, `@/data/drills/types`, `@/data/drills/constants`
@@ -41,11 +39,16 @@ export interface QuestionItem {
   number: number;          // 1..40
   prompt: string;          // The stem / statement / sentence-with-blank
   options?: Choice[];      // For multiple_choice / multiple_choice_multi
-  // Verbatim passage excerpt(s) that justify the answer. Used by the drill
-  // renderer to highlight relevant text when the user checks an answer.
+  // Verbatim passage excerpt(s) the answer turns on. Used by the drill renderer
+  // to highlight relevant text when the user checks an answer.
   // Use a string for single-answer types (MC, TFNG, YNGN, matching).
   // Use string[] for multiple_choice_multi — one entry per correct answer.
-  // Leave undefined for NOT GIVEN / NOT GIVEN items (nothing to highlight).
+  //
+  // On a NOT GIVEN item this is the *near miss*: the line the statement comes
+  // closest to, which still never states it. The renderer labels it differently
+  // ("the closest the passage comes"), because highlighting it as proof would
+  // teach the opposite of the answer. It is optional there and always was, but
+  // omitting it is no longer silence — the runner explains why nothing lit up.
   evidence?: string | string[];
 }
 
@@ -237,6 +240,12 @@ export type DrillSubmitResult = {
   correctAnswers: Record<string, AnswerValue>;
   /** Listening only, revealed for review. */
   transcript?: string;
+  /**
+   * Listening only: when each answer is said, so review can replay the seconds
+   * that carried it. Absent until `scripts/tts/align-answers.ts` has run for
+   * that episode — the marked transcript works without it.
+   */
+  answerTimings?: Record<string, { at: number; from: number; to: number }>;
 };
 
 /* ── The type catalogue ─────────────────────────────────────────────────── */

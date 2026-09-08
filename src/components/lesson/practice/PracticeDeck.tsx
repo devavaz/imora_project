@@ -3,13 +3,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
+  ArrowsLeftRight,
   Cards,
   CheckCircle,
   Eye,
   Lightbulb,
+  ListBullets,
+  Keyboard,
   ListChecks,
   MagnifyingGlass,
   PuzzlePiece,
+  Quotes,
   Scales,
   SealCheck,
   Sparkle,
@@ -19,19 +23,25 @@ import {
 import {
   canonicalTokens,
   checkBuilder,
+  checkChoice,
   checkErrorHunt,
   checkFlashcard,
   checkGap,
+  checkMatch,
   checkVerdict,
   shuffledBank,
 } from "@/lib/exercises/check";
+import { slipsAdded } from "@/lib/exercises/typing";
 import { PRACTICE_BONUS_XP, isFlawless } from "@/lib/exercises/score";
 import type { Exercise, ExerciseKind, ExerciseResult } from "@/lib/exercises/types";
 import { playCorrect, playWrong } from "@/lib/sound";
+import Choice from "./Choice";
 import ErrorHunt from "./ErrorHunt";
 import Flashcard from "./Flashcard";
 import Gap from "./Gap";
+import Matching from "./Matching";
 import SentenceBuilder from "./SentenceBuilder";
+import Typing from "./Typing";
 import Verdict from "./Verdict";
 
 /**
@@ -51,6 +61,12 @@ import Verdict from "./Verdict";
  * Kind-specific state lives here rather than in the exercise components so that
  * they stay presentational — a new kind is a case in `check`/`render` and a
  * component, with no new state machine.
+ *
+ * `matching` is the one kind that answers more than once, and it needed no
+ * exception either: each refused pairing is an ordinary wrong attempt, and the
+ * exercise settles when the last pair lands. So "you do not move on until it is
+ * right" holds for a board exactly as it does for a single tap, and `firstTry`
+ * keeps meaning what it means everywhere else — solved without a miss.
  *
  * The flashcard is the one kind that grades itself, and it needs no exception:
  * "Bilmadim" is a wrong attempt like any other, so the card turns back to its
@@ -94,6 +110,15 @@ import Verdict from "./Verdict";
  * screens, and a pinned band is meaningless inside someone else's scroll.
  */
 
+/**
+ * How much clipping the settle scroll will correct, in CSS pixels.
+ *
+ * Comfortably more than the band is ever tall (it is one or two lines plus a
+ * button) and far less than a scrolling exercise's own overflow, so the effect
+ * fires for "the band clipped this" and not for "this was always long".
+ */
+const SETTLE_SCROLL_MAX = 260;
+
 /** The band's tint, which is the verdict. */
 const BAND = {
   right: { shell: "border-primary/25 bg-primary/[0.07]", head: "text-primary" },
@@ -103,18 +128,109 @@ const BAND = {
 } as const;
 
 /**
- * What each rung is called, and the mark it wears. The reader meets these five
- * over and over, so they are worth recognising at a glance — colour and icon do
- * that faster than a heading, and the name says what is being asked without the
+ * What each rung is called, and the mark it wears. The reader meets these over
+ * and over, so they are worth recognising at a glance — colour and icon do that
+ * faster than a heading, and the name says what is being asked without the
  * prompt having to re-explain the format.
+ *
+ * One colour per rung, and no two rungs share one: the tile is how a reader
+ * knows the format changed before they have read a word of the question.
+ *
+ * **It is drawn as a label, not as a headline**, because that is what it is.
+ * It used to be a saturated filled circle with a white glyph beside 15px bold
+ * coloured text — which made the rung name the second-loudest thing on a
+ * screen whose whole job is to be read in one order: question, options,
+ * verdict. It also matched nothing else in the app. Every other labelled thing
+ * here — a hub card's icon, a lesson's `WATCH OUT`, `THE VISUAL` over a drill's
+ * chart — is a *tinted* rounded tile with the glyph in the accent colour, and a
+ * small uppercase tracked label. This is that pattern, so the deck now reads as
+ * part of the same product as the page that launched it.
+ *
+ * The tint is `/10` rather than a named surface token because these seven hues
+ * have no surface tokens; the module colours do (`--color-module-*-surface`)
+ * and are used directly wherever a module, not a rung, is being named.
  */
-const KIND: Record<ExerciseKind, { label: string; Icon: typeof Cards; chip: string; text: string }> = {
-  flashcard: { label: "Recall card", Icon: Cards, chip: "bg-violet-500", text: "text-violet-600" },
-  verdict: { label: "Right or wrong", Icon: Scales, chip: "bg-amber-500", text: "text-amber-600" },
-  gap: { label: "Fill the gap", Icon: ListChecks, chip: "bg-blue", text: "text-blue" },
-  "error-hunt": { label: "Find the error", Icon: MagnifyingGlass, chip: "bg-coral", text: "text-coral" },
-  builder: { label: "Build the sentence", Icon: PuzzlePiece, chip: "bg-primary", text: "text-primary" },
+const KIND: Record<ExerciseKind, { label: string; Icon: typeof Cards; tint: string; text: string }> = {
+  flashcard: { label: "Recall card", Icon: Cards, tint: "bg-violet-500/10", text: "text-violet-600" },
+  choice: { label: "Pick the answer", Icon: ListBullets, tint: "bg-sky-500/10", text: "text-sky-600" },
+  verdict: { label: "Right or wrong", Icon: Scales, tint: "bg-amber-500/10", text: "text-amber-600" },
+  gap: { label: "Fill the gap", Icon: ListChecks, tint: "bg-blue/10", text: "text-blue" },
+  matching: { label: "Match the pairs", Icon: ArrowsLeftRight, tint: "bg-teal-500/10", text: "text-teal-600" },
+  "error-hunt": { label: "Find the error", Icon: MagnifyingGlass, tint: "bg-coral/10", text: "text-coral" },
+  builder: { label: "Build the sentence", Icon: PuzzlePiece, tint: "bg-primary/10", text: "text-primary" },
+  typing: { label: "Type it out", Icon: Keyboard, tint: "bg-indigo-500/10", text: "text-indigo-600" },
 };
+
+/**
+ * The `why` is the one piece of text a reader meets over and over, dozens of
+ * times a lesson, always in the same spot. Rendered the same way every time,
+ * it stops being read closely by the third exercise — the eye recognises the
+ * shape of "explanation paragraph" and skips to the button. Rotating the
+ * *presentation* keeps the same accurate sentence from going stale, without
+ * touching a single word of it: the text is authored once and stays exact,
+ * only the frame around it changes.
+ *
+ * Deliberately presentation-only. Splitting the sentence itself (into bullets,
+ * say) risks cutting a hand-written explanation mid-clause — this app teaches
+ * grammar, so a mangled sentence here would be the one place it couldn't
+ * afford to look careless. Every format below wraps `exercise.why` whole.
+ */
+const WHY_FORMATS = ["plain", "note", "quote", "label"] as const;
+type WhyFormat = (typeof WHY_FORMATS)[number];
+
+/** Border/icon accent per band tone, shared by the formats that need one. */
+const WHY_ACCENT: Record<keyof typeof BAND, string> = {
+  right: "border-primary/30",
+  wrong: "border-coral/30",
+  shown: "border-border",
+  plain: "border-border",
+};
+
+/** A different format than last time, so two in a row never look identical. */
+function pickWhyFormat(exclude?: WhyFormat): WhyFormat {
+  const pool = exclude ? WHY_FORMATS.filter((f) => f !== exclude) : WHY_FORMATS;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/** The `why` text, framed one of four ways. Same words, every format. */
+function WhyExplanation({
+  format,
+  text,
+  tone,
+}: {
+  format: WhyFormat;
+  text: string;
+  tone: keyof typeof BAND;
+}) {
+  const accent = WHY_ACCENT[tone];
+  const iconTone = BAND[tone].head;
+
+  if (format === "note") {
+    return (
+      <div className="mt-1.5 flex items-start gap-2">
+        <Lightbulb size={15} weight="fill" className={`mt-0.5 shrink-0 ${iconTone}`} />
+        <p className="text-sm leading-relaxed text-foreground/80">{text}</p>
+      </div>
+    );
+  }
+  if (format === "quote") {
+    return (
+      <blockquote className={`mt-1.5 border-l-2 pl-3 text-sm italic leading-relaxed text-foreground/80 ${accent}`}>
+        <Quotes size={14} weight="fill" className={`mb-1 block -scale-x-100 ${iconTone}`} />
+        {text}
+      </blockquote>
+    );
+  }
+  if (format === "label") {
+    return (
+      <div className="mt-1.5">
+        <p className={`mb-1 text-[10px] font-bold uppercase tracking-wide ${iconTone}`}>The reason</p>
+        <p className="text-sm leading-relaxed text-foreground/80">{text}</p>
+      </div>
+    );
+  }
+  return <p className="mt-1 text-sm leading-relaxed text-foreground/80">{text}</p>;
+}
 
 /** Chrome, so English — see the note on `COPY` in `app/grammar/stage.tsx`. */
 const COPY = {
@@ -146,10 +262,22 @@ const COPY = {
  * looking identical is the honest signal.
  */
 const ACTION =
-  "inline-flex shrink-0 items-center gap-2 self-start rounded-lg bg-primary px-8 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97]";
+  "btn-solid inline-flex shrink-0 items-center gap-2 self-start px-8 text-sm font-bold";
 
 /** Attempts a reader gets before the answer can be revealed. */
 const REVEAL_AFTER = 2;
+
+/**
+ * Mistyped keys before a `typing` exercise offers the same escape.
+ *
+ * It counts slips rather than attempts because typing has none: the exercise
+ * settles when the copy matches, so a reader who cannot make it match has no
+ * wrong answer to spend. Eight is well past a slip or two and well short of
+ * "typed the whole thing badly" — the point where a stuck key, a keyboard
+ * layout or a phone's own autocorrect is the likelier explanation than the
+ * reader, and being locked out of finishing the lesson is the real risk.
+ */
+const TYPING_REVEAL_SLIPS = 8;
 
 type Phase = "answering" | "settled";
 
@@ -183,6 +311,22 @@ export default function PracticeDeck({
   // Flashcard only: the face on show. Reset on advance with everything else,
   // and turned back over by a wrong attempt so the retry is a real re-test.
   const [flipped, setFlipped] = useState(false);
+  // Matching only: the board. `matched` is pair indices in solve order (the
+  // number a solved pair wears), `held` the left card waiting for a partner,
+  // `missed` the pairing that was refused and is still marked.
+  const [matched, setMatched] = useState<number[]>([]);
+  const [held, setHeld] = useState<number | null>(null);
+  const [missed, setMissed] = useState<[number, number] | null>(null);
+  // Typing only: the copy so far, and every position that was ever wrong.
+  // `slips` is not cleared by a backspace — the letter still cost the time it
+  // cost, and on test day the reader would still have read the sentence twice.
+  const [typed, setTyped] = useState("");
+  const [slips, setSlips] = useState<ReadonlySet<number>>(() => new Set());
+  // How this exercise's `why` is framed once it settles — rerolled per
+  // exercise (never twice running) so the explanation doesn't render the same
+  // way on every question, or on the next time this lesson is opened.
+  const [whyFormat, setWhyFormat] = useState<WhyFormat>(() => pickWhyFormat());
+  const lastWhyFormat = useRef(whyFormat);
 
   const finished = index >= exercises.length;
   const exercise = finished ? null : exercises[index];
@@ -195,6 +339,39 @@ export default function PracticeDeck({
   useEffect(() => {
     onProgress?.(results.length);
   }, [results.length, onProgress]);
+
+  /**
+   * The band takes its space from the question, so give back what it took.
+   *
+   * The pane and the band are siblings in a flex column: when the band appears
+   * the pane shrinks by its height, and a set of options that had exactly fitted
+   * is suddenly clipped at the bottom — the reader is shown the explanation of
+   * an answer they can no longer see. (Measured on a 1492 x 812 window, the
+   * marked key on a four-option overview question lost its last line.)
+   *
+   * It runs for a refused answer as well as a settled one: the "not yet" band
+   * is the same strip and clips the same options, and the reader is about to
+   * pick again from the list it is covering.
+   *
+   * Scrolling by exactly the overflow reveals the clipped tail and pushes the
+   * question up by no more than the band stole. `SETTLE_SCROLL_MAX` keeps it to
+   * that: an exercise long enough to have been scrolling already is left where
+   * the reader put it, since there is no "the band did this" to undo.
+   */
+  const banded = phase === "settled" || wasWrong;
+  useEffect(() => {
+    if (!banded) return;
+    const el = askRef.current;
+    if (!el || el.scrollTop !== 0) return;
+    const overflow = el.scrollHeight - el.clientHeight;
+    if (overflow > 0 && overflow <= SETTLE_SCROLL_MAX) el.scrollTo({ top: overflow });
+  }, [banded, index]);
+
+  useEffect(() => {
+    const next = pickWhyFormat(lastWhyFormat.current);
+    lastWhyFormat.current = next;
+    setWhyFormat(next);
+  }, [index]);
 
   const settle = useCallback(
     (correct: boolean, byReveal: boolean) => {
@@ -225,6 +402,7 @@ export default function PracticeDeck({
     if (!exercise || phase === "settled") return;
     let correct: boolean;
     if (exercise.kind === "flashcard") correct = checkFlashcard(exercise, i === 1);
+    else if (exercise.kind === "choice") correct = checkChoice(exercise, i);
     else if (exercise.kind === "verdict") correct = checkVerdict(exercise, i === 1);
     else if (exercise.kind === "gap") correct = checkGap(exercise, i);
     else if (exercise.kind === "error-hunt") correct = checkErrorHunt(exercise, i);
@@ -251,13 +429,99 @@ export default function PracticeDeck({
     }
   };
 
+  /**
+   * Matching, half one: take a left card. Also the board's reset — picking up
+   * a new card is the reader moving on from a refused pairing, so the mark and
+   * the wrong-answer band clear here rather than on a timer.
+   */
+  const takeLeft = (pair: number) => {
+    if (!exercise || exercise.kind !== "matching" || phase === "settled") return;
+    if (matched.includes(pair)) return;
+    setHeld(pair);
+    setMissed(null);
+    setWasWrong(false);
+  };
+
+  /**
+   * Matching, half two: drop it on a right card.
+   *
+   * The exercise settles only once every pair is placed, which is what keeps
+   * the deck's one rule ("you do not move on until it is right") intact across
+   * a kind that has several answers. Each refused pairing is an ordinary wrong
+   * attempt, so `firstTry` means a board solved without a single miss.
+   */
+  const dropRight = (pair: number) => {
+    if (!exercise || exercise.kind !== "matching" || phase === "settled") return;
+    if (held === null || matched.includes(pair)) return;
+    if (checkMatch(exercise, held, pair)) {
+      const done = [...matched, pair];
+      setMatched(done);
+      setHeld(null);
+      setMissed(null);
+      playCorrect();
+      if (done.length === exercise.pairs.length) settle(true, false);
+    } else {
+      setMissed([held, pair]);
+      setHeld(null);
+      wrongAttempt();
+    }
+  };
+
+  /**
+   * Typing: one keystroke.
+   *
+   * There is no Check button and no wrong attempt — the exercise settles the
+   * moment the copy matches, so "you do not move on until it is right" holds
+   * without any of the retry machinery. What a mistake costs is the time to
+   * go back for it, plus `firstTry`, which here means a clean copy.
+   */
+  const type = (next: string) => {
+    if (!exercise || exercise.kind !== "typing" || phase === "settled") return;
+    const target = exercise.text;
+    // Enter is swallowed in the component; this is the paste-shaped path (a
+    // dictation or IME commit) arriving at the same end.
+    const value = next.replace(/[\r\n]+/g, " ").slice(0, target.length);
+    const added = slipsAdded(target, typed, value).filter((i) => !slips.has(i));
+    const missedKeys = added.length > 0 ? new Set([...slips, ...added]) : slips;
+    if (missedKeys !== slips) setSlips(missedKeys);
+    setTyped(value);
+    if (value !== target) return;
+    playCorrect();
+    setPhase("settled");
+    setResults((prev) => [
+      ...prev,
+      {
+        id: exercise.id,
+        kind: exercise.kind,
+        // A clean copy, or it is not a first try. `settle` cannot be reused:
+        // it reads `attempts`, and a mistyped key is not an attempt — the
+        // reader never submitted a wrong answer, they corrected one.
+        firstTry: missedKeys.size === 0,
+        attempts: Math.max(1, missedKeys.size),
+        revealed: false,
+      },
+    ]);
+  };
+
   const reveal = () => {
     if (!exercise) return;
     if (exercise.kind === "flashcard") setFlipped(true);
+    else if (exercise.kind === "choice") setPicked(exercise.answer);
     else if (exercise.kind === "verdict") setPicked(exercise.correct ? 1 : 0);
     else if (exercise.kind === "gap") setPicked(exercise.answer);
     else if (exercise.kind === "error-hunt") setPicked(exercise.wrong);
-    else {
+    else if (exercise.kind === "typing") {
+      // Fill the box. Nothing is disclosed — the sentence was on screen the
+      // whole time — so this is a skip, and it is recorded as one.
+      setTyped(exercise.text);
+    } else if (exercise.kind === "matching") {
+      // Fill the board rather than only the pairs still open: a half-solved
+      // board plus a reveal reads as "these three are yours, those two are
+      // ours", which is a scoreboard the result already records properly.
+      setMatched(exercise.pairs.map((_, i) => i));
+      setHeld(null);
+      setMissed(null);
+    } else {
       const bank = shuffledBank(exercise);
       // Map the canonical tiles back onto bank positions, each used once, so
       // the revealed line is made of the same tiles the reader was moving.
@@ -289,6 +553,11 @@ export default function PracticeDeck({
     setPicked(null);
     setPlaced([]);
     setFlipped(false);
+    setMatched([]);
+    setHeld(null);
+    setMissed(null);
+    setTyped("");
+    setSlips(new Set());
     setHintOpen(false);
     if (next >= exercises.length) onDone(results);
   };
@@ -328,7 +597,9 @@ export default function PracticeDeck({
   if (!exercise) return null;
 
   const settled = phase === "settled";
-  const canReveal = !settled && attempts >= REVEAL_AFTER;
+  const canReveal =
+    !settled &&
+    (attempts >= REVEAL_AFTER || (exercise.kind === "typing" && slips.size >= TYPING_REVEAL_SLIPS));
   const isLast = index === exercises.length - 1;
 
   const kind = KIND[exercise.kind];
@@ -344,23 +615,29 @@ export default function PracticeDeck({
 
   return (
     <section className="flex h-full min-h-0 flex-col">
-      {/* The header stays at the top — it labels the screen — and the exercise
-          sits in the middle of what is left. A three-line error-hunt pinned to
-          the top of a tall pane leaves the reader looking at a field of white
-          with the answer they need somewhere above it; centred, the question is
-          where the eye already is. `my-auto` collapses to zero the moment the
-          content is taller than the space, so a long exercise simply scrolls. */}
+      {/* Label and question are one block, centred in the pane. A three-line
+          error-hunt pinned to the top of a tall pane leaves the reader looking
+          at a field of white with the question somewhere above it; centred, it
+          is where the eye already is. `my-auto` collapses to zero the moment
+          the content is taller than the space, so a long exercise scrolls.
+
+          The label travels *with* the question rather than staying pinned at
+          the top of the pane. Stranded up there it was a caption for a void —
+          two hundred pixels of nothing between the name of the task and the
+          task — and it is the exercise it names, not the screen. */}
       <div
         ref={askRef}
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto px-8 py-6 max-md:px-4"
+        className="drill-ask flex min-h-0 flex-1 flex-col overflow-y-auto px-8 max-md:px-4"
       >
-        <div className="mx-auto w-full max-w-[42rem] shrink-0">
+        <div className="mx-auto my-auto w-full max-w-[42rem] shrink-0">
           <header className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${kind.chip}`}>
-                <kind.Icon size={16} weight="bold" className="text-white" />
+              <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${kind.tint}`}>
+                <kind.Icon size={15} weight="bold" className={kind.text} />
               </span>
-              <p className={`truncate text-[15px] font-bold ${kind.text}`}>{kind.label}</p>
+              <p className={`truncate text-[11px] font-bold uppercase tracking-[0.08em] ${kind.text}`}>
+                {kind.label}
+              </p>
             </div>
 
             {/* One slot, whichever help the exercise currently offers. */}
@@ -392,12 +669,11 @@ export default function PracticeDeck({
               {hint}
             </p>
           )}
-        </div>
 
-        <div
-          key={exercise.id}
-          className="mx-auto my-auto w-full max-w-[42rem] shrink-0 py-8 animate-in fade-in slide-in-from-right-4 duration-300"
-        >
+          <div
+            key={exercise.id}
+            className="mt-4 animate-in fade-in slide-in-from-right-4 duration-300 sm:mt-6"
+          >
             {/* The instruction, for assistive tech only. On screen the header's
                 rung name already says it — "Xatoni toping" above "Bitta so'z xato.
                 Uni toping." is the same sentence twice, and the second copy pushes
@@ -415,6 +691,31 @@ export default function PracticeDeck({
                   size="lg"
                   onFlip={() => setFlipped(true)}
                   onRate={(knew) => pick(knew ? 1 : 0)}
+                />
+              </div>
+            ) : exercise.kind === "choice" ? (
+              <div className={wasWrong && !settled ? "practice-shake" : undefined}>
+                <Choice
+                  exercise={exercise}
+                  picked={picked}
+                  settled={settled}
+                  revealed={revealed}
+                  size="lg"
+                  onPick={pick}
+                />
+              </div>
+            ) : exercise.kind === "matching" ? (
+              <div className={wasWrong && !settled ? "practice-shake" : undefined}>
+                <Matching
+                  exercise={exercise}
+                  matched={matched}
+                  held={held}
+                  missed={missed}
+                  settled={settled}
+                  revealed={revealed}
+                  size="lg"
+                  onLeft={takeLeft}
+                  onRight={dropRight}
                 />
               </div>
             ) : exercise.kind === "verdict" ? (
@@ -450,6 +751,16 @@ export default function PracticeDeck({
                   onPick={pick}
                 />
               </div>
+            ) : exercise.kind === "typing" ? (
+              <Typing
+                exercise={exercise}
+                typed={typed}
+                slips={slips}
+                settled={settled}
+                revealed={revealed}
+                size="lg"
+                onType={type}
+              />
             ) : (
               <SentenceBuilder
                 exercise={exercise}
@@ -471,6 +782,7 @@ export default function PracticeDeck({
                 }}
               />
             )}
+          </div>
         </div>
       </div>
 
@@ -502,7 +814,7 @@ export default function PracticeDeck({
                       </span>
                     )}
                   </p>
-                  <p className="mt-1 text-sm leading-relaxed text-foreground/80">{exercise.why}</p>
+                  <WhyExplanation format={whyFormat} text={exercise.why} tone={tone} />
                 </>
               ) : wasWrong ? (
                 <p className={`text-sm font-bold ${BAND[tone].head}`}>

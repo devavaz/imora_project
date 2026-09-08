@@ -30,6 +30,28 @@ export async function GET(req: Request) {
 
     const { partner, students, earnings } = dash;
 
+    /**
+     * The wire shape is written out field by field, and `studentUid` is not
+     * one of them. A Telegram sign-in has `uid = telegram:<id>`, so shipping
+     * the uid would hand a teacher the
+     * Telegram account id of every learner who used their code — enough to
+     * message them directly, off-platform, forever. Nothing on the dashboard
+     * addresses a student by id; the rows are read by name and status.
+     */
+    const safeStudents = students.map((s) => ({
+      displayName: s.displayName,
+      joinedAt: s.joinedAt,
+      isPro: s.isPro,
+      hasPurchased: s.hasPurchased,
+      convertedToProAt: s.convertedToProAt,
+      code: s.code,
+      proPlan: s.proPlan,
+      planLabel: s.planLabel,
+      paidAmountSom: s.paidAmountSom,
+      commissionSom: s.commissionSom,
+      proExpiresAt: s.proExpiresAt,
+    }));
+
     return NextResponse.json({
       isPartner: true,
       code: partner.code,
@@ -45,7 +67,7 @@ export async function GET(req: Request) {
         pro: earnings.activeProCount,
         free: earnings.joinedCount - earnings.boughtCount,
       },
-      students,
+      students: safeStudents,
     });
   } catch (e) {
     return apiError(e, "Could not load teacher referrals");

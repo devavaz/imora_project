@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
-import { FieldValue } from "@/lib/db";
+import { BookmarkInputError, parseBookmarkId, parseBookmarkInput } from "@/lib/profile/bookmarks";
+import { addBookmark, listBookmarks, removeBookmark } from "@/lib/profile/bookmarks.server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { apiError, apiUnauthorized } from "@/lib/api-error";
 
@@ -17,8 +17,7 @@ export async function GET(req: Request) {
   if (limited) return limited;
 
   try {
-    const doc = await db.collection("profiles").doc(user.uid).get();
-    const bookmarks = doc.exists ? doc.data()?.bookmarks || [] : [];
+    const bookmarks = await listBookmarks(user.uid);
     return NextResponse.json(bookmarks);
   } catch (error) {
     return apiError(error, "Could not load bookmarks");
@@ -37,27 +36,15 @@ export async function POST(request: Request) {
   if (limited) return limited;
 
   try {
-    const body = await request.json();
-    const { question_id, subject, question, difficulty } = body;
-
-    if (!question_id) {
-      return NextResponse.json({ error: "question_id required" }, { status: 400 });
-    }
-
-    const bookmark = {
-      id: question_id,
-      subject: subject || "General",
-      question: question || `Question #${question_id}`,
-      difficulty: difficulty || "Medium",
-      bookmarked_at: new Date().toISOString(),
-    };
-
-    await db.collection("profiles").doc(user.uid).update({
-      bookmarks: FieldValue.arrayUnion(bookmark),
-    });
+    const body: unknown = await request.json().catch(() => null);
+    const bookmark = parseBookmarkInput(body);
+    await addBookmark(user.uid, bookmark);
 
     return NextResponse.json({ ok: true, bookmark });
   } catch (error) {
+    if (error instanceof BookmarkInputError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     return apiError(error, "Could not save bookmark");
   }
 }
@@ -75,21 +62,14 @@ export async function DELETE(request: Request) {
 
   try {
     const { searchParams } = new URL(request.url);
-    const questionId = searchParams.get("id");
-
-    if (!questionId) {
-      return NextResponse.json({ error: "id parameter required" }, { status: 400 });
-    }
-
-    // Fetch current bookmarks and remove the one with matching id
-    const doc = await db.collection("profiles").doc(user.uid).get();
-    const bookmarks = doc.exists ? doc.data()?.bookmarks || [] : [];
-    const updated = bookmarks.filter((b: { id: string | number }) => String(b.id) !== String(questionId));
-
-    await db.collection("profiles").doc(user.uid).update({ bookmarks: updated });
+    const questionId = parseBookmarkId(searchParams.get("id"));
+    await removeBookmark(user.uid, questionId);
 
     return NextResponse.json({ ok: true });
   } catch (error) {
+    if (error instanceof BookmarkInputError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     return apiError(error, "Could not remove bookmark");
   }
 }

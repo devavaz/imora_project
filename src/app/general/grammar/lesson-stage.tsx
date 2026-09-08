@@ -9,7 +9,7 @@ import {
   Trophy,
   X,
 } from "@phosphor-icons/react";
-import { LESSONS, type Lesson } from "./grammar-data";
+import { type Lesson } from "./grammar-data";
 
 /**
  * Opening lesson shell — Imora pieces, laid out like a focused player:
@@ -38,12 +38,21 @@ function marked(text: string, key: string, tone: "good" | "bad") {
 export default function LessonStage({
   lesson,
   index,
+  total,
   wasDone,
   onCleared,
   onNext,
 }: {
   lesson: Lesson;
   index: number;
+  /**
+   * How many lessons the road has — a prop, not `LESSONS.length`.
+   *
+   * Importing the corpus for one number pulled all twelve lessons and their
+   * answer keys back into this client bundle, which is the whole thing the
+   * server-side split was closing. One integer is the entire dependency.
+   */
+  total: number;
   wasDone: boolean;
   /** Receives the pressed button so the XP badge can fly out of it. */
   onCleared: (id: string, source: HTMLElement) => void;
@@ -58,7 +67,7 @@ export default function LessonStage({
   const cleared = step >= lesson.drills.length;
   const correct = checked && choice === drill?.answer;
   const score = hits.filter(Boolean).length;
-  const last = index === LESSONS.length - 1;
+  const last = index === total - 1;
 
   const check = () => {
     if (choice === null || checked) return;
@@ -241,7 +250,7 @@ export default function LessonStage({
             <button
               type="button"
               onClick={replay}
-              className="rounded-lg bg-surface px-5 py-3 text-sm font-bold text-foreground ring-1 ring-black/[0.06] transition-all hover:bg-white active:scale-[0.97]"
+              className="btn-ghost inline-flex items-center justify-center px-6 text-sm font-bold"
             >
               Play again
             </button>
@@ -249,7 +258,7 @@ export default function LessonStage({
               <button
                 type="button"
                 onClick={onNext}
-                className="flex items-center gap-2 rounded-lg bg-primary px-8 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97]"
+                className="btn-solid inline-flex items-center gap-2 px-8 text-sm font-bold"
               >
                 Next lesson
                 <ArrowRight size={15} weight="bold" />
@@ -264,7 +273,7 @@ export default function LessonStage({
             <button
               type="button"
               onClick={tryAgain}
-              className="rounded-lg bg-primary px-8 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97]"
+              className="btn-solid inline-flex items-center justify-center px-8 text-sm font-bold"
             >
               Try again
             </button>
@@ -275,7 +284,7 @@ export default function LessonStage({
             <button
               type="button"
               onClick={(e) => advance(e.currentTarget)}
-              className="flex shrink-0 items-center gap-2 rounded-lg bg-primary px-8 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97]"
+              className="btn-solid inline-flex shrink-0 items-center gap-2 px-8 text-sm font-bold"
             >
               {step === lesson.drills.length - 1 ? "Finish" : "Continue"}
               <ArrowRight size={15} weight="bold" />
@@ -286,7 +295,7 @@ export default function LessonStage({
             type="button"
             disabled={choice === null}
             onClick={check}
-            className="rounded-lg bg-primary px-16 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97] disabled:bg-surface disabled:text-muted disabled:ring-1 disabled:ring-black/[0.06]"
+            className="btn-solid inline-flex items-center justify-center px-16 text-sm font-bold"
           >
             Check
           </button>

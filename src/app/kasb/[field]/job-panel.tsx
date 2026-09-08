@@ -15,7 +15,6 @@ import {
   say,
   type Edge,
   type Field,
-  type Job,
   type Lang,
 } from "@/data/kasb/layout";
 import { payRows, peakPay } from "@/data/kasb/pay";
@@ -29,6 +28,15 @@ import {
 import { FlagChip } from "@/components/admission/country-flags";
 import type { Intent } from "@/lib/kasb/intent";
 import { useKasbLang } from "@/components/kasb/lang-switch";
+import { usePro } from "@/hooks/usePro";
+import { ProPaywall } from "@/components/ProPaywall";
+import {
+  isStripped,
+  readJobBody,
+  type JobBody as JobBodyShape,
+  type TeaserJob,
+} from "@/lib/kasb/body";
+import { useJobBody } from "@/lib/kasb/use-job-body";
 
 const INTENTS: Array<{ key: Intent; uz: string; en: string }> = [
   { key: "interested", uz: "Qiziq", en: "Interested" },
@@ -86,6 +94,19 @@ const COPY = {
   },
   testCta: { uz: "Darajani tekshirish", en: "Check your level" },
   langHint: { uz: "Oʻzbekcha", en: "English" },
+  lockTitle: {
+    uz: "Bu kasbning toʻliq tahlili — Pro'da",
+    en: "The full reading of this job is Pro",
+  },
+  lockBody: {
+    uz: "Kuningiz qanday oʻtishi, nima kerakligi, qayerda va qancha oʻqish, ishni qayerdan topish — har bir javob manba bilan yozilgan. IT sohasi hamma uchun ochiq: avval oʻsha yerdan bittasini oʻqib koʻring.",
+    en: "What the day looks like, what you need, where you study and where the jobs are posted — every answer written from a cited source. The IT field is open to everyone; read one there first.",
+  },
+  lockHint: {
+    uz: "Bepul: IT sohasi toʻliq · Pro: 50 ta soha",
+    en: "Free: the whole IT field · Pro: all 50 fields",
+  },
+  lockCta: { uz: "IT sohasini ochish", en: "Open the IT field" },
 } as const;
 
 /**
@@ -142,13 +163,13 @@ export function JobPanel({
   variant = "modal",
 }: {
   field: Field;
-  job: Job;
+  job: TeaserJob;
   /**
    * The field's map and citations, passed in rather than read from the data
    * modules: importing them here put all 50 fields' research into the client
    * bundle (see the note on `CareerMap`).
    */
-  jobs: Job[];
+  jobs: TeaserJob[];
   edges: Edge[];
   sources: KasbSource[];
   intent: Intent | null;
@@ -167,9 +188,43 @@ export function JobPanel({
   const lang = useKasbLang();
   const t = (key: keyof typeof COPY) => COPY[key][lang];
 
+  /**
+   * The reading is the product; the numbers are the shop window.
+   *
+   * The panel always prints the eyebrow, the title, the four facts, the whole
+   * pay table and *one* researched answer — "what does the day look like" —
+   * and that half is in the page's HTML for everyone. It is what the reader
+   * came for, what search indexed, and enough of an answer that a page which
+   * stops there has still earned its ranking. The six questions after it are
+   * what Pro buys.
+   *
+   * **The gate is not this component's decision.** A locked field's pages are
+   * built with the body stripped out entirely (`lib/kasb/body`), so there is
+   * nothing here to hide — the paywall is drawn because the body is *absent*,
+   * not to cover something present. That is the whole difference between this
+   * and a client-side paywall: a reader who disables JavaScript, reads the
+   * source or renders the page in a crawler gets the same teaser either way.
+   *
+   * So a Pro reader has to fetch what the build left out, and only they do:
+   * `useJobBody` stays disabled unless the page was stripped *and* this
+   * account might be allowed, so a free reader's paywall costs no round trip.
+   */
+  const { isPro, loading: proLoading } = usePro();
+  const { body: fetched, sources: fetchedSources, loading: bodyLoading } = useJobBody(
+    field.slug,
+    job.id,
+    isStripped(job) && isPro,
+  );
+  const answers = readJobBody(job) ?? fetched;
+  /** Nothing to show yet, and not yet known to be locked either. */
+  const waiting = !answers && (proLoading || bodyLoading);
+
   const meta = KIND_META[job.kind];
   const page = variant === "page";
-  const sources = pickJobSources(fieldSources, job.id);
+  // The page's own, or the ones that arrived with the body it was missing.
+  const sources = fieldSources.length
+    ? pickJobSources(fieldSources, job.id)
+    : fetchedSources;
 
   const peak = peakPay(job.pay);
   const facts: Array<[string, React.ReactNode]> = [
@@ -250,72 +305,26 @@ export function JobPanel({
       <H2>{t("day")}</H2>
       <Prose text={say(job.day, lang)} />
 
-      {/* The second half of the question above, and the pairing the panel was
-          missing: "what does the day look like" describes work that a reader is
-          betting four years of study on, and says nothing about which of it a
-          machine is already doing. Answered from the published exposure indices
-          with a year attached, never from opinion — the honest answer for most
-          jobs is "parts of it, and here is which parts", which is neither the
-          reassurance nor the scare a teenager gets everywhere else. Absent
-          until the pipeline reaches this job. */}
-      {job.aiRisk && (
-        <>
-          <H2>{t("aiRisk")}</H2>
-          <Prose text={say(job.aiRisk, lang)} />
-        </>
+      {answers ? (
+        <JobBody body={answers} lang={lang} t={t} />
+      ) : waiting ? (
+        <BodySkeleton />
+      ) : (
+        <ProPaywall
+          variant="page"
+          className="mt-6 min-h-0 p-0"
+          title={t("lockTitle")}
+          description={t("lockBody")}
+          freeHint={t("lockHint")}
+          secondaryHref="/kasb/it"
+          secondaryLabel={t("lockCta")}
+        />
       )}
 
-      <H2>{t("need")}</H2>
-      <Prose text={say(job.need, lang)} />
-
-      {/* The second half of the question above, and the reason the panel was
-          reopened: "what you need" is a list of skills until someone says which
-          diploma, taught where, over how long, at what price. Absent until the
-          research pipeline reaches this job — a missing section reads better
-          than an invented one. */}
-      {job.study && (
-        <>
-          <H2>{t("study")}</H2>
-          <Prose text={say(job.study, lang)} />
-        </>
-      )}
-
-      <H2>{t("fromUz")}</H2>
-      <Prose text={say(job.fromUz, lang)} />
-
-      {job.findWork && (
-        <>
-          <H2>{t("findWork")}</H2>
-          <Prose text={say(job.findWork, lang)} />
-        </>
-      )}
-
-      <H2>{t("english")}</H2>
-      <Prose text={say(job.englishNote, lang)} />
-      {/* The one place the answer turns into advice, so the one callout. It
-          replaces the promo card that used to sit at the foot of the panel
-          shouting the same offer with no question in front of it. */}
-      <Callout type="tip" title={t("testTitle")}>
-        <p>
-          {t("testBody")}{" "}
-          <Link href="/tests" className="font-medium text-primary hover:underline">
-            {t("testCta")}
-          </Link>
-        </p>
-      </Callout>
-
-      <H2>{t("firms")}</H2>
-      <div className="mb-3 flex flex-wrap gap-1.5">
-        {job.firms.map((f) => (
-          <span
-            key={f}
-            className="rounded-full bg-surface px-2.5 py-1 text-xs text-muted ring-1 ring-foreground/10"
-          >
-            {f}
-          </span>
-        ))}
-      </div>
-
+      {/* Outside the gate on purpose. "Where does this lead" is the map's own
+          navigation — names and arrows, nothing researched — and it is how a
+          locked page still hands the reader somewhere to go, including back to
+          the free field. Taking it away would end the page at the paywall. */}
       <NextSteps
         field={field}
         job={job}
@@ -380,6 +389,119 @@ export function JobPanel({
 }
 
 /**
+ * The six researched answers — the half of a job page that Pro buys.
+ *
+ * Its own component because its props are `JobBody`, not `Job`: whether these
+ * sections can be drawn is exactly the question of whether the body is here,
+ * and giving that question a type means the panel never has to assert it. The
+ * three optional sections inside (`aiRisk`, `study`, `findWork`) are optional
+ * for a different reason — the research pipeline has not reached that job —
+ * and a missing one still reads better than an invented one.
+ */
+function JobBody({
+  body,
+  lang,
+  t,
+}: {
+  body: JobBodyShape;
+  lang: Lang;
+  t: (key: keyof typeof COPY) => string;
+}) {
+  return (
+    <>
+      {/* The second half of the question above, and the pairing the panel was
+          missing: "what does the day look like" describes work that a reader is
+          betting four years of study on, and says nothing about which of it a
+          machine is already doing. Answered from the published exposure indices
+          with a year attached, never from opinion — the honest answer for most
+          jobs is "parts of it, and here is which parts", which is neither the
+          reassurance nor the scare a teenager gets everywhere else. Absent
+          until the pipeline reaches this job. */}
+      {body.aiRisk && (
+        <>
+          <H2>{t("aiRisk")}</H2>
+          <Prose text={say(body.aiRisk, lang)} />
+        </>
+      )}
+
+      <H2>{t("need")}</H2>
+      <Prose text={say(body.need, lang)} />
+
+      {/* The second half of the question above, and the reason the panel was
+          reopened: "what you need" is a list of skills until someone says which
+          diploma, taught where, over how long, at what price. Absent until the
+          research pipeline reaches this job — a missing section reads better
+          than an invented one. */}
+      {body.study && (
+        <>
+          <H2>{t("study")}</H2>
+          <Prose text={say(body.study, lang)} />
+        </>
+      )}
+
+      <H2>{t("fromUz")}</H2>
+      <Prose text={say(body.fromUz, lang)} />
+
+      {body.findWork && (
+        <>
+          <H2>{t("findWork")}</H2>
+          <Prose text={say(body.findWork, lang)} />
+        </>
+      )}
+
+      <H2>{t("english")}</H2>
+      <Prose text={say(body.englishNote, lang)} />
+      {/* The one place the answer turns into advice, so the one callout. It
+          replaces the promo card that used to sit at the foot of the panel
+          shouting the same offer with no question in front of it. */}
+      <Callout type="tip" title={t("testTitle")}>
+        <p>
+          {t("testBody")}{" "}
+          <Link href="/tests" className="font-medium text-primary hover:underline">
+            {t("testCta")}
+          </Link>
+        </p>
+      </Callout>
+
+      <H2>{t("firms")}</H2>
+      <div className="mb-3 flex flex-wrap gap-1.5">
+        {body.firms.map((f) => (
+          <span
+            key={f}
+            className="rounded-full bg-surface px-2.5 py-1 text-xs text-muted ring-1 ring-foreground/10"
+          >
+            {f}
+          </span>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/**
+ * The body's shape while it is on its way.
+ *
+ * Only a Pro reader ever sees this — a free one is shown the paywall, which
+ * needs no fetch — so it is the load state of content the reader has paid
+ * for, not a tease. Headings and rules rather than grey bars, because that is
+ * what is about to be there.
+ */
+function BodySkeleton() {
+  return (
+    <div aria-busy="true" className="mt-8 space-y-6">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="space-y-2.5">
+          <div className="h-5 w-2/5 rounded skeleton" />
+          <div className="h-3.5 w-full rounded skeleton" />
+          <div className="h-3.5 w-11/12 rounded skeleton" />
+          <div className="h-3.5 w-3/4 rounded skeleton" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
  * The lesson body's own `h2` — same classes `mdx-body.tsx` maps it to, and the
  * page where the size was decided: six questions in one short column is the
  * worst case for a loud heading, and 18 is what stops them reading as six
@@ -420,7 +542,7 @@ function H2({ children }: { children: React.ReactNode }) {
  */
 const PAY_ROWS_SHOWN = 6;
 
-function PayTable({ job, lang }: { job: Job; lang: Lang }) {
+function PayTable({ job, lang }: { job: TeaserJob; lang: Lang }) {
   const peak = peakPay(job.pay);
   const rows = payRows(job.pay);
   const [all, setAll] = useState(false);
@@ -553,8 +675,8 @@ function NextSteps({
   page,
 }: {
   field: Field;
-  job: Job;
-  jobs: Job[];
+  job: TeaserJob;
+  jobs: TeaserJob[];
   edges: Edge[];
   lang: Lang;
   onSelect?: (id: string) => void;

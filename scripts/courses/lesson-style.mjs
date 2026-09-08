@@ -68,6 +68,33 @@ export const VARIETY_RULES = `VARIETY RULES — these lessons sit in a long cour
 // may bring its own bank. A bank with at least as many entries as the course has
 // lessons means every lesson gets a structure no other lesson in that course uses.
 export const COURSE_SHAPES = {
+  // Engineering course: each lesson is ONE practice, principle or failure mode
+  // of building software with other people. The IELTS shapes ("descriptor-
+  // backwards", "examiner's eye") have no question types to bite on here, and
+  // the two Uzbek banks are built around a study or a book, which an
+  // architecture lesson is not. So this course carries its own bank of twenty.
+  "software-engineering": [
+    "INSIDENT: open inside a documented failure — a launch, an outage, a deployment that reached seven servers of eight — and let the principle emerge from the post-mortem.",
+    "IKKI KOD: put two versions of the same small system side by side, one that ignores this idea and one that applies it, and walk the difference line by line.",
+    "ASL MAQOLA: go back to the paper or book the idea comes from, show what it ACTUALLY said, and teach the concept by repairing the popular retelling of it.",
+    "BIRINCHI ISH KUNI: follow a junior engineer's first week on an existing codebase and teach the concept through what they hit, in the order they hit it.",
+    "NARXI QANCHA: state the practice, then spend the lesson on what it COSTS — time, complexity, operational load — and arrive at the conditions where it is worth paying.",
+    "TALABDAN KODGACHA: take one small requirement and carry it the whole way — requirement, model, design, code, test, deploy — teaching this lesson's stage in place.",
+    "SAVOLLAR: the questions a working engineer would actually ask about this in a design review, each answered specifically, including the ones with no settled answer.",
+    "IKKI MUHANDIS BAHSLASHADI: two competent engineers who disagree about this (monolith or microservices, TDD or not, comments or none); run both sides at full strength, then say what decides it.",
+    "TIZIM O'SMOQDA: follow one system from ten users to ten million, and teach the concept at the exact scale where it starts to matter.",
+    "PULL REQUEST: build the lesson around a single realistic code review — what the reviewer flags, why, and what the author should have done — teaching the principle through each comment.",
+    "NIMA UCHUN BUZILDI: start from a symptom (deploy qo'rquvi, sekin release, hech kim tegishni istamaydigan fayl), diagnose the cause, and teach the practice as the cure.",
+    "STANDART: teach from the standard or the official guide — SWEBOK, ISO 25010, the Scrum Guide, the ACM code — showing what it requires and what teams actually do instead.",
+    "TISHLI CHEKLIST: a checklist where every item carries its own failure condition — how the reader knows they are doing it wrong rather than doing it slowly.",
+    "SODDADAN MURAKKABGACHA: build the idea in four passes over one example, each pass adding the constraint that forces the next piece of the design.",
+    "XARITA: place this practice among its neighbours — what it solves that the adjacent ones do not — and teach it through those contrasts.",
+    "O'LCHOV: teach the concept through the numbers a team would watch (lead time, change failure rate, coverage, defect escape) — what each measures, and how each is gamed.",
+    "LEGACY: start from a ten-year-old system nobody wants to touch, and teach the concept as the way in.",
+    "QAROR YOZUVI: write the lesson as an architecture decision record — context, options, the choice, the consequences — teaching the concept by making the decision honestly.",
+    "TALABA XATOSI: begin with the version a second-year student writes, name precisely why it fails at team scale, and rebuild it step by step.",
+    "BIR HAFTALIK SPRINT: one team's week, day by day, with this lesson's practice appearing at the moment it is actually used.",
+  ],
   // Book-per-lesson course: each lesson is built around ONE famous book.
   "eng-yaxshi-kitoblar": [
     "MUALLIF MUAMMOSI: open with the problem in the author's own life that forced them to write this book, then let the book's answer unfold out of that problem.",

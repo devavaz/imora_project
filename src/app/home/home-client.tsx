@@ -13,7 +13,6 @@ import {
   BookOpen,
   PencilLine,
   CheckCircle,
-  Sparkle,
   Flame,
   Shield,
   Gift,
@@ -31,6 +30,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { intensityFromWeeklyXp, type PlanTask, type TaskMap } from "@/lib/planner/plan";
 import { isUnavailablePlanTaskHref } from "@/data/cambridge/retired";
 import TodayRoute, { SKILL_BORDER, TILE } from "./today-route";
+import ProgressEdge from "@/components/home/progress-edge";
+import { SKILL } from "@/components/ui/skill";
 import { homeQueryKey, usePlanSync, usePlanTaskToggle } from "./plan-sync";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import StatHoverCard, { type StatCardMode } from "@/components/home/StatHoverCard";
@@ -40,6 +41,7 @@ import {
   LessonsCard,
   StreakCard,
 } from "@/components/home/stat-cards";
+import ShortlistCard from "@/components/home/ShortlistCard";
 import StreakCounter from "@/components/StreakCounter";
 import { flyXp } from "@/components/XpFlyIn";
 import { playStreakUp } from "@/lib/sound";
@@ -52,7 +54,6 @@ import { useAuth } from "@/context/AuthContext";
 import { fetchWithSessionRetry } from "@/lib/session-client";
 import { DEFAULT_TZ, localDateString } from "@/lib/local-day";
 import {
-  MAX_STREAK_FREEZES,
   REWARD_CYCLE_LENGTH,
   resolveReward,
   rewardForDay,
@@ -60,14 +61,9 @@ import {
 } from "@/lib/daily-rewards";
 import { dailyRewardState } from "@/lib/streak";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
-// Vocabulary library summary (real deck word counts; SRS progress not tracked
-// yet) — from deck-stats, not ./data, to keep word lists out of this bundle.
-import {
-  DECK_STATS,
-  VOCAB_DECK_COUNT,
-  VOCAB_MAX_DECK,
-  VOCAB_TOTAL_WORDS,
-} from "@/app/vocabulary/deck-stats";
+// Vocabulary library summary — deck sizes read from the corpus by the server
+// page and passed down, so this bundle carries no word list and no counts.
+import type { VocabStats } from "@/lib/content/vocabulary";
 
 // Modals are closed by default — load only when opened.
 const OnboardingModal = dynamic(() => import("@/components/OnboardingModal"), {
@@ -125,6 +121,14 @@ const SKILLS: {
 ];
 
 const CHALLENGE_BORDER: Record<HomeChallenge["category"], string> = SKILL_BORDER;
+
+/** The API names its icon as a string; this is where that name becomes a glyph. */
+const CHALLENGE_ICON: Record<HomeChallenge["icon"], React.ElementType> = {
+  BookOpen,
+  Headphones,
+  PencilLine,
+  Microphone,
+};
 
 type HomeChallenge = {
   id: string;
@@ -255,6 +259,8 @@ type HomeClientProps = {
   /** Server-loaded payload from session cookie — paints before client auth. */
   initialData?: HomeQueryData | null;
   initialUid?: string | null;
+  /** Deck sizes for the vocabulary card, read from the corpus on the server. */
+  vocab: VocabStats;
 };
 
 /** `/api/home` answered, but not with a payload. Carries the status so the
@@ -314,6 +320,7 @@ const MOTIVATION_QUOTES = [
 export default function HomeClient({
   initialData = null,
   initialUid = null,
+  vocab,
 }: HomeClientProps) {
   const queryClient = useQueryClient();
   const { showXp } = useXpPill();
@@ -468,7 +475,6 @@ export default function HomeClient({
     [homeData?.skillMeta],
   );
   const overallBand = homeData?.overallBand ?? null;
-  const recentSessions = useMemo(() => homeData?.recentSessions ?? [], [homeData?.recentSessions]);
   const challengeProgress = homeData?.challengeProgress;
 
   // ── Practice accuracy — real sessions only (no sample placeholders) ──
@@ -931,7 +937,7 @@ export default function HomeClient({
             <button
               type="button"
               onClick={() => void refetchHome()}
-              className="shrink-0 rounded-full border border-amber-500/40 px-3 py-1.5 text-xs font-bold text-amber-600 transition hover:bg-amber-500/15 dark:text-amber-400"
+              className="shrink-0 rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-bold text-amber-600 transition hover:bg-amber-500/15 dark:text-amber-400"
             >
               Try again
             </button>
@@ -1074,7 +1080,12 @@ export default function HomeClient({
           ) : (
             <>
               {/* Days to test */}
-              <GoalCard icon={CalendarBlank} iconClass="text-coral" label="Test day">
+              <GoalCard
+                icon={CalendarBlank}
+                iconClass="text-coral"
+                wash="bg-gradient-to-br from-coral/10 to-transparent"
+                label="Test day"
+              >
                 {daysUntilTest != null ? (
                   <>
                     <p className="flex items-baseline gap-1.5 text-4xl font-black leading-none text-foreground max-md:text-[28px]">
@@ -1097,7 +1108,12 @@ export default function HomeClient({
               </GoalCard>
 
               {/* Target band */}
-              <GoalCard icon={Target} iconClass="text-primary" label="Target band">
+              <GoalCard
+                icon={Target}
+                iconClass="text-primary"
+                wash="bg-gradient-to-br from-primary/10 to-transparent"
+                label="Target band"
+              >
                 {targetBand != null ? (
                   <>
                     <p className="text-4xl font-black leading-none text-foreground max-md:text-[28px]">{targetBand.toFixed(1)}</p>
@@ -1112,7 +1128,12 @@ export default function HomeClient({
               </GoalCard>
 
               {/* Weekly XP */}
-              <GoalCard icon={Lightning} iconClass="text-amber-500" label="XP this week">
+              <GoalCard
+                icon={Lightning}
+                iconClass="text-amber-500"
+                wash="bg-gradient-to-br from-amber-50 to-transparent"
+                label="XP this week"
+              >
                 <p className="text-4xl font-black leading-none text-foreground max-md:text-[28px]">
                   <AnimatedNumber value={weeklyXp} className="" suffix="" />
                 </p>
@@ -1123,7 +1144,12 @@ export default function HomeClient({
               </GoalCard>
 
               {/* Daily study — last 7 days */}
-              <GoalCard icon={Clock} iconClass="text-blue-500" label="Studied · 7 days">
+              <GoalCard
+                icon={Clock}
+                iconClass="text-blue-500"
+                wash="bg-gradient-to-br from-blue-50 to-transparent"
+                label="Studied · 7 days"
+              >
                 <StudyGraph data={dailyStudy} goal={dailyMinGoal} />
                 <p className="mt-2 text-[10px] font-medium text-muted">
                   <span className="font-bold text-foreground">{dailyMinutes} min</span> today · goal {dailyMinGoal} min
@@ -1145,114 +1171,142 @@ export default function HomeClient({
               tasks={todayTasks}
               fallback={recommended}
               targetBand={targetBand}
-              lastSessionLabel={recentSessions[0]?.label ?? null}
               onToggle={toggleTask}
             />
 
-            {/* Daily Challenge */}
-            <Card>
-              <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
-                <div className="flex items-center gap-2 max-md:gap-1.5">
-                  <Target size={16} weight="duotone" className="text-coral" />
-                  <span className="text-sm font-bold text-foreground max-md:text-xs">Daily Challenge</span>
-                </div>
-                {!loadingChallenges && challengeProgress && challengeProgress.total > 0 && (
-                  <span className="tag">
-                    {challengeProgress.done}/{challengeProgress.total} done
-                  </span>
-                )}
-              </div>
-
-              <div className="p-6 max-md:p-3.5">
-                {/* Progress from real session scores */}
-                {!loadingChallenges && challengeProgress && challengeProgress.total > 0 && (
-                  <div className="mb-4">
-                    <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold text-muted">
-                      <span>Today&apos;s progress</span>
-                      <span className="text-foreground">
-                        {challengeProgress.done}/{challengeProgress.total}
-                      </span>
+            {/* Daily Challenge — sibling of Today's Plan above: same header
+                grammar, same top-edge meter, coral instead of green. The three
+                readouts of one number (header tag, labelled bar, body count)
+                collapsed into the edge rule plus a single count. Open tasks
+                come first and the cleared ones sink beneath them; it used to be
+                the other way round, which ranked what you had finished above
+                what you were meant to do next. */}
+            <Card
+              progress={
+                challengeProgress && challengeProgress.total > 0
+                  ? Math.round((challengeProgress.done / challengeProgress.total) * 100)
+                  : null
+              }
+              progressClass="bg-coral"
+            >
+              <div className="px-5 pb-4 pt-5 max-md:px-3.5 max-md:pb-3.5 max-md:pt-4">
+                <div className="mb-3 flex items-start justify-between gap-3 max-md:mb-2.5">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Target size={16} weight="duotone" className="shrink-0 text-coral" />
+                      <h2 className="text-sm font-bold tracking-tight text-foreground max-md:text-[13px]">
+                        Daily Challenge
+                      </h2>
                     </div>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-border/60">
-                      <div
-                        className="h-full rounded-full bg-coral transition-all duration-500"
-                        style={{
-                          width: `${Math.round((challengeProgress.done / Math.max(1, challengeProgress.total)) * 100)}%`,
-                        }}
-                      />
-                    </div>
-                    {challengeProgress.completed.length > 0 && (
-                      <ul className="mt-2.5 space-y-1">
-                        {challengeProgress.completed.map((c) => (
-                          <li
-                            key={c.id}
-                            className="flex items-center justify-between gap-2 rounded-lg bg-surface/60 px-2.5 py-1.5 text-[11px]"
-                          >
-                            <span className="flex min-w-0 items-center gap-1.5 font-semibold text-foreground">
-                              <CheckCircle size={13} weight="fill" className="shrink-0 text-primary" />
-                              <span className="truncate">{c.title}</span>
-                            </span>
-                            <span className="shrink-0 font-bold text-foreground">{c.scoreLabel}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
                   </div>
-                )}
+                  {!loadingChallenges && challengeProgress && challengeProgress.total > 0 && (
+                    <span className="tag shrink-0 tabular-nums">
+                      <span className="text-sm font-bold text-foreground">{challengeProgress.done}</span>
+                      <span className="text-border">/</span>
+                      {challengeProgress.total}
+                    </span>
+                  )}
+                </div>
 
-                <div className="grid grid-cols-3 gap-3 max-md:flex max-md:gap-2.5 max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[-ms-overflow-style:none] max-md:[&::-webkit-scrollbar]:hidden max-md:-mx-3.5 max-md:px-3.5 max-md:pb-1">
-                  {loadingChallenges ? (
-                    [1, 2, 3].map((i) => (
-                      <div key={i} className="rounded-lg bg-surface/40 p-4 max-md:min-w-[200px] max-md:flex-shrink-0 max-md:p-3">
-                        <div className="h-10 w-10 rounded-lg skeleton max-md:h-8 max-md:w-8" />
-                        <div className="mt-3 h-4 w-28 rounded-lg skeleton max-md:mt-2" />
-                        <div className="mt-2 h-3 w-20 rounded-lg skeleton" />
-                        <div className="mt-3 h-2 w-full rounded-full skeleton" />
+                {loadingChallenges ? (
+                  <div className="grid grid-cols-3 gap-3 max-md:flex max-md:gap-2.5 max-md:-mx-3.5 max-md:overflow-hidden max-md:px-3.5">
+                    {[1, 2, 3].map((i) => (
+                      <div key={i} className="rounded-xl bg-surface/40 p-3 max-md:min-w-[172px] max-md:flex-shrink-0 max-md:p-2.5">
+                        <div className="h-4 w-4 rounded skeleton" />
+                        <div className="mt-1.5 h-3 w-24 rounded-lg skeleton" />
+                        <div className="mt-1.5 h-2.5 w-full rounded-full skeleton" />
+                        <div className="mt-1.5 h-2.5 w-2/3 rounded-full skeleton" />
+                        <div className="mt-2.5 h-3 w-14 rounded-full skeleton" />
                       </div>
-                    ))
-                  ) : displayChallenges.length === 0 ? (
-                    <div className="col-span-3 flex flex-col items-center gap-2 py-6 text-center">
-                      <CheckCircle size={28} weight="fill" className="text-primary" />
-                      <p className="text-sm font-bold text-foreground">All done for today</p>
-                      <p className="text-xs text-muted">
+                    ))}
+                  </div>
+                ) : displayChallenges.length === 0 ? (
+                  <div className={`flex items-center gap-3 rounded-xl px-4 py-3.5 max-md:gap-2.5 max-md:px-3.5 max-md:py-3 ${TILE} border-l-primary/70`}>
+                    <CheckCircle size={22} weight="fill" className="shrink-0 text-primary" />
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-bold text-foreground max-md:text-xs">
+                        All done for today
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-muted max-md:text-[10px]">
                         Scores are saved — fresh tasks arrive tomorrow as content updates.
                       </p>
                     </div>
-                  ) : (
-                    displayChallenges.map((task) => (
-                      <Link
-                        key={task.id}
-                        href={task.href}
-                        className={`group flex flex-col items-start gap-2 rounded-lg p-4 max-md:min-w-[200px] max-md:flex-shrink-0 max-md:p-3 ${TILE} ${CHALLENGE_BORDER[task.category]}`}
-                      >
-                        <div className="flex w-full items-start justify-between gap-2">
-                          <div className="flex min-w-0 items-start gap-2">
-                            <span className={`mt-px shrink-0 ${task.color}`}>
-                              {task.icon === "BookOpen" && <BookOpen size={18} weight="duotone" />}
-                              {task.icon === "Headphones" && <Headphones size={18} weight="duotone" />}
-                              {task.icon === "PencilLine" && <PencilLine size={18} weight="duotone" />}
-                              {task.icon === "Microphone" && <Microphone size={18} weight="duotone" />}
-                            </span>
-                            <p className="text-sm font-bold leading-snug text-foreground max-md:text-xs">
-                              {task.title}
-                            </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-3 max-md:flex max-md:gap-2.5 max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[-ms-overflow-style:none] max-md:[&::-webkit-scrollbar]:hidden max-md:-mx-3.5 max-md:px-3.5 max-md:pb-1">
+                    {displayChallenges.map((task, i) => {
+                      const Icon = CHALLENGE_ICON[task.icon];
+                      return (
+                        <Link
+                          key={task.id}
+                          href={task.href}
+                          style={{ animationDelay: `${60 + i * 45}ms` }}
+                          className={`stagger-row group flex flex-col rounded-xl p-3 max-md:min-w-[172px] max-md:flex-shrink-0 max-md:p-2.5 ${TILE} ${CHALLENGE_BORDER[task.category]}`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <Icon size={16} weight="duotone" className={`shrink-0 ${task.color}`} />
+                            {task.personalized && (
+                              <span className="tag shrink-0 text-[10px] uppercase tracking-wide text-coral">
+                                For you
+                              </span>
+                            )}
                           </div>
-                          {task.personalized && (
-                            <span className="tag shrink-0 uppercase tracking-wide">For you</span>
-                          )}
-                        </div>
-                        <p className="text-xs leading-relaxed text-muted max-md:text-[10px]">{task.desc}</p>
-                        <div className="mt-auto flex w-full items-center justify-between pt-1">
-                          <span className="flex items-center gap-1 text-[11px] font-bold text-foreground transition-colors group-hover:text-primary">
-                            Start
-                            <ArrowRight size={12} weight="bold" className="transition-transform group-hover:translate-x-0.5" />
+                          <p className="mt-1.5 text-xs font-bold leading-snug text-foreground max-md:text-[11px]">
+                            {task.title}
+                          </p>
+                          <p className="mt-1 line-clamp-2 text-[10.5px] leading-relaxed text-muted max-md:text-[10px]">
+                            {task.desc}
+                          </p>
+                          {/* The tile is the link, so the old per-tile "Start"
+                              label was three identical calls to action in a
+                              row. XP is what actually differs between them. */}
+                          <div className="mt-auto flex items-center justify-between gap-2 pt-2.5">
+                            <span className="tabular-nums text-[10.5px] font-bold text-coral">
+                              +{task.xp} XP
+                            </span>
+                            <ArrowRight
+                              size={13}
+                              weight="bold"
+                              className="text-border transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-coral"
+                            />
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Cleared today, with the score that cleared it. Flat rows —
+                    the tiles above are the only bordered objects in the card. */}
+                {!loadingChallenges && challengeProgress && challengeProgress.completed.length > 0 && (
+                  <ul
+                    className={
+                      displayChallenges.length > 0
+                        ? "mt-3 border-t border-border/60 pt-1.5 max-md:mt-2.5"
+                        : "mt-2"
+                    }
+                  >
+                    {challengeProgress.completed.map((c, i) => {
+                      const Icon = SKILL[c.category].icon;
+                      return (
+                        <li
+                          key={c.id}
+                          style={{ animationDelay: `${60 + i * 45}ms` }}
+                          className="stagger-row flex items-center gap-2.5 rounded-lg px-2 py-1.5 max-md:gap-2 max-md:px-1.5"
+                        >
+                          <CheckCircle size={18} weight="fill" className="shrink-0 text-primary" />
+                          <Icon size={15} weight="duotone" className="shrink-0 text-muted/40" />
+                          <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-muted max-md:text-xs">
+                            {c.title}
                           </span>
-                          <span className="tag">+{task.xp} XP</span>
-                        </div>
-                      </Link>
-                    ))
-                  )}
-                </div>
+                          <span className="shrink-0 tabular-nums text-[11px] font-bold text-foreground">
+                            {c.scoreLabel}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </div>
             </Card>
 
@@ -1395,16 +1449,6 @@ export default function HomeClient({
                         </>
                       )}
                     </p>
-
-                    {/* Streak freezes */}
-                    <div className="mt-3 flex items-center gap-2 text-xs text-muted max-md:mt-2 max-md:text-[11px]">
-                      <Sparkle size={14} weight="duotone" className="text-blue" />
-                      <span>
-                        <span className="font-bold text-foreground">{freezesHeld}</span>
-                        <span className="text-muted">/{MAX_STREAK_FREEZES}</span> streak freeze{freezesHeld === 1 ? '' : 's'}
-                        {freezesHeld >= MAX_STREAK_FREEZES ? " (bank full)" : " available"}
-                      </span>
-                    </div>
                   </div>
 
                   {/* Progressive reward track: 7 → 14 → 28 days */}
@@ -1453,7 +1497,7 @@ export default function HomeClient({
                             ? `Complete ${rewardState.problemsRemaining} more ${rewardState.problemsRemaining === 1 ? "activity" : "activities"} first`
                             : undefined
                         }
-                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.98] disabled:opacity-50 max-md:mt-2.5 max-md:py-2 max-md:text-xs"
+                        className="btn-solid mt-3 flex w-full items-center justify-center gap-2 text-sm font-bold max-md:mt-2.5 max-md:text-xs"
                       >
                         {claiming
                           ? "Claiming..."
@@ -1525,21 +1569,21 @@ export default function HomeClient({
                       <BookOpen size={20} weight="duotone" className="text-emerald-500 max-md:size-[16px]" />
                       <span className="text-sm font-black text-foreground max-md:text-xs">Vocabulary</span>
                     </div>
-                    <span className="tag">{VOCAB_DECK_COUNT} decks</span>
+                    <span className="tag">{vocab.deckCount} decks</span>
                   </div>
 
                   <div className="mt-3 flex items-baseline gap-1">
-                    <span className="text-2xl font-black text-foreground max-md:text-xl">{VOCAB_TOTAL_WORDS}</span>
+                    <span className="text-2xl font-black text-foreground max-md:text-xl">{vocab.distinctWords}</span>
                     <span className="text-xs font-semibold text-muted">words ready to learn</span>
                   </div>
 
                   {/* Library composition — one bar per deck, sized by word count */}
                   <div className="mt-3 flex h-[44px] items-end gap-1.5 max-md:h-[38px]">
-                    {DECK_STATS.map((d) => (
+                    {vocab.decks.map((d) => (
                       <div
                         key={d.id}
                         className="flex-1 rounded-[3px] bg-emerald-500/25 transition-all duration-500 hover:bg-emerald-500/45"
-                        style={{ height: `${Math.max(16, (d.total / VOCAB_MAX_DECK) * 100)}%` }}
+                        style={{ height: `${Math.max(16, (d.total / vocab.maxDeck) * 100)}%` }}
                         title={`${d.title} · ${d.total} words`}
                       />
                     ))}
@@ -1551,6 +1595,11 @@ export default function HomeClient({
                 </Card>
               </Link>
             )}
+
+            {/* Career-map shortlist. Renders nothing until the reader has
+                marked a job, so a dashboard that has never met /kasb is
+                unchanged. */}
+            <ShortlistCard signedIn={Boolean(user)} />
           </div>
         </div>
       </main>
@@ -1586,24 +1635,36 @@ function StatDivider() {
 function GoalCard({
   icon: Icon,
   iconClass,
+  wash,
   label,
   children,
 }: {
   icon: React.ElementType;
   /** The stat's identity hue — carried by the glyph alone, never a fill. */
   iconClass: string;
+  /**
+   * The same top-of-card tint the stat hover cards carry (`Head`'s `wash` in
+   * `components/home/stat-cards.tsx`), and carried the same way: on the label
+   * row alone, full-bleed to the card's edges, so the tint sits *above* the
+   * number rather than behind it. Washing the whole card makes a coloured
+   * card; washing the head makes a white card with a coloured head, which is
+   * what the hover cards do.
+   */
+  wash: string;
   label: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="pane p-5 max-md:p-3.5">
-      <div className="mb-3 flex items-center gap-2 max-md:mb-2.5">
+    <div className="pane overflow-hidden">
+      <div
+        className={`flex items-center gap-2 px-5 pb-3 pt-5 max-md:px-3.5 max-md:pb-2.5 max-md:pt-3.5 ${wash}`}
+      >
         <Icon size={15} weight="duotone" className={`${iconClass} max-md:size-[13px]`} />
         <span className="text-[10px] font-bold uppercase tracking-wider text-muted max-md:text-[9px]">
           {label}
         </span>
       </div>
-      {children}
+      <div className="px-5 pb-5 max-md:px-3.5 max-md:pb-3.5">{children}</div>
     </div>
   );
 }
@@ -1946,17 +2007,24 @@ function PerfPanel({
 function Card({
   className = "",
   interactive = false,
+  progress = null,
+  progressClass,
   children,
 }: {
   className?: string;
   /** Set when the whole card is a link or button — adds hover ring + press. */
   interactive?: boolean;
+  /** 0–100 to fuse a progress rule to the card's top edge; null for none. */
+  progress?: number | null;
+  /** Fill colour of that rule — the card's own identity hue. */
+  progressClass?: string;
   children: React.ReactNode;
 }) {
   return (
     <div
-      className={`pane overflow-hidden ${interactive ? "pane-interactive" : ""} ${className}`}
+      className={`pane relative overflow-hidden ${interactive ? "pane-interactive" : ""} ${className}`}
     >
+      {progress !== null && <ProgressEdge pct={progress} barClass={progressClass} />}
       {children}
     </div>
   );

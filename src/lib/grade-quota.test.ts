@@ -20,12 +20,22 @@ describe("gradeDailyLimit", () => {
 });
 
 describe("tier budgets", () => {
-  it("free is billed 50/month, Pro 6/day", () => {
+  it("free gets nothing — AI grading is Pro-only — and Pro gets 6/day", () => {
     expect(gradePeriodForTier(false)).toBe("month");
     expect(gradePeriodForTier(true)).toBe("day");
     expect(gradeTierLimit(false)).toBe(freeGradeMonthlyLimit());
-    expect(gradeTierLimit(false)).toBe(50);
+    expect(gradeTierLimit(false)).toBe(0);
     expect(gradeTierLimit(true)).toBe(6);
+  });
+
+  it("refuses a free account before any usage exists", () => {
+    // The route reads this before touching Firestore, so a free grade never
+    // costs a read, let alone a Gemini call.
+    expect(canGradeInPeriod(null, gradeTierLimit(false), "month", "2026-07", "writing")).toEqual({
+      allowed: false,
+      used: 0,
+      remaining: 0,
+    });
   });
 });
 
@@ -38,7 +48,9 @@ describe("monthly (free) counters", () => {
     expect(gradeModuleUsedMonth(usage, "writing", "2026-08")).toBe(0);
   });
 
-  it("gates writing at 50/month without touching speaking", () => {
+  // A free allowance is 0 today, but the monthly machinery stays live behind
+  // GRADE_FREE_MONTHLY — these assert the arithmetic, not the shipped limit.
+  it("gates writing at its monthly cap without touching speaking", () => {
     const usage = { day: "2026-07-16", count: 0, month: "2026-07", writingMonth: 50, speakingMonth: 4 };
     expect(canGradeInPeriod(usage, 50, "month", "2026-07", "writing").allowed).toBe(false);
     expect(canGradeInPeriod(usage, 50, "month", "2026-07", "speaking")).toEqual({

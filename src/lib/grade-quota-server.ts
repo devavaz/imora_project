@@ -2,8 +2,8 @@
  * The server half of the AI-grade budget: check it, then count against it.
  *
  * Extracted from `/api/grade` when `/api/speaking/grade-audio` arrived — two
- * routes each keeping their own copy of "what does 429 look like" is how the
- * web and the phone end up reading different limits for the same wallet. The
+ * routes each keeping their own copy of "what does 429 look like" is how two
+ * callers end up reading different limits for the same wallet. The
  * pure arithmetic stays in `lib/grade-quota.ts`; this file owns the Firestore
  * doc and the HTTP shape of a refusal.
  */
@@ -37,12 +37,24 @@ export async function assertGradeQuota(
   const when = period === "day" ? "tomorrow" : "next month";
 
   if (limit <= 0) {
+    // Two different zeros. A free account has no allowance by design — that is
+    // an upsell, and `proOnly` is what the client reads to show the paywall
+    // instead of a "try again later" toast. A Pro account at zero means
+    // GRADE_PRO_DAILY was misconfigured, which is an outage, not an offer.
+    //
+    // The status and `code` stay as they were: clients route GRADE_LIMIT/429
+    // to the Pro screen, and changing either would break that upsell on every
+    // build already shipped.
+    const proOnly = !isPro;
     return {
       ok: false,
       response: NextResponse.json(
         {
-          error: `AI ${label} grading is currently unavailable.`,
+          error: proOnly
+            ? `AI ${label} feedback is a Pro feature. Upgrade to get an instant band score and line-by-line fixes.`
+            : `AI ${label} grading is currently unavailable.`,
           code: "GRADE_LIMIT",
+          proOnly,
           module,
           period,
           limit: 0,

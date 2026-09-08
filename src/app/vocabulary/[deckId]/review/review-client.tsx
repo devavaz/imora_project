@@ -55,7 +55,6 @@ import {
   StatRow,
 } from "../../session-chrome";
 import {
-  DECKS,
   DUE_REVIEW_ID,
   FREE_VOCAB_DECK_ID,
   TINTS,
@@ -63,7 +62,9 @@ import {
   type Deck,
   type Word,
 } from "../../data";
-import { getDeckWords } from "../../pools";
+import { accessibleWords, asCard } from "../../word-pool";
+import { useVocabCorpus } from "@/hooks/useVocabCorpus";
+import { deckWords } from "@/lib/vocab/wire";
 
 type Rating = VocabRating;
 type SessionCard = StudyCard<Word>;
@@ -76,7 +77,6 @@ const DUE_REVIEW_DECK: Deck = {
   blurb: "Reviews that came round, plus a measured batch of new words.",
   icon: Sparkles,
   tint: TINTS.green,
-  total: 0,
 };
 
 /**
@@ -152,25 +152,19 @@ export function ReviewClient({ deckId }: { deckId: string }) {
   } = useSavedWords();
 
   const isMine = deckId === MY_WORDS_DECK_ID;
+  const { corpus, loading: corpusLoading } = useVocabCorpus();
   const deckAllowed = isDueMode || canAccess(isPro, isFreeVocabDeck(deckId));
-  const dataLoading = proLoading || progressLoading || savedLoading;
+  const dataLoading =
+    proLoading || progressLoading || savedLoading || (!isMine && corpusLoading);
 
   // Candidate cards tagged with their source deck. For "Today" this spans
-  // every deck; otherwise it's just this deck.
+  // every deck the account can open; otherwise it's just this deck. The
+  // corpus arrived already gated, so a locked deck simply has no bodies here.
   const candidates = useMemo<Array<{ deckId: string; w: Word }>>(() => {
     if (isMine) return (asFlashcards as Word[]).map((w) => ({ deckId, w }));
-    if (isDueMode) {
-      const out: Array<{ deckId: string; w: Word }> = [];
-      for (const d of DECKS) {
-        if (!canAccess(isPro, isFreeVocabDeck(d.id))) continue;
-        const words =
-          d.id === MY_WORDS_DECK_ID ? (asFlashcards as Word[]) : getDeckWords(d.id);
-        for (const w of words) out.push({ deckId: d.id, w });
-      }
-      return out;
-    }
-    return getDeckWords(deckId).map((w) => ({ deckId, w }));
-  }, [deckId, isMine, isDueMode, asFlashcards, isPro]);
+    if (isDueMode) return accessibleWords(corpus, asFlashcards as Word[]);
+    return deckWords(corpus, deckId).map((w) => ({ deckId, w: asCard(w) }));
+  }, [deckId, isMine, isDueMode, asFlashcards, corpus]);
 
   /**
    * Put the words the learner keeps meeting in the games at the front of the
@@ -641,7 +635,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
                 <button
                   type="button"
                   onClick={undoLast}
-                  className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground hover:bg-background transition-colors"
+                  className="btn-ghost btn-ghost-sm inline-flex w-full items-center justify-center px-3 text-xs font-bold"
                 >
                   <RotateCcw className="inline h-3.5 w-3.5 mr-1.5 -mt-0.5" />
                   Undo “{undo.card.w.word}”
@@ -651,7 +645,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
                 <button
                   type="button"
                   onClick={flip}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3.5 text-sm font-semibold text-white transition-all hover:bg-primary-hover active:scale-[0.99] cursor-pointer"
+                  className="btn-solid w-full inline-flex items-center justify-center gap-2 px-5 text-sm font-bold"
                 >
                   Show answer
                   <span className="text-[11px] font-normal text-white/60">Space</span>

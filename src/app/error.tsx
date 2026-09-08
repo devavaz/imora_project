@@ -20,7 +20,7 @@ export default function Error({
   }, [error]);
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center px-6 min-[901px]:-ml-[180px] min-[901px]:w-screen">
+    <div className="min-h-screen w-full flex items-center justify-center px-6 rail-escape min-[901px]:w-screen">
       <div className="max-w-md text-center">
         <p className="text-sm font-semibold uppercase tracking-widest text-slate-400">
           Something went wrong
@@ -40,7 +40,7 @@ export default function Error({
         <div className="mt-6 flex items-center justify-center gap-3">
           <button
             onClick={reset}
-            className="rounded-md bg-brand-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-wine"
+            className="btn-solid btn-solid-sm inline-flex items-center px-4 text-sm font-bold"
           >
             Try again
           </button>

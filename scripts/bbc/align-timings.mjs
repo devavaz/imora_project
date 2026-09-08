@@ -27,9 +27,9 @@ import { resolve, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { loadEpisodes } from "../lib/podcast-episodes.mjs";
 
 const ROOT = resolve(dirname(new URL(import.meta.url).pathname), "../..");
-const EPISODES_JSON = join(ROOT, "src/data/bbc/episodes.json");
 const TIMINGS_DIR = join(ROOT, "src/data/bbc/timings");
 const CACHE_DIR = join(tmpdir(), "get9-bbc-mp3");
 
@@ -601,7 +601,10 @@ function runWhisper(mp3Path, outDir, episodeId) {
 }
 
 // ── main ─────────────────────────────────────────────────────────────────────
-const episodes = JSON.parse(readFileSync(EPISODES_JSON, "utf8"));
+// The catalogue is one file per episode under content/podcast/episodes/ —
+// the single episodes.json this used to read was deleted with the split,
+// so the script ENOENTed before doing any work.
+const episodes = loadEpisodes();
 let list = episodes;
 
 if (only) {

@@ -32,7 +32,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { cliName, createBreaker, runCliWithFallback } from "./cli.mjs";
-import { applyShard, briefDir, loadField, parseArgs } from "./plan.mjs";
+import { applyShard, briefDir, dossierSections, loadField, parseArgs } from "./plan.mjs";
 
 // One question against a handful of indices, not a dozen registers.
 const TIMEOUT_MS = Number(process.env.KASB_AI_TIMEOUT_MS) || 600_000;
@@ -62,14 +62,8 @@ const CHECKED = new Date().toLocaleString("en-GB", { month: "long", year: "numer
  * drifting into the salary section and answering a different question.
  */
 function groundingFrom(dossier) {
-  const wanted = [];
-  for (const n of [1, 2]) {
-    const m = dossier.match(
-      new RegExp(`^### \\(${n}\\)[\\s\\S]*?(?=^### \\(|\\Z)`, "m"),
-    );
-    if (m) wanted.push(m[0].trim());
-  }
-  return wanted.join("\n\n");
+  const sections = dossierSections(dossier);
+  return [1, 2].map((n) => sections.get(n)).filter(Boolean).join("\n\n");
 }
 
 function promptFor(map, job, grounding) {
@@ -102,9 +96,11 @@ not.
 
 RULES
 - If no occupation-level figure exists for this ISCO group, write "no occupation-level exposure
-  index found for ISCO ####" and stop there. Do NOT substitute a neighbouring occupation's score,
-  and do NOT reason your way to a verdict from the task list. An unsourced automation claim is the
-  single most repeatable wrong thing this page can print.
+  index found for ISCO <code>" and stop there, where <code> is the actual unit-group code from
+  section (1) above — write the digits, never a placeholder, and if section (1) names two codes
+  write both. Do NOT substitute a neighbouring occupation's score, and do NOT reason your way to
+  a verdict from the task list. An unsourced automation claim is the single most repeatable wrong
+  thing this page can print.
 - Every number gets its source organisation and reference year inline: "(ILO, 2025)". Write
   "(checked ${CHECKED})" ONCE, on its own line at the end of the section — it dates the browse,
   not each sentence, and repeating it after every clause makes the section unreadable for the

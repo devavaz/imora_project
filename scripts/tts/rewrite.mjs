@@ -14,6 +14,7 @@ import { resolve, join, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
 import { runCoursesCli } from "../courses/cli.mjs";
 import { lengthErrors, nonNarrWords, estimateDurationSec } from "./script-length.mjs";
+import { EPISODES_DIR, loadEpisode, loadEpisodes, saveEpisodes } from "../lib/tts-episodes.mjs";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const ROOT = resolve(HERE, "../..");
@@ -491,9 +492,8 @@ function purgeOldAudio() {
 }
 
 function markNeedsAudio() {
-  const manifestPath = join(ROOT, "src/data/tts/episodes.json");
-  if (existsSync(manifestPath)) {
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  if (existsSync(EPISODES_DIR)) {
+    const manifest = loadEpisodes();
     let hits = 0;
     for (const e of manifest) {
       const raw = String(e?.id || "");
@@ -506,7 +506,7 @@ function markNeedsAudio() {
       if (e.drill?.listening) e.drill.listening.audioUrl = null;
       hits += 1;
     }
-    if (hits) writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+    if (hits) saveEpisodes(manifest);
   }
 
   const studioDir = join(ROOT, ".tmp", "tts-studio");
@@ -600,9 +600,11 @@ function synthAndUpload() {
     [
       "-e",
       `
-const e=require('./src/data/tts/episodes.json').find(x=>x.id==='${id}');
-console.log('wire check:', !!e?.drill?.group, '| broken groups?:', !!e?.drill?.groups);
-if (e?.drill?.groups) process.exit(1);
+import('./scripts/lib/tts-episodes.mjs').then(({ loadEpisode }) => {
+  const e = loadEpisode('${id}');
+  console.log('wire check:', !!e?.drill?.group, '| broken groups?:', !!e?.drill?.groups);
+  if (e?.drill?.groups) process.exit(1);
+});
 `,
     ],
     { cwd: ROOT, stdio: "inherit" },
@@ -680,16 +682,14 @@ if (noSynth) {
   const words = nonNarrWords(script);
   const est = estimateDurationSec(script);
   console.log(
-    `▸ Marked ${id} needsAudio in episodes.json + studio meta (${words} words, ~${Math.floor(est / 60)}:${String(est % 60).padStart(2, "0")})`,
+    `▸ Marked ${id} needsAudio in content/tts/episodes + studio meta (${words} words, ~${Math.floor(est / 60)}:${String(est % 60).padStart(2, "0")})`,
   );
   process.exit(0);
 }
 
 synthAndUpload();
 
-const ep = JSON.parse(readFileSync(join(ROOT, "src/data/tts/episodes.json"), "utf8")).find(
-  (e) => e.id === id,
-);
+const ep = loadEpisode(id);
 const dur = ep?.durationSec || "?";
 const nQ = ep?.drill?.group?.range?.[1] - ep?.drill?.group?.range?.[0] + 1;
 const nameYN = profile?.allowSurname ? "Y" : "N";

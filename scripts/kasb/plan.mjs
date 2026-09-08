@@ -60,6 +60,11 @@ export const LIVE_FIELDS = [
   "tarjimon",
   "fotografiya",
   "dietologiya",
+  "ergoterapiya",
+  "ai",
+  "parvarish",
+  "xizmat",
+  "hunar",
 ];
 
 export const briefDir = (field) => path.join(root, "scripts/kasb/briefs", field);
@@ -125,6 +130,29 @@ export function readJson(file, fallback) {
 export function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+/**
+ * A dossier split into its numbered sections, keyed by number.
+ *
+ * Worth having in one place because the obvious inline version is wrong in a
+ * way nothing reports: matching `^### \(n\)[\s\S]*?(?=^### \(|\Z)` reads as
+ * "up to the next heading, or the end of the file", and `\Z` is not a
+ * JavaScript escape — it is a literal Z. So the last section of a dossier
+ * matches only if a capital Z happens to appear inside it, and otherwise
+ * silently returns nothing. A caller asking for section (1) never notices,
+ * because (1) always has a heading after it; a caller asking for the final
+ * section gets an empty string and a model that answers the question anyway,
+ * from no evidence at all.
+ */
+export function dossierSections(dossier) {
+  const marks = [...String(dossier).matchAll(/^### \((\d+)\)/gm)];
+  const out = new Map();
+  marks.forEach((m, i) => {
+    const end = i + 1 < marks.length ? marks[i + 1].index : dossier.length;
+    out.set(Number(m[1]), dossier.slice(m.index, end).trim());
+  });
+  return out;
 }
 
 export function dossierFor(field, jobId) {

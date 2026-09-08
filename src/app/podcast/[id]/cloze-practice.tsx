@@ -223,7 +223,7 @@ export function ClozePractice({ items, episodeId }: { items: PracticeQuestion[];
             type="button"
             disabled={!allAnswered}
             onClick={handleSubmit}
-            className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-opacity disabled:opacity-30 disabled:pointer-events-none"
+            className="btn-solid inline-flex items-center justify-center px-5 text-sm font-bold"
           >
             Check answers
           </button>

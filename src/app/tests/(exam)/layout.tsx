@@ -20,12 +20,12 @@ export default function ExamLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // Escape the global sidebar gutter (body has min-[901px]:pl-[180px]) so the
+  // Escape the global sidebar gutter (body has min-[901px]:pl-[var(--rail)]) so the
   // exam shell fills the viewport, matching get9's full-screen exam pattern.
   return (
     <div
       className={cn(
-        "exam-shell flex flex-col min-h-screen w-screen min-[901px]:-ml-[180px]",
+        "exam-shell flex flex-col min-h-screen w-screen rail-escape",
         fraunces.variable,
         newsreader.variable,
       )}

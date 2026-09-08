@@ -29,12 +29,12 @@ Make every official Cambridge Academic test **1–19 × T1–T4** fully exam-rea
 - Import script handles every naming convention found in the source folder:
 
 ```bash
-node scripts/import-cambridge-audio.mjs
-node scripts/import-cambridge-audio.mjs --dry-run
-node scripts/import-cambridge-audio.mjs --only=9,10,11
+node scripts/media/import-cambridge-audio.mjs
+node scripts/media/import-cambridge-audio.mjs --dry-run
+node scripts/media/import-cambridge-audio.mjs --only=9,10,11
 ```
 
-File: `scripts/import-cambridge-audio.mjs`
+File: `scripts/media/import-cambridge-audio.mjs`
 
 **Book 12 audio note:** source files are labeled Test 5–8 → mapped to Academic tests 1–4.  
 **Books 7–8:** `Track 01–08` + `(2)` variants → T1–T2 (plain) and T3–T4 (`(2)`).
@@ -77,18 +77,18 @@ Browser resolves via `resolveCambridgeAsset` → `/api/cambridge-audio?p=...` �
 
 | Script | Purpose |
 |---|---|
-| `scripts/import-cambridge-audio.mjs` | Map source MP3s → `public/cambridge/...` |
+| `scripts/media/import-cambridge-audio.mjs` | Map source MP3s → `public/cambridge/...` |
 | `scripts/cambridge/ocr-test-pages.mjs` | pdftoppm + column-split + tesseract → `~/ocr-work/<label>/all.txt` |
 | `scripts/cambridge/parse-ocr-to-test.py` | OCR → reading/listening/writing skeleton (deterministic) |
 | `scripts/cambridge/structure-from-ocr.mjs` | OCR → Gemini structured JSON (**blocked**: Gemini prepay credits depleted) |
 | `scripts/cambridge/extract-reading-from-pdf.py` | Text-layer PDF reading extract (partial success) |
-| `scripts/upload-cambridge-to-r2.mjs` | Upload `public/cambridge/**` to R2 (`--only=mp3 --skip-existing`) |
-| `scripts/seed-firestore.mjs` | Seed local JSON → Firestore |
+| `scripts/media/upload-cambridge-to-r2.mjs` | Upload `public/cambridge/**` to R2 (`--only=mp3 --skip-existing`) |
+| `scripts/db/seed-firestore.mjs` | Seed local JSON → Firestore |
 
 ### 6. Firestore
 
 ```bash
-node scripts/seed-firestore.mjs --only=cambridge
+node scripts/db/seed-firestore.mjs --only=cambridge
 # Last run: cambridge_books: 23 · cambridge_tests: 166
 ```
 
@@ -192,7 +192,7 @@ node scripts/cambridge/structure-from-ocr.mjs \
   --section=both
 
 # Then seed
-node scripts/seed-firestore.mjs --only=cambridge
+node scripts/db/seed-firestore.mjs --only=cambridge
 ```
 
 Priority order for structure pass:
@@ -234,10 +234,10 @@ python3 scripts/cambridge/parse-ocr-to-test.py \
 node -e "JSON.parse(require('fs').readFileSync('src/data/cambridge/books/cambridge-11/test-1.json','utf8')); console.log('ok')"
 
 # Re-seed
-node scripts/seed-firestore.mjs --only=cambridge
+node scripts/db/seed-firestore.mjs --only=cambridge
 
 # Optional: re-upload only new local audio
-node scripts/upload-cambridge-to-r2.mjs --only=mp3 --skip-existing
+node scripts/media/upload-cambridge-to-r2.mjs --only=mp3 --skip-existing
 ```
 
 ### D. Quick readiness audit (paste into shell)

@@ -37,6 +37,8 @@ import {
   loadPeerLayoutCounts,
 } from "../lib/context-layout.mjs";
 import { SFX_CUES } from "./sfx.mjs";
+import { spokenNumbers, digitsOf, hasDigit } from "../lib/spoken-numbers.mjs";
+import { loadEpisode, loadEpisodes } from "../lib/tts-episodes.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const DIR = path.join(ROOT, "src/data/tts/scripts");
@@ -83,50 +85,6 @@ const voiceResolves = (name) => {
   const n = String(name).trim().toLowerCase();
   return GEMINI_VOICES.has(n) || n in LEGACY_MAP || KOKORO_PREFIX.test(n);
 };
-
-// ── number-word → digit helpers (for numeric answer confirmation) ───────────
-const ONES = { zero:0, oh:0, o:0, nought:0, one:1, two:2, three:3, four:4, five:5,
-  six:6, seven:7, eight:8, nine:9, ten:10, eleven:11, twelve:12, thirteen:13,
-  fourteen:14, fifteen:15, sixteen:16, seventeen:17, eighteen:18, nineteen:19 };
-const TENS = { twenty:20, thirty:30, forty:40, fifty:50, sixty:60, seventy:70, eighty:80, ninety:90 };
-
-// Build the set of numbers SPOKEN in the transcript, as canonical digit strings.
-function spokenNumbers(transcript) {
-  const out = new Set();
-  const lc = transcript.toLowerCase();
-
-  // 1) plain digit runs already written in the transcript
-  for (const m of lc.matchAll(/\d[\d.:]*/g)) out.add(m[0].replace(/[^\d]/g, ""));
-
-  // 2) clock times spoken in words → HMM canonical (e.g. "six thirty" → 630)
-  const hour = "(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
-  const toMin = (w) => ({ thirty:"30", fifteen:"15", "forty-five":"45", "forty five":"45", "o'clock":"00", oclock:"00" }[w] ?? null);
-  for (const m of lc.matchAll(new RegExp(`${hour}\\s+(thirty|fifteen|forty-five|forty five|o'clock|oclock)`, "g"))) {
-    const h = ONES[m[1]], mm = toMin(m[2]); if (h && mm) out.add(`${h}${mm}`);
-  }
-  for (const m of lc.matchAll(new RegExp(`half past ${hour}`, "g"))) out.add(`${ONES[m[1]]}30`);
-  for (const m of lc.matchAll(new RegExp(`quarter past ${hour}`, "g"))) out.add(`${ONES[m[1]]}15`);
-  for (const m of lc.matchAll(new RegExp(`quarter to ${hour}`, "g"))) { const h = ONES[m[1]] - 1; out.add(`${h <= 0 ? 12 : h}45`); }
-
-  // 3) cardinal number words → integer (handles tens-units, hundreds, "and")
-  const toks = lc.replace(/[^a-z\s-]/g, " ").split(/[\s-]+/).filter(Boolean);
-  let cur = 0, run = 0, active = false;
-  const flush = () => { if (active) { out.add(String(cur + run)); cur = 0; run = 0; active = false; } };
-  for (const t of toks) {
-    if (t in ONES) { run += ONES[t]; active = true; }
-    else if (t in TENS) { run += TENS[t]; active = true; }
-    else if (t === "hundred") { run = (run || 1) * 100; cur += run; run = 0; active = true; }
-    else if (t === "thousand") { cur = (cur + run || 1) * 1000; run = 0; active = true; }
-    else if (t === "and" && active) { /* keep accumulating */ }
-    else flush();
-  }
-  flush();
-  return out;
-}
-
-// Canonical digit form of an answer ("6.30"→"630", "20%"→"20", "£180"→"180").
-const digitsOf = (s) => String(s).replace(/[^\d]/g, "");
-const hasDigit = (s) => /\d/.test(String(s));
 
 // Word-limit parser → max words allowed (number tokens count as words too).
 function wordLimitMax(wl) {
@@ -560,10 +518,18 @@ function checkCompletionLayoutVariety(g, type, errs, warns, filePath) {
     resolve: path.resolve,
   });
 
-  // Published drills live in episodes.json — variety ERROR only gates NEW ids
-  // so re-validating the existing inventory does not mass-fail.
+  // Variety ERROR only gates genuinely NEW ids, so re-validating the existing
+  // inventory does not mass-fail.
+  //
+  // "Existing" has to mean *committed*, not merely wired into the corpus:
+  // a script can be authored, committed and validated before its audio is
+  // synthesised and its episode entry written, and two such scripts
+  // (s1-volunteer-registration, s4-crossword-puzzle) were hard-failing a
+  // whole-corpus run for a shape they were free to pick when they were written.
+  // `isLegacyEasyInventory` already draws the line in that broader place; the
+  // two rules were answering the same question two different ways.
   const scriptId = path.basename(filePath, ".json");
-  const isNew = !isListeningDrillPublished(scriptId);
+  const isNew = !isLegacyEasyInventory(scriptId);
 
   const verdict = layoutVarietyVerdict(classified.kind, classified.layout, peers, allowed, {
     isNew,
@@ -573,13 +539,14 @@ function checkCompletionLayoutVariety(g, type, errs, warns, filePath) {
   else warns.push(verdict.message);
 }
 
-/** True when this script id already has a wired episodes.json entry. */
+/** True when this script id already has a published episode file. */
 function isListeningDrillPublished(scriptId) {
-  const episodesPath = path.join(ROOT, "src/data/tts/episodes.json");
   try {
-    const eps = JSON.parse(fs.readFileSync(episodesPath, "utf8"));
-    if (!Array.isArray(eps)) return false;
-    return eps.some((e) => e && (e.id === scriptId || e.scriptId === scriptId));
+    // `scriptId` is the file name for every episode but the two legacy
+    // `tts-` prefixed drills, whose *file* is still named for the script —
+    // so one direct read answers this without opening the corpus.
+    if (loadEpisode(scriptId)) return true;
+    return loadEpisodes().some((e) => e && (e.id === scriptId || e.scriptId === scriptId));
   } catch {
     return false;
   }
@@ -817,16 +784,32 @@ function validate(file) {
     );
   }
 
-  // ── voices + turns ──
+  // ── cast + turns ──
+  //
+  // A script declares WHO speaks; WHICH voice each of them gets is a rendering
+  // decision, made when the audio is produced. Authoring used to bake a
+  // provider's voice ids into every script, which meant the generator picked
+  // the TTS provider — so a script written today could not be rendered with a
+  // different one without editing every speaker first.
+  //
+  // `speakers` is the roster: a plain list of names. `voices` is the older,
+  // still-valid form (speaker → voice id) and every existing script uses it;
+  // where it is present the ids are still checked, so nothing already written
+  // loses its guard. One of the two is required — a script with neither has no
+  // cast, and its turns reference nobody.
   const voices = s.voices || {};
-  if (!Object.keys(voices).length) errs.push("no voices declared");
+  const speakers = Array.isArray(s.speakers)
+    ? s.speakers.map((x) => (typeof x === "string" ? x : x?.name)).filter(Boolean)
+    : Object.keys(voices);
+  if (!speakers.length) errs.push("no cast declared — needs `speakers` (names) or `voices`");
   for (const [sp, name] of Object.entries(voices)) {
     if (!voiceResolves(name)) errs.push(`voice "${name}" (speaker ${sp}) is not a Gemini voice or known legacy alias`);
   }
+  const cast = new Set(speakers);
   const turns = s.turns || [];
   if (!turns.length) errs.push("no turns");
   for (let i = 0; i < turns.length; i++) {
-    if (!turns[i].speaker || !(turns[i].speaker in voices)) errs.push(`turn ${i} speaker "${turns[i].speaker}" not in voices`);
+    if (!turns[i].speaker || !cast.has(turns[i].speaker)) errs.push(`turn ${i} speaker "${turns[i].speaker}" not in the cast`);
     if (!String(turns[i].text || "").trim()) errs.push(`turn ${i} has empty text`);
   }
   const transcript = turns.map((t) => t.text || "").join(" ");
@@ -1094,18 +1077,97 @@ function validate(file) {
         }
       }
 
-      // ── answers revealed in ascending spoken order (hard IELTS rule) ──
-      let prevPos = -1, ordered = true;
-      for (const n of expected) {
-        const v = answers[String(n)]; if (v == null) continue;
+    }
+  }
+
+  // ── answers revealed in ascending spoken order (the hard IELTS rule) ──────
+  //
+  // "The questions are in the same order as the information in the recording"
+  // (ielts.org). Unlike Reading, where several types are explicitly unordered,
+  // this holds for EVERY listening type — which is why the check runs over the
+  // whole script here rather than inside the completion branch it used to live
+  // in. Multiple choice, matching and map labelling were never order-checked at
+  // all before; 180 letter-answer groups shipped unverified.
+  //
+  // The test is "does an ascending reading EXIST", not "is the first occurrence
+  // of each answer ascending". That distinction is the whole check: run over
+  // this corpus, first-occurrence matching flags 184 of 467 scripts and every
+  // single one is a false positive — an answer like "ten" matching inside
+  // "questions one to ten", or a place name mentioned in passing before the
+  // question that turns on it. Greedy earliest-occurrence-after-the-previous
+  // flags 0 of 467, which is the true figure.
+  {
+    const T = norm(answerText);
+    const STOP = new Set(
+      "the a an and or of to in for on at is are was were be been with that this it as by from you your we they not but if then than so all any one two three".split(" "),
+    );
+    const occurrencesOf = (needle) => {
+      const out = [];
+      const n = norm(needle);
+      if (!n || !T) return out;
+      let i = T.indexOf(n);
+      while (i >= 0) { out.push(i); i = T.indexOf(n, i + 1); }
+      return out;
+    };
+
+    const seq = [];
+    for (const g of groups) {
+      const [lo, hi] = Array.isArray(g.range) ? g.range : [];
+      if (lo == null) continue;
+      const items = g.items || [];
+      for (let n = lo; n <= hi; n++) {
+        const v = answers[String(n)];
+        if (v == null) continue;
         const vals = Array.isArray(v) ? v : [v];
-        const positions = vals.map((one) => tNorm.indexOf(norm(one))).filter((p) => p >= 0);
-        if (!positions.length) continue; // numeric-only; skip ordering
-        const pos = Math.min(...positions);
-        if (pos < prevPos) ordered = false;
-        prevPos = Math.max(prevPos, pos);
+        let occ = [];
+        let exact = false;
+        if (FROM_TRANSCRIPT.has(g.type) && g.type !== "map_labeling" && g.type !== "diagram_labeling") {
+          // The key is spoken verbatim — the strongest anchor there is.
+          occ = [...new Set(vals.flatMap(occurrencesOf))].sort((a, b) => a - b);
+          exact = occ.length > 0;
+        } else {
+          // A letter answer names no spoken words, so anchor on the text of the
+          // option it points at. Content words only: an option sharing "the
+          // museum" with three others locates nothing.
+          const item = items.find((it) => String(it.number) === String(n));
+          const pool = item?.options || g.choices || [];
+          const hits = [];
+          for (const one of vals) {
+            const opt = pool.find(
+              (o) => String(o.label).toUpperCase() === String(one).trim().toUpperCase(),
+            );
+            for (const w of norm(opt?.text || "")
+              .replace(/[^a-z0-9' ]+/g, " ")
+              .split(/\s+/)
+              .filter((w) => w.length >= 5 && !STOP.has(w)))
+              hits.push(...occurrencesOf(w));
+          }
+          occ = [...new Set(hits)].sort((a, b) => a - b);
+        }
+        if (occ.length) seq.push({ n, occ, exact, type: g.type });
       }
-      if (!ordered) warns.push("answers may not be revealed in ascending order (check spoken sequence)");
+    }
+
+    if (seq.length >= 4) {
+      let prev = -1, firstBad = null;
+      for (const q of seq) {
+        // >= not > : two questions may be settled by the same turn, so the
+        // rule is non-decreasing, not strictly increasing.
+        const next = q.occ.find((p) => p >= prev);
+        if (next === undefined) { firstBad = q; break; }
+        prev = next;
+      }
+      if (firstBad) {
+        const msg =
+          `Q${firstBad.n} (${firstBad.type}) is answered earlier in the recording than a question before it — ` +
+          `official: "the questions are in the same order as the information in the recording". ` +
+          `Move the turn that gives it, or renumber the questions to match the script.`;
+        // Only fail on exact anchors. A letter answer is located by the words of
+        // its option, which can legitimately appear early for another reason, so
+        // that reading is reported for a human rather than trusted.
+        if (seq.every((q) => q.exact)) (isNewScript ? errs : warns).push(msg);
+        else warns.push(`${msg} (located via option wording — confirm against the script)`);
+      }
     }
   }
 

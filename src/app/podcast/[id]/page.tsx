@@ -26,7 +26,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const episode = getListenEpisode(id);
+  const episode = await getListenEpisode(id);
   if (!episode) return { title: "Episode Not Found" };
 
   const title = `${episode.title} — BBC 6 Minute English`;
@@ -45,7 +45,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ListenEpisodePage({ params, searchParams }: Props) {
   const { id } = await params;
   const sp = await searchParams;
-  const episode = getListenEpisode(id);
+  const episode = await getListenEpisode(id);
   if (!episode) redirect("/podcast");
 
   const access = await canAccessPodcast(id);

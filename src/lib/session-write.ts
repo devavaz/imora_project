@@ -223,6 +223,13 @@ export async function writePracticeSession(
     : null;
 
   const result = await db.runTransaction(async (tx) => {
+    // Serialize a learner's submissions before reading any derived state.
+    // SELECT FOR UPDATE cannot lock an absent row, so create the profile if
+    // needed first. The unique-key claim also makes concurrent first sessions
+    // wait for each other; it never replaces an existing profile.
+    await tx.claim(userRef, {});
+    const profileTxSnap = await tx.get(userRef);
+
     if (dedupeRef) {
       const prev = await tx.get(dedupeRef);
       if (prev.exists) {
@@ -249,8 +256,7 @@ export async function writePracticeSession(
     // timezone that names today's activity row comes off this snapshot, not a
     // separate pre-transaction read of the same document (one Neon round trip
     // fewer per session and exam submit; the same shape lessons/award uses).
-    // Reads happen before any write.
-    const profileTxSnap = await tx.get(userRef);
+    // The profile lock was acquired before the dedupe and aggregate reads.
     const tz = profileTimeZone(profileTxSnap.exists ? profileTxSnap.data() : null);
     const today = localDateString(tz);
     const dailyRef = userRef.collection("dailyActivity").doc(today);

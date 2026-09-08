@@ -9,11 +9,15 @@ import {
   validateSet,
   canonicalTokens,
   checkBuilder,
+  checkChoice,
   checkErrorHunt,
   checkExercise,
+  checkMatch,
+  matchingRights,
   joinTokens,
   matchTiles,
   normalizeSentence,
+  unframeSentence,
   partitionExercises,
   seedFrom,
   seededShuffle,
@@ -22,10 +26,12 @@ import {
 } from "./check";
 import type {
   BuilderExercise,
+  ChoiceExercise,
   ErrorHuntExercise,
   Exercise,
   FlashcardExercise,
   GapExercise,
+  MatchingExercise,
   VerdictExercise,
 } from "./types";
 
@@ -43,7 +49,7 @@ const BUILD: BuilderExercise = {
   kind: "builder",
   id: "b1",
   prompt: "Gapni tuzing.",
-  bank: ["Although", "governments", "have", "introduced", "recycling", "schemes,", "household", "waste", "has", "continued", "to", "rise."],
+  bank: ["although", "governments", "have", "introduced", "recycling", "schemes,", "household", "waste", "has", "continued", "to", "rise"],
   accept: [
     "Although governments have introduced recycling schemes, household waste has continued to rise.",
   ],
@@ -89,8 +95,8 @@ describe("checkBuilder", () => {
   it("rejects a comma splice built from the same words", () => {
     expect(
       checkBuilder(BUILD, [
-        "household", "waste", "has", "continued", "to", "rise.",
-        "Although", "governments", "have", "introduced", "recycling", "schemes,",
+        "household", "waste", "has", "continued", "to", "rise",
+        "although", "governments", "have", "introduced", "recycling", "schemes,",
       ]),
     ).toBe(false);
   });
@@ -99,35 +105,58 @@ describe("checkBuilder", () => {
     expect(checkBuilder(BUILD, [])).toBe(false);
   });
 
+  /**
+   * An exercise with two genuinely correct word orders can now say so, and the
+   * frame is what used to stop it: the fronted clause needs a lower-case
+   * "because" and a capital "The" from a bank that carried the opposite of
+   * both. With tiles bare, the same nine of them build either sentence.
+   */
   it("accepts a second authored word order when there is one", () => {
     const two: BuilderExercise = {
       ...BUILD,
       id: "b2",
-      bank: ["The", "results", "were", "surprising", "because", "the", "sample", "was", "small."],
+      // The bare "," is what lets the clause front: English needs it there and
+      // does not want it in the other order, so it is a tile rather than
+      // luggage on "small".
+      bank: ["the", "results", "were", "surprising", "because", "the", "sample", "was", "small", ","],
       accept: [
         "The results were surprising because the sample was small.",
-        "Because the sample was small the results were surprising.",
+        "Because the sample was small, the results were surprising.",
       ],
     };
-    // Only the first is producible from this bank — the validator must say so
-    // rather than the reader discovering it.
-    expect(validateExercise(two)).toMatch(/cannot build/);
+    expect(validateExercise(two)).toBeNull();
+    expect(checkBuilder(two, ["the", "results", "were", "surprising", "because", "the", "sample", "was", "small"])).toBe(true);
+    expect(checkBuilder(two, ["because", "the", "sample", "was", "small", ",", "the", "results", "were", "surprising"])).toBe(true);
+    // Still one sentence per accepted order — a bank is not a licence to
+    // reorder freely.
+    expect(checkBuilder(two, ["the", "sample", "was", "small", "because", "the", "results", "were", "surprising"])).toBe(false);
+  });
+
+  it("catches an accepted sentence the bank cannot actually produce", () => {
+    const stale: BuilderExercise = {
+      ...BUILD,
+      id: "b3",
+      // The sentence was reworded to "risen" and the bank still says "rise" —
+      // the reader would be trapped, so the validator has to say so first.
+      accept: ["Although governments have introduced recycling schemes, household waste has risen."],
+    };
+    expect(validateExercise(stale)).toMatch(/cannot build/);
   });
 });
 
 describe("matchTiles", () => {
   it("returns the tiles in the order that builds the sentence", () => {
-    expect(matchTiles(["waste", "household", "rises."], "household waste rises.")).toEqual([
+    expect(matchTiles(["waste", "household", "rises"], "Household waste rises.")).toEqual([
       "household",
       "waste",
-      "rises.",
+      "rises",
     ]);
   });
 
   it("handles multi-word tiles", () => {
     expect(
-      matchTiles(["have introduced", "governments", "schemes."], "governments have introduced schemes."),
-    ).toEqual(["governments", "have introduced", "schemes."]);
+      matchTiles(["have introduced", "governments", "schemes"], "Governments have introduced schemes."),
+    ).toEqual(["governments", "have introduced", "schemes"]);
   });
 
   it("will not let a tile stand in for a longer word", () => {
@@ -135,7 +164,7 @@ describe("matchTiles", () => {
   });
 
   it("ignores distractor tiles it does not need", () => {
-    expect(bankCanBuild(["a", "cat", "sat.", "dog"], "a cat sat.")).toBe(true);
+    expect(bankCanBuild(["a", "cat", "sat", "dog"], "A cat sat.")).toBe(true);
   });
 
   it("cannot reuse a tile it only has once", () => {
@@ -168,7 +197,7 @@ describe("seededShuffle", () => {
 
 describe("canonicalTokens", () => {
   it("reveals real tiles, not words split off a string", () => {
-    expect(joinTokens(canonicalTokens(BUILD))).toBe(normalizeSentence(BUILD.accept[0]));
+    expect(joinTokens(canonicalTokens(BUILD))).toBe(unframeSentence(BUILD.accept[0]));
   });
 });
 
@@ -341,9 +370,13 @@ describe("validateExercise — gap", () => {
 
 describe("the ladder", () => {
   it("ranks the kinds by what they demand", () => {
-    expect(rankOfKind("flashcard")).toBeLessThan(rankOfKind("verdict"));
+    expect(rankOfKind("flashcard")).toBeLessThan(rankOfKind("choice"));
+    // Naming a rule is knowledge; judging a sentence is application.
+    expect(rankOfKind("choice")).toBeLessThan(rankOfKind("verdict"));
     expect(rankOfKind("verdict")).toBeLessThan(rankOfKind("gap"));
-    expect(rankOfKind("gap")).toBeLessThan(rankOfKind("error-hunt"));
+    // A gap is one slot with a sentence helping; matching is the whole system.
+    expect(rankOfKind("gap")).toBeLessThan(rankOfKind("matching"));
+    expect(rankOfKind("matching")).toBeLessThan(rankOfKind("error-hunt"));
     expect(rankOfKind("error-hunt")).toBeLessThan(rankOfKind("builder"));
   });
 
@@ -369,8 +402,8 @@ describe("the ladder", () => {
 
   it("bounds the length — a set is practice, not a test", () => {
     expect(validateSet([VERDICT])).toMatch(/at least 2/);
-    const long: Exercise[] = [VERDICT, GAP, HUNT, BUILD, BUILD, BUILD];
-    expect(validateSet(long)).toMatch(/more than 5/);
+    const long: Exercise[] = [VERDICT, GAP, HUNT, BUILD, BUILD, BUILD, BUILD, BUILD, BUILD];
+    expect(validateSet(long)).toMatch(/more than 8/);
   });
 });
 
@@ -428,5 +461,186 @@ describe("the practice bonus and self-graded kinds", () => {
     const card = result({ kind: "flashcard" });
     expect(isFlawless([card, { ...card, id: "y" }])).toBe(false);
     expect(bonusFor([card])).toBe(0);
+  });
+});
+
+
+// ── Know: the graded counterpart of the recall card ──────────────────────────
+
+const CHOICE: ChoiceExercise = {
+  kind: "choice",
+  id: "c1",
+  prompt: "To'g'ri javobni tanlang.",
+  question: "Which subject does the verb in \"The number of students ___\" agree with?",
+  options: ["number — it is singular", "students — it is nearest", "both, either is accepted"],
+  answer: 0,
+  why: "…",
+};
+
+describe("checkChoice", () => {
+  it("marks the key and nothing else", () => {
+    expect(checkChoice(CHOICE, 0)).toBe(true);
+    expect(checkChoice(CHOICE, 1)).toBe(false);
+    expect(checkChoice(CHOICE, 2)).toBe(false);
+    // A tap outside the options is not an answer — no throw, no accident.
+    expect(checkChoice(CHOICE, -1)).toBe(false);
+    expect(checkChoice(CHOICE, 9)).toBe(false);
+  });
+});
+
+describe("validateExercise — choice", () => {
+  it("accepts a well-formed question", () => {
+    expect(validateExercise(CHOICE)).toBeNull();
+  });
+
+  it("insists it is actually a question", () => {
+    expect(validateExercise({ ...CHOICE, question: "  " })).toMatch(/missing question/);
+    expect(validateExercise({ ...CHOICE, question: "The number is singular." }))
+      .toMatch(/does not end in/);
+  });
+
+  it("bounds the options", () => {
+    expect(validateExercise({ ...CHOICE, options: ["a", "b"], answer: 0 })).toMatch(/3-5 options/);
+    expect(validateExercise({ ...CHOICE, options: ["a", "b", "c", "d", "e", "f"], answer: 0 }))
+      .toMatch(/3-5 options/);
+    expect(validateExercise({ ...CHOICE, options: ["a", "b", " "] })).toMatch(/blank option/);
+  });
+
+  it("refuses two options that say the same thing", () => {
+    // Two identical options make one of them unmarkable — and if the duplicate
+    // is the key, a correct tap can be scored wrong.
+    expect(validateExercise({ ...CHOICE, options: ["a", "b", "a"] })).toMatch(/duplicate options/);
+    expect(validateExercise({ ...CHOICE, options: ["don't", "b", "don\u2019t"] }))
+      .toMatch(/duplicate options/);
+  });
+
+  it("refuses an answer that is not one of them", () => {
+    expect(validateExercise({ ...CHOICE, answer: 3 })).toMatch(/outside the options/);
+    expect(validateExercise({ ...CHOICE, answer: -1 })).toMatch(/outside the options/);
+    expect(validateExercise({ ...CHOICE, answer: 1.5 })).toMatch(/not an index/);
+  });
+});
+
+// ── Connect: the board ───────────────────────────────────────────────────────
+
+const MATCH: MatchingExercise = {
+  kind: "matching",
+  id: "m1",
+  prompt: "Juftlarni toping.",
+  pairs: [
+    { left: "each of the students", right: "was" },
+    { left: "the number of students", right: "has" },
+    { left: "a number of students", right: "have" },
+    { left: "the data", right: "were" },
+  ],
+  why: "…",
+};
+
+describe("checkMatch", () => {
+  it("pairs a left card with the right card from its own entry", () => {
+    expect(checkMatch(MATCH, 0, 0)).toBe(true);
+    expect(checkMatch(MATCH, 2, 2)).toBe(true);
+    expect(checkMatch(MATCH, 0, 1)).toBe(false);
+    expect(checkMatch(MATCH, 3, 0)).toBe(false);
+  });
+});
+
+describe("matchingRights", () => {
+  it("deals every card exactly once", () => {
+    const order = matchingRights(MATCH);
+    expect(order.length).toBe(MATCH.pairs.length);
+    expect([...order].sort()).toEqual([0, 1, 2, 3]);
+  });
+
+  it("is stable — the same board on the server and on the client", () => {
+    expect(matchingRights(MATCH)).toEqual(matchingRights(MATCH));
+    // Keyed to the exercise, not to a global: a different id deals differently.
+    expect(matchingRights({ ...MATCH, id: "m2" })).not.toEqual(matchingRights(MATCH));
+  });
+
+  it("never deals the board already solved", () => {
+    // The one outcome that has to be impossible: an identity order makes the
+    // answer "tap straight across", and it is a bug no reader would report.
+    // Every id must clear it, not just the ones we happened to try.
+    for (let n = 3; n <= 5; n++) {
+      const pairs = Array.from({ length: n }, (_, i) => ({ left: `l${i}`, right: `r${i}` }));
+      for (let seed = 0; seed < 400; seed++) {
+        const order = matchingRights({ ...MATCH, id: `probe-${n}-${seed}`, pairs });
+        expect([...order].sort((a, b) => a - b)).toEqual(pairs.map((_, i) => i));
+        expect(order.every((at, i) => at === i)).toBe(false);
+      }
+    }
+  });
+});
+
+describe("validateExercise — matching", () => {
+  it("accepts a well-formed board", () => {
+    expect(validateExercise(MATCH)).toBeNull();
+  });
+
+  it("refuses a board small enough to solve by elimination", () => {
+    // With two pairs the second answer is free, so the exercise asks one
+    // question and charges the reader for two.
+    expect(validateExercise({ ...MATCH, pairs: MATCH.pairs.slice(0, 2) })).toMatch(/3-5 pairs/);
+    expect(validateExercise({ ...MATCH, pairs: [...MATCH.pairs, ...MATCH.pairs] }))
+      .toMatch(/3-5 pairs/);
+  });
+
+  it("refuses a blank card", () => {
+    const pairs = MATCH.pairs.map((p, i) => (i === 1 ? { ...p, left: "  " } : p));
+    expect(validateExercise({ ...MATCH, pairs })).toMatch(/blank left card/);
+    const rights = MATCH.pairs.map((p, i) => (i === 1 ? { ...p, right: "" } : p));
+    expect(validateExercise({ ...MATCH, pairs: rights })).toMatch(/blank right card/);
+  });
+
+  it("refuses a repeated card, which makes a pairing ambiguous", () => {
+    // Two identical rights means two boards are correct and only one scores.
+    const dupRight = MATCH.pairs.map((p, i) => (i === 1 ? { ...p, right: "was" } : p));
+    expect(validateExercise({ ...MATCH, pairs: dupRight })).toMatch(/duplicate right card/);
+    const dupLeft = MATCH.pairs.map((p, i) => (i === 1 ? { ...p, left: "the data" } : p));
+    expect(validateExercise({ ...MATCH, pairs: dupLeft })).toMatch(/duplicate left card/);
+  });
+});
+
+describe("the ladder — with the two new rungs on it", () => {
+  it("accepts a set that climbs through them", () => {
+    expect(validateSet([CARD, CHOICE, VERDICT, MATCH, BUILD])).toBeNull();
+    expect(validateSet([CHOICE, GAP, MATCH, HUNT, BUILD])).toBeNull();
+    expect(validateSet([MATCH, BUILD])).toBeNull();
+  });
+
+  it("still refuses a set that goes back downhill", () => {
+    expect(validateSet([VERDICT, CHOICE])).toMatch(/has to climb/);
+    expect(validateSet([HUNT, MATCH])).toMatch(/has to climb/);
+    expect(validateSet([MATCH, GAP, BUILD])).toMatch(/has to climb/);
+  });
+
+  it("lets a hard node walk the whole ladder, and still stops at eight", () => {
+    // The cap used to be five, which made "not every rung" a side effect of
+    // length rather than a decision. At eight a node with real sub-cases can
+    // climb all seven if that is what it needs — what keeps the ladder a range
+    // rather than a checklist is now the corpus variety guard in
+    // `data/curriculum/exercises.test.ts`, which is where it belongs: one set
+    // using every rung is fine, every set using every rung is the monotony.
+    expect(validateSet([CARD, CHOICE, VERDICT, GAP, MATCH, HUNT, BUILD])).toBeNull();
+    expect(validateSet([CARD, CHOICE, VERDICT, GAP, MATCH, HUNT, BUILD, BUILD, BUILD]))
+      .toMatch(/more than 8/);
+  });
+});
+
+describe("checkExercise — the new kinds", () => {
+  it("dispatches choice on an index", () => {
+    expect(checkExercise(CHOICE, 0)).toBe(true);
+    expect(checkExercise(CHOICE, 1)).toBe(false);
+    expect(checkExercise(CHOICE, true)).toBe(false);
+  });
+
+  it("asks of matching only whether the board is full", () => {
+    // A board is graded pair by pair through `checkMatch`; there is no single
+    // answer to hand this function, and inventing a wire format for one would
+    // duplicate state the deck already holds.
+    expect(checkExercise(MATCH, ["a", "b", "c", "d"])).toBe(true);
+    expect(checkExercise(MATCH, ["a", "b", "c"])).toBe(false);
+    expect(checkExercise(MATCH, 0)).toBe(false);
   });
 });

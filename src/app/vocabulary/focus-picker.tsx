@@ -55,7 +55,7 @@ import type { FocusSet } from "./focus-sets";
  * offer four options a card, and a pool the size of one board would ask the
  * same five words every round with the rotation log unable to do anything
  * about it. Ten is two boards' worth — the point at which a round stops being
- * a loop. The phone's picker uses the same floor.
+ * a loop.
  */
 const MIN_POOL = 10;
 

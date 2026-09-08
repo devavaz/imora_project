@@ -1,26 +1,47 @@
 /**
- * Seed a local reading drill JSON file to Firestore `drills` collection.
+ * Publish a reading-drill draft to the Neon `drills` collection — the store
+ * the product reads.
  *
  *   node scripts/cambridge/seed-reading-drill.mjs <id>
- *   node scripts/cambridge/seed-reading-drill.mjs rd-coral-reefs-tfng
  *   node scripts/cambridge/seed-reading-drill.mjs rd-coral-reefs-tfng --dry-run
+ *   node scripts/cambridge/seed-reading-drill.mjs rd-coral-reefs-tfng --overwrite
+ *
+ * The draft is `.tmp/reading-drills/<id>.json`, written by
+ * `cambridge:gen-reading` and checked by `cambridge:validate-reading`. On a
+ * successful publish the draft is **deleted**: the row is the only copy from
+ * then on, so an admin edit or a `rebalance-keys` fix can never be pushed back
+ * over by a stale file. Keep the draft with `--keep`.
+ *
+ * This used to write to Firestore through `firebase-admin`, which the app had
+ * not read since the product store moved to Neon — a publish that reached no
+ * reader. Judge a seed script by its import, not its name.
  */
 
-import { readFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
-import { db } from "../lib/fb.mjs";
+import {
+  deleteDraft,
+  neonDrillExists,
+  readDraft,
+  upsertNeonDrill,
+} from "../lib/drill-corpus.mjs";
 import { rebuildDrillCounts } from "../lib/rebuild-drill-counts.mjs";
+import { bustContentCache } from "../lib/bust-content-cache.mjs";
 
 const id        = process.argv[2];
 const dryRun    = process.argv.includes("--dry-run");
 const overwrite = process.argv.includes("--overwrite");
+const keep      = process.argv.includes("--keep");
 
-if (!id) { console.error("Usage: node seed-reading-drill.mjs <id> [--dry-run]"); process.exit(1); }
+if (!id || id.startsWith("--")) {
+  console.error("Usage: node seed-reading-drill.mjs <id> [--dry-run] [--overwrite] [--keep]");
+  process.exit(1);
+}
 
-const path = join(process.cwd(), "src/data/reading-drills", `${id}.json`);
-if (!existsSync(path)) { console.error(`✗ File not found: ${path}`); process.exit(1); }
-
-const doc = JSON.parse(readFileSync(path, "utf8"));
+const draft = readDraft(id);
+if (!draft) {
+  console.error(`✗ No draft at .tmp/reading-drills/${id}.json — run cambridge:gen-reading first.`);
+  process.exit(1);
+}
+const doc = draft.doc;
 
 // Basic guard — run validate script first for full checks
 if (!doc.data?.group || !doc.data?.passage) {
@@ -28,29 +49,33 @@ if (!doc.data?.group || !doc.data?.passage) {
   process.exit(1);
 }
 
-const docId = doc.id ?? id;
-
-// Clobber guard — never silently replace an already-published drill.
-const existing = await db.collection("drills").doc(docId).get();
-if (existing.exists && !overwrite) {
-  console.error(`✗ drills/${docId} already exists in Firestore.`);
-  console.error(`  Seeding would clobber the existing published drill.`);
-  console.error(`  Pass --overwrite to replace it, or choose a fresh id/topic for a new drill.`);
-  process.exit(1);
-}
+doc.id = doc.id ?? id;
 
 if (dryRun) {
-  const verb = existing.exists ? "OVERWRITE" : "create";
-  console.log(`[dry-run] would ${verb} Firestore drills/${docId}:`);
+  const existed = await neonDrillExists(doc.id);
+  console.log(`[dry-run] would ${existed ? "OVERWRITE" : "create"} drills/${doc.id}:`);
   console.log(JSON.stringify(doc, null, 2).slice(0, 800) + "\n  ...");
   process.exit(0);
 }
 
-await db.collection("drills").doc(docId).set(doc);
-console.log(`✓ Seeded → drills/${docId}`);
+// Clobber guard — never silently replace an already-published drill: the row
+// may carry admin image uploads and rebalanced keys the draft knows nothing of.
+const { written, existed } = await upsertNeonDrill(doc, { overwrite });
+if (!written) {
+  console.error(`✗ drills/${doc.id} is already published.`);
+  console.error(`  Pass --overwrite to replace it, or choose a fresh id/topic for a new drill.`);
+  process.exit(1);
+}
+
+console.log(`✓ ${existed ? "Replaced" : "Published"} → drills/${doc.id}`);
 console.log(`  type: ${doc.question_type}  difficulty: ${doc.difficulty}  topic: ${doc.topic}`);
 console.log(`  passage: "${doc.data.passage.title}" (${doc.data.passage.paragraphs.length} paragraphs)`);
 console.log(`  questions: ${doc.data.group.range[0]}–${doc.data.group.range[1]}`);
+
+if (!keep) {
+  deleteDraft(id);
+  console.log(`  draft removed — the row is now the only copy`);
+}
 
 try {
   await rebuildDrillCounts();
@@ -58,8 +83,9 @@ try {
 } catch (err) {
   console.warn("⚠ drills_meta rebuild failed (hub badges may be stale until npm run drills:rebuild-counts):", err?.message ?? err);
 }
+await bustContentCache();
 
 // The route matches DRILL_TYPES[].slug, which is hyphenated — printing the
 // raw question_type gave a URL that silently falls through to not-found.
 const slug = doc.question_type.replace(/_/g, "-");
-console.log(`\nDrill URL: /drills/${slug}?skill=reading&id=${docId}`);
+console.log(`\nDrill URL: /drills/${slug}?skill=reading&id=${doc.id}`);

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth-server";
 import { getDrillById } from "@/data/drills/queries";
+import { getAnswerTimings } from "@/data/tts/timings";
 import { canAccessDrill } from "@/lib/pro/drills";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { apiBadRequest, apiError, apiForbidden, apiNotFound, apiUnauthorized } from "@/lib/api-error";
@@ -67,6 +68,13 @@ export async function POST(req: Request) {
       correctAnswers: correctAnswersJson,
       ...(drill.listening?.transcript
         ? { transcript: drill.listening.transcript }
+        : {}),
+      // Only listening has these, and only once the episode has been aligned.
+      ...(drill.skill === "listening"
+        ? (() => {
+            const t = getAnswerTimings(drill.id);
+            return t ? { answerTimings: t as Record<string, { at: number; from: number; to: number }> } : {};
+          })()
         : {}),
     };
     return NextResponse.json(result);

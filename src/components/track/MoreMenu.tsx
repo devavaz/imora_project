@@ -6,25 +6,33 @@ import {
   DotsThree,
   DotsThreeCircle,
   CaretRight,
-  Check,
   Sparkle,
   Handshake,
+  Gift,
 } from "@phosphor-icons/react";
-import { NEWS_HREF, NEWS_NAV, TRACKS, type Track } from "@/lib/tracks";
+import {
+  NAV_ICON,
+  NAV_PANEL,
+  NAV_PANEL_LEFT,
+  NAV_PANEL_LIGHT,
+  RAIL_ICON,
+  NEWS_HREF,
+  NEWS_NAV,
+} from "@/lib/tracks";
 import { useUnreadNews } from "@/lib/news";
 
 /**
- * "More" flyout — holds the exam switcher plus low-frequency links.
+ * "More" flyout — the low-frequency links, at both widths.
  *
- * The trigger is the bare word "More": the active exam shows only once the
- * menu is open, as the checked row. Nothing else on screen names the current
- * exam, so a second surface will be needed once Multilevel goes live.
+ * It used to open on a **Studying** block in the compact variant: the track
+ * switcher, which the mobile top bar had no room to carry as a control of its
+ * own. There are no tracks to switch between now — Future is a group in the
+ * one rail, English is reached by URL — so the block named a choice that no
+ * longer exists, and the `active` prop that fed it went with it.
  */
 export default function MoreMenu({
-  active,
   variant = "sidebar",
 }: {
-  active: Track;
   variant?: "sidebar" | "compact";
 }) {
   const [open, setOpen] = useState(false);
@@ -35,6 +43,23 @@ export default function MoreMenu({
   // published post is invisible until someone opens the menu for another
   // reason. The dot is on the trigger, the count on the row it belongs to.
   const unreadNews = useUnreadNews();
+
+  /* This component draws on two grounds. The sidebar variant lives in the
+     Obsidian rail; the compact one hangs off the mobile top bar, which is
+     still white because there is no rail under 901px. Everything below that
+     differs between them differs only for that reason. */
+  const panelClass = compact ? NAV_PANEL_LIGHT : NAV_PANEL;
+  const headerClass = compact ? "text-muted" : "text-[var(--rail-dim)]";
+  const iconClass = compact ? NAV_ICON : RAIL_ICON;
+  const rowClass = compact
+    ? "text-foreground/85 hover:bg-surface"
+    : "text-[var(--rail-fg)] hover:bg-[var(--rail-hover)] hover:text-white";
+  /* White on `--color-primary` is 2.47:1. On the rail the pill takes the
+     accent and puts the navy back on top of it — 8.10:1 — rather than
+     carrying the brand green's contrast problem into new chrome. */
+  const pillClass = compact
+    ? "bg-primary text-white"
+    : "bg-[var(--rail-accent)] text-[var(--rail-edge)]";
 
   useEffect(() => {
     if (!open) return;
@@ -81,11 +106,13 @@ export default function MoreMenu({
           onClick={() => setOpen((v) => !v)}
           aria-haspopup="menu"
           aria-expanded={open}
-          aria-label={unreadNews > 0 ? `More — ${unreadNews} unread` : undefined}
+          aria-label={
+            unreadNews > 0 ? `More — ${unreadNews} unread` : undefined
+          }
           className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-[15px] font-semibold transition-colors ${
             open
-              ? "bg-primary/10 text-primary"
-              : "text-foreground/80 hover:bg-surface hover:text-foreground"
+              ? "bg-[var(--rail-active-bg)] text-[var(--rail-active-fg)]"
+              : "text-[var(--rail-fg)] hover:bg-[var(--rail-hover)] hover:text-white"
           }`}
         >
           {/* Duotone circle rather than a bare ellipsis: every other rail icon
@@ -94,77 +121,47 @@ export default function MoreMenu({
           <DotsThreeCircle
             size={20}
             weight={open ? "fill" : "duotone"}
-            className={open ? "text-primary" : "text-foreground/70"}
+            className={open ? "text-[var(--rail-accent)]" : RAIL_ICON}
           />
           <span className="flex-1 text-left">More</span>
           {unreadNews > 0 && (
-            /* Capped at 9 so the pill stays circular on a 180px rail. Sits
+            /* Capped at 9 so the pill stays circular in the rail. Sits
                before the caret: the caret says "this opens", the badge says
                "there is something inside" — reversed, the count reads as a
                label on the caret. */
             <span
               aria-label={`${unreadNews} unread`}
-              className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-black leading-none text-white"
+              className={`flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-black leading-none ${pillClass}`}
             >
               {unreadNews > 9 ? "9+" : unreadNews}
             </span>
           )}
-          <CaretRight size={12} weight="bold" className="shrink-0 text-muted" />
+          <CaretRight
+            size={12}
+            weight="bold"
+            className="shrink-0 text-[var(--rail-dim)]"
+          />
         </button>
       )}
 
       {open && (
         <div
           role="menu"
-          className={`fixed z-[80] w-[264px] rounded-2xl border border-border bg-white p-1.5 shadow-2xl shadow-black/[0.12] ${
-            compact ? "right-3 top-[60px]" : "bottom-3 left-[188px]"
+          className={`fixed z-[80] ${panelClass} ${
+            compact ? "right-3 top-[60px]" : `bottom-3 ${NAV_PANEL_LEFT}`
           }`}
         >
-          <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-black uppercase tracking-[0.14em] text-muted">
-            Studying
-          </p>
-          {TRACKS.map((track) => {
-            const isActive = track.id === active.id;
-            const Icon = track.icon;
-            return (
-              <Link
-                key={track.id}
-                href={track.home}
-                role="menuitem"
-                onClick={() => setOpen(false)}
-                className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition-colors ${
-                  isActive
-                    ? "bg-primary/10 text-primary"
-                    : "text-foreground/85 hover:bg-surface"
-                }`}
-              >
-                <Icon
-                  size={19}
-                  weight={isActive ? "fill" : "duotone"}
-                  className={isActive ? "text-primary" : "text-muted"}
-                />
-                <span className="min-w-0 flex-1 truncate text-[14px] font-bold">
-                  {track.label}
-                </span>
-                {isActive ? (
-                  <Check size={15} weight="bold" className="shrink-0" />
-                ) : track.status === "soon" ? (
-                  <span className="tag shrink-0 !text-[9px] uppercase text-amber-600">
-                    Soon
-                  </span>
-                ) : null}
-              </Link>
-            );
-          })}
-
-          <div className="my-1 h-px bg-border/70" />
-
-          <p className="px-2.5 pb-1 pt-1 text-[10px] font-black uppercase tracking-[0.14em] text-muted">
+          <p
+            className={`px-2.5 pb-1 pt-1 text-[10px] font-black uppercase tracking-[0.14em] ${headerClass}`}
+          >
             Resources
           </p>
           {[
             { href: NEWS_NAV.href, label: NEWS_NAV.label, icon: NEWS_NAV.icon },
             { href: "/pricing", label: "Upgrade to Pro", icon: Sparkle },
+            // Above Partner on purpose: every reader can send an invite, only
+            // a teacher can become one.
+            { href: "/invite", label: "Invite a friend", icon: Gift },
             { href: "/partners", label: "Become a Partner", icon: Handshake },
           ].map((link) => {
             const Icon = link.icon;
@@ -174,16 +171,16 @@ export default function MoreMenu({
                 href={link.href}
                 role="menuitem"
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-foreground/85 transition-colors hover:bg-surface"
+                className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition-colors ${rowClass}`}
               >
-                <Icon size={19} weight="duotone" className="text-muted" />
+                <Icon size={19} weight="duotone" className={iconClass} />
                 <span className="min-w-0 flex-1 truncate text-[14px] font-bold">
                   {link.label}
                 </span>
                 {link.href === NEWS_HREF && unreadNews > 0 && (
                   <span
                     aria-label={`${unreadNews} unread`}
-                    className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-black leading-none text-white"
+                    className={`flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-black leading-none ${pillClass}`}
                   >
                     {unreadNews > 9 ? "9+" : unreadNews}
                   </span>

@@ -6,11 +6,13 @@
 
 import { Pillars } from "@/components/landing/pillars";
 import { Showcase } from "@/components/landing/showcase";
+import { Testimonials } from "@/components/landing/testimonials";
 
 export default function LandingPreviewPage() {
   return (
-    <div className="imora-landing relative min-h-screen w-screen overflow-x-hidden min-[901px]:-ml-[180px]">
+    <div className="imora-landing relative min-h-screen w-screen overflow-x-hidden rail-escape">
       <Pillars />
+      <Testimonials />
       <Showcase />
       <div className="h-24" />
     </div>

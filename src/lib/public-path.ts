@@ -22,6 +22,8 @@ const PUBLIC_EXACT = new Set([
   "/drills",
   "/drills/reading",
   "/drills/listening",
+  "/drills/writing",
+  "/drills/speaking",
   "/courses",
   "/grammar",
   "/vocabulary",

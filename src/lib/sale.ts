@@ -99,9 +99,15 @@ export function pickDiscount(opts: {
 /**
  * Public / marketing surfaces that price the sale themselves (or must stay
  * calm), plus the timed exam shells where a promo bar would be a distraction.
+ *
+ * `/` is deliberately NOT here. The rule this list encodes is "don't advertise
+ * a discount next to a page that already states it" — /pricing prints the sale
+ * in its own prices, so a bar over it says the same thing twice. The landing
+ * page prices nothing; it ends on "Start free" and never mentions a plan, so
+ * the bar is the only place a visitor learns a sale is running at all, and it
+ * is the surface where the largest number of them arrive.
  */
 const SALE_BAR_HIDDEN_EXACT = new Set([
-  "/",
   "/login",
   "/pricing",
   "/partners",
@@ -146,15 +152,13 @@ export function showsSaleBar(pathname: string | null | undefined): boolean {
   }
 
   // Reading/listening drill player uses the exam shell — same rule as a paper.
-  // /drills/listening and /drills/reading are hubs, not players: static routes
-  // win over /drills/[type], so they can never be a drill id.
-  if (
-    segments[0] === "drills" &&
-    segments.length >= 2 &&
-    segments[1] !== "listening" &&
-    segments[1] !== "reading"
-  ) {
-    return false;
+  // /drills/listening, /drills/reading, /drills/writing and /drills/speaking
+  // are hubs, not players: static routes win over /drills/[type], so they can
+  // never be a drill id. A writing/speaking *player* sits one segment deeper
+  // (/drills/writing/<kind>) and is a full-height board like the grammar path.
+  if (segments[0] === "drills" && segments.length >= 2) {
+    const hub = ["listening", "reading", "writing", "speaking"].includes(segments[1]!);
+    if (!hub || segments.length >= 3) return false;
   }
 
   // Path boards are full-viewport — the bar would push Start lesson off a
@@ -172,7 +176,7 @@ export function showsSaleBar(pathname: string | null | undefined): boolean {
  * list — the first is the board in `src/app/vocabulary/practice-board.tsx` —
  * and the two drifted once already: Speed Round, True or False and Memory
  * shipped while this set still named the original three, so the promo bar hung
- * 180px short of the left edge on all three. Add a game, add it here.
+ * a rail's width short of the left edge on all three. Add a game, add it here.
  */
 const VOCAB_GAME_PATHS = new Set([
   "match",
@@ -183,10 +187,10 @@ const VOCAB_GAME_PATHS = new Set([
 ]);
 
 /**
- * Surfaces that escape the sidebar gutter with `min-[901px]:-ml-[180px]
- * w-screen` *and* still show the promo bar. The bar sits in the body flow,
- * which is padded by the sidebar width — on these pages it has to escape too,
- * or it hangs 180px short of the left edge while the page runs full-bleed.
+ * Surfaces that escape the sidebar gutter with `rail-escape w-screen` *and*
+ * still show the promo bar. The bar sits in the body flow, which is padded by
+ * the sidebar width (`--rail`) — on these pages it has to escape too, or it
+ * hangs a rail's width short of the left edge while the page runs full-bleed.
  *
  * The other full-bleed surfaces (exam shells, drill players, lesson shells,
  * the landing page) hide the bar outright in `showsSaleBar`, so they never
@@ -197,6 +201,12 @@ export function isFullBleedPath(pathname: string | null | undefined): boolean {
 
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const segments = path.split("/").filter(Boolean);
+
+  // The landing page carries `rail-escape` itself (ImoraLanding's root div), so
+  // a `w-full` bar above it would start at the sidebar gutter and hang ~200px
+  // short of the left edge over a page that runs to it — the exact seam the
+  // vocabulary games shipped with. Escape it here too.
+  if (path === "/") return true;
 
   // /vocabulary/<deckId>/review, plus the cross-deck /vocabulary/review —
   // both render ReviewClient, which escapes the gutter.

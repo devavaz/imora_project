@@ -1,11 +1,18 @@
 /**
- * Recompute daily drill badge counts into Firestore `drills_meta/daily`.
+ * Recompute the daily drill badge counts into the Neon document
+ * `drills_meta/daily` — the one the app reads (`src/data/drills/counts.ts`).
  *
  * One doc replaces 16–48 `count()` queries on home / drills hub cold paths.
- * Call after seeding reading drills, or via `npm run drills:rebuild-counts`.
+ * Called after every reading-drill publish, or via `npm run drills:rebuild-counts`.
+ *
+ * This used to write the same document to **Firestore**, which the app stopped
+ * reading when the product store moved to Neon — so every rebuild since then
+ * was a no-op and the badges only refreshed when the app rebuilt them itself.
+ * Judge a seed script by its import, not its name.
  */
 
-import { db } from "./fb.mjs";
+import { loadEnv } from "./drill-corpus.mjs";
+import { bustContentCache } from "./bust-content-cache.mjs";
 
 const QUESTION_TYPES = [
   "true_false_not_given",
@@ -29,29 +36,30 @@ const QUESTION_TYPES = [
 
 const LEVELS = ["easy", "medium", "hard"];
 
-async function countFor(type, difficulty) {
-  let query = db.collection("drills").where("question_type", "==", type);
-  if (difficulty) query = query.where("difficulty", "==", difficulty);
-  const snap = await query.count().get();
-  return snap.data().count;
-}
-
 /**
  * @param {{ dryRun?: boolean }} [opts]
  * @returns {Promise<{ matrix: Record<string, Record<string, number>>, typeCounts: Record<string, number>, updatedAt: string }>}
  */
 export async function rebuildDrillCounts({ dryRun = false } = {}) {
+  loadEnv();
+  const { neon } = await import("@neondatabase/serverless");
+  const sql = neon(process.env.DATABASE_URL);
+
   const matrix = Object.fromEntries(
     QUESTION_TYPES.map((t) => [t, { easy: 0, medium: 0, hard: 0 }]),
   );
 
-  await Promise.all(
-    QUESTION_TYPES.flatMap((type) =>
-      LEVELS.map(async (level) => {
-        matrix[type][level] = await countFor(type, level);
-      }),
-    ),
-  );
+  // One GROUP BY instead of 51 count() round trips.
+  const rows = await sql`
+    SELECT data ->> 'question_type' AS type,
+           data ->> 'difficulty'    AS level,
+           COUNT(*)::int            AS n
+      FROM documents
+     WHERE collection = 'drills'
+     GROUP BY 1, 2`;
+  for (const r of rows) {
+    if (matrix[r.type] && LEVELS.includes(r.level)) matrix[r.type][r.level] = r.n;
+  }
 
   const typeCounts = Object.fromEntries(
     QUESTION_TYPES.map((type) => {
@@ -64,7 +72,12 @@ export async function rebuildDrillCounts({ dryRun = false } = {}) {
   const doc = { matrix, typeCounts, updatedAt };
 
   if (!dryRun) {
-    await db.doc("drills_meta/daily").set(doc);
+    await sql`
+      INSERT INTO documents (collection, id, data, updated_at)
+      VALUES ('drills_meta', 'daily', ${JSON.stringify(doc)}::jsonb, now())
+      ON CONFLICT (collection, id)
+      DO UPDATE SET data = EXCLUDED.data, updated_at = now()`;
+    await bustContentCache(["drills:daily-level-matrix", "drills:daily-type-counts"]);
   }
 
   return doc;

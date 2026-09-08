@@ -2,17 +2,44 @@
  * The picker's rows: what each focus counts, who may open it, and how far
  * through it the learner is.
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
+import { getVocabCorpus } from "@/lib/content/vocabulary";
 import { canAccess } from "@/lib/pro/access";
 import { isWeak } from "@/lib/vocab/focus";
 import { MY_WORDS_DECK_ID } from "@/lib/vocab/saved";
 import { stateFromBox, wordKey, type VocabProgressMap } from "@/lib/vocab/srs";
-import { DECK_HEADWORDS } from "./deck-words";
+import { deckHeadwords, type VocabCorpus } from "@/lib/vocab/wire";
 import { DECKS, FREE_VOCAB_DECK_ID, type Word } from "./data";
-import { buildFocusSets, focusSet, focusTitle, focusUsable } from "./focus-sets";
+import {
+  buildFocusSets as buildSets,
+  focusSet,
+  focusTitle,
+  focusUsable,
+} from "./focus-sets";
 
 const NO_SAVED: Word[] = [];
+
+// The real corpora, as the server would build them for each account — the
+// picker is tested against what it will actually be handed.
+let PRO: VocabCorpus;
+let FREE: VocabCorpus;
+beforeAll(async () => {
+  PRO = await getVocabCorpus(true);
+  FREE = await getVocabCorpus(false);
+});
+
+/** `buildFocusSets` with the corpus the `isPro` flag implies. */
+function buildFocusSets(args: {
+  entries: VocabProgressMap;
+  saved: ReadonlyArray<Word>;
+  isPro: boolean;
+}) {
+  return buildSets({ ...args, corpus: args.isPro ? PRO : FREE });
+}
+
+/** Headwords of a deck, from the Pro corpus (every deck is listed either way). */
+const headwords = (deckId: string) => deckHeadwords(PRO, deckId);
 
 /** `summarizeDeckProgress` reads `state`, not the box, so a fixture that
  *  hardcodes one would be testing the wrong thing. */
@@ -27,7 +54,7 @@ const at = (box: number, lapses = 0) => ({
 /** Progress on the first `n` headwords of a deck. */
 function progressFor(deckId: string, n: number, box = 1): VocabProgressMap {
   const out: VocabProgressMap = {};
-  for (const w of (DECK_HEADWORDS[deckId] ?? []).slice(0, n)) {
+  for (const w of headwords(deckId).slice(0, n)) {
     out[wordKey(w)] = at(box);
   }
   return out;
@@ -39,9 +66,8 @@ describe("counts", () => {
     for (const d of DECKS) {
       if (d.id === MY_WORDS_DECK_ID) continue;
       const row = sets.find((s) => s.id === d.id)!;
-      expect(row.count).toBe(DECK_HEADWORDS[d.id].length);
-      // `DeckStat.total` is the same figure from the other direction.
-      expect(row.count).toBe(d.total);
+      expect(row.count).toBe(headwords(d.id).length);
+      expect(row.count).toBeGreaterThan(0);
     }
   });
 
@@ -49,7 +75,7 @@ describe("counts", () => {
     const sets = buildFocusSets({ entries: {}, saved: NO_SAVED, isPro: true });
     const all = sets.find((s) => s.id === "all")!;
     const summed = DECKS.filter((d) => d.id !== MY_WORDS_DECK_ID).reduce(
-      (n, d) => n + d.total,
+      (n, d) => n + headwords(d.id).length,
       0,
     );
     // Some headwords sit in two decks; a summed total overstates by that many.
@@ -62,7 +88,7 @@ describe("counts", () => {
     const pro = buildFocusSets({ entries: {}, saved: NO_SAVED, isPro: true });
     const size = (sets: typeof free) => sets.find((s) => s.id === "all")!.count;
     expect(size(free)).toBeLessThan(size(pro));
-    expect(size(free)).toBe(DECK_HEADWORDS[FREE_VOCAB_DECK_ID].length);
+    expect(size(free)).toBe(headwords(FREE_VOCAB_DECK_ID).length);
   });
 
   it("counts the computed sets out of the accessible corpus", () => {
@@ -91,7 +117,7 @@ describe("the Pro gate", () => {
     expect(env.locked).toBe(true);
     // With its real count: a learner who cannot see what Pro buys has no
     // reason to buy it.
-    expect(env.count).toBe(DECK_HEADWORDS.environment.length);
+    expect(env.count).toBe(headwords("environment").length);
   });
 
   it("leaves the free deck, saved words and the computed sets open", () => {

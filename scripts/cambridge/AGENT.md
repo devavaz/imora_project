@@ -636,21 +636,15 @@ That's the end of your run.
 
 ---
 
-## 8. After extraction — push to Firestore
+## 8. After extraction — nothing to push
 
-This app's source of truth is **Firebase Firestore**, not Supabase. Once the
-JSON files exist under `src/data/cambridge/books/<bookId>/`, the user pushes
-them to Firestore with the unified seed script:
-
-```bash
-# Push book + tests to the cambridge_books / cambridge_tests collections.
-# Idempotent — keyed by bookId and <bookId>__test-<n>, safe to re-run.
-npm run seed:firestore -- --only=cambridge
-```
-
-The app reads Cambridge content from those collections (see
-`src/data/cambridge/queries.ts`), so after seeding, `/tests` lists the new
-book and each exam page renders its passages / transcripts / prompts.
+The JSON files under `src/data/cambridge/books/<bookId>/` **are** the content
+the app serves (`src/data/cambridge/queries.ts` reads them off disk; production
+ships them traced into each function). There is no database copy and no seed
+step: once the files pass `npm run cambridge:validate`, `/tests` lists the new
+book and each exam page renders its passages / transcripts / prompts. Run
+`npm run cambridge:gen-index` (prebuild does it too) so the hub's index carries
+the new book.
 
 **Assets (audio + images).** Do NOT upload to any bucket. Audio MP3s live under
 `public/cambridge/<bookId>/test-<n>/listening-section-<m>.mp3` and chart images

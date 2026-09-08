@@ -155,7 +155,7 @@ export function LegalPage({
               </div>
               <a
                 href="mailto:support@imora.uz"
-                className="inline-flex shrink-0 items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-primary-hover"
+                className="btn-solid inline-flex shrink-0 items-center gap-2 px-4 text-sm font-bold"
               >
                 <EnvelopeSimple size={16} weight="bold" />
                 support@imora.uz

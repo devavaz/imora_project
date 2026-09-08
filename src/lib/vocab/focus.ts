@@ -10,13 +10,10 @@
  * something the app is doing behind the reader's back, and it survives a
  * reload. The common path costs zero clicks and changing it costs one.
  *
- * **The policy half of this file is shared with the phone.** `ROUND`,
- * `LENGTHS`, the labels and `roundWords` are imported by imoramobile through
- * its `@shared` alias, exactly as `srs.ts` and `daily.ts` are: a round table
- * that drifted between the two apps would mean Long meaning ninety seconds on
- * one and sixty on the other, which nobody would notice until someone compared
- * two phones. The storage half below is web-only and the phone leaves it
- * behind — it is `localStorage`, and React Native defines `window` but not
+ * **The policy half of this file is pure.** `ROUND`, `LENGTHS`, the labels
+ * and `roundWords` are the round table itself and import nothing, exactly as
+ * `srs.ts` and `daily.ts` do. The storage half below is browser-only — it is
+ * `localStorage`, and any non-browser consumer would leave it behind, since
  * `localStorage`, so the guard passes and then throws.
  *
  * Like `daily.ts`, the counters here pace a session and gate nothing: Pro

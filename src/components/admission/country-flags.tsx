@@ -2,6 +2,8 @@
 
 import { useId } from "react";
 
+import { COUNTRY_META, type CountryCode, type CountryMetaData } from "./country-meta";
+
 /**
  * Country identity for the admission packages — flag, names, accent.
  *
@@ -21,30 +23,12 @@ import { useId } from "react";
  * here in the rectangular form used everywhere outside Swiss officialdom.
  */
 
-export type CountryCode =
-  | "it"
-  | "ch"
-  | "de"
-  | "gb"
-  | "kr"
-  | "tr"
-  | "us"
-  | "ca"
-  | "au"
-  | "at"
-  | "pl"
-  | "hu"
-  | "cn"
-  | "jp"
-  | "nl"
-  | "fr"
-  | "es"
-  | "ie"
-  | "cz"
-  | "lv"
-  | "lt"
-  | "ae"
-  | "my";
+/* `CountryCode` and the registry's data now live in `country-meta.ts`, which
+   carries no `"use client"` directive — see the note at the top of that file
+   for why a server module cannot read a value through this one. Re-exported
+   here so the existing import sites keep working. */
+export type { CountryCode } from "./country-meta";
+export { COUNTRY_META, isCountryCode } from "./country-meta";
 
 type SvgProps = { className?: string; style?: React.CSSProperties };
 
@@ -188,6 +172,72 @@ function FlagAT({ className }: SvgProps) {
       <rect width="36" height="8" y="0" fill="#ED2939" />
       <rect width="36" height="8" y="8" fill="#fff" />
       <rect width="36" height="8" y="16" fill="#ED2939" />
+    </svg>
+  );
+}
+
+function FlagNO({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#BA0C2F" />
+      <rect x="0" y="8.5" width="36" height="7" fill="#fff" />
+      <rect x="9.5" y="0" width="7" height="24" fill="#fff" />
+      <rect x="0" y="10.5" width="36" height="3" fill="#00205B" />
+      <rect x="11.5" y="0" width="3" height="24" fill="#00205B" />
+    </svg>
+  );
+}
+
+function FlagSE({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#006AA7" />
+      <rect x="0" y="9.5" width="36" height="5" fill="#FECC00" />
+      <rect x="10.5" y="0" width="5" height="24" fill="#FECC00" />
+    </svg>
+  );
+}
+
+function FlagHK({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#DE2910" />
+      <circle cx="18" cy="12" r="5.5" fill="#fff" />
+    </svg>
+  );
+}
+
+function FlagTW({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#FE0000" />
+      <rect width="18" height="12" fill="#000095" />
+      <circle cx="9" cy="6" r="3.4" fill="#fff" />
+    </svg>
+  );
+}
+
+function FlagNZ({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#00247D" />
+      <rect x="0" y="0" width="18" height="12" fill="#012169" />
+      <rect x="0" y="4.5" width="18" height="3" fill="#fff" />
+      <rect x="7.5" y="0" width="3" height="12" fill="#fff" />
+      <circle cx="26" cy="8" r="1.3" fill="#CC142B" />
+      <circle cx="30" cy="12" r="1.3" fill="#CC142B" />
+      <circle cx="26" cy="17" r="1.3" fill="#CC142B" />
+      <circle cx="22" cy="12" r="1.1" fill="#CC142B" />
+    </svg>
+  );
+}
+
+function FlagFI({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#fff" />
+      <rect x="0" y="9.5" width="36" height="5" fill="#003580" />
+      <rect x="10.5" y="0" width="5" height="24" fill="#003580" />
     </svg>
   );
 }
@@ -540,6 +590,62 @@ function MotifAT({ className, style }: SvgProps) {
   );
 }
 
+function MotifNO({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="6" y="42" width="88" height="16" rx="8" opacity="0.4" />
+      <rect x="28" y="6" width="16" height="88" rx="8" />
+    </svg>
+  );
+}
+
+function MotifSE({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="6" y="40" width="88" height="20" rx="10" opacity="0.4" />
+      <rect x="26" y="6" width="20" height="88" rx="10" />
+    </svg>
+  );
+}
+
+function MotifHK({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <circle cx="50" cy="50" r="30" opacity="0.4" />
+      <circle cx="50" cy="50" r="14" />
+    </svg>
+  );
+}
+
+function MotifTW({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <circle cx="50" cy="50" r="30" opacity="0.4" />
+      <circle cx="50" cy="50" r="15" />
+    </svg>
+  );
+}
+
+function MotifNZ({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <circle cx="34" cy="30" r="8" opacity="0.4" />
+      <circle cx="62" cy="46" r="8" opacity="0.4" />
+      <circle cx="38" cy="68" r="8" />
+      <circle cx="66" cy="76" r="6" />
+    </svg>
+  );
+}
+
+function MotifFI({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="6" y="40" width="88" height="20" rx="10" opacity="0.4" />
+      <rect x="26" y="6" width="20" height="88" rx="10" />
+    </svg>
+  );
+}
+
 function MotifPL({ className, style }: SvgProps) {
   return (
     <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
@@ -726,42 +832,49 @@ function MotifMY({ className, style }: SvgProps) {
 
 /* --------------------------------------------------------------- registry */
 
-export interface CountryMeta {
-  /** English name — the card headline. */
-  name: string;
-  /** The country's own name for itself. The card's quiet authenticity tell. */
-  endonym: string;
-  /** Drawn from the flag, dark enough to carry white text on the CTA pill. */
-  accent: string;
+export interface CountryMeta extends CountryMetaData {
   Flag: (props: SvgProps) => React.ReactElement;
   Motif: (props: SvgProps) => React.ReactElement;
 }
 
-export const COUNTRIES: Record<CountryCode, CountryMeta> = {
-  it: { name: "Italy", endonym: "Italia", accent: "#007A3D", Flag: FlagIT, Motif: MotifIT },
-  ch: { name: "Switzerland", endonym: "Svizzera", accent: "#D52B1E", Flag: FlagCH, Motif: MotifCH },
-  de: { name: "Germany", endonym: "Deutschland", accent: "#8A6D1F", Flag: FlagDE, Motif: MotifDE },
-  gb: { name: "United Kingdom", endonym: "Great Britain", accent: "#012169", Flag: FlagGB, Motif: MotifGB },
-  kr: { name: "South Korea", endonym: "한국 · Hanguk", accent: "#0047A0", Flag: FlagKR, Motif: MotifKR },
-  tr: { name: "Türkiye", endonym: "Türkiye", accent: "#B01823", Flag: FlagTR, Motif: MotifTR },
-  us: { name: "United States", endonym: "United States", accent: "#0A3161", Flag: FlagUS, Motif: MotifUS },
-  ca: { name: "Canada", endonym: "Canada", accent: "#A5112A", Flag: FlagCA, Motif: MotifCA },
-  au: { name: "Australia", endonym: "Australia", accent: "#00247D", Flag: FlagAU, Motif: MotifAU },
-  at: { name: "Austria", endonym: "Österreich", accent: "#C8102E", Flag: FlagAT, Motif: MotifAT },
-  pl: { name: "Poland", endonym: "Polska", accent: "#B01D3C", Flag: FlagPL, Motif: MotifPL },
-  hu: { name: "Hungary", endonym: "Magyarország", accent: "#3F6647", Flag: FlagHU, Motif: MotifHU },
-  cn: { name: "China", endonym: "中国 · Zhongguo", accent: "#B8210D", Flag: FlagCN, Motif: MotifCN },
-  jp: { name: "Japan", endonym: "日本 · Nihon", accent: "#BC002D", Flag: FlagJP, Motif: MotifJP },
-  nl: { name: "Netherlands", endonym: "Nederland", accent: "#21468B", Flag: FlagNL, Motif: MotifNL },
-  fr: { name: "France", endonym: "France", accent: "#002395", Flag: FlagFR, Motif: MotifFR },
-  es: { name: "Spain", endonym: "España", accent: "#AA151B", Flag: FlagES, Motif: MotifES },
-  ie: { name: "Ireland", endonym: "Éire", accent: "#0E7A4C", Flag: FlagIE, Motif: MotifIE },
-  cz: { name: "Czechia", endonym: "Česko", accent: "#11457E", Flag: FlagCZ, Motif: MotifCZ },
-  lv: { name: "Latvia", endonym: "Latvija", accent: "#8E2A32", Flag: FlagLV, Motif: MotifLV },
-  lt: { name: "Lithuania", endonym: "Lietuva", accent: "#046A38", Flag: FlagLT, Motif: MotifLT },
-  ae: { name: "United Arab Emirates", endonym: "الإمارات · al-Imarat", accent: "#00732F", Flag: FlagAE, Motif: MotifAE },
-  my: { name: "Malaysia", endonym: "Malaysia", accent: "#010066", Flag: FlagMY, Motif: MotifMY },
+/* Only the drawings are listed here; name, endonym and accent come off
+   `COUNTRY_META`. Two lists to keep in step was how Switzerland ended up with
+   an accent in one and not the other. */
+const ART: Record<CountryCode, Pick<CountryMeta, "Flag" | "Motif">> = {
+  it: { Flag: FlagIT, Motif: MotifIT },
+  ch: { Flag: FlagCH, Motif: MotifCH },
+  de: { Flag: FlagDE, Motif: MotifDE },
+  gb: { Flag: FlagGB, Motif: MotifGB },
+  kr: { Flag: FlagKR, Motif: MotifKR },
+  tr: { Flag: FlagTR, Motif: MotifTR },
+  us: { Flag: FlagUS, Motif: MotifUS },
+  ca: { Flag: FlagCA, Motif: MotifCA },
+  au: { Flag: FlagAU, Motif: MotifAU },
+  at: { Flag: FlagAT, Motif: MotifAT },
+  pl: { Flag: FlagPL, Motif: MotifPL },
+  hu: { Flag: FlagHU, Motif: MotifHU },
+  cn: { Flag: FlagCN, Motif: MotifCN },
+  jp: { Flag: FlagJP, Motif: MotifJP },
+  nl: { Flag: FlagNL, Motif: MotifNL },
+  fr: { Flag: FlagFR, Motif: MotifFR },
+  es: { Flag: FlagES, Motif: MotifES },
+  ie: { Flag: FlagIE, Motif: MotifIE },
+  cz: { Flag: FlagCZ, Motif: MotifCZ },
+  lv: { Flag: FlagLV, Motif: MotifLV },
+  lt: { Flag: FlagLT, Motif: MotifLT },
+  ae: { Flag: FlagAE, Motif: MotifAE },
+  no: { Flag: FlagNO, Motif: MotifNO },
+  se: { Flag: FlagSE, Motif: MotifSE },
+  hk: { Flag: FlagHK, Motif: MotifHK },
+  tw: { Flag: FlagTW, Motif: MotifTW },
+  nz: { Flag: FlagNZ, Motif: MotifNZ },
+  fi: { Flag: FlagFI, Motif: MotifFI },
+  my: { Flag: FlagMY, Motif: MotifMY },
 };
+
+export const COUNTRIES: Record<CountryCode, CountryMeta> = Object.fromEntries(
+  (Object.keys(COUNTRY_META) as CountryCode[]).map((c) => [c, { ...COUNTRY_META[c], ...ART[c] }]),
+) as Record<CountryCode, CountryMeta>;
 
 /**
  * The flag at chip size, in its "stamped on" housing — square-ish corners, a

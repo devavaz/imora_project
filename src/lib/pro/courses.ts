@@ -2,7 +2,7 @@
  * Course Pro gate. Does not import the Cambridge catalog — lesson pages
  * must not ship the books tree.
  */
-import { getCurriculumIndex } from "@/data/courses/ielts-curriculum.server";
+import { getCurriculumIndex, viewerIsAdmin } from "@/data/courses/ielts-curriculum.server";
 import { cached } from "@/lib/content-cache";
 import { isFreeCourse, selectFreeCourseKeys } from "@/lib/pro/access";
 import { getSessionIsPro } from "@/lib/pro/session";
@@ -44,5 +44,11 @@ export async function canAccessCourse(
   if (isFree) return { allowed: true, isPro: false, isFree: true };
 
   const isPro = await getSessionIsPro();
-  return { allowed: isPro, isPro, isFree: false };
+  if (isPro) return { allowed: true, isPro: true, isFree: false };
+
+  // An unpublished section is not in the free set (that set is built from the
+  // published curriculum), so without this an admin previewing their own draft
+  // course would be shown the Pro paywall on it.
+  if (await viewerIsAdmin()) return { allowed: true, isPro: false, isFree: false };
+  return { allowed: false, isPro: false, isFree: false };
 }

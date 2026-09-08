@@ -6,7 +6,8 @@ import React from "react";
  * The five product panels inside `Showcase`.
  *
  * ── Why these are not the feature-row tiles ────────────────────────────────
- * `tiles.tsx` was drawn for a 416px card sitting in a scrolled row, where the
+ * `tiles.tsx` (deleted with the feature rows — see the inventory comment in
+ * `ImoraLanding.tsx`) was drawn for a 416px card in a scrolled row, where the
  * reader is close to it and reading one thing at a time. The Showcase panel is
  * a different canvas: half of a 1168px block, seen at a glance, competing with
  * a 2.4rem heading and a 300px mascot. A tile designed for the first reads as a

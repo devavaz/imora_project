@@ -52,7 +52,7 @@ export default function NotFound() {
         {/* Back home */}
         <Link
           href="/home"
-          className="inline-flex items-center gap-2 rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-foreground hover:bg-surface transition-colors"
+          className="btn-ghost inline-flex items-center gap-2 px-5 text-sm font-bold"
         >
           <ArrowLeft size={14} weight="bold" />
           Back to Imora

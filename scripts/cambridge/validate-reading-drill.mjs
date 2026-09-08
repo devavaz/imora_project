@@ -1,12 +1,20 @@
 /**
- * Validate a reading drill JSON file before seeding to Firestore.
+ * Validate a reading-drill draft before it is published to Neon.
  *
  *   node scripts/cambridge/validate-reading-drill.mjs <id>
  *   node scripts/cambridge/validate-reading-drill.mjs rd-coral-reefs-tfng
+ *   node scripts/cambridge/validate-reading-drill.mjs rd-coral-reefs-tfng --live
+ *
+ * Reads `.tmp/reading-drills/<id>.json`; with `--live` it reads the published
+ * row instead, to re-audit a drill that is already out. Every peer-aware
+ * check — layout variety, answer-key balance, duplicate passage — compares
+ * against the **live corpus**, because that is the library the learner meets.
+ * It used to compare against the draft files on disk, a quarter of the corpus
+ * and stale at that.
  */
 
-import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { statSync } from "node:fs";
+import { tally, balanceVerdict, keyPositions } from "../lib/key-balance.mjs";
 import {
   FLOW_CHART_LAYOUTS,
   TABLE_LAYOUTS,
@@ -14,16 +22,26 @@ import {
   SUMMARY_LAYOUTS,
   classifyGroupLayout,
   layoutVarietyVerdict,
-  loadPeerLayoutCounts,
+  countPeerLayouts,
 } from "../lib/context-layout.mjs";
+import { neonReadingDrill, neonReadingDrillDocs, readDraft } from "../lib/drill-corpus.mjs";
 
 const id = process.argv[2];
-if (!id) { console.error("Usage: node validate-reading-drill.mjs <id>"); process.exit(1); }
+const live = process.argv.includes("--live");
+if (!id || id.startsWith("--")) { console.error("Usage: node validate-reading-drill.mjs <id> [--live]"); process.exit(1); }
 
-const path = join(process.cwd(), "src/data/reading-drills", `${id}.json`);
-if (!existsSync(path)) { console.error(`✗ File not found: ${path}`); process.exit(1); }
+const subject = live ? await neonReadingDrill(id) : readDraft(id);
+if (!subject) {
+  console.error(live ? `✗ No published drill ${id}` : `✗ No draft at .tmp/reading-drills/${id}.json`);
+  process.exit(1);
+}
+const path = subject.path;
+const raw = subject.doc;
 
-const raw = JSON.parse(readFileSync(path, "utf8"));
+/** The published corpus, minus this drill when it is one of them. */
+const PEERS = (await neonReadingDrillDocs()).filter(
+  (d) => d.id !== id && d.rowId !== id,
+);
 
 const VALID_TYPES = [
   "true_false_not_given","yes_no_not_given","matching_headings","matching_information",
@@ -52,6 +70,35 @@ function warn(msg) { console.log(`  WARN:  ${msg}`); warnings++; }
 if (!raw.id)             err("missing id");
 if (raw.id !== id)       warn(`id field "${raw.id}" ≠ filename "${id}"`);
 if (!raw.question_type)  err("missing question_type");
+// The filename prefix is how an author finds a drill, and four YNGN-named files
+// hold TFNG content — which quietly overstated how much Yes/No/Not Given the
+// library has. Prefixes are advisory, so this is a warning, not a gate.
+{
+  const PREFIX_TYPE = {
+    "rd-tfng-": "true_false_not_given",
+    "rd-yngn-": "yes_no_not_given",
+    "rd-mcm-": "multiple_choice_multi",
+    "rd-mc-": "multiple_choice",
+    "rd-mh-": "matching_headings",
+    "rd-mi-": "matching_information",
+    "rd-mf-": "matching_features",
+    "rd-mse-": "matching_sentence_endings",
+    "rd-sumc-": "summary_completion",
+    "rd-sc-": "sentence_completion",
+    "rd-nc-": "note_completion",
+    "rd-tc-": "table_completion",
+    "rd-fc-": "flow_chart_completion",
+    "rd-sa-": "short_answer",
+    "rd-dl-": "diagram_labeling",
+  };
+  // Longest prefix wins — "rd-mcm-" must beat "rd-mc-".
+  const prefix = Object.keys(PREFIX_TYPE)
+    .sort((a, b) => b.length - a.length)
+    .find((p) => id.startsWith(p));
+  if (prefix && raw.question_type && PREFIX_TYPE[prefix] !== raw.question_type) {
+    warn(`filename says "${prefix}" (${PREFIX_TYPE[prefix]}) but question_type is "${raw.question_type}"`);
+  }
+}
 if (!VALID_TYPES.includes(raw.question_type)) err(`unknown question_type "${raw.question_type}"`);
 if (!raw.difficulty)     warn("missing difficulty (should be easy|medium|hard)");
 if (!["easy","medium","hard",undefined].includes(raw.difficulty)) err(`invalid difficulty "${raw.difficulty}"`);
@@ -73,9 +120,13 @@ else {
       if (!p.text || p.text.length < 40)
         warn(`paragraph ${i} text is very short (${p.text?.length ?? 0} chars)`);
     });
+    // A drill passage is meant to be SHORT — it carries one question group, not
+    // a 900-word exam passage — so there is no floor here and no house length to
+    // hit. The only thing worth flagging is a passage that has quietly grown into
+    // a full exam passage, at which point it is a different unit of work.
     const wordCount = passage.paragraphs.reduce((s, p) => s + (p.text ?? "").split(" ").length, 0);
-    if (wordCount < 150) warn(`passage only ~${wordCount} words — drill passages should be 200–350 words`);
-    if (wordCount > 450) warn(`passage is ${wordCount} words — drill passages should be 200–350 words, trim it`);
+    if (wordCount > 700)
+      warn(`passage is ${wordCount} words — that is exam-passage length, not drill length; a drill is one question group`);
   }
 }
 
@@ -109,11 +160,19 @@ else {
       const labelsOnImage =
         (group.type === "diagram_labeling" || group.type === "map_labeling") && !!group.imageUrl;
       if (!item.prompt && !labelsOnImage) err(`items[${i}].prompt missing`);
-      // Evidence not required for NOT GIVEN / NOT GIVEN answers (nothing to highlight).
+      // A NOT GIVEN answer has no proof to quote — that is the definition — but
+      // it does have a *near miss*: the line the statement comes closest to,
+      // which still never states it. That is what a teacher points at, and the
+      // runner labels it as such. Omitting it used to mean the reader clicked
+      // "why?" and nothing at all happened.
       const answer = raw.data?.answers?.[String(item.number)];
       const isNotGiven = typeof answer === "string" && answer.includes("NOT GIVEN");
-      if (TYPES_NEEDING_EVIDENCE.includes(group.type) && !item.evidence && !isNotGiven) {
-        warn(`items[${i}] (Q${item.number}) missing evidence — add a verbatim passage excerpt that justifies the answer`);
+      if (TYPES_NEEDING_EVIDENCE.includes(group.type) && !item.evidence) {
+        warn(
+          isNotGiven
+            ? `items[${i}] (Q${item.number}) missing evidence — for NOT GIVEN, quote the line the statement comes closest to (the near miss), not a proof`
+            : `items[${i}] (Q${item.number}) missing evidence — add a verbatim passage excerpt that justifies the answer`,
+        );
       }
       if (group.type === "multiple_choice_multi" && item.evidence && !Array.isArray(item.evidence)) {
         warn(`items[${i}] (Q${item.number}) evidence should be an array for multiple_choice_multi — one entry per correct answer`);
@@ -197,22 +256,13 @@ else {
               ? [...SUMMARY_LAYOUTS]
               : [...NOTE_LAYOUTS];
 
-      const peers = loadPeerLayoutCounts({
-        dir: join(process.cwd(), "src/data/reading-drills"),
-        selfPath: path,
-        kind: classified.kind,
-        extractGroups: (j) => j.data?.group || j.group || null,
-        readFileSync,
-        readdirSync,
-        join,
-        resolve,
-      });
+      const peers = countPeerLayouts(PEERS.map((d) => d.group), classified.kind);
 
-      // Fresh files (< 48h) and LAYOUT_VARIETY_STRICT=1 get a hard ERROR on
+      // Fresh drafts (< 48h) and LAYOUT_VARIETY_STRICT=1 get a hard ERROR on
       // overused layouts so new generation cannot pile onto vertical-linear.
-      // Older inventory only warns, so re-validation still passes.
+      // A published drill (--live) only warns, so re-validation still passes.
       let isNew = process.env.LAYOUT_VARIETY_STRICT === "1";
-      if (!isNew) {
+      if (!isNew && !live) {
         try {
           const ageMs = Date.now() - statSync(path).mtimeMs;
           isNew = ageMs < 48 * 60 * 60 * 1000;
@@ -345,6 +395,236 @@ if (group && passageBody && answers && typeof answers === "object") {
     }
   }
 
+  // ── Official structural rules (ielts.org Academic Reading format notes) ──
+  //
+  // Each rule below was checked against the 239 real papers in
+  // src/data/cambridge/books/** before it was written, because several
+  // plausible-sounding "rules" are not what the exam actually does — see the
+  // notes on each. Baselines quoted are measured, not remembered.
+
+  /** Every position at which `needle` occurs in `hay`. */
+  const occurrences = (hay, needle) => {
+    const out = [];
+    if (!needle) return out;
+    let i = hay.indexOf(needle);
+    while (i >= 0) { out.push(i); i = hay.indexOf(needle, i + 1); }
+    return out;
+  };
+
+  // 1. QUESTION ORDER.
+  //
+  // "The questions are in the same order as the information in the text"
+  // (ielts.org) for multiple choice, sentence completion, short answer and
+  // matching sentence endings; TFNG/YNGN follow the passage in every real
+  // paper. This is what lets a candidate read forward once instead of
+  // re-scanning for every item, so breaking it does not make a drill harder,
+  // it makes it a different task.
+  //
+  // The test is "does an ascending reading EXIST", not "is the first
+  // occurrence of each answer ascending". A naive first-occurrence check
+  // reports a violation whenever an answer word also appears earlier for an
+  // unrelated reason — that false positive is why the listening validator's
+  // equivalent check had to be rewritten too.
+  const IN_PASSAGE_ORDER = new Set([
+    "multiple_choice", "multiple_choice_multi", "true_false_not_given",
+    "yes_no_not_given", "sentence_completion", "short_answer",
+    "matching_sentence_endings",
+  ]);
+  if (IN_PASSAGE_ORDER.has(group.type) && passageBody) {
+    const seq = (group.items ?? [])
+      .slice()
+      .sort((a, b) => (a.number ?? 0) - (b.number ?? 0))
+      .map((it) => {
+        // Anchor on the evidence sentence where the type carries one, on the
+        // answer key where it does not. The two are not equally trustworthy and
+        // the severity below follows that: an evidence sentence occurs once and
+        // locates the item exactly, while a one-word key ("coral", "1897") can
+        // occur anywhere. Run against the 239 real Cambridge papers — which
+        // carry no evidence field, so every anchor there is a bare key — the
+        // key-anchored test flags 6.6% of genuine exam groups. That is the
+        // measured false-positive rate of the weak anchor, not a defect rate,
+        // so key-anchored disagreement warns and evidence-anchored fails.
+        const ev = Array.isArray(it.evidence) ? it.evidence[0] : it.evidence;
+        const key = answers?.[String(it.number)];
+        const anchor = ev || (Array.isArray(key) ? key[0] : key);
+        return { number: it.number, exact: Boolean(ev), occ: occurrences(passageBody, normText(anchor)) };
+      });
+    const anchored = seq.filter((q) => q.occ.length);
+    if (anchored.length >= 4) {
+      let prev = -1, ok = true, firstBad = null;
+      for (const q of seq) {
+        if (!q.occ.length) continue;
+        // >= not > : two questions may legitimately be answered by the same
+        // sentence, so the rule is non-decreasing. Requiring a strictly later
+        // position failed two correctly-ordered drills whose Q2 and Q3 share
+        // one line of the passage.
+        const next = q.occ.find((p) => p >= prev);
+        if (next === undefined) { ok = false; firstBad = q.number; break; }
+        prev = next;
+      }
+      if (!ok) {
+        const msg =
+          `answers are not in passage order — Q${firstBad} is answered earlier in the passage than a question before it. ` +
+          `Official: "the questions are in the same order as the information in the text" for ${group.type}.`;
+        if (anchored.every((q) => q.exact)) err(msg);
+        else warn(`${msg} (anchored on answer text, not evidence — confirm by hand)`);
+      }
+    }
+  }
+
+  // 2. LOCALITY for the completion family.
+  //
+  // "The answers may not come in the same order as in the text. However, they
+  // will usually come from one part of the text" (ielts.org).
+  //
+  // The trap here is measuring that as a PERCENTAGE of the passage, which is
+  // what this check did first and what produced a confident, wrong finding.
+  // A real Academic Reading passage is ~5,200 characters; a drill passage is
+  // ~1,590. Measured in absolute text, a real Cambridge completion task draws
+  // its answers from a span of 1,583 characters at the median (p75 2,827,
+  // p90 3,842) — which is to say **an entire drill passage is about the size of
+  // one median real task's span**. So a drill whose answers touch 88% of its
+  // own short passage is, in the only terms a reader experiences, MORE local
+  // than a typical exam task, not less.
+  //
+  // The proportional reading said our corpus sat at a median 66% against
+  // Cambridge's 31% and looked damning. It was comparing two different
+  // denominators. The check is therefore absolute, and it simply does not fire
+  // on a drill-length passage — correctly, because there is no defect there. It
+  // still catches a genuinely sprawling task if someone authors a drill against
+  // a full-length passage.
+  const ONE_PART_TYPES = new Set([
+    "summary_completion", "note_completion", "table_completion",
+    "flow_chart_completion", "diagram_labeling",
+  ]);
+  if (ONE_PART_TYPES.has(group.type) && passageBody && answers) {
+    const firsts = Object.values(answers).flatMap((v) =>
+      answerVariants(v).flatMap((x) => {
+        const o = occurrences(passageBody, normText(x));
+        return o.length ? [o[0]] : [];
+      }),
+    );
+    if (firsts.length >= 4) {
+      const spanChars = Math.max(...firsts) - Math.min(...firsts);
+      // Cambridge absolute span over 234 real tasks: p50 1583, p75 2827,
+      // p90 3842, p99 5284 characters.
+      if (spanChars > 5284)
+        err(
+          `answers are drawn from ${spanChars} characters of passage — wider than 99% of 234 real Cambridge ` +
+          `completion tasks (median 1,583 chars). Official: they "will usually come from one part of the text". ` +
+          `Key the task to one or two adjacent paragraphs.`,
+        );
+      else if (spanChars > 3842)
+        warn(
+          `answers span ${spanChars} characters — above the p90 of 234 real completion tasks (median 1,583). ` +
+          `The candidate should be locating one section, not scanning the whole text.`,
+        );
+    }
+  }
+
+  // 3. MULTI-SELECT SHAPE.
+  //
+  // "Choose TWO letters, A–E" is ONE question worth two marks: one option
+  // pool, one answer array, mirrored across the two question numbers it
+  // occupies. 242 of the 245 real Cambridge multi-select groups have exactly
+  // one pool shared by every item.
+  //
+  // Nine shipped drills had a different pool per item — five independent
+  // questions inside one group. The renderer takes items[0].options as *the*
+  // pool and mirrors one answer across the range, so every question after the
+  // first drew no options at all and its key could never be entered: 21
+  // questions that render unanswerable.
+  if (group.type === "multiple_choice_multi") {
+    const pools = new Set(
+      (group.items ?? [])
+        .map((it) => (it.options ?? []).map((o) => String(o.text ?? o)).join("|"))
+        .filter(Boolean),
+    );
+    if (pools.size > 1)
+      err(
+        `multiple_choice_multi has ${pools.size} different option pools across its items — a "Choose TWO letters" ` +
+        `task is ONE question with ONE pool, mirrored across the numbers it spans. The renderer shows items[0].options ` +
+        `only, so every later question here would draw no options and be unanswerable. Split them into separate drills.`,
+      );
+    const keys = new Set(Object.values(answers ?? {}).map((v) => JSON.stringify(v)));
+    if (pools.size <= 1 && keys.size > 1)
+      err(
+        `multiple_choice_multi answers differ across the range (${[...keys].join(" vs ")}) — one shared pool means ` +
+        `one answer array, repeated for every question number in group.range.`,
+      );
+    const pool = (group.items?.[0]?.options ?? group.choices ?? []).length;
+    const span = (group.range?.[1] ?? 0) - (group.range?.[0] ?? 0) + 1;
+    if (pool && span && pool <= span)
+      err(`multiple_choice_multi offers ${pool} options for ${span} answers — there must be distractors`);
+  }
+
+  // 4. ABSOLUTE-WORD DISTRACTORS.
+  //
+  // An option built on "only" / "always" / "never" is ruled out by a candidate
+  // who has learned that trick rather than by one who read the passage.
+  // Measured: real Cambridge puts an absolute in 1.9% of reading MC options;
+  // ours had 5.3% — the prompt already banned them and nothing checked.
+  if (group.type === "multiple_choice") {
+    const ABSOLUTE = /\b(only|always|never|exclusively|solely|all of|none of|entirely)\b/i;
+    for (const it of group.items ?? []) {
+      const key = String(answers?.[String(it.number)] ?? "").trim().toUpperCase();
+      for (const o of it.options ?? []) {
+        if (String(o.label).toUpperCase() === key) continue;
+        if (ABSOLUTE.test(String(o.text ?? "")))
+          warn(
+            `Q${it.number} option ${o.label} is an absolute ("${String(o.text).slice(0, 60)}…") — ` +
+            `eliminable without reading the passage. Cambridge does this in 1.9% of options; keep it rare.`,
+          );
+      }
+    }
+    for (const it of group.items ?? []) {
+      const n = (it.options ?? []).length;
+      if (n && n !== 4)
+        warn(`Q${it.number} offers ${n} options — Academic Reading MC is A–D in 91% of real papers (3 options is a Listening shape)`);
+    }
+  }
+
+  // 5. CONTRACTIONS ARE NEVER TESTED.
+  //
+  // "Contracted words such as 'they're' will not be tested" (ielts.org).
+  // Possessives are a different thing and ARE tested — real keys include
+  // "children's books" and "a month's rent" — so this must not fire on them.
+  if (answers) {
+    const CONTRACTION = /\b\w+'(t|re|ve|ll|m|d)\b/i;
+    for (const [num, v] of Object.entries(answers)) {
+      for (const one of answerVariants(v)) {
+        if (CONTRACTION.test(String(one)))
+          err(`answers[${num}]="${one}" contains a contraction — official: contracted words are never tested. Possessives ("month's rent") are fine.`);
+      }
+    }
+  }
+
+  // 6. REUSE RUBRIC.
+  //
+  // Matching information and matching features may reuse a letter; matching
+  // headings and sentence endings never may. When a letter repeats and the
+  // pool is *over-supplied*, nothing in the task tells the candidate reuse is
+  // allowed, so the rubric has to. When the pool is smaller than the question
+  // count the arithmetic already says it — which is why real Cambridge carries
+  // the "NB" line on only 71 of its 159 reusing groups, and why this is scoped
+  // rather than absolute.
+  {
+    const vals = Object.values(answers ?? {}).map((v) => String(v));
+    const reused = vals.length !== new Set(vals).size;
+    const pool = (group.choices ?? []).length;
+    const nItems = (group.items ?? []).length;
+    if (reused && ["matching_headings", "matching_sentence_endings"].includes(group.type))
+      err(`${group.type} reuses an option — official: no ${group.type === "matching_headings" ? "heading" : "ending"} may be used more than once`);
+    if (
+      reused && ["matching_information", "matching_features"].includes(group.type) &&
+      pool >= nItems && !/more than once/i.test(String(group.instructions ?? ""))
+    )
+      err(
+        `a letter is reused and the pool (${pool}) is not smaller than the question count (${nItems}), so nothing signals ` +
+        `that reuse is allowed — end the instructions with "NB You may use any letter more than once."`,
+      );
+  }
+
   // Matching headings must over-supply, or the last one falls out by elimination.
   if (group.type === "matching_headings") {
     const nc = (group.choices ?? []).length, ni = (group.items ?? []).length;
@@ -361,19 +641,44 @@ if (group && passageBody && answers && typeof answers === "object") {
   }
 }
 
-// Another drill already using this exact passage makes the second one a freebie.
-{
-  const dir = join(process.cwd(), "src/data/reading-drills");
-  for (const f of readdirSync(dir)) {
-    if (!f.endsWith(".json") || f === `${id}.json`) continue;
-    try {
-      const other = JSON.parse(readFileSync(join(dir, f), "utf8"));
-      const body = normText((other.data?.passage?.paragraphs ?? []).map((p) => p.text ?? "").join(" "));
-      if (body && body === passageBody) warn(`passage is identical to ${f.replace(/\.json$/, "")}`);
-    } catch { /* that file has its own validation run */ }
+// ── Answer-key balance ─────────────────────────────────────────────────────
+// Layout variety is checked against peers above for the same reason this is:
+// one drill cannot be lopsided, only a corpus can. A key that piles onto a
+// position the library already over-uses is how listening MC reached 45% B —
+// answerable by a student who never pressed play. `npm run drills:validate-keys`
+// reports the whole picture; this is the gate on the one file being added.
+if (group && answers && keyPositions(group, answers).length) {
+  const peers = PEERS.map((d) => ({ id: d.id, skill: "reading", group: d.group, answers: d.answers }));
+
+  const self = { id, skill: "reading", group, answers };
+  const before = tally(peers);
+  const after = tally([...peers, self]);
+
+  for (const [k, bucket] of after) {
+    if (!k.startsWith("reading/")) continue;
+    const mine = keyPositions(group, answers).filter((p) => p.poolSize === bucket.poolSize);
+    if (!mine.length || group.type !== bucket.type) continue;
+    const verdict = balanceVerdict(bucket);
+    if (verdict.level === "ok" || verdict.level === "skip") continue;
+    const was = before.get(k);
+    const wasLevel = was ? balanceVerdict(was).level : "skip";
+    // Only complain when *this* drill is what tipped it, or made it worse.
+    if (wasLevel === verdict.level && verdict.level === "warn") continue;
+    const share = bucket.counts.map(
+      (c, i) => `${String.fromCharCode(65 + i)}:${Math.round((100 * c) / bucket.n)}%`,
+    ).join(" ");
+    const msg = `answer key skews ${k} (${share}, n=${bucket.n}) — move an answer to an under-used letter`;
+    if (verdict.level === "error") err(msg);
+    else warn(msg);
   }
 }
 
-console.log(`\n${id}.json — ${errors} error(s), ${warnings} warning(s)`);
-if (errors > 0) { console.log("Fix ERRORs before seeding."); process.exit(1); }
-console.log("OK — ready to seed.");
+// Another drill already using this exact passage makes the second one a freebie.
+for (const other of PEERS) {
+  const body = normText((other.doc.data?.passage?.paragraphs ?? []).map((p) => p.text ?? "").join(" "));
+  if (body && body === passageBody) warn(`passage is identical to ${other.id}`);
+}
+
+console.log(`\n${id} — ${errors} error(s), ${warnings} warning(s)`);
+if (errors > 0) { console.log(live ? "Published drill has ERRORs." : "Fix ERRORs before publishing."); process.exit(1); }
+console.log(live ? "OK — published drill is clean." : "OK — ready to publish (cambridge:seed-reading).");

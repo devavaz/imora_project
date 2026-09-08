@@ -6,7 +6,7 @@
  *   node scripts/drills/build-diagrams.mjs rd-dl-eye-structure
  *
  * Reads src/data/drill-diagrams/<id>.json, writes public/drills/diagrams/<id>.svg,
- * and rewrites the matching drill in src/data/reading-drills:
+ * and patches the matching published drill's row in Neon:
  *
  *   group.imageUrl → the drawing
  *   group.context  → deleted (see below)
@@ -32,14 +32,15 @@
  *    labels, not definitions.
  */
 
-import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { render } from "../lib/plan-svg.mjs";
+import { neonReadingDrill, patchNeonDrill } from "../lib/drill-corpus.mjs";
+import { bustContentCache } from "../lib/bust-content-cache.mjs";
 
 const ROOT = process.cwd();
 const SPEC_DIR = join(ROOT, "src/data/drill-diagrams");
 const OUT_DIR = join(ROOT, "public/drills/diagrams");
-const DRILL_DIR = join(ROOT, "src/data/reading-drills");
 
 const argv = process.argv.slice(2);
 const dryRun = argv.includes("--dry-run");
@@ -56,13 +57,12 @@ for (const file of readdirSync(SPEC_DIR).sort()) {
   const spec = JSON.parse(readFileSync(join(SPEC_DIR, file), "utf8"));
 
   // Every question must have a leader line, and every leader line a question.
-  const drillPath = join(DRILL_DIR, `${id}.json`);
-  if (!existsSync(drillPath)) {
-    console.error(`✗ ${id}: no reading drill with that id`);
+  const row = await neonReadingDrill(id);
+  if (!row) {
+    console.error(`✗ ${id}: no published reading drill with that id`);
     continue;
   }
-  const raw = JSON.parse(readFileSync(drillPath, "utf8"));
-  const group = raw.data.group;
+  const group = row.group;
   const items = group.items ?? [];
   const numbers = new Set((spec.callouts ?? []).map((c) => Number(c.n)));
   const missing = items.filter((it) => !numbers.has(Number(it.number)));
@@ -87,9 +87,10 @@ for (const file of readdirSync(SPEC_DIR).sort()) {
     cleared++;
   }
 
-  if (!dryRun) writeFileSync(drillPath, JSON.stringify(raw, null, 2) + "\n");
+  if (!dryRun) await patchNeonDrill(row.rowId, [["{data,group}", group]]);
   patched++;
   console.log(`  ${id}: ${items.length} label(s), ${cleared} definition prompt(s) cleared`);
 }
 
+if (patched && !dryRun) await bustContentCache();
 console.log(`\n${built} diagram(s) rendered, ${patched} drill(s) patched${dryRun ? " (dry run)" : ""}`);

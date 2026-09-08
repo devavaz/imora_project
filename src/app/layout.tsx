@@ -14,6 +14,8 @@ import { ToastHub } from "@/lib/toast";
 import XpFlyIn from "@/components/XpFlyIn";
 import SaleBanner from "@/components/SaleBanner";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
+import PostHogProvider from "@/components/PostHogProvider";
+import InviteCapture from "@/components/InviteCapture";
 import { ogImages, ogImageUrl } from "@/lib/og";
 
 // Only the app UI font on every page. Exam display/reading fonts load in
@@ -128,7 +130,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={cn("font-sans", geist.variable)}>
-      <body className="font-sans antialiased min-[901px]:pl-[180px]">
+      <body className="font-sans antialiased min-[901px]:pl-[var(--rail)]">
         {/* Body-ok resource hints — warm auth + media origins before first request. */}
         <link rel="preconnect" href="https://identitytoolkit.googleapis.com" />
         <link rel="dns-prefetch" href="https://identitytoolkit.googleapis.com" />
@@ -155,6 +157,10 @@ export default function RootLayout({
         />
         <QueryProvider>
           <AuthProvider>
+            {/* Inside AuthProvider: identifying the account is half its job. */}
+            <PostHogProvider />
+            {/* Redeems ?invite=… once there is an account to redeem it into. */}
+            <InviteCapture />
             <AuthGate>
               <XpPillProvider>
                 {/* Promo bar sits in the body flow, right of the fixed sidebar. */}

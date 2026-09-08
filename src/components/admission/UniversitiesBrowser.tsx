@@ -318,7 +318,7 @@ export function UniversitiesBrowser() {
             onClick={resetFilters}
             className={cn(
               CONTROL_BASE,
-              "mt-6 h-9 bg-brand-primary px-4 font-semibold text-white hover:bg-brand-wine",
+              "btn-solid btn-solid-sm mt-6 px-4 font-bold",
             )}
           >
             Reset filters

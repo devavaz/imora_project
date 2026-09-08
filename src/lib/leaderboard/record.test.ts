@@ -19,6 +19,11 @@ function fakeTx() {
       docs.set(ref.path, { ...(docs.get(ref.path) ?? {}), ...(data as Record<string, unknown>) });
     },
     delete: (ref: DocRef) => void docs.delete(ref.path),
+    claim: async (ref: DocRef, data: object) => {
+      if (docs.has(ref.path)) return false;
+      docs.set(ref.path, { ...(data as Record<string, unknown>) });
+      return true;
+    },
   };
   return { tx, docs };
 }

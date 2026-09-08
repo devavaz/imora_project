@@ -222,7 +222,7 @@ export function UniversityDetail({ uni }: { uni: University }) {
                 rel="noopener noreferrer"
                 className={cn(
                   CONTROL_BASE,
-                  "h-11 bg-brand-primary px-5 text-[14px] font-semibold text-white hover:bg-brand-wine",
+                  "btn-solid px-5 text-[14px] font-bold",
                 )}
               >
                 <Globe2 className="h-4 w-4" />

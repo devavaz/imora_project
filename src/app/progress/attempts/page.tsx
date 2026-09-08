@@ -247,7 +247,7 @@ export default function AttemptsPage() {
             <p className="mt-0.5 text-xs text-muted-foreground">Finish a {active.label.toLowerCase()} test to see it here.</p>
             <Link
               href="/tests"
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-hover"
+              className="btn-solid btn-solid-sm mt-4 inline-flex items-center gap-1.5 px-3.5 text-xs font-bold"
             >
               Start practising
             </Link>

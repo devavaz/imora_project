@@ -70,3 +70,109 @@ describe("Daily Challenge · speaking cue card", () => {
     }
   });
 });
+
+/**
+ * Contract tests. The matcher recognises a finished session by its `module`,
+ * `activity_type` and the *prefix of its `source` string* — and those source
+ * strings are written somewhere else entirely (scripts/tts/synth.mjs,
+ * scripts/voa/gen-drill.mjs, data/drills/list.ts). Nothing linked the two
+ * ends, so a generator that named its source differently silently stopped
+ * ticking the tile: the learner did the work and the board disagreed.
+ *
+ * Each case below is the session shape one real surface records, checked
+ * against the item `buildDailyChallenges` actually produces — not a hand-rolled
+ * copy of it, which would keep passing while the real match rule drifted.
+ */
+describe("Daily Challenge · session contract", () => {
+  const READING_TYPE = "matching_headings";
+  const SHARED_TYPE = "note_completion"; // exists in both catalogues
+
+  function itemFor(category: "reading" | "listening", type: string): DailyChallengeItem {
+    const items = buildDailyChallenges("2026-09-04", {
+      readingTypes: [type as never],
+      listeningTypes: [type as never],
+    });
+    const found = items.find((i) => i.category === category);
+    if (!found) throw new Error(`no ${category} challenge built`);
+    return found;
+  }
+
+  // scripts/tts/synth.mjs writes `source: "listening/<scriptId>"`.
+  it("ticks listening for a synthesised drill", () => {
+    expect(
+      sessionFulfils(itemFor("listening", SHARED_TYPE), {
+        module: "drill",
+        skill: "listening",
+        activity_type: SHARED_TYPE,
+        source: "listening/s1-library-tour",
+      }),
+    ).toBe(true);
+  });
+
+  // scripts/voa/gen-drill.mjs writes `source: "voa/<show>/<id>"`. This is the
+  // regression: VOA drills are listening drills served through the same shell
+  // (drill-type-shell labels them "VOA") and matched nothing at all.
+  it("ticks listening for a VOA drill", () => {
+    expect(
+      sessionFulfils(itemFor("listening", SHARED_TYPE), {
+        module: "drill",
+        skill: "listening",
+        activity_type: SHARED_TYPE,
+        source: "voa/science-technology/ep-204",
+      }),
+    ).toBe(true);
+  });
+
+  it("ticks reading for a Daily drill", () => {
+    expect(
+      sessionFulfils(itemFor("reading", READING_TYPE), {
+        module: "drill",
+        skill: "reading",
+        activity_type: READING_TYPE,
+        source: "ai-gen:2026-09-04",
+      }),
+    ).toBe(true);
+  });
+
+  /*
+   * 11 of the 15 question types are shared between reading and listening, so
+   * `activity_type` cannot tell the two apart. A stored drill with no source
+   * of its own is read back as `daily:<id>` (data/drills/list.ts) whatever its
+   * skill — which is on the *reading* tile's prefix list. Without the skill
+   * guard, finishing a listening drill ticked the reading tile and left the
+   * listening one open.
+   */
+  it("does not tick reading for a listening drill that fell back to daily:", () => {
+    expect(
+      sessionFulfils(itemFor("reading", SHARED_TYPE), {
+        module: "drill",
+        skill: "listening",
+        activity_type: SHARED_TYPE,
+        source: "daily:abc123",
+      }),
+    ).toBe(false);
+  });
+
+  it("still matches a session written before drills recorded a skill", () => {
+    expect(
+      sessionFulfils(itemFor("listening", SHARED_TYPE), {
+        module: "drill",
+        activity_type: SHARED_TYPE,
+        source: "tts/s3-kokoro",
+      }),
+    ).toBe(true);
+  });
+
+  // A Cambridge-sliced drill is the right skill and type but the wrong
+  // provenance — the tile says "a fresh Daily drill" and links at ?source=daily.
+  it("does not tick the Daily tile for a Cambridge-sliced drill", () => {
+    expect(
+      sessionFulfils(itemFor("reading", READING_TYPE), {
+        module: "drill",
+        skill: "reading",
+        activity_type: READING_TYPE,
+        source: "cambridge-18/test-1",
+      }),
+    ).toBe(false);
+  });
+});

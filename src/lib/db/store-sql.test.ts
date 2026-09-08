@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 /**
- * Pins the SQL the query builder emits, and pins scripts/db-init.mjs to it.
+ * Pins the SQL the query builder emits, and pins scripts/db/db-init.mjs to it.
  *
  * Postgres matches expression indexes by parse-tree equality: an index on
  * data->>'field' is invisible to a query that filters on data #> '{field}'.
@@ -86,7 +86,7 @@ describe("emitted SQL", () => {
 describe("db-init.mjs indexes match the emitted expressions", () => {
   let schema: string;
   beforeAll(() => {
-    schema = readFileSync(resolve(process.cwd(), "scripts/db-init.mjs"), "utf8");
+    schema = readFileSync(resolve(process.cwd(), "scripts/db/db-init.mjs"), "utf8");
   });
 
   // Every expression the hot queries put in WHERE / ORDER BY must appear

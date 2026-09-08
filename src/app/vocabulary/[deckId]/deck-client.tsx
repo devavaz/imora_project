@@ -22,9 +22,11 @@ import { cn } from "@/lib/utils";
 import { MY_WORDS_DECK_ID } from "@/lib/vocab/saved";
 import { mergeWordProgress, type VocabWordState } from "@/lib/vocab/srs";
 import { FREE_VOCAB_DECK_ID, getDeck, type Word } from "../data";
-import { getDeckWords } from "../pools";
+import { asCard } from "../word-pool";
 import { ProPaywall } from "@/components/ProPaywall";
 import { usePro } from "@/hooks/usePro";
+import { useVocabCorpus } from "@/hooks/useVocabCorpus";
+import { deckWords } from "@/lib/vocab/wire";
 
 function Ring({
   percent,
@@ -92,14 +94,18 @@ export function DeckClient({ deckId }: { deckId: string }) {
     unsaveWord,
     loading: savedLoading,
   } = useSavedWords();
+  const { corpus, loading: corpusLoading } = useVocabCorpus();
   const isMine = deckId === MY_WORDS_DECK_ID;
-  const loading = progressLoading || proLoading || (isMine && savedLoading);
+  const loading =
+    progressLoading || proLoading || (isMine ? savedLoading : corpusLoading);
   const allowed = canAccess(isPro, isFreeVocabDeck(deckId));
 
   const words = useMemo(() => {
-    const base = isMine ? (asFlashcards as Word[]) : getDeckWords(deckId);
+    const base = isMine
+      ? (asFlashcards as Word[])
+      : deckWords(corpus, deckId).map(asCard);
     return mergeWordProgress(base, entries);
-  }, [deckId, entries, isMine, asFlashcards]);
+  }, [deckId, entries, isMine, asFlashcards, corpus]);
 
   const [filter, setFilter] = useState<FilterId>("all");
   const [query, setQuery] = useState("");
@@ -210,7 +216,7 @@ export function DeckClient({ deckId }: { deckId: string }) {
           {words.length > 0 ? (
             <Link
               href={`/vocabulary/${deck.id}/review`}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-white transition-all hover:bg-primary-hover active:scale-[0.98]"
+              className="btn-solid inline-flex items-center justify-center gap-2 px-4 text-sm font-bold"
             >
               {strictlyDue > 0
                 ? `Review ${strictlyDue} due`
@@ -222,7 +228,7 @@ export function DeckClient({ deckId }: { deckId: string }) {
           ) : isMine ? (
             <Link
               href={`/vocabulary/${FREE_VOCAB_DECK_ID}`}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-white px-4 py-2.5 text-sm font-bold text-foreground transition-all hover:border-primary/30 hover:text-primary"
+              className="btn-ghost inline-flex items-center justify-center gap-2 px-4 text-sm font-bold"
             >
               Find words to save
               <ArrowRight className="h-4 w-4" />

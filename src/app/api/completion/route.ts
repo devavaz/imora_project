@@ -16,7 +16,7 @@ function asStrings(raw: unknown): string[] {
 /**
  * GET /api/completion — drills, tests, and podcast episodes finished on this
  * account, in one round trip. The three dedicated routes stay for older
- * clients; the phone asks here so Explore does not fire three syncs.
+ * clients; asking here is what keeps Explore from firing three syncs.
  *
  * Anonymous callers get empty lists (not an error) so hubs still render.
  */

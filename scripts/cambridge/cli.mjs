@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cambridge IELTS import CLI — validate / normalize / scaffold / extract-text / seed.
+ * Cambridge IELTS import CLI — validate / normalize / scaffold / extract-text.
  *
  *   node scripts/cambridge/cli.mjs <command> [options]
  *
@@ -16,7 +16,6 @@
  *   verify-content Stored text vs the source OCR
  *   gen-index     Rebuild the /tests hub catalogue index
  *   structure-all Structure all tests from OCR (reading/listening)
- *   seed          Push book JSON → Firestore
  *   check-tools   Verify poppler / tesseract / etc.
  *
  * Examples:
@@ -25,7 +24,6 @@
  *   node scripts/cambridge/cli.mjs normalize --book=cambridge-12 --write
  *   node scripts/cambridge/cli.mjs scaffold --book=cambridge-20 --title="Cambridge IELTS 20 Academic" --year=2025
  *   node scripts/cambridge/cli.mjs extract-text --pdf=~/Desktop/tests/18/book.pdf --out=/tmp/c18
- *   node scripts/cambridge/cli.mjs seed --book=cambridge-18
  *   node scripts/cambridge/cli.mjs check-tools
  */
 
@@ -337,71 +335,6 @@ function cmdPatchReading() {
   process.exit(r.status ?? 1);
 }
 
-function cmdSeed() {
-  const book = arg("book");
-  const dry = !!arg("dry-run");
-  // Production gate: refuse seed if any passage is placeholder/thin
-  if (book && !dry) {
-    const files = listTestFiles({ book, test: arg("test") });
-    let blocked = 0;
-    for (const fp of files) {
-      const data = JSON.parse(readFileSync(fp, "utf8"));
-      const result = validateTest(data, { strictAnswers: true });
-      const blockers = result.issues.filter(
-        (i) =>
-          i.severity === "error" &&
-          [
-            "passage_placeholder",
-            "thin_passage",
-            "passage_guide_contamination",
-            "passage_ocr_garbage",
-            "choices_wordbank",
-            "choices_placeholder",
-            "context_bare_blanks",
-            "context_empty",
-            "stub_prompt",
-            "mcq_options",
-            "mcq_placeholder_options",
-            "choices_pool",
-            "items_count",
-            "paragraphs",
-            "paragraphs_empty",
-            "title_generic",
-            "answer_missing",
-            "q_count",
-            "q_missing",
-            "audio",
-          ].includes(i.code),
-      );
-      if (blockers.length) {
-        blocked++;
-        console.error(`✗ refuse seed: ${fp.replace(ROOT + "/", "")}`);
-        for (const b of blockers.slice(0, 8)) {
-          console.error(`    [${b.code}] ${b.path}: ${b.message}`);
-        }
-      }
-    }
-    if (blocked) {
-      console.error(
-        `\nSeed blocked for ${blocked} test(s). Fix reading + listening quality (not just answers), then re-validate.`,
-      );
-      console.error(
-        `  Reading: npm run cambridge:structure-all -- --book=${book} --ocr-dir=… --only-incomplete --force-reading`,
-      );
-      console.error(
-        `  Listening: labeled note/form/table contexts (never bare 1_____ lines); real MCQ options + matching choices; no "note N"/"item N" stubs.`,
-      );
-      process.exit(1);
-    }
-  }
-  const args = ["scripts/seed-firestore.mjs", "--only=cambridge"];
-  if (book) args.push(`--books=${book}`);
-  if (dry) args.push("--dry-run");
-  console.log(`$ node ${args.join(" ")}`);
-  const r = spawnSync("node", args, { cwd: ROOT, stdio: "inherit" });
-  process.exit(r.status ?? 1);
-}
-
 function cmdCheckTools() {
   const tools = [
     ["pdftotext", ["-v"]],
@@ -482,7 +415,6 @@ Commands:
                  --only-incomplete  --patch-reading  --ocr-map=1:path,2:path
   patch-reading  Deterministic reading body patch from OCR (no LLM)
                  --book=  --tests=1-6  --ocr-dir=  |  --test=N --ocr=path
-  seed           Firestore seed (refuses thin/placeholder passages)
                  --book=  --dry-run
   check-tools    Verify poppler / tesseract / imagemagick / ffmpeg
 
@@ -503,7 +435,6 @@ const map = {
   "gen-index": cmdGenIndex,
   "structure-all": cmdStructureAll,
   "patch-reading": cmdPatchReading,
-  seed: cmdSeed,
   "check-tools": cmdCheckTools,
   help: () => console.log(help),
   "--help": () => console.log(help),

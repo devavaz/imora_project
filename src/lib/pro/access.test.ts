@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   bookCategory,
   canAccess,
+  canUsePlannerCanvas,
+  isFreeKasbField,
+  isFreeGrammarNode,
+  isFreeVocabGame,
+  selectFreeGrammarNodes,
+  selectFreeKasbFields,
   courseAccessKey,
   isFreeByIndex,
   isFreeCourse,
@@ -166,5 +172,69 @@ describe("selectFreeCourseKeys", () => {
 describe("packKey", () => {
   it("formats consistently", () => {
     expect(packKey("cambridge-1", 3)).toBe("cambridge-1/test-3");
+  });
+});
+
+
+describe("selectFreeKasbFields", () => {
+  it("frees the head of the catalogue and nothing else", () => {
+    const free = selectFreeKasbFields(["it", "moliya", "tibbiyot"]);
+    expect(free).toEqual(new Set(["it"]));
+    expect(isFreeKasbField(free, "it")).toBe(true);
+    expect(isFreeKasbField(free, "moliya")).toBe(false);
+  });
+
+  it("frees nothing at a limit of zero, and never more than it has", () => {
+    expect(selectFreeKasbFields(["it", "moliya"], 0)).toEqual(new Set());
+    expect(selectFreeKasbFields(["it"], 5)).toEqual(new Set(["it"]));
+  });
+});
+
+describe("selectFreeGrammarNodes", () => {
+  const road = [
+    { id: "preface", chapter: "start" },
+    { id: "clause", chapter: "foundation" },
+    { id: "agreement", chapter: "foundation" },
+    { id: "check-1", chapter: "foundation", kind: "checkpoint" },
+    { id: "tense", chapter: "time" },
+  ];
+
+  it("frees every preface plus the first lesson of the reader's own work", () => {
+    expect(selectFreeGrammarNodes(road, 1)).toEqual(new Set(["preface", "clause"]));
+  });
+
+  it("counts from the level's start, not from the head of the road", () => {
+    // An Intermediate reader starts at `tense`; their free lesson is that one,
+    // not the beginner foundation the road happens to open with.
+    expect(selectFreeGrammarNodes(road, 4)).toEqual(new Set(["preface", "tense"]));
+  });
+
+  it("never spends the allowance on a checkpoint", () => {
+    expect(selectFreeGrammarNodes(road, 2, 1)).toEqual(new Set(["preface", "agreement"]));
+    expect(selectFreeGrammarNodes(road, 3, 1)).toEqual(new Set(["preface", "tense"]));
+  });
+
+  it("leaves a checkpoint open whatever the free set says", () => {
+    const free = selectFreeGrammarNodes(road, 1);
+    expect(isFreeGrammarNode(free, "check-1")).toBe(false);
+    expect(isFreeGrammarNode(free, "check-1", "checkpoint")).toBe(true);
+    expect(isFreeGrammarNode(free, "tense")).toBe(false);
+    expect(isFreeGrammarNode(free, "clause")).toBe(true);
+  });
+});
+
+describe("isFreeVocabGame", () => {
+  it("opens Match and nothing else", () => {
+    expect(isFreeVocabGame("match")).toBe(true);
+    for (const game of ["speed", "memory", "true-false", "collocations"]) {
+      expect(isFreeVocabGame(game)).toBe(false);
+    }
+  });
+});
+
+describe("canUsePlannerCanvas", () => {
+  it("is Pro only — the structured plan beside it is not gated here at all", () => {
+    expect(canUsePlannerCanvas(true)).toBe(true);
+    expect(canUsePlannerCanvas(false)).toBe(false);
   });
 });

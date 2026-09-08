@@ -134,7 +134,12 @@ export default function LeaderboardClient() {
               <YourStanding
                 mode={board}
                 standing={data.you}
-                uid={user?.uid ?? mine?.uid ?? "you"}
+                /* The row's id, not `user.uid`: the server ships an opaque
+                   id per learner (it must never ship a real uid — see
+                   lib/leaderboard/public-id), and the strip has to seed its
+                   doodle from the same string the chart's dot does or the
+                   caller appears as two different people on one screen. */
+                uid={mine?.uid ?? "you"}
                 photo={mine?.photo ?? ""}
                 streak={mine?.streak ?? 0}
               />
@@ -145,7 +150,7 @@ export default function LeaderboardClient() {
                 </p>
                 <Link
                   href="/login"
-                  className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-bold text-white transition-colors hover:bg-primary-hover max-md:w-full max-md:justify-center"
+                  className="btn-solid btn-solid-sm flex shrink-0 items-center gap-1.5 px-4 text-xs font-bold max-md:w-full max-md:justify-center"
                 >
                   Sign in
                   <ArrowRight size={13} weight="bold" />

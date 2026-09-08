@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 /* ───────────────────────────────── frames ──────────────────────────────── */
 
 /**
- * A sitting fills the viewport, escaping the app's 180px sidebar gutter the
+ * A sitting fills the viewport, escaping the app's sidebar gutter (`--rail`) the
  * way the exam shells do. One card at a time: every pixel of chrome is a way
  * out of it.
  */
@@ -36,7 +36,7 @@ export function FullBleed({
   return (
     <div
       className={cn(
-        "min-h-screen w-full bg-background text-foreground flex flex-col min-[901px]:-ml-[180px] min-[901px]:w-screen",
+        "min-h-screen w-full bg-background text-foreground flex flex-col rail-escape min-[901px]:w-screen",
         center && "items-center justify-center px-6",
       )}
     >

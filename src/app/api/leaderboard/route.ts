@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth-server";
 import { cached } from "@/lib/content-cache";
 import { getCachedLeaderboard } from "@/lib/leaderboard-cache";
+import { publicFieldId } from "@/lib/leaderboard/public-id";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { apiError } from "@/lib/api-error";
 import {
@@ -168,8 +169,12 @@ export async function GET(req: Request) {
       };
     }
 
+    // `isYou` is decided against the real uid; the id that ships is opaque.
+    // See `publicFieldId` — a raw uid here published every Telegram learner's
+    // account id to the whole board.
     const out: FieldRowOut[] = rows.map((r) => ({
       ...r,
+      id: publicFieldId(r.id),
       isYou: r.isYou ?? r.id === uid,
       inField: true,
     }));
@@ -180,7 +185,7 @@ export async function GET(req: Request) {
     const inField = out.some((r) => r.isYou);
     if (!inField && standing && uid) {
       const self = await fetchSelfEntry(uid, standing);
-      if (self) out.push({ ...self, isYou: true, inField: false });
+      if (self) out.push({ ...self, id: publicFieldId(self.id), isYou: true, inField: false });
     }
 
     return NextResponse.json({

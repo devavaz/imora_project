@@ -100,15 +100,15 @@ export default function Footer() {
         <div className="grid gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1.6fr)] lg:gap-16">
           {/* Brand block */}
           <div className="max-w-sm">
-            <Link href="/" className="flex items-center transition-opacity hover:opacity-90">
+            <Link href="/" className="flex items-center gap-[3px] transition-opacity hover:opacity-90">
               <Image
                 src="/imora.webp"
                 alt="Imora"
-                width={48}
-                height={48}
-                className="h-11 w-11 -mr-2.5 object-contain"
+                width={56}
+                height={56}
+                className="h-7 w-7 shrink-0"
               />
-              <span className="text-[22px] font-black tracking-tight text-neutral-950">Imora</span>
+              <span className="text-[26px] font-black tracking-tight text-neutral-950">Imora</span>
             </Link>
 
             {/* The blurb runs on every page of the site, so it has to describe
@@ -116,8 +116,8 @@ export default function Footer() {
                 per step of the journey the landing page opens with, in the
                 same order. */}
             <p className="mt-5 text-[14.5px] leading-[1.6] text-neutral-500">
-              IELTS on real Cambridge papers with AI marking, 23 study
-              destinations, admission mentoring, and 50 career maps — the whole
+              IELTS on real Cambridge papers with AI marking, 29 study
+              destinations, admission mentoring, and 55 career maps — the whole
               way from a band to the job it was for.
             </p>
 

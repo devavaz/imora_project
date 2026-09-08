@@ -9,6 +9,8 @@ import TelegramReminderCard from "@/components/TelegramReminderCard";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/lib/toast";
 import { pricingHref } from "@/lib/pro/return-path";
+import { ProfileSkeleton } from "./profile-skeleton";
+import { INVITE_REWARD_DAYS, INVITE_TRIAL_DAYS } from "@/lib/invites/config";
 import { isSoundEnabled, setSoundEnabled, getClickTone, setClickTone, CLICK_TONES } from "@/lib/sound";
 import Link from "next/link";
 import {
@@ -24,6 +26,7 @@ import {
   Lightning,
   PaperPlaneTilt,
   Info,
+  Gift,
 } from "@phosphor-icons/react";
 import { TELEGRAM_SUPPORT_HANDLE, TELEGRAM_SUPPORT_URL } from "@/lib/telegram";
 import { RoleBadge } from "@/components/RoleBadge";
@@ -52,7 +55,7 @@ interface AiUsagePayload {
   speaking?: DailyQuota;
   /** @deprecated use writing — kept for older API payloads */
   grade?: DailyQuota;
-  /** "day" for Pro (6/day), "month" for Free (50/month) */
+  /** "day" for Pro (6/day), "month" for Free (0 — AI grading is Pro-only) */
   gradePeriod?: "day" | "month";
   resetsAt?: string;
 }
@@ -203,6 +206,30 @@ export default function ProfilePage() {
 
               <TelegramReminderCard enabled={!!user && !sessionSyncing} />
 
+              <SectionCard icon={Gift} title="Invite a friend">
+                <div className="space-y-3 pt-1">
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    They get{" "}
+                    <span className="font-bold text-foreground">
+                      {INVITE_TRIAL_DAYS} days of Pro
+                    </span>{" "}
+                    when they join. You get{" "}
+                    <span className="font-bold text-foreground">
+                      {INVITE_REWARD_DAYS} days
+                    </span>{" "}
+                    when they upgrade.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => router.push("/invite")}
+                    className="btn-ghost btn-ghost-sm flex w-full items-center justify-center gap-1.5 px-3 text-xs font-bold"
+                  >
+                    <Gift size={13} weight="fill" />
+                    Get my invite link
+                  </button>
+                </div>
+              </SectionCard>
+
               <SectionCard icon={Lifebuoy} title="Support & legal">
                 <LinkRow
                   icon={PaperPlaneTilt}
@@ -300,28 +327,28 @@ export default function ProfilePage() {
                   <QuotaMeter
                     label="Writing grades"
                     used={aiUsage?.writing?.used ?? aiUsage?.grade?.used ?? 0}
-                    limit={aiUsage?.writing?.limit ?? aiUsage?.grade?.limit ?? (isPro ? 6 : 50)}
+                    limit={aiUsage?.writing?.limit ?? aiUsage?.grade?.limit ?? (isPro ? 6 : 0)}
                     period={gradePeriod}
                   />
                   <QuotaMeter
                     label="Speaking grades"
                     used={aiUsage?.speaking?.used ?? 0}
-                    limit={aiUsage?.speaking?.limit ?? (isPro ? 6 : 50)}
+                    limit={aiUsage?.speaking?.limit ?? (isPro ? 6 : 0)}
                     period={gradePeriod}
                   />
                   <p className="text-center text-[11px] font-medium text-muted">
                     {isPro
                       ? "Daily limits · reset at midnight UTC"
-                      : "50 free grades each per month · reset on the 1st"}
+                      : "AI grading is included with Pro"}
                   </p>
                   {!isPro && (
                     <button
                       type="button"
                       onClick={() => router.push(pricingHref("/profile"))}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary/10 px-3 py-2.5 text-xs font-bold text-primary transition-colors hover:bg-primary/15"
+                      className="btn-ghost btn-ghost-sm flex w-full items-center justify-center gap-1.5 px-3 text-xs font-bold"
                     >
                       <Lightning size={13} weight="fill" />
-                      Go Pro for daily grading
+                      Unlock AI grading with Pro
                     </button>
                   )}
                 </div>
@@ -655,60 +682,3 @@ function Segmented({
   );
 }
 
-/* ─────────────────────────── Skeleton ─────────────────────────── */
-
-function ProfileSkeleton() {
-  return (
-    <div className="grid grid-cols-[1fr_340px] gap-6 max-lg:grid-cols-1 max-md:gap-4">
-      <div className="flex flex-col gap-6 max-md:gap-4">
-        <div className={`${CARD} p-6 max-md:p-4`}>
-          <div className="mb-4 flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-lg skeleton" />
-            <div className="h-5 w-24 rounded skeleton" />
-          </div>
-          {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="border-b border-border/50 py-3.5 last:border-0">
-              <div className="h-3 w-24 rounded skeleton" />
-              <div className="mt-2 h-4 w-40 rounded skeleton" />
-            </div>
-          ))}
-        </div>
-        <div className={`${CARD} p-6 max-md:p-4`}>
-          <div className="mb-4 h-5 w-24 rounded skeleton" />
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center gap-3 border-b border-border/50 py-3.5 last:border-0">
-              <div className="h-9 w-9 rounded-lg skeleton" />
-              <div className="h-4 w-32 rounded skeleton" />
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="flex flex-col gap-6 max-md:gap-4">
-        <div className={`${CARD} p-6 max-md:p-4`}>
-          <div className="mb-4 h-5 w-28 rounded skeleton" />
-          <div className="space-y-3">
-            {[1, 2, 3].map((i) => <div key={i} className="h-4 w-full rounded skeleton" />)}
-          </div>
-          <div className="mt-4 h-10 w-full rounded-lg skeleton" />
-        </div>
-        <div className={`${CARD} p-6 max-md:p-4`}>
-          <div className="mb-4 h-5 w-24 rounded skeleton" />
-          <div className="space-y-4">
-            <div className="h-10 w-full rounded-lg skeleton" />
-            <div className="h-10 w-full rounded-lg skeleton" />
-            <div className="h-8 w-full rounded-lg skeleton" />
-          </div>
-        </div>
-        <div className={`${CARD} p-6 max-md:p-4`}>
-          <div className="mb-4 h-5 w-28 rounded skeleton" />
-          <div className="space-y-4">
-            <div className="h-9 w-full rounded-lg skeleton" />
-            <div className="h-9 w-full rounded-lg skeleton" />
-            <div className="h-6 w-full rounded skeleton" />
-          </div>
-        </div>
-        <div className="h-12 w-full rounded-2xl skeleton" />
-      </div>
-    </div>
-  );
-}

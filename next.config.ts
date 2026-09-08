@@ -2,9 +2,19 @@ import type { NextConfig } from "next";
 
 /** ~13MB of authoring JSON, read off disk at runtime by local-loader.ts. */
 const CAMBRIDGE_BOOKS = ["./src/data/cambridge/books/**/*"];
-/** TTS listening bodies (~3.4MB). Listing uses episodes-index.json; only
- *  drill-open routes read the full catalog via fs. Do not add this to /home. */
-const TTS_EPISODES = ["./src/data/tts/episodes.json"];
+/**
+ * The answer timings for listening review. Read with `fs`
+ * (`align-answers.ts` writes them, `POST /api/drills/submit` reads them), so
+ * NFT cannot see them and a missing file is silent — review simply loses its
+ * replay buttons. That is exactly why this entry exists.
+ *
+ * The episode bodies used to be listed here too, as one 3.4MB
+ * `src/data/tts/episodes.json`. They are now `content/tts/episodes/<id>.json`,
+ * opened one at a time by `src/lib/content/tts.ts` with a static `import()`,
+ * which Next traces into whichever function needs it on its own
+ * (`content/README.md` rule 5). Nothing to list, nothing to forget.
+ */
+const TTS_TIMINGS = ["./src/data/tts/timings/**"];
 /**
  * Grammar curriculum lesson bodies and the practice sets that follow them, both
  * read off disk (bodies.server.ts / practice.server.ts). Two globs, one const:
@@ -13,6 +23,46 @@ const TTS_EPISODES = ["./src/data/tts/episodes.json"];
 const CURRICULUM_LESSONS = [
   "./src/data/curriculum/lessons/**/*",
   "./src/data/curriculum/exercises/**/*",
+];
+
+/**
+ * Read at runtime by nothing. `src/` imports nothing from `scripts/`, `video/`
+ * is gitignored render output, and the only markdown any loader opens is
+ * `.mdx` (curriculum lesson bodies), which `*.md` does not match.
+ */
+const NEVER_AT_RUNTIME = [
+  "./scripts/**/*",
+  "./video/**/*",
+  "./**/*.md",
+  "./**/*.test.ts",
+  "./**/*.test.tsx",
+  "./**/*.test.mjs",
+  // Gitignored OCR/authoring scratch. Already in .vercelignore, so this only
+  // keeps local trace measurements honest — but it costs nothing and the two
+  // lists drifting is how a 10MB directory gets into a function unnoticed.
+  "./tmp/**/*",
+  "./.tmp*/**/*",
+  "./*.tsbuildinfo",
+];
+
+/**
+ * Every authored corpus except the Cambridge books, as raw source. Excluded
+ * from the routes that read the books: whatever they import statically is
+ * already compiled into their chunks, and they read none of these with `fs`.
+ */
+const OTHER_CORPORA = [
+  "./src/data/kasb/**/*",
+  "./src/data/bbc/**/*",
+  "./src/data/tts/**/*",
+  "./src/data/courses/**/*",
+  "./src/data/admission/**/*",
+  "./src/data/curriculum/**/*",
+  "./src/data/drills/**/*",
+  "./src/data/drill-maps/**/*",
+  "./src/data/drill-diagrams/**/*",
+  "./src/data/voa/**/*",
+  "./src/data/librivox/**/*",
+  "./content/**/*",
 ];
 
 const nextConfig: NextConfig = {
@@ -40,17 +90,70 @@ const nextConfig: NextConfig = {
     "/tests": CAMBRIDGE_BOOKS,
     "/tests/**": CAMBRIDGE_BOOKS,
     "/api/exams/**": CAMBRIDGE_BOOKS,
-    "/api/drills/**": TTS_EPISODES,
+    "/api/drills/**": TTS_TIMINGS,
     "/api/cambridge-audio": CAMBRIDGE_BOOKS,
     "/api/admin/cambridge-assets": CAMBRIDGE_BOOKS,
     "/api/speaking/cues": CAMBRIDGE_BOOKS,
     "/api/planner/**": CAMBRIDGE_BOOKS,
-    "/podcast/[id]": ["./src/data/bbc/episodes.json"],
     "/grammar": CURRICULUM_LESSONS,
+    "/grammar/**": CURRICULUM_LESSONS,
     // The lesson-XP route resolves a curriculum node by reading its body off
     // disk — without this entry every `/curriculum` completion 400s in
     // production while working fine locally.
     "/api/lessons/**": CURRICULUM_LESSONS,
+    // Same reader, second door: the courses client still writes progress
+    // through /api/courses/lesson-progress, and `resolveLesson` reads a
+    // curriculum body off disk to validate the key. This entry was missing and
+    // went unnoticed because the `process.cwd()` trace bail was dragging the
+    // whole repo — lessons included — into the function by accident.
+    "/api/courses/**": CURRICULUM_LESSONS,
+  },
+
+  /**
+   * The counterweight to the includes above.
+   *
+   * Every loader that reads content off disk builds its path from
+   * `process.cwd()` (local-loader.ts, bodies.server.ts, practice.server.ts,
+   * timings-server.ts). NFT cannot resolve that, so rather than trace nothing
+   * it traces *everything* under the project root. Measured on the build
+   * before this block: `/tests` carried 8,380 files and 121MB — CLAUDE.md,
+   * 1,553 markdown files, 122 `.test.ts` files, all 23.7MB of
+   * `scripts/kasb/briefs` and every corpus in `src/data`, to serve a page that
+   * reads the Cambridge books and nothing else. Eleven routes shipped that.
+   *
+   * The bug it hides is the one that matters here: the bundle grew with every
+   * file added anywhere in the repo, including research dossiers no route
+   * reads, against Vercel's 250MB-per-function ceiling.
+   *
+   * Two rules decide what is safe to cut:
+   *
+   *  - Nothing under `scripts/`, `video/`, a test file, or a `.md` is read at
+   *    runtime by anything. `src/` imports nothing from `scripts/` (the visual
+   *    rules are imported by get9admin, not by this app), and curriculum lesson
+   *    bodies are `.mdx`, which `*.md` does not match.
+   *  - A statically imported JSON file is compiled *into* the route's chunk, so
+   *    the copy under `src/data/**` is dead weight in the function. Only paths a
+   *    route reads with `fs` have to survive — which is why the corpus excludes
+   *    are scoped per route and always leave that route's own `fs` root alone.
+   *
+   * `postbuild` is the guard. `check-tracing.mjs` fails the build if an exclude
+   * ever cuts a directory a route really reads with `fs`, so this list cannot
+   * quietly reintroduce the silent-404 class it was written against.
+   */
+  outputFileTracingExcludes: {
+    "/*": NEVER_AT_RUNTIME,
+    "/**": NEVER_AT_RUNTIME,
+    // Cambridge readers: the books are the only corpus they open.
+    "/tests": OTHER_CORPORA,
+    "/tests/**": OTHER_CORPORA,
+    "/api/exams/**": OTHER_CORPORA,
+    "/api/cambridge-audio": OTHER_CORPORA,
+    "/api/admin/cambridge-assets": OTHER_CORPORA,
+    "/api/speaking/cues": OTHER_CORPORA,
+    "/api/planner/**": OTHER_CORPORA,
+    // Drill routes read the TTS manifest and answer timings, so `src/data/tts`
+    // is the one corpus kept here; everything else is the same dead weight.
+    "/api/drills/**": OTHER_CORPORA.filter((g) => !g.startsWith("./src/data/tts/")),
   },
 
   // Per-page tree-shaking for icon and SDK barrel imports.
@@ -192,6 +295,31 @@ const nextConfig: NextConfig = {
       // hands its ranking over rather than competing with the new one — it has
       // been in the sitemap, and it is what any existing link points at.
       { source: "/curriculum", destination: "/grammar", permanent: true },
+      // The admission plan page is gone — a lesson's steps are ticked in the
+      // lesson itself now. Permanent, because Telegram nudges already sitting
+      // in readers' chats link here, and a 404 there is the last thing a
+      // reminder should hand them.
+      { source: "/admission/plan", destination: "/admission", permanent: true },
+      // The Writing hub's Skills tab is gone — folded into Task 1/Task 2 (see
+      // src/data/drills/productive/kinds.ts). Old links land on the tab or
+      // type page closest to what they trained, permanently.
+      {
+        source: "/drills/writing",
+        has: [{ type: "query", key: "tab", value: "skills" }],
+        destination: "/drills/writing?tab=task-2",
+        permanent: true,
+      },
+      { source: "/drills/writing/thesis", destination: "/drills/writing?tab=task-2", permanent: true },
+      { source: "/drills/writing/error-hunt", destination: "/drills/writing?tab=task-2", permanent: true },
+      { source: "/drills/writing/chart-overview", destination: "/drills/writing?tab=task-1", permanent: true },
+      // paraphrase, cohesion and examiner-eye are now type-tied rounds inside
+      // each Task 2 type's own session (see TASK2_COHESION / TASK2_EXAMINER
+      // in task-content.ts); sprint closes that same session. None has a
+      // standalone page any more.
+      { source: "/drills/writing/paraphrase", destination: "/drills/writing?tab=task-2", permanent: true },
+      { source: "/drills/writing/cohesion", destination: "/drills/writing?tab=task-2", permanent: true },
+      { source: "/drills/writing/examiner-eye", destination: "/drills/writing?tab=task-2", permanent: true },
+      { source: "/drills/writing/sprint", destination: "/drills/writing?tab=task-2", permanent: true },
     ];
   },
 

@@ -21,6 +21,9 @@ import {
   Trophy,
 } from "@phosphor-icons/react";
 import { SKILL_BORDER, TILE } from "@/app/home/today-route";
+import ProgressEdge from "@/components/home/progress-edge";
+
+const PREVIEW_ICON = { BookOpen, Headphones, PencilLine } as const;
 
 const challenges = [
   {
@@ -133,50 +136,69 @@ export default function HomePreviewPage() {
         </section>
 
         {/* ── Daily challenge tiles ── */}
-        <section className="pane overflow-hidden">
-          <div className="flex items-center justify-between border-b border-border/30 px-6 py-4">
-            <div className="flex items-center gap-2">
-              <Target size={16} weight="duotone" className="text-coral" />
-              <span className="text-sm font-bold">Daily Challenge</span>
+        <section className="pane relative overflow-hidden">
+          <ProgressEdge pct={25} barClass="bg-coral" />
+          <div className="px-5 pb-4 pt-5">
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <Target size={16} weight="duotone" className="shrink-0 text-coral" />
+                  <h2 className="text-sm font-bold tracking-tight">Daily Challenge</h2>
+                </div>
+              </div>
+              <span className="tag shrink-0 tabular-nums">
+                <span className="text-sm font-bold text-foreground">1</span>
+                <span className="text-border">/</span>4
+              </span>
             </div>
-            <span className="tag">1/3 done</span>
-          </div>
-          <div className="p-6">
             <div className="grid grid-cols-3 gap-3">
-              {challenges.map((task) => (
-                <Link
-                  key={task.id}
-                  href="#"
-                  className={`group flex flex-col items-start gap-2 rounded-lg p-4 ${TILE} ${SKILL_BORDER[task.category]}`}
-                >
-                  <div className="flex w-full items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-start gap-2">
-                      <span className={`mt-px shrink-0 ${task.color}`}>
-                        {task.icon === "BookOpen" && <BookOpen size={18} weight="duotone" />}
-                        {task.icon === "Headphones" && <Headphones size={18} weight="duotone" />}
-                        {task.icon === "PencilLine" && <PencilLine size={18} weight="duotone" />}
-                      </span>
-                      <p className="text-sm font-bold leading-snug">{task.title}</p>
+              {challenges.map((task) => {
+                const Icon = PREVIEW_ICON[task.icon];
+                return (
+                  <Link
+                    key={task.id}
+                    href="#"
+                    className={`group flex flex-col rounded-xl p-3.5 ${TILE} ${SKILL_BORDER[task.category]}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <Icon size={18} weight="duotone" className={`shrink-0 ${task.color}`} />
+                      {task.personalized && (
+                        <span className="tag shrink-0 text-[10px] uppercase tracking-wide text-coral">
+                          For you
+                        </span>
+                      )}
                     </div>
-                    {task.personalized && (
-                      <span className="tag shrink-0 uppercase tracking-wide">For you</span>
-                    )}
-                  </div>
-                  <p className="text-xs leading-relaxed text-muted">{task.desc}</p>
-                  <div className="mt-auto flex w-full items-center justify-between pt-1">
-                    <span className="flex items-center gap-1 text-[11px] font-bold transition-colors group-hover:text-primary">
-                      Start
+                    <p className="mt-2 text-[13px] font-bold leading-snug">{task.title}</p>
+                    <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-muted">
+                      {task.desc}
+                    </p>
+                    <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+                      <span className="tabular-nums text-[11px] font-bold text-coral">
+                        +{task.xp} XP
+                      </span>
                       <ArrowRight
-                        size={12}
+                        size={13}
                         weight="bold"
-                        className="transition-transform group-hover:translate-x-0.5"
+                        className="text-border transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-coral"
                       />
-                    </span>
-                    <span className="tag">+{task.xp} XP</span>
-                  </div>
-                </Link>
-              ))}
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
+
+            <ul className="mt-3 border-t border-border/60 pt-1.5">
+              <li className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
+                <CheckCircle size={18} weight="fill" className="shrink-0 text-primary" />
+                <Headphones size={15} weight="duotone" className="shrink-0 text-muted/40" />
+                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-muted">
+                  Sentence Completion
+                </span>
+                <span className="shrink-0 tabular-nums text-[11px] font-bold text-foreground">
+                  8/10
+                </span>
+              </li>
+            </ul>
 
             {/* Sharpen-next banner */}
             <Link
@@ -299,7 +321,7 @@ export default function HomePreviewPage() {
                   </div>
                 ))}
               </div>
-              <button className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.98]">
+              <button className="btn-solid mt-3 flex w-full items-center justify-center gap-2 text-sm font-bold">
                 Claim Today&apos;s Reward
               </button>
             </div>

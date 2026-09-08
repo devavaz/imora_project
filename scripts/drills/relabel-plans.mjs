@@ -25,15 +25,15 @@
 
 import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { loadEpisodes } from "../lib/tts-episodes.mjs";
 
 const ROOT = process.cwd();
 const SPEC_DIR = join(ROOT, "src/data/drill-maps");
 const PENDING_SCRIPTS = join(ROOT, "src/data/tts/scripts-pending");
-const EPISODES = join(ROOT, "src/data/tts/episodes.json");
 
 const checkOnly = process.argv.includes("--check");
 
-const episodes = JSON.parse(readFileSync(EPISODES, "utf8"));
+const episodes = loadEpisodes();
 const byId = new Map(episodes.map((e) => [e.id, e]));
 
 /** Every lettered thing on the drawing, with the point it marks. */

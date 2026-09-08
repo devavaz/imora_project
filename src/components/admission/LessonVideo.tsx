@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Play, VideoOff } from "lucide-react";
+import { Play } from "lucide-react";
 import type { AdmissionLessonVideo } from "@/data/admission/packages";
 
 /**
@@ -14,8 +14,11 @@ import type { AdmissionLessonVideo } from "@/data/admission/packages";
  *    embed out of the ad cookie jar.
  *  - anything else (mp4/webm, typically an R2 public URL) → native <video>.
  *
- * With no video configured the slot renders as an explicit placeholder rather
- * than collapsing, so the lesson keeps its shape while content is produced.
+ * With no video configured the component renders nothing and the slot
+ * collapses. It used to draw a dashed "Dars videosi tez orada" placeholder,
+ * which every single lesson showed — no admission lesson has ever carried a
+ * video — so the only thing it ever did was promise a reader something that
+ * was not coming and push the lesson itself down the page.
  */
 
 /** Returns the 11-char video id for any YouTube URL shape, else null. */
@@ -49,17 +52,7 @@ export function LessonVideo({
 }) {
   const [playing, setPlaying] = useState(false);
 
-  if (!video?.url) {
-    return (
-      <div className="relative flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-surface text-center">
-        <VideoOff size={22} strokeWidth={1.75} className="text-muted-foreground/50" aria-hidden />
-        <p className="text-xs font-semibold text-muted-foreground">Dars videosi tez orada</p>
-        <p className="max-w-xs text-[11px] leading-relaxed text-muted-foreground/70">
-          Quyidagi yozma dars to’liq tayyor — videoni hozir yozmoqdamiz.
-        </p>
-      </div>
-    );
-  }
+  if (!video?.url) return null;
 
   const id = youtubeId(video.url);
 

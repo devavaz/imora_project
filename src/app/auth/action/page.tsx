@@ -266,7 +266,7 @@ function AuthActionInner() {
               </p>
               <Link
                 href="/"
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-sm font-bold text-white transition-all hover:bg-brand-wine hover:shadow-[0_0_20px_rgba(109,184,2,0.3)] active:scale-[0.98]"
+                className="btn-solid flex w-full items-center justify-center gap-2 text-sm font-bold"
               >
                 Back to Imora
                 <ArrowRight size={16} weight="bold" />
@@ -324,7 +324,7 @@ function AuthActionInner() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-sm font-bold text-white transition-all hover:bg-brand-wine hover:shadow-[0_0_20px_rgba(109,184,2,0.3)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                className="btn-solid flex w-full items-center justify-center gap-2 text-sm font-bold"
               >
                 {submitting ? "Updating…" : "Update password"}
                 {!submitting && <ArrowRight size={16} weight="bold" />}
@@ -350,7 +350,7 @@ function AuthActionInner() {
                   }
                   router.push(safeContinue);
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3 text-sm font-bold text-white transition-all hover:bg-brand-wine hover:shadow-[0_0_20px_rgba(109,184,2,0.3)] active:scale-[0.98]"
+                className="btn-solid flex w-full items-center justify-center gap-2 text-sm font-bold"
               >
                 {mode === "resetPassword"
                   ? "Sign in"
@@ -407,7 +407,7 @@ function PageShellFallback() {
 
 export default function AuthActionPage() {
   return (
-    <main className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden bg-white px-4 py-12 min-[901px]:-ml-[180px] min-[901px]:w-screen">
+    <main className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden bg-white px-4 py-12 rail-escape min-[901px]:w-screen">
       {/* Subtle top glow */}
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-[420px]"
@@ -432,17 +432,17 @@ export default function AuthActionPage() {
       {/* Logo */}
       <Link
         href="/"
-        className="relative mb-10 flex items-center gap-0.5 transition-opacity hover:opacity-80"
+        className="relative mb-10 flex items-center gap-[3px] transition-opacity hover:opacity-80"
       >
         <Image
           src="/imora.webp"
           alt="Imora"
-          width={52}
-          height={52}
-          className="h-11 w-11 -mr-2 object-contain"
+          width={64}
+          height={64}
+          className="h-8 w-8 shrink-0"
           priority
         />
-        <span className="text-[26px] font-black tracking-tight text-foreground">
+        <span className="text-[30px] font-black tracking-tight text-foreground">
           Imora
         </span>
       </Link>

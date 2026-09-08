@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { db } from "@/lib/db";
 import {
   activateSubscriptionInTx,
-  stampReferralConversion,
+  onProActivated,
   isPlanId,
   PLANS,
   type PlanId,
@@ -172,8 +172,13 @@ export async function POST(req: Request) {
         });
         return NextResponse.json({ error: "Amount mismatch" }, { status: 400 });
       case "activated":
-        // Best-effort referral stamp, after the money transaction committed.
-        stampReferralConversion(uid);
+        // Referral stamp, invite reward and the revenue event — all after the
+        // money transaction has committed, none of them able to fail it.
+        onProActivated(uid, {
+          plan,
+          source: "lemonsqueezy",
+          amountSom: PLANS[plan].amount,
+        });
         return NextResponse.json({ ok: true, expiresAt: outcome.expiresAt });
     }
   } catch (e) {

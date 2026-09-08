@@ -36,7 +36,7 @@ export async function canAccessPodcast(
   episodeId: string,
 ): Promise<{ allowed: boolean; isPro: boolean; isFree: boolean; found: boolean }> {
   const { getListenEpisode } = await import("@/data/bbc/queries");
-  const episode = getListenEpisode(episodeId);
+  const episode = await getListenEpisode(episodeId);
   if (!episode) {
     return { allowed: false, isPro: false, isFree: false, found: false };
   }

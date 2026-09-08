@@ -30,12 +30,12 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, copyFi
 import { resolve, join, dirname } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { withLock } from "./lock.mjs";
+import { loadEpisodes, saveEpisodes } from "../lib/tts-episodes.mjs";
 import { sfxClip, roomToneMix } from "./sfx.mjs";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const ROOT = resolve(HERE, "../..");
 const SCRIPTS_DIR = join(ROOT, "src/data/tts/scripts");
-const MANIFEST = join(ROOT, "src/data/tts/episodes.json");
 const MANIFEST_LOCK = join(ROOT, ".tmp", "episodes.json.lock");
 const PUBLIC_DIR = join(ROOT, "public/drills/audio");
 const TMP = "/tmp/tts-backfill-ring";
@@ -66,7 +66,7 @@ const NARRATOR_PHONE = /phone call|telephone (?:call|conversation|message)|phone
 const RECORDED_MSG = /recorded (?:telephone )?(?:message|announcement|information)|answering machine/i;
 
 function candidates() {
-  const eps = JSON.parse(readFileSync(MANIFEST, "utf8"));
+  const eps = loadEpisodes();
   const byId = new Map(eps.map((e) => [e.id, e]));
   const out = [];
   for (const f of readdirSync(SCRIPTS_DIR).filter((x) => x.endsWith(".json"))) {
@@ -181,10 +181,11 @@ for (const c of todo.filter((x) => !x.recorded)) {
     // The manifest's duration now describes the file we just wrote, not the one
     // still on R2 — closed by the upload step below.
     withLock(MANIFEST_LOCK, () => {
-      const eps = JSON.parse(readFileSync(MANIFEST, "utf8"));
+      const eps = loadEpisodes();
       const row = eps.find((e) => e.id === id);
       if (row) row.durationSec = Math.round(after);
-      writeFileSync(MANIFEST, JSON.stringify(eps, null, 2) + "\n");
+      // One duration changed, so exactly one file is rewritten.
+      saveEpisodes(eps);
     });
 
     ok.push({ id, cut, before, after });
@@ -199,7 +200,7 @@ console.log(`\n${ok.length} cued · ${skipped.length} skipped · ${recorded.leng
 if (skipped.length) { console.log("\nSkipped:"); for (const s of skipped) console.log(`  ${s.id} — ${s.why}`); }
 if (!DRY && ok.length) {
   console.log(
-    `\n⚠ episodes.json now describes the local files, not what R2 is still serving.\n` +
+    `\n⚠ content/tts/episodes now describes the local files, not what R2 is still serving.\n` +
     `  Publish to close the gap:\n    node scripts/tts/upload-r2.mjs ${ok.map((o) => o.id).join(" ")}`,
   );
 }

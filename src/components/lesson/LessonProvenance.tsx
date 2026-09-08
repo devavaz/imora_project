@@ -36,8 +36,15 @@ type Lang = "uz" | "en";
  * `kasb` — a career-map field. Salaries stay marked as samples until a listing
  * is wired; the button is on the toolbar either way, and the source list (and
  * the sourced-plate layer on the map) appear once that data is filled in.
+ *
+ * `engineering` — a subject-course lesson (software engineering) written from a
+ * dossier of papers, standards and incident reports. Replication status is the
+ * wrong promise here: this field has thin empirical evidence and most of what it
+ * teaches is judgement rather than finding. What the reader needs to know is
+ * that the attribution is right, that the incidents happened as described, and
+ * where the course is telling them an opinion.
  */
-type Variant = "research" | "official" | "kasb";
+type Variant = "research" | "official" | "kasb" | "engineering";
 
 interface Copy {
   button: string;
@@ -296,10 +303,84 @@ const KASB_COPY: Record<Lang, Copy> = {
   },
 };
 
+const ENGINEERING_COPY: Record<Lang, Copy> = {
+  uz: {
+    button: "Manbalar",
+    title: "Bu dars qanday tayyorlangan",
+    intro:
+      "Har bir dars bitta mavzu bo'yicha maxsus yig'ilgan dalillar hujjatidan yoziladi — asl maqola, standart, rasmiy hisobot va amaliyotchi kitoblaridan, xotiradan emas.",
+    how: "Tayyorlash bosqichlari",
+    steps: [
+      {
+        head: "Birlamchi manbadan o'qiladi",
+        body: "G'oyaning kelib chiqishi asl maqola yoki kitobdan olinadi. Ko'p tarqalgan noto'g'ri talqin (masalan, Royce va 'waterfall') dars ichida tuzatiladi.",
+      },
+      {
+        head: "Har bir hodisa hujjatlashtirilgan",
+        body: "Darsda tilga olingan avariya, loyiha yoki tizim — rasmiy tergov hisoboti, post-mortem yoki muhandislik blogidan olingan real voqea. To'qib chiqarilgan misol yo'q.",
+      },
+      {
+        head: "Fakt va muhandislik fikri ajratiladi",
+        body: "Standart nima deyishi — fakt. 'Microservices qachon arziydi' — muhandislik fikri. Dars qaysi biri ekanini aytadi va bahsli joyda ikkala tomonni beradi.",
+      },
+      {
+        head: "Mustaqil faktcheck",
+        body: "Dars yozilgandan so'ng xuddi shu dalillar asosida qayta tekshiriladi: muallif, yil, standart raqami va hodisa tafsilotlari tuzatiladi, uslub va tuzilish o'zgartirilmaydi.",
+      },
+    ],
+    limitsHead: "Nimani va'da qilmaymiz",
+    limits: [
+      "Dasturiy injiniringda empirik dalil kam. Ko'p amaliyot keng qo'llanadi, lekin qat'iy o'lchanmagan — dars buni yashirmaydi.",
+      "Bu yerdagi hech bir tavsiya har qanday loyihaga to'g'ri kelmaydi. Har bir yechimning narxi bor va u dars ichida aytiladi.",
+      "Vositalar va versiyalar tez o'zgaradi. Dars vosita emas, tamoyilni o'rgatadi.",
+      "Darslar sun'iy intellekt yordamida shu manbalar asosida yoziladi, so'ng avtomatik va qo'lda tekshiruvdan o'tadi. Xato topsangiz, bizga yozing — tuzatamiz.",
+    ],
+    sourcesHead: "Shu darsning manbalari",
+    sourcesNote:
+      "Quyidagi ishlar aynan shu darsni yozishda ishlatilgan. Ular darsning o'zida havola sifatida ko'rsatilmaydi.",
+  },
+  en: {
+    button: "Sources",
+    title: "How this lesson was made",
+    intro:
+      "Each lesson is written from an evidence dossier compiled for that one topic — original papers, standards, official incident reports and practitioner books, not from memory.",
+    how: "How it is built",
+    steps: [
+      {
+        head: "Read from the primary source",
+        body: "An idea's origin comes from the paper or book itself, and the lesson corrects the popular misreading of it where there is one (Royce and \"waterfall\" being the classic).",
+      },
+      {
+        head: "Every incident is documented",
+        body: "The outages, projects and systems a lesson describes are real, taken from inquiry board reports, published post-mortems and engineering write-ups. No invented case studies.",
+      },
+      {
+        head: "Fact is separated from judgement",
+        body: "What a standard says is fact. When microservices are worth their cost is judgement. The lesson says which it is handing you, and gives both sides where practitioners genuinely disagree.",
+      },
+      {
+        head: "Independently fact-checked",
+        body: "After writing, the lesson is re-checked against the same evidence: authors, years, standard numbers and incident details are corrected; voice and structure are left alone.",
+      },
+    ],
+    limitsHead: "What we do not promise",
+    limits: [
+      "Software engineering has thin empirical evidence. Much of what it teaches is widely practised rather than rigorously measured, and the lessons say so.",
+      "No recommendation here fits every project. Each choice has a cost, and the lesson names it.",
+      "Tools and versions move fast. The lessons teach the durable idea, not the tool.",
+      "Lessons are written with AI assistance from these sources, then checked automatically and by hand. Tell us if you find an error and we will fix it.",
+    ],
+    sourcesHead: "Sources for this lesson",
+    sourcesNote:
+      "These are the works this lesson was written from. They are deliberately not shown as citations inside the lesson.",
+  },
+};
+
 const COPY: Record<Variant, Record<Lang, Copy>> = {
   research: RESEARCH_COPY,
   official: OFFICIAL_COPY,
   kasb: KASB_COPY,
+  engineering: ENGINEERING_COPY,
 };
 
 function formatSource(s: LessonSource) {

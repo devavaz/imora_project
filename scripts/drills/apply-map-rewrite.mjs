@@ -30,12 +30,12 @@
 
 import { readFileSync, writeFileSync, existsSync, readdirSync, renameSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
+import { loadEpisodes } from "../lib/tts-episodes.mjs";
 
 const ROOT = process.cwd();
 const SPEC_DIR = join(ROOT, "src/data/drill-maps");
 const SCRIPTS = join(ROOT, "src/data/tts/scripts");
 const PENDING_SCRIPTS = join(ROOT, "src/data/tts/scripts-pending");
-const EPISODES = join(ROOT, "src/data/tts/episodes.json");
 
 const argv = process.argv.slice(2);
 const dryRun = argv.includes("--dry-run");
@@ -54,7 +54,7 @@ const ids = all
       .sort()
   : [only];
 
-const episodes = JSON.parse(readFileSync(EPISODES, "utf8"));
+const episodes = loadEpisodes();
 const providerOf = new Map(episodes.map((e) => [e.id, e.ttsProvider ?? "gemini"]));
 
 let done = 0;

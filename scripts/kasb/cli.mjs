@@ -27,7 +27,28 @@ import { homedir } from "node:os";
 import path from "node:path";
 
 const PRIMARY = (process.env.KASB_CLI || "agy").toLowerCase();
-const MODEL = process.env.KASB_MODEL || "";
+const MODEL_ENV = process.env.KASB_MODEL || "";
+
+/**
+ * The model override, for the CLI it was chosen for and no other.
+ *
+ * A model id belongs to one CLI. `gemini-3.8-flash-high` is an agy id; passing
+ * it to the fallbacks is not a degraded run, it is a guaranteed failure —
+ * cursor answers "Named models unavailable. Free plans can only use Auto." and
+ * codex 400s with "not supported when using Codex with a ChatGPT account",
+ * both instantly. So `KASB_MODEL` plus `--fallback` used to be strictly worse
+ * than either alone: every retry of a capped agy died on arrival, and three of
+ * those in a row trip the breaker in `gen-dossiers`, which stops the field.
+ * Measured on the four-field `ai/parvarish/xizmat/hunar` run: 19 dossiers of
+ * 64, all four fields stopped, and every stop was this and not the cap it
+ * reported.
+ *
+ * A fallback CLI therefore runs on its own configured default. To name a model
+ * for one, set `KASB_MODEL` and `KASB_CLI` together for that CLI.
+ */
+function modelFor(cli) {
+  return cli === PRIMARY ? MODEL_ENV : "";
+}
 
 // opencode installs to ~/.opencode/bin, which is on an interactive shell's PATH
 // and not on the one node inherits — `execFileSync` does not read a profile, so
@@ -70,15 +91,49 @@ export function extractOpencode(stdout) {
   return text.trim();
 }
 
-/** The other CLI, for a retry. Null when only one is configured. */
+/**
+ * A CLI that cannot answer for the rest of this run, whatever it is asked.
+ *
+ * Separate from `isQuotaError` because the two mean different things to the
+ * ring. A cap is the *account* and clears on its own, so a capped CLI is worth
+ * coming back to on the next run. These are configuration: the plan does not
+ * include the thing being asked for, nobody is signed in, the binary is not
+ * there. No retry anywhere in this process fixes one.
+ */
+function isFatalCliError(text) {
+  return /named models unavailable|free plans can only use|not (?:logged in|authenticated|signed in)|ActionRequiredError|ENOENT|command not found|no such file/i.test(
+    String(text),
+  );
+}
+
+/** CLIs that have already proven dead in this process. */
+const dead = new Set();
+
+/**
+ * The next CLI to try, skipping any that has already proven dead.
+ *
+ * The ring was itself the fix for a toggle: `agy ? cursor : agy` is fine until
+ * the afternoon both are capped, when every retry goes from a dead CLI to
+ * another dead CLI and loses each job twice. But a ring that only ever steps
+ * *one* place has the same hole a step further along, and it is worse because
+ * it is silent. With `cursor-agent` on a plan that refuses named models, every
+ * agy retry in a seventy-job run went to a CLI that could not answer any of
+ * them — and since the loop reports the *last* error, every log line blamed
+ * cursor for a failure agy had caused, three of them in a row tripped the
+ * breaker, and the field stopped with agy healthy the whole time.
+ *
+ * So a CLI that fails for a reason no retry can fix is struck off (`runCli`
+ * records it) and the ring steps over it from then on. Returns null when
+ * nothing else is left standing, which the callers read as "do not retry".
+ */
 export function otherCli(name) {
-  // The fallback partner, in the order they were proven on this pipeline. It is
-  // a ring rather than a toggle now that there are three: agy and cursor-agent
-  // share nothing but the ability to be capped at the same time, and a run that
-  // retried a capped CLI on another capped CLI lost every remaining job twice.
   const ring = ["agy", "cursor", "codex", "opencode"];
-  const i = ring.indexOf(name);
-  return i === -1 ? "agy" : ring[(i + 1) % ring.length];
+  const start = ring.indexOf(name);
+  for (let step = 1; step <= ring.length; step += 1) {
+    const next = ring[(Math.max(start, 0) + step) % ring.length];
+    if (next !== name && !dead.has(next)) return next;
+  }
+  return null;
 }
 
 export function cliName() {
@@ -86,6 +141,7 @@ export function cliName() {
 }
 
 function argvFor(cli, promptText, timeout) {
+  const MODEL = modelFor(cli);
   if (cli === "cursor") {
     // cursor-agent print mode. `-f` force-allows tool calls (it browses), and
     // text output keeps the parsing identical to agy's.
@@ -204,6 +260,12 @@ export function runCli(promptText, opts = {}) {
     clipped.code = err.code;
     clipped.status = err.status;
     clipped.quota = isQuotaError(stderr);
+    // Struck off for the rest of the run, so the ring stops handing jobs to it
+    // and its error stops masking the one that actually killed them.
+    if (isFatalCliError(stderr) || isFatalCliError(why)) {
+      if (!dead.has(cli)) console.warn(`  ${cli} is unusable this run — skipping it from now on`);
+      dead.add(cli);
+    }
     throw clipped;
   }
 }
@@ -273,6 +335,9 @@ export function runCliWithFallback(promptText, opts = {}) {
   } catch (err) {
     if (!opts.fallback) throw err;
     const alt = otherCli(cli);
+    // Nothing left standing — every other CLI in the ring has already been
+    // struck off. Re-raise the original rather than a confusing second one.
+    if (!alt) throw err;
     process.stderr.write(`  ${cli} failed (${err.code || err.message}) — retrying on ${alt}\n`);
     return { text: runCli(promptText, { ...opts, cli: alt }), cli: alt };
   }

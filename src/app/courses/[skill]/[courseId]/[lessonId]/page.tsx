@@ -2,12 +2,17 @@ import { jsonLdString } from "@/lib/json-ld";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type SkillKey, skillSeoLabel } from "@/data/courses/ielts-curriculum";
-import { getLesson, getLessonBody } from "@/data/courses/ielts-curriculum.server";
+import { getViewerLesson, getLessonBody } from "@/data/courses/ielts-curriculum.server";
 import { getLessonSources } from "@/data/courses/sources";
 import { canAccessCourse } from "@/lib/pro/courses";
 import { ProExamGate } from "@/components/ProExamGate";
 import LessonShell from "./LessonShell";
 import { LessonBody } from "@/components/lesson/mdx-body";
+import {
+  splitBeats,
+  COURSE_BEAT_MAX_WORDS,
+  COURSE_BEAT_MIN_WORDS,
+} from "@/data/curriculum/beats";
 import { ogImages } from "@/lib/og";
 
 interface LessonPageProps {
@@ -16,7 +21,7 @@ interface LessonPageProps {
 
 export async function generateMetadata({ params }: LessonPageProps): Promise<Metadata> {
   const { skill, courseId, lessonId } = await params;
-  const found = await getLesson(skill, courseId, lessonId);
+  const found = await getViewerLesson(skill, courseId, lessonId);
   if (!found) return { title: "Lesson | Imora" };
 
   const { lesson } = found;
@@ -46,7 +51,7 @@ interface Params {
 
 export default async function LessonPage({ params }: Params) {
   const { skill, courseId, lessonId } = await params;
-  const found = await getLesson(skill, courseId, lessonId);
+  const found = await getViewerLesson(skill, courseId, lessonId);
   if (!found) notFound();
 
   // Gate before loading MDX body — locked courses never pay for lesson fetch
@@ -98,10 +103,15 @@ export default async function LessonPage({ params }: Params) {
         quiz={lesson.quiz}
         sources={getLessonSources(skill, courseId, lessonId)}
         courseLang={course.lang}
+        courseSubject={course.subject}
         isFreeContent={access.isFree}
-      >
-        <LessonBody source={mdx} />
-      </LessonShell>
+        beats={splitBeats(mdx, {
+          maxWords: COURSE_BEAT_MAX_WORDS,
+          minWords: COURSE_BEAT_MIN_WORDS,
+        }).map((beat, i) => (
+          <LessonBody key={i} source={beat} />
+        ))}
+      />
     </>
   );
 }

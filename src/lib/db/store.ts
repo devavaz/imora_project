@@ -62,7 +62,7 @@ const SQL_NOW_ISO = `to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.
  *
  * Covers what nearly every merge write in the product is made of: plain
  * top-level values, `increment`, and `serverTimestamp`. Dotted paths,
- * `arrayUnion` and `delete` fall back to read-then-write in `applyDocumentUpdates`.
+ * `arrayUnion` and `delete` use a locked transaction in `applyDocumentUpdates`.
  *
  * Why: a merge that reads the document, patches it in JS and upserts the whole
  * thing is two round trips and a lost-update race — a concurrent `xp`
@@ -337,10 +337,32 @@ export type Tx = {
   set: (ref: DocRef, data: object, opts?: { merge?: boolean }) => void;
   update: (ref: DocRef, data: object) => void;
   delete: (ref: DocRef) => void;
+  /**
+   * Insert this document **only if it does not exist**, and say whether we are
+   * the transaction that created it. The one operation `get`-then-`set` cannot
+   * express.
+   *
+   * `tx.get` issues `SELECT … FOR UPDATE`, which takes no lock on a row that is
+   * not there — so under READ COMMITTED two concurrent transactions both see a
+   * document missing and both go on to write it, and the second `set` silently
+   * overwrites the first. Any "one of these per user, ever" rule built on a
+   * read-then-write is therefore not a rule at all. `INSERT … ON CONFLICT DO
+   * NOTHING` decides it in the one place that can: the unique index. A loser
+   * blocks until the winner commits (Postgres waits on the uncommitted row)
+   * and then returns false, so a re-read afterwards sees the winner's document
+   * rather than a phantom.
+   *
+   * Runs immediately rather than queueing with the other writes — the answer
+   * is what the rest of the transaction branches on.
+   */
+  claim: (ref: DocRef, data: object) => Promise<boolean>;
 };
 
 class StoreExec {
-  constructor(private readonly client: SqlClient) {}
+  constructor(
+    private readonly client: SqlClient,
+    private readonly inTransaction = false,
+  ) {}
 
   async get(ref: DocRef): Promise<DocSnap> {
     const rows = await this.client.query<{ data: DocData }>(
@@ -372,9 +394,7 @@ class StoreExec {
       );
       return;
     }
-    const cur = await this.get(ref);
-    const next = applyDocumentUpdates(cur.data() ?? null, data, { merge: true });
-    await this.upsert(ref, next);
+    await this.patchWithLock(ref, data, false);
   }
 
   async update(ref: DocRef, data: DocData): Promise<void> {
@@ -389,9 +409,34 @@ class StoreExec {
       if (rows.length === 0) throw new Error(`No document to update: ${ref.path}`);
       return;
     }
-    const cur = await this.get(ref);
-    if (!cur.exists) throw new Error(`No document to update: ${ref.path}`);
-    const next = applyDocumentUpdates(cur.data() ?? {}, data, { merge: true });
+    await this.patchWithLock(ref, data, true);
+  }
+
+  private async patchWithLock(ref: DocRef, data: DocData, mustExist: boolean): Promise<void> {
+    if (!this.inTransaction) {
+      await withTransaction((client) =>
+        new StoreExec(client, true).patchWithLock(ref, data, mustExist),
+      );
+      return;
+    }
+
+    // A SELECT FOR UPDATE cannot lock a missing row. For merge-set, the
+    // unique index arbitrates creation and the no-op conflict update locks
+    // the existing row, returning its latest committed data. Hold that lock
+    // until the patched document is written and the transaction commits.
+    const rows = await this.client.query<{ data: DocData }>(
+      mustExist
+        ? `SELECT data FROM documents WHERE collection = $1 AND id = $2 FOR UPDATE`
+        : `INSERT INTO documents (collection, id, data, updated_at)
+           VALUES ($1, $2, '{}'::jsonb, now())
+           ON CONFLICT (collection, id)
+           DO UPDATE SET data = documents.data RETURNING data`,
+      [ref.col, ref.id],
+    );
+    if (mustExist && rows.length === 0) {
+      throw new Error(`No document to update: ${ref.path}`);
+    }
+    const next = applyDocumentUpdates(rows[0]?.data ?? null, data, { merge: true });
     await this.upsert(ref, next);
   }
 
@@ -415,7 +460,7 @@ class StoreExec {
   async commit(ops: WriteOp[]): Promise<void> {
     if (ops.length === 0) return;
     await withTransaction(async (tx) => {
-      const exec = new StoreExec(tx);
+      const exec = new StoreExec(tx, true);
       for (const op of ops) {
         if (op.kind === "set") await exec.set(op.ref, op.data, op.merge);
         else if (op.kind === "update") await exec.update(op.ref, op.data);
@@ -426,7 +471,7 @@ class StoreExec {
 
   async runTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
     return withTransaction(async (sqlTx) => {
-      const exec = new StoreExec(sqlTx);
+      const exec = new StoreExec(sqlTx, true);
       const cache = new Map<string, DocData | undefined>();
       const writes: WriteOp[] = [];
 
@@ -444,6 +489,23 @@ class StoreExec {
 
       const tx: Tx = {
         get: load,
+        async claim(ref, data) {
+          const next = applyDocumentUpdates(null, data as DocData, { merge: false });
+          const rows = await sqlTx.query<{ id: string }>(
+            `INSERT INTO documents (collection, id, data, updated_at)
+             VALUES ($1, $2, $3::jsonb, now())
+             ON CONFLICT (collection, id) DO NOTHING
+             RETURNING id`,
+            [ref.col, ref.id, JSON.stringify(next)],
+          );
+          const won = rows.length > 0;
+          // Either way the cache is now wrong: on a win the row is ours, on a
+          // loss somebody else's is committed. Drop it so the next `get`
+          // re-reads (and, on a loss, sees theirs).
+          if (won) cache.set(ref.path, next);
+          else cache.delete(ref.path);
+          return won;
+        },
         set(ref, data, opts) {
           writes.push({ kind: "set", ref, data, merge: opts?.merge === true });
         },
@@ -458,31 +520,12 @@ class StoreExec {
       const result = await fn(tx);
 
       for (const op of writes) {
-        const key = op.ref.path;
-        if (op.kind === "delete") {
-          await exec.delete(op.ref);
-          cache.set(key, undefined);
-          continue;
-        }
-        // A plain (non-merge) set replaces the row outright, so the current
-        // value is never read: one SELECT ... FOR UPDATE fewer per new
-        // session, recent-list, skills and dedupe document.
-        const needsCurrent = op.kind === "update" || op.merge;
-        if (needsCurrent && !cache.has(key)) await load(op.ref);
-        // Read through the cache, not `DocSnap.data()`: that returns `{}` for
-        // a missing row, which hid a `tx.update` on a document that did not
-        // exist behind a silent upsert.
-        const current = needsCurrent ? cache.get(key) : undefined;
-        if (op.kind === "update" && current === undefined) {
-          throw new Error(`No document to update: ${op.ref.path}`);
-        }
-        const next = applyDocumentUpdates(
-          current ?? null,
-          op.data,
-          { merge: op.kind === "update" || op.merge },
-        );
-        await exec.upsert(op.ref, next);
-        cache.set(key, next);
+        // Use the same atomic write paths as standalone/batch operations.
+        // In particular, a cached missing read holds no row lock and must
+        // never be merged in JS and upserted over a concurrent creator.
+        if (op.kind === "delete") await exec.delete(op.ref);
+        else if (op.kind === "update") await exec.update(op.ref, op.data);
+        else await exec.set(op.ref, op.data, op.merge);
       }
 
       return result;

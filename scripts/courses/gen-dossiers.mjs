@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { runCoursesCli, coursesCliName } from "./cli.mjs";
 import { stripMath, stripArrows } from "./lesson-clean.mjs";
+import { subjectFor } from "./subjects.mjs";
 
 const root = process.cwd();
 const curriculum = JSON.parse(
@@ -40,6 +41,12 @@ if (!course) {
   process.exit(1);
 }
 
+// A non-IELTS course brings its own dossier shape: the default section list
+// below asks for landmark experiments, effect sizes and replication status,
+// which is the evidence shape of a psychology topic and not of an engineering
+// one (see subjects.mjs).
+const subject = subjectFor(course);
+
 const briefDir = path.join(root, "scripts/courses/briefs", course.brief || "");
 if (!course.brief || !fs.existsSync(briefDir) || !fs.statSync(briefDir).isDirectory()) {
   console.error(`${courseSlug} has no brief DIRECTORY — nothing to fill.`);
@@ -61,27 +68,8 @@ function cleanDossier(raw) {
   return `${stripArrows(stripMath(out)).trim()}\n`;
 }
 
-function promptFor(lesson, index) {
-  return `You are a research assistant compiling an evidence dossier. Browse the web and verify
-everything: Wikipedia for orientation, then the primary sources — the original papers, the
-journals, meta-analyses, replication reports, the researchers' own pages, reputable
-encyclopaedias. Prefer the paper over any summary of it.
-
-The dossier is NOT a lesson and NOT prose for a reader. It is research notes that a writer
-will teach from afterwards. Completeness and accuracy beat style.
-
-Here is the contract for the course these notes serve, so you know the standard:
-
-${contract}
-
-WRITE THE DOSSIER FOR LESSON ${index + 1}:
-- slug: ${lesson.slug}
-- title: ${lesson.title}
-- what it must cover: ${lesson.summary}
-
-Use exactly these sections, in this order, as markdown headings:
-
-### (1) IDENTITY
+// The default (IELTS / behavioural-science) dossier shape.
+const DEFAULT_SECTIONS = `### (1) IDENTITY
 The effect's exact name in English, any alternative names, who named it, in which paper or
 book, and the year. One paragraph on what it claims, stated precisely enough to be wrong.
 
@@ -127,7 +115,29 @@ source, and "(checked ${new Date().toLocaleString("en-GB", { month: "long", year
 ### (10) UNVERIFIED — DO NOT CLAIM
 Everything you could not confirm from a source you trust, marked UNVERIFIED, plus any widely
 repeated claim about this effect that turns out to be folklore, misattributed, or a distorted
-retelling. This section is as valuable as the rest: it stops the writer repeating a myth.
+retelling. This section is as valuable as the rest: it stops the writer repeating a myth.`;
+
+function promptFor(lesson, index) {
+  return `${subject?.research ?? `You are a research assistant compiling an evidence dossier. Browse the web and verify
+everything: Wikipedia for orientation, then the primary sources — the original papers, the
+journals, meta-analyses, replication reports, the researchers' own pages, reputable
+encyclopaedias. Prefer the paper over any summary of it.`}
+
+The dossier is NOT a lesson and NOT prose for a reader. It is research notes that a writer
+will teach from afterwards. Completeness and accuracy beat style.
+
+Here is the contract for the course these notes serve, so you know the standard:
+
+${contract}
+
+WRITE THE DOSSIER FOR LESSON ${index + 1}:
+- slug: ${lesson.slug}
+- title: ${lesson.title}
+- what it must cover: ${lesson.summary}
+
+Use exactly these sections, in this order, as markdown headings:
+
+${subject?.dossierSections ?? DEFAULT_SECTIONS}
 
 HARD RULES
 - Every number, percentage, correlation and effect size appearing ANYWHERE in the dossier must
@@ -155,6 +165,16 @@ for (const [i, lesson] of lessons.entries()) {
     continue;
   }
   const label = `[${i + 1}/${lessons.length}] ${lesson.slug}`;
+  // The CLI's stderr is discarded, so a prompt that makes it hang is otherwise
+  // invisible. Dump the exact text to a directory and write nothing.
+  if (process.env.COURSES_DOSSIER_DUMP) {
+    fs.writeFileSync(
+      path.join(process.env.COURSES_DOSSIER_DUMP, `${lesson.slug}.prompt.txt`),
+      promptFor(lesson, index),
+    );
+    console.log(`${label} — prompt dumped`);
+    continue;
+  }
   const started = Date.now();
   try {
     const raw = runCoursesCli(promptFor(lesson, index), { timeoutMs: TIMEOUT_MS });

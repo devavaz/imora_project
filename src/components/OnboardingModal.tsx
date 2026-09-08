@@ -623,7 +623,7 @@ export default function OnboardingModal({
                 <button
                   onClick={() => void finish()}
                   disabled={saving}
-                  className="flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(109,184,2,0.3)] active:scale-[0.98] disabled:opacity-60"
+                  className="btn-solid flex items-center gap-2 px-6 text-sm font-bold"
                 >
                   {saving ? "Building your plan…" : "Start learning"}
                   {!saving && <Check size={16} weight="bold" />}
@@ -632,7 +632,7 @@ export default function OnboardingModal({
                 <button
                   onClick={next}
                   disabled={!canContinue}
-                  className="flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(109,184,2,0.3)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-primary disabled:hover:shadow-none disabled:active:scale-100"
+                  className="btn-solid flex items-center gap-2 px-6 text-sm font-bold"
                 >
                   Continue
                   <ArrowRight size={16} weight="bold" />

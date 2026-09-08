@@ -3,14 +3,14 @@
  * Backfill transcripts + vocab onto old BBC episodes that have none.
  *
  * `bbc:sync` only ever sees the ~20 newest episodes in the RSS feed, so older
- * imports (esp. legacy 6 Minute English) landed in episodes.json with an EMPTY
+ * imports (esp. legacy 6 Minute English) landed in the catalogue with an EMPTY
  * `transcript` and `vocab`. Their karaoke timings are raw Whisper ASR with NO
  * speaker info, so they render as anonymous paragraphs — unlike the episodes
  * that keep `Neil:`/`Beth:` chips.
  *
  * This transcribes the EXISTING audio with Gemini (same prompt as bbc:sync:
  * "Name: text" per line, speakers named where possible), generates vocab +
- * summary, and writes them back into episodes.json. Afterwards run
+ * summary, and writes them back to content/podcast/episodes/. Afterwards run
  * `npm run bbc:stamp-speakers` to copy those speaker names onto the timing
  * segments so the chips appear.
  *
@@ -30,7 +30,7 @@ import { resolve, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
 const ROOT = resolve(dirname(new URL(import.meta.url).pathname), "../..");
-const EPISODES_JSON = join(ROOT, "src/data/bbc/episodes.json");
+import { loadEpisodes, saveEpisode } from "../lib/podcast-episodes.mjs";
 const CACHE_DIR = join(tmpdir(), "get9-bbc-mp3");
 
 const SHOW_LABELS = {
@@ -192,7 +192,7 @@ if (!GEMINI_API_KEY && !dry) {
   process.exit(1);
 }
 
-const episodes = JSON.parse(readFileSync(EPISODES_JSON, "utf8"));
+const episodes = loadEpisodes();
 
 const needsTranscript = (e) => !(e.transcript && e.transcript.trim());
 const needsVocab = (e) => !(Array.isArray(e.vocab) && e.vocab.length);
@@ -247,8 +247,8 @@ for (const ep of targets) {
     if (!changed) { console.log("  ⏭  nothing to add"); continue; }
 
     // Incremental save so a crash mid-run keeps completed work.
-    writeFileSync(EPISODES_JSON, JSON.stringify(episodes, null, 2) + "\n");
-    console.log("  ✓ saved to episodes.json");
+    saveEpisode(ep);
+    console.log(`  ✓ saved content/podcast/episodes/${ep.id}.json`);
     done++;
   } catch (err) {
     console.error(`  ✗ ${ep.id}: ${err.message || err}`);

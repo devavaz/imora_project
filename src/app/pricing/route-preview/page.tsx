@@ -53,7 +53,6 @@ function PreviewCard({ label, tasks: initial }: { label: string; tasks: PlanTask
         tasks={tasks}
         fallback={fallback}
         targetBand={7.5}
-        lastSessionLabel="Reading drill · Matching Headings"
         onToggle={(task, done) =>
           setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, done } : t)))
         }

@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { apiError, apiUnauthorized, apiBadRequest } from "@/lib/api-error";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import { canUsePlannerCanvas } from "@/lib/pro/access";
+import { getSessionIsPro } from "@/lib/pro/session";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +16,22 @@ export const dynamic = "force-dynamic";
  * every hourly cron tick, and neither has any use for a bag of shapes.
  */
 const COLLECTION = "planner_canvas";
+
+/**
+ * The canvas is Pro. Enforced here as well as on the tab, because the tab is
+ * a client check: hiding the editor stops the UI, not a `fetch`.
+ *
+ * A free account gets 403 on both verbs rather than an empty scene on GET —
+ * "you have no canvas" and "the canvas is not yours" are different answers,
+ * and the second is the one that has a price on it.
+ */
+async function proOnly(): Promise<Response | null> {
+  if (canUsePlannerCanvas(await getSessionIsPro())) return null;
+  return NextResponse.json(
+    { error: "The planner canvas is included with Imora Pro.", code: "PRO_ONLY" },
+    { status: 403 },
+  );
+}
 
 /** A scene is freeform, so the only real defence is a hard size ceiling. */
 const MAX_ELEMENTS = 5000;
@@ -34,6 +52,8 @@ export async function GET(req: Request) {
     windowMs: 60_000,
   });
   if (limited) return limited;
+  const gated = await proOnly();
+  if (gated) return gated;
   try {
     const doc = await db.collection(COLLECTION).doc(user.uid).get();
     if (!doc.exists) return NextResponse.json({ scene: null, updatedAt: null });
@@ -55,6 +75,8 @@ export async function PUT(req: Request) {
     windowMs: 60_000,
   });
   if (limited) return limited;
+  const gated = await proOnly();
+  if (gated) return gated;
   try {
     const body = (await req.json()) as { elements?: unknown; appState?: StoredScene["appState"] };
     if (!Array.isArray(body.elements)) return apiBadRequest("elements must be an array");

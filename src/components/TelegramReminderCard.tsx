@@ -128,8 +128,8 @@ export default function TelegramReminderCard({ enabled }: { enabled: boolean }) 
   return (
     <section className={`${CARD} p-6 max-md:p-4`}>
       <div className="mb-4 flex items-center gap-2.5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#229ED9]/10">
-          <PaperPlaneTilt size={18} weight="fill" className="text-[#229ED9]" />
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#2AABEE]/10">
+          <PaperPlaneTilt size={18} weight="fill" className="text-[#2AABEE]" />
         </div>
         <div className="min-w-0">
           <h2 className="text-base font-black tracking-tight text-foreground">Telegram reminders</h2>
@@ -225,7 +225,7 @@ export default function TelegramReminderCard({ enabled }: { enabled: boolean }) 
           <button
             onClick={() => link.mutate()}
             disabled={link.isPending}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#229ED9] px-4 py-3 text-sm font-black text-white transition-all hover:opacity-90 active:scale-[0.99] disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#2AABEE] px-4 py-3 text-sm font-black text-white transition-all hover:opacity-90 active:scale-[0.99] disabled:opacity-60"
           >
             <PaperPlaneTilt size={16} weight="fill" />
             {link.isPending ? "Starting…" : "Link Telegram"}

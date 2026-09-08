@@ -7,9 +7,9 @@
  *
  * Usage: npx tsx scripts/kasb/count-jobs.ts > jobcounts.json
  */
-import { fieldJobs, type FieldSlug } from "../../src/data/kasb/it";
+import { fieldJobsBare, type FieldSlug } from "../../src/data/kasb/it";
 import { LIVE_FIELDS } from "./plan.mjs";
 
 const out: Record<string, number> = {};
-for (const f of LIVE_FIELDS as FieldSlug[]) out[f] = fieldJobs(f).length;
+for (const f of LIVE_FIELDS as FieldSlug[]) out[f] = fieldJobsBare(f).length;
 process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);

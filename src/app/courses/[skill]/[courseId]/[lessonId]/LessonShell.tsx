@@ -1,12 +1,17 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useProfile } from "@/hooks/useProfile";
-import { CaretRight, Lightning, CheckCircle, Check, Sparkle } from "@phosphor-icons/react";
+import { ArrowDown, CaretRight, Lightning, CheckCircle, Check, Sparkle } from "@phosphor-icons/react";
 import Navbar from "@/components/Navbar";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import { LessonChrome, type LessonSegment } from "@/components/lesson/LessonChrome";
+import { ReaderScaleControl, useReaderScale } from "@/components/lesson/reader-scale";
+import {
+  ProseHighlightControls,
+  useProseHighlights,
+} from "@/components/lesson/prose-highlights";
 import { ProPaywall } from "@/components/ProPaywall";
 import { SKILL_META, type SkillKey } from "@/data/courses/ielts-curriculum";
 import { useCourseProgress, lessonKey } from "@/data/courses/progress";
@@ -39,9 +44,10 @@ export default function LessonShell({
   quiz,
   sources = [],
   courseLang,
+  courseSubject,
   /** Server already gated; free sample skips client paywall flash. */
   isFreeContent = false,
-  children,
+  beats,
 }: {
   skill: SkillKey;
   courseId: string;
@@ -59,8 +65,16 @@ export default function LessonShell({
   /** Citations behind this lesson, shown in the provenance modal. */
   sources?: LessonSource[];
   courseLang?: "uz";
+  /** Set when the course is not an IELTS course — see curriculum-core. */
+  courseSubject?: string;
   isFreeContent?: boolean;
-  children: React.ReactNode;
+  /**
+   * The lesson, in the order it is revealed. Cut from the MDX source on the
+   * server (`data/curriculum/beats.ts`) and compiled one beat at a time,
+   * because `LessonBody` returns an opaque ReactNode that no client component
+   * can take apart.
+   */
+  beats: ReactNode[];
 }) {
   const router = useRouter();
   const { progress, markDone } = useCourseProgress();
@@ -74,6 +88,39 @@ export default function LessonShell({
   const isLast = !next;
   const coursePath = `/courses/${skill}/${courseId}`;
   const courseAllowed = isFreeContent || canOpenCourse(skill, courseId);
+
+  /**
+   * Beats on screen. The lesson opens with its first section showing and the
+   * footer button adds the next — the same curtain `/grammar` draws, for the
+   * same reason: a page of a foreign language arriving all at once reads as
+   * *how much is left* before it reads as a lesson.
+   *
+   * Revealed beats stay. The lesson builds into exactly the article it always
+   * was, so re-reading costs a scroll and not a rewind.
+   */
+  const [shown, setShown] = useState(1);
+  const readAll = shown >= beats.length;
+
+  // Reading controls, the pair the exam player carries: text size and
+  // highlighting. A course lesson is read the same way a passage is — long
+  // prose in a fixed pane — and a reader who needs 19px or a marked sentence
+  // needs them here too.
+  const { size, scale, setSize } = useReaderScale();
+  const proseRef = useRef<HTMLDivElement>(null);
+  // `shown` is what changes when the prose does: a beat is revealed by mounting
+  // it after the ones already on screen, so the repaint has to follow it.
+  const marks = useProseHighlights(proseRef, shown);
+
+  // Park each new beat's top at the top of the pane, so Continue always puts
+  // the new text in the same place. `behavior: "auto"` on purpose — Chrome
+  // silently refuses a smooth programmatic scroll inside a masked scroll
+  // container, and a glide that never happens is worse than a jump that does.
+  useEffect(() => {
+    if (shown < 2) return;
+    document
+      .querySelector(`[data-beat="${shown - 1}"]`)
+      ?.scrollIntoView({ behavior: "auto", block: "start" });
+  }, [shown]);
 
   const quizQuestions = quiz ?? [];
   const hasQuiz = quizQuestions.length > 0;
@@ -152,10 +199,16 @@ export default function LessonShell({
       segments={segments}
       barClass={meta.bar}
       asideLabel="Tekshiruv"
+      // Beats revealed, not pixels scrolled. Until the revealed part overflows
+      // the pane there is nothing to scroll, so the scroll measure would call
+      // the lesson finished the moment it opened.
+      readPercent={beats.length > 0 ? (shown / beats.length) * 100 : 100}
+      readerScale={scale}
       headerRight={
         /* Counters, not chips — the player header carries one accent (the
            track), so the amber pills would fight it for attention. */
         <div className="flex flex-none items-center gap-3 max-sm:gap-2">
+          <ReaderScaleControl value={size} onChange={setSize} />
           <div id="xp-pill" className="flex items-center gap-1" title={`${xp} XP`}>
             <AnimatedNumber value={xp} className="text-sm font-bold tabular-nums text-muted" />
             <Sparkle size={18} className="text-muted" />
@@ -175,7 +228,13 @@ export default function LessonShell({
             · {courseTitle} · {index + 1}-dars, jami {total} ta · {minutes} daqiqalik o&apos;qish
           </span>
           {sources.length > 0 && (
-            <LessonProvenance sources={sources} lang={courseLang ?? "en"} />
+            <LessonProvenance
+              sources={sources}
+              lang={courseLang ?? "en"}
+              // The research copy promises replication status, which a course
+              // on engineering practice cannot honestly claim.
+              variant={courseSubject ? "engineering" : "research"}
+            />
           )}
         </>
       }
@@ -203,6 +262,12 @@ export default function LessonShell({
         )
       }
       footer={
+        // One screen, one job, one button. While the lesson is still arriving,
+        // the only thing to press is the reveal — which lives under the text in
+        // the left pane, where the reader's eye already is. A "mark complete"
+        // sitting in the right pane at the same time would be a second live
+        // primary action for a lesson that has not been read yet.
+        !readAll ? null : (
         <button
           onClick={(e) => complete(e.currentTarget)}
           disabled={quizLocked || completing}
@@ -210,21 +275,59 @@ export default function LessonShell({
           title={
             quizLocked ? "Yakunlash uchun bilim testini yeching" : undefined
           }
-          className={`flex items-center gap-2 rounded-lg px-6 py-3 text-sm font-bold transition-all active:scale-[0.98] ${
-            quizLocked || completing
-              ? "cursor-not-allowed bg-border/60 text-muted shadow-none"
-              : done
-                ? "bg-primary/10 text-primary ring-1 ring-primary/20 hover:brightness-105"
-                : "bg-primary text-white hover:brightness-105"
+          className={`inline-flex items-center gap-2 px-6 text-sm font-bold ${
+            done ? "btn-ghost text-primary" : "btn-solid"
           }`}
         >
           {done ? <CheckCircle size={18} weight="fill" /> : <Check size={18} weight="bold" />}
           {isLast ? (done ? "Yakunlash" : "Belgilash va yakunlash") : "Belgilash va davom etish"}
           {!isLast && <CaretRight size={14} weight="bold" />}
         </button>
+        )
+      }
+      belowArticle={
+        !readAll ? (
+          <div className="mt-8 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setShown((n) => n + 1)}
+              className="btn-solid inline-flex items-center gap-2 px-6 text-sm font-bold"
+            >
+              Davom etish
+              <ArrowDown size={15} weight="bold" />
+            </button>
+          </div>
+        ) : null
       }
     >
-      <div className="lesson-prose">{children}</div>
+      {/* Unrevealed beats are not mounted. A `hidden` beat is still in the
+          document, which is a screen reader and a find-on-page reading straight
+          past the curtain. */}
+      <div
+        ref={proseRef}
+        className="lesson-prose"
+        onMouseUp={marks.onMouseUp}
+        onClick={marks.onClick}
+      >
+        {beats.slice(0, shown).map((beat, i) => (
+          <div
+            key={i}
+            data-beat={i}
+            className={[
+              "gp-beat",
+              // No rail on a lesson still showing only its opening section —
+              // a mark down the one thing on screen marks nothing.
+              shown > 1 && i === shown - 1 ? "gp-beat-new" : "",
+              i > 0 ? "animate-in fade-in slide-in-from-bottom-3 duration-500" : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+          >
+            {beat}
+          </div>
+        ))}
+      </div>
+      <ProseHighlightControls api={marks} />
     </LessonChrome>
   );
 }

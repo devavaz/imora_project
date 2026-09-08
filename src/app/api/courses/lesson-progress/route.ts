@@ -9,8 +9,8 @@ import { resolveLesson } from "@/lib/lessons/resolve.server";
 export const dynamic = "force-dynamic";
 
 /**
- * Course lesson completion. Kept as its own path because the courses client and
- * the mobile app both address it by name; the write itself is the shared
+ * Course lesson completion. Kept as its own path because the courses client
+ * addresses it by name; the write itself is the shared
  * `awardLessonCompletion` that every lesson surface now goes through
  * (`/api/lessons/progress` serves the other three kinds).
  */

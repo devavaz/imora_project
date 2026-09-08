@@ -1,6 +1,6 @@
 /**
- * What a practice set is worth. Pure, zero imports — `@shared` rules again, so
- * the phone can pay the same bonus when it gets exercises.
+ * What a practice set is worth. Pure, zero imports — the same rule as
+ * `types.ts`.
  *
  * A lesson pays `XP_PER_LESSON` for being finished. The bonus is the only part
  * of the reward that is *earned by answering*, and it is deliberately small:

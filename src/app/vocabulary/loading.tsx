@@ -25,6 +25,13 @@ export default function VocabularyLoading() {
           <Bar className="h-3 w-4/5 max-w-lg" />
         </div>
 
+        {/* Focus bar — a bare row on a rule, above the board */}
+        <div className="mb-3 flex items-center gap-2.5 border-b border-border/60 pb-2.5">
+          <Bar className="h-4 w-4 shrink-0" />
+          <Bar className="h-4 w-36" />
+          <Bar className="ml-auto h-3 w-20" />
+        </div>
+
         {/* Practice board — six tiles, glyph over a four-line text block */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (

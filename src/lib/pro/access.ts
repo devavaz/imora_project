@@ -7,7 +7,10 @@
  *  - Vocabulary: Essential deck + My words
  *  - Courses: 1 course per skill (listening / reading / writing / speaking)
  *  - Podcast: 1 episode per BBC show
- *  - Grammar path: 1 lesson
+ *  - Grammar path: 1 lesson (The Road) / 1 lesson per level (/grammar)
+ *  - Career map: 1 field — its map, its job panels and its job pages
+ *  - Vocabulary games: Match; the other four are Pro
+ *  - Planner: the structured plan is free, the Excalidraw canvas is Pro
  *  - Admission Center: 6-month Pro / lifetime only (2 free foundation lessons)
  *
  * Pro users (`isProActive`) bypass every catalog limit. Admission still
@@ -268,3 +271,99 @@ export function profileIsPro(
 }
 
 
+
+/* ─────────────────────── Career map, grammar road, canvas, games ───────────
+ * The four surfaces that shipped ungated. Each keeps the same shape as the
+ * rules above — a *free taste* selected from a stable order, never a hard
+ * wall — because all four are also acquisition surfaces: `/kasb` and
+ * `/grammar` are in the sitemap, and a reader who cannot see one lesson or
+ * one field has no reason to believe the rest is worth paying for.
+ */
+
+/** Fields whose maps and job readings are open to everyone. */
+export const FREE_KASB_FIELDS = 1;
+/** Lessons of each level's road that are open before the paywall. */
+export const FREE_GRAMMAR_NODES = 1;
+
+/**
+ * The first N fields of the hub's own order are free — map, job panels and
+ * job pages alike. `it` leads that list, which is the field most readers
+ * arrive for, so the sample is the one they wanted.
+ */
+export function selectFreeKasbFields(
+  orderedSlugs: ReadonlyArray<string>,
+  limit: number = FREE_KASB_FIELDS,
+): Set<string> {
+  return new Set(orderedSlugs.slice(0, Math.max(0, limit)));
+}
+
+export function isFreeKasbField(
+  freeSlugs: ReadonlySet<string>,
+  slug: string,
+): boolean {
+  return freeSlugs.has(slug);
+}
+
+/**
+ * The free nodes of one level's road: its preface plus the first `limit`
+ * lessons of the reader's own work.
+ *
+ * Selected **per level**, not from the head of `NODES`, because level is a
+ * device-local choice and the three roads start in different places — an
+ * Advanced reader whose free sample was three Beginner foundation lessons
+ * would be shown nothing they came for. Checkpoints are never counted and
+ * never locked: one deals only from lessons the reader has finished, so a
+ * free account's checkpoint is empty by construction.
+ */
+export function selectFreeGrammarNodes(
+  road: ReadonlyArray<{ id: string; chapter: string; kind?: string }>,
+  startIndex: number,
+  limit: number = FREE_GRAMMAR_NODES,
+): Set<string> {
+  const free = new Set<string>();
+  for (const node of road) {
+    if (node.chapter === "start") free.add(node.id);
+  }
+  let taken = 0;
+  for (let i = Math.max(0, startIndex); i < road.length && taken < limit; i++) {
+    const node = road[i];
+    if (node.kind === "checkpoint" || node.chapter === "start") continue;
+    free.add(node.id);
+    taken++;
+  }
+  return free;
+}
+
+export function isFreeGrammarNode(
+  freeIds: ReadonlySet<string>,
+  nodeId: string,
+  kind?: string,
+): boolean {
+  return kind === "checkpoint" || freeIds.has(nodeId);
+}
+
+/**
+ * Vocabulary games. The deck gate above decides *which words* a round may
+ * deal; this decides *which rooms* are open at all.
+ *
+ * Match is the free one because it is the game that explains the others: a
+ * board of words and meanings is the whole idea, and a reader who has played
+ * it knows what Speed and Memory are before being asked to pay for them.
+ * Keep in step with `VOCAB_GAME_PATHS` in `src/lib/sale.ts` — that list names
+ * the routes, this one gates them.
+ */
+export const FREE_VOCAB_GAME_IDS = new Set(["match"]);
+
+export function isFreeVocabGame(game: string): boolean {
+  return FREE_VOCAB_GAME_IDS.has(game);
+}
+
+/**
+ * The planner's Excalidraw canvas is Pro; the structured plan beside it is
+ * not, and must stay that way — `lib/home-data.ts` and the Telegram daily
+ * reminder both read `study_plans`, so locking the plan would silently take
+ * the dashboard and the reminder away from every free account.
+ */
+export function canUsePlannerCanvas(isPro: boolean): boolean {
+  return isPro;
+}

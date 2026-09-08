@@ -19,12 +19,100 @@
   --brand-coral: #ff6b6b;
   --brand-surface: #e9f9f0;
   --brand-glow: rgba(109, 184, 2, 0.35);
+
+  /* ── The rail ────────────────────────────────────────────────────────────
+   * Width of the fixed sidebar (>=901px), and the single source of truth for
+   * it. The body reserves this much gutter, every full-bleed surface cancels
+   * exactly this much with `.rail-escape`, and the two flyouts open at this
+   * much plus or minus their own padding.
+   *
+   * It was the literal `180px`, written out in fourteen files. Widening the
+   * rail for the track switcher meant editing all fourteen or shipping a
+   * seam, so the number moved here first. Change it in one place; never
+   * write the value again.
+   *
+   * 200px, not the old 180: the extra 20 is what stops "Leaderboard" and its
+   * Soon badge from truncating — Navbar's badge note records that pairing
+   * fitting the old rail with ~1px to spare, which is not a fit, it is a
+   * coincidence. It briefly went to 216 to fit three segmented-control pills;
+   * the switcher is a dropdown now and does not need them. */
+  --rail: 200px;
+
+  /* ── Teal: the rail's own palette ────────────────────────────────────────
+   * The rail used to be `bg-white/95` on a `#f7f8fa` body — 1.01:1, two points
+   * of luminance apart, held together by a 1px hairline. There was no figure
+   * and no ground: the navigation and the page were one sheet.
+   *
+   * It is coloured now. **This is not dark mode** — there are no `dark:`
+   * variants behind it and no toggle. It is the chrome, and the work surface
+   * stays white on purpose: content is what the reader came for.
+   *
+   * The ground is teal. It went navy (#25344c) → ink blue (#344e76) → here,
+   * and the middle step is the one that taught the rule below: navy was
+   * correct on the contrast sheet and read heavy — gloomy on a study app
+   * someone opens at 7am. Lightness is the axis that complaint is really
+   * about, so it is the axis these were chosen on. In CIE L*, navy is 21 and
+   * this is **33.2** — still unmistakably chrome against a white page (7.82:1),
+   * no longer a slab.
+   *
+   * **Changing the ground is not a one-token edit.** Every value here lives in
+   * the range *above* the ground, so moving the ground moves all of them: the
+   * label, the dim, and both badges are derived by mixing this ground's own
+   * hue toward white until the pair clears its threshold — 5.2:1 for the idle
+   * label, 4.6:1 for the 10px headers and 9px badges. Do not hand-edit one of
+   * them; re-derive the set.
+   *
+   * It is also why the flyout panel is not a *lifted* version of the ground.
+   * That was the first attempt and it does not survive a ground this light: a
+   * panel one step brighter left its own 10px headers at 4.17:1. The panel is
+   * the rail's own colour now, separated by `--rail-panel-edge` and a shadow.
+   * One surface, one set of ratios.
+   *
+   * The accent is `#8ed11f`, not `--color-primary` — and on teal that gap
+   * matters more than it did on navy, because the ground is now a blue-green
+   * and a mid green would sink into it. It is used *only* as a graphic —
+   * active icons, the focus ring, the unread pill's fill — which is the 3:1
+   * threshold (3.43:1 on the active fill), never the 4.5:1 text one. **Do not
+   * set label text in it.**
+   *
+   * So `--rail-accent` is a *rail* token, not a brand change. The green CTA in
+   * the work area stays `#6db802`, and teal is the one ground here that sits
+   * between the chrome and the brand hue — the reason to watch that pairing on
+   * screens where a green button lands close to the rail.
+   *
+   * Every ratio below is measured against the surface actually behind that
+   * token. The active label sits on the fill, not on the ground. */
+  --rail-bg: #1f5560;                    /* L* 33.2 · 7.82:1 vs the page     */
+  --rail-edge: #153a41;
+  --rail-foot: #1b4a54;                  /* recedes; on a lighter ground a
+                                            lifted foot reads as a seam      */
+  --rail-panel: #1f5560;                 /* flyouts — the rail's own colour  */
+  --rail-panel-edge: #507a83;            /* what separates it, 1px + shadow  */
+  --rail-fg: #c0cfd2;                    /* idle label            5.20:1     */
+  --rail-dim: #b1c4c8;                   /* headers, idle icons   4.60:1     */
+  --rail-hover: rgba(255, 255, 255, 0.06);
+  --rail-active-bg: rgba(255, 255, 255, 0.1);   /* composites to #356670     */
+  --rail-active-fg: #ffffff;             /* on that fill          6.39:1     */
+  --rail-accent: #8ed11f;                /* graphic only — 3.43:1 on fill    */
+  /* `text-blue` and `text-amber-600` are the badge colours on white and both
+   * fail here at the 9px the rail sets them in. */
+  --rail-badge-new: #a0c4eb;             /* 4.60:1                           */
+  --rail-badge-soon: #ebb77c;            /* 4.60:1                           */
 }
 
 @theme inline {
   --color-background: var(--theme-bg);
   --color-foreground: var(--theme-fg);
   --color-muted: var(--theme-muted);
+  /* The logo green, on purpose. White on it is 2.47:1 and `text-primary` on
+   * white is the same, so this does not meet WCAG AA — chosen deliberately
+   * after seeing the alternatives side by side, for brand consistency with
+   * the mark. Do not "fix" it to a darker green without asking; that has
+   * been tried and reverted.
+   *
+   * The one carve-out is .link-logo further down, which stays dark. It is
+   * 12px body text where the failure is worst, and it was already dark
+   * before any of this. */
   --color-primary: #6db802;
   --color-primary-hover: #5cad02;
   --color-coral: #ff6b6b;
@@ -76,6 +164,8 @@
   --color-module-writing-surface: #ffeceb;
   --color-module-speaking: #10b981;           /* emerald */
   --color-module-speaking-surface: #e7f8f1;
+  --color-module-software: #0284c7;           /* sky */
+  --color-module-software-surface: #e5f2fb;
   --color-module-drill: #f59e0b;              /* amber */
   --color-module-drill-surface: #fef3e2;
 
@@ -282,6 +372,22 @@ body {
   }
 }
 
+/* Today's Plan and Daily Challenge — rows arrive under the hero in sequence,
+ * so the eye lands on the one thing you're meant to start before the rest of
+ * the day settles in behind it. Delay is set per row inline. */
+@keyframes stagger-row-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.stagger-row {
+  animation: stagger-row-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stagger-row {
+    animation: none !important;
+  }
+}
+
 @keyframes slideUp {
   from { opacity: 0; transform: translateY(16px) scale(0.97); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -318,6 +424,26 @@ body {
 @keyframes shimmer {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(100%); }
+}
+
+/* Admission → Universities: the expanded row.
+ *
+ * The panel is mounted on open rather than hidden (a `hidden` block is still
+ * read by a screen reader and by find-on-page), so it has no height to
+ * animate from — it enters with one short fade-and-settle instead. Short on
+ * purpose: the row above it does not move, and a long reveal on a list the
+ * reader is opening and closing row by row reads as lag. */
+@keyframes uni-panel-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.uni-panel {
+  animation: uni-panel-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uni-panel { animation: none; }
 }
 
 @keyframes fadeUp {
@@ -865,6 +991,216 @@ body {
 }
 
 /* Visible focus for every interactive element on the landing */
+/* ── The promo bar over the landing page ──────────────────────────────────
+   The bar renders in the body flow above `#app-main` and publishes its own
+   height as `--promo-bar-h` (PromoBar's ResizeObserver). Two things on this
+   page have to answer to that number, and neither can be a Tailwind class:
+   both live in ImoraLanding's markup, and the value is only known at runtime.
+
+   1. The header is `fixed top-0`, so with a bar in the flow above it the
+      header lands *on* the bar and covers it — the bar is still there, still
+      pushing the page down, and completely invisible. It starts below the bar
+      instead.
+
+   2. The hero is `min-h-[100svh]`. Bar plus hero is then taller than the
+      viewport by exactly the bar's height, which pushes the university row at
+      the hero's foot below the fold — the one element down there whose whole
+      job is to be seen without scrolling.
+
+   The fallback is `0px` on purpose and it is the common case: the bar returns
+   null for Pro accounts, for anyone who dismissed this sale id, and whenever
+   no sale is running. `--promo-bar-h` is only set while a bar is mounted, so
+   with no bar this resolves to exactly what the class already says and nothing
+   moves.
+
+   This is the narrow-screen half of the answer. Above 64rem the header and
+   the bar share one row instead and this offset is dropped — see the media
+   query at the end of this section. */
+.imora-landing > header {
+  top: var(--promo-bar-h, 0px);
+}
+
+/* ── ...and the bar itself, laid on the sky ───────────────────────────────
+   Everywhere else the bar is a saturated green strip above the app shell,
+   which is right: it is an interruption and should read as one. Above this
+   page it was a flat green band sitting on a painted park — two unrelated
+   surfaces stacked, and the seam was the first thing on the page.
+
+   So on the landing it stops being a band above the hero and becomes part of
+   it. `position: absolute` with no positioned ancestor resolves against the
+   initial containing block, which means document-top and — unlike `fixed` —
+   still scrolls away with the hero rather than following the reader down over
+   the white sections below, where a translucent blue bar would have nothing
+   to be translucent against.
+
+   The scrim is `rgba(6,46,101,0.32)`, which is the hero's own sky veil (see
+   the readability gradient in ImoraLanding) at the same hue and a touch
+   deeper. Reusing that number rather than picking a new blue is the whole
+   trick: the bar reads as the top of the veil, not as a bar.
+
+   The CTA pill keeps its own fill. Everything else here dissolves, so if the
+   action dissolved too there would be a sale on the page with nothing to
+   press.
+
+   Out of flow means the hero keeps its full `100svh` and needs no trimming;
+   the header still sits below the bar, both floating on the image. */
+:root:has(.imora-landing) .promo-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  /* `isFullBleedPath("/")` gives the bar `w-screen rail-escape`; both are
+     wrong once it is positioned by inset, and the negative margin would drag
+     it a rail-width off the left edge. */
+  width: auto;
+  margin-left: 0;
+  z-index: 60;
+
+  /* The scrim is a *gradient that reaches zero on the bar's own bottom edge*,
+     not a flat fill, and that is the whole difference between "part of the
+     sky" and "a band on top of it".
+
+     A flat `rgba(6,46,101,0.32)` was the first cut, and it could not work:
+     the hero's readability veil is already ~0.30 over this exact strip, so a
+     constant second scrim composites to ~0.52 for the bar's full height and
+     then falls off a cliff the pixel below it. Measured on the shipped page
+     that cliff was rgb(42,96,168) -> rgb(53,119,201) in one row — a hard line
+     across the top of the page, which is precisely the seam the bar was
+     restyled to avoid.
+
+     Fading to alpha 0 at 100% means the bar's last row *is* the veil's value
+     there, so there is nothing to see at the join; the stops in between ease
+     the falloff so it reads as the veil simply starting deeper, the way sky
+     does at the top of a wide photograph. Keep the last stop at 0 — any
+     residual alpha puts the step straight back.
+
+     The hue stays the veil's own `6,46,101`: reusing that number rather than
+     picking a blue is what makes the bar the top of the sky instead of a
+     second, nearly-matching surface (near-matches read as bugs; this one did).
+
+     No `backdrop-filter`. Blur applies over the element's whole box no matter
+     how transparent the paint is, so a blurred rectangle over the hero's
+     clouds would re-draw the very edge the gradient just removed — and over
+     a smooth sky it was buying nothing. Contrast for the small white type
+     comes from the deeper top stop plus the text shadow below, which is the
+     hero's own treatment. */
+  background: linear-gradient(
+    180deg,
+    rgba(6, 46, 101, 0.38) 0%,
+    rgba(6, 46, 101, 0.3) 42%,
+    rgba(6, 46, 101, 0.14) 76%,
+    rgba(6, 46, 101, 0) 100%
+  );
+  text-shadow: 0 1px 10px rgba(3, 60, 120, 0.55);
+}
+
+/* ── ...and the pill, demoted to second place ─────────────────────────────
+   Everywhere else the bar sits above the app shell and the white pill is the
+   only call to action in view, so it is right for it to be the loudest thing
+   on the strip. On the landing it is not the only one: the header's green
+   `Get started` sits ~40px below it, and an opaque white chip on a blue sky
+   out-shouts a green pill on the same sky — the promo was winning the click
+   the hero page exists to earn. It was also the last fully opaque thing left
+   on a hero where the header, the sub-headline tray and the email field are
+   all glass, which is the other half of why the bar read as foreign.
+
+   So it keeps a fill, a border and bold white type — still unmistakably a
+   button, still the thing you press for the sale — but in the hero's own
+   glass idiom rather than in spite of it. It does not dissolve: a sale with
+   nothing to press is the failure mode this is steering around.
+
+   To put the white pill back, delete this block. Nothing else depends on it. */
+:root:has(.imora-landing) .promo-bar__cta {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #fff;
+  box-shadow: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+:root:has(.imora-landing) .promo-bar__cta:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+/* ── ...and, given room, moved into the header's own row ──────────────────
+   Out of flow the bar still costs the header its place: the rule above
+   offsets the header by `--promo-bar-h`, so a running sale pushes the logo
+   and the `Get started` button ~45px down the sky, away from the top edge
+   they are set against — the bar is invisible as a band and visible as a
+   gap.
+
+   On a wide viewport nothing has to move. The header row is a logo at the
+   far left, a button at the far right and ~890px of empty sky between them,
+   which is exactly where the sale cluster already sits horizontally. So
+   above 64rem the bar stops being a strip above the header and becomes the
+   middle of it: the same 4rem row, vertically centred, with the dismiss
+   pulled in beside the CTA rather than pinned to the viewport edge — pinned,
+   it lands on `Get started`, which is 24px from that same edge.
+
+   Below 64rem the two cannot share a row: the logo, the sale label, the
+   countdown and the button all want the same 390px, so the stacked layout
+   above stands and the header still steps down.
+
+   Two consequences of the overlap, both load-bearing:
+
+   1. The bar drops *below* the header in the stack. It paints a veil, and a
+      veil over the header would tint the white logo the same way it tints
+      the sky.
+   2. The header is then lying across a sale cluster it no longer covers
+      visually, so it hands its pointer events back to its two children. That
+      hand-off is scoped twice, because both are states where the header must
+      go on catching clicks itself: `:has(.promo-bar)` to a mounted bar (there
+      is none for a Pro account, a dismissed sale, or no sale at all — the
+      common case), and `:not(.surface-glass)` to the transparent state, since
+      once the reader scrolls the header fills in and the bar has slid out
+      from under it anyway. */
+@media (min-width: 64rem) {
+  .imora-landing > header {
+    top: 0;
+  }
+  :root:has(.promo-bar) .imora-landing > header:not(.surface-glass) {
+    pointer-events: none;
+  }
+  .imora-landing > header :is(a, button) {
+    pointer-events: auto;
+  }
+
+  :root:has(.imora-landing) .promo-bar {
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 4rem; /* the header's own h-16 row */
+  }
+
+  /* The cluster stops being a centred max-width track and becomes one flex
+     item sized to its content, so the dismiss can sit next to it.
+
+     The 34rem reservation is the two things it is now sharing a row with:
+     ~17rem of gutter, logo and clearance on the left, the same for the CTA on
+     the right. Sizing to content alone would work for the sale that happens to
+     be running and fail for a longer `label` — the `truncate` on it has no
+     width to act against once the track is gone. */
+  :root:has(.imora-landing) .promo-bar > div {
+    width: auto;
+    max-width: calc(100% - 34rem);
+    margin: 0;
+    padding: 0;
+  }
+
+  /* `absolute right-1.5 top-1/2 -translate-y-1/2` on the dismiss. Tailwind v4
+     writes that offset to `translate`, so that is the property to clear — and
+     it has to be cleared *alone*: paired with a `transform: none` the minifier
+     folds the two into a single `transform: translate3d(0,0,0)` and drops the
+     `translate` declaration, leaving the utility's -50% standing. */
+  :root:has(.imora-landing) .promo-bar > button {
+    position: static;
+    translate: none;
+    margin-left: 0.5rem;
+  }
+}
+
 .imora-landing :is(a, button):focus-visible {
   outline: 2px solid var(--green-deep);
   outline-offset: 3px;
@@ -952,7 +1288,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 999px;
+  border-radius: 13px;           /* matches .btn-solid's slab, not the old pill — one primary shape app-wide */
   background: linear-gradient(180deg, #8fce07 0%, #6db802 46%, #4a9f02 100%);
   color: #fff;
   font-weight: 600;
@@ -983,26 +1319,179 @@ body {
     0 0 20px rgba(109, 184, 2, 0.38);
 }
 
+/* The one in-product primary. Depth is the affordance: the hard, zero-blur
+   offset in the ramp's own dark tone reads as the *side* of a solid object,
+   which is what tells a finger there is somewhere for it to go. A black
+   shadow greys the green where the two meet; a blurred one says "floating",
+   an object with no bottom, and nothing floating has a direction to be
+   pushed in.
+
+   Travel equals depth and the side collapses by the same amount in the same
+   frame, so the control's total height never changes and nothing below it
+   reflows on press. Breaking that pairing is the usual bug in hand-rolled
+   versions of this button — it looks fine at rest and shifts the page when
+   pressed.
+
+   Paint, geometry and press only — no padding, no width, no display — so it
+   composes over the horizontal and vertical padding the call sites
+   already carry (same contract as
+   .btn-logo above). It is deliberately unlayered: Tailwind's utilities live
+   in @layer utilities, so these declarations win over a stray
+   `rounded-lg` / `transition-all` / `active:scale-*` left at a call site.
+
+   The ramp is exposed as four tokens so the paint can be retuned without
+   touching the mechanics below it. Recolouring the button is these four
+   lines and nothing else.
+
+   Contrast is a known, accepted shortfall: white on this ramp runs 2.09–2.86
+   against WCAG's 4.5 for the 14–15px labels these buttons carry. A darker
+   ramp (#448602/#3B7D02/#316E02, worst band 4.51) was built and compared
+   against this one on a full screen, and the logo green was chosen over it
+   for brand consistency with the mark. Raising it again is a product
+   decision, not a cleanup. */
+.btn-solid {
+  --depth: 4px;
+  /* The logo ramp, narrowed so the label's contrast varies as little as
+     possible across the face: 2.09 / 2.47 / 2.86 top to bottom. Still short
+     of AA — see the note on --color-primary. */
+  --btn-face-top: #7CC703;
+  --btn-face-mid: #6DB802;
+  --btn-face-bot: #5CA302;
+  --btn-side:     #3F7C02;
+
+  min-height: 46px;              /* clears the 44px touch target */
+  margin-bottom: var(--depth);   /* reserve the side — see .btn-ghost below */
+  border-radius: 13px;           /* ~28% of height — a slab, not a pill */
+  color: #fff;
+  background: linear-gradient(
+    180deg,
+    var(--btn-face-top) 0%,
+    var(--btn-face-mid) 52%,
+    var(--btn-face-bot) 100%
+  );
+  /* Rim highlight is lime, not white, for the same reason .cta-primary's is:
+     the logo's hue rotates toward yellow as it lights, and a white rim
+     flattens the mark back to "one green, lit". */
+  box-shadow:
+    inset 0 1px 0 rgba(230, 250, 140, 0.62),
+    0 var(--depth) 0 0 var(--btn-side),
+    0 calc(var(--depth) + 6px) 16px -8px rgba(45, 105, 3, 0.45);
+  transform: translateY(0);
+  transition:
+    transform 90ms cubic-bezier(0.2, 0, 0.2, 1),
+    box-shadow 90ms cubic-bezier(0.2, 0, 0.2, 1),
+    filter 140ms ease;
+}
+.btn-solid:hover:not(:disabled) { filter: saturate(1.06) brightness(1.04); }
+.btn-solid:active:not(:disabled) {
+  transform: translateY(var(--depth));
+  box-shadow:
+    inset 0 1px 0 rgba(230, 250, 140, 0.28),
+    0 0 0 0 var(--btn-side),
+    0 1px 3px 0 rgba(45, 105, 3, 0.30);
+}
+.btn-solid:focus-visible {
+  outline: 3px solid rgba(109, 184, 2, 0.55);
+  outline-offset: 3px;
+}
+/* Sitting flat is the disabled signal: a control with a side still looks
+   pressable, which is exactly what a disabled one must not do. */
+.btn-solid:disabled {
+  cursor: not-allowed;
+  background: var(--color-surface, #f1f2ed);
+  color: var(--color-muted, #7c8474);
+  box-shadow: inset 0 0 0 1px rgba(12, 23, 17, 0.08);
+  transform: translateY(0);
+  filter: none;
+}
+/* Secondary sizes take less side. .btn-ghost below takes the same depth as
+   this — see the note there for why it is not the primary's alone. */
+.btn-solid-sm { --depth: 3px; min-height: 38px; border-radius: 10px; }
+
+/* The secondary that sits beside it. Same box, same depth, same press.
+
+   Everything about the geometry is copied rather than approximated, because
+   the pair is almost always rendered in one flex row and the eye reads any
+   difference as a mistake before it reads it as hierarchy. They differed by
+   2px of height, 3px of radius and one font weight — exactly the amount that
+   looks broken rather than deliberate — and they pressed in different
+   languages: the solid descended into its side, this one ran
+   `active:scale-[0.97]` and shrank.
+
+   It carries a side too, and that is a correction of an earlier call here.
+   Withholding depth from the secondary so the primary could "own" it sounds
+   principled and is wrong on the screen: the two objects then end at
+   different heights and the row has no bottom line, which reads as a
+   misalignment rather than as a ranking. Depth is not what makes a button
+   primary — colour is. Every key on a keyboard has a side; only one of them
+   is green.
+
+   The 4px of margin is that depth, reserved on both. box-shadow paints
+   outside the layout box, so without it the side is 4px the layout does not
+   know about: the faces land 2px apart in a row, and whatever follows can be
+   overlapped. With it, the painted object is what gets centred and both the
+   tops and the bottoms line up.
+
+   The three greys are literals, not color-mix(). Lightning CSS silently
+   collapses `color-mix(in srgb, var(--a) 34%, var(--b))` to plain `var(--a)`
+   — it cannot resolve the mix at build time and emits only its fallback, so
+   the side came out the same colour as the border and the hover jumped to
+   the full border tone instead of a third of it. Both compiled clean and
+   looked broken. These are the values that mix would have produced, derived
+   from --theme-border #e8e8ef and --theme-surface #f7f7fb; if those move,
+   these move with them by hand. */
+.btn-ghost {
+  --depth: 4px;
+  min-height: 46px;
+  margin-bottom: var(--depth);
+  border-radius: 13px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  box-shadow: 0 var(--depth) 0 0 #D3D3DC;
+  transform: translateY(0);
+  transition:
+    transform 90ms cubic-bezier(0.2, 0, 0.2, 1),
+    box-shadow 90ms cubic-bezier(0.2, 0, 0.2, 1),
+    background-color 120ms ease;
+}
+.btn-ghost:hover:not(:disabled) {
+  background: #F2F2F7;
+}
+.btn-ghost:active:not(:disabled) {
+  transform: translateY(var(--depth));
+  background: #EFEFF4;
+  box-shadow:
+    0 0 0 0 #D3D3DC,
+    0 1px 2px 0 rgba(12, 23, 17, 0.10);
+}
+.btn-ghost:focus-visible {
+  outline: 3px solid rgba(109, 184, 2, 0.55);
+  outline-offset: 3px;
+}
+/* Flat is the disabled signal on both: a control with a side still looks
+   pressable, which is what a disabled one must not do. */
+.btn-ghost:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+  box-shadow: none;
+  transform: translateY(0);
+}
+.btn-ghost-sm { --depth: 3px; min-height: 38px; border-radius: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-ghost { transition: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-solid { transition: none; }
+}
+
 /* Text-weight logo green. Deliberately pulled to the dark end of the logo ramp
    (#357F03 sits near the mark's own shadow tone) — the #6DB802 button green is
    only 2.47:1 on white and unreadable at 12px. */
 .link-logo { color: #357F03; }
 .link-logo:hover { color: #237302; }
-.cta-ghost {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: 999px;
-  border: 1px solid var(--line-strong);
-  background: rgba(255, 255, 255, 0.55);
-  color: var(--ink);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  backdrop-filter: blur(8px);
-  transition: background 0.2s, border-color 0.2s, transform 0.2s;
-}
-.cta-ghost:hover { background: #fff; border-color: rgba(12, 23, 17, 0.28); transform: translateY(-1px); }
 
 .chip {
   display: inline-flex;
@@ -1349,12 +1838,91 @@ body {
 }
 
 /* ════════════════════ Lesson reading pane ════════════════════ */
+/* Highlights painted into lesson prose by components/lesson/prose-highlights.tsx.
+   The colour comes from the exam's own palette (a class on the <mark>); these
+   rules only undo the UA's `mark` defaults — which force black on yellow and
+   would fight both the tint and the prose ink — and draw the note pen. */
+.lesson-prose mark[data-hl-id] {
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.lesson-prose mark[data-hl-note]::after {
+  content: "\270E";
+  margin-left: 2px;
+  font-size: 0.8em;
+  opacity: 0.65;
+}
+
 /* The article scrolls under a footer that holds the finish button, so without
    a mask the last visible line is sliced clean in half and reads as the end of
    the lesson. Bottom only — the top of an article is its title, not a fade. */
 .lesson-fade {
   -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent 100%);
   mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent 100%);
+}
+
+/* ── The grammar lesson's revealed sections (app/grammar/stage.tsx) ──
+   The read screen adds one section per Continue, and the reader has to be able
+   to see *which* one. A 500ms fade cannot carry that on its own: it is over
+   before the eye lands, and while the article is still shorter than its pane
+   nothing moves at all — the click looks like it did nothing.
+
+   So the current beat keeps a rail. It is a standing mark rather than a
+   transition, it travels down with each Continue instead of piling up, and it
+   costs the layout nothing: every beat reserves the same width and only the
+   colour changes, so revealing a section never nudges the text sideways.
+
+   `scroll-margin-top` is the other half, read by the `block: "start"`
+   scrollIntoView in stage.tsx: the new section's top lands just below the top
+   of the pane, leaving a line or two of the previous one above it so the
+   reader can see what this continues from. */
+.gp-beat {
+  position: relative;
+  padding-left: 0.875rem;
+  margin-left: -0.875rem;
+  scroll-margin-top: 3.25rem;
+}
+
+/* The pane's own gutter is 32px on a laptop but 16px on a phone, and a rail
+   hung 14px into it would sit two pixels off the screen edge. Half the offset
+   on the small breakpoint keeps it clear of the edge and still touching the
+   text it marks. */
+@media (max-width: 767px) {
+  .gp-beat {
+    padding-left: 0.5rem;
+    margin-left: -0.5rem;
+  }
+}
+
+/* The rail is a pseudo-element, not a `border-left`, so it can draw itself
+   down the section without clipping the text beside it — the reveal reads as
+   "this part, starting here" rather than as a border that was always there.
+   One-shot and under half a second, like every other beat of motion in a
+   lesson. It has no exit: the mark hands straight over to the next section,
+   which is the point of it. */
+.gp-beat-new::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--color-primary);
+  transform-origin: top;
+  animation: gp-beat-rail 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes gp-beat-rail {
+  from { transform: scaleY(0); opacity: 0.4; }
+  to   { transform: scaleY(1); opacity: 1; }
+}
+
+/* Reduced motion keeps the mark and drops the sweep — the rail is information,
+   the drawing of it is decoration. */
+@media (prefers-reduced-motion: reduce) {
+  .gp-beat-new::before { animation: none; }
 }
 
 /* ════════════════════ Lesson practice ════════════════════ */
@@ -1439,6 +2007,50 @@ body {
   transform: scale(1);
 }
 
+/* Same reveal, from the middle out. The shortlist funnel taper is centred, so
+   a left-origin grow would slide three bars rightwards into place instead of
+   narrowing them — the one thing that diagram is drawn to say. */
+.imora-landing .pf-grow-c {
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 700ms cubic-bezier(0.22, 0.72, 0.2, 1);
+}
+.imora-landing .pillars-live .pf-grow-c { transform: scaleX(1); }
+
+/* The same reveal for a column. `pf-grow` and `pf-grow-c` are both `scaleX`,
+   which on a vertical bar animates its *width* — the bar arrives as a hairline
+   and widens, which reads as a rendering fault rather than as a value being
+   drawn. A column has to grow off its own baseline, so the axis and the origin
+   both change. Used by the answer-key distribution in feature-grid.tsx, which
+   is the page's only column chart. */
+.imora-landing .pf-rise {
+  transform: scaleY(0);
+  transform-origin: bottom center;
+  transition: transform 700ms cubic-bezier(0.22, 0.72, 0.2, 1);
+}
+.imora-landing .pillars-live .pf-rise { transform: scaleY(1); }
+
+/* Opacity only. `pf-pop` scales from 0.55, which on a 4px-tall shortfall
+   segment reads as a glitch rather than an arrival; anything thin fades. */
+.imora-landing .pf-fade {
+  opacity: 0;
+  transition: opacity 420ms ease-out;
+}
+.imora-landing .pillars-live .pf-fade { opacity: 1; }
+
+/* A path that draws itself. Every consumer sets `pathLength="1"` on the path,
+   which normalises its length to 1 whatever the viewBox or the aspect ratio —
+   so one dash length works for every curve and none of it has to be measured
+   in user units. Paired with a delay on whatever the line arrives at, this is
+   what makes the career chain read as a climb rather than three dots that
+   happened to fade in near a line. */
+.imora-landing .pf-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 900ms cubic-bezier(0.32, 0.66, 0.24, 1);
+}
+.imora-landing .pillars-live .pf-draw { stroke-dashoffset: 0; }
+
 /* One element per figure keeps moving after the reveal settles — whatever is
    "now": today's practice cell, the open application stage, and the one skill
    still under target (dim, because that one is a warning rather than a pulse
@@ -1461,9 +2073,16 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .imora-landing .pf-grow,
-  .imora-landing .pf-pop {
+  .imora-landing .pf-grow-c,
+  .imora-landing .pf-rise,
+  .imora-landing .pf-pop,
+  .imora-landing .pf-fade {
     transform: none;
     opacity: 1;
+    transition: none;
+  }
+  .imora-landing .pf-draw {
+    stroke-dashoffset: 0;
     transition: none;
   }
   .imora-landing .pillars-live .pf-breathe,
@@ -1592,7 +2211,7 @@ body {
 }
 
 /* ── Viewport panes (loading / paywall screens) ───────────────────────────
-   The body reserves a 180px gutter for the fixed sidebar, and the exam shell
+   The body reserves a `--rail` gutter for the fixed sidebar, and the exam shell
    cancels it again with a negative margin (see tests/(exam)/layout.tsx). A
    screen centred without accounting for both lands ~90px off the visible
    middle — which is how the Pro gate card drifted left inside an exam route.
@@ -1601,7 +2220,7 @@ body {
    .pane-content — sidebar is rendered: fill the area to the right of it. */
 @media (min-width: 901px) {
   .pane-full {
-    margin-left: -180px;
+    margin-left: calc(var(--rail) * -1);
     width: 100vw;
   }
   .exam-shell .pane-full {
@@ -1609,136 +2228,254 @@ body {
     width: 100%;
   }
   .exam-shell .pane-content {
-    padding-left: 180px;
+    padding-left: var(--rail);
   }
 }
 
-/* ── Landing product tiles: each frozen frame plays its own move ──────────
-   The tiles are frozen frames of real interactions. Frozen was the weak part:
-   seven screenshots down a page argue less than seven demonstrations, and each
-   row's copy now names one verb the tile should be seen doing — a band being
-   given, a sentence being found, a route being cut.
+/* ── .rail-escape ─────────────────────────────────────────────────────────
+   Cancel the body's sidebar gutter so a surface can run edge to edge: exam
+   shells, lesson chrome, the landing page, the vocabulary sitting, the
+   full-bleed sale banner. Pair it with `w-screen`.
 
-   THE ONE RULE HERE: every animation is scoped under `.tile-play`, which each
-   row's IntersectionObserver holds only while the row is on screen. Unscoped,
-   a tile renders at its natural end state — which is precisely the static
-   frame these tiles were before. Four things fall out of that for free:
-
-     · a tile used outside a revealing row (Showcase's tab panel, where the
-       panel remounts on every tab change) is untouched and still correct;
-     · reduced-motion needs one `animation: none` to land on a finished frame,
-       never a half-drawn one, because the finished frame IS the default;
-     · nothing animates off-screen — an idle row holds no animations at all;
-     · and because the class is removed on the way out, scrolling back to a row
-       replays its move rather than showing a spent frame.
-
-   Everything below animates transform/opacity only — no layout, no paint of
-   a property that would force reflow inside seven cards at once. */
-
-.imora-landing .tile-x,
-.imora-landing .tile-y {
-  /* The scale origin is the data's own baseline: a bar grows from where its
-     zero is, or the growth reads as a slide. */
-  transform-origin: left center;
+   It is a class rather than an inline `-ml-[...]` because it appeared in
+   fourteen files as a hardcoded 180px, and `src/lib/sale.ts` already carries
+   a hand-kept list of the surfaces that use it — a list that only stays
+   correct while the thing being listed is greppable by one name. */
+.rail-escape {
+  margin-left: 0;
 }
-.imora-landing .tile-y { transform-origin: center bottom; }
-
-@keyframes tileGrowX { from { transform: scaleX(0); } }
-@keyframes tileGrowY { from { transform: scaleY(0); } }
-@keyframes tileRise { from { opacity: 0; transform: translateY(9px); } }
-@keyframes tileLight { from { opacity: 0.22; } }
-@keyframes tileDraw { from { stroke-dashoffset: 100; } }
-@keyframes tileSweep { from { background-size: 0% 100%; } }
-/* The pointer arrives, presses, and settles — the only motion on the page
-   that is a person rather than data. */
-@keyframes tileTap {
-  0% { opacity: 0; transform: translate(6px, 8px) scale(0.9); }
-  55% { opacity: 1; transform: translate(0, 3px) scale(0.94); }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes tilePop {
-  0% { opacity: 0; transform: scale(0.7); }
-  62% { transform: scale(1.07); }
-  100% { opacity: 1; transform: scale(1); }
+@media (min-width: 901px) {
+  .rail-escape {
+    margin-left: calc(var(--rail) * -1);
+  }
 }
 
-/* `--i` is the element's place in its own sequence, set inline. One variable
-   drives every stagger on the page, so a tile's rhythm is readable from its
-   markup rather than from a pile of delay utilities. */
-.imora-landing .tile-play .tile-x { animation: tileGrowX 0.72s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i, 0) * 90ms + 0.28s) both; }
-.imora-landing .tile-play .tile-y { animation: tileGrowY 0.5s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i, 0) * 55ms + 0.24s) both; }
-.imora-landing .tile-play .tile-rise { animation: tileRise 0.6s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i, 0) * 80ms + 0.3s) both; }
-.imora-landing .tile-play .tile-word { animation: tileLight 0.32s ease-out calc(var(--i, 0) * 78ms + 0.34s) both; }
-.imora-landing .tile-play .tile-wave { animation: tileGrowY 0.3s ease-out calc(var(--i, 0) * 26ms + 0.2s) both; }
-.imora-landing .tile-play .tile-edge { animation: tileDraw 0.7s cubic-bezier(0.65, 0, 0.35, 1) calc(var(--i, 0) * 90ms + 0.3s) both; }
-.imora-landing .tile-play .tile-pop { animation: tilePop 0.52s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i, 0) * 90ms + 0.62s) both; }
-.imora-landing .tile-play .tile-cursor { animation: tileTap 0.66s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i, 0) * 90ms + 0.72s) both; }
-/* Opacity only. Career-map nodes are centred on their coordinates with a
-   translate, and an entrance that also used transform would overwrite the
-   centring and drop every job half a node off its own position. */
-.imora-landing .tile-play .tile-node { animation: tileLight 0.42s ease-out calc(var(--i, 0) * 70ms + 0.42s) both; }
+/* ── Testimonials: the ground, the highlighter, the swap ──────────────────
+   Three rules, and the middle one is the section.
 
-/* The examiner's marker filling the evidence sentence. `box-decoration-break:
-   clone` gives each wrapped line its own box, so the fill runs down all three
-   at once rather than left-to-right across one — which is how a highlighter
-   actually behaves on a paragraph, and the reason this is a background-size
-   animation and not a pseudo-element sliding under the text. */
-.imora-landing .tile-mark {
-  background-image: linear-gradient(#d9f2e3, #d9f2e3);
+   `.tm-glow` is a single soft green pool behind the quote. Display type on
+   flat white drifts — it has no edge anywhere near it to be measured against —
+   and a card would fix that by putting the sentence in a box, which is the one
+   thing a quote must not look like. A masked radial gives it a centre of
+   gravity and no border. Masked, not clipped, for the same reason `.row-dots`
+   was: a gradient that stops on its own bounding box reads as a rendering bug.
+
+   `.tm-mark` is the highlighter, and it is painted as a *background width* —
+   one composited property, no reflow of the sentence it crosses, and it wraps
+   correctly across lines because of `box-decoration-break: clone`. It sits a
+   hair low (`background-position: 0 0.12em`) because a marker pulled across
+   paper never lands centred on the x-height, and a perfectly centred band
+   reads as a table cell instead.
+
+   The sweep is armed by `.tm-live`, added once when the section is scrolled
+   to. Held until then on purpose: a highlighter that finished drawing before
+   you arrived is just a green background — the drawing is the gesture.
+   `forwards`, not `both`, so the delay holds at the undrawn state rather than
+   snapping backwards from a drawn one.
+
+   With JS off the sweep never arms and the clause simply renders unhighlighted
+   in full-contrast ink, which is a fair trade for never flashing a drawn
+   highlight and undrawing it. Reduced motion gets it drawn, instantly, below.
+
+   `.tm-slide` fades each quote in on mount; the figure is keyed on the voice,
+   so switching a quote replaces the node and replays both animations. */
+.imora-landing .tm-glow {
+  background: radial-gradient(
+    58% 52% at 50% 40%,
+    rgba(var(--green-rgb), 0.14) 0%,
+    rgba(var(--green-rgb), 0.05) 46%,
+    transparent 72%
+  );
+}
+
+.imora-landing .tm-mark {
+  background-image: linear-gradient(
+    rgba(var(--green-rgb), 0.3),
+    rgba(var(--green-rgb), 0.3)
+  );
   background-repeat: no-repeat;
-  background-size: 100% 100%;
+  background-position: 0 0.12em;
+  background-size: 0% 92%;
+  padding: 0 0.06em;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-.imora-landing .tile-play .tile-mark { animation: tileSweep 0.62s cubic-bezier(0.65, 0, 0.35, 1) 0.3s both; }
+.imora-landing .tm-live .tm-mark {
+  animation: tmSweep 0.72s cubic-bezier(0.65, 0, 0.35, 1) 0.22s forwards;
+}
+@keyframes tmSweep {
+  from { background-size: 0% 92%; }
+  to { background-size: 100% 92%; }
+}
 
-/* Edges are `<line pathLength="100">`, so one dash length covers every edge
-   regardless of how long it actually is and they draw in step. */
-.imora-landing .tile-edge { stroke-dasharray: 100; }
-
-/* Depth. The trays were a flat tint with a card sitting on top of it; a
-   hairline of shadow under the top edge and a whisper of vignette put the
-   card *in* the tray instead — the difference between a swatch and a surface.
-   Kept to two layers: any more and it reads as a bevel. */
-.imora-landing .tile-tray {
-  background-image: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.55), transparent 60%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -1px 0 rgba(12, 23, 17, 0.04);
+.imora-landing .tm-slide {
+  animation: tmRise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes tmRise {
+  from { opacity: 0; transform: translateY(10px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .imora-landing .tile-play .tile-x,
-  .imora-landing .tile-play .tile-y,
-  .imora-landing .tile-play .tile-rise,
-  .imora-landing .tile-play .tile-word,
-  .imora-landing .tile-play .tile-wave,
-  .imora-landing .tile-play .tile-edge,
-  .imora-landing .tile-play .tile-pop,
-  .imora-landing .tile-play .tile-cursor,
-  .imora-landing .tile-play .tile-node,
-  .imora-landing .tile-play .tile-mark {
+  .imora-landing .tm-slide { animation: none; }
+  .imora-landing .tm-mark {
+    animation: none;
+    background-size: 100% 92%;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   EDITORIAL LAYER — the proof stack below the hero
+   ──────────────────────────────────────────────────────────────────────────
+   Borrowed from lieflat-charts (`mono-tokens.js`), whose grammar is: a paper
+   ground rather than white, cards with no border (whitespace separates them),
+   hairline rules, values set at weight 800 so lightness carries importance,
+   and — the part worth stealing — an all-caps letterspaced *source line* at
+   the foot of every card naming where its numbers came from.
+
+   The feature rows that carried most of this layer are gone (see the
+   inventory comment in `ImoraLanding.tsx`), and with them `.row-dots` and
+   `.row-rule`. What survives is `.src` and `.fig`, which the closing figure
+   ladder still uses. Keep the rule that made the source line worth having:
+   every number set in `.fig` is derived from the data it describes and pinned
+   in `landing-facts.test.ts` — a provenance line that can go stale is worse
+   than none at all, because it is the one element on the page claiming to
+   have been checked.
+
+   Deliberately NOT borrowed: the mono no-colour rule (the mark is green and
+   the hero is a photograph, so grayscale would cost both), the dark cards,
+   and the hand-drawn blob geometry.
+   ══════════════════════════════════════════════════════════════════════════ */
+.imora-landing {
+  --src-ed: #8b897f;
+}
+
+/* The source line. Under the usual size floor on purpose — it is provenance,
+   not copy, and it should fall below the paragraph in the reading order by
+   size as well as by position. Set in normal case in the DOM and uppercased
+   here, so a screen reader still gets words rather than an initialism.
+   Tabular figures so digits line up down the page from row to row. */
+.imora-landing .src {
+  font-size: 9.75px;
+  line-height: 1.6;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--src-ed);
+  font-variant-numeric: tabular-nums;
+}
+/* Values. Weight 800 is the tokens' one rule for a figure (`FONT.value`):
+   a number carries its own emphasis, so it never needs a colour to be the
+   loudest thing in its cell. */
+.imora-landing .fig {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* ── The drill topic reel ─────────────────────────────────────────────────
+   A slot machine that has already decided. The strip holds a runway of
+   filler rows with the winner last, starts translated fully above the
+   window, and eases to 0 so the winner is the row left in view.
+
+   The easing is the whole effect: `cubic-bezier(0.12, 0.9, 0.1, 1)` spends
+   most of its time near the end, which reads as a wheel losing momentum
+   rather than a list scrolling. `linear` here feels like a page scroll and
+   kills the anticipation the reel exists for. */
+@keyframes reel-spin {
+  from { transform: translateY(var(--reel-from)); }
+  to { transform: translateY(0); }
+}
+@keyframes reel-land {
+  0% { transform: translateY(-6px); opacity: 0.6; }
+  60% { transform: translateY(1px); opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+.reel-strip {
+  animation: reel-spin var(--reel-ms, 900ms) cubic-bezier(0.12, 0.9, 0.1, 1) both;
+  will-change: transform;
+}
+.reel-land {
+  animation: reel-land 0.28s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The component already skips the spin; this covers the landing bounce
+     and any strip mid-flight when the setting changes. */
+  .reel-strip,
+  .reel-land {
     animation: none;
   }
 }
 
-/* ── Feature-row backdrop: a dot field behind the copy ────────────────────
-   The copy column runs 180–250px against a 504px tile, so it floats in white
-   with nothing holding it. A dot grid gives it a ground without giving it a
-   box: it reads as texture at arm's length and resolves into a grid only up
-   close, which is the point — it must never compete with the paragraph
-   sitting on top of it.
+/* ── The drill board's question column ───────────────────────────────────
+   A Task 1 drill puts a chart, a question and four options on one screen.
+   The chart is the thing being read — the exercise is "look at this and judge
+   a sentence about it" — so it keeps its size, and the question column is
+   what gives: it holds text, and text at 18px is the same question it was at
+   21px.
 
-   The mask is the whole craft here. An unmasked grid ends on a hard vertical
-   seam wherever its element does, and a seam in the middle of white space
-   looks like a rendering bug rather than a decision. Fading it out with a
-   radial mask anchored to the row's *outer* edge means it has no edges at
-   all — it thins into the page. `--dot-x` is that anchor, flipped per row,
-   because the copy column alternates sides down the page.
+   Scoped to `.drill-board`, so the same deck inside a grammar lesson is
+   untouched: that screen has no chart to share the height with.
 
-   Dots are 1px at 20px pitch. Larger dots read as polka; a tighter pitch
-   moirés against the text baseline at some zoom levels. */
-.imora-landing .row-dots {
-  background-image: radial-gradient(rgba(12, 23, 17, 0.2) 1px, transparent 1px);
-  background-size: 20px 20px;
-  -webkit-mask-image: radial-gradient(68% 68% at 50% 50%, #000 0%, rgba(0, 0, 0, 0.5) 52%, transparent 76%);
-  mask-image: radial-gradient(68% 68% at 50% 50%, #000 0%, rgba(0, 0, 0, 0.5) 52%, transparent 76%);
+   `zoom` rather than a font-size cascade because the sizes live as literal px
+   in seven exercise components (`text-[21px]`, `h-11 w-11`, `px-4 py-2.5`) —
+   scaling the column brings the badges and the padding down with the type in
+   one rule, and keeps those components free of viewport concerns. Where
+   `zoom` is unsupported it simply does not scale, which is the old behaviour.
+   The one ref into this column only calls `scrollTo({top:0})`, so nothing
+   here measures pixels that zoom would move.
+
+   The steps below are for a short screen, where the chart and the question
+   are competing for the same few hundred pixels. */
+.drill-visual {
+  max-height: 28vh;
+}
+/* The chart shares the pane with the question, so its size is a split of one
+   screen and not a thing to maximise: at 42vh in a `max-w-4xl` frame the
+   drawing ran 740px across and 420px down, which is half the viewport spent
+   before the question is reached. The ceiling still rises with the room
+   available — reading values off the drawing is the whole task — but it rises
+   to a third of the screen, not to half of it.
+
+   The ceiling and the frame's `max-w-xl` are a pair, and moving one without
+   the other is what puts white gutters back inside the frame: the chart is
+   2.1:1, so a frame wider than `ceiling x 2.1` letterboxes the drawing inside
+   its own border. At 576px the two meet on a laptop and the width is what
+   binds on anything taller. */
+@media (min-height: 760px) {
+  .drill-visual { max-height: 32vh; }
+}
+@media (min-height: 950px) {
+  .drill-visual { max-height: 36vh; }
+}
+.drill-frame {
+  padding: 0.75rem;
+}
+.drill-ask {
+  padding-top: 1.5rem;
+  padding-bottom: 1.5rem;
+}
+/* The gap between a question and its options. */
+.drill-stack > * + * {
+  margin-top: 1.75rem;
+}
+.drill-board .drill-ask {
+  zoom: 0.88;
+}
+@media (max-height: 900px) {
+  .drill-board .drill-ask { zoom: 0.84; }
+  .drill-ask { padding-top: 1rem; padding-bottom: 1rem; }
+  .drill-stack > * + * { margin-top: 1.25rem; }
+}
+@media (max-height: 780px) {
+  .drill-board .drill-ask { zoom: 0.78; }
+  .drill-ask { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+  .drill-stack > * + * { margin-top: 1rem; }
+}
+@media (max-height: 660px) {
+  .drill-board .drill-ask { zoom: 0.72; }
+  .drill-ask { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+  .drill-stack > * + * { margin-top: 0.75rem; }
 }

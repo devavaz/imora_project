@@ -3,15 +3,12 @@
  *
  * A lesson body teaches; an exercise is where the reader finds out whether they
  * actually learned it. This file is the *shape* of that second half, and it
- * lives under `src/lib` for the same reason `curriculum-core.ts` does: that is
- * the root imoramobile aliases as `@shared` (imoramobile/metro.config.js), so
- * the phone imports these declarations rather than re-typing them and drifting.
+ * lives under `src/lib` for the same reason `curriculum-core.ts` does: every
+ * consumer imports these declarations rather than re-typing them and drifting.
  *
- * Rules, same as every `@shared` module:
- *   - **Zero imports.** No React, no fs, no db. React Native evaluates this.
- *   - Additions are fine; renames need both repos typechecking in one sitting.
+ * **Zero imports.** No React, no fs, no db — the contract stays pure.
  *
- * Five kinds ship, and they are a ladder rather than a menu — see
+ * Eight kinds ship, and they are a ladder rather than a menu — see
  * `EXERCISE_LADDER` below for the rungs and why a set has to climb them.
  *
  * A free-text answer is deliberately absent. "Rewrite this sentence" is the
@@ -23,24 +20,37 @@
 
 export type ExerciseKind =
   | "flashcard"
+  | "choice"
   | "verdict"
   | "gap"
+  | "matching"
   | "error-hunt"
-  | "builder";
+  | "builder"
+  | "typing";
 
 /**
- * The five kinds, ordered by what they demand of the reader.
+ * The eight kinds, ordered by what they demand of the reader.
  *
  *   flashcard   — *recall*  : say the rule back before the lesson tests it.
+ *   choice      — *know*    : which of these statements about the rule is true.
  *   verdict     — *notice*  : something is wrong here. Yes or no.
  *   gap         — *choose*  : which form belongs in this slot.
+ *   matching    — *connect* : which cue goes with which form, all at once.
  *   error-hunt  — *repair*  : which word is wrong, and what should it be.
  *   builder     — *produce* : write the structure yourself, from parts.
+ *   typing      — *write*   : the whole sentence, every character, by hand.
  *
  * This is a ladder, not a menu, and a practice set is required to climb it
  * (`validateSet`). Noticing an error and being able to write the structure that
  * avoids one are different skills, and only the last rung moves a band — a set
  * that never gets there has tested recognition four times and production none.
+ *
+ * A set is capped at eight. Seven rungs therefore *fit*, but fitting is not the
+ * instruction: the author picks the stretch this lesson needs and still has to
+ * finish above where they started. A node with one form to place should spend
+ * three or four rungs on it; a node with four sub-cases can spend seven and a
+ * second production item. The cap was five until every set in the corpus was
+ * five, which is what a ceiling low enough to be a default always produces.
  *
  * **`flashcard` sits at rung 0 for a reason that is not about difficulty.**
  * Recalling a rule from a bare cue is *harder* than spotting a broken sentence.
@@ -49,13 +59,46 @@ export type ExerciseKind =
  * and then hands over to the rungs that can prove something. Being lowest is
  * also what keeps it out of the last slot: a set climbs and must use at least
  * two kinds, so it can never *finish* on the self-graded one.
+ *
+ * **`choice` is the graded version of that card**, which is why it sits
+ * directly above it: same question — do you know what the rule says — asked in
+ * a form the app can actually mark. It stays *below* `verdict` because naming a
+ * rule is knowledge and judging a sentence is application; a reader can recite
+ * "each is singular" and still not see it in the wild, and the rung above is
+ * where that gets found out.
+ *
+ * **`typing` is the top rung, and it is the one rung that is not a claim about
+ * language.** Copying a sentence proves nothing about grammar — but IELTS on a
+ * computer is typed, and between knowing what the sentence should say and
+ * having written it stands a keyboard most candidates here have never written
+ * English on. At 20 wpm the keystrokes alone are 12 of Task 2's 40 minutes,
+ * spent before a word is planned. So it sits above `builder` on the strength of
+ * what it asks the reader to do rather than what it proves they know: builder
+ * assembles a sentence out of tiles they were handed, typing produces every
+ * character of it, which is what the exam actually collects. A set that ends
+ * here ends the way the paper does.
+ *
+ * It follows that the sentence must be worth typing. The kind is designed
+ * around a *model answer* — the sentence the rungs below have just established
+ * is the right one for this chart — so the reader is not transcribing filler,
+ * they are writing out the answer they worked for.
+ *
+ * **`matching` sits above `gap` because it asks about a system, not a slot.**
+ * A gap is one decision with the sentence around it doing half the work.
+ * Matching puts every contrast on screen at once and gives no context to any of
+ * them, so the reader has to hold the whole distinction rather than the one
+ * instance in front of them. It stays below `error-hunt`: everything it needs
+ * is still on the page to be selected, and nothing is repaired or written.
  */
 export const EXERCISE_LADDER: readonly ExerciseKind[] = [
   "flashcard",
+  "choice",
   "verdict",
   "gap",
+  "matching",
   "error-hunt",
   "builder",
+  "typing",
 ] as const;
 
 /**
@@ -167,12 +210,99 @@ export interface FlashcardExercise extends ExerciseBase {
   example?: string;
 }
 
+/**
+ * A question about the rule, and three to five answers to it.
+ *
+ * The graded counterpart of the flashcard: same question — do you know what the
+ * rule *says* — but marked by the app instead of by the reader. That is the
+ * whole reason it exists as a separate kind rather than as a flashcard with
+ * buttons; a self-graded card cannot pay a bonus or fail anybody.
+ *
+ * **It is not `gap` with the sentence removed.** A gap asks which *form* fits a
+ * slot, and its options are forms of one thing ("has risen / have risen"). A
+ * choice asks what the rule is, and its options are competing accounts of it —
+ * which means the distractors have to be things a learner actually believes,
+ * not filler. Four options that are obviously three wrong and one right test
+ * reading speed.
+ *
+ * `question` stands alone: it is a question, so it ends in a question mark and
+ * does not need the sentence-with-a-blank apparatus.
+ */
+export interface ChoiceExercise extends ExerciseBase {
+  kind: "choice";
+  /** The question. One sentence, ending in "?". */
+  question: string;
+  /** 3-5 competing answers. Every wrong one is a mistake learners make. */
+  options: string[];
+  /** 0-based index into `options`. */
+  answer: number;
+}
+
+/**
+ * Two columns of cards; tap one on the left, then its partner on the right.
+ *
+ * The rung where a contrast stops being a single decision. A gap hands the
+ * reader a sentence that is already doing half the work; matching puts three to
+ * five cues on screen with no context at all and asks for every pairing. You
+ * cannot answer it one fact at a time — a wrong pair is wrong twice over, since
+ * it also strands the card it stole.
+ *
+ * `pairs[i].left` belongs with `pairs[i].right`, so authoring is a list and
+ * grading is an index comparison. **The right column is shuffled on screen** —
+ * deterministically, from the exercise id (`matchingRights` in `check.ts`), so
+ * the order is the same on the server and on a re-render. Authors
+ * therefore write the pairs in whatever order reads best and never think about
+ * presentation order at all.
+ *
+ * Three pairs is the floor: with two, the second pairing is free, and an
+ * exercise whose last answer cannot be got wrong is one question wearing a
+ * costume. Even at three the final pair is an elimination, which is why the
+ * scoring is per-pair rather than per-exercise — the reader's mistakes are
+ * counted before they get there.
+ */
+export interface MatchingExercise extends ExerciseBase {
+  kind: "matching";
+  /** 3-5 pairs. Left and right are each unique, or a pairing is ambiguous. */
+  pairs: { left: string; right: string }[];
+}
+
+/**
+ * Type the sentence out, exactly as it stands.
+ *
+ * The one kind with no options, no tiles and nothing to tap: the text is on
+ * screen and the reader copies it, character by character, into a box that
+ * behaves like the test-day answer box — Arial, no spellchecker, no autocorrect
+ * and no paste. Correct characters darken as they land, a mistyped one is
+ * marked and *left standing*, because nothing corrects it on test day either
+ * and the cost of a mistake is the time spent going back for it.
+ *
+ * It settles when what has been typed matches `text`, so "you do not move on
+ * until it is right" holds here exactly as it does for a tap. `firstTry`
+ * therefore means a clean copy — not one wrong key — which is why the text is
+ * kept to a sentence rather than a paragraph (`validateExercise` holds the
+ * band). What the reader gets back for it is their own speed in words per
+ * minute, which is the only number on this screen the exam will also collect.
+ *
+ * `text` must be typeable on a plain keyboard. Curly apostrophes, em dashes
+ * and ellipsis characters are ordinary everywhere else in this corpus and
+ * unfinishable here — there is no key to press — so they are rejected rather
+ * than quietly substituted.
+ */
+export interface TypingExercise extends ExerciseBase {
+  kind: "typing";
+  /** The sentence to copy. One sentence, 6-24 words, plain keyboard characters. */
+  text: string;
+}
+
 export type Exercise =
   | FlashcardExercise
+  | ChoiceExercise
   | VerdictExercise
   | GapExercise
+  | MatchingExercise
   | ErrorHuntExercise
-  | BuilderExercise;
+  | BuilderExercise
+  | TypingExercise;
 
 /** One reader's outcome on one exercise. */
 export interface ExerciseResult {

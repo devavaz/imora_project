@@ -43,6 +43,11 @@ import type { Drill } from "@/data/drills/types";
 import { DRILL_SKILL_STORAGE_KEY } from "@/data/drills/constants";
 import { typeImproveNudge } from "@/data/drills/type-coaching";
 import { drillRemark } from "@/lib/drill-remark";
+import {
+  MAX_COUNTED_SECONDS_PER_DRILL,
+  formatDuration,
+  paceVerdict,
+} from "@/lib/drill-pace";
 import { markDrillDone } from "@/lib/completed-drills";
 
 // Answers that are labels, not passage text — can't be searched in the passage.
@@ -182,6 +187,11 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     Record<number, { correct: number; total: number }>
   >({});
   const [reviewTranscripts, setReviewTranscripts] = useState<Record<number, string>>({});
+  // Per-question audio moments, when the episode has been aligned. Absent for
+  // everything not yet run through `scripts/tts/align-answers.ts`.
+  const [answerTimings, setAnswerTimings] = useState<
+    Record<number, Record<number, { at: number; from: number; to: number }>>
+  >({});
   const [submitted, setSubmitted] = useState<Set<number>>(new Set());
   const [submitting, setSubmitting] = useState(false);
   const [showCompletionModal, setShowCompletionModal] = useState(false);
@@ -191,6 +201,15 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   const [passageHighlight, setPassageHighlight] = useState<string | string[] | null>(null);
   // Auto-evidence terms computed on submission (stored so user can re-show after hiding).
   const [autoEvidenceTerms, setAutoEvidenceTerms] = useState<string[] | null>(null);
+  // Why the passage is not lighting up. Set when the answer is Not Given —
+  // where there is deliberately nothing to point at, and the old behaviour was
+  // to say so by doing nothing at all.
+  const [explainNote, setExplainNote] = useState<string | null>(null);
+  // Working time, measured per drill from the moment it is shown to the moment
+  // it is submitted — so reading the marked answers afterwards is not counted
+  // as time spent answering.
+  const drillOpenedAtRef = useRef<number>(Date.now());
+  const [secondsPerDrill, setSecondsPerDrill] = useState<Record<number, number>>({});
   const passagePaneRef = useRef<HTMLDivElement | null>(null);
 
   // User-driven highlights (multi-color, with optional notes) — offsets into
@@ -237,12 +256,36 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   }, [current?.passage]);
 
   const handleExplainRequest = useCallback((qNum: number | null) => {
-    if (qNum === null) { setPassageHighlight(null); return; }
+    if (qNum === null) { setPassageHighlight(null); setExplainNote(null); return; }
     const item = current?.group?.items?.find((i) => i.number === qNum);
-    // 1. Authored evidence — best for MC, TFNG, YNGN, matching types.
-    if (item?.evidence) { setPassageHighlight(item.evidence); return; }
     const correct = reviewKeys[currentIndex]?.[qNum];
-    if (!correct) { setPassageHighlight(null); return; }
+    // A NOT GIVEN key is the one answer with nothing to prove. Evidence on such
+    // an item is the *near miss* — the line the statement is closest to, which
+    // still does not say it — so it is highlighted under a different label.
+    const notGiven = String(Array.isArray(correct) ? correct[0] : correct ?? "")
+      .toUpperCase()
+      .includes("NOT GIVEN");
+    // 1. Authored evidence — best for MC, TFNG, YNGN, matching types.
+    if (item?.evidence) {
+      setPassageHighlight(item.evidence);
+      setExplainNote(
+        notGiven
+          ? "This is the closest the passage comes — read it and notice it never actually states the claim. That is what makes the answer Not Given."
+          : null,
+      );
+      return;
+    }
+    if (!correct) { setPassageHighlight(null); setExplainNote(null); return; }
+    if (notGiven) {
+      // Silence used to be the whole answer here, on every Not Given item in
+      // the library: the icon was clickable and clicking it did nothing.
+      setPassageHighlight(null);
+      setExplainNote(
+        "Nothing to highlight — that is the point. The passage never states this either way, so there is no sentence that proves it true or false. Not Given is not \u201Cnot mentioned\u201D: the topic is usually there, the claim is not.",
+      );
+      return;
+    }
+    setExplainNote(null);
     const label = Array.isArray(correct) ? correct[0] : correct;
     // 2. matching_sentence_endings: the correct choice text IS verbatim from the
     //    passage, so auto-derive it from group.choices without needing authored evidence.
@@ -268,10 +311,16 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     if (done) setShowCompletionModal(true);
   }, [done]);
 
+  // The clock restarts with each drill, including the first.
+  useEffect(() => {
+    drillOpenedAtRef.current = Date.now();
+  }, [currentIndex]);
+
   // Clear passage highlight and user highlights when moving to a different drill.
   useEffect(() => {
     setPassageHighlight(null);
     setAutoEvidenceTerms(null);
+    setExplainNote(null);
     hl.reset();
     setMarkedQuestions({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -358,6 +407,28 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
           [currentIndex]: data.transcript,
         }));
       }
+      if (data.answerTimings && typeof data.answerTimings === "object") {
+        const timings: Record<number, { at: number; from: number; to: number }> = {};
+        for (const [k, v] of Object.entries(
+          data.answerTimings as Record<string, { at: number; from: number; to: number }>,
+        )) {
+          const n = Number(k);
+          if (Number.isFinite(n)) timings[n] = v;
+        }
+        setAnswerTimings((prev) => ({ ...prev, [currentIndex]: timings }));
+      }
+
+      setSecondsPerDrill((prev) =>
+        prev[currentIndex] !== undefined
+          ? prev
+          : {
+              ...prev,
+              [currentIndex]: Math.min(
+                MAX_COUNTED_SECONDS_PER_DRILL,
+                Math.round((Date.now() - drillOpenedAtRef.current) / 1000),
+              ),
+            },
+      );
 
       setSubmitted((prev) => {
         const next = new Set(prev);
@@ -432,7 +503,10 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     setReviewKeys({});
     setServerScores({});
     setReviewTranscripts({});
+    setAnswerTimings({});
     setSubmitted(new Set());
+    setSecondsPerDrill({});
+    drillOpenedAtRef.current = Date.now();
     setCurrentIndex(0);
     hasRecordedRef.current = false;
     router.refresh();
@@ -467,6 +541,20 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
 
   // Encouraging, accuracy-tuned remark for the completion screen.
   const remark = useMemo(() => drillRemark(totals.correct, totals.total), [totals]);
+
+  const elapsedSec = useMemo(
+    () => Object.values(secondsPerDrill).reduce((a, b) => a + b, 0),
+    [secondsPerDrill],
+  );
+  // Reading only — a listening drill's pace is set by the recording, and it
+  // already runs on its own ten-minute clock.
+  const pace = useMemo(
+    () =>
+      drills[0]?.skill === "listening"
+        ? null
+        : paceVerdict(elapsedSec, totals.total, totals.total ? totals.correct / totals.total : 0),
+    [elapsedSec, totals, drills],
+  );
   const skillForCoach =
     drills[0]?.skill === "listening" ? "listening" : "reading";
   const improveNudge = useMemo(
@@ -491,14 +579,18 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
       correct: totals.correct,
       total: totals.total,
       drillIds: drills.map((d) => d.id),
+      // The column the schema already had for this — `time_spent_seconds` was
+      // written as 0 on every drill session until the runner started timing.
+      durationSeconds: elapsedSec || undefined,
       details: {
-        perDrill: perDrillScores.map((s) => ({
+        perDrill: perDrillScores.map((s, idx) => ({
           correct: s.correct,
           total: s.total,
+          seconds: secondsPerDrill[idx],
         })),
       },
     });
-  }, [done, type, label, drills, totals, perDrillScores]);
+  }, [done, type, label, drills, totals, perDrillScores, secondsPerDrill, elapsedSec]);
 
   // Latest scored progress, mirrored into a ref so the unmount handler below can
   // read it without re-subscribing (cleanup closures otherwise capture stale
@@ -628,11 +720,12 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
           questionType={type}
           correctAnswers={reviewKeys[currentIndex] ?? {}}
           reviewTranscript={reviewTranscripts[currentIndex]}
+          answerTimings={answerTimings[currentIndex]}
           submitting={submitting}
           backHref={backHref}
         />
       ) : (
-      <div className="h-screen w-screen min-[901px]:-ml-[180px]">
+      <div className="h-screen w-screen rail-escape">
         <CdExamShell
           candidateId={candidateId}
           status={
@@ -712,6 +805,11 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                       {current.passage.subtitle && (
                         <p className="text-[16px] italic leading-[22px] text-black whitespace-pre-line">
                           {current.passage.subtitle}
+                        </p>
+                      )}
+                      {explainNote && (
+                        <p className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] leading-[19px] text-amber-900">
+                          {explainNote}
                         </p>
                       )}
                     </header>
@@ -1068,6 +1166,23 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                 </div>
               </div>
 
+              {pace && (
+                <div
+                  className={cn(
+                    "rounded-lg border px-4 py-3 space-y-1",
+                    pace.level === "slow"
+                      ? "border-amber-300 bg-amber-50 dark:border-amber-700/50 dark:bg-amber-950/30"
+                      : "border-emerald-300 bg-emerald-50 dark:border-emerald-700/50 dark:bg-emerald-950/30",
+                  )}
+                >
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Pace
+                  </p>
+                  <p className="text-sm font-semibold text-foreground">{pace.headline}</p>
+                  <p className="text-xs leading-relaxed text-muted-foreground">{pace.detail}</p>
+                </div>
+              )}
+
               <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
                 <div
                   className="h-full rounded-full bg-brand-primary transition-all"
@@ -1093,6 +1208,11 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                       <span className="text-foreground font-semibold">
                         {s.correct}/{s.total}
                       </span>
+                      {secondsPerDrill[idx] !== undefined && (
+                        <span className="text-muted-foreground/70">
+                          {formatDuration(secondsPerDrill[idx])}
+                        </span>
+                      )}
                     </span>
                   ))}
                 </div>

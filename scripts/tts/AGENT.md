@@ -8,7 +8,7 @@ that **renders correctly and looks like the real exam on screen**.
 Read this whole file before writing anything. Pay special attention to the
 **per-type UI guide** — the wrong JSON structure will break rendering silently.
 
-### Get9 listening default (every question type)
+### Imora listening default (every question type)
 
 This is a practice app. **Easy** is for IELTS **beginners**. **Medium** is a real paper.
 
@@ -60,7 +60,7 @@ separate script files sharing the same `audioUrl` (e.g. `s1-<topic>-form` +
 - Short topic name students will recognise in the drill list.
 - ✓ `"The Origins of the Crossword Puzzle"` · `"Swimming Lesson Booking"` · `"Community Orchard Guided Tour"`
 - ✗ `"A university lecture on…"` · `"Section 4 — a university lecture on…"` · same prefix for every S4 drill
-- Episode `title` and `drill.title` should match this short form (no “· Get9 Kokoro”).
+- Episode `title` and `drill.title` should match this short form (no “· Imora Kokoro”).
 
 **Listening `context` (scenario line / exam banner):**
 - Prefer the **same short title** for note_completion S4, or a one-line unique scenario.
@@ -658,11 +658,11 @@ Typical for S1 (factual enquiries) or S2 (factual tour/talk). Rarely used in S3/
   "section": 1,
   "difficulty": "easy",
   "context": "Section 1 — a phone call about joining the Wayside Camera Club",
-  "voices": {
-    "Narrator": "bm_george",
-    "Coordinator": "bf_emma",
-    "Caller": "bm_fable"
-  },
+  "speakers": [
+    { "name": "Narrator", "gender": "M", "role": "exam narrator" },
+    { "name": "Coordinator", "gender": "F", "role": "club organiser" },
+    { "name": "Caller", "gender": "M", "role": "prospective member" }
+  ],
   "styles": {
     "Coordinator": "patient and organised",
     "Caller": "friendly and slightly nervous"
@@ -670,7 +670,7 @@ Typical for S1 (factual enquiries) or S2 (factual tour/talk). Rarely used in S3/
   "turns": [
     {
       "speaker": "Narrator",
-      "text": "Get9 note completion practice. You will hear a conversation between a man and a coordinator at the Wayside Camera Club. The man wants to join the club. First, you have some time to look at questions one to five.",
+      "text": "Imora note completion practice. You will hear a conversation between a man and a coordinator at the Wayside Camera Club. The man wants to join the club. First, you have some time to look at questions one to five.",
       "gapAfterMs": 900
     },
     { "speaker": "Coordinator", "text": "Good afternoon, Wayside Camera Club." },
@@ -711,12 +711,15 @@ Typical for S1 (factual enquiries) or S2 (factual tour/talk). Rarely used in S3/
   "section": 4,
   "difficulty": "hard",
   "context": "Section 4 — a university lecture on the history of pockets in clothing",
-  "voices": { "Narrator": "bm_george", "Lecturer": "bf_alice" },
+  "speakers": [
+    { "name": "Narrator", "gender": "M", "role": "exam narrator" },
+    { "name": "Lecturer", "gender": "F", "role": "university lecturer" }
+  ],
   "styles": { "Lecturer": "measured and academic, signposting each point" },
   "turns": [
     {
       "speaker": "Narrator",
-      "text": "Get9 note completion practice. You will hear part of a university lecture on the history of pockets. First, you have some time to look at questions one to ten.",
+      "text": "Imora note completion practice. You will hear part of a university lecture on the history of pockets. First, you have some time to look at questions one to ten.",
       "gapAfterMs": 900
     },
     { "speaker": "Lecturer", "text": "Good morning." }
@@ -759,21 +762,32 @@ Typical for S1 (factual enquiries) or S2 (factual tour/talk). Rarely used in S3/
 
 ---
 
-## Voices — Kokoro British palette
+## Cast — who speaks, not which voice
 
-| Voice | Gender | Feel | Best for |
-|---|---|---|---|
-| `bm_george` | M | Deep, formal | **Narrator only** — always |
-| `bf_alice` | F | Warm, mid-register | Tutors, lecturers, interviewers |
-| `bf_emma` | F | Clear, authoritative | Receptionists, advisors, supervisors |
-| `bf_isabella` | F | Younger, energetic | Students, tour guides, callers |
-| `bf_lily` | F | Soft, thoughtful | Researchers, librarians, coordinators |
-| `bm_daniel` | M | Neutral, calm | Students, professionals |
-| `bm_fable` | M | Casual, friendly | Callers, everyday transactions |
-| `bm_lewis` | M | Confident, measured | Senior students, researchers |
+Authoring writes the **script**. Which voice each speaker gets is a rendering
+decision, made when the audio is produced — so a script does not name a TTS
+provider's voice ids. Baking them in meant the generator chose the provider, and
+a script written for one could not be rendered with another without editing
+every speaker first.
 
-Rules: no two speakers share a voice; S3 (3–4 people) must mix genders;
-rotate — don't reuse the same voice in back-to-back drills.
+Declare the roster in `speakers`:
+
+```json
+"speakers": [
+  { "name": "Narrator", "gender": "M", "role": "exam narrator — deep, formal" },
+  { "name": "Coordinator", "gender": "F", "role": "club organiser — patient, organised" },
+  { "name": "Caller", "gender": "M", "role": "prospective member — friendly, a little nervous" }
+]
+```
+
+Rules: every `turns[].speaker` must appear in `speakers`; S3 (3–4 people) must
+mix genders; the Narrator is always a distinct speaker from anyone in the
+dialogue. `gender` and `role` are hints for whoever assigns voices later, not
+instructions to the model about sound.
+
+The older `voices` form (speaker → voice id) is still accepted and every script
+written before this change uses it; the validator still checks those ids. New
+scripts use `speakers`.
 
 ---
 
@@ -936,11 +950,14 @@ This is the real Cambridge S1 pattern. Do **not** have both speakers read the wh
 ```json
 { "speaker": "Caller", "text": "Sure, my mobile is zero, seven, seven, zero, zero, nine, zero, zero, four, one, two.", "gapAfterMs": 500 },
 { "speaker": "Receptionist", "text": "Sorry — could I just take the last four digits again?" },
-{ "speaker": "Caller", "text": "Zero, four, one, two." }
+{ "speaker": "Caller", "text": "Zero, four, one, two.", "gapAfterMs": 500 }
 ```
 
 - Comma-space between spoken digits on the **one** full dictation.
-- `"gapAfterMs": 500` on that turn.
+- `"gapAfterMs": 500` on that turn — **and on the partial-confirm turn too**. The
+  validator's rule is "any turn containing comma-separated digits needs 500+", so
+  the short read-back needs it as much as the full one. This example used to omit
+  it, and every author who copied the example faithfully hit the same ERROR.
 - Compact form (`07700 900412`) may appear **once** (first turn or as the clerk types it). Never three times.
 - ✗ Receptionist reads back all eleven digits.
 - ✗ Caller then repeats the whole number a third time.
@@ -957,8 +974,9 @@ This is the real Cambridge S1 pattern. Do **not** have both speakers read the wh
 
 **Confirmed spoken numbers (prices, distances, ages):**
 - On `easy` only, echo with a short digit check: `"a hundred and eighty — so one,
-  eight, zero."` with `"gapAfterMs": 400`. That echo **is** the answer's second
-  mention — do not add a third.
+  eight, zero."` with `"gapAfterMs": 500`. That echo **is** the answer's second
+  mention — do not add a third. (500, not 400: the moment a turn carries
+  comma-separated digits the validator requires 500+, whatever the digits are for.)
 - On `medium` / `hard`, state the number once and move on.
 
 **General pacing rules for realism:**
@@ -1125,7 +1143,7 @@ drills; the validator enforces beginner limits only on **brand-new** easy script
 
 ### Language & IELTS level
 
-| Get9 level | Who it is for | Register / lexis | How answers land |
+| Imora level | Who it is for | Register / lexis | How answers land |
 |---|---|---|---|
 | **easy** | **IELTS beginner** | Everyday adult English. Answer words: *Monday, kitchen, park, hall, swimming, 6.30, fifteen, cash*. Avoid *enrolment, refurbishment, questionnaire, laboratory*. | Exact words from the audio, spoken **twice**; 0–1 obvious trap |
 | **medium** | Students ready for a real paper | Authentic IELTS S1–S3 (*membership, deposit, exhibition, campus*). Paraphrase OK. | Grounded distractors; answer spoken **once** (twice is fine) |
@@ -1205,13 +1223,13 @@ Do not pick hard to “balance the set.” Do not lengthen easy to match medium.
 
 ## IELTS audio structure — follow this exactly
 
-Despite the Get9 branding opener, every drill must follow the structural conventions of a real Cambridge IELTS recording. The narrator's tone is always **formal, measured, and unhurried** — no warmth, no hedging, no conversational filler.
+Despite the Imora branding opener, every drill must follow the structural conventions of a real Cambridge IELTS recording. The narrator's tone is always **formal, measured, and unhurried** — no warmth, no hedging, no conversational filler.
 
 ### Turn sequence
 
 **Opening (narrator):**
 ```
-"Get9 [type label] practice. You will hear [brief scene description]. [One sentence of setup if needed.] First, you have some time to look at questions one to [N]."
+"Imora [type label] practice. You will hear [brief scene description]. [One sentence of setup if needed.] First, you have some time to look at questions one to [N]."
 ```
 Add `"gapAfterMs": 4000` — this is the preparation pause where the student reads the questions. Real IELTS gives 30–45 seconds; we compress to 4 s for a drill.
 
@@ -1239,7 +1257,7 @@ Add `"gapAfterMs": 800`.
 
 ### Example full S1 narrator sequence
 ```json
-{ "speaker": "Narrator", "text": "Get9 note completion and table completion practice. You will hear a phone call between a man and a coordinator at the Wayside Camera Club. First, you have some time to look at questions one to five.", "gapAfterMs": 4000, "sfxAfter": "phone_ring" },
+{ "speaker": "Narrator", "text": "Imora note completion and table completion practice. You will hear a phone call between a man and a coordinator at the Wayside Camera Club. First, you have some time to look at questions one to five.", "gapAfterMs": 4000, "sfxAfter": "phone_ring" },
 ... (group 1 dialogue) ...
 { "speaker": "Narrator", "text": "Now look at questions six to ten.", "gapAfterMs": 2500 },
 ... (group 2 dialogue) ...
@@ -1250,7 +1268,7 @@ Add `"gapAfterMs": 800`.
 - No contractions, no hedging ("um", "so", "okay") — the narrator never sounds casual.
 - Always use full ordinals: "questions one to five", "question six", not "Q1–5".
 - Sentence structure mirrors Cambridge: "You will hear…", "First, you have some time to look at…", "Now look at…", "That is the end of…"
-- The narrator's voice is `bm_george`. Do not add any `styles` entry for Narrator.
+- Do not add any `styles` entry for Narrator.
 
 ---
 
@@ -1258,7 +1276,7 @@ Add `"gapAfterMs": 800`.
 
 **Never say "Section one / two / three / four" in the narrator's opening turn.**
 
-The narrator must open with **"Get9 [type label] practice."** where `[type label]` is the human-readable name of the question type(s) in the drill:
+The narrator must open with **"Imora [type label] practice."** where `[type label]` is the human-readable name of the question type(s) in the drill:
 
 | JSON type | Spoken label |
 |---|---|
@@ -1273,25 +1291,25 @@ The narrator must open with **"Get9 [type label] practice."** where `[type label
 | `flow_chart_completion` | flow chart completion |
 
 For **single-group drills**: use that group's type label.
-For **multi-group drills**: name both types — "Get9 note completion and table completion practice."
+For **multi-group drills**: name both types — "Imora note completion and table completion practice."
 
 After the branding line, continue with the usual description ("You will hear…") and look-at instruction.
 
 **Examples:**
 ```
-"Get9 note completion practice. You will hear a phone call about joining a camera club. First, you have some time to look at questions one to five."
+"Imora note completion practice. You will hear a phone call about joining a camera club. First, you have some time to look at questions one to five."
 
-"Get9 note completion and table completion practice. You will hear a conversation between a man and a coordinator at the Wayside Camera Club. First, you have some time to look at questions one to five."
+"Imora note completion and table completion practice. You will hear a conversation between a man and a coordinator at the Wayside Camera Club. First, you have some time to look at questions one to five."
 
-"Get9 multiple choice practice. You will hear two students discussing their research project. First, you have some time to look at questions one to six."
+"Imora multiple choice practice. You will hear two students discussing their research project. First, you have some time to look at questions one to six."
 
-"Get9 matching features practice. You will hear part of a talk about a community orchard. First, you have some time to look at questions one to six."
+"Imora matching features practice. You will hear part of a talk about a community orchard. First, you have some time to look at questions one to six."
 ```
 
 **Wrong:**
 ```
 "Section one. You will hear a conversation…"   ← never do this
-"Get9 question type practice. …"               ← too generic, never do this
+"Imora question type practice. …"               ← too generic, never do this
 ```
 
 The word "Section" must not appear in any Narrator turn.
@@ -1319,9 +1337,25 @@ The word "Section" must not appear in any Narrator turn.
 11d. At least one speaker hedges (*I think / maybe / probably / not sure*).
 11e. At most two of *perfect / wonderful / excellent / fantastic / brilliant* in the whole script.
 11f. At least two details in the dialogue that are not answers and exist only because they are interesting.
-12. Answers in ascending order.
+12. **ORDER — every question type, not just completion.** "The questions are in
+    the same order as the information in the recording" (ielts.org). The answer
+    to Q1 is spoken before the answer to Q2, and so on, right across the script
+    and across group boundaries. This is the one rule a listener cannot recover
+    from: the recording plays once, so a candidate who is looking at Q5 when the
+    script gives Q3 has lost Q3 for good.
+    - For completion types the anchor is the answer itself, spoken verbatim.
+    - For **multiple choice, matching, and map/plan/diagram labelling** the
+      anchor is the moment the recording *settles* the question — the turn that
+      makes the correct option correct. Those types were never order-checked
+      until now, and they are the ones a writer scrambles without noticing,
+      because the answer is a letter and the letter is never spoken.
+    - A distractor may be mentioned earlier; what must not move is the point at
+      which the question is answered.
+    - If the conversation naturally reaches things in a different order, RENUMBER
+      the questions to follow the script. Do not reorder the dialogue into
+      something nobody would say.
 13. easy: 0–1 trap, 320–420 words, ~3 min (ceiling 4:00). medium: 2–4 traps, 560–740 words, 4:30–5:45 (**ceiling 6:00**).
-14. `voices`: all Kokoro British; Narrator = `bm_george`; no two speakers share a voice.
+14. `speakers`: every turn's speaker declared, Narrator distinct from the dialogue, S3 mixes genders. Do NOT emit `voices` or any voice id — audio is assigned later.
 15. Only the Narrator intro has `gapAfterMs: 900`.
 16. Letter spelling is optional (uncommon names only): comma-space letters, **once**, then spoken-name echo only — **never** re-spell the letter chain on the confirm turn (validator ERROR).
 17. Digit-by-digit number turns: comma-space digits, `gapAfterMs: 500`, and read-back confirmation is encouraged.

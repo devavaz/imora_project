@@ -13,6 +13,8 @@ describe("isPublicPath", () => {
       "/drills",
       "/drills/reading",
       "/drills/listening",
+      "/drills/writing",
+      "/drills/speaking",
       "/drills/note-completion",
       "/courses",
       "/grammar",

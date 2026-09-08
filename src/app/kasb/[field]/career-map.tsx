@@ -7,7 +7,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -31,15 +30,16 @@ import {
   say,
   type Edge,
   type Field,
-  type Job,
   type JobKind,
   type Lang,
 } from "@/data/kasb/layout";
+import type { TeaserJob } from "@/lib/kasb/body";
 import { COUNTRY_CODE, peakPay } from "@/data/kasb/pay";
 import { fieldCopy } from "@/data/kasb/field-copy";
 import { sourcedIdsOf, type KasbSource } from "@/data/kasb/sources-core";
 import { useKasbLang } from "@/components/kasb/lang-switch";
-import * as intentStore from "@/lib/kasb/intent";
+import { useKasbIntent } from "@/hooks/useKasbIntent";
+import type { Intent } from "@/lib/kasb/intent-core";
 import { JobPanel } from "./job-panel";
 
 type Filter = "all" | JobKind;
@@ -136,12 +136,12 @@ export function CareerMap({
    * The field's own map and citations, handed down by the server page.
    *
    * Read here through `fieldJobs`/`fieldSources` once, which meant this
-   * client component imported the module that statically imports all 50
-   * fields' dossiers and citations — ~5MB of research in every visitor's
-   * bundle to draw one landscape. Props keep the reader's download to the
-   * field they opened.
+   * client component imported the module that reaches all 51 fields' dossiers
+   * and citations — ~5MB of research in every visitor's bundle to draw one
+   * landscape. Props keep the reader's download to the field they opened, and
+   * are now the only option besides: both loaders are async.
    */
-  jobs: Job[];
+  jobs: TeaserJob[];
   edges: Edge[];
   sources: KasbSource[];
 }) {
@@ -326,11 +326,7 @@ export function CareerMap({
     return ids;
   }, [focusId, edges]);
 
-  const intents = useSyncExternalStore(
-    intentStore.subscribe,
-    intentStore.getSnapshot,
-    intentStore.getServerSnapshot,
-  );
+  const { intents, setIntent } = useKasbIntent();
 
   const select = useCallback((id: string | null) => {
     setSelectedId(id);
@@ -623,7 +619,7 @@ export function CareerMap({
                 sources={sources}
                 titleId={TITLE_ID}
                 intent={intents[selected.id] ?? null}
-                onIntent={(v) => intentStore.setIntent(selected.id, v)}
+                onIntent={(v) => setIntent(selected.id, v)}
                 onClose={() => select(null)}
                 onSelect={select}
               />
@@ -649,7 +645,7 @@ function Plate({
   onSelect,
   onPeek,
 }: {
-  job: Job;
+  job: TeaserJob;
   /** Column centre in board pixels — `job.x` after the centring offset. */
   left: number;
   /** Row centre in board pixels — `job.y` after the row stretch. */
@@ -660,7 +656,7 @@ function Plate({
   muted: boolean;
   /** Manbalar layer: this plate's headline traces to a listing. Off until data. */
   sourced: boolean;
-  intent: intentStore.Intent | undefined;
+  intent: Intent | undefined;
   lang: Lang;
   onSelect: (id: string) => void;
   onPeek: (id: string | null) => void;

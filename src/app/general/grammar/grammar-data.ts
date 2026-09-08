@@ -43,6 +43,46 @@ export type Lesson = {
   drills: Drill[];
 };
 
+/**
+ * The line between a lesson's teaser and the part Pro buys.
+ *
+ * Same split as the career map's (`lib/kasb/body.ts`) and for the same reason:
+ * this data used to reach the browser whole. `grammar-path.tsx` imported
+ * `LESSONS` directly, so all twelve lessons — the worked pair, the three
+ * drills and **the answer key to every one of them** — sat in a JavaScript
+ * chunk that every visitor downloaded, and the paywall was drawn over the top
+ * of it in the browser.
+ *
+ * The teaser is the title, the glyph, the coach's line and the rule: enough to
+ * say what the tile teaches and to keep the page worth indexing. What is
+ * withheld is the demonstration and the practice — which is also where the
+ * answers are.
+ */
+export const GATED_LESSON_KEYS = ["right", "wrong", "drills"] as const;
+
+export type GatedLessonKey = (typeof GATED_LESSON_KEYS)[number];
+
+/** A lesson's paid half. */
+export type LessonBody = Pick<Lesson, GatedLessonKey>;
+
+/** A lesson with that half removed — what a locked tile is built from. */
+export type TeaserLesson = Omit<Lesson, GatedLessonKey> & Partial<LessonBody>;
+
+export function stripLesson(lesson: Lesson): TeaserLesson {
+  const teaser = { ...lesson } as Record<string, unknown>;
+  for (const key of GATED_LESSON_KEYS) delete teaser[key];
+  return teaser as TeaserLesson;
+}
+
+/**
+ * The body already on this lesson, or `null` when it was stripped. A guard in
+ * function form, so the stage can be handed a real `Lesson` with no cast.
+ */
+export function readLessonBody(lesson: TeaserLesson): LessonBody | null {
+  if (!lesson.right || !lesson.wrong || !lesson.drills) return null;
+  return { right: lesson.right, wrong: lesson.wrong, drills: lesson.drills };
+}
+
 export const CHAPTERS: Record<Chapter, { label: string; blurb: string }> = {
   opening: {
     label: "Opening",

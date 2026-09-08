@@ -2,15 +2,23 @@
 // Server-only — reads GEMINI_API_KEY.
 //
 // The difference from `lib/grade.ts` is the input: that file grades a
-// transcript the browser's speech recognition produced, so its Pronunciation
-// band is an estimate and says so. Here the model *hears* the candidate —
-// one call returns both a verbatim transcript and a band report in which
-// Pronunciation is assessed from the audio itself. The mobile app is the
-// consumer; a phone has no free speech-to-text, and shipping the audio turned
-// out to be the better product, not a workaround.
+// transcript the browser's speech recognition produced, so it cannot score
+// Pronunciation at all and no longer pretends to. Here the model *hears* the
+// candidate — one call returns both a verbatim transcript and a band report in
+// which Pronunciation is assessed from the audio itself. Shipping the audio
+// turned out to be the better product, not a workaround: a client with no free
+// speech-to-text can be graded at all, and one that has it is graded better.
 
-import { clampBand } from "@/lib/ielts-bands";
-import type { GradeResult } from "@/lib/grade";
+import type { GradeResult, CriterionScore } from "@/lib/grade";
+import { parseGradeJson } from "@/lib/grade";
+import {
+  CALIBRATION,
+  overallFromCriteria,
+  rubricBlock,
+  speakingCriteria,
+  assertCompleteRubric,
+  clampBandValue as clampBand,
+} from "@/lib/ielts-rubric";
 
 export interface SpeakingAudioInput {
   /** e.g. "Speaking Part 2". */
@@ -29,13 +37,6 @@ export interface SpeakingAudioResult {
   grade: GradeResult;
 }
 
-const CRITERIA = [
-  "Fluency & Coherence",
-  "Lexical Resource",
-  "Grammatical Range & Accuracy",
-  "Pronunciation",
-];
-
 /** Audio grading model — override with GEMINI_SPEAKING_MODEL. Must accept audio input. */
 export function speakingModelId(): string {
   return (
@@ -53,18 +54,32 @@ export async function gradeSpeakingAudio(
   if (!key) throw new Error("GEMINI_API_KEY not configured");
 
   const model = speakingModelId();
+  // Hearing the candidate is exactly what makes Pronunciation assessable here.
+  const criteria = speakingCriteria(true);
 
-  const promptText = `IELTS speaking examiner. Listen to the candidate's recorded answer. Grade strictly on official band descriptors (0-9, 0.5 steps). Evidence-based, concise.
+  const promptText = `You are a certified IELTS speaking examiner. Listen to the candidate's recorded answer and score it against the band descriptors given. Be evidence-based and concise.
 
 ${input.taskType ? `Task: ${input.taskType}\n` : ""}${input.prompt ? `Prompt:\n${input.prompt}\n` : ""}
-Criteria: ${CRITERIA.join("; ")}.
-Pronunciation: assess from the audio — intelligibility, individual sounds, stress, intonation, chunking.
-Transcribe first, verbatim, fillers included ("um", repetitions); the transcript is evidence for Fluency.
+Transcribe first, verbatim, fillers included ("um", repetitions, false starts); the transcript is your evidence for Fluency.
 If the audio contains no intelligible English speech, return an empty transcript and band 0 throughout.
 
+BAND DESCRIPTORS
+${rubricBlock(criteria, "speaking")}
+
+${CALIBRATION}
+- Pronunciation is scored from the audio: intelligibility, individual sounds, word and sentence stress, intonation, chunking. A strong accent is not itself a low band — only loss of intelligibility is.
+${
+  input.prompt
+    ? "- If the answer does not address the prompt, Fluency & Coherence is capped at 5 for failing to develop the topic asked.\n"
+    : ""
+}
+Each comment must quote or name specific evidence from the answer — the actual word, error or feature — never a generic verdict.
+
 JSON only (no markdown):
-{"transcript":"","band":0,"criteria":[${CRITERIA.map((c) => `{"name":"${c}","band":0,"comment":""}`).join(",")}],"summary":"","improvements":["","",""]}
-Rules: comment <=25 words each; summary <=50 words; exactly 3 improvements, specific to this answer.`;
+{"transcript":"","criteria":[${criteria
+    .map((c) => `{"name":"${c}","band":0,"comment":""}`)
+    .join(",")}],"summary":"","improvements":["","",""]}
+Rules: comment <=30 words each; summary <=50 words; exactly 3 improvements, specific to this answer.`;
 
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -82,10 +97,13 @@ Rules: comment <=25 words each; summary <=50 words; exactly 3 improvements, spec
         ],
         generationConfig: {
           responseMimeType: "application/json",
-          temperature: 0.15,
-          // A two-minute answer transcribes to ~500 tokens; the report is ~500
-          // more. The cap prevents runaway bills, same as lib/grade.ts.
-          maxOutputTokens: 1800,
+          // Same reproducibility argument as lib/grade.ts: one recording, one band.
+          temperature: 0,
+          // A two-minute answer transcribes to ~500 tokens; the report is ~700
+          // more with evidence-carrying comments. The cap prevents runaway bills.
+          maxOutputTokens: 2000,
+          // gemini-3.5-flash-lite REJECTS thinkingConfig with a 400 — the
+          // version guard stays until a 3.x model accepts it.
           ...(model.includes("2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
         },
       }),
@@ -99,28 +117,33 @@ Rules: comment <=25 words each; summary <=50 words; exactly 3 improvements, spec
 
   const data = await res.json();
   const raw: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+  const parsed = parseGradeJson(raw);
 
-  let parsed: SpeakingAudioResult["grade"] & { transcript?: string };
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    const a = raw.indexOf("{");
-    const b = raw.lastIndexOf("}");
-    if (a === -1 || b === -1) throw new Error("Gemini returned no JSON");
-    parsed = JSON.parse(raw.slice(a, b + 1));
-  }
+  const scored: CriterionScore[] = (
+    Array.isArray(parsed.criteria) ? parsed.criteria : []
+  )
+    .slice(0, criteria.length)
+    .map((entry) => {
+      const c = (entry ?? {}) as Record<string, unknown>;
+      return {
+        name: String(c.name ?? ""),
+        band: clampBand(Number(c.band)),
+        comment: String(c.comment ?? "").slice(0, 280),
+      };
+    });
+
+  // See `assertCompleteRubric` — a partial rubric must not become a cached
+  // "Band 0.0" the candidate can never get replaced.
+  assertCompleteRubric(scored, criteria.length);
 
   return {
     transcript: String(parsed.transcript ?? "").slice(0, 6000),
     grade: {
-      band: clampBand(Number(parsed.band)),
-      criteria: (parsed.criteria ?? []).slice(0, 4).map((c) => ({
-        name: String(c.name ?? ""),
-        band: clampBand(Number(c.band)),
-        comment: String(c.comment ?? "").slice(0, 280),
-      })),
+      // Derived, not the model's own overall — see lib/ielts-rubric.ts.
+      band: overallFromCriteria(scored.map((c) => c.band)),
+      criteria: scored,
       summary: String(parsed.summary ?? "").slice(0, 500),
-      improvements: (parsed.improvements ?? [])
+      improvements: (Array.isArray(parsed.improvements) ? parsed.improvements : [])
         .map((s) => String(s).slice(0, 200))
         .filter(Boolean)
         .slice(0, 3),

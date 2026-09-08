@@ -14,6 +14,7 @@
 import { readFileSync, existsSync, appendFileSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
+import { loadEpisodes } from "../lib/tts-episodes.mjs";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const ROOT = resolve(HERE, "../..");
@@ -152,7 +153,7 @@ for (let i = 0; i < queue.length; i++) {
         throw e;
       }
     }
-    const eps = JSON.parse(readFileSync(join(ROOT, "src/data/tts/episodes.json"), "utf8"));
+    const eps = loadEpisodes();
     const row = eps.find((e) => e.id === item.id);
     const q = row ? row.drill.group.range[1] - row.drill.group.range[0] + 1 : "?";
     const line = `OK ${item.id} · provider=${provider} · family=${item.primaryFamily} · name?=${item.allowSurname ? "Y" : "N"} · layout=${item.layout} · ${row?.durationSec || "?"}s · ${q}Q`;

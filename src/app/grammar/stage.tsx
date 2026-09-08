@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  ArrowBendUpLeft,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
@@ -15,6 +16,7 @@ import { CHAPTERS, type CurriculumNode } from "./nodes";
 import PracticeDeck from "@/components/lesson/practice/PracticeDeck";
 import { isFlawless } from "@/lib/exercises/score";
 import type { Exercise, ExerciseResult } from "@/lib/exercises/types";
+import { ProPaywall } from "@/components/ProPaywall";
 
 /**
  * The lesson board — a lesson in three screens: read, practise, done.
@@ -84,6 +86,12 @@ const COPY = {
   pathDone: "Path complete",
   after: "Now use this rule deliberately in the next thing you write.",
   exercises: "exercises",
+  buildsOn: "Builds on",
+  lockTitle: "This lesson is Pro",
+  lockBody:
+    "You have read the opening of this lesson. The rest of it — the worked comparison, the mistake to avoid and the practice set that proves you have it — is included with Imora Pro, along with the other seventy lessons on the road.",
+  lockHint: "Free: the preface and your level's first lesson",
+  lockBack: "Back to the free lesson",
 };
 
 type Screen = "read" | "practice" | "done";
@@ -91,28 +99,55 @@ type Screen = "read" | "practice" | "done";
 export default function GrammarStage({
   node,
   beats,
+  locked,
+  freeNode,
   exercises,
   hasNext,
   chapterEnd,
+  missing,
+  onOpenNode,
   onFinish,
   onNext,
 }: {
   node: CurriculumNode;
   /** The lesson, in the order it is revealed. Empty means it is unwritten. */
   beats: ReactNode[];
+  /**
+   * The beats above are a teaser and the rest was withheld — decided by the
+   * page, on the server. Never re-derived here: a client-side gate would have
+   * to render *something* while the profile resolves, and the only thing it
+   * has to render is the lesson.
+   */
+  locked: boolean;
+  /** The free lesson on this reader's road — a locked lesson's way back. */
+  freeNode: string;
   /** Practice for this node. Empty is allowed — the lesson is then reading only. */
   exercises: Exercise[];
   hasNext: boolean;
   /** This node closes its chapter — earns the bigger seal. */
   chapterEnd: boolean;
+  /** Prerequisites the reader has not finished. Empty is the normal case. */
+  missing: { id: string; title: string }[];
+  /** Jump to another node — how a prerequisite chip is followed. */
+  onOpenNode: (id: string) => void;
   /**
-   * Receives the pressed button so the XP badge can fly out of it, and whether
-   * the practice was answered flawlessly — which is what the bonus is paid on.
+   * Receives the pressed button so the XP badge can fly out of it, whether the
+   * practice was answered flawlessly — which is what the bonus is paid on — and
+   * the results themselves, which is what schedules the reader's next
+   * encounter with each exercise (`lib/grammar/review.ts`).
+   *
+   * The array used to stop here, collapsed to that one boolean. Everything the
+   * deck knew about *which* exercises went wrong was computed and dropped in
+   * the same tick.
    */
-  onFinish: (source: HTMLElement, opts: { flawless: boolean }) => void;
+  onFinish: (
+    source: HTMLElement,
+    opts: { flawless: boolean; results: ExerciseResult[] },
+  ) => void;
   onNext: () => void;
 }) {
   const readScrollRef = useRef<HTMLDivElement>(null);
+  const resultsRef = useRef<ExerciseResult[]>([]);
   const progressRef = useRef<HTMLDivElement>(null);
 
   const hasPractice = exercises.length > 0;
@@ -160,9 +195,20 @@ export default function GrammarStage({
     paintRatio(practised ? 1 : onPractice ? 0.5 + practising / 2 : reading / 2);
   }, [shown, beats.length, hasPractice, onPractice, practised, answered, exercises.length]);
 
-  // Bring a newly revealed beat into view. `nearest` scrolls the minimum that
-  // works, so the tail of the previous beat stays on screen and the reader can
-  // see what the new one is continuing from.
+  // Bring a newly revealed beat into view, **top first**.
+  //
+  // `nearest` used to scroll the minimum that works, which put the new section
+  // flush against the foot of the pane — under the `.lesson-fade` mask, with
+  // the read text still filling the screen above it. The reader was left
+  // hunting for where the reveal had started, which is the whole complaint the
+  // reveal was meant to answer. `start` parks the new beat's top at the top of
+  // the pane every time, so a Continue always puts the new text in the same
+  // place; `.gp-beat`'s `scroll-margin-top` leaves a couple of lines of the
+  // previous beat above it, which is what the old `nearest` was really buying —
+  // seeing what this section continues from.
+  //
+  // A beat taller than the pane is the case that decided it: `nearest` scrolled
+  // to its *bottom*, i.e. straight past the paragraph it had just revealed.
   //
   // The beat is found by its `data-beat` index rather than held in a ref. A ref
   // passed conditionally to "whichever child is last" is attached and detached
@@ -180,20 +226,23 @@ export default function GrammarStage({
     if (shown < 2) return;
     readScrollRef.current
       ?.querySelector(`[data-beat="${shown - 1}"]`)
-      ?.scrollIntoView({ behavior: "auto", block: "nearest" });
+      ?.scrollIntoView({ behavior: "auto", block: "start" });
   }, [shown]);
 
   const goPractice = () => setOnPractice(true);
 
-  const finishPractice = (results: ExerciseResult[]) => {
+  const finishPractice = (settled: ExerciseResult[]) => {
     setPractised(true);
-    setFlawless(isFlawless(results));
+    setFlawless(isFlawless(settled));
+    // A ref, not state: nothing on screen depends on the individual results,
+    // and re-rendering a compiled MDX tree to store them would be waste.
+    resultsRef.current = settled;
   };
 
   const seal = (source: HTMLElement) => {
     if (sealed) return;
     setSealed(true);
-    onFinish(source, { flawless });
+    onFinish(source, { flawless, results: resultsRef.current });
   };
 
   const last = !hasNext;
@@ -236,12 +285,65 @@ export default function GrammarStage({
             type="button"
             disabled={!hasNext}
             onClick={onNext}
-            className="flex items-center gap-2 rounded-lg bg-surface px-8 py-3 text-sm font-bold text-foreground ring-1 ring-black/[0.06] transition-all hover:bg-white active:scale-[0.97] disabled:text-muted"
+            className="btn-ghost flex items-center gap-2 px-8 text-sm font-bold"
           >
             {COPY.next}
             <ArrowRight size={15} weight="bold" />
           </button>
         </footer>
+      </section>
+    );
+  }
+
+  /**
+   * The paywall wears the unwritten lesson's frame — same header tag, same
+   * centred column — so the road looks continuous either way: a reader
+   * scrolling the rail meets one shape for "not here", not two.
+   *
+   * It comes *after* the unwritten branch on purpose. A lesson nobody has
+   * written yet is not something to sell, and charging for the words
+   * "coming soon" is the one thing this screen must never do.
+   *
+   * No footer, and so no "next lesson": the next lesson is locked too, and a
+   * button whose only destination is another paywall is a corridor. The
+   * paywall's own two actions — upgrade, or go back to the free lesson — are
+   * the real ways out.
+   */
+  if (locked) {
+    return (
+      <section className="flex h-full min-h-0 flex-col overflow-hidden bg-white">
+        <header className="shrink-0 px-5 pb-2.5 pt-3.5 max-md:px-4">
+          <span className="tag">{CHAPTERS[node.chapter].label}</span>
+        </header>
+
+        {/* The same column the read screen uses, with the same heading and
+            rule — because this *is* the read screen, stopped early. The page
+            served the opening beats and withheld the rest, so the reader gets
+            a real piece of the lesson before the price is mentioned, and a
+            crawler indexes a page that answers something. */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-8 py-4 max-md:px-4">
+          <article className="mx-auto w-full max-w-[42rem] pb-6">
+            <h1 className="text-[1.75rem] font-bold tracking-tight text-foreground max-md:text-xl">
+              {node.title}
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-muted">{node.rule}</p>
+            <hr className="my-6 border-border/60" />
+            {beats.map((beat, i) => (
+              <div key={i} data-beat={i} className="gp-beat">
+                {beat}
+              </div>
+            ))}
+            <ProPaywall
+              variant="page"
+              className="mt-8 min-h-0 p-0"
+              title={COPY.lockTitle}
+              description={COPY.lockBody}
+              freeHint={COPY.lockHint}
+              secondaryHref={`/grammar/${freeNode}`}
+              secondaryLabel={COPY.lockBack}
+            />
+          </article>
+        </div>
       </section>
     );
   }
@@ -317,6 +419,30 @@ export default function GrammarStage({
                 {node.title}
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-muted">{node.rule}</p>
+              {/* What this lesson assumes, when the reader has not done it.
+                  A chip, never a lock: once the whole road is reachable a
+                  reader can open `mixed-conditionals` before `conditionals`,
+                  and the useful thing to do about that is say so. Stopping
+                  them would put the level filter back with a nicer error
+                  message. */}
+              {missing.length > 0 && (
+                <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-muted">
+                  <span className="inline-flex items-center gap-1 text-muted/80">
+                    <ArrowBendUpLeft size={12} weight="bold" />
+                    {COPY.buildsOn}
+                  </span>
+                  {missing.map((dep) => (
+                    <button
+                      key={dep.id}
+                      type="button"
+                      onClick={() => onOpenNode(dep.id)}
+                      className="rounded-md bg-surface px-2 py-1 font-bold text-foreground/80 ring-1 ring-black/[0.05] transition-colors hover:bg-white hover:text-foreground"
+                    >
+                      {dep.title}
+                    </button>
+                  ))}
+                </p>
+              )}
               <hr className="my-6 border-border/60" />
 
               {/* Revealed beats stay. The lesson builds into the article it
@@ -326,11 +452,28 @@ export default function GrammarStage({
                   reading straight past the curtain. (The markup for all of them
                   does ship: they are props on this client component, like every
                   other body on the board — see `path.tsx`.) */}
+              {/* The newest beat wears the rail. An animation answers "what
+                  just changed" for half a second and then leaves the reader
+                  with an article that looks the same as the one before the
+                  click — and until the lesson is long enough to overflow the
+                  pane, nothing even moves. The mark is standing, so the answer
+                  is still there a minute later, and it travels down with each
+                  Continue rather than accumulating. Every beat reserves the
+                  same rail width (transparent when read), so the text never
+                  shifts sideways as the mark moves on. */}
               {beats.slice(0, shown).map((beat, i) => (
                 <div
                   key={i}
                   data-beat={i}
-                  className={i > 0 ? "animate-in fade-in slide-in-from-bottom-3 duration-500" : undefined}
+                  className={[
+                    "gp-beat",
+                    // Not on a lesson still showing only its opening section:
+                    // a rail down the one thing on screen marks nothing.
+                    shown > 1 && i === shown - 1 ? "gp-beat-new" : "",
+                    i > 0 ? "animate-in fade-in slide-in-from-bottom-3 duration-500" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
                 >
                   {beat}
                 </div>
@@ -370,7 +513,7 @@ export default function GrammarStage({
             type="button"
             disabled={last}
             onClick={onNext}
-            className="gp-cheer flex items-center gap-2 rounded-lg bg-primary px-10 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97] disabled:bg-surface disabled:text-muted disabled:shadow-none disabled:ring-1 disabled:ring-black/[0.06]"
+            className="gp-cheer btn-solid flex items-center gap-2 px-10 text-sm font-bold"
           >
             {COPY.next}
             <ArrowRight size={15} weight="bold" />
@@ -380,7 +523,7 @@ export default function GrammarStage({
           <button
             type="button"
             onClick={() => setShown((n) => Math.min(beats.length, n + 1))}
-            className="flex items-center gap-2 rounded-lg bg-primary px-10 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97]"
+            className="btn-solid flex items-center gap-2 px-10 text-sm font-bold"
           >
             {COPY.more}
             <ArrowDown size={15} weight="bold" />
@@ -389,7 +532,7 @@ export default function GrammarStage({
           <button
             type="button"
             onClick={goPractice}
-            className="flex items-center gap-2 rounded-lg bg-primary px-10 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97]"
+            className="btn-solid flex items-center gap-2 px-10 text-sm font-bold"
           >
             {COPY.toPractice}
             <ArrowRight size={15} weight="bold" />
@@ -398,7 +541,7 @@ export default function GrammarStage({
           <button
             type="button"
             onClick={(e) => seal(e.currentTarget)}
-            className="flex items-center gap-2 rounded-lg bg-primary px-10 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97]"
+            className="btn-solid flex items-center gap-2 px-10 text-sm font-bold"
           >
             <Check size={16} weight="bold" />
             {COPY.finish}

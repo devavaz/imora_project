@@ -13,7 +13,7 @@ import {
   type AnswerValue,
 } from "@/app/tests/(exam)/reading/reading-questions";
 import { CdQuestions } from "@/app/tests/(exam)/cd-questions";
-import { SectionTranscript } from "@/app/tests/(exam)/listening/section-transcript";
+import { AnswerTranscript } from "@/app/tests/(exam)/listening/answer-transcript";
 import {
   CdExamNav,
   CdExamShell,
@@ -70,6 +70,8 @@ export interface ListeningExamProps {
   correctAnswers?: Record<number, AnswerValue>;
   /** Server-returned transcript after submit. */
   reviewTranscript?: string;
+  /** Per-question audio moments, when the episode has been aligned. */
+  answerTimings?: Record<number, { at: number; from: number; to: number }>;
   submitting?: boolean;
   /** Restore drill list position (type + page + filters). */
   backHref?: string;
@@ -93,6 +95,9 @@ export function ListeningExam(props: ListeningExamProps) {
   const [from, to] = drill.group.range;
   const submitting = props.submitting ?? false;
 
+  /** One group, one identity — see the note at the `AnswerTranscript` below. */
+  const transcriptGroups = useMemo(() => [drill.group], [drill.group]);
+
   const layout = useMemo(() => {
     const pack =
       parsePackFromPath(drill.source ?? "") ?? parsePackFromPath(drill.id ?? "");
@@ -100,6 +105,39 @@ export function ListeningExam(props: ListeningExamProps) {
   }, [drill.source, drill.id]);
 
   const [isPaused, setIsPaused] = useState(false);
+  // The review player — the only audio element the student may scrub, and the
+  // one a "hear it again" button seeks. During the drill the audio plays once,
+  // hidden, exactly as on test day.
+  const reviewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const replayStopRef = useRef<number | null>(null);
+
+  /**
+   * Play the seconds that carried one answer, then stop.
+   *
+   * Stopping matters: without it the recording runs on into the next question
+   * and the student hears the answer they were about to be asked for.
+   */
+  const replayAnswer = useCallback((from: number, to: number) => {
+    const el = reviewAudioRef.current;
+    if (!el) return;
+    if (replayStopRef.current !== null) window.clearTimeout(replayStopRef.current);
+    el.currentTime = Math.max(0, from);
+    void el.play().catch(() => {});
+    replayStopRef.current = window.setTimeout(
+      () => {
+        el.pause();
+        replayStopRef.current = null;
+      },
+      Math.max(500, (to - from) * 1000),
+    );
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (replayStopRef.current !== null) window.clearTimeout(replayStopRef.current);
+    },
+    [],
+  );
   const { isFullscreen, toggleFullscreen } = useExamFocus({ active: !isPaused });
 
   const [activeQuestion, setActiveQuestion] = useState(from);
@@ -216,7 +254,7 @@ export function ListeningExam(props: ListeningExamProps) {
       : undefined;
 
   return (
-    <div className="h-screen w-screen min-[901px]:-ml-[180px]">
+    <div className="h-screen w-screen rail-escape">
       <CdExamShell
         candidateId={candidateIdFrom(drill.id)}
         // Left undefined before the audio starts so the shell shows the
@@ -376,6 +414,7 @@ export function ListeningExam(props: ListeningExamProps) {
                   </p>
                   {!audioUnavailable && (
                     <audio
+                      ref={reviewAudioRef}
                       src={audioSrc}
                       controls
                       preload="none"
@@ -385,7 +424,19 @@ export function ListeningExam(props: ListeningExamProps) {
                     />
                   )}
                   {reviewTranscript ? (
-                    <SectionTranscript text={reviewTranscript} />
+                    <AnswerTranscript
+                      transcript={reviewTranscript}
+                      // Memoised: a fresh array here makes a fresh `anchors`
+                      // on every render, which re-fires the pane's auto-scroll
+                      // and re-runs `locateAnswers` on every navigator click.
+                      groups={transcriptGroups}
+                      autoFocusFirstWrong
+                      correctAnswers={correctAnswers}
+                      range={drill.group.range}
+                      timings={props.answerTimings}
+                      onReplay={audioUnavailable ? undefined : replayAnswer}
+                      isCorrect={(q) => isAnswerCorrect(answers[q], correctAnswers[q])}
+                    />
                   ) : (
                     <p className="text-sm italic text-slate-400">
                       Transcript unavailable.

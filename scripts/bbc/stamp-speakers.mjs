@@ -26,9 +26,9 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { resolve, dirname, join } from "node:path";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { loadEpisodes } from "../lib/podcast-episodes.mjs";
 
 const ROOT = resolve(dirname(new URL(import.meta.url).pathname), "../..");
-const EPISODES_JSON = join(ROOT, "src/data/bbc/episodes.json");
 const TIMINGS_DIR = join(ROOT, "src/data/bbc/timings");
 
 function loadEnv(file) {
@@ -330,7 +330,10 @@ async function uploadToR2(id, filePath) {
 }
 
 // ── main ─────────────────────────────────────────────────────────────────────
-const episodes = JSON.parse(readFileSync(EPISODES_JSON, "utf8"));
+// The catalogue is one file per episode under content/podcast/episodes/ —
+// the single episodes.json this used to read was deleted with the split,
+// so the script ENOENTed before doing any work.
+const episodes = loadEpisodes();
 const byId = new Map(episodes.map((e) => [e.id, e]));
 
 if (!existsSync(TIMINGS_DIR)) {

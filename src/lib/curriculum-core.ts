@@ -1,29 +1,33 @@
 /**
  * The curriculum contract — the one copy.
  *
- * Everything in this file is truth that more than one app depends on: the
- * shape of the curriculum, the shape of a quiz question, and what a lesson
- * pays. It lives under `src/lib` because that is the root the mobile app
- * aliases as `@shared` (imoramobile/metro.config.js), so the same declarations
- * are imported — never copied — by:
+ * Everything in this file is truth that more than one part of the app depends
+ * on: the shape of the curriculum, the shape of a quiz question, and what a
+ * lesson pays. `data/courses/*` and the lesson-progress API route import these
+ * declarations rather than restating them.
  *
- *   - this app's `data/courses/*` and the lesson-progress API route
- *   - imoramobile's `data/courses/types.ts` and `data/progress.ts`
+ * `XP_PER_LESSON` was once declared four times and drifted — one copy paid 20
+ * against another's 25, under a comment claiming they matched. Nothing could
+ * catch it: no shared import, so no type error and no build failure. One
+ * declaration is what makes that class of bug impossible rather than fixed.
  *
- * Before this file, `XP_PER_LESSON` was declared four times across three
- * repos, and one of them drifted: mobile paid 20 against the web's 25 under a
- * comment claiming they matched. Nothing could catch it — no shared import, so
- * no type error, no build failure. This file is what makes that class of bug
- * impossible rather than merely fixed.
- *
- * Rules, same as every `@shared` module:
- *   - **Zero imports.** No React, no fs, no db, no other lib file. React
- *     Native evaluates this file; anything impure breaks the other app.
- *   - Additions are fine; renames and removals need both repos typechecking
- *     in the same sitting.
+ * **Zero imports.** No React, no fs, no db, no other lib file — this is a
+ * contract, and a contract that reaches for I/O stops being one.
  */
 
-export type SkillKey = "start" | "mindset" | "listening" | "reading" | "writing" | "speaking";
+export type SkillKey =
+  | "start"
+  | "mindset"
+  | "listening"
+  | "reading"
+  | "writing"
+  | "speaking"
+  /**
+   * Non-IELTS subject section (university software-engineering class). It is
+   * `internal` while it is being written, so it never reaches this union's
+   * other consumers through the published curriculum — see `CurriculumSkill`.
+   */
+  | "software";
 
 /** XP granted the first time a curriculum lesson is completed. */
 export const XP_PER_LESSON = 25;
@@ -58,6 +62,13 @@ export interface CurriculumCourse {
    * modal), not just in its prose.
    */
   lang?: "uz";
+  /**
+   * The subject a course teaches, when it is not IELTS. The generator pipeline
+   * swaps its whole factual contract on this field (`scripts/courses/subjects.mjs`):
+   * an unset value means IELTS Academic, which is what every course was before
+   * the software-engineering class existed.
+   */
+  subject?: string;
 }
 
 export interface CurriculumSkill {
@@ -65,4 +76,16 @@ export interface CurriculumSkill {
   title: string;
   blurb: string;
   courses: CurriculumCourse[];
+  /**
+   * Not published. `scripts/courses/seed-curriculum.mjs` splits the authoring file on
+   * this flag: internal sections go to the Neon doc `curriculum/internal` and
+   * everything else to `curriculum/ielts`.
+   *
+   * That split is the isolation, not a UI check. `curriculum/ielts` is what
+   * the public `/api/curriculum` reads, so a section marked internal cannot
+   * leak through it by being forgotten in one more `if`. The website adds
+   * the internal doc back for an admin session only
+   * (`ielts-curriculum.server.ts`).
+   */
+  internal?: boolean;
 }

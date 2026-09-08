@@ -1,0 +1,226 @@
+# scripts/
+
+Every data, content and ops script in the repo. Nothing lives loose at the repo
+root and nothing lives loose at `scripts/` — a script belongs to exactly one
+folder below.
+
+All of these load `.env.local` themselves and talk to Firebase Admin / Neon /
+R2 directly. Run them from the repo root.
+
+| Folder | What lives here |
+|---|---|
+| `courses/` | Course + lesson + curriculum (grammar spine) authoring, all the way to publish |
+| `admission/` | Admission-package lesson pipeline (`/admission`) |
+| `kasb/` | Career-map research pipeline (`/kasb`) |
+| `cambridge/` | Cambridge & exam-book import: PDF → OCR → structured test JSON |
+| `bbc/` | BBC 6 Minute English episode sync + karaoke timings |
+| `voa/` | VOA Learning English import + drill generation |
+| `tts/` | Listening-drill scripts: write → validate → synthesize → upload |
+| `drills/` | Visual drill assets (plans, diagrams) + visual validation |
+| `writing/` | Writing Task 1 chart figures: fetch real statistics, verify citations |
+| `vocab/` | Vocabulary deck word index |
+| `librivox/` | Public-domain audiobook import |
+| `mascot/` | "Imo" mascot SVG rendering |
+| `db/` | Neon + Firestore: schema, health, migrations, seeding, backfills |
+| `admin/` | User / partner / email operations |
+| `media/` | R2 uploads and asset processing |
+| `lib/` | Shared helpers imported by the pipelines above — not entry points |
+| `archive/` | One-off scripts that already did their job. Kept for provenance only |
+
+Folder-level agent contracts live beside the code: `courses/AGENT.md`,
+`admission/AGENT.md`, `kasb/AGENT.md`, `cambridge/AGENT.md`, `tts/AGENT.md`,
+`writing/AGENT.md`.
+
+---
+
+## courses/ — courses, lessons, curriculum
+
+The grammar spine and every non-IELTS course. Authoring order is top to bottom.
+
+| Script | npm | Purpose |
+|---|---|---|
+| `add-course.mjs` | `courses:add` | Add ONE new course to a skill |
+| `gen-dossiers.mjs` | `courses:dossiers` | Research one evidence dossier per lesson |
+| `gen-sources.mjs` | `courses:sources` | Lift each lesson's citations out of its dossier |
+| `gen-lessons.mjs` | `courses:gen` | Generate the long MDX lesson bodies |
+| `gen-quizzes.mjs` | `courses:quizzes` | Author each lesson's knowledge-check quiz |
+| `verify-lessons.mjs` | `courses:verify` | Fact-check pass over generated MDX |
+| `validate-lessons.mjs` | `courses:validate` | Static check before publish |
+| `check-numbers.mjs` | `courses:numbers` | Flag numbers the dossier does not support |
+| `seed-curriculum.mjs` | `courses:publish` | Publish `curriculum.json` → Neon |
+| `seed-lessons.mjs` | `courses:publish` | Publish lesson MDX bodies → Neon |
+| `build-cover-plates.mjs` | `courses:covers` | A generated cover PNG → web asset + a *measured* palette |
+| `localize-curriculum.mjs` / `localize-lessons.mjs` | — | English → Uzbek |
+| `proof-uz-lessons.mjs` | — | Uzbek orthography pass |
+| `cli.mjs`, `course-lang.mjs`, `ielts-facts.mjs`, `lesson-clean.mjs`, `lesson-style.mjs`, `subjects.mjs`, `uz-transfer.mjs` | — | Shared pipeline modules |
+
+A course's cover is separate from its content and runs on its own:
+
+```bash
+npm run courses:covers -- <plate.png> --slug=<course-slug>
+npm run courses:covers -- <plate.png> --slug=ielts-101 --stock='#F3F0E7'
+npm run courses:covers -- <plate.png> --slug=… --stock='#E3DAC6' --keep-alpha
+npm run courses:covers -- <plate.png> --slug=… --place=bottom
+npm run courses:covers -- <plate.png> --slug=… --ink=light
+npm run courses:covers -- --all --from=~/Desktop     # after changing a constant
+```
+
+It writes `public/courses/<skill>/<slug>.webp` and that slug's entry in
+`src/data/courses/cover-plates.json` — the ground, the ink and how much scrim
+the title needs, all measured off the plate rather than typed beside it. Pass
+`--stock` only when the plate is a device on empty ground with no sheet to
+sample; the script says so by name when it needs one. `--keep-alpha` forces a
+plate that is nowhere solid to be composited rather than have its alpha thrown
+away — the right call for a faint device printed on its stock, the wrong one
+for an image the model simply rendered translucent. `--place=bottom` measures
+the bands for a cover that sets its title low, and records it — placement is on
+the measured side because it changes what the type crosses; the face, weight,
+case and tracking are art direction and live in
+`src/app/courses/[skill]/cover-type.ts`. `--ink=light|dark` names the ink
+outright, for a cover whose school the arithmetic cannot see — a Blue Note
+sleeve sets white type, whatever a contrast ratio says is cheaper. Every entry
+records the flags it was built with, so `--all` can rebuild the shelf after a
+constant moves.
+
+## admission/ — admission packages
+
+`admission:dossiers` → `admission:sources` → `admission:gen` → `admission:index`
+→ `admission:validate` → `admission:numbers`. `admission:build` runs index +
+validate over all 24 packages. `plan.mjs` and `lesson-check.mjs` are internals.
+
+The **universities corpus** lives in the same folder and is a separate pipeline
+on a separate CLI (opencode, `websearch` + `webfetch`): `uni:discover` →
+`uni:research` → `uni:index` → `uni:validate`, with `uni:build` running the
+last two. It produces `content/admission/universities/`, where every band, fee
+and deadline carries the university's own page as a citation — read
+`admission/UNIVERSITIES.md` before running it.
+
+## kasb/ — career map
+
+`kasb:dossiers` → `kasb:answers` → `kasb:sources` → `kasb:ai` / `kasb:ai-answers`
+→ `kasb:trim` → `kasb:validate`. `kasb:field` runs one field end to end.
+`kasb:field-copy` and `kasb:job-names` produce the English switch.
+`bands.mjs`, `cli.mjs`, `plan.mjs` and the `dump-*.ts` probes are internals.
+
+## cambridge/ — exam book import
+
+`cambridge` (`cli.mjs`) is the front door: validate, normalize, scaffold,
+extract-text, ocr, audit, verify-keys, verify-content, structure-all,
+patch-reading, seed. See `AGENT.md` for the full PDF → JSON workflow.
+
+Beyond the CLI: `gen-catalog-index.mjs` (prebuild), reading-drill
+generate/validate/seed, the `ocr-*.mjs` extractors, `verify-*.mjs` checks, and
+the per-book data ops (`export-firestore-cambridge.mjs`,
+`dump-cambridge-listening.mjs`, `patch-audio-urls.mjs`,
+`patch-listening-answers.mjs`, `strip-listening-copyright.mjs`,
+`seed-single-test.mjs`, `cleanup-gold1-stale.mjs`).
+`lib/` holds the schema, validator and OCR engines. `archive/` holds the
+per-book Python fixers whose edits are already committed to `src/data/cambridge`.
+
+## bbc/ · voa/ · librivox/ — outside audio sources
+
+`bbc:sync`, `bbc:align`, `bbc:upload-timings`, `bbc:stamp-speakers`,
+`bbc:backfill-transcripts`, `bbc:gen-index` (prebuild) ·
+`voa:import`, `voa:gen` · `librivox:import`.
+
+## tts/ — listening drills we write ourselves
+
+`tts:gen` is the one-command generator. Underneath:
+`tts:rewrite` / `tts:rewrite:note` / `tts:rewrite:length` (script authoring),
+`tts:validate` (gate), `tts:synth` / `tts:regen-gemini` (audio),
+`tts:upload-r2`, `tts:gen-index` (prebuild). `lock.mjs`, `sfx.mjs`,
+`script-length.mjs` are internals. `*.log` / `*.state.json` are resume state and
+are gitignored.
+
+## drills/ — visual assets, and the productive drills
+
+Visual assets for reading/listening drills: `drills:build-maps`,
+`drills:build-diagrams`, `drills:relabel-plans`, `drills:apply-rewrite`,
+`drills:validate-visual`, `drills:layouts`, `drills:rebuild-counts`.
+
+`drills/productive/` is the content pipeline behind `/drills/writing` and
+`/drills/speaking` — see its `AGENT.md`.
+
+| Step | npm | What it does |
+|---|---|---|
+| `gen.mjs` | `drills:productive:gen` | Author packs for a skill or one kind |
+| `validate.ts` | `drills:productive:validate` | Gate packs with the app's own grading engine |
+| `build-index.mjs` | `drills:productive:index` | Fold packs → `generated.ts` |
+| `build-index.mjs --check` | `drills:productive:check` | CI: fail if the barrel is stale |
+
+```bash
+npm run drills:productive:gen -- writing --n=3
+npm run drills:productive:gen -- --kind=cue-card --n=5
+npm run drills:productive:validate && npm run drills:productive:index
+```
+
+Packs are JSON under `src/data/drills/productive/packs/<kind>/`. The
+hand-written seed sets in `content.ts` are never touched; generated ids carry a
+`g` so the two can never collide. Adding a drill kind is one entry in
+`plan.mjs`'s `REGISTRY`.
+
+## writing/ — the real numbers behind Task 1
+
+`/drills/writing`'s Task 1 charts print real published statistics. This folder
+is where they come from, and `writing/AGENT.md` is the contract — start there,
+including the evidence for *why* they are real (125 real Task 1 prompts in
+`src/data/cambridge/books/**`, read end to end).
+
+| Step | npm | What it does |
+|---|---|---|
+| `sources.mjs` | — | The registry: one entry per chart, naming publisher, indicator, countries, years |
+| `fetch-task1-figures.mjs` | `writing:fetch-figures` | Fetch → `src/data/drills/productive/task1-figures.json` |
+| `verify-sources.mjs` | `writing:verify-sources` | Every cited URL still resolves |
+| `layout-inventory.ts` | `writing:layouts` | Which shape every process diagram is in, and which shape is underused |
+
+```bash
+npm run writing:fetch-figures                    # all of them
+npm run writing:fetch-figures -- --only=co2-per-capita --dry-run
+npm run writing:verify-sources -- --offline      # list citations, no network
+```
+
+The fetcher refuses a year with no observation rather than drawing a chart with
+a hole in it, and reports any figure a publisher has revised since the last run.
+`task1-figures.test.ts` is the other half: it fails if a number printed on a
+chart is not in the fetched file, so a hand-rounded figure cannot ship.
+
+`writing:layouts` covers the diagrams rather than the numbers. A process drill
+is teaching the *shape* as much as the stages — a ring is where "the cycle
+begins again" comes from, a branch where "part of X while the remainder" comes
+from — and the corpus once drew the same eight-box snake six times.
+`process-layouts.test.ts` caps any one shape at a third.
+
+## db/ — stores
+
+| Script | npm | Purpose |
+|---|---|---|
+| `db-init.mjs` | `db:init` | Create the Neon `documents` table + indexes. Pinned by `src/lib/db/store-sql.test.ts` — change both together |
+| `db-health.mjs` | `db:health` | Live health check against Neon |
+| `db-store-health.ts` | `db:store-health` | Exercise the store wrapper end to end |
+| `check-leaderboard-sql.ts` | `db:check-leaderboard` | Run every leaderboard query against the real DB |
+| `migrate-firestore-to-neon.mjs` | `db:copy` | Copy operational collections Firestore → Neon |
+| `seed-content.ts` | `seed:content` | Seed non-question Firestore content |
+| `backfill-session-tab.mjs` | `backfill:session-tab` | One-time `tab` backfill on sessions |
+| `rebuild-stats.ts` | `rebuild:stats` | Recompute `practice_stats/global` |
+| `rebuild-drill-counts.mjs` | `drills:rebuild-counts` | Rebuild the daily drill badge counts |
+
+## admin/ — people
+
+`set-admin` (grant/revoke the `admin` claim), `partner:create` (teacher referral
+partner + code), `admin:send-verify` (resend a verification email).
+
+## media/ — bytes
+
+`r2:upload` (Cambridge assets → R2), `r2:migrate-overrides` (Firebase Storage →
+R2), `excalidraw:assets` (vendor the editor's fonts), `media:compress-images`.
+`upload-cambridge-audio.mjs`, `upload-gold-audio.mjs`, `upload-zim1-to-r2.mjs`
+and `import-cambridge-audio.mjs` are per-book audio imports, run by hand.
+
+## mascot/
+
+`mascot:build` renders every pose in `poses.mjs` to `public/mascot/<slot>.svg`.
+
+## archive/
+
+Dead by design — see `archive/README.md`. Nothing here is wired to an npm
+script, and nothing should be re-run without reading it first.

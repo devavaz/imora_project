@@ -47,7 +47,7 @@ export default function ComingSoon({
 
           <Link
             href="/home"
-            className="mt-7 inline-flex items-center gap-1.5 rounded-xl border-[1.5px] border-foreground/15 bg-white px-4 py-2 text-sm font-semibold text-foreground/80 transition-colors hover:border-foreground/40 hover:bg-surface hover:text-foreground"
+            className="btn-ghost mt-7 inline-flex items-center gap-1.5 px-4 text-sm font-bold hover:text-foreground"
           >
             <ArrowLeft size={14} weight="bold" />
             Back to Home

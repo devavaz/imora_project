@@ -1,13 +1,12 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-
-import type { Edge, Field, Job } from "@/data/kasb/layout";
+import type { Edge, Field } from "@/data/kasb/layout";
+import type { TeaserJob } from "@/lib/kasb/body";
 import type { KasbSource } from "@/data/kasb/sources-core";
-import * as intentStore from "@/lib/kasb/intent";
+import { useKasbIntent } from "@/hooks/useKasbIntent";
 import { JobPanel } from "../job-panel";
 
-/** The standalone page's client half: the same panel, wired to the intent store. */
+/** The standalone page's client half: the same panel, wired to the shortlist. */
 export function JobPage({
   field,
   job,
@@ -16,16 +15,12 @@ export function JobPage({
   sources,
 }: {
   field: Field;
-  job: Job;
-  jobs: Job[];
+  job: TeaserJob;
+  jobs: TeaserJob[];
   edges: Edge[];
   sources: KasbSource[];
 }) {
-  const intents = useSyncExternalStore(
-    intentStore.subscribe,
-    intentStore.getSnapshot,
-    intentStore.getServerSnapshot,
-  );
+  const { intents, setIntent } = useKasbIntent();
   return (
     <JobPanel
       field={field}
@@ -34,7 +29,7 @@ export function JobPage({
       edges={edges}
       sources={sources}
       intent={intents[job.id] ?? null}
-      onIntent={(v) => intentStore.setIntent(job.id, v)}
+      onIntent={(v) => setIntent(job.id, v)}
       variant="page"
     />
   );

@@ -6,10 +6,12 @@ import { apiBadRequest, apiError, apiUnauthorized } from "@/lib/api-error";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { isFreeAdmissionLesson, isFreeGrammarLesson } from "@/lib/pro/access";
 import { canAccessAdmission, getSessionIsPro } from "@/lib/pro/session";
+import { isGrammarNodeFree } from "@/lib/pro/grammar-road";
 import { awardLessonCompletion } from "@/lib/lessons/award";
 import { XP_PER_LESSON } from "@/lib/curriculum-core";
 import { PRACTICE_BONUS_XP } from "@/lib/exercises/score";
 import { isLessonKind, type LessonKind } from "@/lib/lessons/keys";
+import { trackServerAsync } from "@/lib/analytics/server";
 import {
   resolveLesson,
   type LessonIds,
@@ -24,7 +26,7 @@ export const dynamic = "force-dynamic";
  *
  * One endpoint because there is one completion map and one payout rule (see
  * `lib/lessons/award`). `/api/courses/lesson-progress` still exists and writes
- * through the same helper — the mobile app and the courses client call it.
+ * through the same helper — the courses client calls it.
  *
  * Paid content is gated here as well as on the page. A lesson the account
  * cannot open must not pay for itself, or the paywall becomes an XP dispenser.
@@ -61,8 +63,13 @@ async function canOpen(lesson: ResolvedLesson): Promise<boolean> {
     if (isFreeGrammarLesson(lesson.index)) return true;
     return getSessionIsPro();
   }
-  // Course lessons keep their historical behaviour (the page gates them), and
-  // `/grammar` is open to every account.
+  if (lesson.kind === "curriculum") {
+    // The kind matters: checkpoints are free to everyone, and dropping the
+    // argument answered "not free" for every one of them.
+    if (isGrammarNodeFree(lesson.nodeId ?? "", lesson.nodeKind)) return true;
+    return getSessionIsPro();
+  }
+  // Course lessons keep their historical behaviour (the page gates them).
   return true;
 }
 
@@ -102,6 +109,19 @@ export async function POST(request: Request) {
       key: lesson.key,
       minutes: lesson.minutes,
       xp: XP_PER_LESSON + bonus,
+    });
+
+    // `awarded` is false on a re-finish (the completion map is idempotent), so
+    // it carries the difference between "learned something" and "opened it
+    // again" without a second event name — which is what this comment claimed
+    // while the property was not actually sent, leaving the funnel unable to
+    // tell a first completion from a reread.
+    trackServerAsync("lesson_completed", user.uid, {
+      kind,
+      key: lesson.key,
+      flawless: body.flawless === true,
+      bonus,
+      awarded: result.firstTime,
     });
 
     return NextResponse.json({ ok: true, key: lesson.key, bonus, ...result });

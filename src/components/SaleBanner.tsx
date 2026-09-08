@@ -100,7 +100,11 @@ function PromoBar({
   return (
     <div
       ref={barRef}
-      className={`relative bg-gradient-to-r from-primary to-primary-hover text-white ${isFullScreen ? "w-screen min-[901px]:-ml-[180px]" : "w-full"}`}
+      /* `promo-bar` is a styling hook, not a style: it carries no rules of its
+         own here and exists so a surface can restyle the bar without this
+         component learning which surfaces exist. The landing page uses it to
+         lay the bar on the hero's sky — see `.imora-landing` in globals.css. */
+      className={`promo-bar relative bg-gradient-to-r from-primary to-primary-hover text-white ${isFullScreen ? "w-screen rail-escape" : "w-full"}`}
     >
       <div className="mx-auto flex max-w-5xl items-center justify-center gap-2.5 px-10 py-2 sm:gap-3.5 sm:px-12">
         {icon}
@@ -127,7 +131,12 @@ function PromoBar({
 
         <Link
           href={href}
-          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1 text-[12.5px] font-black text-primary-hover shadow-[0_1px_2px_rgba(15,23,42,0.12)] transition-transform hover:scale-[1.03] active:scale-100 max-sm:px-2.5 max-sm:text-[11.5px]"
+          /* `promo-bar__cta` is the second styling hook, and it exists for the
+             same reason as `promo-bar`: a surface restyles the pill without
+             this component learning which surfaces exist. The landing uses it
+             to demote the pill to a ghost — see `.imora-landing` in
+             globals.css. */
+          className="promo-bar__cta inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1 text-[12.5px] font-black text-primary-hover shadow-[0_1px_2px_rgba(15,23,42,0.12)] transition-transform hover:scale-[1.03] active:scale-100 max-sm:px-2.5 max-sm:text-[11.5px]"
         >
           <span className="max-sm:hidden">{cta}</span>
           <span className="sm:hidden">{ctaShort ?? cta}</span>

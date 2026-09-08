@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 
 import { SpeedClient } from "./speed-client";
+import { VocabGameGate } from "../game-gate";
+
+/* Per request: the Pro gate below reads the session cookie. Nothing here was
+   worth prerendering anyway — the room is a client sitting, and its metadata
+   (which is what search sees) is static either way. */
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Speed Round — IELTS Vocabulary Practice",
@@ -9,7 +15,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://imora.uz/vocabulary/speed" },
 };
 
-export default function SpeedPage() {
+export default async function SpeedPage() {
   // No shell here: the client renders its own — see collocations/page.tsx.
-  return <SpeedClient />;
+  return (
+    <VocabGameGate game="speed" title="Speed Round">
+      <SpeedClient />
+    </VocabGameGate>
+  );
 }

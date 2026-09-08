@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * BBC Learning English — sync episodes to Cloudflare R2 + update episodes.json
+ * BBC Learning English — sync episodes to Cloudflare R2 + write content/podcast/episodes/<id>.json
  *
  * Supports four shows:
  *   6min          6 Minute English (default)           p02pc9tn
@@ -20,13 +20,13 @@
  */
 
 import { readFileSync, writeFileSync, mkdirSync, unlinkSync } from "node:fs";
+import { loadEpisodes, saveEpisode } from "../lib/podcast-episodes.mjs";
 import { resolve, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { S3Client, PutObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 
 const ROOT = resolve(dirname(new URL(import.meta.url).pathname), "../..");
-const EPISODES_JSON = join(ROOT, "src/data/bbc/episodes.json");
 
 // ── show configs ──────────────────────────────────────────────────────────────
 const SHOWS = {
@@ -434,14 +434,6 @@ async function uploadToR2(buffer, key) {
   }));
 }
 
-// ── episodes.json ─────────────────────────────────────────────────────────────
-function loadEpisodes() {
-  try { return JSON.parse(readFileSync(EPISODES_JSON, "utf-8")); } catch { return []; }
-}
-function saveEpisodes(eps) {
-  mkdirSync(dirname(EPISODES_JSON), { recursive: true });
-  writeFileSync(EPISODES_JSON, JSON.stringify(eps, null, 2) + "\n");
-}
 
 // ── sync one episode ──────────────────────────────────────────────────────────
 async function syncEpisode(item, existing) {
@@ -552,11 +544,9 @@ for (const item of toSync) {
   try {
     const ep = await syncEpisode(item, episodeMap.get(item.progId));
     if (!ep) continue;
-    const idx = episodes.findIndex((e) => e.id === ep.id);
-    if (idx !== -1) episodes[idx] = ep; else episodes.unshift(ep);
     if (!dry) {
-      saveEpisodes(episodes);
-      console.log(`  ✓ episodes.json updated (${episodes.length} total)`);
+      saveEpisode(ep);
+      console.log(`  ✓ content/podcast/episodes/${ep.id}.json written — run npm run bbc:gen-index`);
     }
   } catch (err) {
     console.error(`  ✗ Failed: ${err.message}`);

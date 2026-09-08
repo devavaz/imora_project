@@ -4,7 +4,7 @@ import { useMemo } from "react";
 
 import { usePro } from "@/hooks/usePro";
 import { useSavedWords } from "@/hooks/useSavedWords";
-import { canAccess, isFreeVocabDeck } from "@/lib/pro/access";
+import { useVocabCorpus } from "@/hooks/useVocabCorpus";
 import {
   isDynamicFocus,
   isInFlight,
@@ -13,29 +13,40 @@ import {
 } from "@/lib/vocab/focus";
 import { MY_WORDS_DECK_ID } from "@/lib/vocab/saved";
 import { wordKey, type VocabProgressMap } from "@/lib/vocab/srs";
-import { DECKS, type Word } from "./data";
-import { getDeckWords } from "./pools";
+import {
+  deckHeadwords,
+  deckIsOpen,
+  openWords,
+  type VocabCorpus,
+  type VocabWord,
+} from "@/lib/vocab/wire";
+import type { Word } from "./data";
+
+/** A corpus body as a fresh card — progress is merged in later by the caller. */
+export function asCard(w: VocabWord): Word {
+  return { ...w, box: 0, state: "new", due: "New" };
+}
 
 /**
  * The corpus a learner may actually be dealt from, across every deck.
  *
- * One rule, in one place: free accounts get the Essential deck and their own
- * saved words, Pro gets all 22. The mixed review session and every game draw
- * from this — a game that reached past the gate would be a way to read the
- * paid corpus one question at a time.
- *
- * Imports ./pools (~600KB of word bodies), so only surfaces that render actual
- * word content may import this module. The hub counts headwords instead.
+ * The gate is no longer decided here: the server built `corpus` for this
+ * account and left the locked decks' bodies out (`/api/vocab/corpus`), so a
+ * game that reached past it would find nothing to deal. This just lays the
+ * reader's own saved words alongside.
  */
 export function accessibleWords(
-  isPro: boolean,
+  corpus: VocabCorpus,
   saved: ReadonlyArray<Word>,
 ): Array<{ deckId: string; w: Word }> {
   const out: Array<{ deckId: string; w: Word }> = [];
-  for (const d of DECKS) {
-    if (!canAccess(isPro, isFreeVocabDeck(d.id))) continue;
-    const words = d.id === MY_WORDS_DECK_ID ? saved : getDeckWords(d.id);
-    for (const w of words) out.push({ deckId: d.id, w });
+  for (const w of saved) out.push({ deckId: MY_WORDS_DECK_ID, w });
+  for (const deck of corpus.decks) {
+    if (!deckIsOpen(corpus, deck.id)) continue;
+    for (const head of deck.headwords) {
+      const body = corpus.words[wordKey(head)];
+      if (body) out.push({ deckId: deck.id, w: asCard(body) });
+    }
   }
   return out;
 }
@@ -52,24 +63,29 @@ export function useWordPool(): {
 } {
   const { isPro, loading: proLoading } = usePro();
   const { asFlashcards, loading: savedLoading } = useSavedWords();
+  const { corpus, loading: corpusLoading } = useVocabCorpus();
 
   const words = useMemo(() => {
     const seen = new Set<string>();
     const out: Word[] = [];
-    for (const { w } of accessibleWords(isPro, asFlashcards as Word[])) {
+    for (const w of asFlashcards as Word[]) {
+      seen.add(wordKey(w.word));
+      out.push(w);
+    }
+    for (const w of openWords(corpus)) {
       const key = wordKey(w.word);
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push(w);
+      out.push(asCard(w));
     }
     return out;
-  }, [isPro, asFlashcards]);
+  }, [corpus, asFlashcards]);
 
   return {
     words,
     saved: asFlashcards as Word[],
     isPro,
-    loading: proLoading || savedLoading,
+    loading: proLoading || savedLoading || corpusLoading,
   };
 }
 
@@ -84,15 +100,15 @@ export function useWordPool(): {
  * two. So the question comes from the focus and the distractors come from
  * everything the account can open.
  *
- * Both halves stay behind the Pro gate — `useWordPool` above is still the only
- * place that rule is applied, so a focus can narrow the corpus but never reach
- * past it.
+ * Both halves stay behind the Pro gate — the server applied it when it built
+ * the corpus, so a focus can narrow the corpus but never reach past it.
  */
 export function useFocusPool(
   focusId: FocusId,
   entries: VocabProgressMap,
 ): { pool: Word[]; corpus: Word[]; isPro: boolean; loading: boolean } {
   const { words: corpus, saved, isPro, loading } = useWordPool();
+  const { corpus: wire } = useVocabCorpus();
 
   const pool = useMemo(() => {
     if (focusId === "all") return corpus;
@@ -109,12 +125,13 @@ export function useFocusPool(
     // headword sitting in two decks is still the one card the games need it
     // to be.
     const wanted = new Set(
-      (focusId === MY_WORDS_DECK_ID ? saved : getDeckWords(focusId)).map((w) =>
-        wordKey(w.word),
-      ),
+      (focusId === MY_WORDS_DECK_ID
+        ? saved.map((w) => w.word)
+        : deckHeadwords(wire, focusId)
+      ).map(wordKey),
     );
     return corpus.filter((w) => wanted.has(wordKey(w.word)));
-  }, [corpus, saved, focusId, entries]);
+  }, [corpus, wire, saved, focusId, entries]);
 
   return { pool, corpus, isPro, loading };
 }

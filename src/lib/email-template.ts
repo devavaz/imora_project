@@ -20,13 +20,15 @@
  */
 
 /**
- * Lockup copied from the app nav (`src/components/Navbar.tsx`): a small mark
- * pulled tight against a 26px `font-black` wordmark, so the word carries the
- * header and the icon reads as a mark rather than a glossy tile.
+ * Lockup copied from the app nav (`src/components/Navbar.tsx`): the mark
+ * beside a `font-black` wordmark whose cap height is ~0.66 of the mark's own
+ * box, which is what makes the two read as one size.
  *
- * The nav does the pulling with `-mr-3`. Negative margins are not safe in
- * Outlook, so the tightness comes from the PNG's own transparent inset
- * instead. PNG, not the nav's `/imora.webp`: Outlook's Word engine cannot
+ * The nav sets that gap with `gap-1.5` on a mark cropped to its own edges.
+ * Neither flex gap nor a negative margin is safe in Outlook, so the spacing
+ * here comes from the PNG's own transparent inset instead — which is also why
+ * the sizes cannot simply be copied across. PNG, not the nav's
+ * `/imora.webp`: Outlook's Word engine cannot
  * render WebP. Canonical host, because bare imora.uz 308s to www and not every
  * client's image proxy follows a redirect. And the wordmark is live text,
  * never part of the image — inboxes block images by default and the header

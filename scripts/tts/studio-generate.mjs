@@ -30,11 +30,12 @@ import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { listKokoroTargets } from "./regen-gemini.mjs";
 import { withLock } from "./lock.mjs";
+import { EPISODES_DIR, loadEpisodes } from "../lib/tts-episodes.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../..");
 const SCRIPTS_DIR = join(ROOT, "src/data/tts/scripts");
-const MANIFEST = join(ROOT, "src/data/tts/episodes.json");
+const MANIFEST = EPISODES_DIR;
 const STUDIO_DIR = join(ROOT, ".tmp", "tts-studio");
 const META_PATH = join(STUDIO_DIR, "meta.json");
 
@@ -158,7 +159,7 @@ function inferPublishedProvider(ep) {
 }
 
 function findEpisode(scriptId) {
-  const episodes = existsSync(MANIFEST) ? readJson(MANIFEST, []) : [];
+  const episodes = existsSync(MANIFEST) ? loadEpisodes() : [];
   const matches = episodes.filter((e) => {
     const raw = String(e?.id || "");
     const drill = String(e?.drill?.id || "");

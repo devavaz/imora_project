@@ -9,6 +9,7 @@ import {
   scoreReadingExam,
 } from "@/lib/exam-score";
 import { canAccessTestPack } from "@/lib/pro/server";
+import { trackServerAsync } from "@/lib/analytics/server";
 import { writePracticeSession } from "@/lib/session-write";
 
 export const dynamic = "force-dynamic";
@@ -115,6 +116,19 @@ export async function POST(req: Request) {
         // Keep a compact review payload; full answers already returned to client.
       },
       server_scored: true,
+    });
+
+    // Activation, measured where it cannot be faked: the browser reports a
+    // drill, but a scored exam only exists because the server scored it.
+    // `duplicate` is passed through rather than filtered so a re-submit is
+    // visible instead of silently inflating the count.
+    trackServerAsync("exam_submitted", user.uid, {
+      module: examModule,
+      source,
+      band: scored.band,
+      correct: scored.correct,
+      total: scored.total,
+      duplicate: result.duplicate ?? false,
     });
 
     // Client also calls markTestDone; server can't touch localStorage.
