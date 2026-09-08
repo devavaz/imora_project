@@ -198,6 +198,19 @@ Karaoke timings production source of truth is R2 (`bbc/timings/<id>.json`). Loca
 
 **The episode catalogue is `content/podcast/episodes/<id>.json`, one file per episode**, written by `bbc:sync` / `bbc:backfill-transcripts` through `scripts/lib/podcast-episodes.mjs` and read by `src/lib/content/podcast.ts`: the hub takes the generated `episodes-index.json` (prebuild, pinned by test), an episode page `import()`s the one body it needs. It was a single 2.6MB `episodes.json` parsed whole on every cold start to serve one 5KB transcript, and read with `fs` — which is how the old `/api/podcast/episode` route shipped with no tracing entry and 404'd in production. Run `npm run bbc:gen-index` after a sync (prebuild does it too).
 
+**The listening catalogue is `content/tts/episodes/<id>.json`, one file per
+episode**, written by every `tts:*` script through `scripts/lib/tts-episodes.mjs`
+and read by `src/lib/content/tts.ts`: lists take the generated
+`episodes-index.json` (prebuild, pinned by test), and opening a drill
+`import()`s the one episode it needs. It was a single 3.4MB
+`src/data/tts/episodes.json` — 458 transcripts, question groups and answer keys
+parsed whole on every cold start to serve one ~7KB drill, read with `fs`, and so
+carried by a hand-kept `outputFileTracingIncludes` entry that is now gone. The
+index row carries an explicit `episode` pointer rather than deriving the file
+name from the drill id, because two legacy drills are `tts-` prefixed and a
+naming rule with two exceptions 404s on exactly those. Run `npm run tts:gen-index`
+after any script that adds or renames an episode (prebuild does it too).
+
 TTS synthesis for listening drills:
 ```bash
 npm run tts:validate   # check which drills need audio
@@ -226,7 +239,7 @@ The drawings are generated, not hand-drawn. Specs live in
 `scripts/lib/plan-svg.mjs` renders them.
 
 ```bash
-npm run drills:build-maps        # specs → public/drills/maps/*.svg + patch episodes.json
+npm run drills:build-maps        # specs → public/drills/maps/*.svg + patch the episode files
 npm run drills:build-diagrams    # specs → public/drills/diagrams/*.svg + patch reading drills
 npm run drills:validate-visual   # enforce the task-type rules (see below)
 npm run r2:upload:drills         # public/drills/** → R2 (required — see below)
@@ -379,7 +392,9 @@ digits and mishears an unfamiliar surname), while an LCS match between the two
 word sequences, interpolating across the gaps, finds all of them. Output is
 `src/data/tts/timings/<id>.json`, returned by `POST /api/drills/submit` and
 **listed in `outputFileTracingIncludes`** — it is read with `fs`, and a missing
-one is silent (review simply loses its replay buttons).
+one is silent (review simply loses its replay buttons). It is the only TTS path
+still traced by hand; the episode bodies beside it are `import()`ed from
+`content/tts/episodes/` and trace themselves.
 
 **Not Given now explains itself.** A NOT GIVEN key has no sentence that proves
 it, so the corpus left `evidence` off — and clicking "why?" on 39 questions did
@@ -585,6 +600,24 @@ previous titles and ranges.
 `CAMBRIDGE_LIVE_INDEX=1` forces the live path unconditionally.
 It is imported statically, so Next traces it into every bundle automatically and
 it does **not** depend on `outputFileTracingIncludes`.
+
+**Every content loader builds its path from `process.cwd()`, and NFT cannot
+resolve that — so it traces the whole project root instead.** Measured before
+`outputFileTracingExcludes` was added: `/tests` shipped 8,380 files and 121MB,
+including `CLAUDE.md`, 1,553 markdown files, 122 `.test.ts` files and all
+23.7MB of `scripts/kasb/briefs`, to serve a page that reads the Cambridge books
+and nothing else. Eleven routes carried that, against Vercel's 250MB-per-function
+ceiling — and it grew with every file added anywhere in the repo, research
+dossiers no route reads included.
+
+The excludes in `next.config.ts` are the counterweight, on two rules: nothing
+under `scripts/`, `video/`, a test file or a `.md` is read at runtime by
+anything; and a statically imported JSON file is compiled *into* the route's
+chunk, so the copy under `src/data/**` is dead weight in the function — only
+paths a route reads with `fs` have to survive. `/tests` is 37MB now.
+`check-tracing.mjs` is the guard: cut a directory a route really reads and the
+build fails. Adding that gate is what surfaced the missing
+`/api/courses/**` include, which the whole-repo bail had been hiding.
 
 **Adding a route that reads Cambridge content?** Add it to
 `outputFileTracingIncludes` in `next.config.ts`. The books are read via `fs`, so
@@ -856,6 +889,181 @@ Practice sessions are one XP path; **finishing a lesson is the other**, and it h
 
 Idempotency is the completion map `profiles/{uid}.courseProgress`, not a client flag: **one key, one payout, forever**. Keys are built in `src/lib/lessons/keys.ts` — course keys keep their bare `<skill>/<course>/<lesson>` shape; the others are namespaced (`admission/…`, `curriculum/…`, `grammar/…`). Write them as a **dotted path** (`courseProgress.<key>`): `set(..., {merge:true})` on this store *replaces* a top-level object instead of deep-merging it (`lib/db/patch.ts`), so the nested form wipes the whole map and re-arms the XP guard for every lesson already paid for. `src/lib/lessons/award.test.ts` locks that down.
 
+### Course covers — art plates with the type still live
+
+A `/courses` book is a *cover*, and where a course has a generated plate under
+`public/courses/<skill>/<slug>.webp` that plate replaces the series board
+entirely: the deep/pale alternation, the cloth weave and the blind-stamped
+skill device all come off, because a plate already has a subject. The title
+stays real DOM text on top — the Uzbek carries `oʻ`/`gʻ` digraphs that image
+models mangle every other run, and a title baked into a raster cannot be
+reworded, translated, read aloud or indexed.
+
+**The whole title is set, at one size.** It used to be split twice — a kicker
+lifted off the colon and set in 11px caps, and the free-standing function words
+dropped to 0.55em after Norman's "The DESIGN of EVERYDAY THINGS" — between them
+three quarters of some titles arrived shrunk. The function-word *binding* stays
+(the pair never breaks across lines, so "va" opens its phrase's line instead of
+stranding at the end of the one before); only the size change went.
+
+**The three colours are measured off the plate, never typed beside it.**
+
+```bash
+npm run courses:covers -- <plate.png> --slug=<course-slug>
+npm run courses:covers -- <plate.png> --slug=ielts-101 --stock='#F3F0E7'
+npm run courses:covers -- <plate.png> --slug=… --stock='#E3DAC6' --keep-alpha
+npm run courses:covers -- <plate.png> --slug=… --place=bottom
+npm run courses:covers -- <plate.png> --slug=… --ink=light
+npm run courses:covers -- --all --from=~/Desktop     # after changing a constant
+```
+
+`scripts/courses/build-cover-plates.mjs` writes the asset and the slug's entry
+in `src/data/courses/cover-plates.json`, which the card reads. Hand-picking
+does not survive two dozen covers: the ink has to clear 4.5:1 against
+everything the type actually crosses, which is not the swatch list in the
+brief. Plate 01's brief names Graphite `#22252A` — 4.2:1 on that plate's own
+signal orange, fine under the display size and short under the imprint set in
+the same colour.
+
+- `ground` is the plate's dominant colour: what stands behind the board before
+  the image decodes. It is **not** the spine on a plated cover — the artwork
+  already runs through that strip, so the spine there is neutral shading and
+  the plate's own colours carry through it.
+- `ink` and `footInk` are black-ish or white-ish — **the one the plate itself
+  asks for**, with the veil spent making that work, and the other taken only
+  where the preferred one cannot clear AA at any veil. The first cut picked
+  whichever was *cheapest to rescue* and it was wrong in a way no contrast
+  number catches: a Blue Note sleeve came back with black type on it, because
+  black was cheaper than white over a cream speaker cone, and a heavy wash
+  across a midnight sleeve to make black legible is two mistakes reinforcing
+  each other. `--ink=light|dark` overrides the read outright and raises the cap
+  — a named ink is a decision, and the machine's job is then to find the veil
+  that carries it or fail out loud. Plate 06 is set that way and takes a 0.75
+  veil, which is a near-solid header block, which is also what those sleeves
+  have. Title and imprint choose separately; `footInk` appears only where they
+  differ, because a cover setting white over a dark sky and black on a pale
+  foot is a cover, not an inconsistency.
+- `scrim` and `footScrim` are how much of the plate to lay back under each,
+  raised in 0.05 steps only until the ink clears AA and absent where it cleared
+  unaided. **The veil moves toward the ink's opposite, not toward the band's
+  average**, and that is the difference between the machinery working and not:
+  plate 04 sets its title over black bars and cadmium yellow at once and plate
+  06 over midnight blue and a cream speaker cone, and no ink clears a band
+  holding both ends of the scale. Veiling toward the middle moves neither end
+  anywhere; veiling toward the plate's own lightest field under a dark ink
+  collapses the range from the side the ink needs. The two bands are measured
+  apart, and the foot may go almost opaque (0.85 against the title's 0.55) —
+  it is the last tenth of the board, where a solid panel under a publisher's
+  mark is ordinary practice. **The foot band is the mark's own footprint, not
+  the width of the board** — "— IMORA · MINDSET" is eight per cent of the
+  height and reaches barely past halfway across. Measured full-width it dragged
+  in artwork the mark never touches, and the veil that bought the contrast back
+  was a visible slab across the foot of two covers.
+- `build` records what a person decided: the source file name and any
+  `--stock` / `--keep-alpha` / `--place` / `--ink`. Without it the shelf is not
+  reproducible — the sources are 3.5MB apiece and live outside the repo, so a
+  change to a band constant would mean remembering, one cover at a time, which
+  needed what. `npm run courses:covers -- --all --from=~/Desktop` rebuilds
+  every plate from its own record, and is the right move after touching any
+  constant here, since they all invalidate at once.
+
+Three things the script learned the hard way, each of which produced a
+confident wrong answer first:
+
+1. **Everything is measured on a *blurred* copy.** Pixel for pixel, plate 01
+   scores 2.7:1 and fails: its three graphite hairlines are 12% of the title
+   band and own the 3rd percentile, so the arithmetic concludes no ink can be
+   read over a cover that is, to the eye, cream. Type does not have to clear a
+   hairline, it has to clear the field the hairline is drawn on. Blurred at
+   roughly one stroke of the display type it scores 5.2:1, which is what it
+   looks like.
+2. **`.raw()` hands back whatever channel count the pipeline carries, and
+   `flatten` leaves the alpha band in place once `ensureAlpha` has added one.**
+   Read the stride off the result. At an assumed 3-byte stride the sampler
+   walks the plate diagonally and reports cream hairlines as saturated blue.
+3. **A plate that is nowhere solid keeps its colours and loses its alpha.** A
+   cut-out is solid somewhere — plate 01 is 56% at full alpha and 43% at zero,
+   because an arc has an interior and an edge. A model that simply rendered a
+   dark or delicate image *translucent* never commits: plates 06, 07, 09 and 10
+   top out at 0.2% solid or less. Compositing those onto a stock is not
+   honouring an intention, it is fading the artwork by whatever alpha the model
+   picked — plate 07's spectrogram came out a bare grid with a thread of green
+   through it, having lost every block of colour it was drawn with. `solid <
+   2%` discards the alpha and keeps the full frame; `--keep-alpha` overrides
+   for a plate that really is a faint device on its stock (plate 11 is one).
+   Solidity, not "how much alpha sits mid-range": gpt-image-1 renders an opaque
+   sheet at 210-250, so mid-range describes a fifth of plate 02 — an ordinary
+   engraving with a ragged edge — as readily as a genuinely see-through plate.
+4. **The trim is the box the drawing occupies, not a fringe rule.** The model
+   leaves colour noise under a soft alpha ramp at the trim *and* the briefs ask
+   for a 3% margin, so the plate arrives as an object floating in a frame. The
+   card wants a board — a mat inside a book cover reads as a mistake — so
+   everything under half alpha is the frame. An alpha that was discarded is not
+   asked where the trim is.
+
+**Each cover sets its title in its own school's face.** With one typeface
+across the shelf the artwork was two dozen different books and the type was one
+template — a 1548 treatise and a 1959 Swiss cover wearing the same grotesque,
+which is the single thing that made a wall of distinct plates still read as a
+system output. `src/app/courses/[skill]/cover-type.ts` is that art direction:
+face, weight, case and tracking per slug. Three families load in
+`src/app/courses/layout.tsx` and nowhere else, the way the exam layout scopes
+its own — EB Garamond for the historical plates, Archivo Narrow for the sleeve
+and the poster, IBM Plex Mono for the technical monograph; the modern covers
+keep Geist, which is what a neutral grotesque is for.
+
+**That file is hand-authored and `cover-plates.json` is not**, and the line
+between them is which side the contrast arithmetic depends on:
+
+- A **face, weight, case or tracking** cannot move the type off the band that
+  was measured, so it is art direction and lives in `cover-type.ts`.
+- **Where the title sits** can, so it is `--place=top|bottom` on the script and
+  lands in the registry beside the ink. Plate 11 sets low, with its imprint
+  under it, the order a sixteenth-century title page uses.
+- Each face declares its own **average character advance**, because `fitScale`
+  needs it to know how large a title can be set before its longest word runs
+  off the board. A condensed grotesque sets the same word two thirds the width
+  of Geist and caps set it wider than lower-case; one constant either wastes a
+  third of the board or overshoots the trim. Getting it wrong errors nothing.
+
+**A measurement and a render have to model the same veil.** The script scores a
+*flat* scrim over the title band; the card first drew a gradient that had faded
+to nothing by half that depth, so plate 04's last line landed past the fade, in
+black caps, on a black bar. The scrim now holds at full strength across the
+measured band and feathers below it. The band itself ends at **46%** — where
+the longest title on the shelf actually stops — and not the 60% it began at, on
+the reasoning that a title *could* run deeper: that cost plate 04 its Mondrian
+to a 35% cream wash for the sake of a panel starting below the last line.
+Narrowing it dropped seven of eleven covers to no title scrim at all.
+
+**Plate 07 renders darker than its source and that is the honest read.** Its
+colour is carried entirely in a low alpha channel; unpremultiplying to recover
+it amplifies the trim noise into white blowouts across the whole border. If the
+blocks matter, regenerate it on an opaque ground rather than post-processing.
+
+**The files are served straight from `/public`, not through `next/image`.**
+They are pre-compressed to 480x640 at q72 — ~24KB each, 489KB for the twenty
+on the shelf — so the optimizer has nothing left to win and costs a round trip
+per cover on a cold CDN. The first four in a section load eagerly and the rest
+lazily.
+
+The size is measured off the card, not assumed. The grid is `grid-cols-2
+md:grid-cols-3 lg:grid-cols-4`, so 4-up on a 1416px window is a ~224 CSS px
+card and 2-up on a 390px phone is ~161 — the widest anyone renders is 483 on a
+3x phone. It shipped at 540x720 (3.3x the phone card) and dropping to 480 took
+the shelf from 712KB to 489KB with nothing visible changing. **Quality is not
+the lever and neither is the format**: over the whole shelf q72 -> q50 saves
+18% and starts eating the cloth weave, the guilloche and the engraved
+hatching, and AVIF came in at 98% of WebP — these plates are texture, which is
+the one thing lossy compression cannot cheapen quietly.
+
+One dev trap, now sidestepped but worth knowing: Next caches optimized images
+at **`.next/dev/cache/images`, not `.next/cache/images`**. While the covers
+went through `next/image`, rebuilding a plate under the same filename kept
+serving the previous one — including its alpha, which showed as the whole board
+flooding with `ground` — and clearing the wrong directory looked like the change
+simply had no effect.
+
 ### Unpublished courses (`internal`)
 
 A skill in `curriculum.json` may carry `"internal": true`, and
@@ -982,6 +1190,7 @@ npm run kasb:trim -- it                     # pull over-long answers back inside
 npm run kasb:field-copy                     # translate the field catalogue
 npm run kasb:job-names                      # translate the plate names
 npm run kasb:admission-map                  # re-freeze the /admission join
+npm run kasb:gen-index                      # rebuild research-index.json (prebuild does it too)
 npx vitest run src/data/kasb/kasb.test.ts
 ```
 
@@ -999,6 +1208,38 @@ ids and every other model on the same account answers — and `--fallback` canno
 help, because it swaps the CLI, not the model. Diagnose with three probes, not
 one: list the models, then send a one-word prompt to the default and to a named
 model. `KASB_MODEL` picks it.
+
+**A field's research is loaded per field, and there are two doors onto a
+map.** `fieldJobsBare(slug)` is synchronous and gives the plates as the field
+module authored them — id, name, kind, pay, coordinates, first-pass Uzbek.
+`fieldJobs(slug)` is **async** and gives the same plates with the researched
+answers merged in, importing that one field's dossier on the way. The bare door
+is for anything that walks every field (the sitemap, the shortlist index,
+`generateStaticParams`, the quiz's candidate pool — none of them prints a
+researched answer); the async door is for anything that renders a panel.
+
+The async one keeps the plain name on purpose: a caller that reaches for the
+research and forgets gets a `Promise<Job[]>` and a type error, rather than a
+page that quietly renders the pre-research first pass. `landing-facts.test.ts`
+is the standing example — it checks that a landing tile quotes the *researched*
+English verbatim, and `fieldJobsBare` would have passed its structural half
+while comparing the quote against the wrong text.
+
+Before the split, `content.ts` and `sources.ts` statically imported all 51
+dossiers and all 51 citation lists, and `it.ts` merged the lot at module load.
+That compiled to a single **16.1MB** server chunk that every kasb route pulled
+in whole: measured, **145ms and 32MB of heap on a cold instance to render one
+job**. Now it is one ~320KB chunk per field — 3ms and 1.5MB. Static `import()`
+rather than `fs`, per `content/README.md` rule 5, so Next traces each chunk and
+there is no `outputFileTracingIncludes` entry to forget.
+
+**"Which jobs are researched" is a question about the corpus, so it does not
+open the corpus.** `researchedJobIds` and `sourcedJobIds` read the generated
+`src/data/kasb/research-index.json` (41KB) — the quiz asks it of ten fields on
+every request, which used to mean loading ten dossiers. Rebuild with
+`npm run kasb:gen-index` (`prebuild` runs it); `kasb.test.ts` re-derives it from
+the corpora and fails on drift, the same guard `catalog-index.test.ts` puts on
+its index.
 
 **The split between hand-authored and generated is the thing to preserve.** A
 field module (`src/data/kasb/<field>.ts`) owns geometry, names, edges and a
@@ -1076,6 +1317,31 @@ after editing a package's stat strip. **Seven of the
 TOEFL, plus France, Spain and Czechia — so the label always travels with the
 value, and a test asserts those seven are never marked IELTS.
 
+### Universities (`/admission/universities`) — a cited corpus, not a table
+
+The list ships **entry band, tuition and next deadline with the university's
+own page cited behind each figure**, because those three numbers are the three
+most-misreported in this market and a student cannot tell a real fee from an
+agency's fee without the link. **A row is a university at a level**: `tum-ba`
+and `tum-ma` are two records with their own citations, and the toolbar's degree
+filter (bachelor's by default) shows one level at a time — a master's fee under
+a bachelor's fee in the same column is the comparison this screen exists to
+prevent. Page copy counts *universities*, not rows. `npm run uni:research` drives the **opencode**
+CLI (`websearch` + `webfetch`) to produce one JSON record per university, and
+`scripts/admission/uni-schema.mjs` **rejects a record whose band, tuition or
+deadline is cited anywhere but the university's own domain**. The reader sees
+that as the "Sources" button in the expanded row. Full pipeline:
+`scripts/admission/UNIVERSITIES.md`.
+
+Two things not to undo. **The sample fallback is load-bearing**:
+`getUniversities()` serves the invented `universities-mock.ts` while
+`content/admission/universities/index.json` is empty and reports
+`source: "sample"`, and that single value drives the amber notice, the per-row
+"not yet verified" label and `robots: noindex` on the page — the day the first
+researched record lands, all three flip on their own. And the list component is
+`"use client"`, so it receives rows **as props from the page**; the loader is
+`server-only` and `content/` never enters the bundle.
+
 ### Product news
 
 `/news` is the changelog the app shows its own learners, and `src/data/news.ts` is the publish button: add an entry at the top of `NEWS`, deploy, done. No Firestore collection and no admin screen — news is written by the team, not a user, so a TS file that ships with the build cannot render a half-written draft. `news.test.ts` fails on an out-of-order list, a duplicate id or an off-site link.
@@ -1089,6 +1355,56 @@ Each post also has a permalink at `/news/<id>` (public, in the sitemap, `generat
 The pure half of the logic (dates, the unread rule) is `src/lib/news-core.ts`, not `news.ts` — the permalink renders on the server, and a `"use client"` module's exports are references there, not callable functions. Same reason the category chip lives in `post-parts.tsx`: Phosphor icons render through a React context and cannot mount in a server component.
 
 `MoreMenu` owns the badge and is the only route to News at every width — the rail's scrolling nav puts it below the fold on a 900px window, and its pinned footer has no slot to spare. Nothing else may render the count, or the same unread state gets drawn twice and drifts.
+
+### The barrel rule — enforced, not remembered
+
+**No module may statically import a whole corpus**, and
+`src/data/content-barrels.test.ts` is what says so. It walks `src/data`,
+`src/lib/content` and `content`, follows each module's *static* relative
+imports transitively, and fails when one pulls in more than 1MB.
+
+This is the one architectural defect this codebase kept rebuilding. Three times
+a content type was authored as one file per item and then gathered into a module
+with one `import` per item — vocabulary decks, kasb field dossiers, admission
+lesson bodies. Every time the bundler compiled that barrel into a single chunk
+holding the whole library, and every route touching any part of it loaded all of
+it. Measured before the fixes: kasb 16.1MB in one chunk, 145ms and 32MB of heap
+on a cold instance to render one job page; admission 4.2MB, carried by
+`/api/bot/telegram` and `/api/telegram/daily`, whose job is to send one reminder
+message (4.5MB parsed to write it; 152KB now). Each was found by symptom, months
+later, by someone measuring a slow route.
+
+**The budget is bytes, not imports, because counting siblings cannot tell the
+two shapes apart.** `italy.bodies.ts` gathers that one package's fifteen lessons
+and *is* the unit loaded lazily — 172KB, correct as written. `bodies.ts`
+gathered all thirty packages and was the defect. Both are "one import per item";
+only one grows with the library.
+
+The fix is always the same, and it is `content/README.md` rule 5: a **registry
+of `() => import(…)`** keyed by id, resolved for the item actually asked for.
+`src/lib/content/vocabulary.ts`, `src/data/kasb/content.ts` and
+`src/data/admission/bodies.ts` are the three worked examples. Next traces each
+chunk on its own, so nothing is lost and no `outputFileTracingIncludes` entry is
+needed.
+
+Two consequences worth knowing before you hit them:
+
+- **The accessors become async, and that is the guard.** `fieldJobs`,
+  `lessonBody`, `getAdmissionLessonSources`, `packageLessons`,
+  `formatAdmissionPlanMessage` and `computePlanStats` all return promises now. A
+  caller that forgets gets a type error rather than a page that quietly renders
+  the wrong thing — which is why `fieldJobs` kept the plain name and the cheap
+  synchronous door is `fieldJobsBare`.
+- **A route still *carries* every chunk; it just stops *loading* them.** NFT has
+  to trace every `import()` target, so the function's disk size barely moves.
+  The win is cold-start parse and heap, and that is the number to measure.
+
+`READ_WHOLE` in the test is the exemption list. An entry is a claim that every
+byte is needed on every read, with the reason — `src/data/kasb/it.ts` is there
+because the sitemap and the quiz pool genuinely walk all 55 fields' geometry. It
+is not a way to silence a finding: if the module is read one item at a time, it
+belongs in a registry instead. A second test fails if an exemption names a file
+that no longer exists.
 
 ### Content cache
 
@@ -1122,7 +1438,7 @@ directly.
 | Folder | What lives there |
 |---|---|
 | `scripts/courses/` | Courses, lessons, curriculum (the grammar spine) — author → verify → publish |
-| `scripts/admission/` | Admission-package lessons (`/admission`) |
+| `scripts/admission/` | Admission-package lessons (`/admission`) **and** the researched universities corpus — see `scripts/admission/UNIVERSITIES.md` |
 | `scripts/kasb/` | Career-map research (`/kasb`) |
 | `scripts/cambridge/` | Exam-book import: PDF → OCR → structured test JSON |
 | `scripts/bbc/`, `scripts/voa/`, `scripts/librivox/` | Outside audio sources |

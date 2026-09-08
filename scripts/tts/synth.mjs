@@ -31,6 +31,7 @@ import { execFileSync } from "node:child_process";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { PollyClient, SynthesizeSpeechCommand } from "@aws-sdk/client-polly";
 import { withLock } from "./lock.mjs";
+import { loadEpisodes, replaceAllEpisodes } from "../lib/tts-episodes.mjs";
 import { sfxClip, roomToneMix, SFX_CUES } from "./sfx.mjs";
 
 const SHELL_ENV_KEYS = new Set(Object.keys(process.env));
@@ -720,23 +721,19 @@ const rawType = script.drill.group.type;
 const questionType = TYPE_ALIASES[rawType] || rawType;
 const group = { ...script.drill.group, type: questionType };
 const transcript = script.turns.map((t) => `${t.speaker}: ${t.text}`).join("\n");
-const manifestPath = join(process.cwd(), "src/data/tts", "episodes.json");
 const manifestLock = join(process.cwd(), ".tmp", "episodes.json.lock");
 /**
- * Read-modify-write episodes.json under the same lock upload-r2.mjs takes, so
+ * Read-modify-write the corpus under the same lock upload-r2.mjs takes, so
  * concurrent studio jobs (the admin console runs up to 4) cannot clobber each
- * other's entries. `mutate` gets a freshly-read manifest and mutates in place.
+ * other's entries. `mutate` gets a freshly-read manifest and mutates in place;
+ * `replaceAllEpisodes` writes back only the files that changed and removes any
+ * entry the mutation dropped.
  */
-function patchManifest(mutate, { trailingNewline = true } = {}) {
+function patchManifest(mutate) {
   withLock(manifestLock, () => {
-    const manifest = existsSync(manifestPath)
-      ? JSON.parse(readFileSync(manifestPath, "utf8"))
-      : [];
+    const manifest = loadEpisodes();
     mutate(manifest);
-    writeFileSync(
-      manifestPath,
-      JSON.stringify(manifest, null, 2) + (trailingNewline ? "\n" : ""),
-    );
+    replaceAllEpisodes(manifest);
   });
 }
 
@@ -790,7 +787,7 @@ if (WIRE) {
       manifest.push(entry);
     }
   });
-  console.log(`Wrote clean manifest entry → src/data/tts/episodes.json (drill id / source without tts)`);
+  console.log(`Wrote clean episode file → content/tts/episodes/ (drill id / source without tts)`);
   console.log(`Next: node scripts/tts/upload-r2.mjs ${scriptId}`);
 } else {
   // ── legacy mode: self-upload to R2 (key tts/<id>.mp3) + tts-prefixed drill id ──
@@ -830,5 +827,5 @@ if (WIRE) {
     const idx = manifest.findIndex((e) => e.id === scriptId);
     if (idx >= 0) manifest[idx] = entry; else manifest.push(entry);
   }, { trailingNewline: false });
-  console.log(`Wrote manifest entry → src/data/tts/episodes.json`);
+  console.log(`Wrote episode file → content/tts/episodes/`);
 }

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { bindTelegramChat, findUidByChat } from "@/lib/telegram/link";
 import { sendTodaysPlan } from "@/lib/telegram/daily";
+import { sendAdmissionPlan } from "@/lib/telegram/admission";
 import {
   handleAdminProCommand,
   isAdminProCommand,
@@ -21,6 +22,8 @@ import {
  *   - `/start`            → welcome + a "get code" button
  *   - `/start auth_<n>`   → one-tap sign-in: ask the user to confirm a browser
  *   - `/login`            → mint a 6-digit code and send it
+ *   - `/today`            → the day's study plan on demand
+ *   - `/admission`        → the outstanding steps of the admission plan
  *   - the "Renew" button  → mint a fresh code in place
  *   - admin Pro cmds      → /pro /revokepro /whois (TELEGRAM_ADMIN_CHAT_IDS)
  *
@@ -129,7 +132,7 @@ async function consumeLinkToken(token: string, from: TgUser): Promise<boolean> {
 
 const LINKED_OK =
   "✅ Bog'landi! Endi har kuni ertalab kunlik rejangizni shu yerda yuboraman.\n\n" +
-  "Linked! I'll send your daily study plan here each morning. Send /today to see today's, or /stop to pause.";
+  "Linked! I'll send your daily study plan here each morning. Send /today to see today's, /admission for your admission checklist, or /stop to pause.";
 
 const WELCOME =
   "👋 *Imora*ga xush kelibsiz!\n\n" +
@@ -295,6 +298,32 @@ export async function POST(request: Request) {
         });
       } else {
         await sendTodaysPlan(uid, { force: true });
+      }
+      return NextResponse.json({ ok: true });
+    }
+
+    // ── /admission — the outstanding steps of the package in progress ──
+    // Uzbek reply, unlike the rest of this bot: every line of it is lesson text
+    // from the admission library, which is written in Uzbek. See
+    // `lib/telegram/admission`.
+    if (msg?.text && /^\/admission\b/.test(msg.text.trim())) {
+      const uid = await findUidByChat(msg.chat.id);
+      if (!uid) {
+        await callTelegram("sendMessage", {
+          chat_id: msg.chat.id,
+          text: "You're not linked yet. Open Imora → Profile → Link Telegram first.",
+        });
+      } else {
+        const res = await sendAdmissionPlan(uid);
+        if (!res.sent) {
+          await callTelegram("sendMessage", {
+            chat_id: msg.chat.id,
+            text:
+              res.reason === "nothing-open"
+                ? "Belgilanmagan qadam yo\u2019q. Yangi paketni oching: imora.uz/admission"
+                : "Hozir yuborib bo\u2019lmadi \u2014 birozdan keyin urinib ko\u2019ring.",
+          });
+        }
       }
       return NextResponse.json({ ok: true });
     }

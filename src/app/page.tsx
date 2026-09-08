@@ -13,12 +13,12 @@ export const dynamic = "force-static";
 export const metadata: Metadata = {
   title: "Imora — IELTS, Study Abroad and Career Guidance",
   description:
-    "Prepare for IELTS on real Cambridge tests with AI marking, compare 23 study destinations by fee, entry score and deadline, build the application with a mentor, and map 800+ careers by pay, entry route and the English they require.",
+    "Prepare for IELTS on real Cambridge tests with AI marking, compare 29 study destinations by fee, entry score and deadline, build the application with a mentor, and map 800+ careers by pay, entry route and the English they require.",
   alternates: { canonical: siteUrl },
   openGraph: {
     title: "Imora — IELTS, Study Abroad and Career Guidance",
     description:
-      "From your first mock to your first payslip. Real Cambridge tests · AI marking on all four skills · 23 study destinations · 51 career maps.",
+      "From your first mock to your first payslip. Real Cambridge tests · AI marking on all four skills · 29 study destinations · 55 career maps.",
     url: siteUrl,
     type: "website",
     images: ogImages,
@@ -47,7 +47,7 @@ const faqSchema = {
       name: "What is Imora?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Imora is an education and career guidance platform for students in Uzbekistan. It covers the whole path in one place: IELTS preparation on real Cambridge tests with AI marking, choosing a study destination from 23 country tracks, building the application with a mentor, and mapping the careers a degree actually leads to.",
+        text: "Imora is an education and career guidance platform for students in Uzbekistan. It covers the whole path in one place: IELTS preparation on real Cambridge tests with AI marking, choosing a study destination from 29 country tracks, building the application with a mentor, and mapping the careers a degree actually leads to.",
       },
     },
     {
@@ -63,7 +63,7 @@ const faqSchema = {
       name: "Which countries can I study in, and what do they require?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Imora publishes 23 destination tracks — including Türkiye, South Korea, Italy, Germany, Poland, Hungary, the United Kingdom, Canada, the United States, Japan, the UAE and Malaysia — each with its published annual fee range, its application deadline and the score it asks for. Entry scores differ: Korea from IELTS 5.5, Türkiye and Italy from 6.0, Germany from 6.5. Seven destinations are not gated on IELTS at all but on German, TOEFL, JLPT or HSK, and each track states which.",
+        text: "Imora publishes 29 destination tracks — including Türkiye, South Korea, Italy, Germany, Poland, Hungary, the United Kingdom, Canada, the United States, Japan, the UAE and Malaysia — each with its published annual fee range, its application deadline and the score it asks for. Entry scores differ: Korea from IELTS 5.5, Türkiye and Italy from 6.0, Germany from 6.5. Seven destinations are not gated on IELTS at all but on German, TOEFL, JLPT or HSK, and each track states which.",
       },
     },
     {
@@ -71,7 +71,7 @@ const faqSchema = {
       name: "Does Imora help with choosing a career or a major?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Yes. Imora maps 51 fields — from IT, finance and medicine to nuclear engineering, gemmology and speech therapy — as landscapes of real jobs rather than lists of majors. Each job says what a working day in it is, whether it requires a degree, how long it takes to a first salary, the English level it asks for, and whether you can do it remotely from Uzbekistan, only in the country you move to, or only by moving again.",
+        text: "Yes. Imora maps 55 fields — from IT, finance and medicine to nuclear engineering, gemmology and speech therapy — as landscapes of real jobs rather than lists of majors. Each job says what a working day in it is, whether it requires a degree, how long it takes to a first salary, the English level it asks for, and whether you can do it remotely from Uzbekistan, only in the country you move to, or only by moving again.",
       },
     },
     {

@@ -73,7 +73,7 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="flex min-h-screen w-full bg-background min-[901px]:-ml-[180px] min-[901px]:w-screen">
+    <main className="flex min-h-screen w-full bg-background rail-escape min-[901px]:w-screen">
       {/* The panel is decorative and secondary, so it is the half that goes
           first when there is no room: below 1024px the form takes the screen
           on its own rather than shrinking to share it. */}
@@ -125,7 +125,7 @@ export default function LoginPage() {
             type="button"
             onClick={handleGoogle}
             disabled={busy}
-            className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-60"
+            className="btn-ghost flex w-full items-center justify-center gap-2.5 px-4 text-sm font-bold"
           >
             <GoogleLogo size={18} weight="bold" />
             {busy ? "Signing in…" : "Continue with Google"}

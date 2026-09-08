@@ -87,7 +87,7 @@ export default async function NewsPostPage({ params }: Props) {
           {post.href && (
             <Link
               href={post.href}
-              className="mt-5 inline-flex items-center rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.98]"
+              className="btn-solid mt-5 inline-flex items-center px-4 text-sm font-bold"
             >
               {post.hrefLabel ?? "Open"}
             </Link>

@@ -11,7 +11,8 @@ import {
   stripJobBody,
 } from "@/lib/kasb/body";
 
-const sample = fieldJobs("moliya")[0];
+// Top-level await: `fieldJobs` loads the field's dossier on demand.
+const sample = (await fieldJobs("moliya"))[0];
 
 describe("stripJobBody", () => {
   it("removes every gated key and keeps everything else", () => {
@@ -48,11 +49,11 @@ describe("what a locked field's page would ship", () => {
    * in the field to the panel, so before stripping, one locked field's HTML
    * carried the researched answers for all of its jobs.
    */
-  it("leaves no researched prose on any job of a locked field", () => {
+  it("leaves no researched prose on any job of a locked field", async () => {
     const locked = FIELDS.find((f) => !isKasbFieldFree(f.slug));
     expect(locked, "every field is free — the gate does nothing").toBeDefined();
 
-    const shipped = fieldJobs(locked!.slug).map(stripJobBody);
+    const shipped = (await fieldJobs(locked!.slug)).map(stripJobBody);
     expect(shipped.length).toBeGreaterThan(0);
     for (const job of shipped) {
       expect(readJobBody(job)).toBeNull();
@@ -62,9 +63,9 @@ describe("what a locked field's page would ship", () => {
     }
   });
 
-  it("ships the free field whole", () => {
+  it("ships the free field whole", async () => {
     const free = FIELDS.find((f) => isKasbFieldFree(f.slug))!;
-    for (const job of fieldJobs(free.slug)) {
+    for (const job of await fieldJobs(free.slug)) {
       expect(readJobBody(job)).not.toBeNull();
     }
   });

@@ -32,9 +32,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { locateAnswers } from "../../src/lib/listening/answer-locate";
+import { loadEpisodes } from "../lib/tts-episodes.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const EPISODES = join(ROOT, "src/data/tts/episodes.json");
 const OUT_DIR = join(ROOT, "src/data/tts/timings");
 const CACHE = join(tmpdir(), "imora-tts-align");
 
@@ -164,12 +164,18 @@ function wordIndexAt(script: ScriptWord[], offset: number): number {
   return Math.max(0, script.length - 1);
 }
 
-const raw = JSON.parse(readFileSync(EPISODES, "utf8"));
-let eps = (Array.isArray(raw) ? raw : raw.episodes ?? []).filter(
-  (e: Record<string, unknown>) => (e.drill as Record<string, unknown>)?.listening,
-);
-if (only) eps = eps.filter((e: { id: string }) => e.id === only);
-if (section) eps = eps.filter((e: { section: number }) => String(e.section) === section);
+/** Only the fields this script touches; the corpus module is untyped JS. */
+type AlignEpisode = {
+  id: string;
+  section: number;
+  audioUrl?: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  drill: any;
+};
+
+let eps = (loadEpisodes() as AlignEpisode[]).filter((e) => e.drill?.listening);
+if (only) eps = eps.filter((e) => e.id === only);
+if (section) eps = eps.filter((e) => String(e.section) === section);
 if (limit) eps = eps.slice(0, limit);
 
 if (!eps.length) {

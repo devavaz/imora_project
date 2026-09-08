@@ -335,7 +335,7 @@ export default function FeedbackButton() {
                   type="button"
                   onClick={handleSubmit}
                   disabled={!message.trim() || submitting}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3.5 text-[14px] font-bold text-white shadow-[0_8px_20px_rgba(109,184,2,0.28)] transition-all hover:bg-primary-hover hover:shadow-[0_10px_24px_rgba(109,184,2,0.34)] disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none"
+                  className="btn-solid mt-4 flex w-full items-center justify-center gap-2 text-[14px] font-bold"
                 >
                   {submitting ? (
                     <>

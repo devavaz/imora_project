@@ -18,14 +18,14 @@
  * only the file I/O and the printing.
  */
 
-import { readFileSync, existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { checkVisualDrill } from "../lib/visual-rules.mjs";
 import { neonReadingDrillDocs } from "../lib/drill-corpus.mjs";
+import { EPISODES_DIR, loadEpisodes } from "../lib/tts-episodes.mjs";
 
 const ROOT = process.cwd();
 const PUBLIC = join(ROOT, "public");
-const EPISODES = join(ROOT, "src/data/tts/episodes.json");
 
 const argv = process.argv.slice(2);
 const only = argv.find((a) => !a.startsWith("--"));
@@ -49,8 +49,8 @@ function imageResolves(url) {
 
 const results = [];
 
-if (wantListening && existsSync(EPISODES)) {
-  for (const ep of JSON.parse(readFileSync(EPISODES, "utf8"))) {
+if (wantListening && existsSync(EPISODES_DIR)) {
+  for (const ep of loadEpisodes()) {
     const type = ep.drill?.questionType ?? ep.drill?.group?.type;
     if (type !== "map_labeling" && type !== "diagram_labeling") continue;
     if (only && ep.id !== only) continue;

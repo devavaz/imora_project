@@ -184,7 +184,7 @@ function IntroScreen({
 
       <Button
         onClick={onStart}
-        className="mt-7 h-12 w-full gap-2 rounded-xl bg-brand-primary text-sm font-bold text-white hover:bg-brand-wine"
+        className="btn-solid mt-7 w-full gap-2 text-sm font-bold"
       >
         Begin full mock
         <ArrowRight className="h-4 w-4" />
@@ -250,7 +250,7 @@ function Interstitial({
       </p>
       <Button
         onClick={onContinue}
-        className="mt-8 h-12 w-full rounded-xl bg-brand-primary text-sm font-bold text-white hover:bg-brand-wine"
+        className="btn-solid mt-8 w-full text-sm font-bold"
       >
         Start now
       </Button>
@@ -324,7 +324,7 @@ function SummaryScreen({
 
       <Button
         onClick={onExit}
-        className="mt-7 h-12 w-full rounded-xl bg-brand-primary text-sm font-bold text-white hover:bg-brand-wine"
+        className="btn-solid mt-7 w-full text-sm font-bold"
       >
         Back to tests
       </Button>

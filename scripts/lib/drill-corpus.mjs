@@ -5,7 +5,7 @@
  *
  *  - the Neon `drills` collection — **the reading drills.** The only copy the
  *    product serves and the only copy any tool judges. 1,008 rows and counting.
- *  - `src/data/tts/episodes.json` — the listening corpus, read off disk at
+ *  - `content/tts/episodes/` — the listening corpus, one file per episode, read at
  *    runtime, so an edit here is live.
  *
  * There used to be a third: `src/data/reading-drills/*.json`, 256 "authoring
@@ -23,10 +23,10 @@
  */
 import { readFileSync, readdirSync, existsSync, mkdirSync, unlinkSync } from "node:fs";
 import { join, dirname } from "node:path";
+import { EPISODES_DIR, loadEpisodes } from "./tts-episodes.mjs";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const EPISODES = join(ROOT, "src/data/tts/episodes.json");
 
 /** Where a reading drill sits between being generated and being published. */
 export const READING_DRAFTS_DIR = join(ROOT, ".tmp/reading-drills");
@@ -84,16 +84,17 @@ export function draftReadingDrills() {
 }
 
 export function listeningDrills() {
-  if (!existsSync(EPISODES)) return [];
-  const raw = JSON.parse(readFileSync(EPISODES, "utf8"));
-  const eps = Array.isArray(raw) ? raw : (raw.episodes ?? []);
-  return eps
+  if (!existsSync(EPISODES_DIR)) return [];
+  // One array over every episode file. Units share it, so a caller that
+  // mutates several and writes once (`rebalance-keys`) still writes once.
+  const raw = loadEpisodes();
+  return raw
     .filter((e) => e.drill?.group)
     .map((e) => ({
       id: e.id,
       skill: "listening",
       origin: "episodes",
-      path: EPISODES,
+      path: EPISODES_DIR,
       doc: raw,
       group: e.drill.group,
       answers: e.drill.answers ?? {},

@@ -327,7 +327,7 @@ export function DictationPractice({
             <button
               type="button"
               onClick={replayChunk}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-primary px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 transition-opacity"
+              className="btn-solid btn-solid-sm inline-flex items-center gap-1.5 px-3 text-xs font-bold"
             >
               <Play size={12} weight="fill" />
               {replays === 0 ? "Play sentence" : "Replay"}
@@ -381,7 +381,7 @@ export function DictationPractice({
                 type="button"
                 disabled={!typed.trim()}
                 onClick={check}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-opacity disabled:opacity-30 disabled:pointer-events-none"
+                className="btn-solid inline-flex items-center gap-1.5 px-5 text-sm font-bold"
               >
                 <Check size={14} weight="bold" /> Check
               </button>
@@ -457,7 +457,7 @@ export function DictationPractice({
                     advance(false);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-opacity"
+                className="btn-solid inline-flex items-center gap-1.5 px-5 text-sm font-bold"
               >
                 Next sentence <SkipForward size={13} weight="bold" />
               </button>

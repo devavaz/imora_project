@@ -10,7 +10,7 @@
  *   { ...plan-svg spec..., "key": { "1": "G", "2": "B", … } }
  *
  * The key lives beside the drawing on purpose. The old data assigned letters in
- * episodes.json with no picture to be consistent with, which is how eight drills
+ * the corpus with no picture to be consistent with, which is how eight drills
  * ended up keyed A B C D E — answerable without playing the audio. Deriving the
  * key from the plan makes that class of bug impossible to introduce silently:
  * a letter that is not drawn on the plan fails the build.
@@ -25,12 +25,12 @@
 
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { loadEpisodes, saveEpisodes } from "../lib/tts-episodes.mjs";
 import { render, lettersOf } from "../lib/plan-svg.mjs";
 
 const ROOT = process.cwd();
 const SPEC_DIR = join(ROOT, "src/data/drill-maps");
 const OUT_DIR = join(ROOT, "public/drills/maps");
-const EPISODES = join(ROOT, "src/data/tts/episodes.json");
 
 const argv = process.argv.slice(2);
 const dryRun = argv.includes("--dry-run");
@@ -43,7 +43,7 @@ if (!existsSync(SPEC_DIR)) {
 
 const nameOf = (b) => (b.letter ? `box ${b.letter}` : `"${String(b.label ?? "?").split("\n")[0]}"`);
 
-const episodes = JSON.parse(readFileSync(EPISODES, "utf8"));
+const episodes = loadEpisodes();
 const byId = new Map(episodes.map((e) => [e.id, e]));
 
 let built = 0;
@@ -164,7 +164,7 @@ for (const file of readdirSync(SPEC_DIR).sort()) {
 }
 
 if (!dryRun && patched) {
-  writeFileSync(EPISODES, JSON.stringify(episodes, null, 2) + "\n");
+  saveEpisodes(episodes);
 }
 
 console.log(

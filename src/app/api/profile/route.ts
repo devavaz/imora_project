@@ -4,6 +4,7 @@ import { getUser } from "@/lib/auth-server";
 import { resolveProfile } from "@/lib/profile-server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { sanitizeIntake } from "@/lib/admission/intake";
+import { sanitizeIntentMap } from "@/lib/kasb/intent-core";
 import { invalidateHomePayload } from "@/lib/home-data";
 import { apiBadRequest, apiError, apiUnauthorized } from "@/lib/api-error";
 
@@ -73,6 +74,7 @@ export async function PATCH(request: Request) {
       "emailNewsletter",
       "onboarded",
       "admissionIntake",
+      "kasbIntent",
       "timezone"
     ];
 
@@ -184,6 +186,14 @@ export async function PATCH(request: Request) {
       const clean = sanitizeIntake(updates.admissionIntake);
       if (clean) updates.admissionIntake = clean;
       else delete updates.admissionIntake;
+    }
+    // The career map's marks. Sanitised with the same pure module the local
+    // store parses through, so the cap and the id shape are enforced here and
+    // not only on the device that happened to send this. An empty map is a
+    // real value — it is what clearing the last mark looks like — so unlike
+    // the intake this is never dropped for being empty.
+    if (updates.kasbIntent !== undefined) {
+      updates.kasbIntent = sanitizeIntentMap(updates.kasbIntent);
     }
 
     if (Object.keys(updates).length > 0) {

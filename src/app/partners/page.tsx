@@ -562,7 +562,7 @@ export default function PartnersPage() {
               <button
                 type="button"
                 onClick={() => setModalTier(teacherTier)}
-                className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-primary py-3.5 text-[15px] font-black text-white shadow-[0_8px_22px_-6px_rgba(109,184,2,0.45)] transition-all hover:bg-primary-hover active:scale-[0.99]"
+                className="btn-solid mt-3 flex w-full cursor-pointer items-center justify-center gap-2 text-[15px] font-black"
               >
                 {teacherTier.cta}
                 <ArrowRight size={16} weight="bold" />
@@ -572,7 +572,7 @@ export default function PartnersPage() {
                 href={businessCtaUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-3.5 text-[15px] font-black text-white shadow-[0_8px_22px_-6px_rgba(109,184,2,0.45)] transition-all hover:bg-primary-hover active:scale-[0.99]"
+                className="btn-solid mt-3 flex w-full items-center justify-center gap-2 text-[15px] font-black"
               >
                 {businessTier.cta}
                 <ArrowRight size={16} weight="bold" />

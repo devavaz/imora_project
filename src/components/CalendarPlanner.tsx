@@ -159,9 +159,9 @@ function TaskModal({ initial, onSave, onDelete, onClose }: {
             </button>
           )}
           <div className="flex items-center gap-2">
-            <button onClick={onClose} className="rounded-xl border border-border px-4 py-2 text-xs font-bold text-muted hover:bg-surface transition-all">Cancel</button>
+            <button onClick={onClose} className="btn-ghost btn-ghost-sm inline-flex items-center px-4 text-xs font-bold">Cancel</button>
             <button onClick={handleSave} disabled={!title.trim()}
-              className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_16px_rgba(109,184,2,0.3)] active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed">
+              className="btn-solid btn-solid-sm flex items-center gap-1.5 px-4 text-xs font-bold">
               <Check size={13} weight="bold" /> {isEdit ? "Save" : "Add Task"}
             </button>
           </div>
@@ -927,7 +927,7 @@ function EmptyState({ onGo }: { onGo: () => void }) {
       </p>
       <button
         onClick={onGo}
-        className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white transition-all hover:bg-primary-hover active:scale-[0.98]"
+        className="btn-solid btn-solid-sm mt-5 inline-flex items-center gap-1.5 px-4 text-xs font-bold"
       >
         Build my plan <ArrowRight size={14} weight="bold" />
       </button>
@@ -1030,7 +1030,7 @@ function RoadmapSetup({
           <button
             onClick={onGenerate}
             disabled={generating}
-            className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-default disabled:opacity-60 lg:self-center"
+            className="btn-solid inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 px-4 text-sm font-bold lg:self-center"
           >
             <Sparkle size={15} weight="fill" />
             {generating ? "Building…" : hasPlan ? "Regenerate" : "Generate plan"}

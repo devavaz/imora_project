@@ -12,7 +12,7 @@ import { NextResponse, type NextRequest } from "next/server";
 export default async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname === "/") {
     const session = request.cookies.get("__session")?.value;
-    if (session) {
+    if (session && !request.nextUrl.searchParams.has("__preview")) {
       return NextResponse.redirect(new URL("/home", request.url));
     }
   }

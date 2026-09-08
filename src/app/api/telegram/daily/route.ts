@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { DateTime } from "luxon";
 import { db } from "@/lib/db";
 import { sendTodaysPlan, DEFAULT_HOUR, DEFAULT_TZ } from "@/lib/telegram/daily";
+import { admissionNudgeDue } from "@/lib/telegram/admission-format";
+import { sendAdmissionPlan } from "@/lib/telegram/admission";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -53,14 +55,27 @@ async function run(req: Request) {
 
   const sendOne = async (uid: string, localDate: string, profile: Record<string, unknown>) => {
     const res = await sendTodaysPlan(uid, { force: false, profile });
+
+    // The admission nudge rides the same sweep but on its own clock: a
+    // checklist of visa steps and portal deadlines does not move daily, and a
+    // reminder that arrives every morning saying the same six things is one the
+    // reader learns to swipe away. `admissionNudgeDue` reads only the two
+    // scalars the plan API mirrors onto the profile, so the users who are not
+    // due cost nothing here — the plan document is read only for the few who
+    // are. It is a separate message rather than a section of the morning one
+    // because the two are in different languages; see `telegram/admission`.
+    const stamp: Record<string, unknown> = {};
+    if (admissionNudgeDue(profile, localDate)) {
+      const nudge = await sendAdmissionPlan(uid, { profile });
+      if (nudge.sent) stamp.admissionNudgeDate = localDate;
+    }
+
     // Stamp the day even on a quiet (no-task) day so we don't re-check hourly —
     // but not on a failed send, or a Telegram blip costs the reminder for the
     // whole day and a `?force=1` re-run has nothing left to retry.
-    if (res.reason !== "send-failed") {
-      await db.collection("profiles").doc(uid).set(
-        { telegramLastSentDate: localDate },
-        { merge: true },
-      );
+    if (res.reason !== "send-failed") stamp.telegramLastSentDate = localDate;
+    if (Object.keys(stamp).length > 0) {
+      await db.collection("profiles").doc(uid).set(stamp, { merge: true });
     }
     return res.sent;
   };

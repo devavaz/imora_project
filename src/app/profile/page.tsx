@@ -222,7 +222,7 @@ export default function ProfilePage() {
                   <button
                     type="button"
                     onClick={() => router.push("/invite")}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary/10 px-3 py-2.5 text-xs font-bold text-primary transition-colors hover:bg-primary/15"
+                    className="btn-ghost btn-ghost-sm flex w-full items-center justify-center gap-1.5 px-3 text-xs font-bold"
                   >
                     <Gift size={13} weight="fill" />
                     Get my invite link
@@ -345,7 +345,7 @@ export default function ProfilePage() {
                     <button
                       type="button"
                       onClick={() => router.push(pricingHref("/profile"))}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary/10 px-3 py-2.5 text-xs font-bold text-primary transition-colors hover:bg-primary/15"
+                      className="btn-ghost btn-ghost-sm flex w-full items-center justify-center gap-1.5 px-3 text-xs font-bold"
                     >
                       <Lightning size={13} weight="fill" />
                       Unlock AI grading with Pro

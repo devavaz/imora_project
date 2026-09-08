@@ -134,7 +134,7 @@ export default function Flashcard({
           <button
             type="button"
             onClick={onFlip}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3.5 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.98]"
+            className="btn-solid inline-flex w-full items-center justify-center gap-2 px-5 text-sm font-bold"
           >
             <ArrowsClockwise size={16} weight="bold" />
             {COPY.flip}
@@ -149,12 +149,8 @@ export default function Flashcard({
                 key={String(knew)}
                 type="button"
                 onClick={() => onRate(knew)}
-                className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl border font-bold transition-all active:scale-[0.97] ${
-                  size === "lg" ? "py-4 text-base" : "py-3 text-sm"
-                } ${
-                  knew
-                    ? "border-border bg-background text-foreground/85 hover:border-primary/45 hover:bg-primary/[0.06]"
-                    : "border-border bg-background text-foreground/85 hover:border-coral/45 hover:bg-coral/[0.06]"
+                className={`btn-ghost inline-flex flex-1 items-center justify-center gap-2 font-bold ${
+                  size === "lg" ? "text-base" : "text-sm"
                 }`}
               >
                 {knew ? (

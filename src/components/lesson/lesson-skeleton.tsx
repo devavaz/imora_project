@@ -7,14 +7,14 @@ function Bar({ className }: { className?: string }) {
  * courses and admission packages both land here.
  *
  * It mirrors the player, not the app: full viewport, the sidebar gutter
- * cancelled the same way (`-ml-[180px]` above 901px), its own 14px header, and
+ * cancelled the same way (`.rail-escape` above 901px), its own 14px header, and
  * the 70/30 panes `SPLIT_DEFAULT` opens with. The old skeletons drew the site
  * `Navbar` over a `100dvh - 3.5rem` box, so the sidebar was on screen for the
  * fallback and gone a frame later, and the whole column shifted 90px.
  */
 export function LessonSplitSkeleton() {
   return (
-    <div className="flex h-dvh w-screen flex-col overflow-hidden bg-background min-[901px]:-ml-[180px]">
+    <div className="flex h-dvh w-screen flex-col overflow-hidden bg-background rail-escape">
       {/* Player chrome: close, progress track, counters */}
       <header className="grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-border/60 bg-background px-4 max-sm:px-2">
         <div className="flex min-w-0 items-center">

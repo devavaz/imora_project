@@ -32,13 +32,12 @@ const FS_ROOTS = [
   "src/data/cambridge/books",
   "src/data/curriculum/lessons",
   "src/data/curriculum/exercises",
-  "src/data/tts/episodes.json",
   "src/data/tts/timings",
 ];
 
 /**
  * How a path shows up in compiled code: either the literal
- * (`"src/data/tts/episodes.json"`) or as `path.join` segments
+ * (`"src/data/tts/timings"`) or as `path.join` segments
  * (`"src","data","cambridge","books"`), which is how the Cambridge loader
  * writes it and which a literal search walked straight past.
  */

@@ -172,13 +172,14 @@ export function StrategyPanel() {
         <div className="relative grid lg:grid-cols-[248px_1fr]">
           {/* ── Step rail ─────────────────────────────────────────────── */}
           <div className="border-b border-border bg-surface/50 p-6 lg:border-b-0 lg:border-r lg:p-7">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-primary">
-              <MessageCircle size={11} strokeWidth={2.75} aria-hidden />
-              1-on-1 Strategy
-            </span>
+            {/* The chip that used to head this rail said "1-on-1 Strategy",
+                which was this pane's only name while it was a tab on a page
+                titled "Admission". It has its own route and its own page
+                header now, so the chip was the third copy of the same words
+                on one screen — after the rail row and the page title. */}
 
             {/* Desktop: full vertical rail. */}
-            <ol className="relative mt-6 hidden lg:block">
+            <ol className="relative hidden lg:block">
               {STEPS.map((label, i) => {
                 const done = i < step;
                 const current = i === step;
@@ -236,8 +237,9 @@ export function StrategyPanel() {
               })}
             </ol>
 
-            {/* Mobile: compact progress bar. */}
-            <div className="mt-5 lg:hidden">
+            {/* Mobile: compact progress bar. Was `mt-5`, clearing the chip
+                that headed this rail; it is the first thing in the pane now. */}
+            <div className="lg:hidden">
               <div className="flex gap-1.5">
                 {STEPS.map((label, i) => (
                   <span
@@ -502,7 +504,7 @@ export function StrategyPanel() {
               {!isLast ? (
                 <button
                   onClick={() => setStep((s) => s + 1)}
-                  className="flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(109,184,2,0.3)] active:scale-[0.98]"
+                  className="btn-solid inline-flex items-center gap-2 px-5 text-sm font-bold"
                 >
                   Continue
                   <ArrowRight size={16} strokeWidth={2.5} aria-hidden />
@@ -523,7 +525,7 @@ export function StrategyPanel() {
                   target="_blank"
                   rel="noopener noreferrer"
                   className={cn(
-                    "flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover hover:shadow-[0_0_20px_rgba(109,184,2,0.3)] active:scale-[0.98]",
+                    "btn-solid inline-flex items-center gap-2 px-5 text-sm font-bold",
                     proLoading && "pointer-events-none opacity-60",
                   )}
                 >

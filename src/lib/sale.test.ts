@@ -144,9 +144,16 @@ describe("showsSaleBar", () => {
     }
   });
 
+  it("shows on the landing page, which prices nothing itself", () => {
+    // The one marketing surface that keeps the bar: /pricing states the sale
+    // in its own prices, / never mentions a plan. See SALE_BAR_HIDDEN_EXACT.
+    expect(showsSaleBar("/")).toBe(true);
+    // And it has to escape the sidebar gutter, like the page under it.
+    expect(isFullBleedPath("/")).toBe(true);
+  });
+
   it("hides on marketing, auth, pricing and admin surfaces", () => {
     for (const path of [
-      "/",
       "/login",
       "/pricing",
       "/pricing/route-preview",

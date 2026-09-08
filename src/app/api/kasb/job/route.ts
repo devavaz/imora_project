@@ -46,7 +46,7 @@ export async function GET(req: Request) {
 
   try {
     const field = findField(fieldSlug);
-    const job = field ? findJob(field.slug, jobId) : null;
+    const job = field ? await findJob(field.slug, jobId) : null;
     if (!field || !job) return apiNotFound("No such job");
 
     const allowed =
@@ -63,7 +63,7 @@ export async function GET(req: Request) {
     // every job in the field *and* every citation in the field, so one locked
     // page carried the whole dossier's provenance.
     return NextResponse.json(
-      { body: jobBody(job), sources: pickJobSources(fieldSources(field.slug), job.id) },
+      { body: jobBody(job), sources: pickJobSources(await fieldSources(field.slug), job.id) },
       {
         headers: {
           "Cache-Control": "private, max-age=3600, stale-while-revalidate=86400",

@@ -196,7 +196,7 @@ export default function AskAiPage() {
             {/* History Toggle Button */}
             <button
               onClick={() => setShowHistory(true)}
-              className={`flex h-9 px-3 items-center gap-1.5 rounded-lg border border-border bg-white text-xs font-bold transition-all hover:bg-slate-50 text-muted hover:text-foreground`}
+              className={"btn-ghost btn-ghost-sm flex px-3 items-center gap-1.5 text-xs font-bold"}
               title="View Conversation History"
             >
               <ClockCounterClockwise size={16} weight="duotone" />
@@ -413,7 +413,7 @@ export default function AskAiPage() {
                   handleNewChat();
                   setShowHistory(false);
                 }}
-                className="flex items-center gap-1.5 rounded-lg border border-border bg-white px-4 py-2.5 text-xs font-bold text-primary hover:bg-primary/5 transition-all"
+                className="btn-ghost btn-ghost-sm flex items-center gap-1.5 px-4 text-xs font-bold"
               >
                 <Plus size={12} weight="bold" />
                 New Chat
@@ -421,7 +421,7 @@ export default function AskAiPage() {
               <button
                 type="button"
                 onClick={() => setShowHistory(false)}
-                className="rounded-lg border border-border bg-white px-4 py-2.5 text-xs font-semibold text-foreground hover:bg-slate-50 transition-all"
+                className="btn-ghost btn-ghost-sm inline-flex items-center px-4 text-xs font-bold"
               >
                 Close
               </button>

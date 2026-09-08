@@ -254,7 +254,7 @@ export function ListeningExam(props: ListeningExamProps) {
       : undefined;
 
   return (
-    <div className="h-screen w-screen min-[901px]:-ml-[180px]">
+    <div className="h-screen w-screen rail-escape">
       <CdExamShell
         candidateId={candidateIdFrom(drill.id)}
         // Left undefined before the audio starts so the shell shows the

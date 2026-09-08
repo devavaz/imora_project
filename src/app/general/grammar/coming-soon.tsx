@@ -8,7 +8,7 @@ export default function ComingSoon() {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[50] flex items-center justify-center p-4 min-[901px]:left-[180px]">
+    <div className="fixed inset-0 z-[50] flex items-center justify-center p-4 min-[901px]:left-[var(--rail)]">
       <div className="absolute inset-0 bg-foreground/20 backdrop-blur-[2px]" />
       <div
         role="dialog"
@@ -28,7 +28,7 @@ export default function ComingSoon() {
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="mt-6 w-full rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.98]"
+          className="btn-solid mt-6 inline-flex w-full items-center justify-center px-5 text-sm font-bold"
         >
           Got it
         </button>

@@ -49,10 +49,14 @@ import {
   Dna,
   FileKey,
   Gem,
+  HandHeart,
+  Headset,
   Map,
   MessageCircle,
   Pill,
   ScanLine,
+  Sparkles,
+  Wrench,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/PageShell";
@@ -63,7 +67,7 @@ import { canAccess } from "@/lib/pro/access";
 import { isKasbFieldFree } from "@/lib/pro/kasb";
 import { LangSwitch, useKasbLang } from "@/components/kasb/lang-switch";
 // Not from the `it.ts` barrel: it imports `content.ts`, which statically
-// imports all 51 fields' dossiers, so one import of `FIELDS` for a list of
+// imports all 55 fields' dossiers, so one import of `FIELDS` for a list of
 // card labels pulled ~5MB of research into this client bundle.
 import { FIELDS } from "@/data/kasb/fields";
 import { PAY_SOURCED, type Field, type FieldSlug, type Lang } from "@/data/kasb/layout";
@@ -81,8 +85,8 @@ import { cn } from "@/lib/utils";
 const COPY = {
   title: { uz: "Kasb yoʻllari", en: "Career paths" },
   description: {
-    uz: "Sohani tanlang — Oʻzbekistonda kam topiladigan yoki qabul davlatida ochiq kasblar. Pastda bugun ochiq eshiklar, tepada besh yildan keyin qayerda boʻlishingiz mumkin. Har bir ish: nima qilasiz, nima kerak va 23 ta qabul davlatida qancha toʻlanadi.",
-    en: "Pick a field — work that is hard to find in Uzbekistan, or open to you in a destination country. The bottom row is the doors open to you today; the top is where you could be in five years. For every job: what you do, what you need, and what it pays in each of the 23 destination countries.",
+    uz: "Sohani tanlang — Oʻzbekistonda kam topiladigan yoki qabul davlatida ochiq kasblar. Pastda bugun ochiq eshiklar, tepada besh yildan keyin qayerda boʻlishingiz mumkin. Har bir ish: nima qilasiz, nima kerak va 29 ta qabul davlatida qancha toʻlanadi.",
+    en: "Pick a field — work that is hard to find in Uzbekistan, or open to you in a destination country. The bottom row is the doors open to you today; the top is where you could be in five years. For every job: what you do, what you need, and what it pays in each of the 29 destination countries.",
   },
   sampleTag: { uz: "Namuna", en: "Sample" },
   sample: {
@@ -201,6 +205,10 @@ const LOOK: Record<FieldSlug, { icon: React.ElementType; tint: string }> = {
   fotografiya: { icon: Camera, tint: "#171717" },
   dietologiya: { icon: Apple, tint: "#65a30d" },
   ergoterapiya: { icon: Activity, tint: "#0d9f6e" },
+  ai: { icon: Sparkles, tint: "#8b5cf6" },
+  parvarish: { icon: HandHeart, tint: "#f472b6" },
+  xizmat: { icon: Headset, tint: "#14b8a6" },
+  hunar: { icon: Wrench, tint: "#f97316" },
 };
 
 /**

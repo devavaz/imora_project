@@ -16,7 +16,9 @@ import {
   groupBadge,
   isGroupActive,
   isNavGroup,
-  NAV_ICON,
+  RAIL_ICON,
+  NAV_PANEL,
+  NAV_PANEL_BRIDGE,
   type NavGroup,
   type NavItem,
 } from "@/lib/tracks";
@@ -32,7 +34,7 @@ import {
  * **The panel is portalled to `document.body`, and it has to be.** Two things
  * in the rail would otherwise eat it: the `<aside>` carries `backdrop-blur-xl`,
  * and a backdrop-filter makes an element a containing block for `fixed`
- * descendants — so `left-[172px]` would resolve against the 180px rail rather
+ * descendants — so the panel's `left` would resolve against the rail rather
  * than the viewport — and the `<nav>` inside it is `overflow-y-auto`, which
  * would then clip the panel to the rail's own width. Both failures are silent
  * in the sense that the panel still renders; it just renders in the wrong
@@ -167,7 +169,9 @@ export default function NavFlyout({
   useEffect(() => cancelClose, [cancelClose]);
 
   const renderItem = (item: NavItem) => {
-    const itemActive = item.match ? item.match(pathname, skill) : pathname === item.href;
+    const itemActive = item.match
+      ? item.match(pathname, skill)
+      : pathname === item.href;
     const ItemIcon = item.icon;
     return (
       <li key={item.label}>
@@ -177,24 +181,28 @@ export default function NavFlyout({
           onClick={() => close(false)}
           className={`flex items-center gap-2.5 rounded-lg px-2 py-2 text-[14px] font-semibold transition-colors ${
             itemActive
-              ? "bg-primary/10 text-primary"
-              : "text-foreground/85 hover:bg-surface hover:text-foreground"
+              ? "bg-[var(--rail-active-bg)] text-[var(--rail-active-fg)]"
+              : "text-[var(--rail-fg)] hover:bg-[var(--rail-hover)] hover:text-white"
           }`}
         >
           <ItemIcon
             size={19}
             weight={itemActive ? "fill" : "duotone"}
-            className={itemActive ? "text-primary" : NAV_ICON}
+            className={itemActive ? "text-[var(--rail-accent)]" : RAIL_ICON}
           />
-          {/* The panel has the width the 180px rail does not, so labels are
+          {/* The panel has the width the rail does not, so labels are
               not truncated and a Soon badge does not have to shrink to 9px to
               fit beside one. */}
           <span className="flex-1">{item.label}</span>
           {item.badge === "new" && (
-            <span className="tag shrink-0 uppercase tracking-wider text-blue">New</span>
+            <span className="tag shrink-0 uppercase tracking-wider text-[var(--rail-badge-new)]">
+              New
+            </span>
           )}
           {item.badge === "soon" && (
-            <span className="tag shrink-0 uppercase tracking-wider text-amber-600">Soon</span>
+            <span className="tag shrink-0 uppercase tracking-wider text-[var(--rail-badge-soon)]">
+              Soon
+            </span>
           )}
         </Link>
       </li>
@@ -208,25 +216,28 @@ export default function NavFlyout({
       style={{ top: top ?? 0, visibility: top === null ? "hidden" : "visible" }}
       onPointerEnter={cancelClose}
       onPointerLeave={scheduleClose}
-      /* left-[172px] is the rail's 180px minus its own px-2, so the panel
-         starts flush with the row's visual edge and the pointer crosses no
-         dead gap on its way over. */
-      className="fixed left-[172px] z-[70] w-[252px] rounded-2xl border border-border/70 bg-white/98 p-2 shadow-[0_16px_48px_-12px_rgba(15,23,42,0.22)] backdrop-blur-xl"
+      /* The wrapper is the hover bridge and starts flush with the rail; the
+         drawn panel inside it rests 8px clear, on the same line as MoreMenu's.
+         The 8px between them is transparent and belongs to this element, so
+         the pointer never leaves the panel on its way across. */
+      className={`${NAV_PANEL_BRIDGE} z-[70]`}
     >
-      {group.panel.map((section, sIdx) => (
-        <div key={section.header ?? `panel-${sIdx}`}>
-          {showHeaders && section.header && (
-            <p className="px-2 pt-1.5 pb-1 text-[10px] font-black uppercase tracking-[0.14em] text-muted">
-              {section.header}
-            </p>
-          )}
-          <ul className="flex flex-col gap-0.5">
-            {section.items
-              .filter((i): i is NavItem => !isNavGroup(i))
-              .map((item) => renderItem(item))}
-          </ul>
-        </div>
-      ))}
+      <div className={NAV_PANEL}>
+        {group.panel.map((section, sIdx) => (
+          <div key={section.header ?? `panel-${sIdx}`}>
+            {showHeaders && section.header && (
+              <p className="px-2 pt-1.5 pb-1 text-[10px] font-black uppercase tracking-[0.14em] text-[var(--rail-dim)]">
+                {section.header}
+              </p>
+            )}
+            <ul className="flex flex-col gap-0.5">
+              {section.items
+                .filter((i): i is NavItem => !isNavGroup(i))
+                .map((item) => renderItem(item))}
+            </ul>
+          </div>
+        ))}
+      </div>
     </div>
   );
 
@@ -244,7 +255,10 @@ export default function NavFlyout({
         type="button"
         onClick={() => (open ? close(false) : onOpenChange(group.label))}
         onKeyDown={(e) => {
-          if (e.key === "ArrowRight" || (!open && (e.key === "Enter" || e.key === " "))) {
+          if (
+            e.key === "ArrowRight" ||
+            (!open && (e.key === "Enter" || e.key === " "))
+          ) {
             e.preventDefault();
             focusOnOpen.current = true;
             onOpenChange(group.label);
@@ -255,14 +269,14 @@ export default function NavFlyout({
         aria-controls={open ? panelId : undefined}
         className={`group flex w-full items-center gap-2 rounded-lg py-2 pl-2 pr-1 text-left text-[15px] font-semibold transition-all ${
           active || open
-            ? "bg-primary/10 text-primary"
-            : "text-foreground/80 hover:bg-surface hover:text-foreground"
+            ? "bg-[var(--rail-active-bg)] text-[var(--rail-active-fg)]"
+            : "text-[var(--rail-fg)] hover:bg-[var(--rail-hover)] hover:text-white"
         }`}
       >
         <Icon
           size={20}
           weight={active ? "fill" : "duotone"}
-          className={active || open ? "text-primary" : NAV_ICON}
+          className={active || open ? "text-[var(--rail-accent)]" : RAIL_ICON}
         />
         <div className="flex min-w-0 flex-1 items-center gap-1">
           <span className="truncate">{group.label}</span>
@@ -270,14 +284,16 @@ export default function NavFlyout({
               "new" surfaces here: "soon" on a closed row would advertise a
               shell without saying which one. */}
           {badge === "new" && (
-            <span className="tag shrink-0 uppercase tracking-wider text-blue">New</span>
+            <span className="tag shrink-0 uppercase tracking-wider text-[var(--rail-badge-new)]">
+              New
+            </span>
           )}
         </div>
         <CaretRight
           size={13}
           weight="bold"
           className={`shrink-0 transition-transform ${open ? "translate-x-0.5" : ""} ${
-            active || open ? "text-primary" : "text-muted"
+            active || open ? "text-[var(--rail-accent)]" : "text-[var(--rail-dim)]"
           }`}
         />
       </button>

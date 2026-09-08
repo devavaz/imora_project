@@ -7,6 +7,11 @@ import { ArrowDown, CaretRight, Lightning, CheckCircle, Check, Sparkle } from "@
 import Navbar from "@/components/Navbar";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import { LessonChrome, type LessonSegment } from "@/components/lesson/LessonChrome";
+import { ReaderScaleControl, useReaderScale } from "@/components/lesson/reader-scale";
+import {
+  ProseHighlightControls,
+  useProseHighlights,
+} from "@/components/lesson/prose-highlights";
 import { ProPaywall } from "@/components/ProPaywall";
 import { SKILL_META, type SkillKey } from "@/data/courses/ielts-curriculum";
 import { useCourseProgress, lessonKey } from "@/data/courses/progress";
@@ -95,6 +100,16 @@ export default function LessonShell({
    */
   const [shown, setShown] = useState(1);
   const readAll = shown >= beats.length;
+
+  // Reading controls, the pair the exam player carries: text size and
+  // highlighting. A course lesson is read the same way a passage is — long
+  // prose in a fixed pane — and a reader who needs 19px or a marked sentence
+  // needs them here too.
+  const { size, scale, setSize } = useReaderScale();
+  const proseRef = useRef<HTMLDivElement>(null);
+  // `shown` is what changes when the prose does: a beat is revealed by mounting
+  // it after the ones already on screen, so the repaint has to follow it.
+  const marks = useProseHighlights(proseRef, shown);
 
   // Park each new beat's top at the top of the pane, so Continue always puts
   // the new text in the same place. `behavior: "auto"` on purpose — Chrome
@@ -188,10 +203,12 @@ export default function LessonShell({
       // the pane there is nothing to scroll, so the scroll measure would call
       // the lesson finished the moment it opened.
       readPercent={beats.length > 0 ? (shown / beats.length) * 100 : 100}
+      readerScale={scale}
       headerRight={
         /* Counters, not chips — the player header carries one accent (the
            track), so the amber pills would fight it for attention. */
         <div className="flex flex-none items-center gap-3 max-sm:gap-2">
+          <ReaderScaleControl value={size} onChange={setSize} />
           <div id="xp-pill" className="flex items-center gap-1" title={`${xp} XP`}>
             <AnimatedNumber value={xp} className="text-sm font-bold tabular-nums text-muted" />
             <Sparkle size={18} className="text-muted" />
@@ -258,12 +275,8 @@ export default function LessonShell({
           title={
             quizLocked ? "Yakunlash uchun bilim testini yeching" : undefined
           }
-          className={`flex items-center gap-2 rounded-lg px-6 py-3 text-sm font-bold transition-all active:scale-[0.98] ${
-            quizLocked || completing
-              ? "cursor-not-allowed bg-border/60 text-muted shadow-none"
-              : done
-                ? "bg-primary/10 text-primary ring-1 ring-primary/20 hover:brightness-105"
-                : "bg-primary text-white hover:brightness-105"
+          className={`inline-flex items-center gap-2 px-6 text-sm font-bold ${
+            done ? "btn-ghost text-primary" : "btn-solid"
           }`}
         >
           {done ? <CheckCircle size={18} weight="fill" /> : <Check size={18} weight="bold" />}
@@ -278,7 +291,7 @@ export default function LessonShell({
             <button
               type="button"
               onClick={() => setShown((n) => n + 1)}
-              className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.98]"
+              className="btn-solid inline-flex items-center gap-2 px-6 text-sm font-bold"
             >
               Davom etish
               <ArrowDown size={15} weight="bold" />
@@ -290,7 +303,12 @@ export default function LessonShell({
       {/* Unrevealed beats are not mounted. A `hidden` beat is still in the
           document, which is a screen reader and a find-on-page reading straight
           past the curtain. */}
-      <div className="lesson-prose">
+      <div
+        ref={proseRef}
+        className="lesson-prose"
+        onMouseUp={marks.onMouseUp}
+        onClick={marks.onClick}
+      >
         {beats.slice(0, shown).map((beat, i) => (
           <div
             key={i}
@@ -309,6 +327,7 @@ export default function LessonShell({
           </div>
         ))}
       </div>
+      <ProseHighlightControls api={marks} />
     </LessonChrome>
   );
 }

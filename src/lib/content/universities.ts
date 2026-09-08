@@ -1,0 +1,165 @@
+import "server-only";
+
+import index from "@content/admission/universities/index.json";
+import { COUNTRIES } from "@/components/admission/country-flags";
+import type { CountryCode } from "@/components/admission/country-flags";
+import type { SourceField, UniRow, UniSource } from "@/lib/admission/university-row";
+import { MOCK_UNIVERSITIES } from "@/data/admission/universities-mock";
+import { arr, nonEmpty, num, obj, oneOf, opt, str, ContentError } from "./validate";
+
+/**
+ * The researched university corpus — `content/admission/universities/`, one
+ * file per university, folded into `index.json` by `npm run uni:index`, and
+ * this module is the only thing that opens it.
+ *
+ * One static import rather than a per-file `import()`, because the screen it
+ * feeds needs the whole corpus at once: `/admission/universities` filters and
+ * sorts across every row in the browser, which is the entire argument for the
+ * list over a card grid. A row with its citations is ~600 bytes.
+ *
+ * ## The sample fallback is the interesting part
+ *
+ * Until the pipeline has researched enough universities, the page still has to
+ * render something — and the something it rendered before this loader existed
+ * was `universities-mock.ts`, whose figures are *invented*. So the fallback is
+ * not silent: `source: "sample"` travels with the rows, the page prints the
+ * sample-data notice from it, and `robots.noindex` is set from it too.
+ * Publishing an invented tuition figure as fact is the one failure this
+ * feature cannot survive, and a boolean nobody has to remember to flip is the
+ * only version of that guarantee worth having.
+ *
+ * The corpus wins as soon as it has any records at all; a partially researched
+ * list is honest (every row it shows is cited) in a way a half-invented one
+ * never is.
+ */
+
+const isoDate = (v: unknown, p: string) => {
+  const s = nonEmpty(v, p);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new ContentError(p, "expected YYYY-MM-DD");
+  return s;
+};
+
+const httpsUrl = (v: unknown, p: string) => {
+  const s = nonEmpty(v, p);
+  if (!s.startsWith("https://")) throw new ContentError(p, "expected an https URL");
+  return s;
+};
+
+const countryCode = (v: unknown, p: string) => {
+  const s = nonEmpty(v, p);
+  if (!(s in COUNTRIES)) throw new ContentError(p, `unknown country code "${s}"`);
+  return s as CountryCode;
+};
+
+const SOURCE_FIELDS = [
+  "band",
+  "altProof",
+  "tuition",
+  "living",
+  "deadline",
+  "intake",
+  "language",
+  "acceptance",
+  "programs",
+] as const;
+
+const source = obj({
+  fields: arr(oneOf(SOURCE_FIELDS)),
+  title: nonEmpty,
+  url: httpsUrl,
+  checked: isoDate,
+});
+
+const band = (v: unknown, p: string) => {
+  const n = num(v, p);
+  if (n < 4 || n > 9) throw new ContentError(p, "band must be between 4 and 9");
+  if (n * 2 !== Math.round(n * 2)) throw new ContentError(p, "band must be a whole or half point");
+  return n;
+};
+
+const row = obj({
+  id: nonEmpty,
+  name: nonEmpty,
+  city: nonEmpty,
+  country: countryCode,
+  type: oneOf(["public", "private"] as const),
+  level: oneOf(["bachelor", "master"] as const),
+  band,
+  altProof: arr(nonEmpty),
+  tuition: obj({ usd: num, local: nonEmpty }),
+  livingUsd: num,
+  deadline: isoDate,
+  intake: nonEmpty,
+  language: nonEmpty,
+  acceptance: (v: unknown, p: string) => (v === null ? null : num(v, p)),
+  programs: arr(nonEmpty),
+  packageSlug: opt(str),
+  website: httpsUrl,
+  sources: arr(source),
+  updated: opt(isoDate),
+});
+
+/**
+ * A citation is only worth shipping if it names what it backs, so the three
+ * load-bearing figures must each have one. The research script enforces this
+ * too — this is the second gate, the one a hand-edited file also has to pass.
+ */
+const CITED: SourceField[] = ["band", "tuition", "deadline"];
+
+function parseCorpus(): UniRow[] {
+  const raw = index as unknown[];
+  return raw.map((value, i) => {
+    const path = `admission/universities/index.json[${i}]`;
+    const parsed = row(value, path);
+    for (const field of CITED) {
+      if (!parsed.sources.some((s: UniSource) => s.fields.includes(field))) {
+        throw new ContentError(path, `no source cited for "${field}"`);
+      }
+    }
+    return parsed as UniRow;
+  });
+}
+
+let cached: { rows: UniRow[]; source: "corpus" | "sample" } | null = null;
+
+/**
+ * Every university the list can show, with where each row came from.
+ *
+ * Memoised per server instance: the file is parsed once and the rows are
+ * immutable.
+ */
+export function getUniversities(): { rows: UniRow[]; source: "corpus" | "sample" } {
+  if (!cached) {
+    const rows = parseCorpus();
+    cached =
+      rows.length > 0
+        ? { rows, source: "corpus" }
+        : {
+            /* The fixture is bachelor's throughout and says so by omission —
+               see its own header. Stamping the level here keeps `level`
+               required on the type the page and the corpus share, instead of
+               an optional field every consumer has to default. */
+            rows: MOCK_UNIVERSITIES.map((r) => ({ ...r, level: "bachelor" as const })),
+            source: "sample",
+          };
+  }
+  return cached;
+}
+
+/**
+ * Counts for copy that would otherwise be typed by hand and drift.
+ *
+ * `total` counts rows and `universities` counts institutions, and they are
+ * different numbers: a university researched at both levels is two rows. Page
+ * copy that says "universities" must use the second, or researching master's
+ * entry somewhere already listed would advertise a new university.
+ */
+export function getUniversityStats() {
+  const { rows, source } = getUniversities();
+  return {
+    total: rows.length,
+    universities: new Set(rows.map((r) => r.name)).size,
+    countries: new Set(rows.map((r) => r.country)).size,
+    source,
+  };
+}

@@ -24,8 +24,10 @@ import {
   type FlashcardExercise,
   type GapExercise,
   type MatchingExercise,
+  type TypingExercise,
   type VerdictExercise,
 } from "./types";
+import { untypeable } from "./typing";
 
 /** The blank in a gap sentence. Three underscores, so prose can use one. */
 export const GAP_SLOT = "___";
@@ -262,9 +264,23 @@ export function checkBuilder(exercise: BuilderExercise, picked: readonly string[
   return exercise.accept.some((candidate) => unframeSentence(candidate) === answer);
 }
 
+/**
+ * A copy is right when it is exact.
+ *
+ * Nothing is normalised here, and that is the difference between this rung and
+ * every other one: `normalizeSentence` folds a curly apostrophe into a straight
+ * one because an author's typography is not the reader's grammar mistake, but a
+ * typing exercise is graded on the keys that were pressed. Its `text` is
+ * guaranteed typeable by `validateExercise`, so there is no typography left to
+ * forgive.
+ */
+export function checkTyping(exercise: TypingExercise, typed: string): boolean {
+  return typed === exercise.text;
+}
+
 export function checkExercise(
   exercise: Exercise,
-  answer: number | boolean | readonly string[],
+  answer: number | boolean | string | readonly string[],
 ): boolean {
   switch (exercise.kind) {
     case "flashcard":
@@ -285,6 +301,8 @@ export function checkExercise(
       return typeof answer === "number" && checkErrorHunt(exercise, answer);
     case "builder":
       return Array.isArray(answer) && checkBuilder(exercise, answer);
+    case "typing":
+      return typeof answer === "string" && checkTyping(exercise, answer);
   }
 }
 
@@ -466,6 +484,28 @@ export function validateExercise(exercise: Exercise): string | null {
     if (normalizeSentence(exercise.fix) === normalizeSentence(exercise.tokens[exercise.wrong])) {
       return `${exercise.id}: the fix is the same as the token it replaces`;
     }
+    return null;
+  }
+
+  if (exercise.kind === "typing") {
+    const text = exercise.text;
+    if (!text.trim()) return `${exercise.id}: missing text`;
+    // Leading, trailing and doubled spaces are invisible on screen and have to
+    // be typed exactly, so a reader would be stuck on a character they cannot
+    // see. They are always an authoring slip, never a decision.
+    if (text !== text.trim()) return `${exercise.id}: text has edge whitespace`;
+    if (text.includes("  ")) return `${exercise.id}: text has a double space`;
+    const strays = untypeable(text);
+    if (strays.length > 0) {
+      return `${exercise.id}: text needs keys a keyboard does not have (${[...new Set(strays)].join(" ")})`;
+    }
+    // One sentence. Under six words there is nothing to measure a speed
+    // against; past two dozen a clean copy stops being a realistic ask and
+    // `firstTry` — which here means not one wrong key — becomes a lottery.
+    const words = text.split(" ").length;
+    if (words < 6) return `${exercise.id}: ${words} words is too short to time`;
+    if (words > 24) return `${exercise.id}: ${words} words is a paragraph, not a sentence`;
+    if (!/[.!?]$/.test(text)) return `${exercise.id}: text does not end a sentence`;
     return null;
   }
 

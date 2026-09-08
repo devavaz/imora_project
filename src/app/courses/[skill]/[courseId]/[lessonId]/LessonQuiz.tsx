@@ -143,7 +143,7 @@ export default function LessonQuiz({
               <button
                 type="button"
                 onClick={advance}
-                className="inline-flex items-center rounded-lg bg-foreground px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-foreground/90"
+                className="btn-solid inline-flex items-center px-4 text-sm font-bold"
               >
                 {current + 1 >= questions.length ? "Natijani ko'rish" : "Davom etish"}
               </button>
@@ -160,7 +160,7 @@ export default function LessonQuiz({
           <button
             type="button"
             onClick={reset}
-            className="mt-3 inline-flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-surface"
+            className="btn-ghost mt-3 inline-flex items-center gap-2 px-4 text-sm font-bold"
           >
             <ArrowClockwise size={15} weight="bold" />
             Qayta urinish

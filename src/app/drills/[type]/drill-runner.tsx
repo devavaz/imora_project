@@ -725,7 +725,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
           backHref={backHref}
         />
       ) : (
-      <div className="h-screen w-screen min-[901px]:-ml-[180px]">
+      <div className="h-screen w-screen rail-escape">
         <CdExamShell
           candidateId={candidateId}
           status={

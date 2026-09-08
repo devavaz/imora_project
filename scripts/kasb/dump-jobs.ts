@@ -9,7 +9,7 @@
  *
  * Usage: npx tsx scripts/kasb/dump-jobs.ts <field>
  */
-import { fieldEdges, fieldJobs, findField, type FieldSlug } from "../../src/data/kasb/it";
+import { fieldEdges, fieldJobsBare, findField, type FieldSlug } from "../../src/data/kasb/it";
 
 const slug = process.argv[2] as FieldSlug;
 const field = findField(slug);
@@ -18,9 +18,13 @@ if (!field) {
   process.exit(1);
 }
 
-const jobs = fieldJobs(slug).map((j) => ({
+// `fieldJobsBare`, not `fieldJobs`: this dump is the researcher's *input*, and
+// the block below labels it "authored". Read through the merged door it was the
+// pipeline's own previous answer wearing that label — the model was being shown
+// its own output and asked to confirm the map against it.
+const jobs = fieldJobsBare(slug).map((j) => ({
   id: j.id,
-  // Flattened, not passed through. `fieldJobs` lays the English name over the
+  // Flattened, not passed through. `fieldJobsBare` lays the English name over the
   // map (`job-copy.ts`), so a translated plate's `name` is `{uz, en}` and every
   // prompt that interpolates it printed "[object Object]" — the research turn
   // was told the job's id and band and never its name.

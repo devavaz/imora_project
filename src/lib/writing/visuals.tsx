@@ -179,10 +179,31 @@ const PIE_COLOURS = ["#25344c", "#6db802", "#ff6b6b", "#4a90d9", "#b08a3e", "#8b
  * of 300x150 — a chart a quarter of the width of the board it sits in,
  * whatever the screen. The height cap alone keeps it inside the viewport.
  */
-function Frame({ title, children }: { title: string; children: React.ReactNode }) {
+function Frame({
+  title,
+  wide = false,
+  children,
+}: {
+  title: string;
+  /**
+   * A frame holding two drawings side by side, or a table of columns, needs
+   * the width the single-chart frame gives up.
+   *
+   * The narrow frame is sized to the height ceiling (`.drill-visual`): one
+   * chart is 2.1:1, so anything wider than `ceiling x 2.1` only adds white
+   * inside the border. A "mixed" pair splits that width in two before it
+   * draws anything, and at `max-w-xl` each half rendered its tick labels at
+   * about 7px — which is not a smaller chart, it is a picture of one.
+   */
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="drill-frame mx-auto w-full max-w-3xl rounded-xl border border-border/70 bg-white text-black" style={ARIAL}>
-      <p className="mb-2 text-center text-sm font-semibold">{title}</p>
+    <div
+      className={`drill-frame mx-auto w-full rounded-xl border border-border/70 bg-white text-black ${wide ? "max-w-3xl" : "max-w-xl"}`}
+      style={ARIAL}
+    >
+      <p className="mb-1.5 text-center text-[13px] font-semibold leading-snug">{title}</p>
       {children}
     </div>
   );
@@ -392,7 +413,7 @@ function VisualBody({ visual }: { visual: Visual }) {
       );
     case "table":
       return (
-        <Frame title={visual.title}>
+        <Frame title={visual.title} wide>
           <TableView spec={visual} />
         </Frame>
       );
@@ -404,7 +425,7 @@ function VisualBody({ visual }: { visual: Visual }) {
       );
     case "map":
       return (
-        <Frame title={visual.title}>
+        <Frame title={visual.title} wide>
           <div className="grid grid-cols-2 gap-3">
             <MapPanel year={visual.before.year} items={visual.before.items} />
             <MapPanel year={visual.after.year} items={visual.after.items} />
@@ -413,12 +434,16 @@ function VisualBody({ visual }: { visual: Visual }) {
       );
     case "mixed":
       return (
-        <Frame title={visual.title}>
+        <Frame title={visual.title} wide>
           <div className="grid gap-3 sm:grid-cols-2">
             {visual.charts.map((c) => (
               <div key={c.title}>
                 <p className="mb-1 text-center text-xs font-semibold">{c.title}</p>
-                {c.kind === "pie" ? <PieSvg spec={c} /> : <ChartSvg spec={c} className="h-auto w-full" />}
+                {c.kind === "pie" ? (
+                  <PieSvg spec={c} />
+                ) : (
+                  <ChartSvg spec={c} variant="half" className="h-auto w-full" />
+                )}
               </div>
             ))}
           </div>

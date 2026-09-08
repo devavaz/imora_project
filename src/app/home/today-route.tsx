@@ -1,28 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import {
-  ArrowRight,
-  BookOpen,
-  CheckCircle,
-  Circle,
-  Clock,
-  Compass,
-  Headphones,
-  Microphone,
-  PencilLine,
-  Sparkle,
-} from "@phosphor-icons/react";
+import { ArrowRight, Check, CheckCircle, Circle, Compass } from "@phosphor-icons/react";
+import ProgressEdge from "@/components/home/progress-edge";
+import { SKILL } from "@/components/ui/skill";
 import type { PlanTask, TaskType } from "@/lib/planner/plan";
 
-// Presentation for a planner task type (Today's Route pulls these from the plan).
-export const TASK_PRESENTATION: Record<TaskType, { label: string; icon: React.ElementType; tint: string }> = {
-  listening: { label: "Listening", icon: Headphones, tint: "text-violet-500" },
-  reading: { label: "Reading", icon: BookOpen, tint: "text-blue-500" },
-  writing: { label: "Writing", icon: PencilLine, tint: "text-coral" },
-  speaking: { label: "Speaking", icon: Microphone, tint: "text-emerald-500" },
-  vocab: { label: "Vocabulary", icon: BookOpen, tint: "text-amber-500" },
-};
+/**
+ * Presentation for a planner task type.
+ *
+ * Derived from `SKILL` — the one place a skill's identity lives — rather than
+ * restated here. This map used to be a hand-written third copy and had already
+ * drifted (vocab carried BookOpen while `SKILL` carried Cards).
+ */
+export const TASK_PRESENTATION: Record<TaskType, { label: string; icon: React.ElementType; tint: string }> =
+  Object.fromEntries(
+    Object.entries(SKILL).map(([key, s]) => [key, { label: s.label, icon: s.icon, tint: s.glyph }]),
+  ) as Record<TaskType, { label: string; icon: React.ElementType; tint: string }>;
 
 /**
  * Skill identity as a left rule, not a fill.
@@ -32,13 +26,9 @@ export const TASK_PRESENTATION: Record<TaskType, { label: string; icon: React.El
  * supplies the hairline on the other three sides; the rule is the one edge
  * carrying colour.
  */
-export const SKILL_BORDER = {
-  reading: "border-l-blue-500/70",
-  listening: "border-l-violet-500/70",
-  writing: "border-l-coral/70",
-  speaking: "border-l-emerald-500/70",
-  vocab: "border-l-amber-500/70",
-} as const;
+export const SKILL_BORDER = Object.fromEntries(
+  Object.entries(SKILL).map(([key, s]) => [key, s.rule]),
+) as Record<TaskType, string>;
 
 /** Neutral tile shell: hairline on three sides, 2px on the left for the rule. */
 export const TILE =
@@ -83,8 +73,6 @@ type TodayRouteProps = {
   tasks: PlanTask[];
   fallback: RouteFallback;
   targetBand: number | null;
-  /** Label of the most recent practice session, for the coach line. */
-  lastSessionLabel: string | null;
   /**
    * Persist a tick. The card is presentational: it does not own the plan, so
    * it does not own the write either — the owner patches the query cache
@@ -95,8 +83,112 @@ type TodayRouteProps = {
   onToggle: (task: PlanTask, done: boolean) => void;
 };
 
-function Card({ children }: { children: React.ReactNode }) {
-  return <div className="pane overflow-hidden">{children}</div>;
+/**
+ * The card shell.
+ *
+ * Every other card on the dashboard wears a divider under its header. This one
+ * does not: it is the page's first instruction, and the thing that separates
+ * its header from its body is the progress rule fused to the card's top edge —
+ * clipped by the pane's own corner radius, so it reads as part of the card
+ * rather than a widget parked inside it. That rule is also the only progress
+ * indicator; the header carries a plain count, not a second bar.
+ */
+function Card({ progress, children }: { progress: number | null; children: React.ReactNode }) {
+  return (
+    <section className="pane relative overflow-hidden">
+      {progress !== null && <ProgressEdge pct={progress} />}
+      {children}
+    </section>
+  );
+}
+
+/** Small circular tick. The one control that writes to the plan. */
+function TickButton({
+  done,
+  onClick,
+  size = 20,
+}: {
+  done: boolean;
+  onClick: () => void;
+  size?: number;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={done}
+      aria-label={done ? "Mark as not done" : "Mark as done"}
+      title={done ? "Mark as not done" : "Mark as done"}
+      className={`shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+        done ? "text-primary" : "text-border hover:text-primary"
+      }`}
+    >
+      {done ? <CheckCircle size={size} weight="fill" /> : <Circle size={size} weight="bold" />}
+    </button>
+  );
+}
+
+/**
+ * The hero slot: the single next thing to do, led by type rather than by a
+ * chrome box. Eyebrow (skill · time) → title → detail → one green CTA. The
+ * 64px icon plate this replaced was the loudest object in the card and said
+ * nothing the coloured eyebrow does not.
+ */
+function Hero({
+  rule,
+  eyebrow,
+  title,
+  detail,
+  href,
+  cta,
+  ctaTone = "primary",
+  tick,
+}: {
+  rule: string;
+  eyebrow: React.ReactNode;
+  title: string;
+  detail?: React.ReactNode;
+  href: string;
+  cta: string;
+  ctaTone?: "primary" | "quiet";
+  tick?: React.ReactNode;
+}) {
+  return (
+    <div
+      className={`group/hero rounded-xl px-4 py-3.5 max-md:px-3.5 max-md:py-3 ${TILE} ${rule}`}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold uppercase tracking-[0.07em] max-md:text-[10px]">
+          {eyebrow}
+        </div>
+        {tick}
+      </div>
+
+      <div className="mt-1.5 flex items-end justify-between gap-4 max-md:flex-col max-md:items-stretch max-md:gap-2.5">
+        <div className="min-w-0">
+          <h3 className="text-[19px] font-bold leading-tight tracking-[-0.015em] text-foreground max-md:text-[16px]">
+            {title}
+          </h3>
+          {detail && (
+            <p className="mt-0.5 text-[11px] text-muted">{detail}</p>
+          )}
+        </div>
+        <Link
+          href={href}
+          className={`flex shrink-0 items-center justify-center gap-1.5 px-4 text-[13px] font-bold max-md:w-full ${
+            ctaTone === "primary" ? "btn-solid btn-solid-sm" : "btn-ghost btn-ghost-sm"
+          }`}
+        >
+          {cta}
+          <ArrowRight
+            size={15}
+            weight="bold"
+            className="transition-transform duration-200 group-hover/hero:translate-x-0.5"
+          />
+        </Link>
+      </div>
+    </div>
+  );
 }
 
 export default function TodayRoute({
@@ -104,229 +196,198 @@ export default function TodayRoute({
   tasks,
   fallback,
   targetBand,
-  lastSessionLabel,
   onToggle,
 }: TodayRouteProps) {
   const isTaskDone = (task: PlanTask) => task.done ?? false;
   const toggleTask = (task: PlanTask) => onToggle(task, !isTaskDone(task));
 
   const doneCount = tasks.filter(isTaskDone).length;
+  const openTasks = tasks.filter((task) => !isTaskDone(task));
   // The first task still open, promoted to the hero slot. Null once all are ticked.
-  const nextTask = tasks.find((task) => !isTaskDone(task)) ?? null;
+  const nextTask = openTasks[0] ?? null;
   // Everything else, open ones first, so what's up next sits directly under the hero.
   const queued = tasks
     .filter((task) => task !== nextTask)
     .sort((a, b) => Number(isTaskDone(a)) - Number(isTaskDone(b)));
 
   return (
-    <Card>
-      <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
-        <div className="flex items-center gap-2 max-md:gap-1.5">
-          <Compass size={16} weight="duotone" className="text-primary" />
-          <span className="text-sm font-bold text-foreground max-md:text-xs">Today&apos;s Plan</span>
-        </div>
-        {tasks.length > 0 ? (
-          <div className="flex items-center gap-2.5">
-            <div className="h-1.5 w-20 overflow-hidden rounded-full bg-border/60 max-md:w-14">
-              <div
-                className="h-full rounded-full bg-primary transition-all duration-500"
-                style={{ width: `${Math.round((doneCount / tasks.length) * 100)}%` }}
-              />
+    <Card progress={tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : null}>
+      <div className="px-5 pb-4 pt-5 max-md:px-3.5 max-md:pb-3.5 max-md:pt-4">
+        {/* Header — no divider; the top-edge rule does that job. */}
+        <div className="mb-3 flex items-start justify-between gap-3 max-md:mb-2.5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Compass size={16} weight="duotone" className="shrink-0 text-primary" />
+              <h2 className="text-sm font-bold tracking-tight text-foreground max-md:text-[13px]">
+                Today&apos;s Plan
+              </h2>
             </div>
-            <span className="tag">
-              {doneCount}/{tasks.length} done
-            </span>
           </div>
-        ) : (
-          <span className="tag">Recommended</span>
-        )}
-      </div>
+          {tasks.length > 0 ? (
+            <span className="tag shrink-0 tabular-nums">
+              <span className="text-sm font-bold text-foreground">{doneCount}</span>
+              <span className="text-border">/</span>
+              {tasks.length}
+            </span>
+          ) : (
+            <span className="tag shrink-0">Recommended</span>
+          )}
+        </div>
 
-      <div className="p-6 max-md:p-3.5">
         {loading ? (
-          <div className="flex items-center gap-5 rounded-lg bg-surface/40 p-5 max-md:gap-3 max-md:p-3">
-            <div className="h-16 w-16 shrink-0 rounded-lg skeleton max-md:h-11 max-md:w-11" />
-            <div className="flex-1 space-y-3 max-md:space-y-2">
-              <div className="h-3 w-24 rounded-lg skeleton" />
-              <div className="h-5 w-44 rounded-lg skeleton max-md:h-4 max-md:w-32" />
-              <div className="h-2.5 w-full max-w-[260px] rounded-full skeleton" />
+          <div className="rounded-xl bg-surface/40 px-4 py-3.5 max-md:px-3.5 max-md:py-3">
+            <div className="h-3 w-24 rounded-full skeleton" />
+            <div className="mt-2.5 flex items-end justify-between gap-4">
+              <div className="flex-1 space-y-2">
+                <div className="h-5 w-52 rounded-lg skeleton max-md:w-36" />
+                <div className="h-2.5 w-28 rounded-full skeleton" />
+              </div>
+              <div className="h-9 w-24 rounded-lg skeleton max-md:hidden" />
             </div>
           </div>
         ) : (
           <>
-            {!nextTask && (
-            <div className="mb-4 flex items-center gap-1.5 text-xs text-muted max-md:mb-2 max-md:text-[10px]">
-              <Sparkle size={12} weight="duotone" className="text-amber-500" />
-              <span>
-                {tasks.length > 0
-                  ? <>All <span className="font-bold text-foreground">{tasks.length} tasks</span> cleared — tomorrow&apos;s plan is already lined up.</>
-                  : lastSessionLabel
-                    ? <>Last session: <span className="font-bold text-foreground">{lastSessionLabel}</span> — keep the momentum!</>
-                    : "Let's find your starting band — pick a skill and dive in."}
-              </span>
-            </div>
-            )}
-
             {nextTask ? (
               (() => {
                 const pres = TASK_PRESENTATION[nextTask.type];
                 const Icon = pres.icon;
                 return (
-                  <div className={`flex items-center gap-5 rounded-lg p-5 max-md:gap-3 max-md:p-3 ${TILE} ${SKILL_BORDER[nextTask.type]}`}>
-                    <button
-                      type="button"
-                      onClick={() => toggleTask(nextTask)}
-                      title="Mark as done"
-                      className="shrink-0 text-border transition-colors hover:text-primary max-md:hidden"
-                    >
-                      <Circle size={22} weight="bold" />
-                    </button>
-                    <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-white ring-1 ring-black/[0.06] max-md:h-11 max-md:w-11 ${pres.tint}`}>
-                      <Icon size={30} weight="duotone" className="max-md:!size-[22px]" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className={`flex items-center gap-2 text-xs font-semibold max-md:text-[10px] ${pres.tint}`}>
-                        <span>{pres.label}</span>
-                        <span className="inline-flex items-center gap-1 text-muted">
-                          <Clock size={11} weight="duotone" />{nextTask.timeEstimate}
+                  <Hero
+                    rule={SKILL_BORDER[nextTask.type]}
+                    eyebrow={
+                      <>
+                        <Icon size={14} weight="duotone" className={`shrink-0 ${pres.tint}`} />
+                        <span className={pres.tint}>{pres.label}</span>
+                        <span className="text-border">·</span>
+                        <span className="truncate font-semibold normal-case tracking-normal text-muted">
+                          {nextTask.timeEstimate}
                         </span>
-                      </p>
-                      <h3 className="mt-0.5 text-lg font-bold text-foreground max-md:text-sm max-md:truncate">
-                        {taskDisplayTitle(nextTask)}
-                      </h3>
-                      {nextTask.count != null && (
-                        <p className="mt-1 text-xs text-muted max-md:text-[10px]">
-                          {nextTask.count} {nextTask.unit ?? "questions"}
-                        </p>
-                      )}
-                    </div>
-                    <Link
-                      href={nextTask.href}
-                      className="flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97] max-md:px-4 max-md:py-2.5 max-md:text-xs"
-                    >
-                      Start
-                      <ArrowRight size={16} weight="bold" className="max-md:size-[13px]" />
-                    </Link>
-                  </div>
+                      </>
+                    }
+                    title={taskDisplayTitle(nextTask)}
+                    detail={
+                      nextTask.count != null
+                        ? `${nextTask.count} ${nextTask.unit ?? "questions"}`
+                        : undefined
+                    }
+                    href={nextTask.href}
+                    cta="Start"
+                    tick={<TickButton done={false} onClick={() => toggleTask(nextTask)} />}
+                  />
                 );
               })()
             ) : tasks.length > 0 ? (
-              <div className={`flex items-center gap-5 rounded-lg p-5 max-md:gap-3 max-md:p-3 ${TILE} border-l-primary/70`}>
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-white text-primary ring-1 ring-black/[0.06] max-md:h-11 max-md:w-11">
-                  <CheckCircle size={30} weight="duotone" className="max-md:!size-[22px]" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-primary max-md:text-[10px]">Plan complete</p>
-                  <h3 className="mt-0.5 text-lg font-bold text-foreground max-md:text-sm">
-                    You&apos;re done for today
-                  </h3>
-                  <p className="mt-1 text-xs text-muted max-md:text-[10px]">
-                    Extra {fallback.label} practice would lift your weakest skill.
-                  </p>
-                </div>
-                <Link
-                  href={fallback.href}
-                  className="flex items-center gap-2 rounded-lg bg-surface px-6 py-3 text-sm font-bold text-foreground transition-colors hover:bg-border/60 active:scale-[0.97] max-md:px-4 max-md:py-2.5 max-md:text-xs"
-                >
-                  Keep going
-                  <ArrowRight size={16} weight="bold" className="max-md:size-[13px]" />
-                </Link>
-              </div>
+              <Hero
+                rule="border-l-primary/70"
+                eyebrow={
+                  <>
+                    <Check size={14} weight="bold" className="shrink-0 text-primary" />
+                    <span className="text-primary">Plan complete</span>
+                  </>
+                }
+                title="You're done for today"
+                detail={`Extra ${fallback.label} practice would lift your weakest skill.`}
+                href={fallback.href}
+                cta="Keep going"
+                ctaTone="quiet"
+              />
             ) : (
-              <div className={`flex items-center gap-5 rounded-lg p-5 max-md:gap-3 max-md:p-3 ${TILE} ${SKILL_BORDER[fallback.key]}`}>
-                <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-white ring-1 ring-black/[0.06] max-md:h-11 max-md:w-11 ${fallback.tint}`}>
-                  <fallback.icon size={30} weight="duotone" className="max-md:!size-[22px]" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className={`text-xs font-semibold max-md:text-[10px] ${fallback.tint}`}>
-                    {fallback.band === null
-                      ? "Not assessed yet"
-                      : `Your weakest skill · Band ${fallback.band.toFixed(1)}`}
-                  </p>
-                  <h3 className="mt-0.5 text-lg font-bold text-foreground max-md:text-sm max-md:truncate">
-                    {fallback.verb}
-                  </h3>
-                  <p className="mt-1 text-xs text-muted max-md:text-[10px]">
-                    {fallback.band === null
-                      ? `Take a ${fallback.label} session to get your first band estimate.`
-                      : targetBand
-                        ? `Lift ${fallback.label} toward your Band ${targetBand.toFixed(1)} goal.`
-                        : `Focus on ${fallback.label} to raise your overall band.`}
-                  </p>
-                </div>
-                <Link
-                  href={fallback.href}
-                  className="flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97] max-md:px-4 max-md:py-2.5 max-md:text-xs"
-                >
-                  Start
-                  <ArrowRight size={16} weight="bold" className="max-md:size-[13px]" />
-                </Link>
-              </div>
+              <Hero
+                rule={SKILL_BORDER[fallback.key]}
+                eyebrow={
+                  <>
+                    <fallback.icon size={14} weight="duotone" className={`shrink-0 ${fallback.tint}`} />
+                    <span className={fallback.tint}>
+                      {fallback.band === null
+                        ? "Not assessed yet"
+                        : `Weakest · Band ${fallback.band.toFixed(1)}`}
+                    </span>
+                  </>
+                }
+                title={fallback.verb}
+                detail={
+                  fallback.band === null
+                    ? `Take a ${fallback.label} session to get your first band estimate.`
+                    : targetBand
+                      ? `Lift ${fallback.label} toward your Band ${targetBand.toFixed(1)} goal.`
+                      : `Focus on ${fallback.label} to raise your overall band.`
+                }
+                href={fallback.href}
+                cta="Start"
+              />
             )}
 
-            {/* Rest of today's route — open tasks first, ticked ones sink. */}
+            {/* Rest of today's route — open tasks first, ticked ones sink.
+             * Flat rows, no tiles: the hero is the only bordered object in the
+             * card, which is what keeps the two tiers from reading as one wall
+             * of boxes. Identity survives in the 15px glyph. */}
             {queued.length > 0 && (
-              <>
-                <ul className="mt-2.5 space-y-1.5">
-                  {queued.map((task) => {
-                    const pres = TASK_PRESENTATION[task.type];
-                    const Icon = pres.icon;
-                    const done = isTaskDone(task);
-                    return (
-                      <li
-                        key={task.id}
-                        className={`flex items-center gap-2.5 rounded-lg px-3 py-2 max-md:gap-2 max-md:px-2.5 max-md:py-1.5 ${
-                          done
-                            ? "border border-l-2 border-transparent bg-surface/40"
-                            : `${TILE} ${SKILL_BORDER[task.type]}`
+              <ul className="mt-3 max-md:mt-2.5">
+                {queued.map((task, i) => {
+                  const pres = TASK_PRESENTATION[task.type];
+                  const Icon = pres.icon;
+                  const done = isTaskDone(task);
+                  return (
+                    <li
+                      key={task.id}
+                      className="stagger-row flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-surface/70 max-md:gap-2 max-md:px-1.5"
+                      style={{ animationDelay: `${60 + i * 45}ms` }}
+                    >
+                      <TickButton done={done} onClick={() => toggleTask(task)} size={18} />
+                      <Icon
+                        size={15}
+                        weight="duotone"
+                        className={`shrink-0 ${done ? "text-muted/40" : pres.tint}`}
+                      />
+                      <span
+                        className={`min-w-0 flex-1 truncate text-[13px] font-semibold max-md:text-xs ${
+                          done ? "text-muted line-through decoration-border" : "text-foreground"
                         }`}
                       >
-                        <button
-                          type="button"
-                          onClick={() => toggleTask(task)}
-                          title={done ? "Mark as not done" : "Mark as done"}
-                          className={`shrink-0 transition-colors ${done ? "text-primary" : "text-border hover:text-primary"}`}
+                        {taskDisplayTitle(task)}
+                      </span>
+                      <span
+                        className={`shrink-0 tabular-nums text-[11px] font-semibold ${
+                          done ? "text-muted/55" : "text-muted"
+                        }`}
+                      >
+                        {task.timeEstimate}
+                      </span>
+                      {done ? (
+                        <span className="size-[26px] shrink-0" aria-hidden />
+                      ) : (
+                        <Link
+                          href={task.href}
+                          aria-label={`Start ${taskDisplayTitle(task)}`}
+                          className="flex size-[26px] shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-primary"
                         >
-                          {done
-                            ? <CheckCircle size={18} weight="fill" />
-                            : <Circle size={18} weight="bold" />}
-                        </button>
-                        <Icon
-                          size={15}
-                          weight="duotone"
-                          className={`shrink-0 ${done ? "text-muted" : pres.tint}`}
-                        />
-                        <span
-                          className={`min-w-0 flex-1 truncate text-xs font-semibold max-md:text-[11px] ${
-                            done ? "text-muted line-through decoration-1" : "text-foreground"
-                          }`}
-                        >
-                          {taskDisplayTitle(task)}
-                        </span>
-                        <span className="shrink-0 text-[10px] font-medium text-muted max-md:hidden">
-                          {task.timeEstimate}
-                        </span>
-                        {!done && (
-                          <Link
-                            href={task.href}
-                            className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-muted transition-colors hover:bg-surface hover:text-foreground max-md:px-1.5"
-                          >
-                            Start
-                            <ArrowRight size={11} weight="bold" />
-                          </Link>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+                          <ArrowRight size={14} weight="bold" />
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {tasks.length > 0 && (
+              <div
+                className={`mt-3 max-md:mt-2.5 ${
+                  queued.length > 0 ? "border-t border-border/60 pt-2.5" : ""
+                }`}
+              >
                 <Link
                   href="/planner"
-                  className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-bold text-muted transition-colors hover:text-primary"
+                  className="group/link inline-flex items-center gap-1.5 text-[11px] font-bold text-muted transition-colors hover:text-primary"
                 >
                   View study plan
-                  <ArrowRight size={11} weight="bold" />
+                  <ArrowRight
+                    size={11}
+                    weight="bold"
+                    className="transition-transform duration-200 group-hover/link:translate-x-0.5"
+                  />
                 </Link>
-              </>
+              </div>
             )}
           </>
         )}

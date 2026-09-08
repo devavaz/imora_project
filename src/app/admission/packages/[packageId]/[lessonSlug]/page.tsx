@@ -44,10 +44,14 @@ export default async function AdmissionLessonPage({ params }: Props) {
   // Not allowed: send no body and no citations. The client still renders the
   // paywall (same `isFree`/`hasAdmission` reasoning), it just has nothing paid
   // to leak while it does.
-  return (
-    <LessonClient
-      blocks={allowed ? lessonBody(packageId, lessonSlug) : []}
-      sources={allowed ? getAdmissionLessonSources(packageId, lessonSlug) : []}
-    />
-  );
+  // Both loaders open just this package, and only for a reader who may read
+  // it — a locked lesson costs no load at all.
+  const [blocks, sources] = allowed
+    ? await Promise.all([
+        lessonBody(packageId, lessonSlug),
+        getAdmissionLessonSources(packageId, lessonSlug),
+      ])
+    : [[], []];
+
+  return <LessonClient blocks={blocks} sources={sources} />;
 }

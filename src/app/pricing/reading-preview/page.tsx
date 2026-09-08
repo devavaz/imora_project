@@ -177,7 +177,7 @@ export default function ReadingPreviewPage() {
       : 0;
   // Same sidebar escape the real exam layout does, so measurements match.
   return (
-    <div className="exam-shell flex flex-col min-h-screen w-screen min-[901px]:-ml-[180px]">
+    <div className="exam-shell flex flex-col min-h-screen w-screen rail-escape">
       <ReadingExam test={test} restrictToPart={part === 2 ? 2 : part === 3 ? 3 : undefined} />
     </div>
   );

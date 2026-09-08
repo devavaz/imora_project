@@ -130,7 +130,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={cn("font-sans", geist.variable)}>
-      <body className="font-sans antialiased min-[901px]:pl-[180px]">
+      <body className="font-sans antialiased min-[901px]:pl-[var(--rail)]">
         {/* Body-ok resource hints — warm auth + media origins before first request. */}
         <link rel="preconnect" href="https://identitytoolkit.googleapis.com" />
         <link rel="dns-prefetch" href="https://identitytoolkit.googleapis.com" />

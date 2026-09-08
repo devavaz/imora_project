@@ -248,7 +248,7 @@ export function ExamPauseOverlay({
         <button
           type="button"
           onClick={onResume}
-          className="mt-5 h-10 w-full rounded-xl bg-primary text-sm font-bold text-white transition-colors hover:bg-primary-hover"
+          className="btn-solid mt-5 flex w-full items-center justify-center text-sm font-bold"
         >
           Resume
         </button>

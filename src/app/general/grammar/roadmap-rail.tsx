@@ -377,8 +377,8 @@ export default function RoadmapRail({
           aria-label="All lessons"
           className={
             away
-              ? "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface text-muted ring-1 ring-black/[0.06] transition-all hover:text-foreground active:scale-[0.97]"
-              : "flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-surface text-sm font-bold text-muted ring-1 ring-black/[0.06] transition-all hover:text-foreground active:scale-[0.97]"
+              ? "btn-ghost flex w-11 shrink-0 items-center justify-center"
+              : "btn-ghost flex flex-1 items-center justify-center gap-2 text-sm font-bold"
           }
         >
           <ListBullets size={18} weight="bold" />
@@ -388,7 +388,7 @@ export default function RoadmapRail({
           <button
             type="button"
             onClick={onStart}
-            className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-white px-6 py-3 text-sm font-bold text-primary ring-1 ring-primary/30 transition-all hover:bg-primary/[0.06] active:scale-[0.97]"
+            className="btn-solid flex flex-1 items-center justify-center gap-2 px-6 text-sm font-bold"
           >
             {doneIds.size > 0 ? "Continue" : "Start lesson"}
             <ArrowRight size={15} weight="bold" />

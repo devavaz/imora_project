@@ -49,15 +49,51 @@ The grammar spine and every non-IELTS course. Authoring order is top to bottom.
 | `check-numbers.mjs` | `courses:numbers` | Flag numbers the dossier does not support |
 | `seed-curriculum.mjs` | `courses:publish` | Publish `curriculum.json` → Neon |
 | `seed-lessons.mjs` | `courses:publish` | Publish lesson MDX bodies → Neon |
+| `build-cover-plates.mjs` | `courses:covers` | A generated cover PNG → web asset + a *measured* palette |
 | `localize-curriculum.mjs` / `localize-lessons.mjs` | — | English → Uzbek |
 | `proof-uz-lessons.mjs` | — | Uzbek orthography pass |
 | `cli.mjs`, `course-lang.mjs`, `ielts-facts.mjs`, `lesson-clean.mjs`, `lesson-style.mjs`, `subjects.mjs`, `uz-transfer.mjs` | — | Shared pipeline modules |
+
+A course's cover is separate from its content and runs on its own:
+
+```bash
+npm run courses:covers -- <plate.png> --slug=<course-slug>
+npm run courses:covers -- <plate.png> --slug=ielts-101 --stock='#F3F0E7'
+npm run courses:covers -- <plate.png> --slug=… --stock='#E3DAC6' --keep-alpha
+npm run courses:covers -- <plate.png> --slug=… --place=bottom
+npm run courses:covers -- <plate.png> --slug=… --ink=light
+npm run courses:covers -- --all --from=~/Desktop     # after changing a constant
+```
+
+It writes `public/courses/<skill>/<slug>.webp` and that slug's entry in
+`src/data/courses/cover-plates.json` — the ground, the ink and how much scrim
+the title needs, all measured off the plate rather than typed beside it. Pass
+`--stock` only when the plate is a device on empty ground with no sheet to
+sample; the script says so by name when it needs one. `--keep-alpha` forces a
+plate that is nowhere solid to be composited rather than have its alpha thrown
+away — the right call for a faint device printed on its stock, the wrong one
+for an image the model simply rendered translucent. `--place=bottom` measures
+the bands for a cover that sets its title low, and records it — placement is on
+the measured side because it changes what the type crosses; the face, weight,
+case and tracking are art direction and live in
+`src/app/courses/[skill]/cover-type.ts`. `--ink=light|dark` names the ink
+outright, for a cover whose school the arithmetic cannot see — a Blue Note
+sleeve sets white type, whatever a contrast ratio says is cheaper. Every entry
+records the flags it was built with, so `--all` can rebuild the shelf after a
+constant moves.
 
 ## admission/ — admission packages
 
 `admission:dossiers` → `admission:sources` → `admission:gen` → `admission:index`
 → `admission:validate` → `admission:numbers`. `admission:build` runs index +
 validate over all 24 packages. `plan.mjs` and `lesson-check.mjs` are internals.
+
+The **universities corpus** lives in the same folder and is a separate pipeline
+on a separate CLI (opencode, `websearch` + `webfetch`): `uni:discover` →
+`uni:research` → `uni:index` → `uni:validate`, with `uni:build` running the
+last two. It produces `content/admission/universities/`, where every band, fee
+and deadline carries the university's own page as a citation — read
+`admission/UNIVERSITIES.md` before running it.
 
 ## kasb/ — career map
 

@@ -69,7 +69,7 @@ const DURATIONS: Duration[] = [
    rather than rounded up: 206 test files under data/cambridge/books, 23 public
    courses / 362 lessons in courses/curriculum.json, 43 nodes in
    grammar/nodes.ts, 21 decks beyond the free Essential one in vocabulary/data.ts plus the five games in
-   VOCAB_GAME_PATHS, 24 admission packages, 51 fields in kasb/fields.ts. Re-count
+   VOCAB_GAME_PATHS, 24 admission packages, 55 fields in kasb/fields.ts. Re-count
    before editing a figure here — a number nobody can verify on the page it
    promises is worse than no number.
 
@@ -90,7 +90,7 @@ const FREE_ROWS: FreeRow[] = [
   { label: "1 drill per question type", included: true },
   { label: "1 course per skill · 1 grammar lesson", included: true },
   { label: "Essential vocabulary deck + your own word list", included: true },
-  { label: "Job Map: 51 fields, 800+ researched careers", included: true },
+  { label: "Job Map: 55 fields, 800+ researched careers", included: true },
   { label: "AI Writing & Speaking marking", included: false },
   { label: "Admission Center", included: false },
 ];
@@ -131,7 +131,7 @@ const PRO_GROUPS: ProGroup[] = [
 
 const ADMISSION_POINTS = [
   "Admission roadmap from band to offer letter",
-  "24 package courses: Foundation + 23 countries",
+  "30 package courses: Foundation + 29 countries",
   "1-on-1 strategy call with an admission consultant",
   "University shortlist, SOP & visa document guidance",
 ] as const;

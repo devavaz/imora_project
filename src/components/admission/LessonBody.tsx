@@ -1,19 +1,54 @@
+"use client";
+
+import { useMemo } from "react";
 import { Check, Info, Quote, Timer, X } from "lucide-react";
 import type { AdmissionLessonBlock } from "@/data/admission/packages";
+import { lessonActionItemIndex, planItemKey } from "@/lib/admission/plan-items";
+import { useAdmissionPlan } from "@/lib/admission/plan-client";
 
 /**
  * Renders the reading half of an admission lesson.
  *
  * The block union in `data/admission/packages` is closed, so this switch is
  * total — no MDX, no sanitizer, no `dangerouslySetInnerHTML`.
+ *
+ * **`checklist` items and `task` steps are real checkboxes.** They were drawn
+ * as boxes from the first version and could never be ticked: an `aria-hidden`
+ * span that looked like a control, beside a right pane asking the reader to
+ * write the same list out again by hand. The library already contains the work
+ * — 255 checklists and 266 tasks across 25 countries — so the thing to build
+ * was not another blank field but a tick on what was already written. State
+ * lives in `lib/admission/plan-client` (device first, account second) and is
+ * counted by `LessonSteps` in the working pane beside this article.
  */
 export function LessonBody({
   blocks,
   accent,
+  packageSlug,
+  lessonSlug,
 }: {
   blocks: AdmissionLessonBlock[];
   accent: string;
+  /**
+   * Which lesson this is. Both are needed to key a tick; without them the
+   * checklists render exactly as they used to — inert — which is what a
+   * preview or a paywalled empty body should do.
+   */
+  packageSlug?: string;
+  lessonSlug?: string;
 }) {
+  const { isTicked, toggle } = useAdmissionPlan();
+  // Ids come from the item text, so they only change when the lesson does.
+  const ids = useMemo(() => lessonActionItemIndex(blocks), [blocks]);
+  const interactive = Boolean(packageSlug && lessonSlug);
+
+  /** The tick key for one item, or null where this body is not tickable. */
+  const keyFor = (blockIndex: number, itemIndex: number): string | null => {
+    if (!interactive) return null;
+    const id = ids.get(`${blockIndex}:${itemIndex}`);
+    return id ? planItemKey(packageSlug!, lessonSlug!, id) : null;
+  };
+
   return (
     <div className="space-y-4">
       {blocks.map((block, i) => {
@@ -69,22 +104,19 @@ export function LessonBody({
               </ul>
             );
 
-          // Boxes stay empty: these are the reader's to-dos, not a record of
-          // what they've already done.
+          // The reader's to-dos, and a record of the ones they have done.
           case "checklist":
             return (
-              <ul key={i} className="grid gap-2 rounded-xl border border-border bg-surface p-4">
+              <ul key={i} className="grid gap-1 rounded-xl border border-border bg-surface p-3">
                 {block.items.map((item, j) => (
-                  <li key={j} className="flex items-start gap-2.5">
-                    <span
-                      aria-hidden
-                      className="mt-0.5 size-4 shrink-0 rounded-[5px] border bg-background"
-                      style={{
-                        borderColor: `color-mix(in oklab, ${accent} 45%, var(--color-border))`,
-                      }}
-                    />
-                    <span className="text-[13px] leading-relaxed text-foreground/85">{item}</span>
-                  </li>
+                  <ChecklistRow
+                    key={j}
+                    text={item}
+                    accent={accent}
+                    itemKey={keyFor(i, j)}
+                    ticked={(k) => isTicked(k)}
+                    onToggle={toggle}
+                  />
                 ))}
               </ul>
             );
@@ -265,23 +297,17 @@ export function LessonBody({
                     </span>
                   ) : null}
                 </div>
-                <ol className="mt-3 space-y-2">
+                <ol className="mt-3 space-y-0.5">
                   {block.steps.map((step, j) => (
-                    <li key={j} className="flex gap-3">
-                      <span
-                        aria-hidden
-                        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-black"
-                        style={{
-                          backgroundColor: `color-mix(in oklab, ${accent} 14%, transparent)`,
-                          color: accent,
-                        }}
-                      >
-                        {j + 1}
-                      </span>
-                      <span className="text-[14px] leading-relaxed text-foreground/85">
-                        {step}
-                      </span>
-                    </li>
+                    <TaskStepRow
+                      key={j}
+                      step={step}
+                      number={j + 1}
+                      accent={accent}
+                      itemKey={keyFor(i, j)}
+                      ticked={(k) => isTicked(k)}
+                      onToggle={toggle}
+                    />
                   ))}
                 </ol>
                 {block.result ? (
@@ -319,5 +345,148 @@ export function LessonBody({
         }
       })}
     </div>
+  );
+}
+
+/**
+ * One checklist line.
+ *
+ * The whole row is the control, not just the box: these are read on a phone in
+ * a narrow pane, and a 16px target beside tappable-looking text is the classic
+ * way to make a checklist feel broken. `role="checkbox"` rather than a real
+ * `<input>` because the box is drawn, and a native control styled out of
+ * existence loses its own focus ring on the way.
+ *
+ * `itemKey` is null when the lesson is not tickable (no slugs — a preview, or a
+ * body the paywall emptied); the row then renders as the inert box it always
+ * was rather than offering a control that would silently do nothing.
+ */
+function ChecklistRow({
+  text,
+  accent,
+  itemKey,
+  ticked,
+  onToggle,
+}: {
+  text: string;
+  accent: string;
+  itemKey: string | null;
+  ticked: (key: string) => boolean;
+  onToggle: (key: string, done: boolean) => void;
+}) {
+  const done = itemKey ? ticked(itemKey) : false;
+
+  if (!itemKey) {
+    return (
+      <li className="flex items-start gap-2.5 px-1.5 py-1.5">
+        <span
+          aria-hidden
+          className="mt-0.5 size-4 shrink-0 rounded-[5px] border bg-background"
+          style={{ borderColor: `color-mix(in oklab, ${accent} 45%, var(--color-border))` }}
+        />
+        <span className="text-[13px] leading-relaxed text-foreground/85">{text}</span>
+      </li>
+    );
+  }
+
+  return (
+    <li>
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={done}
+        onClick={() => onToggle(itemKey, !done)}
+        className="flex w-full items-start gap-2.5 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-background/70 focus-visible:outline-none focus-visible:ring-2"
+        style={{ "--tw-ring-color": `color-mix(in oklab, ${accent} 45%, transparent)` } as React.CSSProperties}
+      >
+        <span
+          aria-hidden
+          className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors"
+          style={{
+            borderColor: done ? accent : `color-mix(in oklab, ${accent} 45%, var(--color-border))`,
+            backgroundColor: done ? accent : "var(--color-background)",
+          }}
+        >
+          {done ? <Check size={11} strokeWidth={3.5} className="text-white" /> : null}
+        </span>
+        <span
+          className={`text-[13px] leading-relaxed transition-colors ${
+            done ? "text-muted-foreground line-through" : "text-foreground/85"
+          }`}
+        >
+          {text}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/**
+ * One numbered step of a task block.
+ *
+ * The number badge doubles as the tick — the step is already indexed, and
+ * adding a checkbox beside the numeral would mark the same line twice. Long
+ * steps are dimmed rather than struck through: a struck three-line instruction
+ * is hard to re-read, and a reader often does re-read the one they just did.
+ */
+function TaskStepRow({
+  step,
+  number,
+  accent,
+  itemKey,
+  ticked,
+  onToggle,
+}: {
+  step: string;
+  number: number;
+  accent: string;
+  itemKey: string | null;
+  ticked: (key: string) => boolean;
+  onToggle: (key: string, done: boolean) => void;
+}) {
+  const done = itemKey ? ticked(itemKey) : false;
+
+  const badge = (
+    <span
+      aria-hidden
+      className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-black transition-colors"
+      style={{
+        backgroundColor: done ? accent : `color-mix(in oklab, ${accent} 14%, transparent)`,
+        color: done ? "#fff" : accent,
+      }}
+    >
+      {done ? <Check size={11} strokeWidth={3.5} /> : number}
+    </span>
+  );
+
+  if (!itemKey) {
+    return (
+      <li className="flex gap-3 px-1.5 py-1.5">
+        {badge}
+        <span className="text-[14px] leading-relaxed text-foreground/85">{step}</span>
+      </li>
+    );
+  }
+
+  return (
+    <li>
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={done}
+        onClick={() => onToggle(itemKey, !done)}
+        className="flex w-full gap-3 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2"
+        style={{ "--tw-ring-color": `color-mix(in oklab, ${accent} 45%, transparent)` } as React.CSSProperties}
+      >
+        {badge}
+        <span
+          className={`text-[14px] leading-relaxed transition-colors ${
+            done ? "text-muted-foreground" : "text-foreground/85"
+          }`}
+        >
+          {step}
+        </span>
+      </button>
+    </li>
   );
 }

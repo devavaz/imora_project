@@ -150,7 +150,7 @@ export default function LeaderboardClient() {
                 </p>
                 <Link
                   href="/login"
-                  className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-bold text-white transition-colors hover:bg-primary-hover max-md:w-full max-md:justify-center"
+                  className="btn-solid btn-solid-sm flex shrink-0 items-center gap-1.5 px-4 text-xs font-bold max-md:w-full max-md:justify-center"
                 >
                   Sign in
                   <ArrowRight size={13} weight="bold" />

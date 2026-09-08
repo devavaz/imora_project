@@ -8,7 +8,7 @@
  *
  * **Zero imports.** No React, no fs, no db — the contract stays pure.
  *
- * Seven kinds ship, and they are a ladder rather than a menu — see
+ * Eight kinds ship, and they are a ladder rather than a menu — see
  * `EXERCISE_LADDER` below for the rungs and why a set has to climb them.
  *
  * A free-text answer is deliberately absent. "Rewrite this sentence" is the
@@ -25,10 +25,11 @@ export type ExerciseKind =
   | "gap"
   | "matching"
   | "error-hunt"
-  | "builder";
+  | "builder"
+  | "typing";
 
 /**
- * The seven kinds, ordered by what they demand of the reader.
+ * The eight kinds, ordered by what they demand of the reader.
  *
  *   flashcard   — *recall*  : say the rule back before the lesson tests it.
  *   choice      — *know*    : which of these statements about the rule is true.
@@ -37,6 +38,7 @@ export type ExerciseKind =
  *   matching    — *connect* : which cue goes with which form, all at once.
  *   error-hunt  — *repair*  : which word is wrong, and what should it be.
  *   builder     — *produce* : write the structure yourself, from parts.
+ *   typing      — *write*   : the whole sentence, every character, by hand.
  *
  * This is a ladder, not a menu, and a practice set is required to climb it
  * (`validateSet`). Noticing an error and being able to write the structure that
@@ -65,6 +67,22 @@ export type ExerciseKind =
  * "each is singular" and still not see it in the wild, and the rung above is
  * where that gets found out.
  *
+ * **`typing` is the top rung, and it is the one rung that is not a claim about
+ * language.** Copying a sentence proves nothing about grammar — but IELTS on a
+ * computer is typed, and between knowing what the sentence should say and
+ * having written it stands a keyboard most candidates here have never written
+ * English on. At 20 wpm the keystrokes alone are 12 of Task 2's 40 minutes,
+ * spent before a word is planned. So it sits above `builder` on the strength of
+ * what it asks the reader to do rather than what it proves they know: builder
+ * assembles a sentence out of tiles they were handed, typing produces every
+ * character of it, which is what the exam actually collects. A set that ends
+ * here ends the way the paper does.
+ *
+ * It follows that the sentence must be worth typing. The kind is designed
+ * around a *model answer* — the sentence the rungs below have just established
+ * is the right one for this chart — so the reader is not transcribing filler,
+ * they are writing out the answer they worked for.
+ *
  * **`matching` sits above `gap` because it asks about a system, not a slot.**
  * A gap is one decision with the sentence around it doing half the work.
  * Matching puts every contrast on screen at once and gives no context to any of
@@ -80,6 +98,7 @@ export const EXERCISE_LADDER: readonly ExerciseKind[] = [
   "matching",
   "error-hunt",
   "builder",
+  "typing",
 ] as const;
 
 /**
@@ -247,6 +266,34 @@ export interface MatchingExercise extends ExerciseBase {
   pairs: { left: string; right: string }[];
 }
 
+/**
+ * Type the sentence out, exactly as it stands.
+ *
+ * The one kind with no options, no tiles and nothing to tap: the text is on
+ * screen and the reader copies it, character by character, into a box that
+ * behaves like the test-day answer box — Arial, no spellchecker, no autocorrect
+ * and no paste. Correct characters darken as they land, a mistyped one is
+ * marked and *left standing*, because nothing corrects it on test day either
+ * and the cost of a mistake is the time spent going back for it.
+ *
+ * It settles when what has been typed matches `text`, so "you do not move on
+ * until it is right" holds here exactly as it does for a tap. `firstTry`
+ * therefore means a clean copy — not one wrong key — which is why the text is
+ * kept to a sentence rather than a paragraph (`validateExercise` holds the
+ * band). What the reader gets back for it is their own speed in words per
+ * minute, which is the only number on this screen the exam will also collect.
+ *
+ * `text` must be typeable on a plain keyboard. Curly apostrophes, em dashes
+ * and ellipsis characters are ordinary everywhere else in this corpus and
+ * unfinishable here — there is no key to press — so they are rejected rather
+ * than quietly substituted.
+ */
+export interface TypingExercise extends ExerciseBase {
+  kind: "typing";
+  /** The sentence to copy. One sentence, 6-24 words, plain keyboard characters. */
+  text: string;
+}
+
 export type Exercise =
   | FlashcardExercise
   | ChoiceExercise
@@ -254,7 +301,8 @@ export type Exercise =
   | GapExercise
   | MatchingExercise
   | ErrorHuntExercise
-  | BuilderExercise;
+  | BuilderExercise
+  | TypingExercise;
 
 /** One reader's outcome on one exercise. */
 export interface ExerciseResult {

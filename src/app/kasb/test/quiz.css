@@ -1,0 +1,199 @@
+/* ══════════════════════════════════════════════════════════════════════
+ * Career quiz — the few things the design system can't express.
+ *
+ * SVG paint that has no utility class, plus the one size that has to step
+ * with the *height* of the window rather than its width: the dial and the
+ * question share a pane, so on a short screen the dial gives ground first.
+ * Layout stays in the components, in Tailwind, like the rest of the app.
+ * ════════════════════════════════════════════════════════════════════ */
+
+/* ── The dial ─────────────────────────────────────────────────────────── */
+
+/* Sized in the same steps as `.drill-ask`'s zoom (globals.css), and for the
+ * same reason: a drill's chart and its question compete for one pane, and on
+ * a laptop set to 1280x720 the picture is what has to yield.
+ *
+ * The steps are far wider than they were flat, and buy height rather than
+ * spend it. The drawing is 288x150 where the flat dial was square, so at every
+ * one of these steps the case is *larger* than the old dial and still ~20%
+ * shorter — a tilted disc is wide, and width was never the scarce direction.
+ *
+ * A cap, not a width, so the strip can never be wider than the phone holding
+ * it: the type names live inside the drawing now, so 100% really is all of it
+ * and nothing hangs over the edge to be clipped. */
+.kq-dial {
+  width: 100%;
+  max-width: 33rem;
+}
+@media (max-height: 900px) {
+  .kq-dial { max-width: 27.5rem; }
+}
+@media (max-height: 800px) {
+  .kq-dial { max-width: 23rem; }
+}
+@media (max-height: 700px) {
+  .kq-dial { max-width: 18rem; }
+}
+
+/* The case's own width inside that box — the drawing reserves a gutter either
+ * side for the flank names (`GUTTER` in compass.tsx). The progress bar under
+ * the dial is measured against the instrument, not against the gutters: a rule
+ * running wider than the thing it reports on reads as a second object. */
+.kq-gauge {
+  width: 60%;
+}
+
+.kq-compass {
+  width: 100%;
+  height: auto;
+  /* The six type names sit outside the case, and the two on the flanks reach
+   * past the viewBox. They are meant to. */
+  overflow: visible;
+}
+
+/* ── The case ─────────────────────────────────────────────────────────── */
+
+/* The one metal, opaque, so the light and shade painted over it can be plain
+ * black and white — see the `defs` note in compass.tsx. It is darker than the
+ * page in the light theme and lighter in the dark one, which is what makes it
+ * read as an object sitting on the page in both. */
+.kq-metal {
+  fill: color-mix(in oklab, var(--color-foreground) 20%, var(--color-background));
+}
+
+/* The side wall. Its shade is a gradient set on the element; this is the seam
+ * where it meets the bezel above it. */
+.kq-case {
+  stroke: color-mix(in oklab, var(--color-foreground) 14%, transparent);
+  stroke-width: 1;
+}
+
+.kq-bezel {
+  stroke: color-mix(in oklab, var(--color-foreground) 16%, transparent);
+  stroke-width: 1;
+}
+
+.kq-tick {
+  stroke: color-mix(in oklab, var(--color-foreground) 22%, transparent);
+  stroke-width: 1;
+}
+
+/* The six long graduations sit under the six type names: the rose is the
+ * model, not a decoration laid over it. */
+.kq-tick-major {
+  stroke: color-mix(in oklab, var(--color-primary) 60%, transparent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+/* The face is a solid plate under the tinted wash, not a tint over the page:
+ * it stands inside a case, so the bezel must not show through it. */
+.kq-face-plate {
+  fill: var(--color-background);
+}
+
+.kq-face {
+  stroke: color-mix(in oklab, var(--color-primary) 16%, transparent);
+  stroke-width: 1;
+}
+
+.kq-ring {
+  fill: none;
+  stroke: color-mix(in oklab, var(--color-primary) 12%, transparent);
+  stroke-width: 1;
+}
+
+/* The ring standing over the face throws a line of shade onto its edge. */
+.kq-face-shade {
+  fill: none;
+  stroke: color-mix(in oklab, var(--color-foreground) 9%, transparent);
+  stroke-width: 3;
+}
+
+.kq-type-label {
+  fill: color-mix(in oklab, var(--color-foreground) 42%, transparent);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* The type the needle is currently swung toward. */
+.kq-type-on {
+  fill: var(--color-primary);
+  font-weight: 800;
+}
+
+/* ── The needle ───────────────────────────────────────────────────────── */
+
+/* The turn is written into the transform itself — `translate` to the pivot,
+ * `scaleY` for the tilt, then `rotate` — so the needle turns in the dial's own
+ * plane and is foreshortened afterwards, which is what an orthographic view of
+ * a turning needle is. The origin is therefore the drawing's own (0,0) and not
+ * the pivot: moving the pivot into the transform is what makes the shadow copy
+ * able to reuse the identical string one plane lower.
+ *
+ * The list's shape never changes between renders (only the two numbers do), so
+ * the transition still interpolates it component by component. */
+.kq-swing {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transition: transform 700ms cubic-bezier(0.22, 1.1, 0.32, 1);
+}
+
+.kq-needle-head {
+  fill: var(--color-primary);
+}
+
+/* The lit half of each blade. Same paint, a shade off — a bevel, not a second
+ * colour, so a needle at any bearing still reads as one object. */
+.kq-needle-head.kq-lit {
+  fill: color-mix(in oklab, var(--color-primary) 86%, white);
+}
+
+.kq-needle-tail {
+  fill: color-mix(in oklab, var(--color-foreground) 26%, transparent);
+}
+
+.kq-needle-tail.kq-lit {
+  fill: color-mix(in oklab, var(--color-foreground) 16%, transparent);
+}
+
+.kq-needle-idle .kq-needle-head {
+  fill: color-mix(in oklab, var(--color-foreground) 28%, transparent);
+}
+
+.kq-needle-idle .kq-needle-head.kq-lit {
+  fill: color-mix(in oklab, var(--color-foreground) 18%, transparent);
+}
+
+/* Cast on the face by the blade floating over it. It is the whole reason the
+ * needle reads as lifted rather than painted on, and it is the same geometry
+ * under the same rotation — so it cannot fall out of step with the needle. */
+.kq-shadow polygon {
+  /* Black, not the text colour: a "shadow" mixed from `--color-foreground`
+     turns into a white blade under `.dark` and reads as a second needle. */
+  fill: rgb(0 0 0 / 0.2);
+}
+
+/* The post the needle turns on, and its cap. */
+.kq-post {
+  fill: color-mix(in oklab, var(--color-foreground) 22%, transparent);
+}
+
+.kq-pivot {
+  fill: var(--color-background);
+  stroke: color-mix(in oklab, var(--color-foreground) 26%, transparent);
+  stroke-width: 1.5;
+}
+
+.kq-pivot-dot {
+  fill: color-mix(in oklab, var(--color-foreground) 35%, transparent);
+}
+
+/* ── Motion is a preference ───────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .kq-swing {
+    transition: none;
+  }
+}

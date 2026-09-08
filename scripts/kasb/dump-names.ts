@@ -1,11 +1,11 @@
 /** Every field's job names, for the name-translation step. */
-import { FIELDS, fieldJobs } from "../../src/data/kasb/it";
+import { FIELDS, fieldJobsBare } from "../../src/data/kasb/it";
 import { say } from "../../src/data/kasb/layout";
 
 const out: Record<string, Record<string, string>> = {};
 for (const f of FIELDS) {
   out[f.slug] = Object.fromEntries(
-    fieldJobs(f.slug).map((j) => [j.id, say(j.name, "uz")]),
+    fieldJobsBare(f.slug).map((j) => [j.id, say(j.name, "uz")]),
   );
 }
 process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);

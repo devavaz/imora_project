@@ -8,6 +8,8 @@ import {
   Lock,
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
+import coverPlates from "@/data/courses/cover-plates.json";
+import { COVER_FACES, COVER_TYPE, type CoverType } from "./cover-type";
 import { SKILL_META, type CurriculumCourse, type SkillKey } from "@/data/courses/ielts-curriculum";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +47,55 @@ const HUE: Record<SkillKey, string> = {
 };
 
 /**
+ * Painted plates. A course may carry a generated cover under
+ * `public/courses/<skill>/<slug>.webp`, and where one exists it *replaces* the
+ * series board: the plate is the artwork, the alternation below no longer
+ * applies, and the blind-stamped skill device comes off — a plate already has
+ * a subject and a second mark on top of it is clutter.
+ *
+ * What stays DOM text is the title, for the reasons in the block above: the
+ * plates are briefed as typographically blank precisely so the Uzbek can be
+ * reworded, read aloud and indexed.
+ *
+ * **The three colours are measured off the plate, not typed beside it**, by
+ * `scripts/courses/build-cover-plates.mjs` — run that and it writes both the
+ * asset and the entry. Hand-picking them does not survive two dozen covers:
+ * the ink has to clear AA against everything the type actually crosses, which
+ * is not the same set as the swatches in the brief. Plate 01's brief names
+ * Graphite #22252A, which reads 4.2:1 on that plate's own signal orange — fine
+ * under the display size, short under the imprint set in the same colour.
+ *
+ *   ground     the plate's dominant colour; the spine is cut from it, and it
+ *              is what stands behind the board before the image decodes.
+ *   ink        black-ish or white-ish — the one the plate itself asks for (a
+ *   footInk    dark cover takes light type), with the veil spent making that
+ *              work and the other ink taken only when the preferred one cannot
+ *              clear AA at all. Title and imprint choose separately;
+ *              `footInk` is present only where they differ.
+ *   scrim      how much of the plate to lay back under the title, in a tone
+ *   footScrim  the plate already carries (`scrimTint` / `footTint`), raised
+ *              only as far as the ink needed and absent where it cleared AA
+ *              unaided — a wash over artwork that did not need one reads as a
+ *              bad print run. The two are measured apart because a plate is
+ *              often doing something different in its last tenth: plate 06
+ *              runs midnight blue into a cyan block at the foot and needs a
+ *              near-solid panel there while its title takes 0.30.
+ */
+interface CoverPlate {
+  src: string;
+  ground: string;
+  ink: string;
+  scrim?: number;
+  scrimTint?: string;
+  footInk?: string;
+  footScrim?: number;
+  footTint?: string;
+  place?: "top" | "bottom";
+}
+
+const PLATES = coverPlates as Record<string, CoverPlate | undefined>;
+
+/**
  * Two board treatments per series. A shelf of 24 books in one value is a
  * swatch, not a shelf — publishers alternate within a series for the same
  * reason, and the reference shelf that prompted this reads because it runs
@@ -64,32 +115,15 @@ function boardVariant(index: number, slug: string): "deep" | "pale" {
 }
 
 /**
- * "IELTS 101: Imtihonga to'liq kirish" is a kicker and a title, and a cover
- * sets those as two things. Only split on a colon that leaves both halves
- * worth setting — otherwise the whole string is the title.
- */
-function splitKicker(title: string): { kicker?: string; main: string } {
-  const at = title.indexOf(":");
-  if (at < 2 || at > 26) return { main: title };
-  const kicker = title.slice(0, at).trim();
-  const main = title.slice(at + 1).trim();
-  if (!main || main.length < 4) return { main: title };
-  return { kicker, main };
-}
-
-/**
- * The size jump, which is the whole of what makes a cover read as designed
- * rather than labelled. It marks *grammar*, not position: content words are
- * set large, the handful of free-standing function words small — which is
- * exactly Don Norman's cover, "The DESIGN of EVERYDAY THINGS".
- *
- * The first cut set the opening word huge and the remainder small, copied off
- * "Design / of the 20th Century". That is English word order. English is
- * head-first — the noun that matters leads — and Uzbek is head-final, so the
- * rule emphasised the wrong word every time: "dalilga" (to-evidence) over
- * "fikrlash" (thinking), "IELTS" over "metodika", and "til va" as a display
- * line ending in "and". Eleven of the titles are `X va Y` coordinations, which
- * have no head word for a hero to be in the first place.
+ * Function words, which no longer change size but still change where a line
+ * breaks. The title used to be set at two sizes — content words large, the
+ * free-standing function words small, after Don Norman's "The DESIGN of
+ * EVERYDAY THINGS" — on top of a kicker split at the colon that set the first
+ * half of the title in 11px caps. Between them, three quarters of some titles
+ * arrived shrunk. A cover states its title; deciding on the reader's behalf
+ * which third of it matters is a liberty, and across twenty-four books the
+ * same rule applied twenty-four times reads as a template rather than as a
+ * shelf. One size, whole title.
  */
 const FUNCTION_WORDS = new Set([
   // Uzbek conjunctions, postpositions and quantifiers that stand as words
@@ -104,10 +138,8 @@ function isFunctionWord(word: string): boolean {
 
 /**
  * A function word is bound to the word it introduces, and the pair never
- * breaks across lines. Left to wrap freely a small "va" lands at the end of a
- * line beside type twice its size and reads as a superscript rather than as a
- * word — "Ilmiy ma'ruzalar ᵥₐ / ilg'or strategiyalar". Bound, it always opens
- * the line its phrase begins on.
+ * breaks across lines, so "va" always opens the line its phrase begins on
+ * rather than stranding at the end of the one before it.
  */
 function titleGroups(main: string): { lead?: string; word: string }[] {
   const groups: { lead?: string; word: string }[] = [];
@@ -131,11 +163,12 @@ function titleGroups(main: string): { lead?: string; word: string }[] {
  * width, so it holds at every column count.
  */
 function titleScale(len: number): number {
-  if (len <= 10) return 22;
-  if (len <= 18) return 17;
-  if (len <= 28) return 13.5;
-  if (len <= 40) return 11;
-  return 9;
+  if (len <= 14) return 20;
+  if (len <= 24) return 16;
+  if (len <= 34) return 13;
+  if (len <= 44) return 11;
+  if (len <= 56) return 9.5;
+  return 8.5;
 }
 
 /**
@@ -145,11 +178,18 @@ function titleScale(len: number): number {
  * and ran clean off the trim at the step its title's length asked for.
  */
 const TYPE_AREA_CQW = 82;
-const AVG_ADVANCE_EM = 0.6; // Geist bold, mixed lower-case, with a hair of slack
 
-function fitScale(text: string): number {
+/**
+ * The advance is the face's, not a constant. A condensed grotesque sets the
+ * same word two thirds the width of the grotesque this was tuned for, and caps
+ * set it wider than lower-case — so a single 0.6 either wastes a third of the
+ * board or runs the longest word off the trim.
+ */
+function fitScale(text: string, type?: CoverType): number {
+  const face = COVER_FACES[type?.face ?? "sans"];
+  const advance = type?.upper ? face.upper : face.lower;
   const longest = text.split(/\s+/).reduce((m, w) => Math.max(m, w.length), 1);
-  return TYPE_AREA_CQW / (longest * AVG_ADVANCE_EM);
+  return TYPE_AREA_CQW / (longest * advance);
 }
 
 export interface CourseBookCardProps {
@@ -159,6 +199,13 @@ export interface CourseBookCardProps {
   href: string;
   /** 0-based position within the section; -1 when the caller has no position. */
   index: number;
+  /**
+   * 0-based position in the rendered grid, across sections. Only the top row
+   * loads its plate eagerly, and `index` cannot express that — it restarts at
+   * every section, so on the "all" tab it marks the first four books of all six
+   * as above the fold, which is every cover on the page.
+   */
+  gridIndex?: number;
   /** Show the skill name on the cover (used by the "all" tab). */
   showSkillLabel?: boolean;
   total: number;
@@ -173,6 +220,7 @@ export function CourseBookCard({
   SkillIcon,
   href,
   index,
+  gridIndex,
   showSkillLabel = false,
   total,
   done,
@@ -185,8 +233,13 @@ export function CourseBookCard({
   const hue = HUE[skillKey] ?? HUE.start;
   const deep = boardVariant(index, course.slug) === "deep";
 
-  const { kicker, main } = splitKicker(course.title);
-  const titleCqw = Math.min(titleScale(main.length), fitScale(main));
+  const plate = PLATES[course.slug];
+  const low = plate?.place === "bottom";
+  // Art direction only where a plate carries it; an unplated series board and
+  // any cover without an entry keep the app's own grotesque.
+  const type = plate ? COVER_TYPE[course.slug] : undefined;
+  const titleCqw =
+    Math.min(titleScale(course.title.length), fitScale(course.title, type)) * (type?.scale ?? 1);
 
   // Board: a saturated ground in the series hue, lit from the spine the way a
   // cased board catches light, over a fine cloth weave. `oklab` keeps the
@@ -194,20 +247,34 @@ export function CourseBookCard({
   // A pale board is a *colour* with near-black type on it — Norman's canary
   // yellow, Munari's cream — not a 14% wash with hue-tinted ink. The first cut
   // did the latter and every light book in the grid read as unfinished.
-  const ink = deep ? "#ffffff" : "#17140e";
-  const ground = deep
-    ? `color-mix(in oklab, ${hue} 78%, #100e14)`
-    : `color-mix(in oklab, ${hue} 48%, #fff9e9)`;
+  const ink = plate ? plate.ink : deep ? "#ffffff" : "#17140e";
+  const ground = plate
+    ? plate.ground
+    : deep
+      ? `color-mix(in oklab, ${hue} 78%, #100e14)`
+      : `color-mix(in oklab, ${hue} 48%, #fff9e9)`;
+
+  // Light rolling off the spine edge, shade gathering at the fore-edge. On a
+  // plate this rides *over* the artwork rather than under it, so it is a
+  // separate layer below; a printed sheet still has to catch the light the way
+  // the boards beside it do, or the plated books read as flat stickers on a
+  // shelf of cased ones.
+  const lighting = plate
+    ? "linear-gradient(96deg, rgb(255 255 255 / 0.30) 0%, transparent 22%, transparent 78%, rgb(0 0 0 / 0.14) 100%)"
+    : `linear-gradient(96deg, rgb(255 255 255 / ${deep ? 0.15 : 0.55}) 0%, transparent 24%, transparent 76%, rgb(0 0 0 / ${deep ? 0.22 : 0.07}) 100%)`;
 
   const coverStyle: CSSProperties = {
     backgroundColor: ground,
-    backgroundImage: [
-      // light rolling off the spine edge, shade gathering at the fore-edge
-      `linear-gradient(96deg, rgb(255 255 255 / ${deep ? 0.15 : 0.55}) 0%, transparent 24%, transparent 76%, rgb(0 0 0 / ${deep ? 0.22 : 0.07}) 100%)`,
-      // cloth weave
-      `repeating-linear-gradient(45deg, rgb(255 255 255 / ${deep ? 0.03 : 0.5}) 0 1px, transparent 1px 3px)`,
-      `repeating-linear-gradient(-45deg, rgb(0 0 0 / 0.022) 0 1px, transparent 1px 3px)`,
-    ].join(", "),
+    // The weave is the series board's own material and has no business showing
+    // through plate 01's alpha, which is briefed as flat offset ink.
+    backgroundImage: plate
+      ? undefined
+      : [
+          lighting,
+          // cloth weave
+          `repeating-linear-gradient(45deg, rgb(255 255 255 / ${deep ? 0.03 : 0.5}) 0 1px, transparent 1px 3px)`,
+          `repeating-linear-gradient(-45deg, rgb(0 0 0 / 0.022) 0 1px, transparent 1px 3px)`,
+        ].join(", "),
     color: ink,
   };
 
@@ -277,46 +344,116 @@ export function CourseBookCard({
           )}
           style={coverStyle}
         >
-          {/* Series device, running well off the trim the way a cover lets its
-              object bleed. Deliberately cropped past recognition and held near
-              the ground's own tone: at half this size and full opacity it read
-              as a stray icon parked in the corner rather than as a mark
-              blind-stamped into the cloth. */}
-          <SkillIcon
-            aria-hidden
-            weight="duotone"
-            className="pointer-events-none absolute -bottom-[16cqw] -right-[14cqw] h-[64cqw] w-[64cqw]"
-            style={{ opacity: deep ? 0.11 : 0.13 }}
-          />
+          {plate ? (
+            <>
+              {/* The plate, full bleed, straight from `/public` — no
+                  `/_next/image` hop. The files are pre-compressed to the size
+                  a book actually fills (480x640, ~24KB), and two dozen of them
+                  paint on this one page, so the optimizer has nothing left to
+                  win and costs a round trip per cover on a cold CDN. It is
+                  also what bit us once already: its AVIF re-encode of a plate
+                  rebuilt under the same filename kept the previous alpha, and
+                  the whole board flooded with `ground`.
+
+                  `alt=""` on purpose: the artwork is typographically blank and
+                  says nothing the title beneath the card does not, and the
+                  link's own aria-label names the course. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={plate.src}
+                alt=""
+                width={480}
+                height={640}
+                decoding="async"
+                loading={gridIndex !== undefined && gridIndex < 4 ? "eager" : "lazy"}
+                className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover"
+              />
+              {/* The scrim holds at full strength across the band the script
+                  measured (the top 46%) and feathers out below it. It used to
+                  be a gradient that was already gone by half that depth, which
+                  meant the rendered veil was nothing like the flat one the
+                  contrast arithmetic had assumed — plate 04's last line landed
+                  past the fade, in black caps, on a black bar. A measurement
+                  and a render have to model the same thing. */}
+              {plate.scrim ? (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "pointer-events-none absolute inset-x-0 h-[58%]",
+                    low ? "bottom-0" : "top-0",
+                  )}
+                  style={{
+                    backgroundImage: `linear-gradient(to ${low ? "top" : "bottom"}, ${plate.scrimTint} 0%, ${plate.scrimTint} 80%, transparent 100%)`,
+                    opacity: plate.scrim,
+                  }}
+                />
+              ) : null}
+              {/* The imprint's own strip. Measured separately from the title's
+                  because a plate is often doing something different in its
+                  last tenth, and pinning both to one figure would veil half a
+                  cover to fix a band of it. */}
+              {plate.footScrim ? (
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-[22%]"
+                  style={{
+                    backgroundImage: `linear-gradient(to top, ${plate.footTint} 0%, ${plate.footTint} 66%, transparent 100%)`,
+                    opacity: plate.footScrim,
+                  }}
+                />
+              ) : null}
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-0"
+                style={{ backgroundImage: lighting }}
+              />
+            </>
+          ) : (
+            /* Series device, running well off the trim the way a cover lets its
+               object bleed. Deliberately cropped past recognition and held near
+               the ground's own tone: at half this size and full opacity it read
+               as a stray icon parked in the corner rather than as a mark
+               blind-stamped into the cloth. */
+            <SkillIcon
+              aria-hidden
+              weight="duotone"
+              className="pointer-events-none absolute -bottom-[16cqw] -right-[14cqw] h-[64cqw] w-[64cqw]"
+              style={{ opacity: deep ? 0.11 : 0.13 }}
+            />
+          )}
 
           <div className="relative flex h-full flex-col p-[7cqw] pl-[10cqw]">
-            {/* Title, top of the board. */}
-            <div>
-              {kicker && (
-                <span
-                  className="mb-[2.5cqw] block font-bold uppercase leading-none tracking-[0.16em] opacity-60"
-                  style={{ fontSize: "clamp(7px, 2.9cqw, 12px)" }}
-                >
-                  {kicker}
-                </span>
-              )}
+            {/* Title. Top of the board unless the plate was measured for a
+                low title (`--place=bottom`), in which case it drops to the
+                foot and the imprint follows underneath it — the order a
+                sixteenth-century title page sets: device, title, printer. */}
+            <div className={cn(low && "mt-auto")}>
               <h3
-                className="font-bold leading-[0.98] tracking-[-0.035em]"
-                style={{ fontSize: `clamp(15px, ${titleCqw}cqw, 60px)` }}
+                className={cn(
+                  "leading-[0.98]",
+                  !type && "font-bold tracking-[-0.035em]",
+                )}
+                style={{
+                  fontSize: `clamp(15px, ${titleCqw}cqw, 60px)`,
+                  ...(type && {
+                    fontFamily: COVER_FACES[type.face].css,
+                    fontWeight: type.weight,
+                    letterSpacing: `${type.tracking}em`,
+                    // `textTransform`, not an upper-cased string: the accessible
+                    // name, the caption under the card and any find-on-page all
+                    // want the title as it was written.
+                    textTransform: type.upper ? "uppercase" : undefined,
+                    lineHeight: type.upper ? 1.08 : type.face === "serif" ? 1.04 : 0.98,
+                  }),
+                }}
               >
-                {titleGroups(main).map((g, i) => (
+                {titleGroups(course.title).map((g, i) => (
                   <Fragment key={i}>
                     {/* The break opportunity has to sit *outside* the nowrap
                         span, or the groups fuse into one unbreakable line. */}
                     {i > 0 && " "}
                     <span className="whitespace-nowrap">
-                      {g.lead && (
-                      // Set down, not hidden: the word still has to be read, it
-                      // just stops competing with the ones carrying the title.
-                        <span className="text-[0.55em] font-normal tracking-normal opacity-75">
-                          {g.lead}{" "}
-                        </span>
-                      )}
+                      {g.lead && <>{g.lead} </>}
                       {g.word}
                     </span>
                   </Fragment>
@@ -325,7 +462,17 @@ export function CourseBookCard({
             </div>
 
             {/* Imprint, at the foot — where a publisher's mark lives. */}
-            <div className="mt-auto flex items-center gap-[2cqw] opacity-65">
+            <div
+              className={cn(
+                "flex items-center gap-[2cqw]",
+                low ? "mt-[3cqw]" : "mt-auto",
+                plate ? "opacity-100" : "opacity-65",
+              )}
+              // The mark is measured separately from the title and may not
+              // share its colour — a cover setting white over a dark sky and
+              // black on a pale foot is a cover, not an inconsistency.
+              style={plate?.footInk ? { color: plate.footInk } : undefined}
+            >
               <span
                 aria-hidden
                 className="h-px w-[6cqw] shrink-0"
@@ -337,12 +484,20 @@ export function CourseBookCard({
             </div>
           </div>
 
-          {/* Spine — the cased edge, darker than the board and lit on its lip. */}
+          {/* Spine — the cased edge, darker than the board and lit on its lip.
+              On a series board that is a colour mixed from the ground; on a
+              plate it has to be *shading*, because the artwork already runs
+              through this strip and a ground-coloured wash would paint over
+              whatever the plate has there — a flat orange band down the edge
+              of an arc that was already orange, and a bone band down the edge
+              of an engraving that was not. */}
           <span
             aria-hidden
             className="pointer-events-none absolute inset-y-0 left-0 w-[6%]"
             style={{
-              backgroundImage: `linear-gradient(90deg, color-mix(in oklab, ${ground} 72%, #000) 0%, color-mix(in oklab, ${ground} 88%, #000) 55%, ${ground} 100%)`,
+              backgroundImage: plate
+                ? "linear-gradient(90deg, rgb(0 0 0 / 0.26) 0%, rgb(0 0 0 / 0.10) 55%, transparent 100%)"
+                : `linear-gradient(90deg, color-mix(in oklab, ${ground} 72%, #000) 0%, color-mix(in oklab, ${ground} 88%, #000) 55%, ${ground} 100%)`,
             }}
           />
           <span

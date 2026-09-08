@@ -44,7 +44,13 @@ export type CountryCode =
   | "lv"
   | "lt"
   | "ae"
-  | "my";
+  | "my"
+  | "fi"
+  | "se"
+  | "hk"
+  | "tw"
+  | "nz"
+  | "no";
 
 type SvgProps = { className?: string; style?: React.CSSProperties };
 
@@ -188,6 +194,72 @@ function FlagAT({ className }: SvgProps) {
       <rect width="36" height="8" y="0" fill="#ED2939" />
       <rect width="36" height="8" y="8" fill="#fff" />
       <rect width="36" height="8" y="16" fill="#ED2939" />
+    </svg>
+  );
+}
+
+function FlagNO({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#BA0C2F" />
+      <rect x="0" y="8.5" width="36" height="7" fill="#fff" />
+      <rect x="9.5" y="0" width="7" height="24" fill="#fff" />
+      <rect x="0" y="10.5" width="36" height="3" fill="#00205B" />
+      <rect x="11.5" y="0" width="3" height="24" fill="#00205B" />
+    </svg>
+  );
+}
+
+function FlagSE({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#006AA7" />
+      <rect x="0" y="9.5" width="36" height="5" fill="#FECC00" />
+      <rect x="10.5" y="0" width="5" height="24" fill="#FECC00" />
+    </svg>
+  );
+}
+
+function FlagHK({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#DE2910" />
+      <circle cx="18" cy="12" r="5.5" fill="#fff" />
+    </svg>
+  );
+}
+
+function FlagTW({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#FE0000" />
+      <rect width="18" height="12" fill="#000095" />
+      <circle cx="9" cy="6" r="3.4" fill="#fff" />
+    </svg>
+  );
+}
+
+function FlagNZ({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#00247D" />
+      <rect x="0" y="0" width="18" height="12" fill="#012169" />
+      <rect x="0" y="4.5" width="18" height="3" fill="#fff" />
+      <rect x="7.5" y="0" width="3" height="12" fill="#fff" />
+      <circle cx="26" cy="8" r="1.3" fill="#CC142B" />
+      <circle cx="30" cy="12" r="1.3" fill="#CC142B" />
+      <circle cx="26" cy="17" r="1.3" fill="#CC142B" />
+      <circle cx="22" cy="12" r="1.1" fill="#CC142B" />
+    </svg>
+  );
+}
+
+function FlagFI({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#fff" />
+      <rect x="0" y="9.5" width="36" height="5" fill="#003580" />
+      <rect x="10.5" y="0" width="5" height="24" fill="#003580" />
     </svg>
   );
 }
@@ -540,6 +612,62 @@ function MotifAT({ className, style }: SvgProps) {
   );
 }
 
+function MotifNO({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="6" y="42" width="88" height="16" rx="8" opacity="0.4" />
+      <rect x="28" y="6" width="16" height="88" rx="8" />
+    </svg>
+  );
+}
+
+function MotifSE({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="6" y="40" width="88" height="20" rx="10" opacity="0.4" />
+      <rect x="26" y="6" width="20" height="88" rx="10" />
+    </svg>
+  );
+}
+
+function MotifHK({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <circle cx="50" cy="50" r="30" opacity="0.4" />
+      <circle cx="50" cy="50" r="14" />
+    </svg>
+  );
+}
+
+function MotifTW({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <circle cx="50" cy="50" r="30" opacity="0.4" />
+      <circle cx="50" cy="50" r="15" />
+    </svg>
+  );
+}
+
+function MotifNZ({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <circle cx="34" cy="30" r="8" opacity="0.4" />
+      <circle cx="62" cy="46" r="8" opacity="0.4" />
+      <circle cx="38" cy="68" r="8" />
+      <circle cx="66" cy="76" r="6" />
+    </svg>
+  );
+}
+
+function MotifFI({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="6" y="40" width="88" height="20" rx="10" opacity="0.4" />
+      <rect x="26" y="6" width="20" height="88" rx="10" />
+    </svg>
+  );
+}
+
 function MotifPL({ className, style }: SvgProps) {
   return (
     <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
@@ -760,6 +888,12 @@ export const COUNTRIES: Record<CountryCode, CountryMeta> = {
   lv: { name: "Latvia", endonym: "Latvija", accent: "#8E2A32", Flag: FlagLV, Motif: MotifLV },
   lt: { name: "Lithuania", endonym: "Lietuva", accent: "#046A38", Flag: FlagLT, Motif: MotifLT },
   ae: { name: "United Arab Emirates", endonym: "الإمارات · al-Imarat", accent: "#00732F", Flag: FlagAE, Motif: MotifAE },
+  no: { name: "Norway", endonym: "Norge", accent: "#BA0C2F", Flag: FlagNO, Motif: MotifNO },
+  se: { name: "Sweden", endonym: "Sverige", accent: "#006AA7", Flag: FlagSE, Motif: MotifSE },
+  hk: { name: "Hong Kong", endonym: "香港", accent: "#DE2910", Flag: FlagHK, Motif: MotifHK },
+  tw: { name: "Taiwan", endonym: "臺灣", accent: "#000095", Flag: FlagTW, Motif: MotifTW },
+  nz: { name: "New Zealand", endonym: "Aotearoa", accent: "#00247D", Flag: FlagNZ, Motif: MotifNZ },
+  fi: { name: "Finland", endonym: "Suomi", accent: "#003580", Flag: FlagFI, Motif: MotifFI },
   my: { name: "Malaysia", endonym: "Malaysia", accent: "#010066", Flag: FlagMY, Motif: MotifMY },
 };
 

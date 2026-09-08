@@ -38,6 +38,7 @@ import {
 } from "../lib/context-layout.mjs";
 import { SFX_CUES } from "./sfx.mjs";
 import { spokenNumbers, digitsOf, hasDigit } from "../lib/spoken-numbers.mjs";
+import { loadEpisode, loadEpisodes } from "../lib/tts-episodes.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const DIR = path.join(ROOT, "src/data/tts/scripts");
@@ -520,7 +521,7 @@ function checkCompletionLayoutVariety(g, type, errs, warns, filePath) {
   // Variety ERROR only gates genuinely NEW ids, so re-validating the existing
   // inventory does not mass-fail.
   //
-  // "Existing" has to mean *committed*, not merely wired into episodes.json:
+  // "Existing" has to mean *committed*, not merely wired into the corpus:
   // a script can be authored, committed and validated before its audio is
   // synthesised and its episode entry written, and two such scripts
   // (s1-volunteer-registration, s4-crossword-puzzle) were hard-failing a
@@ -538,13 +539,14 @@ function checkCompletionLayoutVariety(g, type, errs, warns, filePath) {
   else warns.push(verdict.message);
 }
 
-/** True when this script id already has a wired episodes.json entry. */
+/** True when this script id already has a published episode file. */
 function isListeningDrillPublished(scriptId) {
-  const episodesPath = path.join(ROOT, "src/data/tts/episodes.json");
   try {
-    const eps = JSON.parse(fs.readFileSync(episodesPath, "utf8"));
-    if (!Array.isArray(eps)) return false;
-    return eps.some((e) => e && (e.id === scriptId || e.scriptId === scriptId));
+    // `scriptId` is the file name for every episode but the two legacy
+    // `tts-` prefixed drills, whose *file* is still named for the script —
+    // so one direct read answers this without opening the corpus.
+    if (loadEpisode(scriptId)) return true;
+    return loadEpisodes().some((e) => e && (e.id === scriptId || e.scriptId === scriptId));
   } catch {
     return false;
   }

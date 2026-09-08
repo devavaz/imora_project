@@ -12,6 +12,7 @@ import { LessonChrome, type LessonSegment } from "@/components/lesson/LessonChro
 import LessonProvenance from "@/components/lesson/LessonProvenance";
 import { LessonBody } from "@/components/admission/LessonBody";
 import { LessonNotes } from "@/components/admission/LessonNotes";
+import { LessonSteps } from "@/components/admission/LessonSteps";
 import { LessonVideo } from "@/components/admission/LessonVideo";
 import {
   findAdmissionLesson,
@@ -34,12 +35,14 @@ function pick(v: string | string[] | undefined): string {
 }
 
 /**
- * Lesson shell for admission packages: watch, read, take notes.
+ * Lesson shell for admission packages: watch, read, tick off the steps, take
+ * notes.
  *
  * Same `LessonChrome` player as course lessons (`variant="split"`) so the two
  * learning surfaces are one product — reading pane on the left, a working pane
  * on the right, one forward button in the footer. Courses put a knowledge check
- * in that right pane; packages have no quiz, so it holds the note pad.
+ * in that right pane; a package's equivalent is its own action items, so the
+ * pane holds this lesson's steps with the note pad beneath them.
  *
  * Completing a package lesson pays the same XP as a course lesson, through the
  * same server ledger (`lib/lessons/award`) — the header counters are live, not
@@ -162,7 +165,7 @@ export function LessonClient({
       nextHref={nextOpen && next ? `${packagePath}/${next.slug}` : null}
       segments={segments}
       barColor={accent}
-      asideLabel="Qaydlar"
+      asideLabel="Qadamlar"
       headerRight={
         /* Counters, not chips — the player header carries one accent (the
            track), so pills would fight it for attention. */
@@ -197,7 +200,19 @@ export function LessonClient({
       }
       title={lesson.title}
       aside={
-        <LessonNotes packageSlug={pkg.slug} lessonSlug={lesson.slug} accent={accent} />
+        /* The working pane, in the order the reader needs it: the lesson's
+           steps first — they are this surface's answer to a course lesson's
+           knowledge check — and the free-text pad under them for what a
+           checklist cannot hold. It used to be the pad alone. */
+        <div className="space-y-3">
+          <LessonSteps
+            blocks={blocks}
+            packageSlug={pkg.slug}
+            lessonSlug={lesson.slug}
+            accent={accent}
+          />
+          <LessonNotes packageSlug={pkg.slug} lessonSlug={lesson.slug} accent={accent} />
+        </div>
       }
       footer={
         <button
@@ -231,7 +246,12 @@ export function LessonClient({
     >
       <div className="space-y-6">
         <LessonVideo video={lesson.video} title={lesson.title} accent={accent} />
-        <LessonBody blocks={blocks} accent={accent} />
+        <LessonBody
+          blocks={blocks}
+          accent={accent}
+          packageSlug={pkg.slug}
+          lessonSlug={lesson.slug}
+        />
       </div>
     </LessonChrome>
     </ProExamGate>

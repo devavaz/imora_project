@@ -918,13 +918,13 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
             <div className="mt-5 flex gap-2">
               <button
                 onClick={() => setConfirmOpen(false)}
-                className="flex-1 h-10 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                className="btn-ghost flex-1 text-sm font-bold"
               >
                 Continue writing
               </button>
               <button
                 onClick={handleSubmit}
-                className="flex-1 h-10 rounded-lg bg-primary text-sm font-semibold text-white hover:bg-primary-hover transition-colors"
+                className="btn-solid flex-1 text-sm font-bold"
               >
                 Submit anyway
               </button>

@@ -47,6 +47,7 @@ import {
   neonReadingDrills,
   writeNeonDrill,
 } from "../lib/drill-corpus.mjs";
+import { replaceAllEpisodes } from "../lib/tts-episodes.mjs";
 import { bustContentCache } from "../lib/bust-content-cache.mjs";
 
 const args = process.argv.slice(2);
@@ -329,12 +330,14 @@ for (const u of touched) {
 
 const episodesUnit = [...touched].find((u) => u.origin === "episodes");
 if (episodesUnit) {
-  writeFileSync(episodesUnit.path, `${JSON.stringify(episodesUnit.doc, null, 2)}\n`);
+  // `doc` is the whole episode list every listening unit shares; only the
+  // files whose drill actually changed are rewritten.
+  replaceAllEpisodes(episodesUnit.doc);
 }
 
 console.log(
   `\n✓ ${neonRows} live drill row(s) updated` +
-    (episodesUnit ? ", episodes.json written" : "") +
+    (episodesUnit ? ", listening episode files written" : "") +
     ".",
 );
 if (neonRows) await bustContentCache();

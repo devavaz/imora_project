@@ -635,7 +635,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
                 <button
                   type="button"
                   onClick={undoLast}
-                  className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground hover:bg-background transition-colors"
+                  className="btn-ghost btn-ghost-sm inline-flex w-full items-center justify-center px-3 text-xs font-bold"
                 >
                   <RotateCcw className="inline h-3.5 w-3.5 mr-1.5 -mt-0.5" />
                   Undo “{undo.card.w.word}”
@@ -645,7 +645,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
                 <button
                   type="button"
                   onClick={flip}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3.5 text-sm font-semibold text-white transition-all hover:bg-primary-hover active:scale-[0.99] cursor-pointer"
+                  className="btn-solid w-full inline-flex items-center justify-center gap-2 px-5 text-sm font-bold"
                 >
                   Show answer
                   <span className="text-[11px] font-normal text-white/60">Space</span>

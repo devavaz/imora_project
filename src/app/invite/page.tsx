@@ -96,7 +96,7 @@ export default function InvitePage() {
             </p>
             <Link
               href="/login"
-              className="mt-3 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white"
+              className="btn-solid btn-solid-sm mt-3 inline-flex items-center px-4 text-sm font-bold"
             >
               Sign in
             </Link>
@@ -119,7 +119,7 @@ export default function InvitePage() {
                   type="button"
                   onClick={shareLink}
                   disabled={!data}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-white transition-opacity disabled:opacity-50"
+                  className="btn-solid flex flex-1 items-center justify-center gap-2 px-4 text-sm font-bold"
                 >
                   <PaperPlaneTilt size={16} weight="fill" />
                   Send to a friend

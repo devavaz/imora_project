@@ -9,6 +9,7 @@ import {
   Eye,
   Lightbulb,
   ListBullets,
+  Keyboard,
   ListChecks,
   MagnifyingGlass,
   PuzzlePiece,
@@ -30,6 +31,7 @@ import {
   checkVerdict,
   shuffledBank,
 } from "@/lib/exercises/check";
+import { slipsAdded } from "@/lib/exercises/typing";
 import { PRACTICE_BONUS_XP, isFlawless } from "@/lib/exercises/score";
 import type { Exercise, ExerciseKind, ExerciseResult } from "@/lib/exercises/types";
 import { playCorrect, playWrong } from "@/lib/sound";
@@ -39,6 +41,7 @@ import Flashcard from "./Flashcard";
 import Gap from "./Gap";
 import Matching from "./Matching";
 import SentenceBuilder from "./SentenceBuilder";
+import Typing from "./Typing";
 import Verdict from "./Verdict";
 
 /**
@@ -155,6 +158,7 @@ const KIND: Record<ExerciseKind, { label: string; Icon: typeof Cards; tint: stri
   matching: { label: "Match the pairs", Icon: ArrowsLeftRight, tint: "bg-teal-500/10", text: "text-teal-600" },
   "error-hunt": { label: "Find the error", Icon: MagnifyingGlass, tint: "bg-coral/10", text: "text-coral" },
   builder: { label: "Build the sentence", Icon: PuzzlePiece, tint: "bg-primary/10", text: "text-primary" },
+  typing: { label: "Type it out", Icon: Keyboard, tint: "bg-indigo-500/10", text: "text-indigo-600" },
 };
 
 /**
@@ -263,6 +267,18 @@ const ACTION =
 /** Attempts a reader gets before the answer can be revealed. */
 const REVEAL_AFTER = 2;
 
+/**
+ * Mistyped keys before a `typing` exercise offers the same escape.
+ *
+ * It counts slips rather than attempts because typing has none: the exercise
+ * settles when the copy matches, so a reader who cannot make it match has no
+ * wrong answer to spend. Eight is well past a slip or two and well short of
+ * "typed the whole thing badly" — the point where a stuck key, a keyboard
+ * layout or a phone's own autocorrect is the likelier explanation than the
+ * reader, and being locked out of finishing the lesson is the real risk.
+ */
+const TYPING_REVEAL_SLIPS = 8;
+
 type Phase = "answering" | "settled";
 
 export default function PracticeDeck({
@@ -301,6 +317,11 @@ export default function PracticeDeck({
   const [matched, setMatched] = useState<number[]>([]);
   const [held, setHeld] = useState<number | null>(null);
   const [missed, setMissed] = useState<[number, number] | null>(null);
+  // Typing only: the copy so far, and every position that was ever wrong.
+  // `slips` is not cleared by a backspace — the letter still cost the time it
+  // cost, and on test day the reader would still have read the sentence twice.
+  const [typed, setTyped] = useState("");
+  const [slips, setSlips] = useState<ReadonlySet<number>>(() => new Set());
   // How this exercise's `why` is framed once it settles — rerolled per
   // exercise (never twice running) so the explanation doesn't render the same
   // way on every question, or on the next time this lesson is opened.
@@ -446,6 +467,42 @@ export default function PracticeDeck({
     }
   };
 
+  /**
+   * Typing: one keystroke.
+   *
+   * There is no Check button and no wrong attempt — the exercise settles the
+   * moment the copy matches, so "you do not move on until it is right" holds
+   * without any of the retry machinery. What a mistake costs is the time to
+   * go back for it, plus `firstTry`, which here means a clean copy.
+   */
+  const type = (next: string) => {
+    if (!exercise || exercise.kind !== "typing" || phase === "settled") return;
+    const target = exercise.text;
+    // Enter is swallowed in the component; this is the paste-shaped path (a
+    // dictation or IME commit) arriving at the same end.
+    const value = next.replace(/[\r\n]+/g, " ").slice(0, target.length);
+    const added = slipsAdded(target, typed, value).filter((i) => !slips.has(i));
+    const missedKeys = added.length > 0 ? new Set([...slips, ...added]) : slips;
+    if (missedKeys !== slips) setSlips(missedKeys);
+    setTyped(value);
+    if (value !== target) return;
+    playCorrect();
+    setPhase("settled");
+    setResults((prev) => [
+      ...prev,
+      {
+        id: exercise.id,
+        kind: exercise.kind,
+        // A clean copy, or it is not a first try. `settle` cannot be reused:
+        // it reads `attempts`, and a mistyped key is not an attempt — the
+        // reader never submitted a wrong answer, they corrected one.
+        firstTry: missedKeys.size === 0,
+        attempts: Math.max(1, missedKeys.size),
+        revealed: false,
+      },
+    ]);
+  };
+
   const reveal = () => {
     if (!exercise) return;
     if (exercise.kind === "flashcard") setFlipped(true);
@@ -453,7 +510,11 @@ export default function PracticeDeck({
     else if (exercise.kind === "verdict") setPicked(exercise.correct ? 1 : 0);
     else if (exercise.kind === "gap") setPicked(exercise.answer);
     else if (exercise.kind === "error-hunt") setPicked(exercise.wrong);
-    else if (exercise.kind === "matching") {
+    else if (exercise.kind === "typing") {
+      // Fill the box. Nothing is disclosed — the sentence was on screen the
+      // whole time — so this is a skip, and it is recorded as one.
+      setTyped(exercise.text);
+    } else if (exercise.kind === "matching") {
       // Fill the board rather than only the pairs still open: a half-solved
       // board plus a reveal reads as "these three are yours, those two are
       // ours", which is a scoreboard the result already records properly.
@@ -495,6 +556,8 @@ export default function PracticeDeck({
     setMatched([]);
     setHeld(null);
     setMissed(null);
+    setTyped("");
+    setSlips(new Set());
     setHintOpen(false);
     if (next >= exercises.length) onDone(results);
   };
@@ -534,7 +597,9 @@ export default function PracticeDeck({
   if (!exercise) return null;
 
   const settled = phase === "settled";
-  const canReveal = !settled && attempts >= REVEAL_AFTER;
+  const canReveal =
+    !settled &&
+    (attempts >= REVEAL_AFTER || (exercise.kind === "typing" && slips.size >= TYPING_REVEAL_SLIPS));
   const isLast = index === exercises.length - 1;
 
   const kind = KIND[exercise.kind];
@@ -686,6 +751,16 @@ export default function PracticeDeck({
                   onPick={pick}
                 />
               </div>
+            ) : exercise.kind === "typing" ? (
+              <Typing
+                exercise={exercise}
+                typed={typed}
+                slips={slips}
+                settled={settled}
+                revealed={revealed}
+                size="lg"
+                onType={type}
+              />
             ) : (
               <SentenceBuilder
                 exercise={exercise}

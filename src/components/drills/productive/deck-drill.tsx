@@ -53,6 +53,7 @@ export default function DeckDrill({
   sets,
   session,
   onSessionComplete,
+  contextSeam = true,
 }: {
   kind: ProductiveKind;
   sets: DeckSet[];
@@ -67,6 +68,16 @@ export default function DeckDrill({
    * every Task 1 type still does.
    */
   onSessionComplete?: (results: ExerciseResult[]) => void;
+  /**
+   * Whether the context strip is set off from the deck below it — a tint and
+   * a rule under it. A chart is a drawing with no edge of its own and needs
+   * both to stop being read as part of the question beneath it. Task 2's
+   * context is already a bordered white paper card, so the tint and the rule
+   * are a second edge a few pixels outside the first. Removing only the rule
+   * is not enough: the tint is a wash of the page grey over the board's
+   * white, so the strip still ends on a visible seam.
+   */
+  contextSeam?: boolean;
 }) {
   const [screen, setScreen] = useState<"brief" | "play" | "done">("brief");
   const [rounds, setRounds] = useState<DeckSet[]>(() => sets.slice(0, 1));
@@ -186,7 +197,7 @@ export default function DeckDrill({
     <div className="drill-board flex min-h-0 flex-1 flex-col">
       {/* The strip carries the context toggle and the topic's name. */}
       {(set.context || rounds.length > 1) && (
-        <div className="shrink-0 border-b border-border/60 bg-background/40">
+        <div className={cn("shrink-0", contextSeam && "border-b border-border/60 bg-background/40")}>
           <button
             type="button"
             onClick={() => set.context && setContextOpen((o) => !o)}

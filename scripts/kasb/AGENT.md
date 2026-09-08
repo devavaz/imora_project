@@ -82,6 +82,25 @@ This matters because a CLI whose selected model is out of quota fails every
 job while every other model on the same account still answers, and `--fallback`
 does nothing for it: it swaps the CLI, not the model.
 
+**`KASB_MODEL` applies to the primary CLI only, and it has to.** A model id
+belongs to one CLI, so carrying it into the ring is not a degraded retry, it is
+a guaranteed one: cursor answers "Named models unavailable. Free plans can only
+use Auto." and codex 400s with "not supported when using Codex with a ChatGPT
+account", both instantly, both for every job. Three instant failures in a row
+are what the breaker reads as a cap, so the field stops. Measured on a
+four-field run (`ai`, `parvarish`, `xizmat`, `hunar`) launched as
+`KASB_MODEL=gemini-3.8-flash-high … --fallback`: agy hit its real cap around
+the twentieth dossier, every single fallback then died on the model id rather
+than on the work, and all four fields stopped at 19 dossiers of 64 reporting a
+cap that was only half the story. `modelFor()` in `cli.mjs` now hands the
+override to `KASB_CLI` and lets a fallback run on its own default. To name a
+model for a fallback, run it as the primary: `KASB_CLI=opencode KASB_MODEL=…`.
+
+**When agy is capped, opencode is the one to reach for** — it is the fastest of
+the four and needs no model override. Measured on the same run's remaining
+dossiers: 121s against agy's ~300s, at 3,900 words to agy's 5,500–8,700, which
+clears the 2,500-char floor comfortably.
+
 **This is not hypothetical and it is hard to see.** A field once stalled at nine
 dossiers of sixteen with agy returning a bare "Agent execution terminated due to
 error." on every job. agy was healthy: `agy models` listed fourteen ids, and a
@@ -354,11 +373,19 @@ Shardable (`--shard=i/n`) — it writes one file per job, like `kasb:dossiers`.
    (`{"field": "<field>", "jobs": {}}`), and register both in the static import
    lists in `content.ts` and `sources.ts`. They are static imports because these
    modules reach the client bundle, where a directory read does not survive.
-3. Add the slug to `LIVE_FIELDS` in `plan.mjs` and `LIVE` in `kasb.test.ts`.
+3. Add the slug to `LIVE_FIELDS` in `plan.mjs`. (`LIVE` in `kasb.test.ts` is
+   derived from the catalogue now, so there is nothing to add there.)
 4. Add its glyph and hue to `LOOK` in `src/app/kasb/hub.tsx`.
 5. `npm run kasb:field-copy` — the hub card is Uzbek until this runs, and
    `kasb.test.ts` fails until every field has an English entry.
 6. `npm run kasb:field -- <field> --fallback`.
+
+`src/data/kasb/registry.test.ts` is the guard on steps 2–4: it re-derives every
+one of those lists from its own file and holds them to `FIELDS`, and it fails
+per field on any plate with no dossier behind it. It exists because `ai`,
+`hunar`, `parvarish` and `xizmat` reached the catalogue having done step 1 and
+nothing else — 64 job pages live, with no research, no English and no
+citations, and not one thing in the repo said so.
 
 ## Budget
 

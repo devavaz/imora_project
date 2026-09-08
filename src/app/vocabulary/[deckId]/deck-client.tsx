@@ -216,7 +216,7 @@ export function DeckClient({ deckId }: { deckId: string }) {
           {words.length > 0 ? (
             <Link
               href={`/vocabulary/${deck.id}/review`}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-white transition-all hover:bg-primary-hover active:scale-[0.98]"
+              className="btn-solid inline-flex items-center justify-center gap-2 px-4 text-sm font-bold"
             >
               {strictlyDue > 0
                 ? `Review ${strictlyDue} due`
@@ -228,7 +228,7 @@ export function DeckClient({ deckId }: { deckId: string }) {
           ) : isMine ? (
             <Link
               href={`/vocabulary/${FREE_VOCAB_DECK_ID}`}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-white px-4 py-2.5 text-sm font-bold text-foreground transition-all hover:border-primary/30 hover:text-primary"
+              className="btn-ghost inline-flex items-center justify-center gap-2 px-4 text-sm font-bold"
             >
               Find words to save
               <ArrowRight className="h-4 w-4" />

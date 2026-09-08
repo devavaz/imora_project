@@ -66,41 +66,56 @@ export default function HomeLoading() {
         <div className="grid grid-cols-12 gap-5 max-md:grid-cols-1 max-md:gap-3">
           {/* LEFT COLUMN */}
           <div className="col-span-8 flex flex-col gap-5 max-md:col-span-1 max-md:gap-3">
-            {/* Today's Route */}
+            {/* Today's Plan — no header divider, and the hero leads with type
+                rather than an icon plate. Mirrors today-route.tsx. */}
             <Card>
-              <CardHeader
-                icon={<Compass size={16} weight="duotone" className="text-primary" />}
-                label="Today's Plan"
-                badge={
+              <div className="px-5 pb-4 pt-5 max-md:px-3.5 max-md:pb-3.5 max-md:pt-4">
+                <div className="mb-3 flex items-start justify-between gap-3 max-md:mb-2.5">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Compass size={16} weight="duotone" className="text-primary" />
+                      <span className="text-sm font-bold text-foreground max-md:text-[13px]">
+                        Today&apos;s Plan
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-2.5 w-28 rounded-full skeleton" />
+                  </div>
                   <span className="tag">Recommended</span>
-                }
-              />
-              <div className="p-6 max-md:p-3.5">
-                <div className="flex items-center gap-5 rounded-lg bg-surface/40 p-5 max-md:gap-3 max-md:p-3">
-                  <div className="h-16 w-16 shrink-0 rounded-lg skeleton max-md:h-11 max-md:w-11" />
-                  <div className="flex-1 space-y-3 max-md:space-y-2">
-                    <div className="h-3 w-24 rounded-lg skeleton" />
-                    <div className="h-5 w-44 rounded-lg skeleton max-md:h-4 max-md:w-32" />
-                    <div className="h-2.5 w-full max-w-[260px] rounded-full skeleton" />
+                </div>
+                <div className="rounded-xl bg-surface/40 px-4 py-3.5 max-md:px-3.5 max-md:py-3">
+                  <div className="h-3 w-24 rounded-full skeleton" />
+                  <div className="mt-2.5 flex items-end justify-between gap-4">
+                    <div className="flex-1 space-y-2">
+                      <div className="h-5 w-52 rounded-lg skeleton max-md:w-36" />
+                      <div className="h-2.5 w-28 rounded-full skeleton" />
+                    </div>
+                    <div className="h-9 w-24 rounded-lg skeleton max-md:hidden" />
                   </div>
                 </div>
               </div>
             </Card>
 
-            {/* Daily Challenge */}
+            {/* Daily Challenge — mirrors home-client.tsx: no header divider,
+                XP-led subtitle, tiles that end on an XP token. */}
             <Card>
-              <CardHeader
-                icon={<Target size={16} weight="duotone" className="text-coral" />}
-                label="Daily Challenge"
-              />
-              <div className="p-6 max-md:p-3.5">
-                <div className="grid grid-cols-3 gap-3 max-md:flex max-md:gap-2.5 max-md:overflow-x-auto max-md:-mx-3.5 max-md:px-3.5 max-md:pb-1">
+              <div className="px-5 pb-4 pt-5 max-md:px-3.5 max-md:pb-3.5 max-md:pt-4">
+                <div className="mb-3 max-md:mb-2.5">
+                  <div className="flex items-center gap-2">
+                    <Target size={16} weight="duotone" className="text-coral" />
+                    <span className="text-sm font-bold text-foreground max-md:text-[13px]">
+                      Daily Challenge
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-2.5 w-32 rounded-full skeleton max-md:mt-1" />
+                </div>
+                <div className="grid grid-cols-3 gap-3 max-md:flex max-md:gap-2.5 max-md:-mx-3.5 max-md:overflow-hidden max-md:px-3.5">
                   {[1, 2, 3].map((i) => (
-                    <div key={i} className="rounded-lg bg-surface/40 p-4 max-md:min-w-[200px] max-md:flex-shrink-0 max-md:p-3">
-                      <div className="h-10 w-10 rounded-lg skeleton max-md:h-8 max-md:w-8" />
-                      <div className="mt-3 h-4 w-28 rounded-lg skeleton max-md:mt-2" />
-                      <div className="mt-2 h-3 w-20 rounded-lg skeleton" />
-                      <div className="mt-3 h-2 w-full rounded-full skeleton" />
+                    <div key={i} className="rounded-xl bg-surface/40 p-3 max-md:min-w-[172px] max-md:flex-shrink-0 max-md:p-2.5">
+                      <div className="h-4 w-4 rounded skeleton" />
+                      <div className="mt-1.5 h-3 w-24 rounded-lg skeleton" />
+                      <div className="mt-1.5 h-2.5 w-full rounded-full skeleton" />
+                      <div className="mt-1.5 h-2.5 w-2/3 rounded-full skeleton" />
+                      <div className="mt-2.5 h-3 w-14 rounded-full skeleton" />
                     </div>
                   ))}
                 </div>

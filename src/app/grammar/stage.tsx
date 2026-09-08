@@ -285,7 +285,7 @@ export default function GrammarStage({
             type="button"
             disabled={!hasNext}
             onClick={onNext}
-            className="flex items-center gap-2 rounded-lg bg-surface px-8 py-3 text-sm font-bold text-foreground ring-1 ring-black/[0.06] transition-all hover:bg-white active:scale-[0.97] disabled:text-muted"
+            className="btn-ghost flex items-center gap-2 px-8 text-sm font-bold"
           >
             {COPY.next}
             <ArrowRight size={15} weight="bold" />

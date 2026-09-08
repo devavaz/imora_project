@@ -27,7 +27,28 @@ import { homedir } from "node:os";
 import path from "node:path";
 
 const PRIMARY = (process.env.KASB_CLI || "agy").toLowerCase();
-const MODEL = process.env.KASB_MODEL || "";
+const MODEL_ENV = process.env.KASB_MODEL || "";
+
+/**
+ * The model override, for the CLI it was chosen for and no other.
+ *
+ * A model id belongs to one CLI. `gemini-3.8-flash-high` is an agy id; passing
+ * it to the fallbacks is not a degraded run, it is a guaranteed failure —
+ * cursor answers "Named models unavailable. Free plans can only use Auto." and
+ * codex 400s with "not supported when using Codex with a ChatGPT account",
+ * both instantly. So `KASB_MODEL` plus `--fallback` used to be strictly worse
+ * than either alone: every retry of a capped agy died on arrival, and three of
+ * those in a row trip the breaker in `gen-dossiers`, which stops the field.
+ * Measured on the four-field `ai/parvarish/xizmat/hunar` run: 19 dossiers of
+ * 64, all four fields stopped, and every stop was this and not the cap it
+ * reported.
+ *
+ * A fallback CLI therefore runs on its own configured default. To name a model
+ * for one, set `KASB_MODEL` and `KASB_CLI` together for that CLI.
+ */
+function modelFor(cli) {
+  return cli === PRIMARY ? MODEL_ENV : "";
+}
 
 // opencode installs to ~/.opencode/bin, which is on an interactive shell's PATH
 // and not on the one node inherits — `execFileSync` does not read a profile, so
@@ -120,6 +141,7 @@ export function cliName() {
 }
 
 function argvFor(cli, promptText, timeout) {
+  const MODEL = modelFor(cli);
   if (cli === "cursor") {
     // cursor-agent print mode. `-f` force-allows tool calls (it browses), and
     // text output keeps the parsing identical to agy's.

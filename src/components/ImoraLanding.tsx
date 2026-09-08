@@ -1,137 +1,20 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
 import { useAuth } from "@/context/AuthContext";
 import Footer from "@/components/Footer";
 import { ArrowRight } from "lucide-react";
-import {
-  ReadingDecisionTile,
-  ListeningKaraokeTile,
-  StudyPlannerTile,
-  StreakTile,
-  AiMarkingTile,
-  CountryCompareTile,
-  CareerMapTile,
-  WritingTypesTile,
-} from "@/components/landing/tiles";
 import { UniversityRow } from "@/components/landing/university-marks";
 import { Pillars } from "@/components/landing/pillars";
+import { Testimonials } from "@/components/landing/testimonials";
+import { FeatureGrid } from "@/components/landing/feature-grid";
 import { Illustration } from "@/components/landing/illustration";
 
 const AuthModal = dynamic(() => import("@/components/AuthModal"), { ssr: false });
 
-
-/*
-  A feature row that tells its tile when it is on screen.
-
-  `globals.css` scopes every tile animation under `tile-play`, so a tile plays
-  its move whenever the reader is actually looking at it and renders as a
-  finished static frame anywhere else.
-
-  Note this wrapper does NOT imply the `reveal` fade — a row that goes
-  transparent until JS runs is a real risk to take deliberately, and only the
-  first row (which sets the page's rhythm) takes it.
-*/
-/*
-  The dot field behind a row's copy.
-
-  The copy column runs 180–250px against a 504px tile, so without a ground the
-  text hangs in white. A dot grid gives it one without giving it a box: it
-  reads as texture at arm's length and resolves into a grid only up close,
-  which is the point — it must never compete with the paragraph on top of it.
-
-  Centred on the copy and fading out on every side. See `.row-dots` for why
-  that fade is a mask and not a clip, and why pooling it off to one side (the
-  first attempt) read as an unrelated smudge rather than a ground.
-
-  It bleeds past the column on both sides. `.imora-landing` already carries
-  `overflow-x-hidden` so that costs no horizontal scrollbar, and `Tray` carries
-  a `z-10` so the tile occludes anything reaching it — paint order between
-  siblings follows the document, not the layout, and the copy column sits
-  second in the DOM on half the rows.
-*/
-function RowBackdrop() {
-  return (
-    <span
-      aria-hidden
-      className="row-dots pointer-events-none absolute -inset-x-16 -inset-y-14 select-none"
-    />
-  );
-}
-
-function RevealRow({ className, children }: { className: string; children: React.ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        /*
-          Two classes, because they have opposite lifetimes.
-
-          `revealed` is the page's existing one-way fade — a row that faded
-          itself back out on the way past would be a page fighting the reader.
-          `tile-play` is a toggle: the tile's move is a demonstration, and a
-          demonstration you scrolled past should still be there when you come
-          back. Removing it on exit resets every animation to its start, so
-          re-entering replays the whole sequence.
-
-          Nothing observed here is off-screen work: an idle row holds no
-          animations at all, since every tile rule is scoped under `tile-play`.
-        */
-        if (entry.isIntersecting) {
-          el.classList.add("revealed", "tile-play");
-        } else {
-          el.classList.remove("tile-play");
-        }
-      },
-      { threshold: 0.15 }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
-  return (
-    <div ref={ref} className={className}>
-      {children}
-    </div>
-  );
-}
-
-/*
-  The foot of a feature row.
-
-  Borrowed from the card skeleton in lieflat-charts' `mono-tokens.js` —
-  title → sub → figure → *source* — of which our rows had the first three and
-  then simply stopped. The line says what the claim above it is drawn from,
-  and every number in one is derived from the data it describes and pinned by
-  `landing-facts.test.ts`. That pinning is the point rather than a nicety: a
-  provenance line that can go stale is worse than no provenance line, because
-  it is the one element on the page claiming to have been checked.
-
-  It hangs off the container rather than sitting inside the copy column
-  because the copy swaps sides down the page — a source line that jumped left
-  and right with it would be something the reader has to find on every row
-  instead of somewhere they learn to look. Written in normal case; `.src`
-  uppercases it in CSS, so assistive tech still reads words.
-
-  The rule under it is the row's own foot, not a divider between rows: the
-  cards in that system carry no border and are separated by whitespace, so a
-  full rule in the gap would be drawing a box the design deliberately doesn't
-  have. The last row omits it — the CTA tray is the page's own ending.
-*/
-function RowFoot({ children, last = false }: { children: React.ReactNode; last?: boolean }) {
-  return (
-    <div className="container-wide mt-12 sm:mt-14">
-      <p className="src">{children}</p>
-      {!last && <div className="row-rule mt-4" />}
-    </div>
-  );
-}
 
 /*
   The closing figures — one per step of the journey the Pillars block opens
@@ -150,8 +33,8 @@ function RowFoot({ children, last = false }: { children: React.ReactNode; last?:
 const CLOSING_FIGURES: ReadonlyArray<[figure: string, caption: string]> = [
   ["206", "Practice papers"],
   ["4", "Skills marked by AI"],
-  ["23", "Destinations"],
-  ["51", "Career maps"],
+  ["29", "Destinations"],
+  ["55", "Career maps"],
 ];
 
 // Tiny 32×22 WebP (~274B) of the park panorama — paints instantly under the
@@ -178,7 +61,7 @@ export default function ImoraLanding() {
 
 
   return (
-    <div className="imora-landing relative min-h-screen w-screen overflow-x-hidden min-[901px]:-ml-[180px]">
+    <div className="imora-landing relative min-h-screen w-screen overflow-x-hidden rail-escape">
       {/* ── Navigation ──────────────────────────────────────────────── */}
       <header
         className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
@@ -186,17 +69,17 @@ export default function ImoraLanding() {
         }`}
       >
         <div className="container-wide flex h-16 items-center justify-between">
-          <Link href="/" className="flex items-center transition-opacity hover:opacity-90">
+          <Link href="/" className="flex items-center gap-[3px] transition-opacity hover:opacity-90">
             <Image
               src="/imora.webp"
               alt="Imora"
-              width={56}
-              height={56}
-              className="h-14 w-14 -mr-3 object-contain max-md:h-11 max-md:w-11 max-md:-mr-2.5"
+              width={64}
+              height={64}
+              className="h-8 w-8 shrink-0 max-md:h-7 max-md:w-7"
               priority
             />
             <span
-              className={`text-[26px] font-black tracking-tight max-md:text-[22px] ${
+              className={`text-[30px] font-black tracking-tight max-md:text-[26px] ${
                 scrolled ? "t-ink" : "text-white [text-shadow:0_1px_14px_rgba(7,42,28,0.45)]"
               }`}
             >
@@ -298,203 +181,134 @@ export default function ImoraLanding() {
             Scope before mechanics, and the first thing under the hero: the
             hero promises a band, this says the platform also carries you
             through the application, with the gamification layer holding the
-            months between them. The feature rows below then prove each piece
-            of it exists, one frozen interaction at a time. */}
+            months between them. The feature rows that used to prove each
+            piece of it were removed; the comment below is the inventory of
+            what they showed. */}
         <Pillars />
 
-        {/* ── Feature rows — one frozen interaction per row ────────────
-            Tile and copy swap sides down the page. AI marking leads: it's
-            the one claim nothing else on the page can demonstrate. */}
-        <section id="platform" className="scroll-mt-16 bg-white pt-16 sm:pt-20">
-          <RevealRow className="reveal container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
-            <div className="relative max-w-md">
-              <RowBackdrop />
-              <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
-                A band score,
-                <br className="max-sm:hidden" /> with the reasons
-              </h2>
-              <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
-                Write an essay or record a speaking answer. You get a band on
-                all four official criteria, plus the exact phrases costing you
-                marks, rewritten.
-              </p>
-            </div>
-            <AiMarkingTile />
-          </RevealRow>
-          <RowFoot>AI marking · Writing Task 1 and 2, Speaking Parts 1–3 · Four official criteria</RowFoot>
-        </section>
+        {/* ── What it did for someone ──────────────────────────────────────
+            Pillars is us describing the journey. This is the one block on the
+            page where the claim comes from outside the company, which is why
+            it follows immediately: the reader has just been told what Imora
+            intends to do, and the next thing they meet is somebody saying
+            whether it worked.
 
-        <section className="bg-white pb-16 pt-16 sm:pb-20 sm:pt-20">
-          <RevealRow className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
-            <ReadingDecisionTile />
-            <div className="relative max-w-md">
-              <RowBackdrop />
-              <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
-                Every answer traces
-                <br className="max-sm:hidden" /> back to a line
-              </h2>
-              <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
-                You practise on real Cambridge papers, on the same screen
-                you&rsquo;ll sit the exam on. Get one wrong and we show you the
-                sentence that decides it.
-              </p>
-            </div>
-          </RevealRow>
-          <RowFoot>Cambridge 1–19 and 14 partner books · 206 practice papers · 16 question types</RowFoot>
-        </section>
+            It is running on SAMPLE TEXT. See the `PLACEHOLDER` flag at the top
+            of testimonials.tsx — the section prints a visible tag saying so
+            until real, consented quotes replace it. */}
+        <Testimonials />
 
-        <section className="bg-white pb-16 sm:pb-20">
-          <RevealRow className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
-            <div className="relative max-w-md">
-              <RowBackdrop />
-              <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
-                Nothing goes by
-                <br className="max-sm:hidden" /> too fast
-              </h2>
-              <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
-                Real Cambridge and BBC audio, with the transcript lighting up
-                as it plays. Replay any line and see the exact second the answer
-                went past you.
-              </p>
-            </div>
-            <ListeningKaraokeTile />
-          </RevealRow>
-          <RowFoot>Cambridge audio and 378 BBC Learning English episodes · Word-level karaoke timings</RowFoot>
-        </section>
+        {/* ── Feature rows — REPLACED by the bento grid below ────────────
+            The eight feature rows that used to live here (one product tile
+            each, tile and copy swapping sides down the page) are gone, along
+            with `landing/tiles.tsx`, the `RevealRow` / `RowBackdrop` /
+            `RowFoot` helpers and their CSS. What replaced them is the bento
+            grid mounted just below (`landing/feature-grid.tsx`); nothing
+            about the features themselves changed.
 
-        {/* The third row of exam mechanics, and the one that answers "what do
-            I actually do in here". Reading and Listening are recognisable from
-            any prep app; Writing is where a candidate is most often left with
-            a blank box and a band descriptor, so the tile shows the opposite —
-            the paper's shapes, enumerated, each one openable. */}
-        <section className="bg-white pb-16 sm:pb-20">
-          <RevealRow className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
-            <WritingTypesTile />
-            <div className="relative max-w-md">
-              <RowBackdrop />
-              <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
-                A bar chart and a map
-                <br className="max-sm:hidden" /> aren&rsquo;t the same essay
-              </h2>
-              <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
-                Twelve question types, each wanting a different first sentence
-                and a different set of verbs. Open one and answer what an
-                examiner would ask about it — which overview, which comparison,
-                which verb of change — and find out on the spot.
-              </p>
-              <Link
-                href="/drills/writing"
-                className="mt-6 inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-[var(--green-deep)] transition-opacity hover:opacity-70"
-              >
-                Open the Writing drills <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-          </RevealRow>
-          <RowFoot>7 Task 1 visuals · 5 Task 2 question types · Every answer checked on the spot</RowFoot>
-        </section>
+            THE INVENTORY BELOW IS THE POINT OF THIS COMMENT. It is what a
+            future rebuild — human or agent — needs, because it is the one
+            place the whole product is written down in one screen. Every
+            figure in it was pinned against its own data by
+            `landing-facts.test.ts` on the day the rows were removed; anything
+            re-printed on a marketing surface must be re-pinned there (add it
+            to `ALL`), never hand-copied out of this comment.
 
-        {/* ── The guidance half ────────────────────────────────────────────
-            Three rows of exam mechanics have just proved Imora can get you a
-            band. These two are the rows that say what the band is *for*, and
-            they sit here rather than at the foot of the page because a reader
-            who leaves after the listening row has to have met them. The tiles
-            read the product's own data — the frozen /admission join and a crop
-            of a real /kasb field — so neither is a marketing claim. */}
-        <section className="bg-white pb-16 sm:pb-20">
-          <RevealRow className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
-            <CountryCompareTile />
-            <div className="relative max-w-md">
-              <RowBackdrop />
-              <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
-                Half a band is
-                <br className="max-sm:hidden" /> a different country
-              </h2>
-              <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
-                23 destinations, each with its real fees, the score it asks
-                for and the month it closes — read against the band you have
-                today. Seven of them don&rsquo;t run on IELTS at all, and we say
-                which.
-              </p>
-              <Link
-                href="/admission"
-                className="mt-6 inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-[var(--green-deep)] transition-opacity hover:opacity-70"
-              >
-                See the destinations <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-          </RevealRow>
-          <RowFoot>23 destination tracks · Published fee, entry score and deadline · 7 not gated on IELTS</RowFoot>
-        </section>
+            WHAT IMORA ACTUALLY SHIPS
+            ─────────────────────────
+            The spine is four decisions, in this order — get the band, choose
+            the country, get in, know the job. `Pillars` above still tells it;
+            these are the features hanging off each step.
 
-        <section className="bg-white pb-16 sm:pb-20">
-          <RevealRow className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
-            <div className="relative max-w-md">
-              <RowBackdrop />
-              <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
-                Pick the job first,
-                <br className="max-sm:hidden" /> then the degree
-              </h2>
-              <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
-                51 fields, mapped job by job: what the work is really like,
-                whether it needs a diploma, and where you can do it from. Every
-                job names the English level it asks for. Free, no account.
-              </p>
-              <Link
-                href="/kasb"
-                className="mt-6 inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-[var(--green-deep)] transition-opacity hover:opacity-70"
-              >
-                Open the career maps <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-            <CareerMapTile />
-          </RevealRow>
-          <RowFoot>51 fields · 800+ jobs · Every answer researched and cited · Free, no account</RowFoot>
-        </section>
+            1 · AI marking — `/tests/(exam)/writing`, `/tests/(exam)/speaking`
+                Write an essay or record a speaking answer, get a band on all
+                four official criteria plus the exact phrases costing marks,
+                rewritten. Writing Task 1 and 2, Speaking Parts 1–3. The one
+                claim no static page can demonstrate, so it led the old page.
 
-        <section className="bg-white pb-16 sm:pb-20">
-          <RevealRow className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
-            <StudyPlannerTile />
-            <div className="relative max-w-md">
-              <RowBackdrop />
-              <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
-                A plan that moves
-                <br className="max-sm:hidden" /> when you do
-              </h2>
-              <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
-                Give us your test date and target band. Every morning you get
-                one route, cut from the skills you&rsquo;re behind on — and it
-                re-plans itself when you miss a day.
-              </p>
-            </div>
-          </RevealRow>
-          <RowFoot>Built from your test date, target band and session history · Replans on a missed day</RowFoot>
-        </section>
+            2 · Reading on real papers — `/tests/(exam)/reading`, `/tests`
+                Cambridge 1–19 and 14 partner books, 206 practice papers, 16
+                question types, on the exam's own screen. A wrong answer shows
+                the sentence that decides it. NOTE: only 76 of the 206 papers
+                are Cambridge — never attribute all 206 to Cambridge.
 
-        <section className="bg-white pb-16 sm:pb-20">
-          <RevealRow className="container-wide grid items-center gap-10 lg:grid-cols-2 lg:gap-20">
-            <div className="relative max-w-md">
-              <RowBackdrop />
-              <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
-                The hard part is
-                <br className="max-sm:hidden" /> showing up daily
-              </h2>
-              <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-500">
-                So we made that the game. Every correct answer pays XP, every
-                day you practise extends your streak, and levels mark how far
-                you&rsquo;ve come.
-              </p>
-            </div>
-            <StreakTile />
-          </RevealRow>
-          <RowFoot last>Exam 10 XP a correct answer · Drill 5 XP · Lesson 25 XP · Daily streak and levels</RowFoot>
-        </section>
+            3 · Listening with a live transcript — `/tests/(exam)/listening`,
+                `/drills/listening`, `/podcast`
+                Cambridge audio plus 378 BBC Learning English episodes, with
+                word-level karaoke timings; replay any line.
+
+            4 · Writing drills — `/drills/writing`
+                7 Task 1 visual types + 5 Task 2 question types (12 total),
+                each wanting a different opening and a different set of verbs.
+                Answers checked on the spot. See `data/drills/productive/
+                task-types.ts`.
+
+            5 · Destinations — `/admission`
+                29 country tracks with published fee, entry score and closing
+                month, read against the band you have today. 7 of the 29 are
+                NOT gated on IELTS (Austria German, Japan JLPT, China HSK, US
+                TOEFL, France, Spain, Czechia) — the exam label must always
+                travel with the value. Figures come from `admissionFor()` in
+                `data/kasb/admission.ts`, never from `data/admission/
+                packages.tsx` (that drags 24 lesson bodies into the bundle).
+                `/admission/universities` is still an empty Coming Soon shell
+                with `robots: noindex` — mark it "soon" if shown, never link
+                it from the site-wide footer.
+
+            6 · Career maps — `/kasb`
+                55 fields, 800+ jobs, mapped job by job: what the work is
+                like, whether it needs a diploma, where it can be done from,
+                and the English level it asks for. Free, no account, Uzbek
+                with an EN switch. Read answers through `fieldJobs()` — the
+                research is merged over the field module at load, so the
+                module's own prose is NOT what the product prints. No salary
+                figures on any marketing surface (`PAY_SOURCED` is false).
+
+            7 · Study planner — `/planner`
+                Test date + target band in, one route out every morning, cut
+                from the skills you are behind on, re-planned on a missed day.
+
+            8 · Streak, XP and levels — `/home`, `/leaderboard`
+                Exam 10 XP a correct answer · Drill 5 XP · Lesson 25 XP,
+                plus daily streaks and levels. The gamification layer is what
+                holds the months between the band and the application.
+
+            Also live and never carried by a landing row: `/grammar` (the
+            grammar spine and its exercise engine), `/vocabulary` (decks and
+            five review games), `/courses`, `/general`, `/news`.
+
+            Landing copy stays English for now even though `/kasb` and
+            `/admission` content is Uzbek — a known, accepted seam. */}
+
+        {/* ── How it actually works ───────────────────────────────────────
+            The shape the comment above was waiting for. Eight of the nine
+            inventory items, at mechanic altitude — destinations and career
+            maps are left out because Pillars cards 2 and 4 already depict
+            them, and the same feature drawn twice on one page makes both
+            weaker. See the header of feature-grid.tsx. */}
+        <FeatureGrid />
+
+        {/* ── Free-vs-Pro table — REMOVED ─────────────────────────────────
+            A six-row Free/Pro comparison used to sit here, between the
+            testimonial and the closing CTA, ending on a "See pricing" button.
+            It and `landing/free-vs-pro.tsx` are gone; `/pricing` still carries
+            the same comparison in full, and the footer links to it.
+
+            Nothing about the plans changed. If a comparison is wanted on this
+            page again, the figures are `PRO_GROUPS` / `FREE_ROWS` in
+            `src/app/pricing/page.tsx` and the free ceilings are
+            `src/lib/pro/access.ts` and `src/lib/grade-quota.ts` — read them
+            from there and re-pin them in `landing-facts.test.ts` (add the new
+            file to its `ALL` list), never hand-copied out of a comment. */}
 
         {/* ── Closing CTA ─────────────────────────────────────────────────
             A sage tray on the white ground rather than a full-bleed band: the
-            same tint, radius and copy-beside-art rhythm as the feature rows and
-            the concept-card trays up in Pillars, so the page ends inside its own grammar
-            instead of introducing a new surface on the last screen. */}
-        <section className="bg-white pb-24 sm:pb-32">
+            same tint, radius and copy-beside-art rhythm as the concept-card
+            trays up in Pillars, so the page ends inside its own grammar
+            instead of introducing a new surface on the last screen. It
+            follows Testimonials directly, which is why it carries its own top
+            padding — the block that used to supply that gap is gone. */}
+        <section className="bg-white pb-24 pt-16 sm:pb-32 sm:pt-20">
           <div className="container-wide">
             <div className="rounded-2xl bg-[#eef4ef] px-7 py-12 sm:px-14 sm:py-16">
               {/*

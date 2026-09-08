@@ -116,7 +116,7 @@ export default function SkillCoursesPage({ initial }: { initial: CurriculumSkill
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:gap-x-7 sm:gap-y-10 md:grid-cols-3 lg:grid-cols-4">
-            {items.map(({ skill, course, index }) => {
+            {items.map(({ skill, course, index }, gridIndex) => {
               const rawKey = skill.key;
               const sKey = (
                 rawKey in SKILL_META ? rawKey : "start"
@@ -141,6 +141,7 @@ export default function SkillCoursesPage({ initial }: { initial: CurriculumSkill
                   SkillIcon={SkillIcon}
                   href={href}
                   index={index}
+                  gridIndex={gridIndex}
                   showSkillLabel={allMode}
                   total={total}
                   done={done}

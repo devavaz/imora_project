@@ -6,8 +6,8 @@ function Bar({ className }: { className?: string }) {
 }
 
 /**
- * Mirrors the Admission hub: header, the three tabs (two panes plus the
- * Universities link), and the destination cards — `rounded-2xl` bundled
+ * Mirrors the Admission hub: header, the three tabs (all three are links to
+ * their own routes now), and the destination cards — `rounded-2xl` bundled
  * sheets on the page's own `gap-x-6 gap-y-8` grid, each with the eyebrow,
  * name, flag chip, tagline, the tinted hero-stat block and a footer line.
  */

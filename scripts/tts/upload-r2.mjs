@@ -9,10 +9,11 @@
  *   node scripts/tts/upload-r2.mjs s1-bicycle-hire-enquiry  # specific script id
  *   node scripts/tts/upload-r2.mjs --keep-local …
  */
-import { readFileSync, writeFileSync, readdirSync, existsSync, unlinkSync, rmSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, unlinkSync, rmSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { withLock } from "./lock.mjs";
+import { EPISODES_DIR, loadEpisodes, replaceAllEpisodes } from "../lib/tts-episodes.mjs";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const ROOT = resolve(HERE, "../..");
@@ -21,7 +22,7 @@ const PUBLIC_DIRS = [
   join(ROOT, "public", "tts-free"), // legacy local renders
 ];
 const TMP_DIR = "/tmp/tts-free";
-const MANIFEST = join(ROOT, "src", "data", "tts", "episodes.json");
+
 
 function loadEnv(file) {
   try {
@@ -162,7 +163,7 @@ if (!ids.length) {
 
 function patchManifest(id, cleanId, url) {
   withLock(join(ROOT, ".tmp", "episodes.json.lock"), () => {
-    const manifest = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, "utf8")) : [];
+    const manifest = loadEpisodes();
     const legacyIds = new Set([
       cleanId,
       id,
@@ -200,7 +201,9 @@ function patchManifest(id, cleanId, url) {
         patched = true;
       }
     }
-    writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + "\n");
+    // `e.id` is rewritten to `cleanId` above, so an entry can change file:
+    // replaceAll writes the new one and takes the old name with it.
+    replaceAllEpisodes(manifest);
     return patched;
   });
 }
@@ -245,4 +248,4 @@ for (const id of ids) {
   }
 }
 
-console.log(`\nManifest updated → ${MANIFEST}`);
+console.log(`\nManifest updated → ${EPISODES_DIR}`);

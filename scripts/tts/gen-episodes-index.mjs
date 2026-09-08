@@ -2,24 +2,24 @@
 /**
  * Generate the list-view index home and drill hubs read.
  *
- * episodes.json is ~3.4MB of transcripts, question groups and answer keys.
- * Listing only needs id, title, type, difficulty and a context line — building
- * that live meant parsing the whole catalog on every cold start of /home,
- * /drills/listening, and the planner. The index is a fraction of the size and
- * loads as a static import; drill pages load the bodies via fs when they
- * actually need them.
+ * The catalogue is ~4MB of transcripts, question groups and answer keys
+ * across `content/tts/episodes/`. Listing only needs id, title, type,
+ * difficulty and a context line — building that live meant opening every
+ * episode on every cold start of /home, /drills/listening, and the planner.
+ * The index is a fraction of the size and loads as a static import; a drill
+ * page `import()`s the one episode it opens (`src/lib/content/tts.ts`).
  *
  *   npm run tts:gen-index
  *
  * `episodes-index.test.ts` fails if the committed file drifts.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cleanListeningTitle } from "../../src/data/tts/title.ts";
+import { EPISODES_DIR, loadEpisodes } from "../lib/tts-episodes.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)), "../..");
-const SRC = join(ROOT, "src/data/tts/episodes.json");
 const OUT = join(ROOT, "src/data/tts/episodes-index.json");
 
 function isDifficulty(v) {
@@ -27,8 +27,9 @@ function isDifficulty(v) {
 }
 
 export function buildIndex() {
-  const raw = JSON.parse(readFileSync(SRC, "utf8"));
-  if (!Array.isArray(raw)) throw new Error("episodes.json is not an array");
+  // Sorted by id, which is the order `listeningPoolForType` puts the pool in
+  // anyway; files carry no order of their own.
+  const raw = loadEpisodes();
   const rows = [];
   for (const e of raw) {
     const d = e?.drill;
@@ -42,6 +43,12 @@ export function buildIndex() {
       "";
     rows.push({
       id,
+      // Which file in `content/tts/episodes/` carries this drill. For all but
+      // two episodes it is the drill id itself; `s4-crossword-puzzle-kokoro`
+      // and one other carry a `tts-` prefixed drill id from an older
+      // generator, and a naming rule with two exceptions is how a loader
+      // 404s on exactly those. Explicit beats derivable here.
+      episode: e.id,
       title,
       questionType: d.questionType,
       source: typeof d.source === "string" ? d.source : "",
@@ -58,7 +65,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const json = `${JSON.stringify(rows)}\n`;
   const before = existsSync(OUT) ? readFileSync(OUT, "utf8") : "";
   writeFileSync(OUT, json);
-  const srcBytes = existsSync(SRC) ? readFileSync(SRC).byteLength : 0;
+  const srcBytes = existsSync(EPISODES_DIR)
+    ? loadEpisodes().reduce((n, e) => n + statSync(join(EPISODES_DIR, `${e.id}.json`)).size, 0)
+    : 0;
   console.log(
     `episodes-index.json: ${rows.length} drills · ${(json.length / 1024).toFixed(0)}KB ` +
       `(${srcBytes ? ((json.length / srcBytes) * 100).toFixed(1) : "?"}% of ${(srcBytes / 1048576).toFixed(1)}MB source)` +

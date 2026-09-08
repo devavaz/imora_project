@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import Navbar from "@/components/Navbar";
 import { PageShell } from "@/components/PageShell";
-import { COUNTRY_UZ, FIELDS, KIND_META, fieldEdges, fieldJobs, fieldSources, findField, findJob, formatUsd, peakPay, say } from "@/data/kasb/it";
+import { COUNTRY_UZ, FIELDS, KIND_META, fieldEdges, fieldJobs, fieldJobsBare, fieldSources, findField, findJob, formatUsd, peakPay, say } from "@/data/kasb/it";
 import { ogImages } from "@/lib/og";
 import { pickJobSources } from "@/data/kasb/sources-core";
 import { isKasbFieldFree } from "@/lib/pro/kasb";
@@ -18,13 +18,14 @@ interface Props {
 
 /** Every job is its own static page — this is the address search indexes. */
 export function generateStaticParams() {
-  return FIELDS.flatMap((f) => fieldJobs(f.slug).map((j) => ({ field: f.slug, job: j.id })));
+  // Ids only — `fieldJobsBare` so building 887 params does not open 51 dossiers.
+  return FIELDS.flatMap((f) => fieldJobsBare(f.slug).map((j) => ({ field: f.slug, job: j.id })));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { field, job: jobId } = await params;
   const f = findField(field);
-  const job = f ? findJob(f.slug, jobId) : null;
+  const job = f ? await findJob(f.slug, jobId) : null;
   if (!f || !job) return { title: "Kasb yoʻllari" };
 
   const peak = peakPay(job.pay);
@@ -56,13 +57,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function JobRoute({ params }: Props) {
   const { field, job: jobId } = await params;
   const f = findField(field);
-  const job = f ? findJob(f.slug, jobId) : null;
+  const job = f ? await findJob(f.slug, jobId) : null;
   if (!f || !job) notFound();
 
   // The paid half never enters a locked field's HTML — see the note on the
   // map page, and `lib/kasb/body` for where the line is drawn.
   const open = isKasbFieldFree(f.slug);
-  const jobs = fieldJobs(f.slug);
+  const jobs = await fieldJobs(f.slug);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -80,7 +81,7 @@ export default async function JobRoute({ params }: Props) {
           /* This job's own citations, never the field's: a job page had no
              use for the other twenty jobs' sources, and a locked one has no
              use for its own — they cite the half that was withheld. */
-          sources={open ? pickJobSources(fieldSources(f.slug), job.id) : []}
+          sources={open ? pickJobSources(await fieldSources(f.slug), job.id) : []}
         />
       </PageShell>
     </div>

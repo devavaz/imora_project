@@ -61,6 +61,10 @@ export const LIVE_FIELDS = [
   "fotografiya",
   "dietologiya",
   "ergoterapiya",
+  "ai",
+  "parvarish",
+  "xizmat",
+  "hunar",
 ];
 
 export const briefDir = (field) => path.join(root, "scripts/kasb/briefs", field);

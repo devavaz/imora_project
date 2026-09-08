@@ -11,15 +11,16 @@
  * Gemini TTS audio uses GEMINI_API_KEY (speech endpoint).
  * --rewrite uses agy CLI (COURSES_CLI) for script edits — subscription tokens, not Anthropic.
  */
-import { readFileSync, writeFileSync, existsSync, unlinkSync, rmSync } from "node:fs";
+import { readFileSync, existsSync, unlinkSync, rmSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
+import { EPISODES_DIR, loadEpisodes, replaceAllEpisodes } from "../lib/tts-episodes.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../..");
 const SCRIPTS_DIR = join(ROOT, "src/data/tts/scripts");
-const MANIFEST = join(ROOT, "src/data/tts/episodes.json");
+const MANIFEST = EPISODES_DIR;
 
 const SHELL_ENV_KEYS = new Set(Object.keys(process.env));
 function loadEnv(file, { override = false } = {}) {
@@ -93,7 +94,7 @@ function isKokoroEpisode(ep) {
 /** Episode rows that still look Kokoro (legacy id or Kokoro credit). */
 export function listKokoroTargets() {
   const episodes = existsSync(MANIFEST)
-    ? JSON.parse(readFileSync(MANIFEST, "utf8"))
+    ? loadEpisodes()
     : [];
   const byScript = new Map();
 
@@ -201,7 +202,7 @@ function regenOne(rawId, { rewrite = false } = {}) {
 
   // Drop any leftover -kokoro twin if wire left a duplicate somehow
   if (existsSync(MANIFEST)) {
-    const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
+    const manifest = loadEpisodes();
     const legacy = new Set([
       `${id}-kokoro`,
       `${id}-edge`,
@@ -214,7 +215,7 @@ function regenOne(rawId, { rewrite = false } = {}) {
       return !legacy.has(e?.id) && !legacy.has(e?.drill?.id);
     });
     if (next.length !== manifest.length) {
-      writeFileSync(MANIFEST, JSON.stringify(next, null, 2) + "\n");
+      replaceAllEpisodes(next);
       console.log(`▸ Removed ${manifest.length - next.length} legacy manifest row(s)`);
     }
   }

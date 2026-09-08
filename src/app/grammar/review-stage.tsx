@@ -114,7 +114,7 @@ export default function ReviewStage({
             <button
               type="button"
               onClick={onClose}
-              className="mt-7 inline-flex items-center gap-2 rounded-lg bg-surface px-8 py-3 text-sm font-bold text-foreground ring-1 ring-black/[0.06] transition-all hover:bg-white active:scale-[0.97]"
+              className="btn-ghost mt-7 inline-flex items-center gap-2 px-8 text-sm font-bold"
             >
               {COPY.back}
             </button>
@@ -140,7 +140,7 @@ export default function ReviewStage({
             <button
               type="button"
               onClick={onClose}
-              className="mt-7 inline-flex items-center gap-2 rounded-lg bg-primary px-8 py-3 text-sm font-bold text-white transition-all hover:brightness-105 active:scale-[0.97]"
+              className="btn-solid mt-7 inline-flex items-center gap-2 px-8 text-sm font-bold"
             >
               {COPY.finish}
             </button>

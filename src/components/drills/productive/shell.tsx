@@ -60,21 +60,43 @@ export const ACTION =
 export const GHOST =
   "btn-ghost inline-flex shrink-0 items-center justify-center gap-2 px-6 text-sm font-bold";
 
-export function ProductiveBoard({
-  kind,
+/**
+ * The board itself, without a drill in it.
+ *
+ * Split out of `ProductiveBoard` because the career quiz wears the same
+ * chrome and is not a Writing or Speaking drill: it has no `ProductiveKind`,
+ * no criterion, no grade, and its receipt must not write a practice session.
+ * Every measurement, class and token below is the drill's — that is the whole
+ * point of the split. A second copy of this markup under `/kasb` would be one
+ * board that drifts from the other the first time either is touched.
+ */
+export function BoardShell({
+  back,
+  backLabel,
+  dot,
+  title,
+  subtitle,
+  badge,
+  srTitle,
   children,
 }: {
-  kind: ProductiveKind;
+  /** Where the back arrow goes. */
+  back: string;
+  backLabel: string;
+  /** Tailwind background class for the status dot beside the title. */
+  dot: string;
+  title: string;
+  subtitle?: string;
+  badge?: ReactNode;
+  /** The page's real h1, for screen readers and nothing else. */
+  srTitle: string;
   children: ReactNode;
 }) {
-  const tone = SKILL_TONE[kind.skill];
   return (
     <div className="min-h-screen bg-background text-foreground min-[1120px]:h-dvh min-[1120px]:max-h-dvh min-[1120px]:overflow-hidden">
       <Navbar />
       <main className="flex h-full min-h-0 w-full flex-col px-3 pt-3 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] min-[1120px]:p-3">
-        <h1 className="sr-only">
-          {tone.label} drill: {kind.label}
-        </h1>
+        <h1 className="sr-only">{srTitle}</h1>
         {/* `bg-card`, not `bg-surface`. The surface token is #f7f7fb against a
             #f7f8fa page — a one-point difference, so the board did not read as
             a card at all, just as a faint rule around the whole viewport. Every
@@ -84,22 +106,45 @@ export function ProductiveBoard({
         <section className="flex min-h-[calc(100dvh-7rem)] flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm min-[1120px]:min-h-0">
           <header className="flex shrink-0 items-center gap-3 border-b border-border/60 px-4 py-2.5">
             <Link
-              href={kind.back ?? `/drills/${kind.skill}`}
+              href={back}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-secondary/60 hover:text-foreground"
-              aria-label={`Back to ${tone.label} drills`}
+              aria-label={backLabel}
             >
               <ArrowLeft size={18} weight="bold" />
             </Link>
-            <span className={cn("h-2.5 w-2.5 rounded-full", tone.chip)} aria-hidden />
-            <span className="text-sm font-semibold tracking-tight">{kind.label}</span>
-            <span className="hidden text-xs text-muted sm:inline">· {kind.criterion}</span>
+            <span className={cn("h-2.5 w-2.5 rounded-full", dot)} aria-hidden />
+            <span className="text-sm font-semibold tracking-tight">{title}</span>
+            {subtitle && <span className="hidden text-xs text-muted sm:inline">· {subtitle}</span>}
             <span className="ml-auto" />
-            <GradeBadge grade={kind.grade} />
+            {badge}
           </header>
           {children}
         </section>
       </main>
     </div>
+  );
+}
+
+export function ProductiveBoard({
+  kind,
+  children,
+}: {
+  kind: ProductiveKind;
+  children: ReactNode;
+}) {
+  const tone = SKILL_TONE[kind.skill];
+  return (
+    <BoardShell
+      back={kind.back ?? `/drills/${kind.skill}`}
+      backLabel={`Back to ${tone.label} drills`}
+      dot={tone.chip}
+      title={kind.label}
+      subtitle={kind.criterion}
+      badge={<GradeBadge grade={kind.grade} />}
+      srTitle={`${tone.label} drill: ${kind.label}`}
+    >
+      {children}
+    </BoardShell>
   );
 }
 
@@ -139,28 +184,84 @@ export function Brief({
   compact?: boolean;
 }) {
   const tone = SKILL_TONE[kind.skill];
-  const rows = (
-    <>
-      <BriefRow icon={<Crosshair size={16} weight="bold" />} label="Trains" text={kind.trains} />
-      <BriefRow icon={<Warning size={16} weight="bold" />} label="Trap" text={kind.trap} tone="text-coral" />
-      <BriefRow icon={<Wrench size={16} weight="bold" />} label="Move" text={kind.improve} />
-    </>
+  return (
+    <BriefLayout
+      eyebrow={`${tone.label} · ${kind.criterion}`}
+      eyebrowClass={tone.text}
+      title={kind.label}
+      blurb={kind.blurb}
+      rows={
+        <>
+          <BriefRow icon={<Crosshair size={16} weight="bold" />} label="Trains" text={kind.trains} />
+          <BriefRow icon={<Warning size={16} weight="bold" />} label="Trap" text={kind.trap} tone="text-coral" />
+          <BriefRow icon={<Wrench size={16} weight="bold" />} label="Move" text={kind.improve} />
+        </>
+      }
+      foldRows={compact ? "Why this type — the trap and the move" : undefined}
+      extra={extra}
+      action={
+        action ?? (
+          <div className="flex items-center gap-3">
+            <button type="button" className={ACTION} onClick={onStart}>
+              Start <ArrowRight size={16} weight="bold" />
+            </button>
+            <span className="text-xs text-muted">about {kind.minutes} min</span>
+          </div>
+        )
+      }
+      tip={kind.tip}
+      tipClass={cn(tone.bg, tone.text)}
+    />
   );
+}
+
+/**
+ * The brief's layout, with the drill's identity lifted out — see `BoardShell`
+ * for why. The career quiz opens on this same screen: a kicker, a title, one
+ * button, one line in a tinted strip.
+ *
+ * `rows` is optional because that quiz dropped its three what-this-is rows —
+ * its blurb and its first card already say what the drill briefs need the rows
+ * to explain. With none passed the list is not rendered at all, rather than
+ * left as an empty `<ul>` taking a gap in the column.
+ */
+export function BriefLayout({
+  eyebrow,
+  eyebrowClass,
+  title,
+  blurb,
+  rows,
+  foldRows,
+  extra,
+  action,
+  tip,
+  tipClass,
+}: {
+  eyebrow: string;
+  eyebrowClass: string;
+  title: string;
+  blurb: string;
+  rows?: ReactNode;
+  /** Summary text to fold `rows` behind, or undefined to show them open. */
+  foldRows?: string;
+  extra?: ReactNode;
+  action: ReactNode;
+  tip: string;
+  tipClass: string;
+}) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 px-5 py-10">
         <div className="space-y-2">
-          <p className={cn("text-xs font-bold uppercase tracking-wider", tone.text)}>
-            {tone.label} · {kind.criterion}
-          </p>
-          <h2 className="text-2xl font-semibold tracking-tight">{kind.label}</h2>
-          <p className="text-sm text-muted">{kind.blurb}</p>
+          <p className={cn("text-xs font-bold uppercase tracking-wider", eyebrowClass)}>{eyebrow}</p>
+          <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+          <p className="text-sm text-muted">{blurb}</p>
         </div>
 
-        {compact ? (
+        {!rows ? null : foldRows ? (
           <details className="group rounded-xl border border-border/70 bg-background/40 px-4 py-3">
             <summary className="cursor-pointer list-none text-sm font-semibold text-muted transition-colors hover:text-foreground">
-              Why this type — the trap and the move
+              {foldRows}
             </summary>
             <ul className="mt-3 space-y-3">{rows}</ul>
           </details>
@@ -169,22 +270,14 @@ export function Brief({
         )}
 
         {extra}
-
-        {action ?? (
-          <div className="flex items-center gap-3">
-            <button type="button" className={ACTION} onClick={onStart}>
-              Start <ArrowRight size={16} weight="bold" />
-            </button>
-            <span className="text-xs text-muted">about {kind.minutes} min</span>
-          </div>
-        )}
-        <p className={cn("rounded-lg px-3 py-2 text-sm font-medium", tone.bg, tone.text)}>“{kind.tip}”</p>
+        {action}
+        <p className={cn("rounded-lg px-3 py-2 text-sm font-medium", tipClass)}>“{tip}”</p>
       </div>
     </div>
   );
 }
 
-function BriefRow({
+export function BriefRow({
   icon,
   label,
   text,
@@ -329,33 +422,72 @@ export function Receipt({
     }).then((r) => setLogged(r.ok));
   }, [kind, record]);
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 px-5 py-10">
-        <div className="space-y-1.5">
-          <p className={cn("text-xs font-bold uppercase tracking-wider", tone.text)}>Drill complete</p>
-          <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
-          {note && <p className="text-sm leading-relaxed text-muted">{note}</p>}
-        </div>
-        {stats && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{stats}</div>}
-        {children}
-        {/* Only once the write has come back, and never a number: the award
-            is the server's (participation, retake reduction, the leaderboard's
-            own daily cap), and a figure guessed here would disagree with the
-            profile the moment any of those bit. A signed-out reader is told
-            nothing rather than told a lie. */}
-        {logged && (
-          <p className="flex items-center gap-1.5 text-xs font-medium text-primary">
-            <CheckCircle size={14} weight="fill" /> Saved to your progress
-          </p>
-        )}
-        <div className="flex flex-wrap items-center gap-3">
+    <ReceiptLayout
+      eyebrow="Drill complete"
+      eyebrowClass={tone.text}
+      title={title}
+      note={note}
+      stats={stats}
+      actions={
+        <>
           <button type="button" className={ACTION} onClick={onAgain}>
             <ArrowCounterClockwise size={16} weight="bold" /> Another set
           </button>
           <Link href={kind.back ?? `/drills/${kind.skill}`} className={GHOST}>
             Back to drills
           </Link>
+        </>
+      }
+    >
+      {children}
+      {/* Only once the write has come back, and never a number: the award
+          is the server's (participation, retake reduction, the leaderboard's
+          own daily cap), and a figure guessed here would disagree with the
+          profile the moment any of those bit. A signed-out reader is told
+          nothing rather than told a lie. */}
+      {logged && (
+        <p className="flex items-center gap-1.5 text-xs font-medium text-primary">
+          <CheckCircle size={14} weight="fill" /> Saved to your progress
+        </p>
+      )}
+    </ReceiptLayout>
+  );
+}
+
+/**
+ * The receipt's layout, with the drill's identity and its practice-session
+ * write lifted out — see `BoardShell`. The career quiz closes on this screen,
+ * and must *not* log a session: a two-minute quiz is not practice, and paying
+ * it XP would make the leaderboard something you can farm by tapping.
+ */
+export function ReceiptLayout({
+  eyebrow,
+  eyebrowClass,
+  title,
+  note,
+  stats,
+  actions,
+  children,
+}: {
+  eyebrow: string;
+  eyebrowClass: string;
+  title: string;
+  note?: string;
+  stats?: ReactNode;
+  actions: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 px-5 py-10">
+        <div className="space-y-1.5">
+          <p className={cn("text-xs font-bold uppercase tracking-wider", eyebrowClass)}>{eyebrow}</p>
+          <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+          {note && <p className="text-sm leading-relaxed text-muted">{note}</p>}
         </div>
+        {stats && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{stats}</div>}
+        {children}
+        <div className="flex flex-wrap items-center gap-3">{actions}</div>
       </div>
     </div>
   );

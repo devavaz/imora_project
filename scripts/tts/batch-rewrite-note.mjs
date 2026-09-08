@@ -9,6 +9,7 @@
 import { readFileSync, existsSync, appendFileSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
+import { loadEpisodes } from "../lib/tts-episodes.mjs";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const ROOT = resolve(HERE, "../..");
@@ -41,7 +42,7 @@ function needsRewrite(ep) {
   return dur < 270 || q < 8 || secPerQ < 27;
 }
 
-const eps = JSON.parse(readFileSync(join(ROOT, "src/data/tts/episodes.json"), "utf8"));
+const eps = loadEpisodes();
 let queue = eps
   .filter((e) => e.drill?.group?.type === "note_completion" && needsRewrite(e))
   .sort((a, b) => (a.durationSec || 0) - (b.durationSec || 0));
@@ -76,7 +77,7 @@ for (let i = 0; i < queue.length; i++) {
       stdio: "inherit",
       timeout: 1_200_000,
     });
-    const updated = JSON.parse(readFileSync(join(ROOT, "src/data/tts/episodes.json"), "utf8"));
+    const updated = loadEpisodes();
     const row = updated.find((e) => e.id === sid || resolveScriptId(e.id) === sid);
     const q = row ? row.drill.group.range[1] - row.drill.group.range[0] + 1 : "?";
     const line = `OK ${sid} · ${row?.durationSec || "?"}s · ${q}Q`;

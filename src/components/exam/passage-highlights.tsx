@@ -48,7 +48,7 @@ export interface PassageHighlight {
   note?: string;
 }
 
-const COLOR_CLASS: Record<HighlightColor, string> = {
+export const COLOR_CLASS: Record<HighlightColor, string> = {
   yellow: "bg-amber-100 border-b-2 border-amber-400 cursor-pointer",
   crimson: "bg-rose-100 border-b-2 border-rose-400 cursor-pointer",
   teal: "bg-emerald-100 border-b-2 border-emerald-400 cursor-pointer",
@@ -85,7 +85,7 @@ export function stripMarkers(raw: string): {
   return { display, bold, italic };
 }
 
-interface PendingPart {
+export interface PendingPart {
   blockId: string;
   start: number;
   end: number;
@@ -95,7 +95,10 @@ interface PendingPart {
  * Split the live DOM selection into one offset range per `[data-hl-block]` it
  * touches. Returns an empty array when the selection holds no visible text.
  */
-function selectionToParts(range: Range, container: HTMLElement): PendingPart[] {
+export function selectionToParts(
+  range: Range,
+  container: HTMLElement,
+): PendingPart[] {
   const parts: PendingPart[] = [];
   const blocks = Array.from(
     container.querySelectorAll<HTMLElement>("[data-hl-block]"),

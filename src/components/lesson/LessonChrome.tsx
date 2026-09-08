@@ -50,6 +50,7 @@ export function LessonChrome({
   eyebrow,
   title,
   belowArticle,
+  readerScale,
   readPercent: readPercentProp,
   aside,
   asideLabel = "Mashq",
@@ -72,6 +73,16 @@ export function LessonChrome({
   title: string;
   /** Sits after the article, outside it — notes on admission. */
   belowArticle?: ReactNode;
+  /**
+   * Text-size multiplier for the lesson itself — the reader's own choice, from
+   * `useReaderScale`. `zoom` rather than a font-size cascade because the MDX
+   * element map sets absolute px (`text-[15px]`, `text-lg`), which an inherited
+   * size cannot move; it is also what the exam panes already do. The chrome
+   * around the article deliberately does not scale: the header is not what
+   * anyone is straining to read, and zooming the shell would push its locked
+   * viewport column past the screen.
+   */
+  readerScale?: number;
   /**
    * Reading progress, when the caller knows it better than a scrollbar does.
    * A lesson revealed a beat at a time is the case: until the revealed part
@@ -162,7 +173,7 @@ export function LessonChrome({
 
   if (variant === "split") {
     return (
-      <div className="flex h-dvh w-screen flex-col overflow-hidden bg-background min-[901px]:-ml-[180px]">
+      <div className="flex h-dvh w-screen flex-col overflow-hidden bg-background rail-escape">
         {/* Player chrome, not app chrome: close on the left, one continuous
             track in the middle, counters on the right. Nothing else — the
             lesson list lives behind the close button and the footer button
@@ -192,11 +203,13 @@ export function LessonChrome({
             style={{ width: `${leftPercent}%` }}
           >
             <article className="lesson-shell-enter mx-auto max-w-[42rem]">
-              {eyebrow ? (
-                <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">{eyebrow}</div>
-              ) : null}
-              <h1 className="mb-6 text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
-              {children}
+              <div style={readerScale && readerScale !== 1 ? { zoom: readerScale } : undefined}>
+                {eyebrow ? (
+                  <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">{eyebrow}</div>
+                ) : null}
+                <h1 className="mb-6 text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+                {children}
+              </div>
               {belowArticle}
             </article>
           </section>
@@ -299,7 +312,7 @@ export function LessonChrome({
   }
 
   return (
-    <div className="min-h-screen w-screen bg-background min-[901px]:-ml-[180px]">
+    <div className="min-h-screen w-screen bg-background rail-escape">
       <header className="sticky top-0 z-50 flex h-14 items-center gap-2 border-b border-border/50 bg-background px-4">
         {closeBtn}
 
@@ -315,7 +328,10 @@ export function LessonChrome({
       </header>
 
       <main className="mx-auto max-w-[720px] px-6 pb-24 pt-8 max-md:px-4 max-md:pt-6">
-        <article className="lesson-shell-enter">
+        <article
+          className="lesson-shell-enter"
+          style={readerScale && readerScale !== 1 ? { zoom: readerScale } : undefined}
+        >
           {eyebrow ? (
             <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">{eyebrow}</div>
           ) : null}

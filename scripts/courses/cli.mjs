@@ -60,8 +60,11 @@ exit 0
  * in 49s without `--add-dir` timed out at five and a half minutes with it. Turn
  * it on only for a prompt that genuinely has to open files.
  *
+ * `model` names an agy model id (`agy models`); unset leaves the CLI on its
+ * configured default. Ignored on gemini.
+ *
  * @param {string} promptText
- * @param {{ timeoutMs?: number, workspace?: boolean }} [opts]
+ * @param {{ timeoutMs?: number, workspace?: boolean, model?: string }} [opts]
  * @returns {string} stdout
  */
 export function runCoursesCli(promptText, opts = {}) {
@@ -101,6 +104,7 @@ export function runCoursesCli(promptText, opts = {}) {
         ...(opts.workspace ? ["--add-dir", process.cwd()] : []),
         "--print-timeout",
         printTimeout,
+        ...(opts.model ? ["--model", opts.model] : []),
       ],
       {
         encoding: "utf8",

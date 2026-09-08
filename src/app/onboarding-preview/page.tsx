@@ -11,7 +11,7 @@ export default function OnboardingPreviewPage() {
   const [last, setLast] = useState<OnboardingValues | null>(null);
 
   return (
-    <div className="min-h-screen w-full bg-background text-foreground flex flex-col items-center justify-center p-6 min-[901px]:-ml-[180px] min-[901px]:w-screen">
+    <div className="min-h-screen w-full bg-background text-foreground flex flex-col items-center justify-center p-6 rail-escape min-[901px]:w-screen">
       <div className="max-w-md w-full text-center space-y-4">
         <div>
           <p className="text-[11px] font-black uppercase tracking-[0.16em] text-primary">Preview</p>
@@ -23,7 +23,7 @@ export default function OnboardingPreviewPage() {
 
         <button
           onClick={() => setShow(true)}
-          className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white transition-all hover:bg-primary-hover active:scale-[0.98]"
+          className="btn-solid inline-flex items-center px-6 text-sm font-bold"
         >
           {show ? "Showing…" : "Replay onboarding"}
         </button>

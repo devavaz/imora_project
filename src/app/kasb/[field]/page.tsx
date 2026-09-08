@@ -66,7 +66,7 @@ export default async function FieldPage({ params }: Props) {
    * viewer, so this decision is made at build time and the page stays static.
    */
   const open = isKasbFieldFree(f.slug);
-  const jobs = open ? fieldJobs(f.slug) : fieldJobs(f.slug).map(stripJobBody);
+  const jobs = open ? await fieldJobs(f.slug) : (await fieldJobs(f.slug)).map(stripJobBody);
 
   return (
     /* `--promo-bar-h` because the sale bar is a sibling above `#app-main` in the
@@ -77,17 +77,19 @@ export default async function FieldPage({ params }: Props) {
       <Navbar />
       <main className="flex h-full min-h-0 w-full flex-col gap-2.5 px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] min-[1120px]:px-5 min-[1120px]:py-4">
         <Suspense fallback={null}>
-          {/* Read here, on the server, and passed down: these three modules
-              statically import all 51 fields' dossiers and citations, so a
-              client component that called them shipped every field's research
-              to every visitor. */}
+          {/* Read here, on the server, and passed down. Two separate reasons,
+              and both still hold: `CareerMap` is a client component, so calling
+              these itself would ship one field's research to every visitor
+              through the bundle; and `fieldJobs`/`fieldSources` are async now
+              (each field's dossier is its own `import()`), which a client
+              component cannot await during render. */}
           <CareerMap
             field={f}
             jobs={jobs}
             edges={fieldEdges(f.slug)}
             /* Empty for a locked field: citations are provenance for the
                researched answers, and they go where those go. */
-            sources={open ? fieldSources(f.slug) : EMPTY_SOURCES}
+            sources={open ? await fieldSources(f.slug) : EMPTY_SOURCES}
           />
         </Suspense>
       </main>
