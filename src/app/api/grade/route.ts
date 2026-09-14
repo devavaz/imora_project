@@ -14,6 +14,7 @@ import { type GradeModule } from "@/lib/grade-quota";
 import { gradeWithGemini, type GradeResult } from "@/lib/grade";
 import { flagGrammarNodes } from "@/lib/grammar/flag-server";
 import { runAfterResponse } from "@/lib/after-response";
+import { recordGradedBand } from "@/lib/grade-band-receipt";
 import { getUserIsPro } from "@/lib/pro/session";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import {
@@ -116,6 +117,12 @@ export async function POST(request: Request) {
     // 1) Memory cache — free, same instance
     const mem = memGet(key);
     if (mem) {
+      // A cache hit still entitles this reader to submit — see
+      // `lib/grade-band-receipt.ts`. Every path that hands back a band leaves
+      // the receipt, or a legitimate resubmission silently loses its XP.
+      runAfterResponse("grade band receipt", () =>
+        recordGradedBand(user.uid, gradeModule, mem.band),
+      );
       return NextResponse.json({ grade: mem, cached: true, source: "memory" });
     }
 
@@ -123,6 +130,9 @@ export async function POST(request: Request) {
     const durable = await durableGet(key);
     if (durable) {
       memSet(key, durable);
+      runAfterResponse("grade band receipt", () =>
+        recordGradedBand(user.uid, gradeModule, durable.band),
+      );
       return NextResponse.json({ grade: durable, cached: true, source: "durable" });
     }
 
@@ -144,6 +154,9 @@ export async function POST(request: Request) {
     // 5) Gemini (the expensive part)
     const grade = await gradeWithGemini(input);
     memSet(key, grade);
+    runAfterResponse("grade band receipt", () =>
+      recordGradedBand(user.uid, gradeModule, grade.band),
+    );
     // Anchored, not a bare `void`: this write is what stops the next identical
     // essay paying Gemini all over again, and an unanchored one raced the
     // function freeze — the cache miss it caused is invisible except on the bill.

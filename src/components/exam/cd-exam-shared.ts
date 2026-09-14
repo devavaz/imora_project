@@ -80,6 +80,17 @@ export function candidateIdFrom(seed: string): string {
   return String((Math.abs(h) % 90000000) + 10000000);
 }
 
+/**
+ * "cambridge-19" -> "Cambridge 19", "real-exam" -> "Real Exam".
+ *
+ * Lifted out of `mock-runner.tsx`, which had the only copy, when the score
+ * report needed the same string on its Test line. The third copy was the one
+ * to stop.
+ */
+export function bookLabelFrom(bookId: string): string {
+  return bookId.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export function hasAnswer(v: AnswerValue | undefined): boolean {
   if (v === undefined || v === null) return false;
   if (typeof v === "string") return v.trim().length > 0;

@@ -1,7 +1,7 @@
 "use client";
 
 import { Flame, Snowflake, Trophy, X } from "@phosphor-icons/react";
-import { levelTitle, type LevelInfo } from "@/lib/levels";
+import { MAX_LEVEL, levelTitle, type LevelInfo } from "@/lib/levels";
 import { XP_PER_LESSON } from "@/lib/curriculum-core";
 import {
   MAX_XP_CLIENT_SCORED,
@@ -152,19 +152,28 @@ export function LevelCard({ level }: { level: LevelInfo }) {
       <div className="px-4 pb-3">
         <Bar pct={level.pct} barClass="bg-violet-500" />
         <p className="mt-1.5 text-[11px] font-medium text-muted">
-          {level.intoLevel.toLocaleString()} / {level.span.toLocaleString()} XP into this
-          level
+          {level.isMax
+            ? `${level.intoLevel.toLocaleString()} XP past the top level`
+            : `${level.intoLevel.toLocaleString()} / ${level.span.toLocaleString()} XP into this level`}
         </p>
       </div>
       <div className="border-t border-border/60 px-4 py-2">
-        <Row
-          label={`Next — ${levelTitle(level.level + 1)}`}
-          value={`${remaining.toLocaleString()} XP`}
-        />
-        <Row label="Reached at" value={`${level.nextThreshold.toLocaleString()} XP total`} />
+        {level.isMax ? (
+          <Row label="Top level" value={`${level.intoLevel.toLocaleString()} XP past it`} />
+        ) : (
+          <>
+            <Row
+              label={`Next — ${levelTitle(level.level + 1)}`}
+              value={`${remaining.toLocaleString()} XP`}
+            />
+            <Row label="Reached at" value={`${level.nextThreshold.toLocaleString()} XP total`} />
+          </>
+        )}
       </div>
       <Note>
-        Each level is wider than the last, so the climb slows as the band does.
+        {level.isMax
+          ? `${MAX_LEVEL} of ${MAX_LEVEL} — there is no level above this one.`
+          : "Each level is wider than the last, so the climb slows as the band does."}
       </Note>
     </>
   );

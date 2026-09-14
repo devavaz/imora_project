@@ -85,7 +85,34 @@ const ICON: Record<string, Icon> = {
  * Every card says how it is graded. An instant check runs on the device and
  * can be repeated all day; an AI grade is Pro and spends one of the day's six.
  */
-export function ProductiveHub({ skill, tab = "task-1" }: { skill: ProductiveSkill; tab?: WritingTab }) {
+/**
+ * A marked sample, resolved on the server.
+ *
+ * The corpus itself (`src/data/writing/samples.ts`) must not be imported
+ * here — this is a `"use client"` module, and the essays plus their marks
+ * would ride down with the hub for a reader who never opens one. The page
+ * reads it and hands over these four fields; see the barrel rule in
+ * CLAUDE.md.
+ */
+export type SampleLink = {
+  id: string;
+  /** The Task 2 type slug the sample was written for. */
+  type: string;
+  /** The type's own label — "Advantages & disadvantages". */
+  typeLabel: string;
+  /** Derived from the criteria, never authored. */
+  band: number;
+};
+
+export function ProductiveHub({
+  skill,
+  tab = "task-1",
+  samples = [],
+}: {
+  skill: ProductiveSkill;
+  tab?: WritingTab;
+  samples?: SampleLink[];
+}) {
   const tone = SKILL_TONE[skill];
 
   // A type card promises the run it opens: "12 questions" is the number a
@@ -110,6 +137,8 @@ export function ProductiveHub({ skill, tab = "task-1" }: { skill: ProductiveSkil
           { key: "task-2", label: "Task 2", icon: PenNib, href: "/drills/writing?tab=task-2", badge: <Count n={TASK2_TYPES.length} /> },
         ]}
       />
+
+      {tab === "task-2" && samples.length > 0 && <MarkedSamples samples={samples} />}
 
       <div className="space-y-3">
         <div className="flex items-center justify-between">
@@ -137,6 +166,57 @@ export function ProductiveHub({ skill, tab = "task-1" }: { skill: ProductiveSkil
  * heading before they read a single blurb, and the two Pronunciation drills
  * stop looking like Part 3 drills they can skip.
  */
+/**
+ * The way into the marked samples — above the type grid, not inside a card.
+ *
+ * It sits here rather than on the type it belongs to because a type card is
+ * one `<Link>` end to end (nesting a second anchor inside is invalid), and
+ * because reading a marked answer is a different intention from starting a
+ * drill: a reader who wants to see what band 7 looks like should not have to
+ * guess which of five types is hiding it. Each row names its band and its
+ * type, so the strip stays honest as the corpus grows past one essay.
+ */
+function MarkedSamples({ samples }: { samples: SampleLink[] }) {
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h3 className="text-base font-semibold tracking-tight text-foreground">Read a marked answer</h3>
+        <span className="text-xsmall font-mono text-muted-foreground/55">
+          {samples.length} {samples.length === 1 ? "sample" : "samples"}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {samples.map((s) => (
+          <Link key={s.id} href={`/drills/writing/task-2/samples/${s.id}`} className="group block">
+            <Card className="transition-all duration-200 hover:border-brand-primary/15 hover:ring-brand-primary/25 group-hover:shadow-md">
+              <CardContent className="flex items-center gap-4 py-4">
+                <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg bg-brand-primary/10 text-brand-primary">
+                  <span className="font-mono text-base font-bold leading-none">{s.band.toFixed(1)}</span>
+                  <span className="text-[9px] font-medium uppercase tracking-wider opacity-70">band</span>
+                </div>
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <h4 className="truncate text-[15px] font-semibold leading-snug tracking-tight text-foreground transition-colors group-hover:text-brand-primary">
+                    {s.typeLabel}
+                  </h4>
+                  <p className="text-xs leading-relaxed text-muted-foreground/75">
+                    Every mark explained — the errors, the linking and the phrases worth stealing.
+                  </p>
+                </div>
+                <ArrowRight
+                  size={14}
+                  weight="bold"
+                  className="shrink-0 text-muted-foreground transition-all group-hover:translate-x-0.5 group-hover:text-brand-primary"
+                />
+              </CardContent>
+            </Card>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Count({ n }: { n: number }) {
   return <span className="rounded-full bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">{n}</span>;
 }
@@ -186,7 +266,7 @@ function KindCard({
             </div>
           )}
           <div className="space-y-1">
-            <h4 className="text-sm font-semibold leading-snug tracking-tight text-foreground transition-colors group-hover:text-brand-primary">
+            <h4 className="text-[15px] font-semibold leading-snug tracking-tight text-foreground transition-colors group-hover:text-brand-primary">
               {kind.label}
             </h4>
             <p className="text-xs leading-relaxed text-muted-foreground/75">{kind.blurb}</p>

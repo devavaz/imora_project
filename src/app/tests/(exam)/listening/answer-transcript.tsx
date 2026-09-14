@@ -29,6 +29,7 @@ export function AnswerTranscript({
   transcript,
   groups,
   correctAnswers,
+  evidence: evidenceProp,
   range,
   timings,
   onReplay,
@@ -39,6 +40,17 @@ export function AnswerTranscript({
   /** Every group this transcript covers — one for a drill, several per exam section. */
   groups: QuestionGroup[];
   correctAnswers: Record<number, AnswerValue>;
+  /**
+   * The authored excerpt behind each answer, keyed by question number.
+   *
+   * A letter answer has no words to search the transcript for, so this is what
+   * anchors it. It is **not** on `groups` any more: `forClientExam` and
+   * `forClientDrill` strip it with the key, because an excerpt that proves an
+   * answer is the answer, and both submit endpoints return it instead. Items
+   * that still carry it inline (an unstripped server render) are merged in, so
+   * either source works.
+   */
+  evidence?: Record<number, string | string[]>;
   /**
    * Question numbers this transcript is responsible for. A full paper holds one
    * key map for all forty questions, and without the bound Section 1's script
@@ -75,6 +87,9 @@ export function AnswerTranscript({
         if (item.evidence) evidence[item.number] = item.evidence;
       }
     }
+    for (const [k, v] of Object.entries(evidenceProp ?? {})) {
+      if (v) evidence[Number(k)] = v;
+    }
     const scoped: Record<number, AnswerValue> = {};
     for (const [k, v] of Object.entries(correctAnswers)) {
       const n = Number(k);
@@ -83,7 +98,7 @@ export function AnswerTranscript({
       scoped[n] = v;
     }
     return locateAnswers({ transcript, answers: scoped, evidence });
-  }, [transcript, correctAnswers, groups, range]);
+  }, [transcript, correctAnswers, groups, evidenceProp, range]);
 
   const paneRef = useRef<HTMLDivElement | null>(null);
 

@@ -1,0 +1,197 @@
+/* ══════════════════════════════════════════════════════════════════════
+ * Majors quiz — the few things the design system can't express.
+ *
+ * SVG paint that has no utility class, plus the one size that has to step
+ * with the *height* of the window rather than its width. Sibling of
+ * `app/kasb/test/quiz.css`, and deliberately the same shape: the rack and the
+ * compass are two instruments in one product and they are lit the same way.
+ * Layout stays in the components, in Tailwind, like the rest of the app.
+ * ════════════════════════════════════════════════════════════════════ */
+
+/* ── The rack ─────────────────────────────────────────────────────────── */
+
+/* Stepped on viewport *height*, like `.kq-dial` and `.drill-ask`, because the
+ * instrument and the question share one pane and on a short laptop the picture
+ * is what has to yield.
+ *
+ * Close to the dial's steps rather than wider, which is where they started.
+ * The drawing is 224x126 against the compass's 288x150 — a *taller* box for the
+ * same width, because a fifth of this one is upright names — so a wider cap
+ * spends the pane's height on an instrument the reader glances at and pushes
+ * the question they are answering toward the fold. */
+.mq-rack-box {
+  width: 100%;
+  max-width: 32rem;
+}
+@media (max-height: 900px) {
+  .mq-rack-box { max-width: 28rem; }
+}
+@media (max-height: 800px) {
+  .mq-rack-box { max-width: 24rem; }
+}
+@media (max-height: 700px) {
+  .mq-rack-box { max-width: 19rem; }
+}
+
+/* The bench's own width inside that box, for the rule and the caption under
+ * it. The slab overhangs the tubes by 5 units either side of a 224-unit
+ * drawing, so it is very nearly all of it — but not quite, and a rule running
+ * wider than the thing it reports on reads as a second object. */
+.mq-gauge {
+  width: 94%;
+}
+
+.mq-rack {
+  width: 100%;
+  height: auto;
+}
+
+/* ── The bench ────────────────────────────────────────────────────────── */
+
+/* One material, opaque, so the light and shade painted over it can be plain
+ * black and white. Darker than the page in the light theme and lighter in the
+ * dark one, which is what makes it read as an object sitting on the page in
+ * both — the same trick, and the same reason, as `.kq-metal`. */
+.mq-bench {
+  fill: color-mix(in oklab, var(--color-foreground) 20%, var(--color-background));
+  stroke: color-mix(in oklab, var(--color-foreground) 14%, transparent);
+  stroke-width: 1;
+}
+
+/* The hole the tube stands in. Darker than the slab, or the tube reads as
+ * balanced on top of it rather than seated. Two halves: the far one goes down
+ * before the tube, the near one over it — the lip nearest the viewer is in
+ * front of whatever is standing in the hole, and drawing the whole ellipse
+ * either side of the tube gets one of those two facts wrong. */
+.mq-socket {
+  fill: color-mix(in oklab, var(--color-foreground) 34%, var(--color-background));
+}
+
+/* The near half catches the light the slab's top does, so it is the same fill
+ * one step lighter rather than a second colour. */
+.mq-socket-near {
+  fill: color-mix(in oklab, var(--color-foreground) 26%, var(--color-background));
+}
+
+/* ── The glass ────────────────────────────────────────────────────────── */
+
+/* The bore, under the liquid: a solid plate, not a tint over whatever is behind
+ * it — the bench stands behind the tubes and must not show through them.
+ *
+ * `--color-card`, not `--color-background`, because the strip is drawn on the
+ * board's card and those two tokens part company in the dark theme: the page is
+ * darker than the card there, so an empty tube filled with the page colour read
+ * as a *column of something dark* sitting in the glass, which is precisely the
+ * one thing this drawing must never say by accident. Filled with the card it is
+ * drawn on, an empty tube is empty in both themes. */
+.mq-glass {
+  fill: var(--color-card);
+}
+
+/* And the wall over it, carrying the highlight gradient. Stroked on both sides
+ * of the silhouette, which is the whole of a cylinder's edge. */
+.mq-wall {
+  stroke: color-mix(in oklab, var(--color-foreground) 16%, transparent);
+  stroke-width: 0.9;
+}
+
+.mq-rim {
+  fill: none;
+  stroke: color-mix(in oklab, var(--color-foreground) 30%, transparent);
+  stroke-width: 1.1;
+}
+
+/* The lip of the tube currently pulling ahead — the one place the lead is
+ * marked on the instrument itself rather than in the type under it. In the
+ * field's *own* ink, set on the slot: a tube already carries a colour, and a
+ * second one laid over it is two hues insisting on the same thing. */
+.mq-rim-on {
+  stroke: color-mix(in oklab, var(--mq-ink) 80%, transparent);
+  stroke-width: 1.9;
+}
+
+/* Struck out by the constraints: nothing in this field is on offer. */
+.mq-struck {
+  stroke: color-mix(in oklab, var(--color-foreground) 30%, transparent);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+/* And the slot it is in recedes with it, so a rack with six fields ruled out
+ * still reads as being about the four that are left. */
+.mq-out {
+  opacity: 0.55;
+}
+
+/* ── The liquid ───────────────────────────────────────────────────────── */
+
+/* The column is full-height and pushed down by its own shortfall — see the
+ * note in rack.tsx for why a level cannot be a redrawn path. The transform is
+ * the only thing that changes between renders, so the transition interpolates
+ * it directly.
+ *
+ * `transform-box: view-box` so the translate is in viewBox units and not in
+ * the element's own bounding box, which for a clipped column is not the box
+ * the geometry was written against. */
+.mq-pour {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transition: transform 700ms cubic-bezier(0.22, 1.1, 0.32, 1);
+}
+
+/* `--mq-ink` is the field's colour, set per tube off the map's own section
+ * palette. Mixed back toward the page so a full tube is a tint rather than a
+ * slab of saturated colour — ten of those side by side is a paint chart. */
+.mq-liquid {
+  fill: color-mix(in oklab, var(--mq-ink) 58%, var(--color-background));
+}
+
+/* The surface catches the light, so it is the same ink a shade brighter — a
+ * meniscus, not a second colour. */
+.mq-meniscus {
+  fill: color-mix(in oklab, var(--mq-ink) 78%, white);
+}
+
+/* Before the reader has said anything the model can read. Grey, not absent:
+ * a level rack of grey is the honest picture of no opinion, and an empty one
+ * would claim every field had been ruled out. */
+.mq-liquid.mq-idle {
+  fill: color-mix(in oklab, var(--color-foreground) 17%, var(--color-background));
+}
+
+.mq-meniscus.mq-idle {
+  fill: color-mix(in oklab, var(--color-foreground) 28%, var(--color-background));
+}
+
+/* ── The labels ───────────────────────────────────────────────────────── */
+
+/* Turned upright — rack.tsx's `LABEL_Y` note has the argument. `text-anchor:
+ * end` with the -90 rotation hangs each name *downward* from its tube, so they
+ * all start on the same line under the bench however long they are. */
+.mq-label {
+  fill: color-mix(in oklab, var(--color-foreground) 42%, transparent);
+  font-size: 6.4px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.mq-label-on {
+  /* Toward the foreground rather than the raw ink: a name has to hold at 6.4px
+   * against the page, and several of the map's section colours are pale
+   * enough that the label would lose the contrast the rim can afford. */
+  fill: color-mix(in oklab, var(--mq-ink) 72%, var(--color-foreground));
+  font-weight: 800;
+}
+
+.mq-label-out {
+  fill: color-mix(in oklab, var(--color-foreground) 24%, transparent);
+  font-weight: 600;
+}
+
+/* ── Motion is a preference ───────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .mq-pour {
+    transition: none;
+  }
+}

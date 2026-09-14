@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useProfile } from "@/hooks/useProfile";
-import { ArrowDown, CaretRight, Lightning, CheckCircle, Check, Sparkle } from "@phosphor-icons/react";
+import { ArrowDown, CaretRight, Flame, CheckCircle, Check, Star } from "@phosphor-icons/react";
 import Navbar from "@/components/Navbar";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import { LessonChrome, type LessonSegment } from "@/components/lesson/LessonChrome";
@@ -17,6 +17,7 @@ import { SKILL_META, type SkillKey } from "@/data/courses/ielts-curriculum";
 import { useCourseProgress, lessonKey } from "@/data/courses/progress";
 import type { LessonQuizQuestion } from "@/data/courses/types";
 import { useFreeCourses } from "@/hooks/useFreeCourses";
+import { glideIntoView } from "@/lib/scroll-reveal";
 import { playReward } from "@/lib/sound";
 import LessonProvenance from "@/components/lesson/LessonProvenance";
 import { LoadingPane } from "@/components/ui/spinner";
@@ -32,12 +33,9 @@ export default function LessonShell({
   skill,
   courseId,
   lessonId,
-  skillTitle,
   courseTitle,
   lessonTitle,
-  minutes,
   index,
-  total,
   lessons,
   prev,
   next,
@@ -52,12 +50,9 @@ export default function LessonShell({
   skill: SkillKey;
   courseId: string;
   lessonId: string;
-  skillTitle: string;
   courseTitle: string;
   lessonTitle: string;
-  minutes: number;
   index: number;
-  total: number;
   lessons: NavLesson[];
   prev: NavLesson | null;
   next: NavLesson | null;
@@ -112,14 +107,17 @@ export default function LessonShell({
   const marks = useProseHighlights(proseRef, shown);
 
   // Park each new beat's top at the top of the pane, so Continue always puts
-  // the new text in the same place. `behavior: "auto"` on purpose — Chrome
-  // silently refuses a smooth programmatic scroll inside a masked scroll
-  // container, and a glide that never happens is worse than a jump that does.
+  // the new text in the same place — and *travel* there rather than cutting.
+  // The jump this replaces was not a preference: a native smooth scroll is
+  // refused outright on a masked pane, so `glideIntoView` drives `scrollTop`
+  // on rAF instead, which nothing refuses. It cancels itself the moment the
+  // reader touches the wheel, and honours reduced motion by jumping, which is
+  // what this always did. (`src/lib/scroll-reveal.ts`.)
   useEffect(() => {
     if (shown < 2) return;
-    document
-      .querySelector(`[data-beat="${shown - 1}"]`)
-      ?.scrollIntoView({ behavior: "auto", block: "start" });
+    const beat = document.querySelector<HTMLElement>(`[data-beat="${shown - 1}"]`);
+    if (!beat) return;
+    return glideIntoView(beat);
   }, [shown]);
 
   const quizQuestions = quiz ?? [];
@@ -210,35 +208,32 @@ export default function LessonShell({
         <div className="flex flex-none items-center gap-3 max-sm:gap-2">
           <ReaderScaleControl value={size} onChange={setSize} />
           <div id="xp-pill" className="flex items-center gap-1" title={`${xp} XP`}>
+            <Star size={18} weight="fill" className="text-amber-500" />
             <AnimatedNumber value={xp} className="text-sm font-bold tabular-nums text-muted" />
-            <Sparkle size={18} className="text-muted" />
           </div>
           <div className="flex items-center gap-1" title={`${streak} kunlik seriya`}>
+            <Flame size={18} weight="fill" className="text-orange-500" />
             {streak > 0 && (
               <span className="text-sm font-bold tabular-nums text-muted">{streak}</span>
             )}
-            <Lightning size={18} weight="fill" className="text-brand-primary" />
           </div>
         </div>
       }
-      eyebrow={
-        <>
-          <span className={`text-[11px] font-black uppercase tracking-wider ${meta.tint}`}>{skillTitle}</span>
-          <span className="text-[11px] font-medium text-muted">
-            · {courseTitle} · {index + 1}-dars, jami {total} ta · {minutes} daqiqalik o&apos;qish
-          </span>
-          {sources.length > 0 && (
-            <LessonProvenance
-              sources={sources}
-              lang={courseLang ?? "en"}
-              // The research copy promises replication status, which a course
-              // on engineering practice cannot honestly claim.
-              variant={courseSubject ? "engineering" : "research"}
-            />
-          )}
-        </>
-      }
       title={lessonTitle}
+      // The lesson's provenance rides beside its title. The meta line that used
+      // to sit above it (skill · course · n-dars · reading time) said nothing
+      // the header rail and the segment track were not already saying.
+      titleAfter={
+        sources.length > 0 ? (
+          <LessonProvenance
+            sources={sources}
+            lang={courseLang ?? "en"}
+            // The research copy promises replication status, which a course
+            // on engineering practice cannot honestly claim.
+            variant={courseSubject ? "engineering" : "research"}
+          />
+        ) : null
+      }
       aside={
         hasQuiz ? (
           <LessonQuiz

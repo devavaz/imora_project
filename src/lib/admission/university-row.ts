@@ -30,6 +30,7 @@ export type SourceField =
   | "band"
   | "altProof"
   | "tuition"
+  | "scholarship"
   | "living"
   | "deadline"
   | "intake"
@@ -60,6 +61,24 @@ export type UniSource = {
  */
 export type DegreeLevel = "bachelor" | "master";
 
+/**
+ * One programme taught in English, and the field of education it belongs to.
+ *
+ * `name` is the university's own wording, which is what a reader recognises and
+ * what the list searches. `isced` is the ISCED-F 2013 detailed code, and it is
+ * the *only* thing that joins this corpus to the majors map: `/majors` asks
+ * "which universities teach 0613" and gets a row back. It is optional because
+ * a programme can be genuinely off our map — there is no materials-engineering
+ * plate — and because the records researched before the join existed carry
+ * none. An uncoded programme still lists and still searches; it simply reaches
+ * no major, which is the honest answer rather than a guessed one.
+ */
+export type UniProgram = {
+  name: string;
+  /** ISCED-F detailed code, validated against `src/data/majors/isced.ts`. */
+  isced?: string;
+};
+
 export type UniRow = {
   /** `<university>-ba` or `<university>-ma`; unique across the corpus. */
   id: string;
@@ -80,6 +99,14 @@ export type UniRow = {
    * column of local currencies cannot be read down. The dollar can.
    */
   tuition: { usd: number; local: string };
+  /** Best broadly available university-funded award; null when none is published. */
+  scholarship: {
+    name: string;
+    usd: number;
+    local: string;
+    /** Maximum share of one year's tuition covered, as a whole percent. */
+    coveragePercent: number;
+  } | null;
   /** Typical monthly living cost for a student, USD. */
   livingUsd: number;
   /**
@@ -96,7 +123,7 @@ export type UniRow = {
   /** Percent, or null where the university publishes none. */
   acceptance: number | null;
   /** Subjects taught in English at this level — short labels, not full titles. */
-  programs: string[];
+  programs: UniProgram[];
   /**
    * The admission package that teaches this country's route.
    *

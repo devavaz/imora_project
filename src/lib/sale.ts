@@ -97,76 +97,43 @@ export function pickDiscount(opts: {
 }
 
 /**
- * Public / marketing surfaces that price the sale themselves (or must stay
- * calm), plus the timed exam shells where a promo bar would be a distraction.
+ * The two surfaces the bar runs on.
  *
- * `/` is deliberately NOT here. The rule this list encodes is "don't advertise
- * a discount next to a page that already states it" — /pricing prints the sale
- * in its own prices, so a bar over it says the same thing twice. The landing
- * page prices nothing; it ends on "Start free" and never mentions a plan, so
- * the bar is the only place a visitor learns a sale is running at all, and it
- * is the surface where the largest number of them arrive.
+ * It used to run everywhere and name its exceptions instead — a denylist of
+ * marketing pages, auth, admin, and every immersive shell (timed papers, drill
+ * players, lesson shells, the full-viewport path boards), each with its own
+ * segment rule. That is the right shape for a bar that is part of the app
+ * chrome. This one is not: it is an advert, and an advert that follows a
+ * paying-or-not reader into a drill hub, a podcast episode and their own
+ * profile is charging every screen in the product a strip of height to say a
+ * thing they read on the way in.
+ *
+ * So it is an allowlist, and it holds the two screens a session actually
+ * starts on. `/` is where visitors arrive and the only place a sale is
+ * announced at all — the landing prices nothing, ends on "Start free" and
+ * never mentions a plan. `/home` is where a signed-in session starts, once
+ * per visit, before anyone is mid-anything.
+ *
+ * **If this widens again, these are the surfaces that must stay excluded** —
+ * they are the reasons the old denylist existed and none of them stopped
+ * being true: `/pricing` and `/pricing/*` (they print the sale in their own
+ * prices, so a bar over them says it twice), `/login` + `/auth/*`, `/admin*`,
+ * `/partners`, `/learn`, `/privacy`, `/terms`, `/refund-policy`,
+ * `/profile/about`; every timed shell — `/tests/<skill>/…`, a drill player
+ * (`/drills/<id>`, and `/drills/<skill>/<kind>`, though the four skill hubs
+ * are pages), a lesson shell (`/courses/<skill>/<course>/<lesson>`,
+ * `/admission/packages/<pkg>/<lesson>`); and the full-viewport path boards at
+ * `/general*` and `/grammar*`, where the bar's height pushes "Start lesson"
+ * off a laptop screen.
  */
-const SALE_BAR_HIDDEN_EXACT = new Set([
-  "/login",
-  "/pricing",
-  "/partners",
-  "/admin",
-  "/privacy",
-  "/terms",
-  "/refund-policy",
-  "/profile/about",
-  "/onboarding-preview",
-  "/learn",
-]);
+const SALE_BAR_PATHS = new Set(["/", "/home"]);
 
-const SALE_BAR_HIDDEN_PREFIX = ["/pricing/", "/auth/", "/admin/"];
-
-/** True if the promo bar may render on this in-app path. */
+/** True if the promo bar may render on this path. */
 export function showsSaleBar(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
 
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  if (SALE_BAR_HIDDEN_EXACT.has(path)) return false;
-  if (SALE_BAR_HIDDEN_PREFIX.some((p) => path.startsWith(p))) return false;
-
-  const segments = path.split("/").filter(Boolean);
-
-  // Everything below /tests is the (exam) route group — the timed papers
-  // (/tests/<skill>/<book>/<test>), their legacy query-string redirects and
-  // /tests/speaking, which has no book/test segments. Never interrupt a run.
-  // /tests itself is the catalog hub and keeps the bar.
-  if (segments[0] === "tests" && segments.length >= 2) return false;
-
-  // Lesson shells (course player and admission package player, both
-  // LessonChrome) are immersive study surfaces — no promo bar over a lesson.
-  // /courses/<skill>/<courseId>/<lessonId>
-  if (segments[0] === "courses" && segments.length === 4) return false;
-  // /admission/packages/<packageId>/<lessonSlug>
-  if (
-    segments[0] === "admission" &&
-    segments[1] === "packages" &&
-    segments.length === 4
-  ) {
-    return false;
-  }
-
-  // Reading/listening drill player uses the exam shell — same rule as a paper.
-  // /drills/listening, /drills/reading, /drills/writing and /drills/speaking
-  // are hubs, not players: static routes win over /drills/[type], so they can
-  // never be a drill id. A writing/speaking *player* sits one segment deeper
-  // (/drills/writing/<kind>) and is a full-height board like the grammar path.
-  if (segments[0] === "drills" && segments.length >= 2) {
-    const hub = ["listening", "reading", "writing", "speaking"].includes(segments[1]!);
-    if (!hub || segments.length >= 3) return false;
-  }
-
-  // Path boards are full-viewport — the bar would push Start lesson off a
-  // laptop screen. English track lives under /general; the IELTS grammar path
-  // at /grammar.
-  if (segments[0] === "general" || segments[0] === "grammar") return false;
-
-  return true;
+  return SALE_BAR_PATHS.has(path);
 }
 
 /**
@@ -192,9 +159,13 @@ const VOCAB_GAME_PATHS = new Set([
  * the sidebar width (`--rail`) — on these pages it has to escape too, or it
  * hangs a rail's width short of the left edge while the page runs full-bleed.
  *
- * The other full-bleed surfaces (exam shells, drill players, lesson shells,
- * the landing page) hide the bar outright in `showsSaleBar`, so they never
- * reach here.
+ * With the bar allowlisted to `/` and `/home`, `/` is the only path that
+ * reaches this in anger — everything below it is unreachable *today*. It is
+ * kept whole rather than trimmed to one comparison for two reasons: the
+ * allowlist is a marketing setting and has already been both shapes, and
+ * `VOCAB_GAME_PATHS` below is cited as the canonical list of game routes by
+ * `lib/pro/access.ts` and by the counts on `/pricing`, so deleting its only
+ * consumer would leave the list with nothing keeping it honest.
  */
 export function isFullBleedPath(pathname: string | null | undefined): boolean {
   if (!pathname) return false;

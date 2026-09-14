@@ -44,6 +44,7 @@ const HUE: Record<SkillKey, string> = {
   writing: "var(--color-module-writing)",
   speaking: "var(--color-module-speaking)",
   software: "var(--color-module-software)",
+  career: "var(--color-module-career)",
 };
 
 /**
@@ -85,6 +86,8 @@ interface CoverPlate {
   src: string;
   ground: string;
   ink: string;
+  blur?: boolean;
+  footBlur?: boolean;
   scrim?: number;
   scrimTint?: string;
   footInk?: string;
@@ -92,6 +95,44 @@ interface CoverPlate {
   footTint?: string;
   place?: "top" | "bottom";
 }
+
+/**
+ * How far the plate is blurred under the type, as a fraction of the board's
+ * width — the same `STROKE` (1.8%) `build-cover-plates.mjs` blurs by before it
+ * measures anything.
+ *
+ * **A measurement and a render have to model the same field**, and until this
+ * existed they did not. The script scores a *blurred* copy on purpose: type
+ * does not have to clear a hairline, it has to clear the field the hairline is
+ * drawn on, and pixel-for-pixel arithmetic concludes that no ink can be read
+ * over a cover that is, to the eye, cream. But the plate was then rendered
+ * sharp, so the hairlines the measurement had averaged away were all still
+ * there, sawing through the letterforms at exactly the stroke width. That is
+ * why the two hardest covers on the shelf — the black waveform grid and the
+ * engraved border — were both measured as clearing AA *with no veil at all*
+ * and are both unreadable: the number was true of a picture nobody was shown.
+ *
+ * Blurring the backdrop is the half that was missing, and it is a better fix
+ * than more veil besides. What fights the type on those two plates is not
+ * brightness, it is *detail*; a veil only pales the grid, while a blur at one
+ * stroke width deletes it and keeps the plate's colour and depth.
+ */
+const PLATE_BLUR = "1.8cqw";
+
+/**
+ * Where a band stops being solid and starts feathering out.
+ *
+ * The blur needs a far longer ramp than the veil, and for a reason that only
+ * shows up on screen: masking a backdrop filter does not *reduce* the blur
+ * toward the edge, it cross-fades a blurred copy of the plate over the sharp
+ * one. Over a short ramp that reads as a ghosted double image with a seam
+ * through it — on the waveform plate the grid visibly snapped into focus
+ * mid-cover, which is worse than the problem the blur was added to solve. Run
+ * across a fifth of the board it reads as depth of field, which is what a
+ * cover with a soft header actually looks like.
+ */
+const veilStop = (low: boolean, depth: number) =>
+  `to ${low ? "top" : "bottom"}, #000 0%, #000 ${depth}%, transparent 100%`;
 
 const PLATES = coverPlates as Record<string, CoverPlate | undefined>;
 
@@ -348,9 +389,18 @@ export function CourseBookCard({
             <>
               {/* The plate, full bleed, straight from `/public` — no
                   `/_next/image` hop. The files are pre-compressed to the size
-                  a book actually fills (480x640, ~24KB), and two dozen of them
-                  paint on this one page, so the optimizer has nothing left to
-                  win and costs a round trip per cover on a cold CDN. It is
+                  a book actually fills (720x960, ~9KB — the widest card the
+                  layout can produce is the 2-up one on a small tablet, not the
+                  4-up one on a desktop, which `max-w-5xl` caps at 219 CSS px;
+                  the arithmetic is in `build-cover-plates.mjs`), and two dozen
+                  of them paint on this one page, so the optimizer has nothing
+                  left to win and costs a round trip per cover on a cold CDN.
+
+                  The `width`/`height` below are a 3:4 aspect hint against
+                  layout shift, not a claim about any one file: the plate is
+                  absolutely positioned at `h-full w-full object-cover`, and
+                  eleven covers whose source artwork no longer exists are still
+                  480x640. It is
                   also what bit us once already: its AVIF re-encode of a plate
                   rebuilt under the same filename kept the previous alpha, and
                   the whole board flooded with `ground`.
@@ -362,12 +412,53 @@ export function CourseBookCard({
               <img
                 src={plate.src}
                 alt=""
-                width={480}
-                height={640}
+                width={720}
+                height={960}
                 decoding="async"
                 loading={gridIndex !== undefined && gridIndex < 4 ? "eager" : "lazy"}
                 className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover"
               />
+              {/* The plate, blurred under the type at the radius the palette
+                  was measured with. Rendered for every plate, not only the
+                  ones that ended up with a veil — the blur is not a rescue, it
+                  is the field the ink was chosen against, and a cover that
+                  cleared AA unaided cleared it *blurred*. Masked so the blur
+                  and the veil share one feathered edge; two edges at different
+                  depths read as a printing fault. */}
+              {plate.blur ? (
+              <span
+                aria-hidden
+                className={cn(
+                  // Solid across the whole measured title band (6-46% of the
+                  // board, or 52-86% on a low-title cover) and feathering for
+                  // a fifth of the board past it.
+                  "pointer-events-none absolute inset-x-0 h-[72%]",
+                  low ? "bottom-0" : "top-0",
+                )}
+                style={{
+                  backdropFilter: `blur(${PLATE_BLUR})`,
+                  WebkitBackdropFilter: `blur(${PLATE_BLUR})`,
+                  maskImage: `linear-gradient(${veilStop(low, 70)})`,
+                  WebkitMaskImage: `linear-gradient(${veilStop(low, 70)})`,
+                }}
+              />
+              ) : null}
+              {/* The imprint's strip gets its own, except on a low-title cover
+                  where the band above already reaches the foot — backdrop
+                  filters stack, and a second pass there would blur the mark's
+                  ground twice as far as it was measured. */}
+              {plate.footBlur && !low ? (
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-[30%]"
+                  style={{
+                    backdropFilter: `blur(${PLATE_BLUR})`,
+                    WebkitBackdropFilter: `blur(${PLATE_BLUR})`,
+                    maskImage: `linear-gradient(${veilStop(true, 40)})`,
+                    WebkitMaskImage: `linear-gradient(${veilStop(true, 40)})`,
+                  }}
+                />
+              ) : null}
               {/* The scrim holds at full strength across the band the script
                   measured (the top 46%) and feathers out below it. It used to
                   be a gradient that was already gone by half that depth, which

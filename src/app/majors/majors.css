@@ -1,0 +1,178 @@
+/* ══════════════════════════════════════════════════════════════════════
+ * Majors map — the few things the design system can't express.
+ *
+ * The plate is a grid item — the page lays sixty-one of them out with
+ * `auto-fill`, not with coordinates — so there is no geometry module behind
+ * this file any more, and nothing here positions anything. That is the point:
+ * a filter can remove a plate and the page closes up behind it, which is what
+ * two earlier cuts had to dim their way around.
+ *
+ * What is left is the plate's own look and the fit ring, neither of which the
+ * design system can express.
+ * ════════════════════════════════════════════════════════════════════ */
+
+/* ── The plate ─────────────────────────────────────────────────────────── */
+
+.mm-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-height: 62px;
+  padding: 8px 10px 8px 13px;
+  text-align: left;
+  border-radius: 10px;
+  /* A wash of the cluster's own colour, not just the 3px bar. Sixty-one white
+   * cards is a spreadsheet laid on a plane; five per cent of the hue is enough
+   * that a neighbourhood is legible from across the board before any label is
+   * read, and low enough that the name on top still clears AA in both themes. */
+  background: color-mix(in oklab, var(--cluster) 6%, var(--color-card));
+  /* No stagger. Plates appear and disappear under a filter, and a per-plate
+   * delay turns every keystroke into a cascade across the whole page — the one
+   * animation that reads as lag rather than as polish. */
+  animation: mm-deal 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms,
+    opacity 220ms;
+}
+.mm-node::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--cluster);
+}
+.mm-node:hover,
+.mm-node:focus-visible {
+  transform: translateY(-2px);
+  z-index: 3;
+}
+
+/* ── The map view's canvas ─────────────────────────────────────────────── */
+
+.mm-plot {
+  /* Sideways is the board's own axis on a narrow window — a horizontal flick
+   * must not walk the browser back a page. */
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+.mm-plot::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+.mm-plot::-webkit-scrollbar-track {
+  background: transparent;
+}
+.mm-plot::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--color-border);
+  background-clip: content-box;
+}
+
+/* ── The same plate, placed on that canvas ─────────────────────────────── */
+
+/* The map places plates from `layoutYears`; the base `.mm-node` above is the
+ * plate itself — tint, bar, clamp, fit ring — with only the positioning
+ * swapped here. The two were split when a grouped list view shared the look;
+ * that view is gone for now, and the split stays because it is the honest
+ * shape: what a plate looks like is not where it sits. */
+.mm-node-plot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  gap: 2px;
+  padding: 6px 8px 6px 11px;
+}
+.mm-node-plot:hover,
+.mm-node-plot:focus-visible {
+  transform: translate(-50%, -50%) translateY(-2px);
+}
+.mm-node-plot .mm-node-name {
+  font-size: 12px;
+}
+.mm-node-plot .mm-node-meta {
+  font-size: 10.5px;
+}
+
+/* Pointing at a plate dims every field but its own. This is the map's legend:
+ * with ten tints and no key, the grouping has to be readable on demand, and a
+ * key would be the eleventh thing above a board that is already carrying a
+ * title row and a filter row. */
+.mm-node[data-muted="true"] {
+  opacity: 0.3;
+}
+
+.mm-node[data-active="true"] {
+  --tw-ring-color: var(--cluster);
+  z-index: 4;
+}
+
+/* The name wraps rather than the plate widening: two lines cost height, which
+ * the board has to spare, and width, which it does not. Clamped at two so a
+ * long programme title cannot push the meta row out of the plate. */
+.mm-node-name {
+  font-size: 12.5px;
+  line-height: 1.18;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+.mm-node-meta {
+  font-size: 11px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ── The fit ring ──────────────────────────────────────────────────────── */
+
+/* A conic sweep rather than a number on the plate: sixty-one two-digit
+ * percentages is a spreadsheet, and the reader is looking for a shape. The
+ * number itself is on the panel, where one of them is being read at a time. */
+.mm-fit {
+  position: absolute;
+  inset: -2px;
+  border-radius: 12px;
+  padding: 2px;
+  background: conic-gradient(
+    from -90deg,
+    var(--cluster) calc(var(--fit) * 1%),
+    transparent 0
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+@keyframes mm-deal {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm-node {
+    animation: none;
+    transition: none;
+  }
+}

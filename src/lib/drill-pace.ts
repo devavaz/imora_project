@@ -53,10 +53,21 @@ export function pacePerQuestion(elapsedSec: number, questions: number): number {
   return questions > 0 ? elapsedSec / questions : 0;
 }
 
+/**
+ * `wholePaper` drops the extrapolation.
+ *
+ * The slow verdict's job is to state the cost on the real paper, which for a
+ * six-question drill means scaling up — "the full paper would run about 9
+ * minutes long for every 6 questions". On an actual 40-question paper there
+ * is nothing to scale: the reader already took the time they took, so the
+ * sentence reads as arithmetic about the thing they just did. Same numbers,
+ * one clause less.
+ */
 export function paceVerdict(
   elapsedSec: number,
   questions: number,
   accuracy: number,
+  { wholePaper = false }: { wholePaper?: boolean } = {},
 ): PaceVerdict | null {
   if (!questions || elapsedSec <= 0) return null;
   const targetSec = questions * READING_SECONDS_PER_QUESTION;
@@ -77,10 +88,12 @@ export function paceVerdict(
       elapsedSec,
       deltaSec,
       headline: `${formatDuration(elapsedSec)} — over exam pace`,
-      detail:
-        `${perLine}. At this speed the full paper would run about ` +
-        `${over} minute${over === 1 ? "" : "s"} long for every ${questions} questions, ` +
-        `and the time comes out of Passage 3.`,
+      detail: wholePaper
+        ? `${perLine}. That is about ${over} minute${over === 1 ? "" : "s"} past the ` +
+          `allowance — on test day the paper is collected and the overrun comes out of Passage 3.`
+        : `${perLine}. At this speed the full paper would run about ` +
+          `${over} minute${over === 1 ? "" : "s"} long for every ${questions} questions, ` +
+          `and the time comes out of Passage 3.`,
     };
   }
 

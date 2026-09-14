@@ -7,11 +7,15 @@ function Bar({ className }: { className?: string }) {
 }
 
 /**
- * Mirrors `/courses/[skill]` (`skill-courses-client.tsx`): header, the All +
- * skill tab row, and the book-spine grid. Tab count is `SKILL_ORDER` + All,
- * and the grid deals the same eight spines the client's own loading state
- * does. The route is `force-dynamic` now, so this is on screen for every
- * skill switch — keep it in step with the page.
+ * Mirrors `/courses/[skill]` (`skill-courses-client.tsx`): header, the skill
+ * pill row, and the book-spine grid.
+ *
+ * Every route under /courses is now a shelf — `/courses` and `/courses/all`
+ * both redirect to `/courses/ielts`, and rooms are switched from the rail's
+ * Lessons flyout — so the one shape this file cannot read from params is also
+ * the only shape there is. The pill count is `SKILL_ORDER` + All, which is the
+ * row IELTS draws; a single-shelf room (Mindset, Career) draws none and settles
+ * up by that row's height.
  */
 export default function CoursesLoading() {
   return (
@@ -27,9 +31,9 @@ export default function CoursesLoading() {
             <Bar key={i} className="h-9 w-24 rounded-lg" />
           ))}
         </div>
-        <div className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:gap-x-7 sm:gap-y-10 md:grid-cols-3 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="aspect-[3/4.2] rounded-l-[3px] rounded-r-[6px] skeleton" />
+            <Bar key={i} className="aspect-[3/4] rounded-l-[3px] rounded-r-[7px]" />
           ))}
         </div>
       </div>

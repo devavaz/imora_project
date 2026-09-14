@@ -179,4 +179,14 @@ export const COVER_TYPE: Record<string, CoverType> = {
   "ielts-speaking-extended-turn-mastery": {
     face: "serif", weight: 500, tracking: 0.005, scale: 0.9,
   },
+
+  // 24 A sociometric plate from Moreno's "Who Shall Survive?", 1934 — the
+  // drawing that founded network analysis, and the one plate on the shelf
+  // whose subject is the course's own. A research plate is not titled in the
+  // monograph's book face; it is captioned in the condensed gothic a chart
+  // legend uses, quietly and letterspaced. Also the mindset shelf's first
+  // narrow — its other four are serif, serif, sans, serif.
+  "atrofdagi-odamlar": {
+    face: "narrow", weight: 600, upper: true, tracking: 0.07, scale: 0.8,
+  },
 };

@@ -41,7 +41,6 @@ import {
   LessonsCard,
   StreakCard,
 } from "@/components/home/stat-cards";
-import ShortlistCard from "@/components/home/ShortlistCard";
 import StreakCounter from "@/components/StreakCounter";
 import { flyXp } from "@/components/XpFlyIn";
 import { playStreakUp } from "@/lib/sound";
@@ -61,9 +60,6 @@ import {
 } from "@/lib/daily-rewards";
 import { dailyRewardState } from "@/lib/streak";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
-// Vocabulary library summary — deck sizes read from the corpus by the server
-// page and passed down, so this bundle carries no word list and no counts.
-import type { VocabStats } from "@/lib/content/vocabulary";
 
 // Modals are closed by default — load only when opened.
 const OnboardingModal = dynamic(() => import("@/components/OnboardingModal"), {
@@ -259,8 +255,6 @@ type HomeClientProps = {
   /** Server-loaded payload from session cookie — paints before client auth. */
   initialData?: HomeQueryData | null;
   initialUid?: string | null;
-  /** Deck sizes for the vocabulary card, read from the corpus on the server. */
-  vocab: VocabStats;
 };
 
 /** `/api/home` answered, but not with a payload. Carries the status so the
@@ -320,7 +314,6 @@ const MOTIVATION_QUOTES = [
 export default function HomeClient({
   initialData = null,
   initialUid = null,
-  vocab,
 }: HomeClientProps) {
   const queryClient = useQueryClient();
   const { showXp } = useXpPill();
@@ -1550,56 +1543,6 @@ export default function HomeClient({
                 )}
               </div>
             </Card>
-
-            {/* Vocabulary progress */}
-            {loadingProfile ? (
-              <Card className="p-6 max-md:p-3.5">
-                <div className="flex items-center gap-2">
-                  <div className="h-5 w-5 rounded-lg skeleton max-md:h-4 max-md:w-4" />
-                  <div className="h-4 w-24 rounded skeleton" />
-                </div>
-                <div className="mt-4 h-[52px] w-full rounded skeleton max-md:mt-2.5 max-md:h-[46px]" />
-                <div className="mt-3 h-3.5 w-40 rounded skeleton" />
-              </Card>
-            ) : (
-              <Link href="/vocabulary" className="block">
-                <Card interactive className="p-6 max-md:p-3.5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <BookOpen size={20} weight="duotone" className="text-emerald-500 max-md:size-[16px]" />
-                      <span className="text-sm font-black text-foreground max-md:text-xs">Vocabulary</span>
-                    </div>
-                    <span className="tag">{vocab.deckCount} decks</span>
-                  </div>
-
-                  <div className="mt-3 flex items-baseline gap-1">
-                    <span className="text-2xl font-black text-foreground max-md:text-xl">{vocab.distinctWords}</span>
-                    <span className="text-xs font-semibold text-muted">words ready to learn</span>
-                  </div>
-
-                  {/* Library composition — one bar per deck, sized by word count */}
-                  <div className="mt-3 flex h-[44px] items-end gap-1.5 max-md:h-[38px]">
-                    {vocab.decks.map((d) => (
-                      <div
-                        key={d.id}
-                        className="flex-1 rounded-[3px] bg-emerald-500/25 transition-all duration-500 hover:bg-emerald-500/45"
-                        style={{ height: `${Math.max(16, (d.total / vocab.maxDeck) * 100)}%` }}
-                        title={`${d.title} · ${d.total} words`}
-                      />
-                    ))}
-                  </div>
-
-                  <div className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-foreground">
-                    Browse decks <ArrowRight size={12} weight="bold" />
-                  </div>
-                </Card>
-              </Link>
-            )}
-
-            {/* Career-map shortlist. Renders nothing until the reader has
-                marked a job, so a dashboard that has never met /kasb is
-                unchanged. */}
-            <ShortlistCard signedIn={Boolean(user)} />
           </div>
         </div>
       </main>

@@ -25,6 +25,7 @@ export {
   ExamNotesPad,
   CD_SHELL,
   CD_FONT,
+  bookLabelFrom,
   candidateIdFrom,
   focusQuestion,
   formatExamTime,

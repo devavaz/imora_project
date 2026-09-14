@@ -4,6 +4,7 @@ import { gradeSpeakingAudio } from "@/lib/grade-audio";
 import { assertGradeQuota, incrementGradeQuota } from "@/lib/grade-quota-server";
 import { getUserIsPro } from "@/lib/pro/session";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
+import { recordGradedBand } from "@/lib/grade-band-receipt";
 import {
   apiBadRequest,
   apiError,
@@ -128,6 +129,12 @@ export async function POST(request: Request) {
 
     const used = await incrementGradeQuota(user.uid, "speaking", quota.period);
     const remaining = used < 0 ? -1 : Math.max(0, quota.limit - used);
+
+    // The ceiling the practice session may claim — see
+    // `lib/grade-band-receipt.ts`. Awaited rather than deferred: this route
+    // already did the expensive part, and the client posts the session the
+    // moment it has the grade.
+    await recordGradedBand(user.uid, "speaking", result.grade.band).catch(() => {});
 
     return NextResponse.json({
       transcript: result.transcript,

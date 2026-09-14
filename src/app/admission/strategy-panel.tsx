@@ -34,17 +34,21 @@ import { cn } from "@/lib/utils";
  * consultant is the Pro half, so the last step swaps the picker for the shared
  * `ProPaywall` when the viewer isn't Pro.
  *
- * ── Why it wears the package-card skin ─────────────────────────────────────
- * The two tabs sell the same thing at different sizes, so they share one
- * visual system with `package-course-card.tsx`: fanned sheets behind the
- * surface, a large faint icon watermark, an accent ring, accent check marks on
- * the lists, and the dashed-circle mentor slot. Read that file before changing
- * any of it here — the treatments are meant to stay in step.
+ * ── The skin it wears, and the card it no longer matches ───────────────────
+ * The fanned sheets behind the surface, the large faint icon watermark, the
+ * accent ring, the accent check marks and the dashed-circle mentor slot were
+ * shared with `package-course-card.tsx`, which the destination posters
+ * (`destination-card.tsx`) replaced — so this panel is now the only thing
+ * wearing that treatment. That is not automatically wrong: this is a *pitch*
+ * for a person's time, not one of thirty comparable destinations, and a page
+ * built on the assumption that everything must match is how the packages grid
+ * came to be twenty-nine pictures of the same object. But if it is ever
+ * restyled, nothing else has a stake in these values any more.
  *
- * The rotations are the one thing that does *not* transfer verbatim. A card is
- * ~320px wide and can afford 3–5°; this panel is the width of the page, where
- * the same angle would throw the corners tens of pixels off the grid, so the
- * leaves sit at well under a degree.
+ * The rotations never transferred verbatim in any case. A card is ~320px wide
+ * and can afford 3–5°; this panel is the width of the page, where the same
+ * angle would throw the corners tens of pixels off the grid, so the leaves sit
+ * at well under a degree.
  */
 
 /** Shared with the package cards — the 1-on-1 wears the brand green. */

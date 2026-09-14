@@ -4,9 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/lib/toast";
-import { ArrowRight, Eye, EyeOff, RefreshCcw, Sparkles } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, RefreshCcw } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import type { QuestionGroup, QuestionType } from "@/data/cambridge/types";
@@ -30,6 +29,18 @@ import {
   HighlightControls,
   usePassageHighlights,
 } from "@/components/exam/passage-highlights";
+import {
+  REPORT_ACTION,
+  REPORT_ACTION_GHOST,
+  ReportAnswerSheet,
+  ReportBlock,
+  ReportCounts,
+  ReportDesk,
+  ReportNextStep,
+  ReportScoreBox,
+  ReportSheet,
+  ReportTallyTable,
+} from "@/components/exam/ScoreReport";
 import { contextCoveredNumbers } from "@/app/tests/(exam)/reading/blank-resolve";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
 import { slotIdForDrill } from "@/data/cambridge/asset-slots";
@@ -49,6 +60,7 @@ import {
   paceVerdict,
 } from "@/lib/drill-pace";
 import { markDrillDone } from "@/lib/completed-drills";
+import { buildQuestions, tallyRuns, type ReportRun } from "@/lib/exam-report";
 
 // Answers that are labels, not passage text — can't be searched in the passage.
 // Single letters (A/B/C) = MC; roman numerals (i/ii/iii) = matching_headings.
@@ -183,6 +195,10 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   const [answers, setAnswers] = useState<Record<number, Record<number, AnswerValue>>>({});
   // Answer keys + scores returned by POST /api/drills/submit (never in page payload).
   const [reviewKeys, setReviewKeys] = useState<Record<number, Record<number, AnswerValue>>>({});
+  // Evidence arrives with the key, not with the questions — see `forClientDrill`.
+  const [reviewEvidence, setReviewEvidence] = useState<
+    Record<number, Record<number, string | string[]>>
+  >({});
   const [serverScores, setServerScores] = useState<
     Record<number, { correct: number; total: number }>
   >({});
@@ -257,8 +273,8 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
 
   const handleExplainRequest = useCallback((qNum: number | null) => {
     if (qNum === null) { setPassageHighlight(null); setExplainNote(null); return; }
-    const item = current?.group?.items?.find((i) => i.number === qNum);
     const correct = reviewKeys[currentIndex]?.[qNum];
+    const itemEvidence = reviewEvidence[currentIndex]?.[qNum];
     // A NOT GIVEN key is the one answer with nothing to prove. Evidence on such
     // an item is the *near miss* — the line the statement is closest to, which
     // still does not say it — so it is highlighted under a different label.
@@ -266,8 +282,8 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
       .toUpperCase()
       .includes("NOT GIVEN");
     // 1. Authored evidence — best for MC, TFNG, YNGN, matching types.
-    if (item?.evidence) {
-      setPassageHighlight(item.evidence);
+    if (itemEvidence) {
+      setPassageHighlight(itemEvidence);
       setExplainNote(
         notGiven
           ? "This is the closest the passage comes — read it and notice it never actually states the claim. That is what makes the answer Not Given."
@@ -297,7 +313,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     //    answer itself is the passage text to highlight.
     if (!label || isLabelAnswer(String(label))) { setPassageHighlight(null); return; }
     setPassageHighlight(String(label).trim());
-  }, [currentIndex, reviewKeys, current]);
+  }, [currentIndex, reviewKeys, reviewEvidence, current]);
   const backHref =
     backHrefProp ??
     (current?.skill === "listening" ? "/drills/listening" : "/drills/reading");
@@ -391,6 +407,16 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
         }
       }
       setReviewKeys((prev) => ({ ...prev, [currentIndex]: keyMap }));
+
+      const evidenceMap: Record<number, string | string[]> = {};
+      if (data.evidence && typeof data.evidence === "object") {
+        for (const [k, v] of Object.entries(
+          data.evidence as Record<string, string | string[]>,
+        )) {
+          evidenceMap[Number(k)] = v;
+        }
+      }
+      setReviewEvidence((prev) => ({ ...prev, [currentIndex]: evidenceMap }));
       setServerScores((prev) => ({
         ...prev,
         [currentIndex]: {
@@ -501,6 +527,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   const reset = useCallback(() => {
     setAnswers({});
     setReviewKeys({});
+    setReviewEvidence({});
     setServerScores({});
     setReviewTranscripts({});
     setAnswerTimings({});
@@ -560,6 +587,55 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   const improveNudge = useMemo(
     () => typeImproveNudge(type, skillForCoach, remark.accuracy),
     [type, skillForCoach, remark.accuracy],
+  );
+
+  /**
+   * The score report's view of the set: one marked answer sheet per drill.
+   *
+   * Per drill rather than one flat grid because a drill numbers its own
+   * questions — two drills in a set can both run Q1–6, and a single
+   * number-keyed array would fold one onto the other. An unscored drill (the
+   * reader reopened the sheet mid-set) reports its questions blank rather
+   * than wrong: nothing was marked, so nothing was missed.
+   */
+  const reportDrills = useMemo(
+    () =>
+      drills.map((d, idx) => {
+        const run: ReportRun = { label: `Drill ${idx + 1}`, range: d.group.range };
+        const keys = reviewKeys[idx];
+        const given = answers[idx];
+        return {
+          run,
+          questions: buildQuestions({
+            start: d.group.range[0],
+            count: d.group.range[1] - d.group.range[0] + 1,
+            groups: [{ type: d.group.type, range: d.group.range }],
+            markOf: (q) => {
+              if (!keys) return "blank";
+              if (!hasAnswer(given?.[q])) return "blank";
+              return isAnswerCorrect(given?.[q], keys[q]) ? "correct" : "wrong";
+            },
+          }),
+        };
+      }),
+    [drills, reviewKeys, answers],
+  );
+  // Numbers collide across drills, so this is only ever counted, never keyed.
+  const reportQuestions = useMemo(
+    () => reportDrills.flatMap((d) => d.questions),
+    [reportDrills],
+  );
+  const reportDrillRows = useMemo(
+    () =>
+      reportDrills.flatMap((d, idx) => {
+        const rows = tallyRuns(d.questions, [d.run]);
+        const seconds = secondsPerDrill[idx];
+        return rows.map((r) => ({
+          ...r,
+          label: seconds === undefined ? r.label : `${r.label} · ${formatDuration(seconds)}`,
+        }));
+      }),
+    [reportDrills, secondsPerDrill],
   );
 
   // Persist the finished set once, when the last drill is submitted. We log at
@@ -720,6 +796,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
           questionType={type}
           correctAnswers={reviewKeys[currentIndex] ?? {}}
           reviewTranscript={reviewTranscripts[currentIndex]}
+          evidence={reviewEvidence[currentIndex]}
           answerTimings={answerTimings[currentIndex]}
           submitting={submitting}
           backHref={backHref}
@@ -1099,156 +1176,92 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
       )}
 
       {showCompletionModal && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-black/45 backdrop-blur-[3px] animate-in fade-in duration-150"
-            onClick={() => setShowCompletionModal(false)}
-          />
-          <div className="relative z-10 w-full max-w-xl rounded-2xl border border-border dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-[0_24px_80px_rgba(0,0,0,0.18)] p-6 sm:p-7 space-y-6 animate-in zoom-in-95 duration-150">
-            {/* Header */}
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-brand-primary mb-1">
-                <Sparkles className="h-4 w-4" />
-                <span className="text-xsmall uppercase tracking-widest font-semibold text-brand-primary/90">
-                  {label} · complete
-                </span>
-              </div>
-              <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-                {remark.title}
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                {remark.message}
-              </p>
-            </div>
-
-            {/* Type-specific next step so practice compounds into improvement */}
-            <div className="rounded-lg border border-brand-primary/15 bg-brand-surface/60 px-4 py-3 space-y-1">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-brand-primary/80">
-                How to improve on {label}
-              </p>
-              <p className="text-xs text-foreground/90 leading-relaxed">
-                {improveNudge}
-              </p>
-            </div>
-
-            {/* Summary */}
-            <div className="space-y-4">
-              <div className="flex items-stretch gap-3">
-                <div className="flex w-28 shrink-0 flex-col items-center justify-center rounded-xl bg-brand-primary py-4 text-white shadow-lg shadow-brand-primary/25">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider opacity-80">
-                    Accuracy
-                  </span>
-                  <span className="mt-0.5 text-3xl font-bold font-mono">
-                    {totals.total === 0
-                      ? "0%"
-                      : `${Math.round((totals.correct / totals.total) * 100)}%`}
-                  </span>
-                </div>
-                <div className="flex w-28 shrink-0 flex-col items-center justify-center rounded-xl border border-brand-primary/15 bg-brand-surface py-4">
-                  <span className="text-[11px] font-mono uppercase text-brand-primary/70">
-                    Correct
-                  </span>
-                  <span className="mt-0.5 text-3xl font-bold text-brand-primary font-mono">
-                    {totals.correct}/{totals.total}
-                  </span>
-                </div>
-                <div className="flex-1 space-y-1 self-center text-xs text-muted-foreground">
-                  <p>
-                    <strong className="text-foreground font-semibold">
-                      {drills.length}
-                    </strong>{" "}
-                    drill{drills.length === 1 ? "" : "s"} completed.
-                  </p>
-                  <p>
-                    One question type, focused practice — that&apos;s how the
-                    6.5→7.5 gap closes.
-                  </p>
-                </div>
-              </div>
-
-              {pace && (
-                <div
-                  className={cn(
-                    "rounded-lg border px-4 py-3 space-y-1",
-                    pace.level === "slow"
-                      ? "border-amber-300 bg-amber-50 dark:border-amber-700/50 dark:bg-amber-950/30"
-                      : "border-emerald-300 bg-emerald-50 dark:border-emerald-700/50 dark:bg-emerald-950/30",
-                  )}
-                >
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Pace
-                  </p>
-                  <p className="text-sm font-semibold text-foreground">{pace.headline}</p>
-                  <p className="text-xs leading-relaxed text-muted-foreground">{pace.detail}</p>
-                </div>
-              )}
-
-              <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
-                <div
-                  className="h-full rounded-full bg-brand-primary transition-all"
-                  style={{
-                    width: `${totals.total === 0 ? 0 : Math.round((totals.correct / totals.total) * 100)}%`,
-                  }}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <h4 className="text-xsmall uppercase font-bold tracking-widest text-muted-foreground">
-                  Per-drill breakdown
-                </h4>
-                <div className="flex flex-wrap gap-2 text-[11px]">
-                  {perDrillScores.map((s, idx) => (
-                    <span
-                      key={idx}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1 font-mono"
-                    >
-                      <span className="text-muted-foreground">
-                        Drill {idx + 1}
-                      </span>
-                      <span className="text-foreground font-semibold">
-                        {s.correct}/{s.total}
-                      </span>
-                      {secondsPerDrill[idx] !== undefined && (
-                        <span className="text-muted-foreground/70">
-                          {formatDuration(secondsPerDrill[idx])}
-                        </span>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Buttons */}
-            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-border">
-              <Button
-                variant="outline"
+        <ReportDesk
+          onDismiss={() => setShowCompletionModal(false)}
+          actions={
+            <>
+              <Link href={backHref} className={REPORT_ACTION_GHOST}>
+                All drills
+              </Link>
+              <button
+                type="button"
                 onClick={() => setShowCompletionModal(false)}
-                className="text-xs font-semibold px-4 py-2 hover:border-brand-primary/40 hover:bg-brand-surface hover:text-brand-wine"
+                className={REPORT_ACTION_GHOST}
               >
                 Review answers
-              </Button>
-              <Link href={backHref}>
-                <Button
-                  variant="outline"
-                  className="text-xs font-semibold px-4 py-2 hover:border-brand-primary/40 hover:bg-brand-surface hover:text-brand-wine"
-                >
-                  All drills
-                </Button>
-              </Link>
-              <Button
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   setShowCompletionModal(false);
                   reset();
                 }}
-                className="text-xs font-semibold px-4 py-2 bg-brand-primary text-white hover:bg-brand-wine"
+                className={REPORT_ACTION}
               >
-                <RefreshCcw className="h-3.5 w-3.5 mr-1" />
+                <RefreshCcw className="h-3.5 w-3.5" />
                 Try again
-              </Button>
-            </div>
-          </div>
-        </div>
+              </button>
+            </>
+          }
+        >
+          {/* A drill set is not a paper, so the sheet says so: "Practice
+              Record", no band box, and a run per drill where the exam has one
+              per passage. Same paper, same rules, one file. */}
+          <ReportSheet
+            masthead="Imora · IELTS drills"
+            title="Practice Record"
+            meta={[
+              { label: "Candidate No.", value: candidateId },
+              { label: "Question type", value: label },
+              {
+                label: "Drills",
+                value: `${drills.length} of this type`,
+              },
+              {
+                label: "Time",
+                value: elapsedSec > 0 ? formatDuration(elapsedSec) : "—",
+              },
+            ]}
+            footnote="Accuracy on one question type, not a band — a band needs the whole 40-question paper."
+          >
+            <ReportScoreBox
+              correct={totals.correct}
+              total={totals.total}
+              caption={remark.title}
+            />
+
+            <ReportCounts questions={reportQuestions} />
+
+            {/* The headline is the aside, not a line of its own: "34s — faster
+                than exam pace" already states the verdict that a separate "On
+                pace" chip was repeating. */}
+            {pace && (
+              <ReportBlock heading="Pace" aside={pace.headline}>
+                <p className="text-[13px] leading-snug text-muted">{pace.detail}</p>
+              </ReportBlock>
+            )}
+
+            {/* One answer sheet per drill rather than one flat grid: each
+                drill is sliced from its own source, so two drills in a set
+                can both number their questions from 1 and a single
+                number-keyed grid would collide. */}
+            <ReportBlock heading="Answer sheet">
+              <div className="space-y-3">
+                {reportDrills.map((d) => (
+                  <ReportAnswerSheet key={d.run.label} questions={d.questions} runs={[d.run]} />
+                ))}
+              </div>
+            </ReportBlock>
+
+            {reportDrillRows.length > 1 && (
+              <ReportBlock heading="Marks by drill">
+                <ReportTallyTable rows={reportDrillRows} />
+              </ReportBlock>
+            )}
+
+            <ReportNextStep heading={`How to improve on ${label}`} body={improveNudge} />
+          </ReportSheet>
+        </ReportDesk>
       )}
     </>
   );

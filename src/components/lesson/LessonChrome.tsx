@@ -49,6 +49,7 @@ export function LessonChrome({
   headerRight,
   eyebrow,
   title,
+  titleAfter,
   belowArticle,
   readerScale,
   readPercent: readPercentProp,
@@ -71,6 +72,12 @@ export function LessonChrome({
   /** Small meta line above the title. */
   eyebrow?: ReactNode;
   title: string;
+  /**
+   * Sits on the title's own line, after it — a badge that belongs to the
+   * lesson rather than to the reading, like the courses provenance button.
+   * Kept out of the `h1` so the heading text stays the heading.
+   */
+  titleAfter?: ReactNode;
   /** Sits after the article, outside it — notes on admission. */
   belowArticle?: ReactNode;
   /**
@@ -207,7 +214,10 @@ export function LessonChrome({
                 {eyebrow ? (
                   <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">{eyebrow}</div>
                 ) : null}
-                <h1 className="mb-6 text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+                <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+                  {titleAfter}
+                </div>
                 {children}
               </div>
               {belowArticle}
@@ -335,7 +345,10 @@ export function LessonChrome({
           {eyebrow ? (
             <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">{eyebrow}</div>
           ) : null}
-          <h1 className="mb-6 text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+          <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+            {titleAfter}
+          </div>
 
           {children}
         </article>

@@ -70,6 +70,11 @@ export interface ListeningExamProps {
   correctAnswers?: Record<number, AnswerValue>;
   /** Server-returned transcript after submit. */
   reviewTranscript?: string;
+  /**
+   * Server-returned evidence after submit (empty before). Stripped from the
+   * drill payload with the key — see `forClientDrill`.
+   */
+  evidence?: Record<number, string | string[]>;
   /** Per-question audio moments, when the episode has been aligned. */
   answerTimings?: Record<number, { at: number; from: number; to: number }>;
   submitting?: boolean;
@@ -432,6 +437,7 @@ export function ListeningExam(props: ListeningExamProps) {
                       groups={transcriptGroups}
                       autoFocusFirstWrong
                       correctAnswers={correctAnswers}
+                      evidence={props.evidence}
                       range={drill.group.range}
                       timings={props.answerTimings}
                       onReplay={audioUnavailable ? undefined : replayAnswer}

@@ -246,7 +246,34 @@ export type DrillSubmitResult = {
    * that episode — the marked transcript works without it.
    */
   answerTimings?: Record<string, { at: number; from: number; to: number }>;
+  /**
+   * The passage/transcript excerpt each answer turns on, keyed by question
+   * number. Travels with the key and for the same reason: an excerpt that
+   * proves the answer *is* the answer for a type like `matching_information`
+   * ("which paragraph mentions X") — one Ctrl-F away — so shipping it on the
+   * drill payload handed the key to anyone reading the network tab.
+   */
+  evidence?: Record<string, string | string[]>;
 };
+
+/**
+ * The authored evidence in a set of groups, keyed by question number.
+ *
+ * Server-side companion to the `evidence` strip in `lib/drill-client.ts` and
+ * `lib/exam-client.ts`: those two take it off the payload, this puts it back
+ * in the scored reply, so review is unchanged and nothing is revealed early.
+ */
+export function collectEvidence(
+  groups: Array<{ items?: QuestionItem[] } | undefined>,
+): Record<string, string | string[]> {
+  const out: Record<string, string | string[]> = {};
+  for (const group of groups) {
+    for (const item of group?.items ?? []) {
+      if (item.evidence !== undefined) out[String(item.number)] = item.evidence;
+    }
+  }
+  return out;
+}
 
 /* ── The type catalogue ─────────────────────────────────────────────────── */
 

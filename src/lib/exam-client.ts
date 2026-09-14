@@ -11,6 +11,9 @@ import type {
  * - Answer keys stay server-side until /api/exams/submit returns them for review.
  * - Listening transcripts stay server-side until submit (same endpoint).
  * - Per-item `answer` fields (legacy seed data) are never sent to the client.
+ * - Per-item `evidence` — the excerpt an answer turns on, which for the
+ *   matching types is the answer itself. Returned by /api/exams/submit with
+ *   the key, which is what the listening review reads it from.
  * Sample writing answers are practice aids — kept (not scoring integrity).
  */
 
@@ -18,9 +21,11 @@ type ItemWithAnswer = QuestionItem & { answer?: unknown };
 
 function stripItemAnswers(items: QuestionItem[]): QuestionItem[] {
   return items.map((item) => {
-    if (!("answer" in (item as ItemWithAnswer))) return item;
-    const rest = { ...(item as ItemWithAnswer) };
+    const it = item as ItemWithAnswer;
+    if (!("answer" in it) && it.evidence === undefined) return item;
+    const rest = { ...it };
     delete rest.answer;
+    delete rest.evidence;
     return rest;
   });
 }

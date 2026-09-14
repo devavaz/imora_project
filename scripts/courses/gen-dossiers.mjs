@@ -69,6 +69,29 @@ function cleanDossier(raw) {
 }
 
 // The default (IELTS / behavioural-science) dossier shape.
+// A course may override the whole section list with its own `_sections.md`
+// beside the contract. The default below is the shape of a psychology-of-one-
+// person topic ("WHAT ACTUALLY DEBIASES IT"), which several sections of do not
+// even parse for a course whose unit is a pair or a network. Precedence is
+// course file > subject > default: `_sections.md` names one course, a subject
+// names a family of them.
+const sectionsFile = path.join(briefDir, "_sections.md");
+const CHECKED_ON = new Date().toLocaleString("en-GB", {
+  month: "long",
+  year: "numeric",
+});
+// The default list is a template literal, so it stamps today's date into the
+// "(checked …)" instruction itself. A file cannot, and a dossier whose freshness
+// marker is the literal string "<MONTH YEAR>" is a dossier nobody can date.
+const COURSE_SECTIONS = fs.existsSync(sectionsFile)
+  ? fs.readFileSync(sectionsFile, "utf8").trim().replaceAll("<MONTH YEAR>", CHECKED_ON)
+  : null;
+
+// Per-course dossier length. The ledger a course demands per finding sets this,
+// not house style — a dossier asked for nine fields on each of five studies
+// cannot also be asked for 900 words, and a model handed both obeys the number.
+const DOSSIER_WORDS = course.dossierWords || "900 to 1400";
+
 const DEFAULT_SECTIONS = `### (1) IDENTITY
 The effect's exact name in English, any alternative names, who named it, in which paper or
 book, and the year. One paragraph on what it claims, stated precisely enough to be wrong.
@@ -137,7 +160,7 @@ WRITE THE DOSSIER FOR LESSON ${index + 1}:
 
 Use exactly these sections, in this order, as markdown headings:
 
-${subject?.dossierSections ?? DEFAULT_SECTIONS}
+${COURSE_SECTIONS ?? subject?.dossierSections ?? DEFAULT_SECTIONS}
 
 HARD RULES
 - Every number, percentage, correlation and effect size appearing ANYWHERE in the dossier must
@@ -147,7 +170,7 @@ HARD RULES
   it belongs in section 10 marked UNVERIFIED. An honest gap is worth more than a plausible number.
 - No LaTeX and no dollar-sign maths anywhere. No code fences and no ASCII diagrams.
 - Write in English (the writer translates later). Keep researcher names in their own spelling.
-- 900 to 1400 words. Output the dossier only — no preamble, no sign-off, no commentary.`;
+- ${DOSSIER_WORDS} words. Output the dossier only — no preamble, no sign-off, no commentary.`;
 }
 
 const lessons = course.lessons.filter((l) => !only || only.has(l.slug));

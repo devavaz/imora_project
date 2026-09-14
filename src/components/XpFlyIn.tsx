@@ -8,6 +8,7 @@
 // imperatively to launch. It needs refs to the source and target elements.
 
 import { useCallback, useRef, useState } from "react";
+import { Star } from "@phosphor-icons/react";
 
 import { toast } from "@/lib/toast";
 
@@ -21,7 +22,12 @@ export interface FlyXpPayload {
 type FlyingItem = FlyXpPayload & { id: number; phase: "fly" | "done" };
 
 let idCounter = 0;
-const FLIGHT_MS = 620;
+/** The whole flight. Long on purpose — see `xp-fly` in globals.css: a fifth of
+ *  it is a hold, so the learner reads the number before it leaves. */
+const FLIGHT_MS = 1150;
+/** The beat the badge reaches the pill on (the `90%` keyframe). The pill pops
+ *  and `onArrive` fires here, not after the badge has finished fading out. */
+const ARRIVE_MS = Math.round(FLIGHT_MS * 0.9);
 
 export default function XpFlyIn() {
   const [items, setItems] = useState<FlyingItem[]>([]);
@@ -35,10 +41,8 @@ export default function XpFlyIn() {
     }
     const id = ++idCounter;
     setItems((prev) => [...prev, { ...p, id, phase: "fly" }]);
-    setTimeout(() => {
-      p.onArrive?.();
-      setItems((prev) => prev.filter((x) => x.id !== id));
-    }, FLIGHT_MS);
+    setTimeout(() => p.onArrive?.(), ARRIVE_MS);
+    setTimeout(() => setItems((prev) => prev.filter((x) => x.id !== id)), FLIGHT_MS);
   }, []);
 
   // Expose launch imperatively via a global — avoids prop-drilling through the
@@ -58,21 +62,37 @@ export default function XpFlyIn() {
         const dy = ty - sy;
 
         return (
-          <span
-            key={item.id}
-            className="absolute rounded-full bg-amber-400 px-2.5 py-1 text-xs font-black text-white shadow-lg shadow-amber-400/30"
-            style={{
-              left: sx,
-              top: sy,
-              transform: "translate(-50%, -50%) scale(1)",
-              animation: `xp-fly ${FLIGHT_MS}ms cubic-bezier(0.22, 1, 0.36, 1) forwards`,
-              // Pass flight vector as CSS vars for the keyframe.
-              ["--fly-dx" as string]: `${dx}px`,
-              ["--fly-dy" as string]: `${dy}px`,
-            }}
-          >
-            +{item.amount} XP
-          </span>
+          <div key={item.id}>
+            {/* The ring left on the button. It expands over the badge's launch
+                beat only, so the eye is pulled to the source before anything
+                starts moving away from it. */}
+            <span
+              className="xp-halo absolute h-12 w-12 rounded-full bg-amber-400/40"
+              style={{
+                left: sx,
+                top: sy,
+                transform: "translate(-50%, -50%) scale(0.3)",
+                animation: `xp-halo ${Math.round(FLIGHT_MS * 0.42)}ms cubic-bezier(0.22, 1, 0.36, 1) forwards`,
+              }}
+            />
+            <span
+              className="xp-fly absolute flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-xs font-black text-white shadow-lg shadow-amber-400/40"
+              style={{
+                left: sx,
+                top: sy,
+                transform: "translate(-50%, -50%) scale(0.5)",
+                // `linear` on purpose: every beat of `xp-fly` sets its own
+                // easing, and an easing here would be applied on top of each.
+                animation: `xp-fly ${FLIGHT_MS}ms linear forwards`,
+                // Pass flight vector as CSS vars for the keyframe.
+                ["--fly-dx" as string]: `${dx}px`,
+                ["--fly-dy" as string]: `${dy}px`,
+              }}
+            >
+              <Star size={11} weight="fill" />
+              +{item.amount} XP
+            </span>
+          </div>
         );
       })}
     </div>
@@ -93,16 +113,19 @@ export function flyXp(payload: FlyXpPayload): void {
 /** A short squash-and-pop on whatever the learner just clicked. */
 const CLICK_POP: Keyframe[] = [
   { transform: "scale(1)" },
-  { transform: "scale(0.94)", offset: 0.2 },
-  { transform: "scale(1.06)", offset: 0.55 },
+  { transform: "scale(0.94)", offset: 0.22 },
+  { transform: "scale(1.07)", offset: 0.58 },
   { transform: "scale(1)" },
 ];
 
+/** Two bounces, not one — the pill has to look struck, and a single overshoot
+ *  at this duration reads as a slow swell instead. */
 const PILL_POP: Keyframe[] = [
-  { transform: "scale(1)" },
-  { transform: "scale(1.18)" },
-  { transform: "scale(0.96)" },
-  { transform: "scale(1)" },
+  { transform: "scale(1)", offset: 0 },
+  { transform: "scale(1.26)", offset: 0.35 },
+  { transform: "scale(0.95)", offset: 0.62 },
+  { transform: "scale(1.06)", offset: 0.82 },
+  { transform: "scale(1)", offset: 1 },
 ];
 
 /**
@@ -121,7 +144,7 @@ export function flyXpToPill(amount: number, source: Element, onArrive?: () => vo
     sourceRect: source.getBoundingClientRect(),
     targetRect: target.getBoundingClientRect(),
     onArrive: () => {
-      target.animate(PILL_POP, { duration: 400, easing: "ease-out" });
+      target.animate(PILL_POP, { duration: 700, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
       onArrive?.();
     },
   });
@@ -139,7 +162,7 @@ function reducedMotion(): boolean {
 /** The press feedback on its own — a click that earns nothing still lands. */
 export function pulse(el: HTMLElement): void {
   if (reducedMotion()) return;
-  el.animate(CLICK_POP, { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+  el.animate(CLICK_POP, { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
 }
 
 /**
@@ -173,5 +196,5 @@ export function celebrateXp(
 
   toast.xp(amount, label);
   // Match the flight so the two paths hand over at the same moment.
-  window.setTimeout(finish, reducedMotion() ? 0 : FLIGHT_MS);
+  window.setTimeout(finish, reducedMotion() ? 0 : ARRIVE_MS);
 }

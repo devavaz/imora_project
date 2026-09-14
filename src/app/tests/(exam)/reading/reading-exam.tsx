@@ -18,6 +18,7 @@ import {
   CdSubmitConfirm,
   CdStartGate,
   ExamResultsDialog,
+  bookLabelFrom,
   candidateIdFrom,
   describeSavedAt,
   focusQuestion,
@@ -430,6 +431,25 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
     }
     return map;
   }, [test.reading]);
+
+  // The score report's own slices of the paper. Separate from `navParts`
+  // because the labels differ ("Passage 1", not "Part 1") and because the
+  // report needs the question groups, which the navigator has no use for.
+  const reportRuns = useMemo(
+    () =>
+      (restrictedPassage ? [restrictedPassage] : test.reading).map((p) => ({
+        label: `Passage ${p.number}`,
+        range: p.questionRange,
+      })),
+    [restrictedPassage, test.reading],
+  );
+  const reportGroups = useMemo(
+    () =>
+      (restrictedPassage ? [restrictedPassage] : test.reading).flatMap((p) =>
+        p.groups.map((g) => ({ type: g.type, range: g.range })),
+      ),
+    [restrictedPassage, test.reading],
+  );
 
   // Navigator lists every part on the rail (inactive ones collapse to
   // "x of n"); only the active part's passage + questions render above.
@@ -883,24 +903,31 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
       <ExamResultsDialog
         open={resultsOpen}
         onOpenChange={setResultsOpen}
-        title="Reading results"
-        description={
+        skill="reading"
+        masthead="Imora · IELTS Academic practice"
+        moduleLabel={
+          restrictedPassage ? `Reading · Passage ${restrictedPassage.number}` : "Academic Reading"
+        }
+        testLabel={`${bookLabelFrom(test.bookId)} · Test ${test.testNumber}`}
+        candidateId={candidateId}
+        noBandNote={
           restrictedPassage
-            ? `Single-passage practice (Passage ${restrictedPassage.number}) — band conversion requires the full test.`
-            : "Academic Reading scoring — raw correct answers converted to an IELTS band."
+            ? "A band is a conversion of the whole 40-question paper — a single passage cannot produce one."
+            : undefined
         }
         score={score}
         total={restrictedPassage ? inRangeCount : 40}
         band={restrictedPassage || score === null ? null : rawToBand(score)}
         timeUsedSeconds={timeUsedSeconds}
         markedCount={Object.values(markedQuestions).filter(Boolean).length}
-        unansweredCount={inRangeCount - answeredCount}
         questionStart={inRangeStart}
         questionCount={inRangeCount}
+        runs={reportRuns}
+        groups={reportGroups}
         isCorrect={(qNum) => isAnswerCorrect(answers[qNum], correctAnswers[qNum])}
         hasAnswer={(qNum) => hasAnswer(answers[qNum])}
         onJumpToQuestion={scrollToQuestion}
-        reviewLabel="Close & review answers"
+        reviewLabel="Review answers"
       />
     </CdExamShell>
   );

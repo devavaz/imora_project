@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle, XCircle, Info, Warning, Fire, type Icon } from "@phosphor-icons/react";
+import { CheckCircle, XCircle, Info, Warning, Star, type Icon } from "@phosphor-icons/react";
 
 // Unified toast: one pill style app-wide, design adapts to message type.
 // API-compatible with the bits of sonner we used (success/error/info/warning +
@@ -76,7 +76,9 @@ const STYLE: Record<ToastType, { icon: Icon; pill: string; tint: string }> = {
   info: { icon: Info, pill: "bg-blue-50 ring-blue-200/70 text-blue-700", tint: "text-blue-500" },
   warning: { icon: Warning, pill: "bg-amber-50 ring-amber-200/70 text-amber-700", tint: "text-amber-500" },
   message: { icon: Info, pill: "bg-white ring-border text-foreground", tint: "text-muted-foreground" },
-  xp: { icon: Fire, pill: "bg-orange-50 ring-orange-200/60 text-orange-700", tint: "text-orange-500" },
+  // XP is the amber star everywhere it is shown — the flame belongs to the
+  // streak, and an XP toast wearing one read as a streak notice.
+  xp: { icon: Star, pill: "bg-amber-50 ring-amber-200/60 text-amber-700", tint: "text-amber-500" },
 };
 
 export function ToastHub() {

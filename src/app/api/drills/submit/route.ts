@@ -7,7 +7,7 @@ import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { apiBadRequest, apiError, apiForbidden, apiNotFound, apiUnauthorized } from "@/lib/api-error";
 import { normalizeAnswers } from "@/lib/exam-score";
 import { scoreGroup, type AnswerValue } from "@/lib/scoring";
-import type { DrillSubmitResult } from "@/lib/drills-wire";
+import { collectEvidence, type DrillSubmitResult } from "@/lib/drills-wire";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +58,12 @@ export async function POST(req: Request) {
       correctAnswersJson[String(k)] = v;
     }
 
+    // The excerpt each answer turns on. Stripped from the drill payload by
+    // `forClientDrill`, so this is where review gets it — the passage groups
+    // are included because a reading drill repeats its group there and the
+    // evidence may be authored on either copy.
+    const evidence = collectEvidence([drill.group, ...(drill.passage?.groups ?? [])]);
+
     // Typed as the shared wire contract so a drifted field is a compile
     // error here, not a silent surprise in a client.
     const result: DrillSubmitResult = {
@@ -66,6 +72,7 @@ export async function POST(req: Request) {
       correct,
       total,
       correctAnswers: correctAnswersJson,
+      ...(Object.keys(evidence).length ? { evidence } : {}),
       ...(drill.listening?.transcript
         ? { transcript: drill.listening.transcript }
         : {}),

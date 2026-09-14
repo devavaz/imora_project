@@ -46,3 +46,28 @@ describe("paceVerdict", () => {
     expect(paceVerdict(120, 0, 1)).toBeNull();
   });
 });
+
+describe("paceVerdict on a whole paper", () => {
+  it("drops the extrapolation clause and names the allowance instead", () => {
+    // 78 minutes on a 60-minute paper — 30% over, past the 20% tolerance.
+    const drill = paceVerdict(4700, 40, 0.65);
+    const paper = paceVerdict(4700, 40, 0.65, { wholePaper: true });
+    expect(drill?.level).toBe("slow");
+    expect(paper?.level).toBe("slow");
+    // Same arithmetic, one clause less.
+    expect(drill?.headline).toBe(paper?.headline);
+    expect(drill?.deltaSec).toBe(paper?.deltaSec);
+    expect(drill?.detail).toContain("for every 40 questions");
+    expect(paper?.detail).not.toContain("for every 40 questions");
+    expect(paper?.detail).toContain("past the allowance");
+  });
+
+  it("leaves the on-pace and fast verdicts untouched", () => {
+    expect(paceVerdict(3600, 40, 0.7, { wholePaper: true })?.detail).toBe(
+      paceVerdict(3600, 40, 0.7)?.detail,
+    );
+    expect(paceVerdict(2400, 40, 0.8, { wholePaper: true })?.detail).toBe(
+      paceVerdict(2400, 40, 0.8)?.detail,
+    );
+  });
+});

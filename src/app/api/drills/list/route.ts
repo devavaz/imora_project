@@ -3,6 +3,7 @@ import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 import {
   getDailyDrillsListPage,
   getListeningDrillsListPage,
+  MAX_DRILL_LIST_PAGE_SIZE,
 } from "@/data/drills/list";
 import type { QuestionType } from "@/data/cambridge/types";
 import { isDrillDifficulty } from "@/data/drills/types";
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
   const skill = (url.searchParams.get("skill") ?? "reading").trim();
   const page = Math.max(1, parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
   const pageSize = Math.min(
-    50,
+    MAX_DRILL_LIST_PAGE_SIZE,
     Math.max(1, parseInt(url.searchParams.get("pageSize") ?? "20", 10) || 20),
   );
   const diffRaw = url.searchParams.get("diff") ?? url.searchParams.get("level");

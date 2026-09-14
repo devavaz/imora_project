@@ -24,6 +24,11 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { ADMISSION_PACKAGES, type AdmissionPackage } from "../../src/data/admission/packages";
+/* Imported rather than re-declared. `/admission`'s own list asks the same
+   question of the same cell — "which of these three stats is the language
+   one" — and two copies of that regex is how the pay table and the packages
+   list end up disagreeing about which destinations run on IELTS. */
+import { LANGUAGE_STAT as LANGUAGE } from "../../src/lib/admission/band-fit";
 
 /**
  * The handful of stat labels that are a language rather than an exam.
@@ -61,8 +66,6 @@ export interface AdmissionLink {
   deadline: string;
 }
 
-/** A stat naming a language exam or a language, in any of the strip's wordings. */
-const LANGUAGE = /IELTS|TOEFL|TOPIK|JLPT|HSK|DELF|TestDaF|\btil(i|ida)\b/i;
 /** A stat naming money the student pays. "Stipendiya" is income, not tuition. */
 const TUITION = /to’lov|to'lov/i;
 

@@ -98,11 +98,12 @@ function NavbarContent() {
       "/drills/reading",
       "/drills/listening",
       "/tests",
-      "/courses/all",
+      "/courses/ielts",
       "/planner",
       "/vocabulary",
       "/admission",
       "/kasb",
+      "/majors",
       "/news",
     ];
     let cancelled = false;

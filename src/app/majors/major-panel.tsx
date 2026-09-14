@@ -1,0 +1,341 @@
+"use client";
+
+import { ArrowSquareOut, X } from "@phosphor-icons/react";
+
+/* `country-meta`, never `country-flags`: the flag set is 29 hand-drawn SVGs
+   and 33KB of source, which is not a price this bundle should pay for a
+   section that is empty on most plates. The country's name beside its city
+   reads as well and costs 4KB. */
+import { COUNTRY_META, type CountryCode } from "@/components/admission/country-meta";
+import type { MajorUniversity } from "@/lib/majors/universities";
+import { cn } from "@/lib/utils";
+import { resolveFeeds } from "@/data/majors/feeds";
+import {
+  SUBJECT_LABEL,
+  clusterOf,
+  say,
+  type Lang,
+  type Major,
+} from "@/data/majors/layout";
+
+/**
+ * One major, opened over the board.
+ *
+ * Ordered by what a seventeen-year-old asks in the order they ask it: what is
+ * this, what do I need to be good at now, how long and how much, where does it
+ * lead — and then the two questions no university publishes, which are what it
+ * closes and how exposed the work is. The last three sections are researched
+ * rather than written, so they say plainly that they are not filled in yet
+ * instead of guessing: a missing answer reads better than an invented one, and
+ * an invented salary is the most expensive thing this product could print.
+ */
+
+const COPY = {
+  close: { uz: "Yopish", en: "Close" },
+  study: { uz: "Nima oʻqiysiz", en: "What you study" },
+  subjects: { uz: "Hozir kuchli boʻlishi kerak", en: "Be good at these now" },
+  facts: { uz: "Raqamlar", en: "The numbers" },
+  years: { uz: "Necha yil", en: "Length" },
+  cost: { uz: "Narx darajasi", en: "Cost tier" },
+  route: { uz: "Qayerda oʻqiladi", en: "Where it's taught" },
+  isced: { uz: "Xalqaro kod", en: "ISCED code" },
+  leadsTo: { uz: "Qaysi ishlarga olib boradi", en: "Where it leads" },
+  leadsNone: {
+    uz: "Bu yoʻnalish olib boradigan ish hali kasblar xaritasida yoʻq.",
+    en: "The career map has no plate yet for the work this leads to.",
+  },
+  closes: { uz: "Nimani yopadi", en: "What it closes" },
+  fit: { uz: "Sizga mosligi", en: "Fit for you" },
+  fitNote: {
+    uz: "Qiziqish testi javoblaringiz bilan solishtirildi. Bu qobiliyat emas — nima yoqishi haqidagi baho.",
+    en: "Measured against your interest test. This is about what you'd enjoy, not what you can do.",
+  },
+  pending: {
+    uz: "Bu boʻlim tadqiqotdan keyin toʻldiriladi — oʻylab topilgan raqam yozilmaydi.",
+    en: "This section fills in from research. Nothing invented is printed here.",
+  },
+  earnings: { uz: "Maosh va ishga joylashish", en: "Earnings & employment" },
+  where: { uz: "Qaysi universitetlarda", en: "Which universities" },
+  whereNote: {
+    uz: "Bizning tekshirilgan roʻyxatimizdan — har bir raqam universitetning oʻz sahifasiga havolalangan.",
+    en: "From our researched list — every figure is cited to the university's own page.",
+  },
+  whereAll: { uz: "Barcha universitetlar", en: "All universities" },
+  whereEmpty: {
+    uz: "Bu yoʻnalish boʻyicha tekshirilgan universitet hali yoʻq. Roʻyxat toʻldirilgani sari shu yerda paydo boʻladi.",
+    en: "No researched university teaches this yet. They appear here as the list fills in.",
+  },
+  bandShort: { uz: "IELTS", en: "IELTS" },
+  perYear: { uz: "yiliga", en: "a year" },
+  deadlineShort: { uz: "Muddat", en: "Deadline" },
+  ma: { uz: "magistratura", en: "master's" },
+  ai: { uz: "AI bu ishni oladimi", en: "Will AI take this work" },
+  uz: { uz: "Oʻzbekistonda", en: "In Uzbekistan" },
+  abroad: { uz: "Chet elda", en: "Abroad" },
+  both: { uz: "Ikkalasida ham", en: "Both" },
+  yrs: { uz: "yil", en: "yrs" },
+} as const;
+
+export function MajorPanel({
+  major,
+  lang,
+  titleId,
+  fit,
+  universities,
+  onClose,
+}: {
+  major: Major;
+  lang: Lang;
+  titleId: string;
+  fit: number | undefined;
+  /** Resolved by the server page — see `lib/majors/universities.ts`. */
+  universities: MajorUniversity[];
+  onClose: () => void;
+}) {
+  const t = (k: keyof typeof COPY) => say(COPY[k], lang);
+  const cluster = clusterOf(major.cluster);
+  /* Resolved here rather than in the list so an id the corpus has dropped
+     disappears from the section instead of rendering an empty bullet. */
+  const jobs = resolveFeeds(major.feeds);
+  const route = major.route === "both" ? t("both") : major.route === "uz" ? t("uz") : t("abroad");
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {/* Nothing comes before the title but the close control — the same rule
+          the job panel keeps. */}
+      <div className="flex items-start gap-3 border-b border-border px-5 py-4">
+        <div className="min-w-0 flex-1">
+          <span
+            className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider"
+            style={{ color: cluster.color }}
+          >
+            <span aria-hidden className="h-[7px] w-[7px] rounded-full" style={{ background: cluster.color }} />
+            {say(cluster.name, lang)}
+          </span>
+          <h2 id={titleId} className="mt-1 text-xl font-semibold leading-tight tracking-tight">
+            {say(major.name, lang)}
+          </h2>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t("close")}
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground ring-1 ring-foreground/10 transition-colors hover:bg-surface hover:text-foreground"
+        >
+          <X size={15} weight="bold" />
+        </button>
+      </div>
+
+      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
+        {fit != null && (
+          <section>
+            <SectionTitle>{t("fit")}</SectionTitle>
+            <div className="mt-2 flex items-center gap-3">
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-border">
+                <div
+                  className="h-full rounded-full transition-[width] duration-500"
+                  style={{ width: `${fit}%`, background: cluster.color }}
+                />
+              </div>
+              <span className="text-sm font-bold tabular-nums">{fit}%</span>
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{t("fitNote")}</p>
+          </section>
+        )}
+
+        <section>
+          <SectionTitle>{t("study")}</SectionTitle>
+          <p className="mt-1.5 text-sm leading-relaxed">{say(major.blurb, lang)}</p>
+        </section>
+
+        <section>
+          <SectionTitle>{t("subjects")}</SectionTitle>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {major.subjects.map((s) => (
+              <span
+                key={s}
+                className="rounded-full bg-surface px-2.5 py-1 text-xs font-medium ring-1 ring-foreground/10"
+              >
+                {say(SUBJECT_LABEL[s], lang)}
+              </span>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <SectionTitle>{t("facts")}</SectionTitle>
+          <dl className="mt-2 divide-y divide-border rounded-lg ring-1 ring-foreground/10">
+            <Row label={t("years")} value={`${major.years} ${t("yrs")}`} />
+            <Row label={t("cost")} value={"$".repeat(major.cost)} />
+            <Row label={t("route")} value={route} />
+            {/* Not decoration: this code is the key the OECD earnings and
+                Eurostat employment figures are published against, which is
+                what will let the two sections below print a cited number
+                instead of an opinion. */}
+            <Row label={t("isced")} value={`ISCED-F ${major.isced}`} mono />
+          </dl>
+        </section>
+
+        <section>
+          <SectionTitle>{t("leadsTo")}</SectionTitle>
+          {/* Links, because `feeds` is job ids now and every plate is its own
+              static page at `/kasb/<field>/<job>`. The name comes out of the
+              frozen `feeds.json`, so this stays clear of the kasb barrel —
+              see `data/majors/feeds.ts`. */}
+          {jobs.length === 0 ? (
+            <p className="mt-2 text-sm opacity-60">{t("leadsNone")}</p>
+          ) : (
+            <ul className="mt-2 space-y-1.5">
+              {jobs.map((job) => (
+                <li key={job.id} className="flex items-center gap-2 text-sm">
+                  <span aria-hidden className="h-1 w-1 shrink-0 rounded-full" style={{ background: cluster.color }} />
+                  <a href={job.href} className="underline-offset-2 hover:underline">
+                    {say(job.name, lang)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {major.closes && (
+          <section className="rounded-lg border border-amber-500/30 bg-amber-500/[0.06] p-3.5">
+            <SectionTitle>{t("closes")}</SectionTitle>
+            <p className="mt-1.5 text-sm leading-relaxed">{say(major.closes, lang)}</p>
+          </section>
+        )}
+
+        <Pending title={t("earnings")} note={t("pending")} />
+
+        {/* The one researched section that is wired: the universities come out
+            of `content/admission/universities/`, joined on this major's ISCED-F
+            code by the server page. Empty is the normal state for most plates
+            today and says so — the same rule the two sections around it keep,
+            and the reason this is not hidden when there is nothing in it. */}
+        {universities.length === 0 ? (
+          <Pending title={t("where")} note={t("whereEmpty")} />
+        ) : (
+          <section>
+            <SectionTitle>{t("where")}</SectionTitle>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+              {t("whereNote")}
+            </p>
+            <ul className="mt-2 space-y-1.5">
+              {universities.map((u) => (
+                <UniRowItem key={u.id} uni={u} lang={lang} t={t} />
+              ))}
+            </ul>
+            {/* The list is the fuller reading — filters, alternatives to
+                IELTS, the citations behind each figure. This section is the
+                two lines of it that answer *this* plate. */}
+            <a
+              href="/admission/universities"
+              className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+            >
+              {t("whereAll")} →
+            </a>
+          </section>
+        )}
+
+        <Pending title={t("ai")} note={t("pending")} />
+      </div>
+    </div>
+  );
+}
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      {children}
+    </h3>
+  );
+}
+
+function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-3 py-2">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className={cn("text-sm font-semibold", mono && "font-mono text-xs")}>{value}</dd>
+    </div>
+  );
+}
+
+/** A section that exists, is named, and honestly has nothing in it yet. */
+function Pending({ title, note }: { title: string; note: string }) {
+  return (
+    <section className="rounded-lg border border-dashed border-border p-3.5">
+      <SectionTitle>{title}</SectionTitle>
+      <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{note}</p>
+    </section>
+  );
+}
+
+/**
+ * One university, as three facts and a link.
+ *
+ * Band first because on a site selling IELTS preparation that is the number
+ * the reader arrived holding, and it is what decides whether a row is on the
+ * table at all — the same reason the join sorts on it. The deadline is
+ * formatted by splitting the ISO string rather than through `new Date()`: an
+ * instant puts the same deadline on different days for a reader in Tashkent
+ * and one in London, and a locale-formatted date breaks hydration.
+ */
+function UniRowItem({
+  uni,
+  lang,
+  t,
+}: {
+  uni: MajorUniversity;
+  lang: Lang;
+  t: (k: keyof typeof COPY) => string;
+}) {
+  return (
+    <li>
+      <a
+        href={uni.website}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-start gap-2.5 rounded-lg p-2.5 ring-1 ring-foreground/10 transition-colors hover:bg-surface"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-1.5">
+            <span className="truncate text-sm font-semibold">{uni.name}</span>
+            {uni.level === "master" && (
+              <span className="shrink-0 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                {t("ma")}
+              </span>
+            )}
+          </span>
+          {/* The matching programme's own name, which is what a reader takes
+              to the university's search box. */}
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            {uni.city}, {COUNTRY_META[uni.country as CountryCode]?.name ?? uni.country} ·{" "}
+            {uni.programs.join(", ")}
+          </span>
+          <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] tabular-nums text-muted-foreground">
+            <span className="font-semibold text-foreground">
+              {t("bandShort")} {uni.band.toFixed(1)}
+            </span>
+            <span>${uni.tuitionUsd.toLocaleString("en-US")} {t("perYear")}</span>
+            <span>
+              {t("deadlineShort")} {isoDay(uni.deadline, lang)}
+            </span>
+          </span>
+        </span>
+        <ArrowSquareOut size={13} className="mt-0.5 shrink-0 text-muted-foreground" />
+      </a>
+    </li>
+  );
+}
+
+const MONTH = {
+  uz: ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avg", "sen", "okt", "noy", "dek"],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+} as const;
+
+/** `2027-04-30` → `30 apr 2027`. String arithmetic, never `new Date()`. */
+function isoDay(iso: string, lang: Lang): string {
+  const [y, m, d] = iso.split("-");
+  const month = MONTH[lang][Number(m) - 1] ?? m;
+  return `${Number(d)} ${month} ${y}`;
+}

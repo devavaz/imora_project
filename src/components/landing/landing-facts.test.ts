@@ -4,11 +4,19 @@ import { describe, expect, it } from "vitest";
 
 import { ADMISSION_PACKAGES } from "@/data/admission/packages";
 import { admissionFor, isIelts } from "@/data/kasb/admission";
-import { FIELDS, KASB_COUNTRIES, bandOf, fieldEdges, fieldJobsBare, say } from "@/data/kasb/it";
+import { FIELDS, KASB_COUNTRIES, fieldEdges, fieldJobsBare } from "@/data/kasb/it";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/lib/drills-wire";
 import { XP_PER_LESSON } from "@/lib/curriculum-core";
 import { XP_PER_CORRECT_CLIENT, XP_PER_CORRECT_SERVER } from "@/lib/session-xp";
+import { MAX_FREEZE_RESCUE_DAYS, STREAK_MIN_PROBLEMS } from "@/lib/streak";
+import { PLANS } from "@/lib/plans";
 import { TASK1_TYPES, TASK2_TYPES } from "@/data/drills/productive/task-types";
+import { MAJORS } from "@/data/majors/majors";
+import { CLUSTERS } from "@/data/majors/layout";
+import { MIN_ITEMS, MAX_ITEMS } from "@/lib/majors/quiz-deck";
+import { SHOWN as MAJOR_SHOWN } from "@/lib/majors/quiz-match";
+import { CARD_COUNT } from "@/lib/kasb/quiz-core";
+import { EARLY_EXIT_AFTER } from "@/data/kasb/quiz";
 
 /**
  * The landing page prints counts.
@@ -45,8 +53,24 @@ const GRID = read("src/components/landing/feature-grid.tsx");
    data rather than typing them. If a comparison comes back to a marketing
    surface, it goes back into `ALL` in the same commit. */
 const PAGE = read("src/app/page.tsx");
+/* The habit block and the visible FAQ, both added to the page after the
+   feature grid. `habit.tsx` prints the XP rates and the streak mechanics;
+   `landing-faq.ts` is where the FAQ answers moved to when they stopped being
+   a literal inside `page.tsx` (they were marked up there and shown nowhere),
+   and it carries the destination and field counts with them. Neither would be
+   scanned by the guards below if it were left out of `ALL`, which is the
+   whole failure this list exists to prevent. */
+const HABIT = read("src/components/landing/habit.tsx");
+const FAQ = read("src/data/landing-faq.ts");
 /* The footer runs site-wide and quotes the same two counts. */
 const FOOTER = read("src/components/Footer.tsx");
+/* The screenshot gallery between Pillars and the grid. It prints no counts
+   today and its header says why — showing is its job, and Pillars owns the
+   scope figures three inches above it. It is scanned anyway: a caption is the
+   easiest place on the page for a stray "55 fields" to appear, and a surface
+   that is only added to this list once it already carries a number is added
+   after the number has had a chance to go stale. */
+const SCREENS = read("src/components/landing/screens.tsx");
 const PILLARS_SRC = PILLARS;
 
 /**
@@ -68,7 +92,7 @@ const PILLARS_SRC = PILLARS;
  * vocabulary corpus, the podcast library, the XP rates — so it joins `ALL`
  * and gets its own assertions below, each against the data it describes.
  */
-const ALL = [LANDING, PILLARS, GRID, PAGE, FOOTER].join("\n");
+const ALL = [LANDING, PILLARS, GRID, PAGE, FOOTER, HABIT, FAQ, SCREENS].join("\n");
 
 /**
  * Spelled-out counts, normalised to digits before comparison.
@@ -86,6 +110,7 @@ const WORD_NUM: Record<string, string> = {
   "fifty-one": "51",
   "fifty-three": "53",
   "fifty-five": "55",
+  "eighty-five": "85",
 };
 
 /**
@@ -133,36 +158,29 @@ describe("destination counts on the landing page", () => {
   });
 });
 
-describe("the shortlist funnel on the Choose pillar", () => {
-  /*
-    The funnel's top number is the catalogue count, and it drifted for months
-    without anything noticing: the diagram read 24 with its caption saying
-    23 while the catalogue sold 29. The count guard above could not see it —
-    the number and its noun live in two separate elements (`n: "24"` and
-    `label: "countries"`), so they are never adjacent in the source it scans.
-    A diagram that carries a count needs its own assertion, against the data.
-  */
-  const countries = ADMISSION_PACKAGES.filter((p) => p.country);
-
-  it("starts at the number of country tracks the catalogue sells", () => {
-    const top = PILLARS_SRC.match(/\{ label: "countries", n: "(\d+)"/);
-    expect(top?.[1] ?? "MISSING").toBe(String(countries.length));
-  });
-
-  it("narrows, and its caption says where it starts and ends", () => {
-    const stages = [...PILLARS_SRC.matchAll(/\{ label: "[^"]+", n: "(\d+)", width: (\d+)/g)].map(
-      (m) => ({ n: Number(m[1]), width: Number(m[2]) }),
-    );
-    expect(stages).toHaveLength(3);
-    for (let i = 1; i < stages.length; i += 1) {
-      expect(stages[i].n).toBeLessThan(stages[i - 1].n);
-      expect(stages[i].width).toBeLessThan(stages[i - 1].width);
-    }
-    // The caption is the funnel's own two ends, so it cannot describe a
-    // narrowing the bars do not draw.
-    expect(PILLARS_SRC).toContain(`stat="${stages[0].n} \u2192 ${stages[2].n}"`);
-  });
-});
+/*
+ * The shortlist funnel's own guards used to live here.
+ *
+ * Pillars drew eight working miniatures of the product — a band report, a
+ * narrowing 29 → 1 shortlist funnel, a four-stage deadline timeline, two
+ * scatter maps and two quiz result fans — and three of those carried numbers
+ * that described only themselves: the funnel's stage counts, the quiz fan's
+ * 85 → 6, and the three real jobs plotted on the career map. Each had its own
+ * assertion here, because a count split across two elements (`n: "24"` beside
+ * `label: "countries"`) is never adjacent in the text the guards below scan,
+ * and one of them had in fact drifted to 24 against a catalogue of 29.
+ *
+ * The redesign replaced every figure with one illustration per card, so those
+ * numbers are no longer printed anywhere and their guards came out with them
+ * — the same way `free-vs-pro.tsx`'s did when that block left the page. What
+ * did *not* leave is the section's claim to scope: 206 papers, 2,700+ drills,
+ * 85 majors, 29 countries, 55 fields, 800+ jobs and the non-IELTS split all
+ * still print in the card captions, and every one is still checked below
+ * against the corpus it counts.
+ *
+ * If a figure with its own internal counts comes back to this section, its
+ * assertion comes back in the same commit.
+ */
 
 describe("career-map counts on the landing page", () => {
   const jobs = FIELDS.reduce((n, f) => n + fieldJobsBare(f.slug).length, 0);
@@ -193,50 +211,54 @@ describe("career-map counts on the landing page", () => {
   });
 });
 
-describe("the career ladder on the Work pillar", () => {
+describe("major-map counts on the landing page", () => {
+  it("there are still 85 majors", () => {
+    expect(MAJORS).toHaveLength(85);
+  });
+
+  it("every surface that names the major count says 85", () => {
+    const claims = [
+      ...ALL.matchAll(/(\d{2})\s+majors\b/gi),
+      ...ALL.matchAll(new RegExp(`(${WORD_NUM_RE})\\s+majors\\b`, "gi")),
+    ].map(([text, n]) => [text, WORD_NUM[n.toLowerCase()] ?? n] as const);
+    expect(claims.length).toBeGreaterThan(0);
+    for (const [text, n] of claims) {
+      expect(`${text} → ${n}`).toBe(`${text} → 85`);
+    }
+  });
+
+  it("the '6 best matches' claim says the quiz's own SHOWN", () => {
+    // The '85 → 6' half of this went with the quiz result fan the Choose card
+    // used to draw; the number of matches the quiz actually hands back is
+    // still printed in the card's caption, so that half stays.
+    expect(ALL).toMatch(new RegExp(`${MAJOR_SHOWN}\\s+best matches`, "i"));
+  });
+
+  it("the '12–28 adaptive questions' claim says the quiz deck's own MIN_ITEMS/MAX_ITEMS", () => {
+    expect(ALL).toMatch(new RegExp(`${MIN_ITEMS}\\s*[–-]\\s*${MAX_ITEMS}\\s+adaptive questions`));
+  });
+
+  it("the '10 clusters' claim is still the real cluster count", () => {
+    expect(ALL).toMatch(new RegExp(`\\b${CLUSTERS.length}\\s+clusters\\b`));
+  });
+});
+
+describe("the Work pillar's quiz claims", () => {
   /*
-    Same failure mode as the tile, one altitude up: this diagram used to name a
-    chain of jobs with invented year gaps and a colour the data contradicted.
-    Nothing on a concept card is exempt from being true — a reader who clicks
-    through lands on the same three jobs.
+    This block used to check the career map and quiz figures as well — the
+    three real jobs they plotted (`hamshira`, `performance-marketolog`,
+    `avia-texnik-inspektor`), each id resolved against its own field, each
+    band label against `bandOf`, each fit percentage against the quiz's real
+    55–96% range. Those two figures were replaced by one illustration when
+    Pillars stopped drawing working miniatures of the product, so there are no
+    plotted jobs left to check; the guards went with them rather than being
+    left to pass against nothing. See the note above the career-map counts.
+
+    What survives is the card's copy, which still describes the real deck.
   */
-  const rungs = [
-    ...PILLARS_SRC.matchAll(
-      /\{ id: "([a-z0-9-]+)", kind: "([a-z]+)", label: "[^"]+", note: "([^"]+)"/g,
-    ),
-  ].map((m) => ({ id: m[1], kind: m[2], note: m[3] }));
-
-  it("names three real IT jobs, in the kind the map paints them", () => {
-    expect(rungs).toHaveLength(3);
-    const byId = new Map(fieldJobsBare("it").map((j) => [j.id, j]));
-    for (const r of rungs) {
-      expect(`${r.id}: ${byId.get(r.id)?.kind ?? "MISSING"}`).toBe(`${r.id}: ${r.kind}`);
-    }
-  });
-
-  it("is a chain the map actually walks", () => {
-    const real = new Set(fieldEdges("it").map((e) => `${e.from}→${e.to}`));
-    for (let i = 1; i < rungs.length; i += 1) {
-      const step = `${rungs[i - 1].id}→${rungs[i].id}`;
-      expect(`${step}: ${real.has(step) ? "in IT_EDGES" : "invented"}`).toBe(
-        `${step}: in IT_EDGES`,
-      );
-    }
-  });
-
-  it("labels each rung with the map's own y-axis band, not a made-up gap", () => {
-    const byId = new Map(fieldJobsBare("it").map((j) => [j.id, j]));
-    for (const r of rungs) {
-      const band = say(bandOf(byId.get(r.id)!).label, "en");
-      expect(`${r.id}: ${r.note}`).toBe(`${r.id}: ${r.note.startsWith(band) ? r.note : `should start "${band}"`}`);
-    }
-  });
-
-  it("only claims 'no degree' where the job says so", () => {
-    const byId = new Map(fieldJobsBare("it").map((j) => [j.id, j]));
-    for (const r of rungs.filter((x) => /no degree/.test(x.note))) {
-      expect(`${r.id} degree`).toBe(byId.get(r.id)!.degree ? "SHOULD NOT SAY no degree" : `${r.id} degree`);
-    }
+  it("the '28-card quiz' and 'done in as few as 22' claims say the deck's own CARD_COUNT/EARLY_EXIT_AFTER", () => {
+    expect(ALL).toMatch(new RegExp(`${CARD_COUNT}-card quiz`));
+    expect(ALL).toMatch(new RegExp(`as few as ${EARLY_EXIT_AFTER}`));
   });
 });
 
@@ -249,9 +271,11 @@ describe("the non-IELTS destinations", () => {
     });
     expect(nonIelts).toHaveLength(7);
 
-    // The shortlist panel prints both numbers, so both ends of the claim are
-    // checked against the data rather than against each other.
-    const claim = PILLARS_SRC.match(/footnote="(\d+) of the (\d+) aren\u2019t gated on IELTS"/);
+    // The Apply card's caption prints both numbers, so both ends of the claim
+    // are checked against the data rather than against each other. It used to
+    // be the shortlist panel's `footnote=` attribute; the claim outlived the
+    // panel, so the match is on the sentence now rather than on the prop.
+    const claim = PILLARS_SRC.match(/(\d+) of the (\d+) aren\u2019t gated on IELTS/);
     expect(`${claim?.[1]} of ${claim?.[2]}`).toBe(`${nonIelts.length} of ${KASB_COUNTRIES.length}`);
   });
 });
@@ -329,6 +353,81 @@ describe("the feature inventory comment", () => {
       `${ADMISSION_PACKAGES.filter((p) => p.country).length} country tracks`,
     );
     expect(ALL).toContain(`${FIELDS.length} fields`);
+  });
+});
+
+describe("the habit block", () => {
+  /*
+    Every line under a cell in `habit.tsx` states a mechanic in the terms the
+    code implements, which is the only reason to print one — a mechanic stated
+    as a feeling is marketing, the same mechanic stated as a rule is a promise
+    a reader can hold us to. A rule that has quietly drifted from the code is
+    worse than no rule printed at all.
+  */
+  it("states the streak rule the code actually enforces", () => {
+    expect(STREAK_MIN_PROBLEMS).toBe(1);
+    expect(HABIT).toContain("One problem a day");
+  });
+
+  it("does not promise a freeze bank deeper than the one that exists", () => {
+    expect(MAX_FREEZE_RESCUE_DAYS).toBe(2);
+    expect(HABIT).toContain("a freeze bridges up to two");
+  });
+
+  /* The XP rates it prints are covered by the XP test above, which scans
+     `ALL` — this block quotes the same pinned string on purpose rather than
+     paraphrasing it into a second wording nobody would think to check. */
+  it("quotes the XP rates in the pinned wording", () => {
+    expect(HABIT).toContain(`Exam ${XP_PER_CORRECT_SERVER} XP a correct answer`);
+  });
+});
+
+describe("the price anchor in the closing card", () => {
+  /*
+    The landing prints exactly one price, and it is the cheapest plan — a floor
+    a reader can trust rather than an average they discover was optimistic at
+    checkout. It is also the one stale figure that costs money in both
+    directions: too low and every signup arrives with the wrong expectation,
+    too high and the ones who would have paid never start.
+
+    Formatted as it is typed on the page, from `PLANS`, so a plan repriced in
+    som fails here rather than in a support message.
+  */
+  const cheapest = Math.min(...Object.values(PLANS).map((p) => p.amount));
+
+  it("names the cheapest plan's real price", () => {
+    expect(cheapest).toBe(PLANS["1month"].amount);
+    expect(LANDING).toContain(`Pro from ${cheapest.toLocaleString("en-US")} UZS a month`);
+  });
+
+  it("sends the reader to the page that carries the comparison", () => {
+    // The Free/Pro table was deliberately removed from this page; the anchor
+    // is only honest if the full breakdown is one click away.
+    expect(LANDING).toContain('href="/pricing"');
+  });
+});
+
+describe("the FAQ", () => {
+  /*
+    The page shipped `FAQPage` JSON-LD for answers that appeared nowhere on it
+    for its whole life — markup for invisible content, which is a structured
+    data policy break and, since FAQ rich results were retired for ordinary
+    sites, bought nothing in exchange for the risk.
+
+    The fix was to move the text to `src/data/landing-faq.ts` and have both the
+    markup and the visible block read that one array. These tests are what stop
+    it being undone: a literal creeping back into `page.tsx`, or the visible
+    block being dropped while the schema stays.
+  */
+  it("marks up the same array the page renders", () => {
+    expect(PAGE).toContain("faqPageSchema()");
+    // No second copy of the questions in the page's own source.
+    expect(PAGE).not.toContain('"@type": "Question"');
+  });
+
+  it("is actually rendered", () => {
+    expect(LANDING).toContain("<LandingFaq />");
+    expect(read("src/components/landing/faq.tsx")).toContain("LANDING_FAQ.map");
   });
 });
 
@@ -592,6 +691,7 @@ describe("the grid does not restate Pillars", () => {
     ["the four criteria", /(?:four|4)\s+official\s+criteria/i],
     ["the destination count", /\b(?:29|twenty-nine)\s+(?:\w+\s+)?(?:destinations?|countr(?:y|ies))/i],
     ["the field count", /\b(?:55|fifty-five)\s+fields\b/i],
+    ["the major count", /\b(?:85|eighty-five)\s+majors\b/i],
     ["the job count", /800\+\s+jobs/i],
     ["the non-IELTS split", /gated on IELTS/i],
     /*
@@ -635,6 +735,11 @@ describe("the grid does not restate Pillars", () => {
         .filter((w) => w && !["the", "a", "an", "is", "was", "are", "of", "for", "to", "not", "it"].includes(w))
         .join(" ");
 
+    // All four come from the `PILLARS` array (`title: "..."`). An earlier
+    // design hand-authored three of the cards with literal `<h3>`s, and this
+    // read those too; every card is data-driven again, so the array is the
+    // only source — and the length assertion below is what catches it if a
+    // card's title ever moves back into JSX where this cannot see it.
     const pillarTitles = [...PILLARS_SRC.matchAll(/\n\s+title: "([^"]+)",/g)].map((m) => m[1]);
     const gridTitles = [
       ...GRID.slice(GRID.indexOf("}[] = ["), GRID.indexOf("Adds `pillars-live`")).matchAll(

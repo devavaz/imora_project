@@ -3,9 +3,18 @@
 // Two CLIs can drive it, chosen by `UNI_CLI`:
 //
 //   UNI_CLI=agy        antigravity-cli, web search built in   (the default)
+//   UNI_CLI=codex      codex exec with web search on — the fallback that
+//                      finished the low-band batch when agy hit its cap
 //   UNI_CLI=opencode   opencode (https://opencode.ai), `websearch` + `webfetch`
 //   UNI_MODEL          model id inside the chosen CLI (`agy models`, or
-//                      provider/model for opencode); unset = the CLI's default
+//                      provider/model for opencode); unset = the CLI's default.
+//                      For codex the model comes from KASB_MODEL, because that
+//                      runner is borrowed from scripts/kasb/cli.mjs as is.
+//
+// "Which CLI" and "which model" fail separately, and an agy cap is invisible:
+// every model answers "Agent execution terminated due to error" and the log
+// file (`agy --log-file`) is the only place the 429 RESOURCE_EXHAUSTED shows.
+// When a run starts failing with empty answers, probe `agy -p ok` first.
 //
 // agy became the default after opencode's free zen models stopped answering
 // mid-run — the run "was off" for a whole session before anyone noticed the
@@ -37,13 +46,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runCoursesCli } from "../courses/cli.mjs";
+import { runCli as runKasbCli } from "../kasb/cli.mjs";
 
 const BIN = process.env.OPENCODE_BIN || "opencode";
 
 /** Which CLI carries the research: "agy" (default) or "opencode". */
 export const RESEARCH_CLI = (process.env.UNI_CLI || "agy").toLowerCase();
-if (!["agy", "opencode"].includes(RESEARCH_CLI)) {
-  throw new Error(`UNI_CLI must be "agy" or "opencode", not "${RESEARCH_CLI}"`);
+
+if (!["agy", "opencode", "codex"].includes(RESEARCH_CLI)) {
+  throw new Error(`UNI_CLI must be "agy", "codex" or "opencode", not "${RESEARCH_CLI}"`);
 }
 
 /**
@@ -65,6 +76,7 @@ export function opencodeModel() {
 /** Human-readable "cli/model" for the run banner. */
 export function researchModel() {
   if (RESEARCH_CLI === "opencode") return `opencode ${process.env.UNI_MODEL || DEFAULT_MODEL}`;
+  if (RESEARCH_CLI === "codex") return `codex ${process.env.KASB_MODEL || "(default model)"}`;
   return `agy ${process.env.UNI_MODEL || "(default model)"}`;
 }
 
@@ -74,6 +86,14 @@ export function researchModel() {
  */
 export function assertResearchCli() {
   if (RESEARCH_CLI === "opencode") return assertOpencode();
+  if (RESEARCH_CLI === "codex") {
+    try {
+      execFileSync("codex", ["--version"], { stdio: "ignore", timeout: 30_000 });
+      return;
+    } catch {
+      throw new Error("codex not found on PATH. Install it, or set UNI_CLI=agy.");
+    }
+  }
   try {
     execFileSync("agy", ["--help"], { stdio: "ignore", timeout: 30_000 });
   } catch {
@@ -92,8 +112,16 @@ export function runResearch(promptText, opts = {}) {
   if (RESEARCH_CLI === "opencode") {
     return runOpencode(promptText, { ...opts, model: opts.model || process.env.UNI_MODEL });
   }
+  if (RESEARCH_CLI === "codex") {
+    return runKasbCli(promptText, { timeoutMs: opts.timeoutMs ?? 600_000, cli: "codex" });
+  }
+  /* The courses watchdog accepts an answer once stdout has been still for
+     20s. A research turn is not a dossier: the model may print a line, then
+     spend a minute fetching a fees page. Under the default it was killed
+     there and the fragment handed back as the answer. */
   return runCoursesCli(promptText, {
     timeoutMs: opts.timeoutMs ?? 600_000,
+    settleS: Number(process.env.UNI_SETTLE_S) || 150,
     model: opts.model || process.env.UNI_MODEL || undefined,
   });
 }
@@ -226,7 +254,12 @@ export function runResearchJson(promptText, { validate, attempts = 3, ...opts } 
     try {
       parsed = JSON.parse(extractJson(text));
     } catch (err) {
-      lastError = `not valid JSON (${err.message})`;
+      /* Keep what the CLI actually said. "Unexpected end of JSON input" is
+         an empty answer, "Unexpected token 'L'" is prose — and which one it
+         was is the whole diagnosis, so the text is kept rather than lost. */
+      const dump = join(tmpdir(), `uni-research-${Date.now()}.txt`);
+      writeFileSync(dump, text);
+      lastError = `not valid JSON (${err.message}; ${text.length} chars, kept at ${dump})`;
       continue;
     }
 

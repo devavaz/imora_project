@@ -4,6 +4,7 @@ import { getListenEpisodes } from "@/data/bbc/queries";
 import { NEWS } from "@/data/news";
 import { FIELDS, fieldJobsBare } from "@/data/kasb/it";
 import { NODES } from "@/app/grammar/nodes";
+import { writingSampleIds } from "@/data/writing/samples";
 
 const siteUrl = "https://imora.uz";
 
@@ -39,8 +40,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${siteUrl}/profile/about`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
   ];
 
-  // ── Courses by skill ────────────────────────────────────────────────────────
-  const skillPages: MetadataRoute.Sitemap = ["start", "mindset", "listening", "reading", "writing", "speaking"].map(
+  // ── Courses: the category hub, then each shelf ──────────────────────────────
+  // `career` is a published category with its own shelf (the `yonalish-tanlash`
+  // course), so it is listed like any other. `software` is internal — it must
+  // never be listed.
+  const skillPages: MetadataRoute.Sitemap = ["ielts", "career", "start", "mindset", "listening", "reading", "writing", "speaking"].map(
     (skill) => ({
       url: `${siteUrl}/courses/${skill}`,
       lastModified: now,
@@ -85,6 +89,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }),
   );
 
+  // ── Marked Task 2 samples ───────────────────────────────────────────────────
+  // A full marked answer is the page a candidate searches for by name
+  // ("band 7 sample essay"), so it is listed above the drill type pages.
+  const writingSamplePages: MetadataRoute.Sitemap = writingSampleIds().map((id) => ({
+    url: `${siteUrl}/drills/writing/task-2/samples/${id}`,
+    lastModified: now,
+    changeFrequency: "monthly" as const,
+    priority: 0.7,
+  }));
+
   // ── BBC podcast episode pages ────────────────────────────────────────────────
   const episodes = getListenEpisodes();
   const episodePages: MetadataRoute.Sitemap = episodes.map((ep) => ({
@@ -104,6 +118,22 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: now,
       changeFrequency: "monthly" as const,
       priority: 0.9,
+    },
+    {
+      // Same reasoning as the career quiz above: the door, not the room.
+      url: `${siteUrl}/majors/test`,
+      lastModified: now,
+      changeFrequency: "monthly" as const,
+      priority: 0.9,
+    },
+    {
+      // One page for every major; a major's panel is view state on it
+      // (`?yonalish=`), not an address of its own. When per-major pages land
+      // they belong here beside the job pages.
+      url: `${siteUrl}/majors`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
     },
     ...FIELDS.flatMap((f) => [
     {
@@ -125,6 +155,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...staticPages,
     ...careerPages,
     ...skillPages,
+    ...writingSamplePages,
     ...readingDrillPages,
     ...listeningDrillPages,
     ...newsPages,

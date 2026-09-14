@@ -144,6 +144,10 @@ export async function POST(req: Request) {
       correctAnswers: scored.correctAnswersJson,
       // Listening: reveal transcripts only after a successful submit.
       ...(scored.transcripts ? { transcripts: scored.transcripts } : {}),
+      // Stripped from the page payload with the key; review reads it here.
+      ...(scored.evidence && Object.keys(scored.evidence).length
+        ? { evidence: scored.evidence }
+        : {}),
       xp_earned: result.xp_earned,
       duplicate: result.duplicate ?? false,
       sessionKey,

@@ -79,6 +79,18 @@ export interface WriteSessionInput {
   correct_count: number;
   time_spent_seconds?: number;
   band_estimate?: number | null;
+  /**
+   * The band XP may actually be paid from — the server's own record of what it
+   * graded, clamped by `/api/sessions` (see `lib/grade-band-receipt.ts`).
+   *
+   * Separate from `band_estimate` because the two answer different questions.
+   * The estimate is what the learner is *shown* in their attempts feed and it
+   * costs nothing if it is optimistic; the payout is money, and paying it from
+   * a number the browser chose made writing and speaking the one farmable XP
+   * path in the app. Absent means "no separate ceiling" — the estimate is
+   * trusted, which is right for the server-scored exam route.
+   */
+  xp_band?: number | null;
   source?: string | null;
   activity_type?: string | null;
   skill?: string | null;
@@ -144,13 +156,18 @@ export async function writePracticeSession(
       )
     : [];
 
+  // `xp_band` when the caller supplied one (a clamped, server-backed band),
+  // the reported estimate otherwise.
+  const payableBand =
+    input.xp_band === undefined ? (hasBand ? input.band_estimate : null) : input.xp_band;
+
   const baseXp = computeSessionXp({
     module: rawModule,
     correct_count,
     total_questions,
     server_scored: input.server_scored === true,
     incomplete,
-    band_estimate: hasBand ? input.band_estimate : null,
+    band_estimate: payableBand,
   });
   const completedAt = new Date().toISOString();
 

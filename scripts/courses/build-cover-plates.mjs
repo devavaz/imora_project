@@ -6,6 +6,7 @@
  *   node scripts/courses/build-cover-plates.mjs <source.png> --slug=<course-slug>
  *   node scripts/courses/build-cover-plates.mjs <source.png> --slug=ielts-101 --stock='#F3F0E7'
  *   node scripts/courses/build-cover-plates.mjs --all --from=~/Desktop
+ *   node scripts/courses/build-cover-plates.mjs --remeasure [--slug=<slug>] [--blur]
  *
  * Writes `public/courses/<skill>/<slug>.webp` and the entry for that slug in
  * `src/data/courses/cover-plates.json`, which `course-book-card.tsx` reads.
@@ -53,24 +54,42 @@ const REGISTRY = `${ROOT}/src/data/courses/cover-plates.json`;
 const CURRICULUM = `${ROOT}/src/data/courses/curriculum.json`;
 
 /**
- * Sized off the card, measured rather than assumed. The grid is
- * `grid-cols-2 md:grid-cols-3 lg:grid-cols-4`: 4-up on a 1416px window is a
- * ~224 CSS px card, and 2-up on a 390px phone is ~161. So the widest anyone
- * ever renders is 161 x 3 = 483 on a 3x phone, and 448 on a 2x desktop — 480
- * covers both, and every pixel past it is thrown away by the browser.
+ * Sized off the card, measured rather than assumed — and the measurement has
+ * to be taken at the *widest* card the layout can produce, which is not the
+ * one on the biggest screen.
  *
- * It was 540x720, which is 3.3x the phone card. Dropping to 480 took the
- * twenty-cover shelf from 712KB to 453KB with nothing visible changing.
+ * Four numbers set it (`skill-courses-client.tsx` and the app shell): the grid
+ * is `grid-cols-2 md:grid-cols-3 lg:grid-cols-4`, its gaps are 20px below
+ * `sm` and 28px above, the scroll container is `max-w-5xl` with `md:px-8`, and
+ * the rail is `hidden min-[901px]:flex` at 200px. Run those together and the
+ * card measures:
  *
- * Quality is deliberately *not* the lever. Measured over the whole shelf,
- * q72 -> q50 saves 18% and starts eating the cloth weave, the guilloché and
- * the engraved hatching — these plates are texture, which is the one thing
- * lossy compression cannot cheapen quietly. AVIF is not the lever either: at
- * this size it came in at 98% of WebP, for the cost of a second format and a
+ *   4-up, viewport >= 1024   219 CSS px   438 @2x   <- capped by max-w-5xl,
+ *                                                     so a 2560px monitor
+ *                                                     renders the same 219
+ *   3-up, viewport 900       260 CSS px   520 @2x
+ *   2-up, viewport 744       342 CSS px   684 @2x   <- iPad mini, portrait
+ *   2-up, viewport 430       189 CSS px   567 @3x   <- phone, portrait
+ *
+ * So the ceiling is ~700, not the 483 this comment used to claim: that figure
+ * came from a 390px phone, and both a 430px phone and any small tablet ask for
+ * more. `max-w-5xl` is the load-bearing part — it is why the *desktop* case is
+ * the least demanding one on the list and why widening the window buys nothing.
+ *
+ * 720x960 covers every row above. It was 480x640, and before that 540x720.
+ *
+ * Quality is deliberately *not* the lever, though the reason has changed with
+ * the artwork. On the old painterly plates q72 -> q50 saved 18% and started
+ * eating the cloth weave and the engraved hatching. The flat-ground plates
+ * have no texture to lose — they are large flat fields and hard edges, which
+ * is the shape WebP already stores almost for free, and it is why tripling the
+ * pixel count here costs so little: the whole 24-cover shelf is smaller than
+ * the twenty painterly ones were at 480. AVIF is not the lever either: at this
+ * size it came in at 98% of WebP, for the cost of a second format and a
  * `<picture>` in place of the plain `<img>` the card deliberately uses.
  */
-const OUT_W = 480;
-const OUT_H = 640;
+const OUT_W = 720;
+const OUT_H = 960;
 const WEBP = { quality: 72, effort: 6, smartSubsample: true };
 
 /**
@@ -361,7 +380,44 @@ function pickInk(lums, tints, modal, cap, need, forced) {
   };
 }
 
-function derivePalette(blur, w, h, ch, place, forcedInk) {
+/**
+ * Ink, veil, and *whether the plate is blurred under the type at all*.
+ *
+ * The blur is not free. It costs the artwork its focus across most of the
+ * board, and on a plate whose title was never in trouble — a brush enso on
+ * cream — that is a soft cover bought for nothing. So it is spent the way the
+ * veil is spent: only where the sharp plate cannot carry the type.
+ *
+ * Both readings are taken. The sharp one is what the browser paints with no
+ * blur layer; the blurred one is the same band at `STROKE`, the radius the
+ * card applies. The blur wins in two cases:
+ *
+ *   - **measured**: the sharp band cannot clear AA under any veil at all, so
+ *     there is no cover to ship without it.
+ *   - **`--blur`**: a person looked at it and said so.
+ *
+ * The second is not a shortcut, it is the honest half. Contrast arithmetic
+ * answers "is this band light or dark", and the covers that are actually hard
+ * to read here fail on a different question — "is this band *busy*". The
+ * waveform plate sets white mono over a black grid and scores 6.82:1, the best
+ * on the shelf; the engraved border and the striped red plate need the same
+ * veil sharp as blurred. All three are the ones a reader stumbles on, and all
+ * three pass every number this file computes, because what fights the type is
+ * a hairline pattern at the stroke width and not a luminance range. Two
+ * further metrics were tried and thrown away — high-frequency energy under the
+ * band, in linear luminance and again in perceptual luma — and neither put the
+ * three complained-about covers anywhere near the top of its own ranking.
+ *
+ * So the machine keeps the case it can prove and a person owns the rest,
+ * exactly as `--ink` already works: a named decision is never overruled, and
+ * the arithmetic's job is to find the veil that carries it.
+ *
+ * Tints are read off the blurred copy either way — a scrim is made of a
+ * *field* the plate already carries, never of a line that happened to cross
+ * the sample.
+ */
+
+function derivePalette(sharp, blur, w, h, ch, place, forcedInk, forcedBlur) {
   const bands = BANDS[place];
   const ground = modalColour(blur, w, h, ch);
 
@@ -376,19 +432,117 @@ function derivePalette(blur, w, h, ch, place, forcedInk) {
     return null;
   };
 
-  const band = (spec, cap) =>
-    pickInk(
-      bandLuminance(blur, w, h, ch, spec),
-      extremeTints(blur, w, h, ch, spec),
-      modalColour(blur, w, h, ch, spec),
-      forcedInk ? FOOT_SCRIM_MAX : cap,
-      need,
-      forcedInk,
-    );
+  const band = (spec, cap) => {
+    const lim = forcedInk ? FOOT_SCRIM_MAX : cap;
+    const tints = extremeTints(blur, w, h, ch, spec);
+    const modal = modalColour(blur, w, h, ch, spec);
+    const read = (buf) => pickInk(bandLuminance(buf, w, h, ch, spec), tints, modal, lim, need, forcedInk);
+    const crisp = read(sharp);
+    if (!forcedBlur && !crisp.short) return { ...crisp, blur: false, crisp };
+    return { ...read(blur), blur: true, crisp };
+  };
 
   const title = band(bands.title, SCRIM_MAX);
   const foot = band(bands.foot, FOOT_SCRIM_MAX);
   return { ground, title, foot };
+}
+
+/**
+ * Where the artwork is allowed to live on a flat-ground cover, as fractions of
+ * the board. The card reserves the rest: the title sits in the top 46% and the
+ * imprint in the bottom 12%, and both are laid over the plate rather than
+ * beside it, so anything the plate draws there is something the type has to
+ * survive.
+ */
+const ART_BAND = { x0: 0.08, x1: 0.92, y0: 0.45, y1: 0.82 };
+
+/**
+ * Move the drawing into `ART_BAND`.
+ *
+ * The prompt asks the model to leave the top 45% and the bottom 18% empty, and
+ * a model does not reliably honour a margin it cannot measure — the first
+ * plate came back with its last row of glyphs sitting exactly where
+ * "— IMORA · BOSHLANG'ICH" prints, which cost the foot a 0.2 veil and turned
+ * the bottom-right square olive. Asking again is a coin toss and a second
+ * generation; the composition is *ours*, so place it rather than request it.
+ *
+ * The bounding box of the drawing is scaled to fit the band and centred in it —
+ * never enlarged past a fit, so a plate the model already composed correctly is
+ * moved and not resampled upward.
+ *
+ * **Finding the drawing takes two readings, because the model answers in two
+ * shapes.** Transparency is the easy one: a cut-out separates itself, and
+ * `contentBox` reads it straight off the alpha channel. But the same prompt
+ * hands back an opaque sheet with the ground already painted in about as often
+ * — one batch of nine came back opaque to the last file — and on those this
+ * function used to return the plate untouched. The flag written *because* "a
+ * model does not reliably honour a margin it cannot measure" was itself unable
+ * to measure the margin on half its inputs, and it failed silently: three of
+ * that nine drew above the title line and bought a 0.3 wash for it, which is
+ * the one outcome this style exists to avoid.
+ *
+ * So where there is no alpha to ask, the ground is the plate's modal colour and
+ * the drawing is every pixel far enough from it. That is not a general-purpose
+ * segmentation and does not need to be: house rule 02 is one flat ground and
+ * rule 03 is one ink, so there is nothing on the sheet between the two to
+ * misjudge. The threshold is deliberately slack — 90 summed across the three
+ * channels, ~30 a channel — so antialiasing and the model's faint compression
+ * ringing at a hard edge stay well inside the ground, while any real mark is
+ * far outside it.
+ */
+function inkBox(data, w, h, ch, ground) {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * ch;
+      const d =
+        Math.abs(data[i] - ground[0]) +
+        Math.abs(data[i + 1] - ground[1]) +
+        Math.abs(data[i + 2] - ground[2]);
+      if (d < INK_DISTANCE) continue;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+  }
+  if (x1 < 0) return null;
+  return { left: x0, top: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
+}
+
+const INK_DISTANCE = 90;
+
+async function fitToBand(source, data, w, h) {
+  // A cut-out separates itself; an opaque sheet has to be read off its ground,
+  // and is then rebuilt on that same ground rather than on transparency — the
+  // plate keeps the colour the model actually painted, instead of depending on
+  // whoever ran the command passing the matching `--stock`.
+  const cut = contentBox(data, w, h);
+  const ground = cut ? null : modalColour(data, w, h, 4);
+  const box = cut ?? (ground && inkBox(data, w, h, 4, ground));
+  if (!box) return sharp(source).ensureAlpha().png().toBuffer();
+  const bandW = (ART_BAND.x1 - ART_BAND.x0) * w;
+  const bandH = (ART_BAND.y1 - ART_BAND.y0) * h;
+  const scale = Math.min(bandW / box.width, bandH / box.height);
+  const [aw, ah] = [Math.max(1, Math.round(box.width * scale)), Math.max(1, Math.round(box.height * scale))];
+  const art = await sharp(source).ensureAlpha().extract(box).resize(aw, ah).png().toBuffer();
+  return sharp({
+    create: {
+      width: w,
+      height: h,
+      channels: 4,
+      background: ground
+        ? { r: Math.round(ground[0]), g: Math.round(ground[1]), b: Math.round(ground[2]), alpha: 1 }
+        : { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite([{
+      input: art,
+      left: Math.round((w - aw) / 2),
+      top: Math.round(ART_BAND.y0 * h + (bandH - ah) / 2),
+    }])
+    .png()
+    .toBuffer();
 }
 
 // ── the build ────────────────────────────────────────────────────────────────
@@ -398,7 +552,7 @@ function skillForSlug(slug) {
   throw new Error(`no course in curriculum.json has slug "${slug}"`);
 }
 
-async function build(source, slug, stockArg, keepAlpha, place, forcedInk) {
+async function build(source, slug, stockArg, keepAlpha, place, forcedInk, forcedBlur, noTrim, fitBand) {
   const skill = skillForSlug(slug);
   const src = sharp(source).ensureAlpha();
   const { width: w0, height: h0 } = await src.metadata();
@@ -410,9 +564,16 @@ async function build(source, slug, stockArg, keepAlpha, place, forcedInk) {
   // Trim before asking anything about the sheet: a ring of alpha noise and a
   // 3% margin are both see-through, and left in they argue the plate is a
   // device on empty ground when it is a full-bleed sheet with a ragged edge.
-  const box = translucentRender ? null : contentBox(data, w0, h0);
+  //
+  // `--no-trim` is for a plate whose empty space *is* the composition. The
+  // flat-ground covers reserve their top 45% for the title and hand back a
+  // cut-out with nothing in it, which the trim would read as a 45% margin and
+  // crop away — leaving the artwork full-bleed and the title back on top of
+  // it, which is the whole defect these covers exist to remove.
+  const box = translucentRender || noTrim || fitBand ? null : contentBox(data, w0, h0);
   let pipeline = sharp(source).ensureAlpha();
   if (box) pipeline = pipeline.extract(box);
+  if (fitBand) pipeline = sharp(await fitToBand(source, data, w0, h0));
 
   if (!translucentRender) {
     const cropped = await pipeline.clone().raw().toBuffer({ resolveWithObject: true });
@@ -447,9 +608,10 @@ async function build(source, slug, stockArg, keepAlpha, place, forcedInk) {
   // Read the stride off the result rather than assuming three: at a 3-byte
   // stride the sampler walks the plate diagonally, which reported plate 01's
   // cream hairlines as saturated blue and priced the cover at 2.7:1.
+  const crisp = await flat.clone().raw().toBuffer({ resolveWithObject: true });
   const blur = await flat.clone().blur(OUT_W * STROKE).raw().toBuffer({ resolveWithObject: true });
   const { ground, title, foot } = derivePalette(
-    blur.data, OUT_W, OUT_H, blur.info.channels, place, forcedInk,
+    crisp.data, blur.data, OUT_W, OUT_H, blur.info.channels, place, forcedInk, forcedBlur,
   );
 
   const entry = { src: `/courses/${skill}/${slug}.webp`, ground: hex(ground), ink: title.ink };
@@ -465,29 +627,17 @@ async function build(source, slug, stockArg, keepAlpha, place, forcedInk) {
   entry.build = { source: basename(source) };
   if (stockArg) entry.build.stock = stockArg;
   if (keepAlpha) entry.build.keepAlpha = true;
+  if (noTrim) entry.build.noTrim = true;
+  if (fitBand) entry.build.fitBand = true;
   if (place !== "top") entry.build.place = place;
   if (forcedInk) entry.build.ink = forcedInk === INK_LIGHT ? "light" : "dark";
-  if (title.scrim > 0) {
-    entry.scrim = title.scrim;
-    entry.scrimTint = hex(title.tint);
-  }
-  // The mark carries its own colour only where it differs; one field beats two
-  // that usually agree.
-  if (foot.ink !== title.ink) entry.footInk = foot.ink;
-  if (foot.scrim > 0) {
-    entry.footScrim = foot.scrim;
-    entry.footTint = hex(foot.tint);
-  }
-
-  const registry = existsSync(REGISTRY) ? JSON.parse(readFileSync(REGISTRY, "utf8")) : {};
-  registry[slug] = entry;
-  writeFileSync(
-    REGISTRY,
-    JSON.stringify(Object.fromEntries(Object.keys(registry).sort().map((s) => [s, registry[s]])), null, 2) + "\n",
-  );
+  if (forcedBlur) entry.build.blur = true;
+  applyPalette(entry, title, foot);
+  save(slug, entry);
 
   const line = (label, b) =>
     `\n  ${label.padEnd(14)} ${b.ink}   ${b.ratio.toFixed(2)}:1` +
+    `${b.blur ? "  blurred" : ""}` +
     `${b.scrim ? `  veiled ${b.scrim} of ${hex(b.tint)}` : ""}` +
     `${b.overruled ? "   (plate asked for the other ink; it could not clear AA)" : ""}` +
     `${b.short ? "   ** below AA **" : ""}`;
@@ -502,6 +652,100 @@ async function build(source, slug, stockArg, keepAlpha, place, forcedInk) {
   );
   const short = title.short || foot.short;
   if (short) process.exitCode = 1;
+}
+
+/** The measured half of an entry, written the same way from either path. */
+function applyPalette(entry, title, foot) {
+  // Read by the card, which hangs a `backdrop-filter` band on it. Absent on a
+  // plate that carries its type sharp, which is most of them.
+  if (title.blur) entry.blur = true;
+  if (foot.blur) entry.footBlur = true;
+  if (title.scrim > 0) {
+    entry.scrim = title.scrim;
+    entry.scrimTint = hex(title.tint);
+  }
+  // The mark carries its own colour only where it differs; one field beats two
+  // that usually agree.
+  if (foot.ink !== title.ink) entry.footInk = foot.ink;
+  if (foot.scrim > 0) {
+    entry.footScrim = foot.scrim;
+    entry.footTint = hex(foot.tint);
+  }
+  return entry;
+}
+
+function save(slug, entry) {
+  const registry = existsSync(REGISTRY) ? JSON.parse(readFileSync(REGISTRY, "utf8")) : {};
+  registry[slug] = entry;
+  writeFileSync(
+    REGISTRY,
+    JSON.stringify(Object.fromEntries(Object.keys(registry).sort().map((s) => [s, registry[s]])), null, 2) + "\n",
+  );
+}
+
+/**
+ * Re-derive a palette from the plate that actually shipped.
+ *
+ *   node scripts/courses/build-cover-plates.mjs --remeasure [--slug=<slug>]
+ *
+ * `--all` rebuilds from the source PNGs, which are 3.5MB apiece and live
+ * outside the repo — so after a change to a band, a cap or the ink rules, the
+ * shelf can only be re-derived on a machine that still has them. This path
+ * needs nothing but `public/`: the webp is already trimmed, flattened and
+ * resized, so it *is* the flat pipeline the palette was read off, minus a
+ * WebP encode at q72. Where the two disagree the shipped asset is the one to
+ * believe, because it is the one the reader is looking at.
+ *
+ * It cannot recover what a person decided (`stock`, `keepAlpha`, `place`,
+ * `ink`) — those are read back out of the entry's own `build` record, which is
+ * exactly what that record is for.
+ */
+async function remeasure(only, setBlur) {
+  const registry = existsSync(REGISTRY) ? JSON.parse(readFileSync(REGISTRY, "utf8")) : {};
+  const slugs = only ? [only] : Object.keys(registry);
+  for (const slug of slugs) {
+    const prev = registry[slug];
+    if (!prev) {
+      console.error(`${slug}: no registry entry`);
+      process.exitCode = 1;
+      continue;
+    }
+    const asset = `${ROOT}/public${prev.src}`;
+    if (!existsSync(asset)) {
+      console.error(`${slug}: ${prev.src} not found`);
+      process.exitCode = 1;
+      continue;
+    }
+    const place = prev.place ?? "top";
+    const forcedInk =
+      prev.build?.ink === "light" ? INK_LIGHT : prev.build?.ink === "dark" ? INK_DARK : undefined;
+    // `--remeasure --slug=<x> --blur` is how a named blur is set on a plate
+    // whose source PNG is no longer to hand, which is every plate on the shelf.
+    const forcedBlur = prev.build?.blur === true || (setBlur && only === slug);
+    const flat = sharp(asset).removeAlpha().resize(OUT_W, OUT_H, { fit: "cover", position: "centre" });
+    const crisp = await flat.clone().raw().toBuffer({ resolveWithObject: true });
+    const blur = await flat.clone().blur(OUT_W * STROKE).raw().toBuffer({ resolveWithObject: true });
+    const { ground, title, foot } = derivePalette(
+      crisp.data, blur.data, OUT_W, OUT_H, blur.info.channels, place, forcedInk,
+      forcedBlur,
+    );
+
+    const entry = { src: prev.src, ground: hex(ground), ink: title.ink };
+    if (place === "bottom") entry.place = place;
+    if (prev.build) entry.build = { ...prev.build, ...(forcedBlur ? { blur: true } : {}) };
+    applyPalette(entry, title, foot);
+    save(slug, entry);
+
+    const moved = (k) => (JSON.stringify(prev[k]) === JSON.stringify(entry[k]) ? "" : ` (was ${prev[k] ?? "—"})`);
+    console.log(
+      `${slug.padEnd(46)} ${entry.ink}${moved("ink")}  ` +
+        `title ${title.ratio.toFixed(2)}:1 veil ${entry.scrim ?? 0}${title.blur ? " +blur" : ""}` +
+        ` (sharp: ${title.crisp.short ? "cannot clear" : `veil ${title.crisp.scrim}`})  ` +
+        `foot veil ${entry.footScrim ?? 0}${foot.blur ? " +blur" : ""}` +
+        `${title.short || foot.short ? "   ** below AA **" : ""}`,
+    );
+    if (title.short || foot.short) process.exitCode = 1;
+  }
 }
 
 const args = process.argv.slice(2);
@@ -540,6 +784,9 @@ async function rebuildAll(dir) {
       b.keepAlpha === true,
       b.place ?? "top",
       b.ink === "light" ? INK_LIGHT : b.ink === "dark" ? INK_DARK : undefined,
+      b.blur === true,
+      b.noTrim === true,
+      b.fitBand === true,
     );
   }
   if (missing) process.exitCode = 1;
@@ -549,6 +796,10 @@ const flag = (name) => {
   const hit = args.find((a) => a.startsWith(`--${name}=`));
   return hit ? hit.slice(name.length + 3) : undefined;
 };
+if (args.includes("--remeasure")) {
+  await remeasure(flag("slug"), args.includes("--blur"));
+  process.exit(process.exitCode ?? 0);
+}
 if (args.includes("--all")) {
   await rebuildAll(flag("from") ?? "~/Desktop");
   process.exit(process.exitCode ?? 0);
@@ -559,8 +810,10 @@ const slug = flag("slug");
 if (!source || !slug) {
   console.error(
     "usage: build-cover-plates.mjs <source.png> --slug=<course-slug> " +
-      "[--stock='#RRGGBB'] [--keep-alpha] [--place=top|bottom] [--ink=light|dark]\n" +
-      "   or: build-cover-plates.mjs --all [--from=~/Desktop]",
+      "[--stock='#RRGGBB'] [--keep-alpha] [--place=top|bottom]\n" +
+      "            [--ink=light|dark] [--blur] [--no-trim] [--fit-band]\n" +
+      "   or: build-cover-plates.mjs --all [--from=~/Desktop]\n" +
+      "   or: build-cover-plates.mjs --remeasure [--slug=<course-slug>] [--blur]",
   );
   process.exit(2);
 }
@@ -575,4 +828,7 @@ if (inkArg && inkArg !== "light" && inkArg !== "dark") {
   process.exit(2);
 }
 const forcedInk = inkArg === "light" ? INK_LIGHT : inkArg === "dark" ? INK_DARK : undefined;
-await build(source, slug, flag("stock"), args.includes("--keep-alpha"), place, forcedInk);
+await build(
+  source, slug, flag("stock"), args.includes("--keep-alpha"), place, forcedInk,
+  args.includes("--blur"), args.includes("--no-trim"), args.includes("--fit-band"),
+);

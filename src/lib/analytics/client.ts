@@ -20,6 +20,7 @@
 
 import type { PostHog } from "posthog-js";
 import {
+  navigationTimingProps,
   POSTHOG_HOST,
   sanitizeProps,
   type AnalyticsEvent,
@@ -33,7 +34,7 @@ const RECORD = process.env.NEXT_PUBLIC_POSTHOG_RECORD === "1";
 
 type Queued =
   | { kind: "event"; name: AnalyticsEvent; props: AnalyticsProps }
-  | { kind: "pageview"; path: string }
+  | { kind: "pageview"; path: string; props: AnalyticsProps }
   | { kind: "identify"; id: string; props: AnalyticsProps }
   | { kind: "reset" };
 
@@ -49,7 +50,7 @@ function apply(client: PostHog, item: Queued) {
       client.capture(item.name, item.props);
       break;
     case "pageview":
-      client.capture("$pageview", { $current_url: item.path });
+      client.capture("$pageview", { $current_url: item.path, ...item.props });
       break;
     case "identify":
       client.identify(item.id, item.props);
@@ -110,10 +111,34 @@ export function track(name: AnalyticsEvent, props?: AnalyticsProps): void {
   enqueue({ kind: "event", name, props: sanitizeProps(props) });
 }
 
+/**
+ * Network timings ride the *first* pageview only. There is one navigation
+ * entry per document, so a soft navigation would re-send the same numbers
+ * under a new path — and a reader who visits eight pages would weight their
+ * one measurement eight times against a reader who visits one.
+ */
+let timingsSent = false;
+
+/** Same contract as `track`: never throws, never blocks, never needed. */
+function readNavigationTimings(): AnalyticsProps {
+  try {
+    const [entry] = performance.getEntriesByType("navigation");
+    return navigationTimingProps(entry as PerformanceNavigationTiming | undefined);
+  } catch {
+    // No Navigation Timing Level 2 (old Safari), or `performance` shimmed away.
+    return {};
+  }
+}
+
 /** Page view, sent by the provider on every App Router navigation. */
 export function trackPageview(path: string): void {
   if (!KEY || typeof window === "undefined") return;
-  enqueue({ kind: "pageview", path });
+  let props: AnalyticsProps = {};
+  if (!timingsSent) {
+    timingsSent = true;
+    props = readNavigationTimings();
+  }
+  enqueue({ kind: "pageview", path, props });
 }
 
 /**

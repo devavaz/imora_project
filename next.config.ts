@@ -290,7 +290,12 @@ const nextConfig: NextConfig = {
   // Courses opens on the "All" view by default.
   async redirects() {
     return [
-      { source: "/courses", destination: "/courses/all", permanent: false },
+      { source: "/courses", destination: "/courses/ielts", permanent: false },
+      // The category hub is gone — rooms are switched from the rail's Lessons
+      // flyout, and a page whose only content was four links to those same four
+      // rooms was a stop on the way to the shelf. Its URL keeps resolving
+      // because it shipped in the sitemap and in the nav's prefetch list.
+      { source: "/courses/all", destination: "/courses/ielts", permanent: false },
       // The grammar path moved off /curriculum. Permanent (308) so the old URL
       // hands its ranking over rather than competing with the new one — it has
       // been in the sitemap, and it is what any existing link points at.

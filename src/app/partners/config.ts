@@ -2,8 +2,6 @@ import { BASE_MONTHLY_PRICE, formatCurrency } from "../pricing/config";
 
 export { BASE_MONTHLY_PRICE, formatCurrency };
 
-export type PartnerAudience = "teachers" | "business";
-
 // ─── Teachers & Tutors (referral partners) ────────────────────────────────────
 // Teachers never pay. Free dashboard + promo code. Students save money,
 // teachers earn passive monthly recurring income while saving 10+ hrs grading per week.

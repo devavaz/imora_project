@@ -7,6 +7,7 @@ import {
   ArrowRight,
   BookmarkSimple,
   Check,
+  GraduationCap,
   MapTrifold,
   ShareNetwork,
 } from "@phosphor-icons/react";
@@ -94,6 +95,10 @@ const COPY = {
   saveAll: { uz: "Hammasini saqlash", en: "Save all six" },
   saved: { uz: "Saqlandi", en: "Saved" },
   openMap: { uz: "Xaritani ochish", en: "Open the map" },
+  majors: {
+    uz: "Qaysi yoʻnalishda oʻqish kerak?",
+    en: "Which major gets you there?",
+  },
   share: { uz: "Ulashish", en: "Share" },
   copied: { uz: "Nusxa olindi", en: "Link copied" },
   again: { uz: "Qaytadan topshirish", en: "Take it again" },
@@ -293,6 +298,25 @@ export function QuizResult({
             >
               <MapTrifold size={15} weight="duotone" />
               {t("openMap")}
+            </Link>
+          )}
+          {/* The other half of the question, and until now a dead end.
+              `/majors` has read `?j=` since it shipped and **nothing in the
+              repo ever wrote it onto a `/majors` URL** — the ordered map, the
+              fit arcs and the panel's fit bar were all built, tested, and
+              reachable only by hand-editing an address bar.
+
+              It goes to `/majors/test`, not to `/majors`, because the majors
+              quiz reads the same twenty-four interest items this deck just
+              asked: the code seeds that channel, so the reader answers only the
+              subjects and the values rather than repeating themselves. */}
+          {!data?.flat && (
+            <Link
+              href={`/majors/test?j=${encodeURIComponent(share)}`}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+            >
+              <GraduationCap size={15} weight="duotone" />
+              {t("majors")}
             </Link>
           )}
           {/* Not the note again — that is printed under the title two inches

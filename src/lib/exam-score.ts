@@ -8,6 +8,7 @@ import type {
   ListeningSection,
   ReadingPassage,
 } from "@/data/cambridge/types";
+import { collectEvidence } from "@/lib/drills-wire";
 import { scoreGroup, type AnswerValue } from "@/lib/scoring";
 import { listeningRawToBand, readingRawToBand } from "@/lib/ielts-bands";
 
@@ -57,6 +58,13 @@ export interface ScoreExamResult {
    * Omitted from the exam page payload; returned after submit for review.
    */
   transcripts?: Record<string, string>;
+  /**
+   * Per-question authored evidence, keyed by question number as a string.
+   * Stripped from the page payload by `forClientExam` for the same reason the
+   * key is — an excerpt that proves an answer settles it — so the listening
+   * review reads it from here.
+   */
+  evidence?: Record<string, string | string[]>;
 }
 
 export function scoreReadingExam(
@@ -91,6 +99,7 @@ export function scoreReadingExam(
     correctAnswersJson: Object.fromEntries(
       Object.entries(correctAnswers).map(([k, v]) => [String(k), v]),
     ),
+    evidence: collectEvidence(passages.flatMap((p) => p.groups ?? [])),
   };
 }
 
@@ -136,5 +145,6 @@ export function scoreListeningExam(
       Object.entries(correctAnswers).map(([k, v]) => [String(k), v]),
     ),
     transcripts,
+    evidence: collectEvidence(sections.flatMap((s) => s.groups ?? [])),
   };
 }

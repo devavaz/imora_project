@@ -8,6 +8,9 @@ import {
   skillGaps,
   weeksUntilExam,
   weightedSkillRing,
+  planPreview,
+  planStudyDays,
+  dailyTaskTarget,
   intensityFromWeeklyXp,
   defaultTaskHref,
   type PlanConfig,
@@ -281,5 +284,98 @@ describe("defaultTaskHref", () => {
     expect(defaultTaskHref("reading")).toBe("/drills/reading");
     expect(defaultTaskHref("writing")).toBe("/tests?skill=Writing");
     expect(defaultTaskHref("speaking")).toBe("/tests?skill=Speaking");
+  });
+});
+
+describe("planPreview", () => {
+  const MONDAY = "2026-07-06";
+
+  it("matches the days generatePlan actually schedules", () => {
+    for (const includeWeekends of [false, true]) {
+      const preview = planPreview({
+        startDate: MONDAY,
+        examDate: "2026-08-03", // 4 weeks out
+        includeWeekends,
+        intensity: "standard",
+      });
+      const tasks = generatePlan(
+        baseConfig({
+          startDate: MONDAY,
+          examDate: "2026-08-03",
+          weeks: 0, // force the exam-date horizon, as the API route does
+          includeWeekends,
+        }),
+      );
+      const scheduled = Object.keys(tasks).sort();
+      const previewed = preview.days.filter((d) => d.study).map((d) => d.key);
+      expect(previewed).toEqual(scheduled);
+    }
+  });
+
+  it("covers the whole horizon, resting on weekends", () => {
+    const p = planPreview({
+      startDate: MONDAY,
+      examDate: null,
+      includeWeekends: false,
+      intensity: "standard",
+    });
+    expect(p.weeks).toBe(4);
+    expect(p.days).toHaveLength(28);
+    expect(p.studyDays).toBe(20);
+    expect(p.days.filter((d) => !d.study)).toHaveLength(8);
+    expect(p.endDate).toBe("2026-08-02");
+  });
+
+  it("keeps a Saturday start as a study day", () => {
+    const p = planPreview({
+      startDate: "2026-07-11", // Saturday
+      examDate: null,
+      includeWeekends: false,
+      intensity: "standard",
+    });
+    expect(p.days[0].study).toBe(true);
+    expect(p.days[1].study).toBe(false); // the Sunday after it is not
+  });
+
+  it("runs diagnose first and taper last", () => {
+    const study = planPreview({
+      startDate: MONDAY,
+      examDate: null,
+      includeWeekends: true,
+      intensity: "standard",
+    }).days.filter((d) => d.study);
+    expect(study[0].phase).toBe("diagnose");
+    expect(study[study.length - 1].phase).toBe("taper");
+  });
+
+  it("scales the task and minute estimates with intensity", () => {
+    const of = (intensity: PlanConfig["intensity"]) =>
+      planPreview({ startDate: MONDAY, examDate: null, includeWeekends: false, intensity, dailyMinutes: 40 });
+    expect(of("light").totalTasks).toBeLessThan(of("standard").totalTasks);
+    expect(of("standard").totalTasks).toBeLessThan(of("intense").totalTasks);
+    expect(of("light").dailyMinutes).toBe(30);
+    expect(of("intense").dailyMinutes).toBe(54);
+  });
+
+  it("survives an unusable start date", () => {
+    const p = planPreview({ startDate: "nonsense", examDate: null, includeWeekends: true, intensity: "standard" });
+    expect(p.days).toEqual([]);
+    expect(p.studyDays).toBe(0);
+    expect(p.endDate).toBeNull();
+  });
+});
+
+describe("planStudyDays", () => {
+  it("clamps the horizon to 1-8 weeks", () => {
+    expect(planStudyDays("2026-07-06", 99, true)).toHaveLength(56); // 8 weeks
+    expect(planStudyDays("2026-07-06", 0, true)).toHaveLength(7); // 1 week
+  });
+});
+
+describe("dailyTaskTarget", () => {
+  it("rises with intensity", () => {
+    expect(dailyTaskTarget("light")).toBe(3);
+    expect(dailyTaskTarget("standard")).toBe(4);
+    expect(dailyTaskTarget("intense")).toBe(5);
   });
 });

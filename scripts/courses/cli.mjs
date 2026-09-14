@@ -64,11 +64,46 @@ exit 0
  * configured default. Ignored on gemini.
  *
  * @param {string} promptText
- * @param {{ timeoutMs?: number, workspace?: boolean, model?: string }} [opts]
+ * `settleS` overrides the settle window for a prompt whose output is not a
+ * dossier — a research turn prints a line, then reads pages for a minute.
+ *
+ * @param {{ timeoutMs?: number, workspace?: boolean, model?: string, settleS?: number }} [opts]
  * @returns {string} stdout
  */
 export function runCoursesCli(promptText, opts = {}) {
   const timeout = opts.timeoutMs ?? 180_000;
+
+  if (CLI === "codex") {
+    // Third CLI, added the afternoon agy started timing out on a one-word
+    // prompt and the citations step stalled at three lessons of twenty.
+    //
+    // `codex exec` REJECTS `--search` (the flag lives on `codex` itself), so
+    // web search goes through the config override. It is off by default here,
+    // unlike the kasb ring: the only courses step that browses is
+    // `gen-dossiers`, and searching on a prompt that already carries its whole
+    // dossier inline turns a 60-second extraction into a 15-minute one. Set
+    // COURSES_CODEX_SEARCH=1 for the steps that genuinely need the web.
+    // `--skip-git-repo-check` because codex otherwise refuses to run outside a
+    // git worktree, and these scripts are run from wherever the repo sits.
+    return execFileSync(
+      "codex",
+      [
+        "exec",
+        "--skip-git-repo-check",
+        ...(process.env.COURSES_CODEX_SEARCH ? ["-c", "tools.web_search=true"] : []),
+        ...(opts.model ? ["-c", `model="${opts.model}"`] : []),
+        promptText,
+      ],
+      {
+        encoding: "utf8",
+        maxBuffer: 10 * 1024 * 1024,
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout,
+        killSignal: "SIGKILL",
+      },
+    );
+  }
+
   if (CLI === "gemini") {
     return execFileSync("gemini", ["-y", "--skip-trust", "-p", promptText], {
       encoding: "utf8",
@@ -98,7 +133,7 @@ export function runCoursesCli(promptText, opts = {}) {
         promptFile,
         outFile,
         String(Math.ceil(timeout / 1000)),
-        String(SETTLE_S),
+        String(opts.settleS ?? SETTLE_S),
         "agy",
         "--dangerously-skip-permissions",
         ...(opts.workspace ? ["--add-dir", process.cwd()] : []),
@@ -136,5 +171,5 @@ export function runCoursesCli(promptText, opts = {}) {
 }
 
 export function coursesCliName() {
-  return CLI === "gemini" ? "gemini" : "agy";
+  return CLI === "gemini" || CLI === "codex" ? CLI : "agy";
 }

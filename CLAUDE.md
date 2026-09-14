@@ -542,6 +542,51 @@ npm run r2:upload:dry    # dry-run preview
 ### Tech stack
 Next.js 16 (App Router) + React 19, TypeScript, Tailwind CSS v4, Firebase Auth (session cookie), **Neon Postgres** as the product document store (`src/lib/db` — Firestore-shaped wrapper over a `documents` table), Firebase Admin **only** as the Cambridge catalog fallback, Cloudflare R2 for media, LemonSqueezy + UzCard for payments, Telegram login + reminders, Vitest for unit tests.
 
+### Functions run where the database runs
+
+`vercel.json` pins `regions: ["fra1"]`, and Neon is in `eu-central-1`. **The two
+must name the same city.** They were split — Neon in Frankfurt, functions on
+Vercel's `iad1` default in Washington — and the cost of that is not one round
+trip, it is one *per query*: `writePracticeSession` (`src/lib/session-write.ts`)
+is a single transaction holding nine sequential `SELECT … FOR UPDATE` reads and
+nine writes, so a drill submit is ~19 round trips and an exam submit ~20. Across
+the Atlantic that is about two seconds of pure network per submission; in-region
+it is milliseconds.
+
+Frankfurt rather than somewhere nearer the readers, who are in Uzbekistan,
+because the two legs are not the same kind of cost. Browser → function is paid
+**once** per request (~70–110ms from Tashkent, which is where Central Asian
+transit lands: westward via Kazakhstan/Russia, or the Trans-Caspian route).
+Function → database is paid **~20×** on a submit. Co-locating is worth roughly
+fifty times more than shaving the user-facing leg, and Frankfurt is the closest
+well-connected region Neon offers. Mumbai is nearer on a map and further on the
+wire — there is no significant fiber corridor north out of India, so the traffic
+routes via Europe or the Gulf anyway.
+
+The lever for the user-facing leg is **fewer round trips**, not a nearer region.
+Two seconds of transaction chatter costs every reader on every network, and no
+region change can return it.
+
+### Real-user latency, not laptop latency
+
+`navigationTimingProps` (`src/lib/analytics/events.ts`, pure) puts `ttfb_ms`,
+`tcp_ms`, `tls_ms`, `dns_ms` and `nav_type` on the **first** `$pageview` of a
+document — first only, because there is one navigation entry per document and a
+soft navigation would re-send the same numbers, weighting a reader who visits
+eight pages eight times against one who visits one. PostHog adds
+`$geoip_country_code` server-side, so a per-country breakdown needs nothing
+further from the browser.
+
+It exists because the region question cannot be answered from a developer's
+machine and looks answerable anyway. Measured from one: Frankfurt 277ms, Tokyo
+70ms, Mumbai 166ms — a coherent-looking table that was pure fiction, because the
+machine was in Seoul and its route to Frankfurt left via Los Angeles. `ttfb_ms`
+from real readers is the only input that should ever move `regions`.
+
+Read them together: slow `ttfb_ms` with slow `tcp_ms` beside it is distance,
+slow with a fast one is our own server time. `response_ms` is bandwidth and is
+the one to ignore when comparing regions.
+
 ### Data flow: content pipeline
 
 The JSON under `src/data/cambridge/books/` is the **only** source of IELTS test content. `src/data/cambridge/queries.ts` reads those files straight off disk, so an edit — by hand or from the get9admin test editor — is live on the very next request. Production ships the files traced into each function that reads them; there is no database copy. (Firestore `cambridge_books` + `cambridge_tests` was a fallback for a function deployed without the books directory. Since `postbuild` fails any such build, the fallback — and the `seed:firestore` / `cambridge:seed` scripts that fed it — is gone. The collections can be deleted from the Firebase console.)
@@ -881,7 +926,33 @@ Telegram login is supported alongside Firebase. Telegram messages are sent via b
 
 After any exam or drill submission, call `recordPracticeSession()` from `src/lib/activity/record.ts` (client-side). This hits `POST /api/sessions`, which writes `practice_sessions` (plus `profiles/{uid}/aggregates/*`) through the Neon document store, awards XP, and updates streaks. Full reading/listening exams use `POST /api/exams/submit` instead (server-scored, higher XP rate). Always pass `module`, `correct`, `total`, and `source`.
 
-XP policy is in `src/lib/session-xp.ts`: server-scored exams earn 10 XP/correct (max 200), client-reported drills earn 5 XP/correct (max 50) to limit farming. Levels are computed from XP in `src/lib/levels.ts` (threshold = 100 × (level-1)²).
+XP policy is in `src/lib/session-xp.ts`: server-scored exams earn 5 XP/correct
+(max 200, so the cap binds at a perfect 40/40 paper), client-reported drills earn
+3 XP/correct (max 40) to limit farming, and writing/speaking are paid from the
+band rather than a client correct-count. A repeat attempt at the same paper or
+drill pays `RETAKE_XP_FACTOR` (25%) — `/api/exams/submit` hands the answer key
+back in its own response, so a replay would otherwise out-earn new work.
+
+**The band a writing or speaking session is paid from is not the client's to
+assert.** Those two modules ignore `correct_count` entirely and pay from
+`band_estimate`, and `/api/sessions` passed that body field straight through —
+so `{ module: "writing", band_estimate: 9 }` earned a band-9 award with no
+essay behind it, and neither brake caught it because both keys are the caller's
+own strings (the 3-minute dedupe is `submit_id`, the retake reduction is
+`source` + `activity_type`). The grade routes now leave a receipt
+(`src/lib/grade-band-receipt.ts`) and `/api/sessions` clamps the payout to it.
+Three things about that are load-bearing: it is a **ceiling, not a
+substitution** (a writing band is the client's average of two separate grades,
+which the server cannot reconstruct and does not need to — an average is never
+above its parts); it is **consumed by submit id, not on read**, so a retried
+session write keeps its band and a different one does not; and it clamps
+`xp_band`, **not** the recorded `band_estimate`, so a learner whose receipt
+expired still sees their band in the attempts feed and simply earns the
+participation award. Every grade path issues one, cache hits included — a cache
+hit means this reader really did have that answer graded. Levels
+are computed from XP in `src/lib/levels.ts`, which is an authored 15-entry
+threshold table, **not** a formula: `100 × (level-1)²` is one shape everywhere,
+and the product wants a cheap level 2 and an expensive level 15 at once.
 
 ### Lesson XP
 
@@ -1341,6 +1412,65 @@ Two things not to undo. **The sample fallback is load-bearing**:
 researched record lands, all three flip on their own. And the list component is
 `"use client"`, so it receives rows **as props from the page**; the loader is
 `server-only` and `content/` never enters the bundle.
+
+### ISCED-F is the join key, and `/majors` is its first consumer
+
+`Major.isced` is an ISCED-F 2013 detailed code and so is
+`UniProgram.isced` on every researched university programme. That one code is
+what lets a plate on `/majors` answer **"which universities teach this"** — the
+panel's list comes out of `content/admission/universities/`, joined by
+`src/lib/majors/universities.ts` on the server page and handed to the client
+panel as props. There is no second corpus and no per-major list: a major gains
+a university because somebody researched that university, which is the only
+form in which the panel's numbers can be trusted.
+
+```bash
+npm run majors:isced-index    # majors corpus → scripts/lib/isced-codes.json
+```
+
+The frozen list is what `uni-research.mjs` prints into its prompt and what
+`uni-schema.mjs` validates against, the same freeze-and-pin shape
+`kasb:admission-map` uses; `src/data/majors/isced.test.ts` fails the build on
+drift. **Add or renumber a major and that file is stale**, and the symptom is a
+research run whose codes are all rejected.
+
+Four properties, each of which is a decision rather than an accident:
+
+- **The join is many-to-many and that is correct.** Three plates share `0613` —
+  software engineering, applied programming, data science — because our
+  taxonomy is deliberately finer than ISCED's there. One Computer Science BSc
+  therefore answers all three, which is true of the degree.
+- **A code is a classification, not a figure, so it carries no citation.** It is
+  absent from `CITED_FIELDS` on purpose: no university publishes its ISCED
+  codes, so demanding a source on the university's own domain would be
+  demanding evidence that does not exist. It is checked against the frozen list
+  instead — a well-formed code nothing on the map carries joins to nothing and
+  would sit in the corpus looking correct indefinitely.
+- **`isced` is optional and omitting it is a real answer.** Materials
+  engineering and nanotechnology are real fields with no plate; "Integrated
+  System Eng." is a name too vague to classify. Those stay uncoded, still list
+  on `/admission/universities`, and reach no major. A wrong code is much worse
+  than a missing one — it puts a university in front of a student choosing a
+  different subject.
+- **The sample corpus can never reach `/majors`.** That page has no amber
+  notice, no per-row warning and no `noindex`, so an invented row would be
+  presented there as fact with nothing to contradict it.
+  `universitiesForMajor` takes the loader's `source` and returns nothing for
+  `"sample"`, *and* `universities-mock.ts` types its programmes as bare strings
+  so a fixture row cannot carry a code at all. Two locks, because the failure
+  is silent.
+
+Bare-string programmes are still accepted by the schema and normalised to
+`{ name }` by the loader, so no record had to be rewritten in one go — the same
+accept-both migration the TTS `speakers`/`voices` split runs. The eighteen
+records that predate the field were coded once from a table in
+`scripts/archive/uni-backfill-isced.mjs`, which is provenance, not a step.
+
+**The same key is what unblocks the two sections still marked pending on the
+panel.** OECD *Education at a Glance* earnings-by-field and Eurostat graduate
+employment are published against these codes, which is the whole reason
+`Major.isced` exists; `major-panel.tsx` already has the named, empty sections
+waiting for them.
 
 ### Product news
 

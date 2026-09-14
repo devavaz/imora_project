@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyDocumentUpdates } from "./db/patch";
 import { writePracticeSession, type WriteSessionInput } from "./session-write";
+import { RETAKE_XP_FACTOR, XP_PER_CORRECT_SERVER } from "./session-xp";
 
 const mocks = vi.hoisted(() => ({
   transaction: vi.fn(),
@@ -101,6 +102,11 @@ function transactionalStore() {
   return { rows, run };
 }
 
+/* Derived from the rate rather than typed, so a rate change shows up as one
+   failing assertion in session-write.test.ts and not as six here. */
+const EXAM_XP = 10 * XP_PER_CORRECT_SERVER;
+const RETAKE_XP = Math.round(EXAM_XP * RETAKE_XP_FACTOR);
+
 const input: WriteSessionInput = {
   uid: "learner",
   module: "reading",
@@ -124,15 +130,15 @@ describe("writePracticeSession transactional workflow", () => {
     const results = await Promise.all(Array.from({ length: 6 }, () => writePracticeSession(input)));
     expect(results.filter((result) => result.duplicate)).toHaveLength(5);
     expect(new Set(results.map((result) => result.sessionId)).size).toBe(1);
-    expect(results.map((result) => result.xp_earned)).toEqual(Array(6).fill(100));
+    expect(results.map((result) => result.xp_earned)).toEqual(Array(6).fill(EXAM_XP));
     expect([...store.rows.keys()].filter((path) => path.startsWith("practice_sessions/"))).toHaveLength(1);
-    expect(store.rows.get("profiles/learner")?.xp).toBe(existingProfile ? 120 : 100);
+    expect(store.rows.get("profiles/learner")?.xp).toBe(existingProfile ? 20 + EXAM_XP : EXAM_XP);
     const daily = [...store.rows.entries()].find(([path]) => path.includes("/dailyActivity/"))?.[1];
     expect(daily?.problemsSolved).toBe(1);
     expect(store.rows.get("profiles/learner/aggregates/recent")?.sessions).toHaveLength(1);
     const ranked = [...store.rows.entries()].find(([path]) => path.startsWith("leaderboard_scores/"))?.[1];
     expect(ranked?.sessions).toBe(1);
-    expect(ranked?.xp).toBe(100);
+    expect(ranked?.xp).toBe(EXAM_XP);
     expect(mocks.autoComplete).toHaveBeenCalledTimes(1);
   });
 
@@ -141,8 +147,8 @@ describe("writePracticeSession transactional workflow", () => {
       ...input, submit_id, source: "paper-1", activity_type: "full-test",
     })));
     expect(results.every((result) => !result.duplicate)).toBe(true);
-    expect(results.map((result) => result.xp_earned).sort((a, b) => a - b)).toEqual([25, 100]);
-    expect(store.rows.get("profiles/learner")?.xp).toBe(125);
+    expect(results.map((result) => result.xp_earned).sort((a, b) => a - b)).toEqual([RETAKE_XP, EXAM_XP]);
+    expect(store.rows.get("profiles/learner")?.xp).toBe(EXAM_XP + RETAKE_XP);
     expect(store.rows.get("profiles/learner/aggregates/recent")?.sessions).toHaveLength(2);
     const daily = [...store.rows.entries()].find(([path]) => path.includes("/dailyActivity/"))?.[1];
     expect(daily?.problemsSolved).toBe(2);
@@ -156,7 +162,7 @@ describe("writePracticeSession transactional workflow", () => {
     expect(results.filter((result) => result.duplicate)).toHaveLength(1);
     expect(results[0].sessionId).not.toBe(first.sessionId);
     expect(results[1].sessionId).toBe(results[0].sessionId);
-    expect(store.rows.get("profiles/learner")?.xp).toBe(200);
+    expect(store.rows.get("profiles/learner")?.xp).toBe(EXAM_XP * 2);
   });
 
   it("rolls back the initial profile claim when the workflow fails", async () => {

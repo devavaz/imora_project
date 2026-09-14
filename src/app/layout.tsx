@@ -8,6 +8,7 @@ import { XpPillProvider } from "@/context/XpPillContext";
 import QueryProvider from "@/components/QueryProvider";
 import AuthGate from "@/components/AuthGate";
 import DeferredFeedback from "@/components/DeferredFeedback";
+import DeferredHowToUse from "@/components/DeferredHowToUse";
 import ClickSound from "@/components/ClickSound";
 import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
 import { ToastHub } from "@/lib/toast";
@@ -170,6 +171,7 @@ export default function RootLayout({
             </AuthGate>
             {/* Outside AuthGate so it can pop in on sign-in and never sits under the locked inert shell. */}
             <DeferredFeedback />
+            <DeferredHowToUse />
           </AuthProvider>
           <ToastHub />
           <XpFlyIn />

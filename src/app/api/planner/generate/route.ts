@@ -272,7 +272,14 @@ export async function POST(req: Request) {
 
     invalidateHomePayload(user.uid);
 
+    // The freshly built plan travels back with the response. Without it the
+    // caller merges `path` over its *stale* cache and shows the previous week
+    // — or, on a first generation, an empty planner under a "your path is
+    // ready" toast — until something else happens to refetch.
     return NextResponse.json({
+      config,
+      tasks,
+      weakSkills: signals.weakSkills,
       path,
       contentMeta,
       profile: { targetBand, examDate },

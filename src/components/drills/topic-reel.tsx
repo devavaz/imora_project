@@ -1,19 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { ArrowRight, CaretDown, Check, Shuffle } from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
-import { ACTION, GHOST } from "./shell";
+
+// Same pill styles as `components/drills/productive/shell.tsx` (the
+// Writing/Speaking chrome) — copied rather than imported, since that file
+// pulls in Navbar and session-recording helpers that have nothing to do with
+// this component. Keep the two in sync if the global `btn-solid`/`btn-ghost`
+// classes ever change shape.
+const ACTION =
+  "btn-solid inline-flex shrink-0 items-center justify-center gap-2 px-7 text-sm font-bold";
+const GHOST =
+  "btn-ghost inline-flex shrink-0 items-center justify-center gap-2 px-6 text-sm font-bold";
 
 /**
  * The topic reel — a slot machine that never gambles.
  *
  * A question type has several topics behind it (four charts for "bar chart",
- * four essay questions for "opinion"), and picking one from a list is a
- * decision nobody wants to make before they have even started. So the reel
- * makes the choice *for* them and turns the half-second of not-knowing into
- * the reason to press the button.
+ * four essay questions for "opinion", or a whole Reading/Listening drill
+ * pool running up to ~85), and picking one from a list is a decision nobody
+ * wants to make before they have even started. So the reel makes the choice
+ * *for* them and turns the half-second of not-knowing into the reason to
+ * press the button.
  *
  * **The winner is chosen before the animation starts.** `choose()` decides,
  * the strip is built to end on that topic, and the spin is theatre played
@@ -36,6 +46,12 @@ import { ACTION, GHOST } from "./shell";
 export interface ReelItem {
   id: string;
   title: string;
+  /**
+   * Optional trailing badge — a Pro-lock/Free/difficulty chip. Rendered on
+   * the landed row and in the "Pick one" list, never on the blurred spin
+   * filler. Writing's topics never set this.
+   */
+  meta?: ReactNode;
 }
 
 /** Item height in px — the strip's translate is a multiple of it. */
@@ -174,7 +190,7 @@ export default function TopicReel({
           </div>
         ) : landed ? (
           <div className="reel-land">
-            <Row title={landed.title} done={done.includes(landed.id)} />
+            <Row title={landed.title} done={done.includes(landed.id)} meta={landed.meta} />
           </div>
         ) : (
           <Row title="Press deal for a topic" muted />
@@ -227,7 +243,10 @@ export default function TopicReel({
       </div>
 
       {listOpen && (
-        <ul id={listId} className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border">
+        <ul
+          id={listId}
+          className="max-h-80 divide-y divide-border/60 overflow-y-auto overflow-x-hidden rounded-xl border border-border"
+        >
           {items.map((item) => (
             <li key={item.id}>
               <button
@@ -236,6 +255,7 @@ export default function TopicReel({
                 className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-sm transition-colors hover:bg-secondary/60"
               >
                 <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                {item.meta}
                 {done.includes(item.id) && (
                   <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-primary">
                     <Check size={12} weight="bold" /> done
@@ -250,7 +270,17 @@ export default function TopicReel({
   );
 }
 
-function Row({ title, muted, done }: { title: string; muted?: boolean; done?: boolean }) {
+function Row({
+  title,
+  muted,
+  done,
+  meta,
+}: {
+  title: string;
+  muted?: boolean;
+  done?: boolean;
+  meta?: ReactNode;
+}) {
   return (
     <div className="flex h-[44px] items-center gap-2 px-3.5">
       <span
@@ -261,6 +291,7 @@ function Row({ title, muted, done }: { title: string; muted?: boolean; done?: bo
       >
         {title}
       </span>
+      {meta}
       {done && (
         <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-primary">
           <Check size={12} weight="bold" /> done

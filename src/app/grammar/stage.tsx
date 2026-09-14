@@ -15,6 +15,7 @@ import {
 import { CHAPTERS, type CurriculumNode } from "./nodes";
 import PracticeDeck from "@/components/lesson/practice/PracticeDeck";
 import { isFlawless } from "@/lib/exercises/score";
+import { glideIntoView } from "@/lib/scroll-reveal";
 import type { Exercise, ExerciseResult } from "@/lib/exercises/types";
 import { ProPaywall } from "@/components/ProPaywall";
 
@@ -216,17 +217,18 @@ export default function GrammarStage({
   // ours — get it wrong and the ref reads null, the scroll silently never
   // happens, and the button looks broken while doing exactly what it should.
   //
-  // `behavior: "auto"`, deliberately: this pane carries `.lesson-fade`, a
-  // `mask-image` that fades its last 22px, and Chrome silently refuses to run a
-  // smooth programmatic scroll on a masked scroll container — measured, both
-  // `scrollTo` and `scrollIntoView` returned scrollTop 0 while the same call
-  // with "auto" moved 1,857px. A glide that never happens is worse than a jump
-  // that does; the beat's own fade-in is what softens the arrival.
+  // And it *travels* there rather than cutting to it. `behavior: "smooth"` is
+  // the part Chrome refuses on this pane — it carries `.lesson-fade`, a
+  // `mask-image`, and both `scrollTo` and `scrollIntoView` returned scrollTop 0
+  // under "smooth" while the same call with "auto" moved 1,857px. Scrolling
+  // itself is not refused, so `glideIntoView` drives `scrollTop` on rAF
+  // (`src/lib/scroll-reveal.ts`): it cancels the moment the reader touches the
+  // wheel, and reduced motion still gets the jump this used to be.
   useEffect(() => {
     if (shown < 2) return;
-    readScrollRef.current
-      ?.querySelector(`[data-beat="${shown - 1}"]`)
-      ?.scrollIntoView({ behavior: "auto", block: "start" });
+    const beat = readScrollRef.current?.querySelector<HTMLElement>(`[data-beat="${shown - 1}"]`);
+    if (!beat) return;
+    return glideIntoView(beat);
   }, [shown]);
 
   const goPractice = () => setOnPractice(true);

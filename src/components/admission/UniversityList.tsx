@@ -111,16 +111,29 @@ function band(n: number): string {
   return n.toFixed(1);
 }
 
+/** Compact comparison mark; the full award name and amount remain beside it or in details. */
+function ScholarshipCoverage({ percent }: { percent: number }) {
+  return (
+    <span
+      aria-label={`Covers up to ${percent}% of annual tuition`}
+      title={`Covers up to ${percent}% of annual tuition`}
+      className="inline-flex h-6 min-w-[46px] items-center justify-center rounded-full bg-brand-primary/10 px-2 text-[12px] font-semibold tabular-nums leading-none text-brand-primary ring-1 ring-inset ring-brand-primary/20"
+    >
+      {percent}%
+    </span>
+  );
+}
+
 /* ── Columns ─────────────────────────────────────────────────────────── */
 
 /**
  * The one grid template. Mobile keeps flag / name / chevron / bookmark and
- * drops the three numeric cells (`hidden md:flex`), so they take no grid
+ * drops the four comparison cells (`hidden md:flex`), so they take no grid
  * track there and the bookmark still lands in the last column.
  */
 const ROW_GRID = cn(
   "grid items-center gap-x-3 grid-cols-[26px_minmax(0,1fr)_14px_36px]",
-  "md:gap-x-4 md:grid-cols-[26px_minmax(0,1fr)_52px_116px_104px_14px_36px]",
+  "md:gap-x-4 md:grid-cols-[26px_minmax(0,1fr)_52px_116px_116px_104px_14px_36px]",
 );
 
 /** Right-aligned numeric cell, desktop only. */
@@ -279,7 +292,11 @@ function Row({
             <p className="mt-1 truncate text-[12px] tabular-nums text-muted-foreground md:hidden">
               IELTS {band(uni.band)}
               {uni.altProof.length > 0 && " or alt."} · {usd(uni.tuition.usd)}
-              /yr · {formatDeadline(uni.deadline)}
+              /yr ·{" "}
+              {uni.scholarship
+                ? `${uni.scholarship.coveragePercent}% scholarship`
+                : "No scholarship listed"}{" "}
+              · {formatDeadline(uni.deadline)}
             </p>
           </div>
 
@@ -307,6 +324,21 @@ function Row({
             <span className="mt-1 max-w-full truncate text-[11px] leading-none text-muted-foreground/70">
               {uni.tuition.local}
             </span>
+          </div>
+
+          <div className={NUM_CELL}>
+            {uni.scholarship ? (
+              <>
+                <ScholarshipCoverage percent={uni.scholarship.coveragePercent} />
+                <span className="mt-1 max-w-full truncate text-[11px] leading-none text-muted-foreground/70">
+                  {uni.scholarship.name}
+                </span>
+              </>
+            ) : (
+              <span className="text-[11px] leading-tight text-muted-foreground/60">
+                Not listed
+              </span>
+            )}
           </div>
 
           <div className={NUM_CELL}>
@@ -384,6 +416,29 @@ function DetailPanel({ uni, id }: { uni: UniRow; id: string }) {
           </p>
         </PanelRow>
 
+        <PanelRow label="Scholarship">
+          {uni.scholarship ? (
+            <div className="flex items-start gap-2.5">
+              <ScholarshipCoverage percent={uni.scholarship.coveragePercent} />
+              <p className="min-w-0 text-[14px] leading-snug text-foreground">
+                <span className="font-semibold">{uni.scholarship.name}</span>{" "}
+                <span className="text-muted-foreground">
+                  offers up to{" "}
+                  <span className="font-medium tabular-nums text-foreground">
+                    {uni.scholarship.local}
+                  </span>
+                  .
+                </span>
+              </p>
+            </div>
+          ) : (
+            <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+              No broadly available university scholarship was published in
+              this record.
+            </p>
+          )}
+        </PanelRow>
+
         {/* The figure the columns cannot carry, and the reason this row
             opens at all: tuition alone decides nothing. Twelve months of
             living beside it reorders the shortlist — a €0 fee in an
@@ -452,10 +507,10 @@ function DetailPanel({ uni, id }: { uni: UniRow; id: string }) {
           <div className="flex flex-wrap gap-1.5">
             {uni.programs.map((p) => (
               <span
-                key={p}
+                key={p.name}
                 className="rounded-full px-2.5 py-1 text-[12px] font-medium text-foreground/75 shadow-[0_0_0_1px_rgb(0_0_0/0.08)]"
               >
-                {p}
+                {p.name}
               </span>
             ))}
           </div>
@@ -529,6 +584,7 @@ const SOURCE_FIELD_LABELS: Record<SourceField, string> = {
   band: "Entry",
   altProof: "Alternatives",
   tuition: "Tuition",
+  scholarship: "Scholarship",
   living: "Living",
   deadline: "Deadline",
   intake: "Intake",
@@ -708,7 +764,7 @@ export function UniversityList({
         u.name.toLowerCase().includes(q) ||
         u.city.toLowerCase().includes(q) ||
         COUNTRIES[u.country].name.toLowerCase().includes(q) ||
-        u.programs.some((p) => p.toLowerCase().includes(q))
+        u.programs.some((p) => p.name.toLowerCase().includes(q))
       );
     });
 
@@ -767,9 +823,15 @@ export function UniversityList({
         </p>
       )}
 
-      {/* Toolbar */}
-      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
-        <div className="relative flex-1 lg:min-w-[220px]">
+      {/* Toolbar. The search sits on its own row at every width and the
+          controls flow beneath it, left-aligned. Side by side, the six
+          controls plus the field are ~1,100px against the ~950px this column
+          actually gets, so the row wrapped: the field was squeezed until its
+          placeholder clipped mid-word, and the overflow hung as a short
+          right-aligned block under nothing. Wrapping from the left keeps a
+          second row reading as a continuation of the first. */}
+      <div className="space-y-2.5">
+        <div className="relative">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/50" />
           <input
             type="search"
@@ -785,7 +847,7 @@ export function UniversityList({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex lg:flex-wrap lg:items-center lg:justify-end">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex lg:flex-wrap lg:items-center">
           <Select
             ariaLabel="Show bachelor's or master's entry"
             value={degree}
@@ -936,6 +998,9 @@ export function UniversityList({
             </span>
             <span className="text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/60">
               Tuition / yr
+            </span>
+            <span className="text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/60">
+              Scholarship
             </span>
             <span className="text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/60">
               Deadline

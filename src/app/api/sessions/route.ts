@@ -6,6 +6,7 @@ import {
   maxTotalFor,
   writePracticeSession,
 } from "@/lib/session-write";
+import { claimGradedBand, type BandedModule } from "@/lib/grade-band-receipt";
 
 export const dynamic = "force-dynamic";
 
@@ -80,6 +81,34 @@ export async function POST(request: Request) {
       );
     }
 
+    // The session's own dedupe key, computed here because the band claim is
+    // keyed on it too — the same submission may spend a grade receipt twice
+    // (a retry), a different one may not.
+    const submitId =
+      typeof submit_id === "string" && submit_id
+        ? submit_id
+        : typeof source === "string" && typeof activity_type === "string"
+          ? `${rawModule}:${source}:${activity_type}${incomplete ? ":i" : ""}`
+          : null;
+
+    // ── The band XP is paid from is not the caller's to assert ──
+    // Writing and speaking are paid from the band and ignore `correct_count`
+    // entirely, so an unclamped body field was an XP dispenser (see
+    // `lib/grade-band-receipt.ts`). What is clamped is the *payout* band, not
+    // the reported one: the estimate still lands on the session record and in
+    // the attempts feed, because an optimistic number on a progress screen
+    // costs nothing, and a learner whose receipt expired should not also lose
+    // the band they can see. With no recent grade behind it the session files
+    // and earns the participation award instead.
+    const xpBand =
+      rawModule === "writing" || rawModule === "speaking"
+        ? await claimGradedBand(user.uid, rawModule as BandedModule, submitId).then((ceiling) =>
+            ceiling != null && typeof band_estimate === "number"
+              ? Math.min(band_estimate, ceiling)
+              : null,
+          )
+        : undefined;
+
     const result = await writePracticeSession({
       uid: user.uid,
       module: rawModule || "drill",
@@ -89,18 +118,14 @@ export async function POST(request: Request) {
       correct_count,
       time_spent_seconds,
       band_estimate,
+      xp_band: xpBand,
       source,
       activity_type,
       skill,
       incomplete: incomplete === true,
       drill_ids: Array.isArray(drill_ids) ? drill_ids : undefined,
       criteria: Array.isArray(criteria) ? criteria : undefined,
-      submit_id:
-        typeof submit_id === "string"
-          ? submit_id
-          : typeof source === "string" && typeof activity_type === "string"
-            ? `${rawModule}:${source}:${activity_type}${incomplete ? ":i" : ""}`
-            : null,
+      submit_id: submitId,
       details: details && typeof details === "object" ? details : null,
       server_scored: false,
     });

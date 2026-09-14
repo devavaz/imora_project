@@ -112,3 +112,9 @@ scripts/cambridge/ocr/bin/
 # and never deployed — 884MB of node_modules and 48MB of rendered MP4s live
 # under it. Nothing here has ever been tracked; keep it that way.
 /video/
+
+# Scratch checkout of the Telegram mini-app, with its own Next build output.
+# Its own npm project, never part of this app's build or deploy — and its
+# compiled `.next/` chunks were what made `npm run lint` report 89 errors in
+# generated code. Nothing here has ever been tracked; keep it that way.
+/.preview/

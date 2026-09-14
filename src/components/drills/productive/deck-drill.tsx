@@ -8,7 +8,7 @@ import type { ProductiveKind } from "@/data/drills/productive/kinds";
 import type { Exercise, ExerciseResult } from "@/lib/exercises/types";
 import { cn } from "@/lib/utils";
 import { Brief, Receipt, Stat } from "./shell";
-import TopicReel from "./topic-reel";
+import TopicReel from "@/components/drills/topic-reel";
 import { getServerSnapshot, getSnapshot, markTopicDone, subscribe } from "./topics-done";
 
 /**

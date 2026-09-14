@@ -29,43 +29,19 @@
  * bright hole — so the ink here is a token that flips.
  */
 
-const BOX = "0 0 200 76";
+import { ACCENT, Art, INK, MID, PreviewBanner, SOFT } from "../preview-banner";
+
+/**
+ * The frame, the palette and the banner live in `../preview-banner` — the
+ * Reading and Listening hubs draw their own archetypes in the same box, and
+ * importing this file for the frame would have dragged twelve Writing
+ * drawings into their bundle. `PreviewBanner` is re-exported below, so the
+ * Speaking hub's existing import site is unchanged.
+ */
+export { PreviewBanner };
 
 /** Baseline every archetype that has one shares, so the seven align optically. */
 const FLOOR = 66;
-
-const INK = "var(--pv-ink)";
-const ACCENT = "var(--pv-accent)";
-const SOFT = "var(--pv-soft)";
-/** Between the two: a real element that is neither the subject nor the ground. */
-const MID = "var(--pv-mid)";
-
-/**
- * The palette, carried on the drawing itself rather than on whatever frames
- * it.
- *
- * It began on the card banner, which was enough while the card was the only
- * caller. The landing page and the sign-in screen draw the same archetypes on
- * their own grounds, and a drawing whose colours live on someone else's
- * wrapper renders as seven invisible shapes the first time it is reused.
- */
-const PALETTE =
-  "[--pv-ink:#2a3a55] [--pv-accent:#6db802] [--pv-mid:#a9b6ca] [--pv-soft:#dfe3ec] [--pv-ground:#ffffff] " +
-  "dark:[--pv-ink:#93a7c9] dark:[--pv-accent:#7ecc10] dark:[--pv-mid:#55617a] dark:[--pv-soft:#333a4a] dark:[--pv-ground:#1c1c26]";
-
-function Art({ children }: { children: React.ReactNode }) {
-  return (
-    <svg
-      viewBox={BOX}
-      preserveAspectRatio="xMidYMid meet"
-      aria-hidden="true"
-      focusable="false"
-      className={`h-full w-auto max-w-full ${PALETTE}`}
-    >
-      {children}
-    </svg>
-  );
-}
 
 /**
  * The axis rule, drawn to the span of the data above it.
@@ -471,37 +447,5 @@ export function TypePreview({ slug }: { slug: string }) {
     <PreviewBanner>
       <Drawing />
     </PreviewBanner>
-  );
-}
-
-/**
- * The banner itself, without an archetype in it.
- *
- * Exported because the Speaking hub draws its own six archetypes
- * (`speaking-preview.tsx`) and has to frame them identically — the two grids
- * sit one click apart under the same "Drills" heading, and a banner whose
- * height, gradient or hover scale differed by a hair would read as two
- * products. The frame lives here, with the file that first needed it, rather
- * than in a third module holding twelve lines.
- */
-export function PreviewBanner({ children }: { children: React.ReactNode }) {
-  return (
-    // Symmetric padding, because nothing shares the banner. This briefly had a
-    // 96px right inset reserving a corner for the grade badge — at three
-    // columns the banner is ~260px and the badge ~95px, so a centred drawing
-    // could not clear it at any size worth drawing, and the table's header and
-    // the map's second panel ran underneath it. Removing a pill that read
-    // "Instant check" identically on all twelve type cards was the better fix:
-    // the drawing gets the full width and the composition needs no compromise.
-    <div
-      className={[
-        "relative flex h-[88px] items-center justify-center overflow-hidden px-5 py-3",
-        "border-b border-border/40 bg-gradient-to-b from-surface/70 to-card",
-      ].join(" ")}
-    >
-      <div className="h-full w-full transition-transform duration-300 ease-out group-hover:scale-[1.04] motion-reduce:transform-none motion-reduce:transition-none flex items-center justify-center">
-        {children}
-      </div>
-    </div>
   );
 }
