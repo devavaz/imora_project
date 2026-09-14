@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 
 import { toast } from "@/lib/toast";
+import { postJsonWithRetry, readJson } from "@/lib/net/retry-post";
 import { markTestDone } from "@/lib/completed-tests";
 import { listeningRawToBand, readingRawToBand } from "@/lib/ielts-bands";
 import type { AnswerValue } from "@/lib/scoring";
@@ -44,6 +45,12 @@ export type ExamSubmission = {
   correctAnswers: Record<number, AnswerValue>;
   /** Listening only; empty otherwise. */
   transcripts: Record<number, string>;
+  /**
+   * The excerpt behind each answer, keyed by question number. Travels with the
+   * key rather than on the page payload — `forClientExam` strips it, because
+   * an excerpt that proves an answer settles it before the reader has answered.
+   */
+  evidence: Record<number, string | string[]>;
   /** Seconds spent, as reported by the caller at submit. */
   timeUsedSeconds: number;
   /**
@@ -71,6 +78,8 @@ const isAnswerValue = (v: unknown): v is AnswerValue =>
   typeof v === "string" || Array.isArray(v);
 const isNonEmptyString = (v: unknown): v is string =>
   typeof v === "string" && v.length > 0;
+const isEvidence = (v: unknown): v is string | string[] =>
+  isNonEmptyString(v) || (Array.isArray(v) && v.every(isNonEmptyString));
 
 export function useExamSubmission({
   module,
@@ -86,6 +95,7 @@ export function useExamSubmission({
   const [timeUsedSeconds, setTimeUsedSeconds] = useState(0);
   const [correctAnswers, setCorrectAnswers] = useState<Record<number, AnswerValue>>({});
   const [transcripts, setTranscripts] = useState<Record<number, string>>({});
+  const [evidence, setEvidence] = useState<Record<number, string | string[]>>({});
 
   const submit = useCallback(
     async (answers: Record<number, AnswerValue>, durationSeconds: number) => {
@@ -95,11 +105,17 @@ export function useExamSubmission({
       // overlay flashes before the results dialog opens.
       setSubmitting(true);
       try {
-        const res = await fetch("/api/exams/submit", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify({
+        // The single most expensive write in the product: sixty minutes of a
+        // learner's work, and nothing on the client can reconstruct the score
+        // because the answer key only exists in this response. The route keys
+        // its session write on a stable `submit_id` (`<module>:<source>:<type>`)
+        // and dedupes inside the same transaction, so a retry that arrives
+        // after a first attempt did land returns that attempt's result rather
+        // than scoring the paper twice — which is what makes retrying correct
+        // here and not merely hopeful.
+        const res = await postJsonWithRetry(
+          "/api/exams/submit",
+          {
             module,
             bookId,
             testNumber,
@@ -108,13 +124,30 @@ export function useExamSubmission({
               ? { restrictToPart: restrictTo }
               : { restrictToSection: restrictTo }),
             durationSeconds: used,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? "Submit failed");
+          },
+          { attempts: 3 },
+        );
+
+        if (!res) {
+          throw new Error(
+            "Couldn't reach the server. Your answers are still here — press Submit again.",
+          );
+        }
+        // A gateway timeout answers with an HTML page, and `res.json()` on that
+        // throws `Unexpected token '<'` — which would then be the explanation
+        // the learner is given for losing their paper.
+        const data = (await readJson<Record<string, unknown>>(res)) ?? {};
+        if (!res.ok) {
+          throw new Error(
+            typeof data.error === "string"
+              ? data.error
+              : `Submit failed (${res.status}). Your answers are still here — press Submit again.`,
+          );
+        }
 
         setCorrectAnswers(numberKeyed(data.correctAnswers, isAnswerValue));
         setTranscripts(numberKeyed(data.transcripts, isNonEmptyString));
+        setEvidence(numberKeyed(data.evidence, isEvidence));
 
         const correct = typeof data.correct === "number" ? data.correct : 0;
         const total = typeof data.total === "number" ? data.total : inRangeCount;
@@ -180,6 +213,7 @@ export function useExamSubmission({
     score,
     correctAnswers,
     transcripts,
+    evidence,
     timeUsedSeconds,
     submit,
   };

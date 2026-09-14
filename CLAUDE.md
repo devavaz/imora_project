@@ -567,6 +567,70 @@ The lever for the user-facing leg is **fewer round trips**, not a nearer region.
 Two seconds of transaction chatter costs every reader on every network, and no
 region change can return it.
 
+### Surviving real traffic
+
+Five failure modes that development cannot produce, because they all need
+concurrency, a cold Neon compute, or a mobile network. Each was live.
+
+**A `Pool` with no `error` listener takes the whole instance down.** `Pool` is
+an EventEmitter, and an EventEmitter that emits `error` with nothing listening
+**rethrows** — so one connection Neon drops while it sat idle (autosuspend, a
+compute restart, a scale event) becomes an uncaught exception that kills every
+other request in flight on that instance. `src/lib/db/client.ts` listens. This
+is the single highest-value line in that file and it looks like boilerplate,
+which is how it went missing.
+
+**Every wait is bounded, because the unbounded version fails invisibly.**
+`connectionTimeoutMillis` unset is *infinite*: with all `DB_POOL_MAX` (3) slots
+busy, requests queue silently until the platform kills the invocation, and the
+reader gets a blank 504 the app never saw. `statement_timeout` and
+`idle_in_transaction_session_timeout` go on with `SET LOCAL` **in the same round
+trip as `BEGIN`** — a transaction holding `FOR UPDATE` row locks on a dead
+socket blocks every other submit by that learner until something reaps it.
+
+**The pool stays small on purpose.** Connections are per *instance* and the
+platform decides how many instances there are: 3 × 200 warm instances is 600
+sockets against a Neon compute granting ~112. Raising `DB_POOL_MAX` to "handle
+load" is how a busy hour becomes `too_many_connections` for everyone at once.
+Small pool, fail-fast acquisition, retry.
+
+**Retry is bounded by what is provably idempotent, and the line is `COMMIT`.**
+`withTransaction` retries the whole transaction on a serialization failure,
+deadlock or dropped connection — but *only* when the attempt died before
+`COMMIT` went on the wire. Past that the outcome is genuinely unknown (the
+server may well have committed), so it is wrapped in `NonRetryableDbError` and
+surfaced. On the untransacted HTTP path only **reads** retry: that path compiles
+`FieldValue.increment` into `jsonb_set(… current + $n …)`, so a blind retry pays
+a learner's XP twice. `src/lib/db/client.test.ts` pins all of it.
+
+**Server reliability does not reach the reader.** `recordPracticeSession` is
+fire-and-forget by contract, so before `postJsonWithRetry`
+(`src/lib/net/retry-post.ts`) one rejected `fetch` on a Tashkent mobile
+connection silently discarded a finished session, its XP and — if it was the
+day's only practice — the streak. Retries are **opt-in per call site**, gated on
+the write being keyed by a stable `submit_id`: `/api/sessions` and
+`/api/exams/submit` both are, and both dedupe inside the transaction that
+writes. A caller that cannot prove idempotence gets one attempt. 4xx is never
+retried, **429 included** — that window is minutes wide, so a retry a second
+later cannot succeed and only spends the reader's remaining budget.
+
+**An error nobody can count is an error nobody fixes.** The two halves are
+`onRequestError` in `src/instrumentation.ts` (uncaught throws — a server
+component, `generateMetadata`, middleware) and `apiError` (everything a route
+catches and turns into a 500, which is most of them). Both existed; both logged
+a shape only a human reading the stream could use. They now emit **one line of
+JSON each, in the same shape**, carrying a `fingerprint` — ids and digits masked
+— so one fault recurring across different rows groups into a single countable
+thing an alert can fire on, plus the `cause`, which is where `withTransaction`
+parks the original driver error.
+
+`register()` covers what no request hook can see. It logs `unhandledRejection`
+rather than letting Node kill an instance and every request in flight with it,
+and it prints one degraded-config line at boot: a missing `UPSTASH_*` pair
+leaves rate limits on a per-instance `Map`, which is indistinguishable from
+working until there are several instances and every stated limit has quietly
+been multiplied by their number.
+
 ### Real-user latency, not laptop latency
 
 `navigationTimingProps` (`src/lib/analytics/events.ts`, pure) puts `ttfb_ms`,
