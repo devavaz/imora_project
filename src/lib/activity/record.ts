@@ -1,3 +1,8 @@
+import { postJsonWithRetry } from "@/lib/net/retry-post";
+
+/** Attempts, not retries: one send plus two backoffs (~400ms, ~800ms). */
+const SESSION_POST_ATTEMPTS = 3;
+
 export type PracticeModule =
   | "reading"
   | "listening"
@@ -130,14 +135,22 @@ export async function recordPracticeSession(
       }
     }
 
-    const res = await fetch("/api/sessions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      keepalive: input.keepalive === true,
-      body: JSON.stringify(body),
-    });
+    // Retry only when the write is idempotent. `submit_id` is what makes it so
+    // — the endpoint dedupes on it — and it is not always present (a session
+    // with no `submitId` and no source+activityType pair has no stable key), so
+    // retrying unconditionally would pay some learners their XP twice to save
+    // others from losing it. The key decides, not the caller.
+    //
+    // Not on `keepalive` either: that path fires from a page that is unloading,
+    // and there is no runway for a second attempt.
+    const retryable =
+      typeof body.submit_id === "string" && input.keepalive !== true;
 
+    const res = await postJsonWithRetry("/api/sessions", body, {
+      attempts: retryable ? SESSION_POST_ATTEMPTS : 1,
+      keepalive: input.keepalive === true,
+    });
+    if (!res) return { ok: false, error: "network" };
     if (!res.ok) return { ok: false, error: `http-${res.status}` };
 
     // Notify live dashboards (home Skill shape, Daily Challenge, accuracy) so

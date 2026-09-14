@@ -2,30 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  AlignLeft,
-  ArrowRight,
-  BookOpen,
-  CheckSquare,
-  ChevronDown,
-  CircleHelp,
-  FileText,
-  GitBranch,
-  Image as ImageIcon,
-  Link2,
-  ListChecks,
-  ListOrdered,
-  ListTree,
-  MessageSquare,
-  StickyNote,
-  Table as TableIcon,
-  Target,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowRight, ChevronDown, Target } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader, PageShell } from "@/components/PageShell";
+import { PreviewBanner } from "@/components/drills/preview-banner";
+import { QuestionTypeArt } from "@/components/drills/question-type-art";
 import { cn } from "@/lib/utils";
 import type { QuestionType } from "@/data/cambridge/types";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
@@ -37,26 +20,6 @@ import {
 } from "@/lib/drills/type-accuracy";
 
 type LevelFilter = "All" | DrillDifficulty;
-
-const ICON_BY_TYPE: Record<QuestionType, LucideIcon> = {
-  true_false_not_given: CheckSquare,
-  yes_no_not_given: CheckSquare,
-  matching_headings: ListTree,
-  matching_information: Link2,
-  matching_features: ListOrdered,
-  matching_sentence_endings: AlignLeft,
-  multiple_choice: CircleHelp,
-  multiple_choice_multi: ListChecks,
-  sentence_completion: FileText,
-  summary_completion: BookOpen,
-  note_completion: StickyNote,
-  form_completion: StickyNote,
-  table_completion: TableIcon,
-  flow_chart_completion: GitBranch,
-  diagram_labeling: ImageIcon,
-  short_answer: MessageSquare,
-  map_labeling: ImageIcon,
-};
 
 interface DrillsClientProps {
   listeningCounts: Record<QuestionType, number>;
@@ -208,7 +171,6 @@ export function DrillsClient({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {activeTypes.map(({ type, label, slug }) => {
-                const Icon = ICON_BY_TYPE[type];
                 const count = counts[type] ?? 0;
                 const disabled = count === 0;
                 const mine = byType[type];
@@ -223,60 +185,57 @@ export function DrillsClient({
                 const card = (
                   <Card
                     className={cn(
-                      "flex flex-col justify-between min-h-[160px] relative overflow-hidden h-full transition-all duration-200",
+                      "relative flex h-full min-h-[172px] flex-col justify-between overflow-hidden transition-all duration-200",
                       disabled
-                        ? "opacity-60 cursor-not-allowed"
-                        : "cursor-pointer hover:ring-brand-primary/25 hover:border-brand-primary/15 group-hover:shadow-md",
-                      isWeakest && "ring-2 ring-amber-400/70 border-amber-300",
+                        ? "cursor-not-allowed opacity-60"
+                        : "cursor-pointer hover:border-brand-primary/15 hover:ring-brand-primary/25 group-hover:shadow-md",
+                      isWeakest && "border-amber-300 ring-2 ring-amber-400/70",
                     )}
                   >
-                    <CardContent className="pt-1 pb-3 flex-1 flex flex-col gap-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div
-                          className={cn(
-                            "h-9 w-9 rounded-lg flex items-center justify-center border transition-colors shrink-0",
-                            disabled
-                              ? "bg-secondary border-border text-muted-foreground/60"
-                              : "bg-brand-surface border-brand-primary/15 text-brand-primary group-hover:border-brand-primary/30",
-                          )}
-                        >
-                          <Icon className="h-4 w-4" strokeWidth={1.75} />
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          {!isListening && selectedLevel !== "All" && (
-                            <Badge
-                              variant="outline"
-                              className="text-xsmall px-1.5 py-0 border-border/70 bg-background/50 font-medium capitalize"
-                            >
-                              {selectedLevel}
-                            </Badge>
-                          )}
-                          {mine && mine.total >= MIN_QUESTIONS_FOR_VERDICT && (
-                            <Badge
-                              variant="outline"
-                              className={cn(
-                                "text-xsmall px-1.5 py-0 font-mono normal-case tracking-normal",
-                                accuracyTone(mine.accuracy),
-                              )}
-                              title={`Your last ${mine.total} questions of this type: ${mine.correct} correct`}
-                            >
-                              {Math.round(mine.accuracy * 100)}%
-                            </Badge>
-                          )}
+                    {/* The type's own shape on the page, the way the Writing
+                        and Speaking hubs lead their cards. A glyph could not
+                        tell the two three-way types apart, nor form from note
+                        completion, nor map from diagram — the handout can. */}
+                    <PreviewBanner className={disabled ? "opacity-40 grayscale" : undefined}>
+                      <QuestionTypeArt type={type} />
+                    </PreviewBanner>
+
+                    {/* Only what varies rides on the banner: the reader's own
+                        score on this type, and the one type that is their
+                        weakest. The drill count is a fact about every card, so
+                        it sits in the foot where the eye already scans. */}
+                    {(isWeakest || (mine && mine.total >= MIN_QUESTIONS_FOR_VERDICT)) && (
+                      <div className="pointer-events-none absolute inset-x-2 top-2 flex items-start justify-between gap-2">
+                        {isWeakest ? (
                           <Badge
                             variant="outline"
-                            className="text-xsmall px-1.5 py-0 border-border/70 bg-background/50 font-mono normal-case tracking-normal"
+                            className="border-amber-300 bg-amber-50 text-xsmall font-semibold text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
                           >
-                            {isListening
-                              ? `${count} drill${count === 1 ? "" : "s"}`
-                              : `${count} q`}
+                            Weakest
                           </Badge>
-                        </div>
+                        ) : (
+                          <span />
+                        )}
+                        {mine && mine.total >= MIN_QUESTIONS_FOR_VERDICT && (
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "text-xsmall px-1.5 py-0 font-mono normal-case tracking-normal backdrop-blur-sm",
+                              accuracyTone(mine.accuracy),
+                            )}
+                            title={`Your last ${mine.total} questions of this type: ${mine.correct} correct`}
+                          >
+                            {Math.round(mine.accuracy * 100)}%
+                          </Badge>
+                        )}
                       </div>
+                    )}
+
+                    <CardContent className="flex flex-1 flex-col gap-3 pb-3 pt-3">
                       <div className="space-y-1">
                         <h4
                           className={cn(
-                            "text-sm font-semibold tracking-tight leading-snug",
+                            "text-[15px] font-semibold tracking-tight leading-snug",
                             disabled
                               ? "text-foreground/70"
                               : "text-foreground group-hover:text-brand-primary transition-colors",
@@ -301,16 +260,16 @@ export function DrillsClient({
                         )}
                       </div>
                     </CardContent>
-                    <div className="py-2.5 px-4 flex items-center justify-between text-[11px] bg-secondary/25 border-t border-border/30">
-                      <span className="text-xsmall text-muted-foreground/55 font-mono uppercase tracking-wider">
+                    <div className="flex items-center justify-between gap-2 border-t border-border/30 bg-secondary/25 px-4 py-2.5 text-[11px]">
+                      <span className="min-w-0 truncate font-mono uppercase tracking-wider text-muted-foreground/55">
                         {disabled
                           ? "unavailable"
-                          : isWeakest
-                            ? "your weakest type"
-                            : ""}
+                          : isListening
+                            ? `${count} drill${count === 1 ? "" : "s"}`
+                            : `${count} question${count === 1 ? "" : "s"}${selectedLevel === "All" ? "" : ` · ${selectedLevel}`}`}
                       </span>
                       {!disabled && (
-                        <span className="text-[11px] font-semibold text-muted-foreground group-hover:text-brand-primary flex items-center gap-1 transition-colors">
+                        <span className="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-muted-foreground transition-colors group-hover:text-brand-primary">
                           <span>Start drill</span>
                           <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
                         </span>

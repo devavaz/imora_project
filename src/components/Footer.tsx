@@ -42,6 +42,7 @@ const PRACTISE = [
 const PLAN = [
   { href: "/admission", label: "Study destinations" },
   { href: "/kasb", label: "Career maps" },
+  { href: "/majors", label: "Majors map" },
 ] as const;
 
 const COMPANY = [

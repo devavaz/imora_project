@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { CaretRight, Check, CheckCircle, Lightning, Sparkle } from "@phosphor-icons/react";
+import { CaretRight, Check, CheckCircle, Flame, Star } from "@phosphor-icons/react";
 
 import Navbar from "@/components/Navbar";
 import AnimatedNumber from "@/components/AnimatedNumber";
@@ -171,14 +171,14 @@ export function LessonClient({
            track), so pills would fight it for attention. */
         <div className="flex flex-none items-center gap-3 max-sm:gap-2">
           <div id="xp-pill" className="flex items-center gap-1" title={`${xp} XP`}>
+            <Star size={18} weight="fill" className="text-amber-500" />
             <AnimatedNumber value={xp} className="text-sm font-bold tabular-nums text-muted" />
-            <Sparkle size={18} className="text-muted" />
           </div>
           <div className="flex items-center gap-1" title={`${streak}-day streak`}>
+            <Flame size={18} weight="fill" className="text-orange-500" />
             {streak > 0 && (
               <span className="text-sm font-bold tabular-nums text-muted">{streak}</span>
             )}
-            <Lightning size={18} weight="fill" className="text-brand-primary" />
           </div>
         </div>
       }

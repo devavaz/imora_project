@@ -41,6 +41,15 @@ import {
   type RiasecType,
 } from "@/data/kasb/quiz";
 import type { FieldSlug } from "@/data/kasb/layout";
+// Only what this module *uses*; the names it merely passes on are re-exported
+// further down, and a re-export creates no local binding.
+import {
+  answeredCount,
+  compassPointOf,
+  correlate,
+  correlateVectors,
+} from "@/lib/quiz/riasec";
+import { isValidFor, packFixed, unpackFixed, type FixedSpec } from "@/lib/quiz/codec";
 
 // `quiz-model` takes only the `Answers` *type* back from here, so this reads as
 // a cycle to a human and is none to the bundler — the type is erased.
@@ -74,22 +83,13 @@ function optionCount(index: number): number {
   return card.options.length;
 }
 
-/** Whether a raw array could have come from this deck. */
-export function isValidAnswers(raw: unknown): raw is Answers {
-  if (!Array.isArray(raw) || raw.length !== CARD_COUNT) return false;
-  return raw.every((v, i) => Number.isInteger(v) && v >= 0 && v < optionCount(i));
-}
-
 /* ── The URL code ──────────────────────────────────────────────────────────
  *
- * The answers *are* the result, so they are also the share link: a friend who
- * opens a forwarded code rebuilds the same page with no database row, no id to
- * expire and nothing stored about a person who has not signed up. Three
- * answers pack into one character.
+ * The packing itself is `lib/quiz/codec.ts`, shared with the majors quiz. What
+ * stays here is the part that is a property of *this bank*: how wide each card
+ * is, where the areas bitmask rides, and the version character.
  */
 
-const ALPHABET =
-  "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
 /**
  * Bumped when the deck changes shape **or when an item changes meaning**; an
  * old code then reads as invalid.
@@ -102,9 +102,12 @@ const ALPHABET =
  * complaint and rebuild a page from answers given to different questions —
  * the one failure mode this scheme has, and the reason the version is a
  * property of the *bank* rather than of the packing.
+ *
+ * It is also this bank's **namespace**: the majors quiz uses its own character,
+ * so neither quiz's codes can ever decode as the other's.
  */
 const VERSION = "5";
-const GROUPS = Math.ceil(CARD_COUNT / 3);
+
 /**
  * The areas mask rides in its own two characters at the end, outside the
  * three-to-a-character packing.
@@ -112,41 +115,26 @@ const GROUPS = Math.ceil(CARD_COUNT / 3);
  * Every other card answers in two bits; this one answers in eight, and widening
  * the packer to the widest card would have cost every card four times the room
  * for the benefit of one. Two characters carry twelve bits, so the mask fits
- * with an area to spare.
+ * with four areas to spare.
  */
-const MASK_CHARS = 2;
-const CODE_LENGTH = 1 + GROUPS + MASK_CHARS;
+const SPEC: FixedSpec = {
+  version: VERSION,
+  count: CARD_COUNT,
+  optionCount,
+  mask: { at: CARD_INDEX.areas, bits: AREA_COUNT, chars: 2 },
+};
+
+/** Whether a raw array could have come from this deck. */
+export function isValidAnswers(raw: unknown): raw is Answers {
+  return isValidFor(raw, SPEC);
+}
 
 export function encodeAnswers(answers: Answers): string {
-  let out = VERSION;
-  for (let g = 0; g < GROUPS; g++) {
-    const a = answers[g * 3] ?? 0;
-    const b = answers[g * 3 + 1] ?? 0;
-    const c = answers[g * 3 + 2] ?? 0;
-    out += ALPHABET[(a & 3) * 16 + (b & 3) * 4 + (c & 3)];
-  }
-  const mask = (answers[CARD_INDEX.areas] ?? 0) & ((1 << AREA_COUNT) - 1);
-  return out + ALPHABET[(mask >> 6) & 63] + ALPHABET[mask & 63];
+  return packFixed(answers, SPEC);
 }
 
 export function decodeAnswers(code: string | null | undefined): Answers | null {
-  if (!code || code.length !== CODE_LENGTH || code[0] !== VERSION) return null;
-  const out: number[] = [];
-  for (let g = 0; g < GROUPS; g++) {
-    const n = ALPHABET.indexOf(code[g + 1]);
-    if (n < 0) return null;
-    out.push((n >> 4) & 3, (n >> 2) & 3, n & 3);
-  }
-  out.length = CARD_COUNT;
-
-  const hi = ALPHABET.indexOf(code[GROUPS + 1]);
-  const lo = ALPHABET.indexOf(code[GROUPS + 2]);
-  if (hi < 0 || lo < 0) return null;
-  // The areas slot was written as 0 by the packing loop above, since two bits
-  // cannot hold it. Its real value is the suffix.
-  out[CARD_INDEX.areas] = (hi << 6) | lo;
-
-  return isValidAnswers(out) ? out : null;
+  return unpackFixed(code, SPEC);
 }
 
 /* ── The profile ───────────────────────────────────────────────────────── */
@@ -184,67 +172,22 @@ export function riasecProfile(answers: DraftAnswers): RiasecProfile {
   ) as RiasecProfile;
 }
 
-/** The types this reader leans toward, strongest first — their Holland code. */
-export function hollandCode(profile: RiasecProfile, n = 3): RiasecType[] {
-  return [...TYPES].sort((a, b) => profile[b] - profile[a]).slice(0, n);
-}
-
-function values(profile: RiasecProfile): number[] {
-  return TYPES.map((t) => profile[t]);
-}
-
-function mean(xs: readonly number[]): number {
-  return xs.reduce((a, b) => a + b, 0) / xs.length;
-}
-
-/**
- * Pearson correlation between two six-point profiles.
- *
- * Returns 0 rather than NaN for a profile with no variance — a reader who gave
- * every type the same answer has expressed no direction, and the honest score
- * against every field is "nothing to go on", not "undefined".
+/*
+ * `correlate`, `correlateVectors`, `hollandCode` and `isFlatProfile` moved to
+ * `lib/quiz/riasec.ts` when the majors quiz needed them too. They are
+ * re-exported here so that not one of this module's callers had to change —
+ * which is what makes `quiz-core.test.ts` a regression net for the move rather
+ * than a file that had to be edited alongside it.
  */
-export function correlate(a: RiasecProfile, b: RiasecProfile): number {
-  return correlateVectors(values(a), values(b));
-}
-
-/**
- * Pearson correlation between two equal-length vectors.
- *
- * The six-type version above is the one Holland's model is expressed in; this
- * is the same arithmetic over however many numbers it is handed, so that
- * `fieldSimilarity` can compare two fields on all twenty-four basic interests
- * rather than on the six types stacked above them.
- */
-export function correlateVectors(xs: readonly number[], ys: readonly number[]): number {
-  const mx = mean(xs);
-  const my = mean(ys);
-  let num = 0;
-  let dx = 0;
-  let dy = 0;
-  for (let i = 0; i < xs.length; i++) {
-    const x = xs[i] - mx;
-    const y = ys[i] - my;
-    num += x * y;
-    dx += x * x;
-    dy += y * y;
-  }
-  const den = Math.sqrt(dx * dy);
-  return den === 0 ? 0 : num / den;
-}
-
-/**
- * Whether the reader has expressed a direction at all.
- *
- * True for someone who answered every scene the same way, and for someone who
- * has answered none. The result page needs to know: six fields presented as
- * "closest to you" off a flat profile would be six fields presented as a
- * finding when they are alphabetical noise.
- */
-export function isFlatProfile(profile: RiasecProfile): boolean {
-  const xs = values(profile);
-  return Math.max(...xs) - Math.min(...xs) < 0.25;
-}
+export {
+  correlate,
+  correlateVectors,
+  hollandCode,
+  isFlatProfile,
+  typePoint,
+  TYPE_POINTS,
+  answeredCount,
+} from "@/lib/quiz/riasec";
 
 /* ── Comparing fields ──────────────────────────────────────────────────── */
 
@@ -379,79 +322,19 @@ export function rankAllFields(answers: DraftAnswers): FieldScore[] {
 /* ── The compass ───────────────────────────────────────────────────────── */
 
 /**
- * Where each type sits on the hexagon: 60° apart, in RIASEC order.
- *
- * This is Holland's own calculus — the order is the model, and it is why R
- * lands opposite S and I opposite E. Everything the dial draws comes from
- * these six angles, so the picture cannot disagree with the scoring.
- */
-const ANGLE: Record<RiasecType, number> = Object.fromEntries(
-  TYPES.map((t, i) => [t, (i * Math.PI) / 3]),
-) as Record<RiasecType, number>;
-
-/**
- * A type's place on the dial, in the −1…1 space the SVG draws in.
- *
- * The axes are **Prediger's (1982)**: People–Things across, Data–Ideas up. They
- * are not a second model bolted on — they are the standard two-dimensional
- * reduction of this same hexagon, and taking them straight off the angles is
- * what reproduces his mapping exactly: Social is pure People, Realistic pure
- * Things, Investigative a blend of Things and Ideas, Enterprising a blend of
- * People and Data, Conventional of Data and Things.
- */
-export function typePoint(type: RiasecType): { x: number; y: number } {
-  return { x: -Math.cos(ANGLE[type]), y: Math.sin(ANGLE[type]) };
-}
-
-export const TYPE_POINTS = TYPES.map((type) => ({ type, ...typePoint(type) }));
-
-/** Nobody answers the extremes, so the dial would never leave its middle. */
-const GAIN = 1.7;
-/** The dot stays inside the face rather than sitting on the rim. */
-const MAX_R = 0.92;
-
-/**
  * Where this reader sits: x from Things (−1) to People (+1), y from Data (−1)
  * to Ideas (+1).
  *
- * The profile is **centred before it is plotted**, for the same reason the
- * match is a correlation: without it a reader who likes everything and one who
- * likes nothing both plot as a strong lean toward whichever types happen to
- * sit where the hexagon is densest. Centred, both land in the middle — which
- * is what an undifferentiated profile means.
+ * The hexagon geometry is `lib/quiz/riasec.ts`, because plotting six numbers is
+ * not a property of this bank. Reading six numbers *out of a deck* is, so that
+ * half stays here — which is the split that let the majors quiz draw the same
+ * dial without forking the compass component.
  */
 export function compassPoint(answers: DraftAnswers): { x: number; y: number } {
-  const profile = riasecProfile(answers);
-  const centre = mean(values(profile));
-
-  let x = 0;
-  let y = 0;
-  let weight = 0;
-  for (const type of TYPES) {
-    const w = profile[type] - centre;
-    const at = typePoint(type);
-    x += w * at.x;
-    y += w * at.y;
-    weight += Math.abs(w);
-  }
-  if (weight === 0) return { x: 0, y: 0 };
-
-  x = (x / weight) * GAIN;
-  y = (y / weight) * GAIN;
-  const r = Math.hypot(x, y);
-  if (r > MAX_R) {
-    x = (x / r) * MAX_R;
-    y = (y / r) * MAX_R;
-  }
-  return { x, y };
+  return compassPointOf(riasecProfile(answers));
 }
 
 /* ── Progress ──────────────────────────────────────────────────────────── */
-
-/** How many cards have been dealt with. */
-export function answeredCount(answers: ReadonlyArray<number | null>): number {
-  return answers.filter((v) => v !== null).length;
-}
 
 /**
  * Whether the reader may stop here and take the result they have.

@@ -81,7 +81,17 @@
    * screens where a green button lands close to the rail.
    *
    * Every ratio below is measured against the surface actually behind that
-   * token. The active label sits on the fill, not on the ground. */
+   * token. The active label sits on the fill, not on the ground.
+   *
+   * **The promo bar shares this ground.** `SaleBanner` paints itself
+   * `var(--rail-bg)`, so the rail down the left and the bar across the top are
+   * one L-shaped surface — it was the last piece of chrome still in the brand
+   * green, and acid green against teal was the near-adjacent pairing warned
+   * about two paragraphs up. `--rail-edge` still runs up the join and should:
+   * a 1px fold in one colour is the rail's edge, where a hue change was a
+   * seam. Moving this token
+   * moves the bar with it; its tag icon reads `--rail-accent` under the same
+   * graphic-only rule. */
   --rail-bg: #1f5560;                    /* L* 33.2 · 7.82:1 vs the page     */
   --rail-edge: #153a41;
   --rail-foot: #1b4a54;                  /* recedes; on a lighter ground a
@@ -166,6 +176,8 @@
   --color-module-speaking-surface: #e7f8f1;
   --color-module-software: #0284c7;           /* sky */
   --color-module-software-surface: #e5f2fb;
+  --color-module-career: #0d9488;             /* teal */
+  --color-module-career-surface: #e2f5f2;
   --color-module-drill: #f59e0b;              /* amber */
   --color-module-drill-surface: #fef3e2;
 
@@ -900,15 +912,6 @@ body {
 .font-reading {
   font-family: var(--font-reading), Georgia, "Times New Roman", serif;
 }
-/* Warm paper grain — a faint fibrous texture layered under content. */
-.paper-grain {
-  background-color: var(--color-paper);
-  background-image:
-    radial-gradient(circle at 1px 1px, rgba(30, 27, 22, 0.025) 1px, transparent 0),
-    radial-gradient(circle at 7px 9px, rgba(30, 27, 22, 0.018) 1px, transparent 0);
-  background-size: 11px 11px, 17px 17px;
-}
-
 /* Deep "exam hall" backdrop for bookend screens — paper with a soft vignette. */
 .exam-hall-bg {
   background-color: var(--color-paper);
@@ -917,14 +920,6 @@ body {
     radial-gradient(ellipse 120% 80% at 50% 120%, rgba(37, 52, 76, 0.06), transparent 55%),
     radial-gradient(circle at 1px 1px, rgba(30, 27, 22, 0.022) 1px, transparent 0);
   background-size: 100% 100%, 100% 100%, 11px 11px;
-}
-
-/* Hairline double rule used as a decorative divider. */
-.rule-double {
-  border: 0;
-  height: 4px;
-  border-top: 1px solid var(--color-rule-strong);
-  border-bottom: 1px solid var(--color-rule-strong);
 }
 
 @keyframes hall-rise {
@@ -957,6 +952,40 @@ body {
   100% { opacity: 1; transform: scale(1); filter: blur(0); }
 }
 .stamp-in { animation: stamp-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both; }
+
+/* The sheet settles, then the band lands on it — that order is the whole
+   gesture, so under reduced motion both simply arrive. */
+@media (prefers-reduced-motion: reduce) {
+  .hall-rise,
+  .hall-rise-1,
+  .hall-rise-2,
+  .hall-rise-3,
+  .hall-rise-4,
+  .hall-rise-5,
+  .seal-in,
+  .seal-rotate,
+  .stamp-in {
+    animation: none !important;
+  }
+}
+
+/* The score report is a form, so print it as one. This is what keeps the
+   paper metaphor true rather than decorative: the backdrop, the action strip
+   and the app chrome all drop, and the sheet prints flat on the page at its
+   own width. */
+@media print {
+  .score-report {
+    box-shadow: none !important;
+    border-color: #999 !important;
+    max-width: 100% !important;
+    animation: none !important;
+    break-inside: avoid;
+  }
+  .score-report ~ .report-actions,
+  .report-actions {
+    display: none !important;
+  }
+}
 
 /* ════════════════════════ Imora Landing — "Calibrated" ════════════════════════
    A premium editorial system scoped to .imora-landing. Cool paper canvas,
@@ -1553,6 +1582,45 @@ body {
   .university-marquee::-webkit-scrollbar { display: none; }
 }
 
+/* ── The screens filmstrip ────────────────────────────────────────────────
+   `landing/screens.tsx` lays its six frames in one row that the reader drags
+   or flicks. Two things live here rather than in the component:
+
+   The scrollbar is hidden. A native horizontal bar under a row of product
+   screenshots reads as part of the picture — the same reason
+   `.university-marquee` hides its own — and the affordance is carried instead
+   by the fade, the arrows and the grab cursor.
+
+   The fade is one mask driven by two variables the component sets as it
+   scrolls, rather than three hand-written classes for the three states. It
+   only ever fades the side that still has strip behind it: a permanent fade
+   on the left edge would dim the first frame while the row is already at its
+   start, which says "there is more back there" when there is not. */
+.imora-landing .filmstrip {
+  --fade-l: 0px;
+  --fade-r: 0px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    #000 var(--fade-l),
+    #000 calc(100% - var(--fade-r)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    #000 var(--fade-l),
+    #000 calc(100% - var(--fade-r)),
+    transparent 100%
+  );
+  transition: --fade-l 200ms linear, --fade-r 200ms linear;
+}
+.imora-landing .filmstrip::-webkit-scrollbar {
+  display: none;
+}
+
 /* ── Hairline divider ── */
 .hairline {
   height: 1px;
@@ -1793,37 +1861,78 @@ body {
 }
 
 /* ════════════════════ XP fly-in ════════════════════ */
-/* Badge flies from source to the XP pill in the header using custom-properties
-   set inline. The arc comes from the vertical ease + lateral timing split. */
+/* The reward flight (components/XpFlyIn.tsx). Four beats, not one glide:
+   the badge pops out of the button, HOLDS long enough to be read, arcs up and
+   over, then shrinks into the header pill. The hold is the point — a badge
+   that leaves the moment it appears is a flicker the learner never reads, and
+   reading "+25 XP" is the whole reward. Each beat carries its own easing, so
+   the element's own `animation-timing-function` is `linear`. */
 @keyframes xp-fly {
   0% {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.5);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
   }
-  25% {
-    transform: translate(
-      calc(-50% + var(--fly-dx) * 0.15),
-      calc(-50% + var(--fly-dy) * 0.05 - 18px)
-    ) scale(1.15);
+  /* Out of the button, overshooting. */
+  11% {
+    transform: translate(-50%, calc(-50% - 16px)) scale(1.16);
     opacity: 1;
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  }
+  20% {
+    transform: translate(-50%, calc(-50% - 19px)) scale(1);
+    opacity: 1;
+    animation-timing-function: linear;
+  }
+  /* The hold. */
+  42% {
+    transform: translate(-50%, calc(-50% - 19px)) scale(1);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.9, 0.6);
+  }
+  /* Apex — it climbs before it turns toward the pill, which is what makes the
+     path read as thrown rather than dragged. */
+  70% {
+    transform: translate(
+      calc(-50% + var(--fly-dx) * 0.4),
+      calc(-50% + var(--fly-dy) * 0.22 - 48px)
+    ) scale(0.95);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.55, 0, 0.2, 1);
+  }
+  /* Landed. The pill pops on this beat, not on the last one. */
+  90% {
+    transform: translate(
+      calc(-50% + var(--fly-dx)),
+      calc(-50% + var(--fly-dy))
+    ) scale(0.42);
+    opacity: 1;
+    animation-timing-function: ease-out;
   }
   100% {
     transform: translate(
       calc(-50% + var(--fly-dx)),
       calc(-50% + var(--fly-dy))
-    ) scale(0.55);
-    opacity: 0.7;
+    ) scale(0.28);
+    opacity: 0;
   }
+}
+/* The ring the badge leaves behind on the button it came from. */
+@keyframes xp-halo {
+  0%   { transform: translate(-50%, -50%) scale(0.3); opacity: 0.55; }
+  70%  { opacity: 0.14; }
+  100% { transform: translate(-50%, -50%) scale(2.8); opacity: 0; }
 }
 /* Pulse on the target pill when the XP badge arrives. */
 @keyframes xp-pill-pop {
   0%   { transform: scale(1); }
-  40%  { transform: scale(1.18); }
-  70%  { transform: scale(0.96); }
+  35%  { transform: scale(1.26); }
+  62%  { transform: scale(0.95); }
+  82%  { transform: scale(1.06); }
   100% { transform: scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .xp-fly, .xp-pill-pop { animation: none !important; }
+  .xp-fly, .xp-halo, .xp-pill-pop { animation: none !important; }
 }
 
 /* Dashboard stat cards (StatHoverCard). The card grows out of the pill it
@@ -1923,6 +2032,34 @@ body {
    the drawing of it is decoration. */
 @media (prefers-reduced-motion: reduce) {
   .gp-beat-new::before { animation: none; }
+}
+
+/* A beat is one titled section, so it opens with its own heading. The one
+   exception is a section too long to hand over in one press: that continuation
+   has no heading of its own, so it is given this line instead — the section it
+   belongs to, and the word "davomi". Set as a label rather than as a heading,
+   because it names something the reader is already inside rather than
+   introducing something new. */
+.lesson-prose .lesson-continued {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: color-mix(in oklab, var(--foreground) 55%, transparent);
+}
+
+.lesson-prose .lesson-continued span {
+  flex: none;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  padding: 0.0625rem 0.4375rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
 }
 
 /* ════════════════════ Lesson practice ════════════════════ */
@@ -2055,10 +2192,17 @@ body {
    "now": today's practice cell, the open application stage, and the one skill
    still under target (dim, because that one is a warning rather than a pulse
    of progress). Slow and low-contrast on purpose; three looping highlights on
-   one screen is as much as the page can carry without becoming a carousel. */
+   one screen is as much as the page can carry without becoming a carousel.
+
+   The ring colour is `--pf-accent-rgb`, not a literal green: Pillars sets it
+   per card (see `CARD_ACCENT` in pillars.tsx) so the one figure still moving
+   after the reveal pulses in *that card's own* hue instead of every card's
+   breathing dot converging on the same green. Nothing else that reaches this
+   keyframe sets the variable, so it falls back to the brand green exactly as
+   before. */
 @keyframes pf-breathe {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(109, 184, 2, 0.5); }
-  55% { box-shadow: 0 0 0 4px rgba(109, 184, 2, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--pf-accent-rgb, 109, 184, 2), 0.5); }
+  55% { box-shadow: 0 0 0 4px rgba(var(--pf-accent-rgb, 109, 184, 2), 0); }
 }
 @keyframes pf-breathe-dim {
   0%, 100% { box-shadow: 0 0 0 0 rgba(12, 23, 17, 0.16); }
@@ -2071,11 +2215,33 @@ body {
   animation: pf-breathe-dim 2.8s ease-out 1.2s infinite;
 }
 
+/* A framed screenshot arriving — the gallery in `landing/screens.tsx`.
+
+   It is its own state rather than `pf-pop` because `pf-pop` scales from 0.55,
+   which is drawn for a 20px glyph inside a diagram; on a 1000px-wide window
+   frame the same rule reads as the page zooming. A photograph on a page gets
+   lifted and set down, so that is the move: a few pixels of rise under a fade,
+   over slightly longer than the diagram reveals take, because the thing
+   arriving is large. Staggered per frame by an inline `transition-delay`, the
+   way every other member of this family is. */
+.imora-landing .pf-lift {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 620ms ease-out,
+    transform 720ms cubic-bezier(0.22, 0.72, 0.2, 1);
+}
+.imora-landing .pillars-live .pf-lift {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .imora-landing .pf-grow,
   .imora-landing .pf-grow-c,
   .imora-landing .pf-rise,
   .imora-landing .pf-pop,
+  .imora-landing .pf-lift,
   .imora-landing .pf-fade {
     transform: none;
     opacity: 1;
@@ -2087,6 +2253,33 @@ body {
   }
   .imora-landing .pillars-live .pf-breathe,
   .imora-landing .pillars-live .pf-breathe-dim {
+    animation: none;
+  }
+}
+
+/* Pillars' stage swap. `PillarStage` remounts a fresh element on every tab
+   click (`key={p.step}`), and this is the one animation that plays on that
+   mount — a plain fade-and-rise rather than anything keyed to scroll
+   position, because a tab click can happen at any time, not just the first
+   time the section is seen. Kept separate from the `.pf-*` family above:
+   those are all *reveal-once-then-rest* states driven by `.pillars-live`,
+   where this one is a `<div key=...>` mount animation that has to replay on
+   every single switch. */
+@keyframes pillar-stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.imora-landing .pillar-stage-in {
+  animation: pillar-stage-in 360ms cubic-bezier(0.22, 0.72, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .imora-landing .pillar-stage-in {
     animation: none;
   }
 }
@@ -2253,12 +2446,13 @@ body {
 /* ── Testimonials: the ground, the highlighter, the swap ──────────────────
    Three rules, and the middle one is the section.
 
-   `.tm-glow` is a single soft green pool behind the quote. Display type on
-   flat white drifts — it has no edge anywhere near it to be measured against —
-   and a card would fix that by putting the sentence in a box, which is the one
-   thing a quote must not look like. A masked radial gives it a centre of
-   gravity and no border. Masked, not clipped, for the same reason `.row-dots`
-   was: a gradient that stops on its own bounding box reads as a rendering bug.
+   `.tm-glow` is gone, and so is the reasoning it carried: a soft green pool
+   gave the quote a centre of gravity while it floated on flat white, on the
+   argument that a card was the one thing a quote must not look like. The quote
+   is on a card now (see the header of testimonials.tsx — the blocks either
+   side of it converged on one sheet, and an exception is only legible against
+   a rule), so the sheet's own edge does that job and a radial bleeding out
+   from behind a bordered card reads as a halo, not as gravity.
 
    `.tm-mark` is the highlighter, and it is painted as a *background width* —
    one composited property, no reflow of the sentence it crosses, and it wraps
@@ -2279,15 +2473,6 @@ body {
 
    `.tm-slide` fades each quote in on mount; the figure is keyed on the voice,
    so switching a quote replaces the node and replays both animations. */
-.imora-landing .tm-glow {
-  background: radial-gradient(
-    58% 52% at 50% 40%,
-    rgba(var(--green-rgb), 0.14) 0%,
-    rgba(var(--green-rgb), 0.05) 46%,
-    transparent 72%
-  );
-}
-
 .imora-landing .tm-mark {
   background-image: linear-gradient(
     rgba(var(--green-rgb), 0.3),

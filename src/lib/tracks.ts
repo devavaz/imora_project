@@ -53,6 +53,7 @@ import {
   CalendarCheck,
   GraduationCap,
   Buildings,
+  Bank,
   Handshake,
   Compass,
   Headphones,
@@ -62,10 +63,13 @@ import {
   Megaphone,
   Path,
   Signpost,
+  MapTrifold,
   Barbell,
   RocketLaunch,
   PencilSimpleLine,
   Microphone,
+  Brain,
+  Briefcase,
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
 
@@ -172,9 +176,9 @@ export type NavItem = {
  * so the next surface is a line in a panel rather than an argument about which
  * existing row dies for it.
  *
- * Two rows use it: Drills, which has to grow a child per skill, and Future,
- * which had five. It is not a general nesting mechanism. **Only the long tail
- * groups** —
+ * Three rows use it: Drills, which has to grow a child per skill; Lessons,
+ * which has to grow a child per subject; and Future, which had five. It is not
+ * a general nesting mechanism. **Only the long tail groups** —
  * anything a learner opens daily stays a flat row, because a flyout trades
  * rail height for a click and that is a bad trade for Today, the drills and
  * Mock Tests. `mobileItems` is the existing declaration of which surfaces
@@ -287,13 +291,12 @@ export type Track = {
  *
  * **Two sections in the panel, because the group asks two questions.** The
  * children shipped in one unheaded block, which read as equivalent doors onto
- * the same thing. They are not: the quiz and the map answer *what work* (a
- * field, a job, what it pays, whether AI eats it) and they feed each other —
- * the quiz's whole output is a shortlist of plates on the map. Admission
- * answers *where you go and how you get in*, a different act on a different
- * clock: countries, packages, tuition, a language gate. A reader who has not
- * chosen a field is not shopping for a visa, and one already holding an offer
- * is done with the map.
+ * the same thing. They are not: Career answers *what work* (a field, a job,
+ * what it pays, whether AI eats it) and Study Abroad answers *what you study
+ * and where* — a different act on a different clock: a subject, a country, a
+ * package, tuition, a language gate. A reader who has not chosen a field is
+ * not shopping for a visa, and one already holding an offer is done with the
+ * job map.
  *
  * Headers are affordable in a 280px panel in a way they are not in a 200px
  * rail — that width is the reason `NavGroup.panel` is `NavSection[]` at all.
@@ -303,12 +306,22 @@ export type Track = {
  * is the duplication `NavSection.header` warns about, and "Study Abroad" names
  * what the section grows into.
  *
- * Career Quiz sits above Job Map because it is the row for the reader who
- * cannot use the other one yet. The map is fifty-five fields, which is the
- * right shape for somebody who already knows their field and the wrong one for
- * the majority who do not — for them the grid *is* the question. It used to be
- * a card above that grid, which meant the answer was only ever found by someone
- * who had already walked into the question.
+ * **Majors are filed under Study Abroad, not Career.** They were in Career
+ * once, on the reasoning that both quizzes ask a reader who they are. But a
+ * major is not a job: it is the thing you apply to, it is what a package is
+ * bought to get into, and `Major.isced` is literally the join key onto the
+ * university corpus that Universities lists — so Majors Map's own panel is
+ * already answering "which universities teach this". Filed beside Job Map it
+ * described a career decision it does not make; filed here it is the first
+ * step of the section it feeds.
+ *
+ * Each section leads with its quiz, and the quiz is the row for the reader who
+ * cannot use the map yet. Job Map is fifty-five fields and Majors Map is a
+ * comparable grid, which is the right shape for somebody who already knows
+ * their field and the wrong one for the majority who do not — for them the
+ * grid *is* the question. The career quiz used to be a card above that grid,
+ * which meant the answer was only ever found by someone who had already walked
+ * into the question.
  *
  * `/kasb/test`'s match has to be checked before Job Map's, and Job Map's has to
  * exclude it: `/kasb/test` starts with `/kasb`, so a bare prefix test lights
@@ -320,17 +333,31 @@ export type Track = {
  * see that a consultant call or a university browser existed — the section read
  * as one page. Rows are what a sidebar is for. That cost 1-on-1 Strategy its
  * `useState` and bought it `/admission/strategy`: a rail row cannot select
- * somebody else's local state, so every pane needed a URL. Universities keeps
- * its `soon` mark rather than being held back — it is a Coming Soon shell
- * (noindex, `UniversitiesBrowser` mounted by no route), and hiding what is
- * coming makes the section look smaller than it is.
+ * somebody else's local state, so every pane needed a URL. Universities was a
+ * Coming Soon shell when these rows were written and carried a `soon` mark; it
+ * ships a researched, cited, indexable list now, and the mark is gone with it.
  *
- * The hub's own tab strip stays where it is all the same: **the rail is desktop
- * only** (min-[901px]), so on a phone that strip is one of the two doors to
- * Strategy and Universities — the other being the bottom bar's Future slot,
- * which lands on the Job Map. It stays on `/admission` *only*, though; Strategy
- * and Universities each carried a copy, which opened both pages with a strip
- * whose one lit cell named the page already on screen.
+ * The hub's tab strip is **mobile-only** (`min-[901px]:hidden`) as of the same
+ * reasoning taken one step further. These three rows *are* this section's
+ * navigation wherever the rail exists, so the strip under the page title was
+ * printing them a second time with the current page lit in both. Below 901px
+ * there is no rail at all and the strip is the only door to Strategy and
+ * Universities, since the bottom bar's one Future slot lands on the Job Map —
+ * so the two are exactly complementary by breakpoint. See
+ * `app/admission/admission-tabs.tsx`.
+ *
+ * **One NEW per section, on the row that opens it.** Five of the seven rows
+ * carried the mark, which is the failure the Strategy row below was already
+ * annotated against: a mark on every row in a section marks none of them, and
+ * a panel that is mostly NEW is a panel with no way left to say it about the
+ * next thing. The mark still rolls up onto the collapsed rail row through
+ * `groupBadge`, so nothing new hides behind a closed panel.
+ *
+ * **No glyph appears twice in one panel.** Majors Quiz and Universities were
+ * both `GraduationCap` — tolerable while a section separated them, and not
+ * once they share one. Universities takes `Bank`, which is the columned
+ * facade an institution is drawn as; the cap belongs to the row about a course
+ * of study.
  */
 const FUTURE_GROUP: NavGroup = {
   label: "Future",
@@ -346,11 +373,12 @@ const FUTURE_GROUP: NavGroup = {
           badge: "new",
           match: (p) => p.startsWith("/kasb/test"),
         },
+        /* No badge, and not an oversight — see the note on the section above.
+           The row directly overhead already marks Career NEW. */
         {
           href: "/kasb",
           label: "Job Map",
           icon: Signpost,
-          badge: "new",
           match: (p) => p.startsWith("/kasb") && !p.startsWith("/kasb/test"),
         },
       ],
@@ -358,6 +386,21 @@ const FUTURE_GROUP: NavGroup = {
     {
       header: "Study Abroad",
       items: [
+        {
+          href: "/majors/test",
+          label: "Majors Quiz",
+          icon: GraduationCap,
+          badge: "new",
+          match: (p) => p.startsWith("/majors/test"),
+        },
+        {
+          href: "/majors",
+          label: "Majors Map",
+          icon: MapTrifold,
+          // The same trap the header describes for `/kasb`: `/majors/test`
+          // starts with `/majors`, so a bare prefix would light both rows.
+          match: (p) => p.startsWith("/majors") && !p.startsWith("/majors/test"),
+        },
         /* Packages is the hub itself, so its match has to *subtract* its
            siblings: `/admission/strategy` and `/admission/universities` both
            start with `/admission`, and a bare prefix test would light all three
@@ -367,26 +410,25 @@ const FUTURE_GROUP: NavGroup = {
           href: "/admission",
           label: "Packages",
           icon: Buildings,
-          badge: "new",
           match: (p) =>
             p.startsWith("/admission") &&
             !p.startsWith("/admission/strategy") &&
             !p.startsWith("/admission/universities"),
         },
-        /* No badge, and not an oversight. The row directly above it already
-           marks the section NEW, and a mark on every row in a section marks
-           none of them. */
         {
           href: "/admission/strategy",
           label: "1-on-1 Strategy",
           icon: Handshake,
           match: (p) => p.startsWith("/admission/strategy"),
         },
+        /* The `soon` mark is gone: the route is a researched list of cited
+           universities now, not the Coming Soon shell it was when the row was
+           written. A stale "soon" is worse than no badge — it tells a reader
+           that the one finished thing in the section is the unfinished one. */
         {
           href: "/admission/universities",
           label: "Universities",
-          icon: GraduationCap,
-          badge: "soon",
+          icon: Bank,
           match: (p) => p.startsWith("/admission/universities"),
         },
       ],
@@ -404,9 +446,9 @@ const IELTS_SECTIONS: NavSection[] = [
   {
     header: "Practice",
     items: [
-      /* Drills is the one group in this rail, and it is the trial of the
-         pattern rather than a rollout of it. Learn and Progress stay flat
-         until this row proves the trade is worth taking.
+      /* Drills was the first group in this rail and the trial of the pattern
+         rather than a rollout of it. Lessons is the second, taken on the same
+         test — see its own note under Learn. Progress stays flat.
 
          What earns Drills the group is that it is the only rail row that has
          to grow: a drill exists per skill, and Writing and Speaking are
@@ -488,11 +530,71 @@ const IELTS_SECTIONS: NavSection[] = [
         icon: Path,
         match: (p) => p.startsWith("/grammar"),
       },
+      /* Lessons is the second group in this rail, taken for the same reason
+         Drills was the first: it is a row that has to grow.
+
+         The shelf behind it stopped being one subject a while ago — Mindset is
+         four courses and 77 lessons of study habits, a university software
+         class is being written beside it, and Career & Majors is the track
+         this product's own positioning promises (Prepare / **Choose** / Get in
+         / Work) and has never taught. One flat row pointing at a grid of ~19
+         covers said "Lessons" and meant "IELTS", so everything that was not
+         IELTS arrived unannounced in the same wall of books.
+
+         The panel names the categories and nothing below them — the same rule
+         as the Drills panel's refusal to list 27 question types: a nav menu can
+         only print names, and the counts and cover art that make one course
+         choosable over another belong to the shelf a row opens.
+
+         There is no "All Lessons" row and no hub behind one. A page whose
+         content was four cards linking to the same four rooms this panel
+         already names is a stop on the way to the shelf, and the rows below
+         are on screen from everywhere in the app rather than only from it.
+
+         Career & Majors links to its own curriculum shelf. The first course
+         now lives there, so the former `soon` badge is gone.
+
+         Software is deliberately absent. It is an `internal` curriculum
+         section — the public /api/curriculum reads a Neon document that does
+         not contain it — so a rail row for it would 404 for every reader who
+         is not an admin. It reaches an admin through the hub, which draws the
+         categories it was actually served. */
       {
-        href: "/courses",
         label: "Lessons",
         icon: GraduationCap,
-        match: (p) => p.startsWith("/courses"),
+        panel: [
+          {
+            header: "Lessons",
+            items: [
+              {
+                href: "/courses/ielts",
+                label: "IELTS Lessons",
+                icon: GraduationCap,
+                /* Everything under /courses that is not another category's
+                   shelf — including a lesson three segments deep, which is
+                   where a reader actually spends the time, and the two URLs
+                   that redirect here (`/courses`, `/courses/all`). */
+                match: (p) =>
+                  p.startsWith("/courses") &&
+                  !p.startsWith("/courses/mindset") &&
+                  !p.startsWith("/courses/career") &&
+                  !p.startsWith("/courses/software"),
+              },
+              {
+                href: "/courses/mindset",
+                label: "Mindset",
+                icon: Brain,
+                match: (p) => p.startsWith("/courses/mindset"),
+              },
+              {
+                href: "/courses/career",
+                label: "Career & Majors",
+                icon: Briefcase,
+                match: (p) => p.startsWith("/courses/career"),
+              },
+            ],
+          },
+        ],
       },
       {
         href: "/vocabulary",
@@ -599,17 +701,20 @@ export const TRACKS: Track[] = [
         match: (p) => p.startsWith("/vocabulary"),
       },
       /* Future's only door on a phone. The rail is desktop-only, so the group
-         row that carries these five surfaces at ≥901px does not exist here,
+         row that carries these seven surfaces at ≥901px does not exist here,
          and `/kasb` and `/admission` used to be reached through a bottom bar
          of their own that a track switch swapped in — a bar this rail no
          longer has any way to summon.
 
-         One slot for five surfaces, and it lands on the Job Map rather than
-         the quiz: a slot should open the landscape, not start the reader on a
-         quiz they may already have taken, and the quiz is one card up from
-         where they land. Admission is matched here too so the slot stays lit
-         while a reader is inside it, and `/admission`'s own tab strip is what
-         carries them on to Strategy and Universities.
+         One slot for all seven surfaces, and it lands on the Job Map rather
+         than the quiz: a slot should open the landscape, not start the reader
+         on a quiz they may already have taken, and the quiz is one card up
+         from where they land. Majors and Admission are matched here too so the
+         slot stays lit while a reader is inside either — `/majors` was left
+         out when those rows joined the panel, which put a reader on the majors
+         map with no bottom slot lit at all — and `/admission`'s own tab strip
+         — which renders at this width and no wider — is what carries them on
+         to Strategy and Universities.
 
          Six slots is the ceiling. Measured in Geist on a 430px bar with gap-1
          and px-2: a cell is 68.3px and holds 52.3px of 10px/700 text, and the
@@ -619,7 +724,10 @@ export const TRACKS: Track[] = [
         href: "/kasb",
         label: "Future",
         icon: RocketLaunch,
-        match: (p) => p.startsWith("/kasb") || p.startsWith("/admission"),
+        match: (p) =>
+          p.startsWith("/kasb") ||
+          p.startsWith("/majors") ||
+          p.startsWith("/admission"),
       },
     ],
   },

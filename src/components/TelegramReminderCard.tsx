@@ -5,9 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PaperPlaneTilt, CheckCircle, ArrowSquareOut } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
 import { TELEGRAM_BOT_URL } from "@/lib/telegram";
-
-const CARD =
-  "rounded-2xl bg-white ring-1 ring-black/[0.03] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.03)] max-md:rounded-lg";
+import { SectionHead } from "@/app/profile/section-card";
 
 interface ReminderStatus {
   linked: boolean;
@@ -126,23 +124,17 @@ export default function TelegramReminderCard({ enabled }: { enabled: boolean }) 
   });
 
   return (
-    <section className={`${CARD} p-6 max-md:p-4`}>
-      <div className="mb-4 flex items-center gap-2.5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#2AABEE]/10">
-          <PaperPlaneTilt size={18} weight="fill" className="text-[#2AABEE]" />
-        </div>
-        <div className="min-w-0">
-          <h2 className="text-base font-black tracking-tight text-foreground">Telegram reminders</h2>
-          <p className="text-xs text-muted">
-            A morning message with today&apos;s study-plan tasks and daily challenges — tap to start each one
-          </p>
-        </div>
-      </div>
+    <section className="pane p-5 max-md:p-4">
+      {/* The header is the profile page's own `SectionHead`, imported rather
+        * than re-measured: this card sits between AI grading and Invite in the
+        * same column, and a header approximated here is a header that drifts
+        * the first time that one moves. */}
+      <SectionHead icon={PaperPlaneTilt} title="Telegram reminders" />
 
       {isLoading ? (
         <div className="h-10 w-full rounded-lg skeleton" />
       ) : status?.linked ? (
-        <div className="space-y-4 pt-1">
+        <div className="space-y-4">
           <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3.5 py-2.5 ring-1 ring-emerald-200/60">
             <CheckCircle size={18} weight="fill" className="shrink-0 text-emerald-500" />
             <p className="text-sm font-semibold text-emerald-800">
@@ -194,7 +186,7 @@ export default function TelegramReminderCard({ enabled }: { enabled: boolean }) 
           </button>
         </div>
       ) : waiting ? (
-        <div className="space-y-3 pt-1">
+        <div className="space-y-3">
           <div className="flex items-center gap-2.5 rounded-lg bg-surface px-3.5 py-3">
             <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
             <p className="text-sm font-medium text-foreground">
@@ -217,10 +209,10 @@ export default function TelegramReminderCard({ enabled }: { enabled: boolean }) 
           </button>
         </div>
       ) : (
-        <div className="space-y-3 pt-1">
-          <p className="text-sm text-muted">
-            Get your personalised to-dos in Telegram each morning — with one-tap links straight to
-            each drill and test.
+        <div className="space-y-3">
+          <p className="text-xs leading-relaxed text-muted">
+            A morning message with today&apos;s study-plan tasks and daily challenges — with one-tap
+            links straight to each drill and test.
           </p>
           <button
             onClick={() => link.mutate()}

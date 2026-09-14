@@ -5,14 +5,34 @@ import Image from "next/image";
 import { ChevronRight } from "lucide-react";
 
 /**
- * What a student says, set as the page's largest sentence.
+ * What a student says, set as the page's largest sentence — on the page's
+ * own card.
  *
  * ── Why it looks like this ─────────────────────────────────────────────────
- * Every other block on this landing argues by showing product: Pillars draws
- * the journey, the CTA stacks figures. A testimonial cannot do that — its
- * whole value is that the sentence came from a person and not from us — so it
- * gets the opposite treatment: no card, no border, no tray. One quote at
- * display size on white, and nothing else in the viewport to look at.
+ * It used to be the page's one deliberate exception: no card, no border, no
+ * tray, one quote at display size on white with a soft green pool behind it.
+ * The argument was that a testimonial cannot argue by showing product the way
+ * Pillars and the closing figures do, so it should get the opposite treatment.
+ *
+ * That held while the blocks around it were varied. It stopped holding once
+ * FeatureGrid and the closing CTA both settled on the same sheet — hairline
+ * border, 26px radius, an 8px slab of the page's own ink under it. Between two
+ * of those, an edgeless quote no longer read as an exception; it read as a
+ * section that had not been finished, and the glow behind it as the artefact
+ * of a background that failed to load. An exception is only legible against a
+ * rule, and by then there was a rule.
+ *
+ * So this is that sheet, split by a rule into two halves the way a feature
+ * card is — and mirrored against the closing card further down the page,
+ * which is tinted above and white below. Here the head is **white**, because
+ * the sentence has to be the loudest thing in the block and a tint would put
+ * a colour between the reader and it; the foot is the sage tray tint, and
+ * holds everything that is not the sentence.
+ *
+ * What the old treatment was protecting is all still here: the quote is the
+ * largest type on the page, there is nothing inside the head competing with
+ * it, and the attribution and controls are on the far side of a rule rather
+ * than floating under the words.
  *
  * ── The highlighter ────────────────────────────────────────────────────────
  * The first clause carries a green sweep that draws itself when the section
@@ -41,6 +61,13 @@ import { ChevronRight } from "lucide-react";
  * page. Dots and arrows only. The dot strip is Showcase's in shape — active
  * stretches to a pill — because a reader should not have to learn two
  * carousels on one page, but green rather than black; see the strip itself.
+ *
+ * Both controls now live in the card's foot, at every width. They used to be
+ * two discs floating outside the text column at `xl` and nothing below it, so
+ * on every laptop and phone the arrows did not exist. A card has somewhere to
+ * put a control — the foot is the block's toolbar — and floating them outside
+ * this one is not open to it anyway: the sheet is `overflow-hidden` for its
+ * radius, so anything hung off the edge is clipped.
  */
 
 /**
@@ -156,29 +183,24 @@ function Avatar({ voice }: { voice: Voice }) {
   );
 }
 
-function Arrow({ next, onClick }: { next?: boolean; onClick: () => void }) {
+/**
+ * One carousel control, sitting in the card's foot.
+ *
+ * Not Showcase's black disc, and not the tinted disc this file used while the
+ * arrows floated on white: black is the loudest object this palette has, and
+ * spending it on a control beside somebody's sentence out-shouts the sentence.
+ * On the sage foot the reverse problem applies — a green-tinted disc on a
+ * green-tinted strip is a shape you have to look for. So it is white with a
+ * hairline, which is what a button on a tinted tray looks like everywhere else
+ * in this product, with the deep-green glyph the rest of the block runs on.
+ */
+function NavButton({ next, onClick }: { next?: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={next ? "Next" : "Previous"}
-      /*
-        Not Showcase's black disc. Black is the loudest object this palette
-        has, and there it is spending that loudness on the thing the section is
-        *about* — the active tab. Here the loudest object would be a control
-        sitting beside somebody's sentence, out-shouting it. So the arrows join
-        the green family the rest of this block already runs on (monogram, value
-        pill): tinted disc, deep-green glyph, a hairline so it still reads as a
-        button on white. Quiet at rest, and it darkens under the pointer.
-
-        Further out than Showcase's -7, too: there the disc straddles the edge
-        of a tinted panel and reads as attached to it; here it would straddle
-        the quote itself. The column is `max-w-4xl` inside `container-wide`, so
-        the room exists.
-      */
-      className={`absolute top-1/2 z-30 hidden h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-[rgba(var(--green-deep-rgb),0.16)] bg-[var(--green-tint)] text-[var(--green-deep)] transition hover:border-[rgba(var(--green-deep-rgb),0.3)] hover:bg-[rgba(var(--green-rgb),0.22)] active:scale-95 xl:flex ${
-        next ? "-right-20" : "-left-20"
-      }`}
+      className="flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-[var(--green-deep)] transition hover:border-[rgba(var(--green-deep-rgb),0.35)] hover:bg-[rgba(var(--green-rgb),0.12)] active:scale-95"
     >
       <ChevronRight className={`h-[18px] w-[18px] ${next ? "" : "rotate-180"}`} />
     </button>
@@ -225,25 +247,32 @@ export function Testimonials() {
          ends the quote block sits flush against the next section's first
          line and reads as belonging to it. That is exactly how the dot strip
          came to look like a control for "What Pro adds" below. */
-      className="relative isolate overflow-hidden bg-white pt-24 pb-16 sm:pt-32 sm:pb-20"
+      className="relative isolate bg-white pt-24 pb-16 sm:pt-32 sm:pb-20"
     >
-      {/*
-        A single soft green pool behind the quote instead of a card. It gives
-        the sentence a centre of gravity — display type on flat white drifts —
-        without drawing an edge the quote would then have to sit inside. Masked
-        on every side for the same reason `.row-dots` was: a gradient that ends
-        on its element's bounding box reads as a rendering artefact.
-      */}
-      <span aria-hidden className="tm-glow pointer-events-none absolute inset-x-0 top-8 -z-10 h-[520px]" />
-
       <div className="container-wide">
-        <div className="mx-auto max-w-4xl">
+        {/*
+          The sheet, cut to FeatureGrid's spec and carrying the same 8px slab
+          of the page's own ink — see the note over `FeatureCard` for why that
+          base is a `box-shadow` and not a `border-bottom`, and why the colour
+          has to be this heavy to read at all.
+
+          No hover lift, for the reason the closing card gives: the six feature
+          cards lift because they are a grid of peers a cursor crosses, and a
+          single full-width block that rises under the pointer reads as a
+          control. The controls here are in the foot and look like controls.
+
+          `<figure>` is the card itself, so the foot can be a real
+          `<figcaption>` — it has to be a direct child of the figure, which is
+          why the attribution and the buttons share one element rather than the
+          caption sitting in a wrapper beside them.
+        */}
+        <figure className="relative isolate mx-auto max-w-4xl overflow-hidden rounded-[26px] border border-neutral-200 bg-white shadow-[0_8px_0_#d3d6d1,0_20px_30px_-16px_rgba(12,23,17,0.22)]">
           {/*
             Keyed on the voice so React replaces the subtree: the sweep is a
-            `both`-filled animation, and a reused node would hand the incoming
-            quote a highlighter that had already run.
+            filled animation, and a reused node would hand the incoming quote
+            a highlighter that had already run.
           */}
-          <figure key={voice.id} className="tm-slide text-center">
+          <div key={voice.id} className="tm-slide px-7 py-12 text-center sm:px-14 sm:py-16">
             {PLACEHOLDER && (
               /*
                 Deliberately ugly, deliberately in the layout rather than a dev
@@ -257,32 +286,38 @@ export function Testimonials() {
             )}
 
             {/*
-              The arrows are anchored to the QUOTE, not to the column.
-
-              Anchored to the column they centred on everything it held —
-              quote, name, value pill, dot strip — which sat them level with
-              the avatar, reading as controls for the caption rather than for
-              the sentence. This wrapper holds the blockquote and nothing else,
-              so `top-1/2` is the middle of the quote; and since it is inside
-              the re-keyed figure, they re-centre on each voice's own height
-              rather than holding one position tuned to the longest.
+              Centred, where everything else on the sheet is ranged left. A
+              pull quote is the one thing on this page that is not being read
+              as a column of copy — it is being read as an object — and the
+              foot's left edge is what tells the eye the difference between
+              the two halves at a glance.
             */}
-            <div className="relative">
-              <Arrow onClick={() => go(i - 1)} />
-              <Arrow next onClick={() => go(i + 1)} />
+            <blockquote className="mx-auto max-w-[46ch] text-balance text-[clamp(1.22rem,2.7vw,2.05rem)] font-medium leading-[1.28] tracking-[-0.02em] text-neutral-950">
+              <span aria-hidden className="accent-serif mr-1 text-[0.85em] text-[var(--green)]">
+                &ldquo;
+              </span>
+              <span className="tm-mark">{voice.lead}</span>{" "}
+              <span className="text-neutral-500">{voice.rest}</span>
+              <span aria-hidden className="accent-serif ml-1 text-[0.85em] text-[var(--green)]">
+                &rdquo;
+              </span>
+            </blockquote>
+          </div>
 
-              <blockquote className="text-balance text-[clamp(1.22rem,2.7vw,2.05rem)] font-medium leading-[1.28] tracking-[-0.02em] text-neutral-950">
-                <span aria-hidden className="accent-serif mr-1 text-[0.85em] text-[var(--green)]">
-                  &ldquo;
-                </span>
-                <span className="tm-mark">{voice.lead}</span>{" "}
-                <span className="text-neutral-500">{voice.rest}</span>
-                <span aria-hidden className="accent-serif ml-1 text-[0.85em] text-[var(--green)]">
-                  &rdquo;
-                </span>
-              </blockquote>
-            </div>
+          {/*
+            The foot: who said it, what it got them, and the controls — the
+            three things that are not the sentence, all on the far side of the
+            rule.
 
+            Tinted where the head is white, which is the closing card turned
+            upside down. Those two are the only split cards on the page and
+            they are cut from the same sheet, so inverting the tint is what
+            keeps the second one from reading as the first printed again —
+            and the white head is not negotiable here, because the quote is
+            the largest type on the page and a tint behind it would be a
+            colour the reader has to look through to reach the sentence.
+          */}
+          <figcaption className="flex flex-wrap items-center justify-between gap-x-6 gap-y-5 border-t border-neutral-200 bg-[#eef4ef] px-7 py-6 sm:px-14 sm:py-7">
             {/*
               Who said it and what it got them, on one line.
 
@@ -292,12 +327,12 @@ export function Testimonials() {
               fact: this person moved this far. So they sit on one row with a
               hairline between them, and the pill is gone: a tinted capsule
               around the numbers was drawing a box the caption does not need,
-              and the green figure already carries the emphasis.
+              and on a tinted foot it would have nothing to sit against at all.
 
-              `flex-wrap` so the result drops under the name on a narrow
-              screen rather than squeezing the two together.
+              Keyed like the quote, so it fades in with it rather than swapping
+              under a sentence that is still arriving.
             */}
-            <figcaption className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
+            <div key={voice.id} className="tm-slide flex flex-wrap items-center gap-x-5 gap-y-3">
               <div className="flex items-center gap-3.5">
                 <Avatar voice={voice} />
                 <div className="text-left">
@@ -310,12 +345,14 @@ export function Testimonials() {
 
               {voice.stat && (
                 <>
-                  {/* A rule, not a gap — the same reasoning the pill's inner
-                      divider used: who they are and what they scored are two
-                      kinds of fact, and whitespace alone lets the eye run them
-                      together. Hidden when the row wraps, where the line break
-                      already separates them. */}
-                  <span aria-hidden className="hidden h-9 w-px bg-neutral-200 sm:block" />
+                  {/* A rule, not a gap — who they are and what they scored are
+                      two kinds of fact, and whitespace alone lets the eye run
+                      them together. Hidden when the row wraps, where the line
+                      break already separates them. */}
+                  <span
+                    aria-hidden
+                    className="hidden h-9 w-px bg-[rgba(var(--green-deep-rgb),0.16)] sm:block"
+                  />
                   <p className="flex items-center gap-2.5">
                     <span className="fig nums text-[17px] text-neutral-500">{voice.stat.from}</span>
                     <span aria-hidden className="text-[var(--green-deep)]">
@@ -328,50 +365,44 @@ export function Testimonials() {
                   </p>
                 </>
               )}
-            </figcaption>
-          </figure>
+            </div>
 
-          {/*
-            The dot strip, which this section shipped without.
+            {/*
+              The controls. Outside the keyed block on purpose — inside, they
+              would be torn down and rebuilt with every voice, and they are the
+              one thing on this card that must not move when the quote changes.
 
-            Two things were wrong with that. It is the only control below
-            `xl` — the arrows are `xl:flex`, so on every laptop and phone
-            three of the four voices were simply unreachable. And it is the
-            section's foot: the block used to end on the caption row, and
-            the next thing in the flow was the pricing heading, so a reader
-            arriving at the seam saw one section, not two.
-
-            Outside the keyed `<figure>` on purpose — inside, it would be
-            torn down and rebuilt with every voice, and the strip is the one
-            thing on this block that must not move when the quote changes.
-
-            Shape and behaviour are Showcase's, dot for dot, active
-            stretching to a pill — a reader should not have to learn two
-            carousels on one page. The COLOUR is not: Showcase's active dot is
-            neutral-900, and a black slug under a green highlighter, a green
-            monogram, a green value figure and two green arrows is the one
-            object on this block that belongs to nothing around it. So the
-            strip joins the family the arrows already argued their way into
-            (see `Arrow` above): deep green when active, the same green laid
-            back to a tint when not.
-          */}
-          <div className="mt-12 flex justify-center gap-2.5">
-            {VOICES.map((v, n) => (
-              <button
-                key={v.id}
-                type="button"
-                onClick={() => setI(n)}
-                aria-label={`Show ${v.name}`}
-                aria-current={n === i}
-                className={`h-2.5 rounded-full transition-all ${
-                  n === i
-                    ? "w-9 bg-[var(--green-deep)]"
-                    : "w-2.5 bg-[rgba(var(--green-deep-rgb),0.22)] hover:bg-[rgba(var(--green-deep-rgb),0.4)]"
-                }`}
-              />
-            ))}
-          </div>
-        </div>
+              The dot strip is Showcase's in shape, dot for dot, active
+              stretching to a pill: a reader should not have to learn two
+              carousels on one page. The COLOUR is not — Showcase's active dot
+              is neutral-900, and a black slug among a green highlighter, a
+              green monogram and a green value figure is the one object here
+              belonging to nothing around it.
+            */}
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2.5">
+                {VOICES.map((v, n) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => setI(n)}
+                    aria-label={`Show ${v.name}`}
+                    aria-current={n === i}
+                    className={`h-2.5 rounded-full transition-all ${
+                      n === i
+                        ? "w-9 bg-[var(--green-deep)]"
+                        : "w-2.5 bg-[rgba(var(--green-deep-rgb),0.28)] hover:bg-[rgba(var(--green-deep-rgb),0.45)]"
+                    }`}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <NavButton onClick={() => go(i - 1)} />
+                <NavButton next onClick={() => go(i + 1)} />
+              </div>
+            </div>
+          </figcaption>
+        </figure>
       </div>
     </section>
   );

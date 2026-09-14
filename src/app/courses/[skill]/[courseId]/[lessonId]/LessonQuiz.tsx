@@ -65,15 +65,9 @@ export default function LessonQuiz({
 
   return (
     <section>
-      <div className="mb-5">
-        <p className="text-[11px] font-black uppercase tracking-wider text-muted">
-          Bilimni tekshirish
-        </p>
-        <p className="mt-0.5 text-xs font-medium text-muted">
-          {finished ? "Yakunlandi" : `${current + 1}-savol, jami ${questions.length} ta`}
-        </p>
-      </div>
-
+      {/* The bar is the whole status line. A heading naming the pane (the
+          chrome already labels it "Tekshiruv") over an "n-savol, jami m ta"
+          counter said in two lines of text what the fill says in one glance. */}
       <div className="mb-6 h-1 overflow-hidden rounded-full bg-border/60">
         <div className={`h-full rounded-full ${barClass} transition-all duration-500`} style={{ width: `${progress}%` }} />
       </div>

@@ -6,8 +6,8 @@ import index from "@content/admission/universities/index.json";
    client reference, not the object — `"gb" in COUNTRIES` was `false` in the
    production build and this validator rejected every row in the corpus. */
 import { isCountryCode } from "@/components/admission/country-meta";
-import type { CountryCode } from "@/components/admission/country-meta";
-import type { SourceField, UniRow, UniSource } from "@/lib/admission/university-row";
+import type { SourceField, UniProgram, UniRow, UniSource } from "@/lib/admission/university-row";
+import { isMappedIsced } from "@/data/majors/isced";
 import { MOCK_UNIVERSITIES } from "@/data/admission/universities-mock";
 import { arr, nonEmpty, num, obj, oneOf, opt, str, ContentError } from "./validate";
 
@@ -59,6 +59,7 @@ const SOURCE_FIELDS = [
   "band",
   "altProof",
   "tuition",
+  "scholarship",
   "living",
   "deadline",
   "intake",
@@ -74,10 +75,39 @@ const source = obj({
   checked: isoDate,
 });
 
+/**
+ * A programme, in either shape the corpus carries: a bare name, or a name with
+ * the ISCED-F code that joins it to the majors map.
+ *
+ * Normalised to the object form here so that nothing downstream — the list, the
+ * search, the majors join — has to know two shapes existed. The code is checked
+ * against the map's own codes rather than against a regex: a well-formed code
+ * nothing on the map carries joins to nothing and would sit here looking
+ * correct indefinitely. Same check `uni-schema.mjs` runs on the way in; this is
+ * the second gate, the one a hand-edited file also has to pass.
+ */
+const program = (v: unknown, p: string): UniProgram => {
+  if (typeof v === "string") return { name: nonEmpty(v, p) };
+  const o = obj({ name: nonEmpty, isced: opt(str) })(v, p);
+  if (o.isced === undefined) return { name: o.name };
+  if (!isMappedIsced(o.isced)) {
+    throw new ContentError(`${p}.isced`, `"${o.isced}" is not a field the majors map carries`);
+  }
+  return { name: o.name, isced: o.isced };
+};
+
 const band = (v: unknown, p: string) => {
   const n = num(v, p);
   if (n < 4 || n > 9) throw new ContentError(p, "band must be between 4 and 9");
   if (n * 2 !== Math.round(n * 2)) throw new ContentError(p, "band must be a whole or half point");
+  return n;
+};
+
+const percent = (v: unknown, p: string) => {
+  const n = num(v, p);
+  if (!Number.isInteger(n) || n < 1 || n > 100) {
+    throw new ContentError(p, "expected a whole percentage between 1 and 100");
+  }
   return n;
 };
 
@@ -91,12 +121,16 @@ const row = obj({
   band,
   altProof: arr(nonEmpty),
   tuition: obj({ usd: num, local: nonEmpty }),
+  scholarship: (v: unknown, p: string) =>
+    v == null
+      ? null
+      : obj({ name: nonEmpty, usd: num, local: nonEmpty, coveragePercent: percent })(v, p),
   livingUsd: num,
   deadline: isoDate,
   intake: nonEmpty,
   language: nonEmpty,
   acceptance: (v: unknown, p: string) => (v === null ? null : num(v, p)),
-  programs: arr(nonEmpty),
+  programs: arr(program),
   packageSlug: opt(str),
   website: httpsUrl,
   sources: arr(source),
@@ -119,6 +153,12 @@ function parseCorpus(): UniRow[] {
       if (!parsed.sources.some((s: UniSource) => s.fields.includes(field))) {
         throw new ContentError(path, `no source cited for "${field}"`);
       }
+    }
+    if (
+      parsed.scholarship &&
+      !parsed.sources.some((s: UniSource) => s.fields.includes("scholarship"))
+    ) {
+      throw new ContentError(path, 'no source cited for "scholarship"');
     }
     return parsed as UniRow;
   });
@@ -143,7 +183,12 @@ export function getUniversities(): { rows: UniRow[]; source: "corpus" | "sample"
                see its own header. Stamping the level here keeps `level`
                required on the type the page and the corpus share, instead of
                an optional field every consumer has to default. */
-            rows: MOCK_UNIVERSITIES.map((r) => ({ ...r, level: "bachelor" as const })),
+            rows: MOCK_UNIVERSITIES.map((r) => ({
+              ...r,
+              level: "bachelor" as const,
+              scholarship: null,
+              programs: r.programs.map((name) => ({ name })),
+            })),
             source: "sample",
           };
   }

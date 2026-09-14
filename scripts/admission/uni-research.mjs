@@ -41,7 +41,8 @@ import {
   today,
   writeJson,
 } from "../lib/opencode.mjs";
-import { LEVELS, SOURCE_FIELDS, validateRecord } from "./uni-schema.mjs";
+import { createBreaker } from "../kasb/cli.mjs";
+import { LEVELS, SOURCE_FIELDS, iscedMenu, validateRecord } from "./uni-schema.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../..");
@@ -113,23 +114,54 @@ Find, specifically, for INTERNATIONAL students on ENGLISH-TAUGHT ${degree.toUppe
    to US dollars (tuition.usd, a plain number). Include compulsory annual fees a student cannot
    avoid. If tuition is free and only a semester contribution is charged, say so in
    tuition.local ("€172 semester fee") and put the annual total in tuition.usd.
-4. The NEXT application deadline for international ${degree} entry, as YYYY-MM-DD, and the
+4. The strongest university-funded scholarship or automatic tuition discount generally open
+   to new international ${degree} applicants. Return its official name, maximum annual award
+   in the university's billing currency (scholarship.local), the same amount in USD
+   (scholarship.usd), and the maximum whole percentage of one year's tuition it covers
+   (scholarship.coveragePercent). For a full-tuition award, use 100 and the tuition figure above.
+   For a fixed award, calculate the percentage from the official local-currency award and tuition,
+   then round to the nearest whole percent. If the university
+   publishes no generally available award, return null. Do not substitute a government
+   scholarship, loan, work-study, or award restricted to one nationality or subject.
+5. The NEXT application deadline for international ${degree} entry, as YYYY-MM-DD, and the
    month studies start (intake). Master's cycles frequently close months before or after the
    bachelor's one — read the deadline page for this level, not the university's headline date.
-5. Language(s) of instruction on those programmes.
-6. Typical monthly student living cost in that city in USD — the university's own estimate if
-   it publishes one, otherwise a national statistics or government figure.
-7. The acceptance rate as a percentage IF the university publishes one. Most do not: return
+6. Language(s) of instruction on those programmes.
+7. Typical monthly student living cost in that city in USD — the university's own estimate if
+   it publishes one. If it publishes none, use the monthly living amount a student must prove
+   for the visa or residence permit (the "proof of funds" / subsistence figure on the
+   university's or the immigration authority's page, divided by 12 if annual) — that is the
+   state's own estimate of living cost, and is acceptable here. This field is never a reason
+   to answer "unavailable"; only band, tuition and deadline are.
+8. The acceptance rate as a percentage IF the university publishes one. Most do not: return
    null rather than a number you found on a ranking site.
-8. Three to five English-taught ${degree} subjects it is known for, short labels
-   ("Computer Eng.", "Data Science", "Business").${
+9. Three to five English-taught ${degree} subjects it is known for. Each is
+   { "name": "<short label as the university writes it>", "isced": "<four-digit code>" }.
+   The name is what appears in its course catalogue ("Computer Eng.", "Data Science",
+   "Business"), not a full degree title. The code is the ISCED-F 2013 detailed field the
+   programme belongs to, and it MUST be one of the codes listed below — that list is the
+   product's own field map, and a code outside it joins to nothing and is discarded.
+   Classify from what the programme actually teaches, not from its name: a "Management and
+   Technology" degree that is a business degree is 0413, not 0613. If a programme genuinely
+   fits none of the listed fields, OMIT "isced" and give only the name — an unclassified
+   programme still lists correctly, a wrongly classified one puts a university in front of a
+   student choosing a different subject. This code is a classification, not a figure, so it
+   needs no citation.
+
+   Codes you may use:
+${iscedMenu()
+     .split("\n")
+     .map((l) => `   ${l}`)
+     .join("\n")}${
      level === "master"
-       ? `\n9. Nothing about admission to the bachelor's programmes — if this university teaches no
+       ? `\n10. Nothing about admission to the bachelor's programmes — if this university teaches no
    master's degrees in English, that is the answer, see the "unavailable" rule below.`
        : ""
    }
 
-Answer with ONLY this JSON object — no markdown fence, no commentary:
+Write NOTHING while you work — no "Let me research…", no progress notes, no summary of pages
+read. Your entire output, first character to last, is this one JSON object — no markdown
+fence, no commentary:
 
 {
   "id": "${id}",
@@ -141,12 +173,16 @@ Answer with ONLY this JSON object — no markdown fence, no commentary:
   "band": 6.5,
   "altProof": ["TOEFL iBT 88", "Duolingo 120"],
   "tuition": { "usd": 4200, "local": "€3,900" },
+  "scholarship": { "name": "International Excellence Scholarship", "usd": 2100, "local": "€2,000 / year", "coveragePercent": 50 },
   "livingUsd": 560,
   "deadline": "2027-05-31",
   "intake": "September",
   "language": "English",
   "acceptance": null,
-  "programs": ["Computer Eng.", "Civil Eng."],
+  "programs": [
+    { "name": "Computer Eng.", "isced": "0613" },
+    { "name": "Civil Eng.", "isced": "0732" }
+  ],
   "website": "https://${target.domain}/en/…",
   "sources": [
     {
@@ -169,16 +205,24 @@ and that is exactly why it is worse than no record.
 Do the searching, reading and extraction YOURSELF — do not delegate any of it to a sub-agent
 task. A research prompt that spawns one pays for the whole conversation twice and routinely
 runs out of time before the record is written, which is the most common way this run fails.
-Read at most six pages: the language-requirements page, the fees page, the deadlines page, and
-whatever those three link to for the missing figures. Then answer.
+Read up to ten pages: the language-requirements page, the fees page, the deadlines page, and
+whatever those link to for the missing figures. Then answer.
 
 Rules the answer is checked against, so read them before you write:
 - "band", "tuition" and "deadline" must EACH be listed in the "fields" of at least one source
   whose URL is on ${target.domain}. A record that cites an agency for the fee is discarded.
-- "deadline" must be a future intake, not a past one. If the next cycle's date is not published
-  yet, use the same date in the next year ONLY if the university states the deadline is fixed;
-  otherwise pick the next published date.
+- If "scholarship" is not null, at least one source on ${target.domain} must list
+  "scholarship" in its fields. Never infer an award from a country-level scheme.
+- "scholarship.coveragePercent" is a whole number from 1 to 100 and describes the maximum
+  share of the annual tuition above that this award covers.
+- "deadline" must be a future date. If the next cycle's date is not published yet, take the
+  most recent deadline the university itself published for ${degree} entry (the current or
+  just-closed intake, on its own site) and give the same day and month in the next cycle. A
+  university's annual cycle repeats; a date rolled forward from its own page is an estimate the
+  reader can check, and it is cited to the page that states it. Only answer "unavailable" for
+  the deadline if the university publishes no deadline at all for this level.
 - "band" is a whole or half point between 4 and 9.
+- every "programs[].isced" is one of the codes listed above, or the field is absent.
 - "id" is exactly "${id}" and "level" is exactly "${level}".
 - "checked" is today's date, ${today()}, on every source.
 - "website" is the university's own English-language page for international applicants.
@@ -208,6 +252,13 @@ function alreadyGood(target, level) {
 
 const stats = { written: 0, skipped: 0, failed: 0, unavailable: 0 };
 
+/* Three failures back to back is the CLI, not three universities. agy reports
+   a capped model as an empty answer — which lands here as "not valid JSON
+   (Unexpected end of JSON input)" — on every job, and a run that carries on
+   marks the whole queue failed in minutes. Stop instead; the run is resumable.
+   An "unavailable" answer is a result and does not count. */
+const breaker = createBreaker(3);
+
 console.log(
   `universities: ${queue.length} target(s), model ${researchModel()}${args.dryRun ? " (dry run)" : ""}`,
 );
@@ -221,6 +272,12 @@ for (const [i, job] of queue.entries()) {
     stats.skipped += 1;
     console.log(`· ${label} — already researched`);
     continue;
+  }
+
+  if (args.rest.includes("--print-prompt")) {
+    /* For trying a prompt by hand on a CLI: the text is the whole input. */
+    process.stdout.write(promptFor(target, level));
+    process.exit(0);
   }
 
   if (args.dryRun) {
@@ -257,6 +314,16 @@ for (const [i, job] of queue.entries()) {
            file for the level it claims. */
         if (parsed.id !== id) throw new Error(`id must be "${id}", not "${parsed.id}"`);
         if (parsed.level !== level) throw new Error(`level must be "${level}"`);
+        /* The schema's year-window check is for the corpus, where a deadline
+           that has since passed is stale, not wrong. At research time it is
+           wrong: the model has read an archived intake page. Ask again for
+           the next one, naming today's date so it cannot mistake the year. */
+        if (parsed.deadline < today()) {
+          throw new Error(
+            `deadline ${parsed.deadline} has already passed (today is ${today()}) — ` +
+              `find the NEXT application deadline for ${LEVELS[level].label} entry`,
+          );
+        }
         return parsed;
       },
     });
@@ -264,6 +331,7 @@ for (const [i, job] of queue.entries()) {
     record.updated = record.updated || today();
     writeJson(outFile(id), record);
     stats.written += 1;
+    breaker.ok();
     console.log(
       `✓ ${label} — IELTS ${record.band}, ${record.tuition.local}, ${record.deadline}` +
         ` (${record.sources.length} sources, ${Math.round((Date.now() - started) / 1000)}s)`,
@@ -272,10 +340,19 @@ for (const [i, job] of queue.entries()) {
     const message = String(err.message || err);
     if (err.name === "Unavailable") {
       stats.unavailable += 1;
+      breaker.ok();
       console.warn(`· ${label} — not published: ${message}`);
     } else {
       stats.failed += 1;
       console.warn(`✗ ${label} — ${message}`);
+      if (breaker.fail(err)) {
+        console.error(
+          `\nstopping: ${breaker.reason}.` +
+            ` If the CLI answers other prompts, its model is capped — try UNI_MODEL=<id>` +
+            ` (agy models) and re-run; finished records are skipped.`,
+        );
+        break;
+      }
     }
   }
 }

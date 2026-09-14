@@ -1,32 +1,79 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { CheckCircle2, Clock, Flag, HelpCircle, Sparkles, X, XCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { formatExamTime } from "./ExamChrome";
+import { ArrowLeft } from "lucide-react";
+
+import { getTypeCoaching } from "@/data/drills/type-coaching";
+import {
+  buildQuestions,
+  countMarks,
+  drillHref,
+  questionTypeLabel,
+  tallyRuns,
+  tallyTypes,
+  weakestTally,
+  type ReportRun,
+  type ReportSkill,
+  type ReportTypeSource,
+} from "@/lib/exam-report";
+import { paceVerdict } from "@/lib/drill-pace";
+import {
+  REPORT_ACTION,
+  ReportAnswerSheet,
+  ReportBandBox,
+  ReportBlock,
+  ReportCounts,
+  ReportDesk,
+  ReportNextStep,
+  ReportSheet,
+  ReportTallyTable,
+} from "./ScoreReport";
+
+/**
+ * "58 min", "1h 09m" — the metadata block's time, not a countdown.
+ *
+ * Not `formatExamTime`: it renders mm:ss, so an hour-long paper prints
+ * "68:40" on a line of dotted-leader form fields, where it reads as a clock
+ * face rather than as a duration.
+ */
+function formatSpent(seconds: number): string {
+  const mins = Math.round(Math.max(0, seconds) / 60);
+  if (mins < 60) return `${mins} min`;
+  return `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m`;
+}
 
 export type ExamResultsDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** e.g. "Listening results" / "Reading results" */
-  title: string;
-  /** Short context under the title */
-  description: string;
+  /** Which paper this was — decides the type catalogue and the pace line. */
+  skill: ReportSkill;
+  /** "Test Report Form" is the title; this is the line above it. */
+  masthead: string;
+  /** "Reading" / "Listening · Section 3" — printed in the metadata block. */
+  moduleLabel: string;
+  /** "Cambridge 19 · Test 3" */
+  testLabel: string;
+  /** The exam shell's own candidate number, so the form matches the paper. */
+  candidateId: string;
+  /** Shown under an empty band box on a restricted sitting. */
+  noBandNote?: string;
   score: number | null;
-  /** Denominator for the raw score (usually 40 or section/passage range size) */
+  /** Denominator for the raw score (usually 40 or the passage/section range). */
   total: number;
-  /** When set, show Band; when null, show Accuracy % instead (restricted practice) */
+  /** When set, stamp the band; when null, the box prints an em dash. */
   band: number | null;
   timeUsedSeconds: number;
   markedCount: number;
-  unansweredCount: number;
-  /** Inclusive question range for the breakdown grid */
+  /** Inclusive question range for the answer sheet. */
   questionStart: number;
   questionCount: number;
-  /** Return true when the answer for that question number is correct */
+  /** Passages or sections in range — the answer sheet breaks on these. */
+  runs: readonly ReportRun[];
+  /** Question groups in range, for the by-type breakdown. */
+  groups: readonly ReportTypeSource[];
+  /** Return true when the answer for that question number is correct. */
   isCorrect: (qNum: number) => boolean;
-  /** Return true when the student entered something for that question */
+  /** Return true when the student entered something for that question. */
   hasAnswer: (qNum: number) => boolean;
   onJumpToQuestion: (qNum: number) => void;
   /** Primary CTA label */
@@ -34,224 +81,170 @@ export type ExamResultsDialogProps = {
 };
 
 /**
- * Shared post-submit results modal for full Listening / Reading exams.
- * Keep R + L visually in sync — edit here only.
+ * The post-submit score report for full Listening / Reading papers.
  *
- * Layout: sticky header and action bar around a scrollable body, so the
- * primary action never scrolls out of reach on a 40-question breakdown.
+ * Reading and Listening share it, so edit here only — and the sheet itself
+ * (`ScoreReport.tsx`) is shared one route further with the drill runner, which
+ * is why nothing about the paper's identity is hard-coded below.
+ *
+ * Everything printed here is computed from what this component was already
+ * handed: `src/lib/exam-report.ts` turns the groups off the `CambridgeTest`
+ * and a per-question verdict into the two breakdowns, so the by-type table
+ * and the next step cost nothing on the wire.
  */
 export function ExamResultsDialog({
   open,
   onOpenChange,
-  title,
-  description,
+  skill,
+  masthead,
+  moduleLabel,
+  testLabel,
+  candidateId,
+  noBandNote,
   score,
   total,
   band,
   timeUsedSeconds,
   markedCount,
-  unansweredCount,
   questionStart,
   questionCount,
+  runs,
+  groups,
   isCorrect,
   hasAnswer,
   onJumpToQuestion,
-  reviewLabel = "Close & review answers",
+  reviewLabel = "Review answers",
 }: ExamResultsDialogProps) {
   if (score === null) return null;
 
-  const nums = Array.from({ length: questionCount }, (_, i) => questionStart + i);
-  const correctCount = nums.filter((q) => hasAnswer(q) && isCorrect(q)).length;
-  const incorrectCount = nums.filter((q) => hasAnswer(q) && !isCorrect(q)).length;
-  const blankCount = unansweredCount || nums.length - correctCount - incorrectCount;
-  const accuracy = total > 0 ? Math.round((score / total) * 100) : 0;
-  const pct = (n: number) => (nums.length > 0 ? (n / nums.length) * 100 : 0);
+  const questions = buildQuestions({
+    start: questionStart,
+    count: questionCount,
+    groups,
+    markOf: (q) => (!hasAnswer(q) ? "blank" : isCorrect(q) ? "correct" : "wrong"),
+  });
+  const { blank } = countMarks(questions);
+  const runRows = tallyRuns(questions, runs);
+  const typeRows = tallyTypes(questions, skill);
+  const weakest = weakestTally(typeRows);
+
+  // Reading only. The recording sets the pace on a listening paper, so timing
+  // a candidate against a tape they cannot speed up is feedback on nothing
+  // they control — the same reason `drill-pace.ts` excludes it. And the
+  // verdict comes from that module rather than from a band computed here:
+  // the first version of this said "inside the 60-minute allowance" for a
+  // 68-minute paper, because it conflated the 20% tolerance with the
+  // allowance itself.
+  const pace =
+    skill === "reading"
+      ? paceVerdict(timeUsedSeconds, questionCount, total > 0 ? score / total : 0, {
+          wholePaper: questionCount >= 40,
+        })
+      : null;
+
+  const jump = (qNum: number) => {
+    onOpenChange(false);
+    // Let the dialog unmount before scrolling the paper underneath it.
+    setTimeout(() => onJumpToQuestion(qNum), 100);
+  };
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px]" />
         <Dialog.Popup
-          className={cn(
-            "fixed left-1/2 top-1/2 z-50 w-[calc(100%-1.5rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2",
-            "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_24px_80px_rgba(0,0,0,0.18)] outline-none",
-            "flex max-h-[min(92vh,780px)] flex-col",
-            "animate-in fade-in zoom-in-95 duration-200",
-          )}
+          className="fixed inset-0 z-[200] outline-none"
+          // The sheet carries its own frame and backdrop; Base UI's popup is
+          // only the focus trap and the Escape handler here.
+          render={<div />}
         >
-          {/* Header */}
-          <div className="relative shrink-0 border-b border-slate-100 px-6 pb-5 pt-6 sm:px-8">
-            <button
-              type="button"
-              onClick={() => onOpenChange(false)}
-              className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 sm:right-5 sm:top-5"
-              aria-label="Close"
+          <ReportDesk
+            onDismiss={() => onOpenChange(false)}
+            // One button, because "Close" and "Review answers" were two
+            // controls doing the same thing. Escape and the backdrop close
+            // it, and the navigator's Results block reopens it — which is
+            // what the footnote used to have to explain.
+            actions={
+              <button type="button" onClick={() => onOpenChange(false)} className={REPORT_ACTION}>
+                <ArrowLeft className="h-3.5 w-3.5" />
+                {reviewLabel}
+              </button>
+            }
+          >
+            <ReportSheet
+              masthead={masthead}
+              title="Test Report Form"
+              meta={[
+                { label: "Candidate No.", value: candidateId },
+                { label: "Module", value: moduleLabel },
+                { label: "Test", value: testLabel },
+                {
+                  label: "Time used",
+                  value: timeUsedSeconds > 0 ? formatSpent(timeUsedSeconds) : "—",
+                },
+              ]}
+              footnote="Estimated band — a raw-score conversion, not an official IELTS result. Tap any question number to reopen it."
             >
-              <X className="h-4 w-4" />
-            </button>
+              <Dialog.Title className="sr-only">
+                {moduleLabel} results — {score} of {total}
+              </Dialog.Title>
 
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-primary">
-              <Sparkles className="h-3.5 w-3.5" />
-              Test complete
-            </p>
-            <Dialog.Title className="mt-1.5 text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
-              {title}
-            </Dialog.Title>
-            <Dialog.Description className="mt-1.5 max-w-xl text-sm leading-relaxed text-slate-500">
-              {description}
-            </Dialog.Description>
-          </div>
+              <ReportBandBox
+                band={band}
+                score={score}
+                total={total}
+                noBandNote={noBandNote}
+              />
 
-          {/* Scrollable body */}
-          <div className="space-y-7 overflow-y-auto px-6 py-6 sm:px-8">
-            {/* Hero: band tile + stats + accuracy bar */}
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-stretch">
-              <div className="flex shrink-0 flex-col items-center justify-center rounded-2xl bg-brand-primary px-8 py-6 text-white shadow-lg shadow-brand-primary/25 sm:w-44">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/80">
-                  {band !== null ? "IELTS band" : "Accuracy"}
+              <ReportCounts questions={questions} flagged={markedCount} />
+
+              {/* A blank is the one certain zero on an IELTS paper, and it is
+                  the cheapest mark on the sheet to recover — there is no
+                  penalty for a wrong guess. The old modal printed a grey "2
+                  blank" chip and left the reader to know that. */}
+              {blank > 0 && (
+                <p className="rounded-xl border border-border bg-surface px-4 py-2.5 text-[13px] leading-snug text-muted">
+                  <span className="font-semibold text-foreground">
+                    {blank} question{blank === 1 ? "" : "s"} left blank.
+                  </span>{" "}
+                  There is no penalty for a wrong answer on IELTS — a guess is free, and a blank
+                  never scores.
                 </p>
-                <p className="mt-1 font-mono text-5xl font-bold tracking-tight">
-                  {band !== null ? band.toFixed(1) : `${accuracy}%`}
-                </p>
-                <p className="mt-1 text-[11px] font-medium text-white/70">
-                  {band !== null ? "estimated" : `${score} of ${total}`}
-                </p>
-              </div>
+              )}
 
-              <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
-                <div className="grid grid-cols-3 gap-3 max-sm:grid-cols-2">
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      Raw score
-                    </p>
-                    <p className="mt-1 font-mono text-2xl font-bold tracking-tight text-slate-900">
-                      {score}
-                      <span className="text-sm font-semibold text-slate-400">/{total}</span>
-                    </p>
-                  </div>
-                  {band !== null && (
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                        Accuracy
-                      </p>
-                      <p className="mt-1 font-mono text-2xl font-bold tracking-tight text-slate-900">
-                        {accuracy}
-                        <span className="text-sm font-semibold text-slate-400">%</span>
-                      </p>
-                    </div>
-                  )}
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      Time used
-                    </p>
-                    <p className="mt-1 inline-flex items-baseline gap-1.5 font-mono text-2xl font-bold tracking-tight text-slate-900">
-                      <Clock className="h-4 w-4 self-center text-slate-400" />
-                      {formatExamTime(timeUsedSeconds)}
-                    </p>
-                  </div>
-                </div>
+              {pace && (
+                <ReportBlock heading="Pace" aside={pace.headline}>
+                  <p className="text-[13px] leading-snug text-muted">{pace.detail}</p>
+                </ReportBlock>
+              )}
 
-                {/* Segmented result bar */}
-                <div>
-                  <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100">
-                    {correctCount > 0 && (
-                      <div
-                        className="bg-brand-primary"
-                        style={{ width: `${pct(correctCount)}%` }}
-                      />
-                    )}
-                    {incorrectCount > 0 && (
-                      <div className="bg-rose-400" style={{ width: `${pct(incorrectCount)}%` }} />
-                    )}
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium">
-                    <span className="inline-flex items-center gap-1.5 text-emerald-700">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      {correctCount} correct
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-rose-600">
-                      <XCircle className="h-3.5 w-3.5" />
-                      {incorrectCount} wrong
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-slate-500">
-                      <HelpCircle className="h-3.5 w-3.5" />
-                      {blankCount} blank
-                    </span>
-                    {markedCount > 0 && (
-                      <span className="ml-auto inline-flex items-center gap-1.5 text-amber-600">
-                        <Flag className="h-3.5 w-3.5" />
-                        {markedCount} flagged
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
+              <ReportBlock heading="Answer sheet" aside="Tap to reopen">
+                <ReportAnswerSheet questions={questions} runs={runs} onJumpToQuestion={jump} />
+              </ReportBlock>
 
-            {/* Breakdown */}
-            <div>
-              <div className="mb-3">
-                <h4 className="text-sm font-semibold text-slate-900">Answer breakdown</h4>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Tap a question to jump to it in the paper.
-                </p>
-              </div>
+              {runRows.length > 1 && (
+                <ReportBlock heading={skill === "reading" ? "Marks by passage" : "Marks by section"}>
+                  <ReportTallyTable rows={runRows} />
+                </ReportBlock>
+              )}
 
-              <div className="grid grid-cols-8 gap-1.5 sm:grid-cols-10">
-                {nums.map((qNum) => {
-                  const answered = hasAnswer(qNum);
-                  const ok = answered && isCorrect(qNum);
-                  const label = !answered ? "Unanswered" : ok ? "Correct" : "Incorrect";
-                  return (
-                    <button
-                      key={qNum}
-                      type="button"
-                      onClick={() => {
-                        onOpenChange(false);
-                        // Let the dialog unmount/close before scrolling.
-                        setTimeout(() => onJumpToQuestion(qNum), 100);
-                      }}
-                      className={cn(
-                        "flex h-10 items-center justify-center gap-1 rounded-lg text-[12px] font-mono font-semibold border transition-all",
-                        "hover:scale-[1.04] active:scale-[0.98]",
-                        !answered
-                          ? "border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100"
-                          : ok
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                            : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100",
-                      )}
-                      title={`Q${qNum}: ${label}`}
-                      aria-label={`Question ${qNum}, ${label}`}
-                    >
-                      {answered ? (
-                        ok ? (
-                          <CheckCircle2 className="h-3 w-3 shrink-0" />
-                        ) : (
-                          <XCircle className="h-3 w-3 shrink-0" />
-                        )
-                      ) : (
-                        <HelpCircle className="h-3 w-3 shrink-0" />
-                      )}
-                      {qNum}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+              {typeRows.length > 0 && (
+                <ReportBlock heading="Marks by question type" aside="Weakest first">
+                  <ReportTallyTable rows={typeRows} markWeakest={weakest?.key} />
+                </ReportBlock>
+              )}
 
-          {/* Action bar */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-6 py-4 sm:px-8">
-            <p className="text-xs text-slate-400 max-sm:hidden">
-              You can reopen this from the Results button in the navigator.
-            </p>
-            <Button
-              onClick={() => onOpenChange(false)}
-              className="h-11 rounded-xl bg-brand-primary px-6 text-sm font-bold text-white hover:bg-brand-wine max-sm:w-full"
-            >
-              {reviewLabel}
-            </Button>
-          </div>
+              {weakest && (
+                <ReportNextStep
+                  heading="Next step"
+                  body={`${weakest.label} cost you ${weakest.total - weakest.correct} mark${
+                    weakest.total - weakest.correct === 1 ? "" : "s"
+                  }. ${getTypeCoaching(weakest.key as never, skill).improve}`}
+                  href={drillHref(weakest.key as never, skill)}
+                  hrefLabel={`Practise ${questionTypeLabel(weakest.key as never, skill)}`}
+                />
+              )}
+            </ReportSheet>
+          </ReportDesk>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

@@ -1,741 +1,550 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 
 /**
- * "What Imora is" — the four decisions the platform carries, as concept cards.
+ * "What Imora is" — the four decisions the platform carries, as one bento
+ * grid of illustrated cards.
  *
  * ── Why this section exists ────────────────────────────────────────────────
- * Imora is not a test-prep app. A student here makes four decisions in
- * sequence — what band, which country, which application, which job — and the
- * product has a surface for each: /tests and /drills, the 29 country tracks
- * under /admission, the mentoring beside them, and the 51 field maps at
- * /kasb. A visitor cannot infer any of that from the feature rows further
- * down; those prove individual capabilities (marking, karaoke, a shortlist)
- * and say nothing about scope. So this block sits directly under the hero and
+ * A student here makes four decisions in sequence — what band, what to
+ * study, which country and how to get in, which job — and the product has a
+ * surface for each: /tests and /drills, the 85-major map and quiz at
+ * /majors, the 29 country tracks under /admission with a mentor beside them,
+ * and the field maps at /kasb. A visitor cannot infer any of that from the
+ * feature rows further down; those prove individual capabilities and say
+ * nothing about scope. So this block sits directly under the hero and
  * answers the scope question once, in order, before the rows start proving
  * individual claims.
  *
- * It answers it with four cards and nothing else — no section heading, no
- * standfirst, no step numbers. The order is left to reading order, which is
- * what carries it: the cards run prepare → choose → get in → work, and a
- * reader crosses them in that sequence without being told to. The words that
- * used to say so out loud were a second copy of what the cards already are.
+ * ── This redesign: pictures, not instruments ───────────────────────────────
+ * Every earlier pass filled each card with a working miniature of the
+ * product — a band report with hatched shortfalls, a narrowing shortlist
+ * funnel, a four-stage deadline timeline, two scatter maps and two quiz
+ * result fans. They were accurate and they were unreadable at a glance:
+ * eight small charts, each with its own caption, stat and footnote, is a
+ * dashboard, and a landing page has about four seconds to say what the
+ * product covers. Those figures are gone. Each card now carries one large
+ * illustration of the *surface* it stands for and one line of copy.
  *
- * ── Why the art is drawn here and not sourced ──────────────────────────────
- * The feature tiles (tiles.tsx, since deleted with the feature rows) froze
- * *real product UI*. These cards are
- * something else — they sit at concept altitude, so each carries a small
- * diagram of the idea itself: a band report, a shortlist narrowing, an
- * application timeline, a career ladder. Drawn inline in CSS because they are
- * a dozen elements each, they must recolour with the brand tokens, and a stock
- * drawing of "admission" would say less than a track with two stages ticked.
+ * The counts survive the cut, because they are the section's whole claim to
+ * scope and `landing-facts.test.ts` still pins each of them to the corpus it
+ * counts. What went with the figures are the numbers that only ever
+ * described a figure's own internals (the funnel's 29 → 1, the quiz fan's
+ * 85 → 6, the three plotted jobs), and their guards came out in the same
+ * commit — the precedent that file already sets for a removed surface.
  *
- * All four share the `Figure` skeleton below — same caption line, same body
- * height, same footnote — so they read as one instrument panel. They also
- * share one motion vocabulary, `.pf-grow` / `.pf-pop` / `.pf-breathe` in
- * globals.css, started by `useLiveOnView` when the section is scrolled to.
+ * ── The layout ─────────────────────────────────────────────────────────────
+ * A three-column bento: one tall card down the left spanning both rows, two
+ * across the top right, one wide card underneath them. Built with plain
+ * auto-placement (`row-span-2` on the first, `col-span-2` on the last)
+ * rather than named areas, so the same four cards reflow to two columns and
+ * then to one with no second layout to maintain.
  *
- * Trays reuse the three tints the feature tiles used, so the page keeps
- * reading as one system. `--green` stays the only saturated colour.
- *
- * ── The practice heatmap that used to be card 2 ────────────────────────────
- * Fourteen weeks of practice days, denser towards today, one week missed. It
- * was cut when this section became the journey rather than a feature list:
- * showing up daily is how you cross these four steps, not one of them. The
- * claim it carried lived in the streak feature row (`StreakTile`) until the
- * rows were removed; it is item 8 of the inventory in `ImoraLanding.tsx` and
- * has no surface on the landing today.
+ * Each slot gets the composition its shape can carry, which is the point of
+ * a bento — a grid of four identical cards does not need to be a bento at
+ * all. The tall card leads with its title and drops a full-height screen
+ * below it; the two top cards put the picture first and the words under it
+ * (one of them shouting a number, the way a headline figure should be
+ * shouted exactly once on a page); the wide card sets its copy left and lets
+ * the illustration run off the right edge.
  */
 
 /**
- * One tint per card, and the card is filled with it edge to edge rather than
- * wearing it as a tray strip. That single change is what makes the row read
- * from across a page: four near-white cards with hairline borders are one
- * shape repeated, four tinted blocks are four things.
+ * One tint per card, in four parts.
  *
- * A notch deeper than the feature tiles' tray tints (`#eef4ef` and friends),
- * because a colour that works as a 186px band under a white card disappears
- * when it becomes the card. Still pale enough that neutral-950 body copy sits
- * on it at full contrast — the tint is the surface, never the message.
+ * `bg` is the card. `wash` is the illustration's body colour — the same hue
+ * carried far enough from `bg` to read as a drawn object on it, but never so
+ * far that the picture competes with the copy; the reference this grid is
+ * built from does the same thing in greys. `accent` is the line weight and
+ * the small details inside an illustration. `slab` is the solid shadow under
+ * the card's bottom edge, the same construction as the page's own CTA
+ * button.
  *
- * ── The base under each card ───────────────────────────────────────────────
- * Each tint carries a second, darker one as a solid 7px slab under the card's
- * bottom edge — the same construction as the page's own CTA button, which is
- * where the shape is borrowed from. It is what turns a flat tinted rectangle
- * into something with a thickness, and thickness is what lets the 3D objects
- * resting on these cards read as objects rather than as stickers on paper.
- *
- * It is a `box-shadow`, not a `border-bottom`, and the difference is
- * load-bearing: a border sits *inside* the element, so `overflow-hidden` would
- * clip the corner objects at the border's inner edge and every one of them
- * would stop short of the card's visual bottom. A shadow is painted outside
- * the box, so the crop stays exactly where it was.
- *
- * The step from face to base is large — roughly a fifth of the tint's
- * lightness, not a tenth. These tints are pale enough that a polite darkening
- * disappears at arm's length, which is what the first pass did: the slab was
- * present in the computed style and invisible on the page. The button this is
- * borrowed from puts a whole shade between its face and its edge, and it has a
- * saturated green to spend; a pale card has to spend proportionally more.
- *
- * The slab colour is the tint darkened *along its own hue* rather than mixed
- * toward grey — a neutral-darkened pale blue reads as dirt on the card, not as
- * its own edge in shadow. Each is paired with a soft ambient shadow beneath,
- * so the card sits on the page instead of being pasted to it.
- *
- * On hover the card lifts 2px and the slab grows 2px, so the base stays put
- * and only the face moves: a key rising off its own travel. A fixed slab would
- * lift with the card and open a gap underneath, which reads as the whole thing
- * peeling off the page.
+ * The slab colour is the tint darkened *along its own hue*, not toward grey —
+ * a neutral-darkened pale blue reads as dirt on the card, not as its own
+ * edge in shadow. It is a `box-shadow`, not a `border-bottom`: a border sits
+ * *inside* the element, so `overflow-hidden` (which crops every illustration
+ * here) would clip it at the border's inner edge.
  */
-const CARD_TINT = {
-  sky: "bg-[#e7effa] shadow-[0_8px_0_#b0c9ea,0_20px_30px_-16px_rgba(24,44,84,0.30)] hover:shadow-[0_10px_0_#b0c9ea,0_24px_34px_-16px_rgba(24,44,84,0.32)]",
-  sage: "bg-[#e5f2ea] shadow-[0_8px_0_#a8d3bd,0_20px_30px_-16px_rgba(18,64,40,0.30)] hover:shadow-[0_10px_0_#a8d3bd,0_24px_34px_-16px_rgba(18,64,40,0.32)]",
-  sand: "bg-[#f9f1e1] shadow-[0_8px_0_#e0cb9b,0_20px_30px_-16px_rgba(84,64,20,0.28)] hover:shadow-[0_10px_0_#e0cb9b,0_24px_34px_-16px_rgba(84,64,20,0.30)]",
-  lilac: "bg-[#efeafa] shadow-[0_8px_0_#c6b6ea,0_20px_30px_-16px_rgba(56,40,96,0.30)] hover:shadow-[0_10px_0_#c6b6ea,0_24px_34px_-16px_rgba(56,40,96,0.32)]",
+const TINTS = {
+  sky: {
+    bg: "bg-[#e7effa]",
+    wash: "#c3d8f1",
+    accent: "#4f7fc2",
+    slab: "shadow-[0_8px_0_#b0c9ea,0_22px_34px_-18px_rgba(24,44,84,0.30)]",
+  },
+  coral: {
+    bg: "bg-[#fbe7e1]",
+    wash: "#f4cbba",
+    accent: "#d97a52",
+    slab: "shadow-[0_8px_0_#e3ac97,0_22px_34px_-18px_rgba(94,36,24,0.28)]",
+  },
+  sage: {
+    bg: "bg-[#e5f2ea]",
+    wash: "#c1e1d0",
+    accent: "#4a9b70",
+    slab: "shadow-[0_8px_0_#a8d3bd,0_22px_34px_-18px_rgba(18,64,40,0.30)]",
+  },
+  lilac: {
+    bg: "bg-[#efeafa]",
+    wash: "#d9caf2",
+    accent: "#8467c9",
+    slab: "shadow-[0_8px_0_#c6b6ea,0_22px_34px_-18px_rgba(56,40,96,0.30)]",
+  },
 } as const;
 
-/**
- * One skeleton for all four diagrams: a caption line (what it is, and the one
- * number that matters), a body box of fixed height, and a single footnote.
- *
- * Secondary text on these panels bottoms out at `neutral-500`, never 400.
- * `neutral-400` on white is 2.5:1 — below the 4.5 AA floor, which has no
- * large-text relaxation at the 9.5-10px these labels are set at, and this is
- * the line that says what each diagram *is* plus the one carrying its figures.
- * The hierarchy still reads: emphasis is `neutral-800` at 15:1 against
- * secondary's 4.7:1, a 3x separation, and the de-emphasised states (a skill
- * under target, a stage not started) carry their meaning in the bar and the
- * ring as well as in the ink.
- * Same rhythm, same height, so the four cards read as one instrument panel
- * rather than three unrelated charts — the body is `h-[84px]` for exactly that
- * reason, and each diagram centres itself inside it.
- */
-function Figure({
-  label,
-  stat,
-  footnote,
-  children,
+/* ══════════════════════════════════════════════════════════════════════════
+   The illustrations
+
+   Four inline SVGs, one per card. Inline rather than commissioned art
+   because this section already lost three months to a PNG pipeline that
+   never delivered three of its four renders (see
+   `public/landing/pillars/README.md`): a missing file is indistinguishable
+   from a slow one at review time, and `alt=""` hid the failure until all
+   four cards rendered at once. An illustration with no `<svg>` behind it is
+   a compile error instead.
+
+   They are built from three materials only — white surfaces, the card's
+   `wash` for solid bodies, its `accent` for lines and details — plus the
+   brand green for the single "this one is done" mark each picture carries.
+   White is not decoration here: every real surface in this product (the
+   exam screen, a drill card, a result panel) is white on a tint, so the
+   illustrations are made of the same stuff as the screens they promise.
+
+   Every one is `aria-hidden`: each says exactly what the copy beside it
+   already says, and a screen reader reading four described pictures would
+   hear the section twice.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/** A four-pointed sparkle — the one flourish carried over from the original
+ *  art brief, which asked for two or three of them floating off every
+ *  object's upper-left edge. */
+function Spark({
+  x,
+  y,
+  r,
+  fill,
+  opacity = 0.6,
 }: {
-  label: string;
-  stat: string;
-  footnote: React.ReactNode;
-  children: React.ReactNode;
+  x: number;
+  y: number;
+  r: number;
+  fill: string;
+  opacity?: number;
 }) {
+  const k = r * 0.32;
   return (
-    <figure className="w-full">
-      <figcaption className="flex items-baseline justify-between gap-3">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
-          {label}
-        </span>
-        <span className="text-[12.5px] font-semibold tabular-nums text-[var(--green-deep)]">
-          {stat}
-        </span>
-      </figcaption>
-
-      <div className="flex h-[84px] flex-col justify-center">{children}</div>
-
-      <p className="border-t border-neutral-100 pt-2 text-[10px] font-medium leading-tight text-neutral-500">
-        {footnote}
-      </p>
-    </figure>
+    <path
+      d={`M${x} ${y - r}L${x + k} ${y - k}L${x + r} ${y}L${x + k} ${y + k}L${x} ${y + r}L${x - k} ${y + k}L${x - r} ${y}L${x - k} ${y - k}Z`}
+      fill={fill}
+      opacity={opacity}
+    />
   );
 }
 
-/* ── Card 1 — the score report ─────────────────────────────────────────────
-   The four skills that produce the overall band, each measured against the 7.0
-   the universities asked for. A skill still short of target stays neutral
-   rather than green — the gap is the information, and here it is Writing,
-   which is where it usually is. */
-function BandReport() {
-  const TARGET = 7;
-  const skills = [
-    { name: "Listening", band: 8 },
-    { name: "Reading", band: 7.5 },
-    { name: "Writing", band: 6.5 },
-    { name: "Speaking", band: 7 },
+/* 01 — the test-day screen itself, at full height, running off the bottom of
+   the tall card. Not a symbol of an exam (a pencil, a certificate) but the
+   thing the card is actually selling: the rebuilt Inspera player, with its
+   header, its part banner, its answer boxes and its question navigator all
+   where `CdExamShell` really puts them. */
+function ExamArt({ wash, accent }: { wash: string; accent: string }) {
+  /* The viewBox is deliberately taller than the space it is given (2:3 in a
+     box closer to 2:2.9), so `meet` scales it to the box's *height* and the
+     screen runs off the bottom of the card while keeping its own left and
+     right edges — and therefore its rounded top corners — inside it. `slice`
+     was the first attempt and it does the opposite: fills the width, crops
+     both sides, and the device stops reading as a device. */
+  return (
+    <svg viewBox="0 0 200 300" className="h-full w-full" aria-hidden preserveAspectRatio="xMidYMin meet">
+      <defs>
+        <clipPath id="pillar-exam-screen">
+          <rect x="8" y="8" width="184" height="292" rx="18" />
+        </clipPath>
+      </defs>
+
+      <rect x="8" y="8" width="184" height="292" rx="18" fill="#fff" />
+
+      <g clipPath="url(#pillar-exam-screen)">
+        {/* header: the mark on the left, the two round tools on the right */}
+        <rect x="8" y="8" width="184" height="32" fill={wash} />
+        <rect x="20" y="18" width="40" height="11" rx="5.5" fill="#fff" opacity="0.8" />
+        <circle cx="158" cy="24" r="7" fill="#fff" opacity="0.8" />
+        <circle cx="176" cy="24" r="7" fill="#fff" opacity="0.8" />
+
+        {/* part banner */}
+        <rect x="20" y="54" width="160" height="16" rx="3" fill={wash} opacity="0.5" />
+
+        {/* the passage */}
+        {[
+          { y: 88, w: 152 },
+          { y: 101, w: 136 },
+          { y: 114, w: 148 },
+          { y: 127, w: 120 },
+          { y: 140, w: 88 },
+        ].map((l) => (
+          <rect key={l.y} x="20" y={l.y} width={l.w} height="7" rx="3.5" fill={wash} opacity="0.75" />
+        ))}
+
+        {/* two answer boxes — square, 1px ruled, as the real player draws
+            them; the first one is answered */}
+        <rect x="20" y="168" width="116" height="22" rx="2" fill="#fff" stroke={accent} strokeWidth="2" />
+        <rect x="20" y="202" width="116" height="22" rx="2" fill="#fff" stroke={accent} strokeWidth="2" opacity="0.4" />
+        <path
+          className="pf-pop"
+          d="M148 174l6 7 13-15"
+          fill="none"
+          stroke="var(--green)"
+          strokeWidth="4.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={{ transitionDelay: "420ms" }}
+        />
+
+        {/* the navigator, ticked cells and all */}
+        <rect x="8" y="248" width="184" height="52" fill={wash} opacity="0.45" />
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+          <rect
+            key={i}
+            className="pf-fade"
+            x={20 + i * 21}
+            y={266}
+            width={15}
+            height={15}
+            rx={2}
+            fill={i < 3 ? "var(--green)" : "#fff"}
+            opacity={i < 3 ? 0.85 : 0.9}
+            style={{ transitionDelay: `${300 + i * 60}ms` }}
+          />
+        ))}
+      </g>
+
+      <Spark x={186} y={76} r={5} fill={accent} opacity={0.5} />
+      <Spark x={196} y={100} r={3} fill={accent} opacity={0.35} />
+    </svg>
+  );
+}
+
+/* 02 — three major cards dealt out like a hand, which is what choosing among
+   85 of them looks like, and what `/majors` literally draws when the quiz
+   hands back its matches. Sits above the headline number, in the slot the
+   reference grid gives its browser chrome. */
+function MajorArt({ wash, accent }: { wash: string; accent: string }) {
+  const plates = [
+    { x: 6, y: 22, rot: -9, delay: 120 },
+    { x: 78, y: 10, rot: -1, delay: 240 },
+    { x: 150, y: 20, rot: 8, delay: 360 },
   ];
-  // Bands below 4 never appear in practice, so the track starts at 4 — a 0-9
-  // scale would squash every real difference into the top third of the bar.
-  const pct = (b: number) => ((b - 4) / 5) * 100;
-
-  /* The grid's own geometry, as numbers rather than as a Tailwind arbitrary
-     class, because the target axis is positioned from the same three values.
-     Written twice they drift and the line stops measuring the tracks. */
-  const LABEL_W = 52;
-  const VALUE_W = 26;
-  const COL_GAP = 8;
-
   return (
-    <Figure
-      label="Band report"
-      stat="7.5 ▲ 2.0"
-      footnote={
-        <>
-          {/* The swatch is the axis itself, at the size it is drawn. */}
-          <span
-            className="mr-1.5 inline-block h-2.5 w-0 translate-y-[2px] border-l border-dashed border-neutral-900/30"
-            aria-hidden
+    <svg viewBox="0 0 240 120" className="h-full w-full" aria-hidden preserveAspectRatio="xMidYMin meet">
+      {plates.map((p, i) => (
+        <g key={p.x} className="pf-pop" transform={`rotate(${p.rot} ${p.x + 42} ${p.y + 50})`} style={{ transitionDelay: `${p.delay}ms` }}>
+          <rect x={p.x} y={p.y} width="84" height="100" rx="10" fill="#fff" stroke={wash} strokeWidth="2.5" />
+          <rect x={p.x + 12} y={p.y + 16} width="42" height="7" rx="3.5" fill={wash} />
+          <rect x={p.x + 12} y={p.y + 30} width="58" height="7" rx="3.5" fill={wash} opacity="0.6" />
+          {/* the years-to-a-paycheck bar every major card carries */}
+          <rect x={p.x + 12} y={p.y + 56} width="60" height="6" rx="3" fill={wash} opacity="0.45" />
+          <rect
+            x={p.x + 12}
+            y={p.y + 56}
+            width={[22, 40, 54][i]}
+            height="6"
+            rx="3"
+            fill={i === 1 ? "var(--green)" : accent}
+            opacity={i === 1 ? 0.9 : 0.55}
           />
-          target 7.0 — Writing is 0.5 short
-        </>
-      }
-    >
-      {/*
-        A grid rather than four flex rows, because the target is now one axis
-        drawn across all four tracks instead of a tick repeated inside each.
-        That is the readability change: with a per-track tick the eye has to
-        check four separate marks to see who clears the line, and with one line
-        it is a single glance. It can only be one line if every track starts
-        and ends on the same x, which is what the fixed label and value columns
-        buy — hence the grid.
-      */}
-      <div
-        className="relative grid items-center gap-y-[7px]"
-        style={{ gridTemplateColumns: `${LABEL_W}px 1fr ${VALUE_W}px`, columnGap: COL_GAP }}
-      >
-        {skills.map((s, i) => {
-          const clear = s.band >= TARGET;
-          return (
-            <React.Fragment key={s.name}>
-              <span className="text-[10px] font-medium text-neutral-500">{s.name}</span>
-
-              {/* The breathe sits on the track, not on the fill inside it: the
-                  track clips its children, so a glow on the fill would be cut
-                  off at the bar's own edge and never seen. */}
-              <div
-                className={`relative h-[7px] overflow-hidden rounded-full bg-neutral-100 ${
-                  clear ? "" : "pf-breathe-dim"
-                }`}
-              >
-                <div
-                  className={`pf-grow h-full rounded-full ${
-                    clear ? "bg-[var(--green)]" : "bg-neutral-300"
-                  }`}
-                  style={{ width: `${pct(s.band)}%`, transitionDelay: `${i * 90}ms` }}
-                />
-
-                {/*
-                  The shortfall, drawn as the distance still to cover rather
-                  than left as the absence of a bar. This is the card's whole
-                  claim — a band score *with the reasons* — and an empty track
-                  states a number where a hatched run states a gap.
-
-                  It arrives at 980ms, after all four bars have settled, so the
-                  figure is read in two beats: here is where you are, and then,
-                  here is what is missing. Fired together they are one picture
-                  and the gap is just more bar.
-                */}
-                {!clear && (
-                  <span
-                    className="pf-fade absolute top-0 h-full"
-                    style={{
-                      left: `${pct(s.band)}%`,
-                      width: `${pct(TARGET) - pct(s.band)}%`,
-                      transitionDelay: "980ms",
-                      backgroundImage:
-                        "repeating-linear-gradient(45deg, rgba(109,184,2,0.60) 0 2px, transparent 2px 4px)",
-                    }}
-                    aria-hidden
-                  />
-                )}
-              </div>
-
-              <span
-                className={`text-right text-[10.5px] font-semibold tabular-nums ${
-                  clear ? "text-neutral-800" : "text-neutral-500"
-                }`}
-              >
-                {s.band.toFixed(1)}
-              </span>
-            </React.Fragment>
-          );
-        })}
-
-        {/*
-          The axis is an absolute overlay inset to the track column, NOT a grid
-          item spanning it. A grid item placed at column 2 rows 1-4 *occupies*
-          those cells, and auto-placement skips occupied cells — so the twelve
-          label/track/value items flowed into columns 1 and 3 over six rows and
-          the figure came apart. Nothing about it looked like a stacking bug,
-          which is what made it worth a comment.
-
-          It is inset by the same constants the columns are built from, so the
-          line cannot drift off the tracks it measures. Last in the DOM so it
-          paints over every fill.
-        */}
-        <div
-          className="pointer-events-none absolute inset-y-0"
-          style={{ left: LABEL_W + COL_GAP, right: VALUE_W + COL_GAP }}
-          aria-hidden
-        >
-          <span
-            className="absolute inset-y-0 border-l border-dashed border-neutral-900/30"
-            style={{ left: `${pct(TARGET)}%` }}
-          />
-        </div>
-      </div>
-    </Figure>
+          <rect x={p.x + 12} y={p.y + 74} width="30" height="7" rx="3.5" fill={wash} opacity="0.5" />
+        </g>
+      ))}
+      <Spark x={228} y={16} r={4.5} fill={accent} opacity={0.5} />
+    </svg>
   );
 }
 
-/* ── Card 2 — the shortlist, narrowing ─────────────────────────────────────
-   The step nobody sells: 29 country tracks is not an answer, it is a menu,
-   and the work is cutting it down. So the diagram is a narrowing rather than
-   a list — the band and the family budget do most of the cutting, and the
-   last bar is the decision the whole platform exists to make well.
-
-   The counts are real: `ADMISSION_PACKAGES` ships 29 country tracks.
-   `landing-facts.test.ts` pins the top of the funnel against that catalogue. */
-function DestinationShortlist() {
-  /* 29 is the catalogue count — `ADMISSION_PACKAGES` filtered to those with a
-     country — and `landing-facts.test.ts` pins it. It read 24 here with the
-     caption saying 23 for months after the catalogue grew, because the number
-     and its noun sit in two separate elements and the count guard scans for
-     them adjacent. The guard now checks this diagram directly. */
-  const stages = [
-    { label: "countries", n: "29", width: 100 },
-    { label: "fit your band", n: "6", width: 44 },
-    { label: "you apply to", n: "1", width: 12, final: true },
-  ];
-
-  return (
-    <Figure
-      label="Shortlist"
-      stat="29 → 1"
-      /* The other three panels close on a fact; this one closed on a second
-         promise, under a chip already saying "Universities soon". Two adverts
-         for a hole on the smallest card, and the panel's own slot spent on
-         neither the funnel above it nor anything that exists today.
-
-         The seven is the striking true thing about this catalogue and the page
-         already stands behind it in the destinations feature row: a band is
-         not the gate everywhere, and a reader who cannot reach 6.5 has been
-         told the door is shut when it is not. Pinned below against the
-         packages, like every other number on this section. */
-      footnote="7 of the 29 aren’t gated on IELTS"
-    >
-      {/*
-        Centred, and that is the whole diagram. Left-aligned these were three
-        bars of different lengths, which is a chart of three unrelated
-        quantities; centred they are one taper, and a taper is the shape of the
-        work this card describes — cutting a menu down. `pf-grow-c` grows each
-        from the middle out for the same reason: a left-origin reveal slides
-        three bars rightwards into place and narrows nothing.
-
-        Number and label stay pinned narrow so the taper takes the remainder.
-        At four cards across the first version gave the label 104px and the bar
-        the 78px left over, which drew the funnel in less space than the words
-        describing it.
-      */}
-      <div className="flex flex-col gap-[9px]">
-        {stages.map((st, i) => (
-          <div key={st.label} className="flex items-center gap-2">
-            <span
-              className={`w-[17px] shrink-0 text-right text-[10px] font-bold leading-none tabular-nums ${
-                st.final ? "text-[var(--green-deep)]" : "text-neutral-500"
-              }`}
-            >
-              {st.n}
-            </span>
-            <div className="h-[13px] flex-1">
-              <div
-                className={`pf-grow-c mx-auto h-full rounded-[3px] ${
-                  st.final ? "bg-[var(--green)] pf-breathe" : "bg-neutral-200"
-                }`}
-                style={{ width: `${st.width}%`, transitionDelay: `${i * 150}ms` }}
-              />
-            </div>
-            <span className="w-[72px] shrink-0 text-[9.5px] leading-tight text-neutral-500">
-              {st.label}
-            </span>
-          </div>
-        ))}
-      </div>
-    </Figure>
-  );
-}
-
-/* ── Card 3 — the track that runs past the test ────────────────────────────
-   Horizontal, because this one is a timeline and the dates matter as much as
-   the stages: two behind you, one open, one still ahead. */
-function AdmissionTrack() {
-  const stages = [
-    { label: "Band 7.0", when: "Jun 4", state: "done" },
-    { label: "Shortlist", when: "Jul 18", state: "done" },
-    { label: "Essays", when: "Now", state: "active" },
-    { label: "Visa", when: "Oct", state: "next" },
-  ] as const;
-
-  /*
-    The rail fills over 760ms from the first node to the third, and each node
-    is delayed to the moment the rail actually reaches it — 0, half, all of it.
-    Before, the rail and the nodes ran on unrelated staggers and the last dot
-    lit before the line got there, which is four things animating rather than
-    one thing happening. Causality is most of what separates a diagram that
-    looks expensive from one that looks busy, and it costs only arithmetic.
-  */
-  const RAIL_START = 120;
-  const RAIL_MS = 760;
-  const arrival = [0, 0.5, 1].map((f) => RAIL_START + f * RAIL_MS);
+/* 03 — a dial of ticks with an approved document hanging from it: the
+   admission track, which is a series of dated gates rather than a single
+   decision. Mirrors the composition the reference grid uses for its
+   third card, where a pendulum drops from an arc of ticks. */
+function CountryArt({ wash, accent }: { wash: string; accent: string }) {
+  const PIVOT_X = 110;
+  const PIVOT_Y = 6;
+  /* Every tick is struck along a ray from the same pivot the hanger drops
+     from, which is what makes them read as one dial rather than as loose
+     dashes: 17 of them over a ±64° sweep, close enough together that the eye
+     joins them into an arc without a drawn arc to do it. An earlier pass had
+     11 over ±72° with a connecting curve, and the curve — struck from a
+     different centre than the ticks — crossed them at angles and read as a
+     scribble. */
+  const ticks = Array.from({ length: 17 }, (_, i) => {
+    const a = (-64 + i * 8) * (Math.PI / 180);
+    const inner = i % 4 === 0 ? 70 : 78;
+    return {
+      x1: PIVOT_X + Math.sin(a) * inner,
+      y1: PIVOT_Y + Math.cos(a) * inner,
+      x2: PIVOT_X + Math.sin(a) * 88,
+      y2: PIVOT_Y + Math.cos(a) * 88,
+      major: i % 4 === 0,
+    };
+  });
 
   return (
-    <Figure
-      label="Application"
-      stat="2 of 4 done"
-      footnote="Statement draft due 14 Sept"
-    >
-      {/* Four equal columns put the dots at 12.5 / 37.5 / 62.5 / 87.5%, which
-          is what lets the rail and its green half be positioned in percentages
-          instead of being threaded between the nodes. */}
-      <ol className="relative grid list-none grid-cols-4">
-        {/* Behind you and underway: a solid rail as far as the open stage. */}
-        <span
-          className="pointer-events-none absolute left-[12.5%] right-[37.5%] top-[8px] h-[2px] -translate-y-1/2 rounded-full bg-neutral-100"
-          aria-hidden
+    <svg viewBox="0 0 220 156" className="h-full w-full" aria-hidden preserveAspectRatio="xMidYMin meet">
+      {ticks.map((t, i) => (
+        <line
+          key={i}
+          className="pf-fade"
+          x1={t.x1}
+          y1={t.y1}
+          x2={t.x2}
+          y2={t.y2}
+          stroke={wash}
+          strokeWidth={t.major ? 4 : 2.5}
+          strokeLinecap="round"
+          style={{ transitionDelay: `${120 + i * 28}ms` }}
         />
-        {/* Still ahead: dashed. "Not yet" is information the reader wants on a
-            deadline chart, and a solid rail to a stage nobody has started says
-            the opposite of what the dot on the end of it says. */}
-        <span
-          className="pointer-events-none absolute left-[62.5%] right-[12.5%] top-[8px] -translate-y-1/2 border-t-2 border-dashed border-neutral-200"
-          aria-hidden
-        />
-        <span
-          className="pf-grow pointer-events-none absolute left-[12.5%] top-[8px] h-[2px] w-1/2 -translate-y-1/2 rounded-full bg-[var(--green)]"
-          style={{ transitionDelay: `${RAIL_START}ms` }}
-          aria-hidden
-        />
+      ))}
 
-        {stages.map((s, i) => (
-          <li key={s.label} className="relative flex flex-col items-center">
-            <span
-              className={`pf-pop flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold leading-none ${
-                s.state === "done"
-                  ? "bg-[var(--green)] text-white"
-                  : s.state === "active"
-                    ? "pf-breathe bg-white text-transparent ring-[3px] ring-[var(--green)]"
-                    : "bg-white text-transparent ring-2 ring-neutral-200"
-              }`}
-              /* The future node has no rail to wait for, so it follows the
-                 last arrival rather than leading it. */
-              style={{ transitionDelay: `${arrival[i] ?? RAIL_START + RAIL_MS + 140}ms` }}
-            >
-              {s.state === "done" ? "✓" : ""}
-            </span>
-            <span
-              className={`mt-2.5 text-[11px] leading-tight ${
-                s.state === "next" ? "text-neutral-500" : "font-medium text-neutral-800"
-              }`}
-            >
-              {s.label}
-            </span>
-            <span
-              className={`mt-0.5 text-[10px] tabular-nums ${
-                s.state === "active" ? "font-semibold text-[var(--green-deep)]" : "text-neutral-500"
-              }`}
-            >
-              {s.when}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </Figure>
+      {/* the hanger */}
+      <line x1={PIVOT_X} y1={PIVOT_Y + 4} x2={PIVOT_X} y2={78} stroke={wash} strokeWidth="3" strokeLinecap="round" />
+      <circle cx={PIVOT_X} cy={PIVOT_Y + 4} r="5" fill={wash} />
+
+      {/* the document, stamped */}
+      <g className="pf-pop" style={{ transitionDelay: "560ms" }}>
+        <rect x="84" y="78" width="52" height="64" rx="7" fill="#fff" stroke={wash} strokeWidth="3" />
+        <rect x="95" y="90" width="30" height="6" rx="3" fill={wash} opacity="0.7" />
+        <rect x="95" y="102" width="20" height="6" rx="3" fill={wash} opacity="0.5" />
+        <path
+          d="M97 122l7 8 15-17"
+          fill="none"
+          stroke="var(--green)"
+          strokeWidth="5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
+
+      <Spark x={26} y={26} r={5} fill={accent} opacity={0.45} />
+      <Spark x={198} y={40} r={3.5} fill={accent} opacity={0.35} />
+    </svg>
   );
 }
-/* ── Card 4 — the job the degree is for ────────────────────────────────────
-   A career map is a landscape, not a road, and the tile in the feature rows
-   below shows it as one. At concept altitude the point is simpler and it is
-   the one a seventeen-year-old is actually asking: the first job is reachable
-   without a degree, and there is a named rung above it, and another above
-   that. So three rungs, rising.
 
-   ── Everything on it is read off the map, not written for the card ────────
-   The rungs are `frontend-dasturchi` → `fullstack-dasturchi` → `jamoa-lideri`,
-   a real chain in IT_EDGES. The year notes are the map's own y-axis labels
-   (`BANDS` in layout.ts — the axis those three jobs are actually plotted
-   against), not a plausible-looking "+2 yrs" typed here; and "no degree" is
-   the bottom job's `degree` flag. All three are green because all three are
-   `kind: "remote"`, which is the most striking single fact about IT in this
-   data and the reason the field leads the hub.
-
-   An earlier draft of this card invented the years and painted Team lead blue.
-   Both were wrong, neither was checkable by eye, and `landing-facts.test.ts`
-   now pins the ids, the kinds, the band labels and the degree flag — along
-   with `FIELDS.length` and the job count in the caption. */
-function CareerLadder() {
-  // Bottom-up: y is the rung's height in the 84px body, x walks right so the
-  // climb reads as a climb rather than a stack. `id` and `kind` are carried so
-  // the test can check the card against the map rather than against itself.
-  const rungs = [
-    { id: "frontend-dasturchi", kind: "remote", label: "Frontend dev", note: "0–1 yrs · no degree", x: 4, y: 4 },
-    { id: "fullstack-dasturchi", kind: "remote", label: "Fullstack", note: "2–4 yrs", x: 26, y: 34 },
-    { id: "jamoa-lideri", kind: "remote", label: "Team lead", note: "5+ yrs", x: 48, y: 64 },
-  ] as const;
-
-  /*
-    The field the chain is picked out of.
-
-    /kasb is a landscape of plates, not a ladder, and three dots on a line lost
-    the one thing that makes it a map: that the three are a route chosen from
-    many. These are unlabelled and make no claim about any particular job —
-    they are the "800+" in the footnote, drawn. Hand-placed rather than
-    generated so they clear the rung labels, which run right from each dot, and
-    fixed rather than random so the server and the client agree.
-  */
-  const FIELD = [
-    [6, 80], [15, 92], [4, 57], [17, 69], [80, 88],
-    [90, 70], [76, 52], [92, 41], [66, 17], [81, 9], [93, 25],
-  ] as const;
-
-  /* One hue, because all three jobs are `kind: "remote"`. The tile in the
-     feature rows carries the three-colour encoding; repeating it here with a
-     colour the data does not support was the bug this replaced. */
-  const DOT = "var(--green)";
-
-  /* The field settles, then the route is drawn through it, then each rung
-     lands as the line reaches it — the same causal chain the application track
-     runs on. Read in that order it is an argument: here are the jobs, here is
-     a way up, here are its steps. */
-  const DRAW_START = 380;
-  const DRAW_MS = 900;
-
+/* 04 — the route out of the quiz: a card at one end, a path with its dashed
+   run, a briefcase and a rising chart at the other, running off the right
+   edge of the wide card the way the reference grid runs its phones off the
+   corner. */
+function WorkArt({ wash, accent }: { wash: string; accent: string }) {
+  const ROUTE = "M-6 168C60 168 78 96 152 96C226 96 236 42 330 42";
   return (
-    <Figure label="Career map" stat="55 fields" footnote="800+ jobs · pay, entry, English">
-      <div className="relative h-[76px]">
-        {FIELD.map(([x, y], i) => (
-          <span
-            key={`${x}-${y}`}
-            className="pf-fade absolute h-[3px] w-[3px] rounded-full bg-neutral-200"
-            style={{ left: `${x}%`, bottom: `${y}%`, transitionDelay: `${i * 26}ms` }}
-            aria-hidden
-          />
-        ))}
+    <svg viewBox="0 0 380 200" className="h-full w-full" aria-hidden preserveAspectRatio="xMinYMax meet">
+      <path d={ROUTE} fill="none" stroke={wash} strokeWidth="16" strokeLinecap="round" opacity="0.55" />
+      <path
+        className="pf-draw"
+        d={ROUTE}
+        pathLength={1}
+        fill="none"
+        stroke={accent}
+        strokeWidth="3"
+        strokeLinecap="round"
+        opacity="0.55"
+      />
 
-        {/* The rise, drawn *before* the rungs so it paints under their dots.
-            A `-z-10` on the SVG instead put it behind the card's own white
-            background and it vanished — an absolutely positioned sibling with
-            no stacking context to sit in has nothing to be "above" but the
-            page. Percent geometry only, and the same x/y the rungs use, so the
-            line and the dots cannot drift when the card resizes.
+      {/* the quiz card at the near end */}
+      <g className="pf-pop" transform="rotate(-8 62 150)" style={{ transitionDelay: "160ms" }}>
+        <rect x="22" y="112" width="80" height="76" rx="9" fill="#fff" stroke={wash} strokeWidth="2.5" />
+        <rect x="34" y="126" width="42" height="7" rx="3.5" fill={wash} />
+        <rect x="34" y="140" width="56" height="7" rx="3.5" fill={wash} opacity="0.6" />
+        <circle cx="40" cy="166" r="6" fill="var(--green)" opacity="0.85" />
+        <rect x="52" y="162" width="34" height="7" rx="3.5" fill={wash} opacity="0.5" />
+      </g>
 
-            `pathLength="1"` normalises the path so `pf-draw` needs one dash
-            length regardless of the box it is stretched into. */}
-        <svg
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          className="absolute inset-0 h-full w-full"
-          aria-hidden
-        >
-          <path
-            className="pf-draw"
-            style={{ transitionDelay: `${DRAW_START}ms` }}
-            pathLength="1"
-            d="M5 92 L27 62 L49 32"
-            fill="none"
-            stroke="#cfd8cc"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
+      {/* the rising bars behind the briefcase */}
+      {[
+        { x: 236, h: 34 },
+        { x: 262, h: 56 },
+        { x: 288, h: 82 },
+      ].map((b, i) => (
+        <rect
+          key={b.x}
+          className="pf-rise"
+          x={b.x}
+          y={188 - b.h}
+          width="16"
+          height={b.h}
+          rx="4"
+          fill={wash}
+          opacity="0.75"
+          style={{ transitionDelay: `${420 + i * 120}ms` }}
+        />
+      ))}
 
-        {rungs.map((r, i) => (
-          <div
-            key={r.label}
-            className="pf-pop absolute flex items-center gap-1.5"
-            style={{
-              left: `${r.x}%`,
-              bottom: `${r.y}%`,
-              transitionDelay: `${DRAW_START + (i / (rungs.length - 1)) * DRAW_MS}ms`,
-            }}
-          >
-            <span
-              className="h-2 w-2 shrink-0 rounded-full"
-              style={{ background: DOT }}
-              aria-hidden
-            />
-            <span className="whitespace-nowrap text-[10.5px] font-medium leading-none text-neutral-800">
-              {r.label}
-            </span>
-            <span className="whitespace-nowrap text-[9.5px] leading-none text-neutral-500">
-              {r.note}
-            </span>
-          </div>
-        ))}
-      </div>
-    </Figure>
+      {/* the briefcase */}
+      <g className="pf-pop" style={{ transitionDelay: "760ms" }}>
+        <path
+          d="M296 118v-10a11 11 0 0 1 11-11h16a11 11 0 0 1 11 11v10"
+          fill="none"
+          stroke={accent}
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+        <rect x="272" y="118" width="86" height="60" rx="10" fill="#fff" stroke={wash} strokeWidth="3" />
+        <rect x="303" y="140" width="24" height="14" rx="3" fill={accent} opacity="0.65" />
+      </g>
+
+      <Spark x={196} y={34} r={5} fill={accent} opacity={0.45} />
+      <Spark x={214} y={58} r={3} fill={accent} opacity={0.3} />
+    </svg>
   );
 }
 
-const PILLARS: {
+/* ══════════════════════════════════════════════════════════════════════════
+   The four decisions
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * `step`/`stepLabel` print as each card's eyebrow — "01 · Prepare" — so the
+ * order of the journey is stated rather than left to the grid's own
+ * geometry, which a phone's single-column stack cannot carry anyway.
+ *
+ * `caption` is the one line of copy a card gets, and it is where every
+ * pinned count now lives: `landing-facts.test.ts` re-derives each of them
+ * from the corpus it counts (the books directory, `ADMISSION_PACKAGES`,
+ * `MAJORS`, `FIELDS`, the two quiz decks) and fails the build if a figure
+ * here drifts. Retype one only against the data it names, never round one
+ * for rhythm.
+ *
+ * `hero` is the headline number, and only card 02 has one. A page can shout
+ * a figure exactly once before the shouting stops meaning anything; the
+ * other three cards carry their counts inside their caption.
+ */
+type PillarSpec = {
+  step: string;
+  stepLabel: string;
   title: string;
-  body: string;
-  tint: keyof typeof CARD_TINT;
-  art: React.ReactNode;
-  /**
-   * The 3D object that bleeds off the card's bottom-right corner. Transparent
-   * PNG, ~1200px square, dropped in `public/landing/pillars/` under exactly
-   * this name — see the README there for the render brief.
-   *
-   * A missing file costs nothing: `alt=""` means a failed load renders as
-   * nothing at all rather than a broken-image glyph, so the section ships
-   * correctly with none, some or all four in place and the art can land one at
-   * a time.
-   *
-   * This used to be an `onError` handler setting `display: none`. That is
-   * worse than doing nothing — the style is permanent once set, so a single
-   * transient failure (a cold optimizer, a CDN blip) blanks the object for the
-   * rest of the page's life, and it cannot come back on retry. Empty alt gets
-   * the same result for a genuinely missing file and self-heals for a
-   * temporary one.
-   */
-  artSrc: string;
-  /**
-   * How wide this card runs, on a 12-column grid.
-   *
-   * 7/5 then 5/7, which is a brick rhythm rather than a checkerboard: the wide
-   * card changes sides between the rows, so the eye is handed down the page
-   * diagonally instead of dropping straight through two equal columns. Four
-   * identical rectangles is the layout saying the four steps are
-   * interchangeable, and they are not — this is a journey, and its first and
-   * last steps (what you practise on, and the job it was all for) are the two
-   * carrying the longest bodies and the most to show.
-   *
-   * The narrow card is ~500px at `container-wide`, well clear of the ~272px
-   * floor at which a heading, a paragraph, a fact strip, a UI panel and an
-   * object stop coexisting — which is what ruled out four across.
-   */
-  span: string;
-  /**
-   * Where this particular object sits, and how big it is, at each width.
-   *
-   * The objects used to be `hidden sm:block` — so under 640px, which is most
-   * of this product's traffic, all four cards were plain tinted blocks and the
-   * art shipped to nobody who was going to see it. They render at every width
-   * now, at roughly the share of the card they take on desktop (~35%), which
-   * on a phone is 104-132px.
-   *
-   * Below `lg` every card is full width, so the card-width differences that do
-   * half the work up there are gone; what still separates them on a phone is
-   * width and tilt.
-   *
-   * ── Why the phone uses a different construction ───────────────────────────
-   * On desktop the object breaks the card's corner and the panel gives up a
-   * strip of its right side to make room (`panelPad`). That trade is not
-   * available on a phone: measured against the real type at 375px, reserving
-   * even 54px leaves the application track 43.8px a column against a 47px
-   * "Band 7.0", and the career map 185px against the 188px "Team lead 5+ yrs"
-   * needs. At 360px there is no reservation those two can afford at all.
-   *
-   * So below `sm` there is no reservation. Each panel keeps its full width and
-   * the object stands on a shelf beneath it — the card's `pb-[104px]` — with
-   * every object sized so its visible height is 96px and it clears the panel
-   * by 8px. Collision-free by construction rather than by arithmetic that has
-   * to be redone every time a label is reworded.
-   *
-   * The cost is ~70px of card height per card on a phone, which is the price
-   * of the art being there at all; it was `hidden sm:block` before, so it
-   * shipped to nobody on the device most of this traffic arrives on.
-   *
-   * It is per card rather than one shared rule because the four renders are
-   * four different *shapes* — a portrait document, a sphere, a wallet lying
-   * flat, a laptop with an arrow climbing off it — and a single width plus a
-   * single corner offset stamps all four into the same square. Four cards
-   * carrying the same silhouette in the same slot read as one asset repeated,
-   * which is what the objects were added to avoid.
-   *
-   * So each is placed against its own drawing: the sphere is the smallest
-   * because a circle has no negative space and reads heavier than an irregular
-   * object of equal width; the wallet is the widest and sunk deepest because
-   * it is a thing lying on a desk that the card's edge crops; the laptop is
-   * pushed furthest right so the arrow climbing out of it is what breaks the
-   * edge. Only the globe does not bleed off the bottom at all — one object
-   * that floats is what makes the other three read as cropped rather than as
-   * the layout's default.
-   */
-  artClass: string;
-  /**
-   * The panel's right inset, coupled to `artClass`'s width. **Change one and
-   * change the other.**
-   *
-   * Every diagram right-aligns a value (a band, a count, a "5+ yrs"), and the
-   * object is allowed to land on the panel's corner but never on those. The
-   * arithmetic is: the object's width visible inside the card is its width
-   * minus its right offset, and this pad is that minus the overlap wanted —
-   * ~50px, enough that the object is clearly resting on the panel rather than
-   * beside it — proportionally less on a phone, where every pixel taken off
-   * the panel is one the diagram inside it needs.
-   */
-  panelPad: string;
-  facts: string[];
-}[] = [
+  caption: string;
+  hero?: string;
+  tint: keyof typeof TINTS;
+};
+
+const PILLARS: PillarSpec[] = [
   {
+    step: "01",
+    stepLabel: "Prepare",
     title: "The exam, exactly",
-    body: "206 real exam papers on a rebuilt test-day screen — 76 of them Cambridge, the rest from fourteen partner books — 2,700+ drills cut by question type, and AI that marks writing and speaking against all four official criteria.",
+    caption:
+      "206 papers and 2,700+ drills on a rebuilt test-day screen — 4 skills marked against all four official criteria.",
     tint: "sky",
-    art: <BandReport />,
-    artSrc: "/landing/pillars/01-prepare.png",
-    span: "lg:col-span-7",
-    artClass: "-bottom-8 -right-4 w-[128px] -rotate-[5deg] sm:-bottom-8 sm:-right-9 sm:w-[224px]",
-    panelPad: "sm:pr-[136px]",
-    facts: ["200+ full mocks", "2,700+ drills", "4 skills marked"],
   },
   {
-    title: "Where that band can go",
-    body: "Twenty-nine destinations, each with its real fee range, its language gate and its deadline — plus the primer that teaches you to cut a menu down to a shortlist on evidence rather than a ranking screenshot.",
+    step: "02",
+    stepLabel: "Choose",
+    title: "The subject the degree is in",
+    hero: "85 majors",
+    caption:
+      "Ranked by years to a paycheck across 10 clusters, then 12–28 adaptive questions narrow it to 6 best matches.",
+    tint: "coral",
+  },
+  {
+    step: "03",
+    stepLabel: "Apply",
+    title: "The country, and the way in",
+    caption:
+      "Real fees, real deadlines and a mentor for 29 countries — and 7 of the 29 aren’t gated on IELTS.",
     tint: "sage",
-    art: <DestinationShortlist />,
-    artSrc: "/landing/pillars/02-choose.png",
-    span: "lg:col-span-5",
-    artClass: "-bottom-2 -right-3 w-[104px] sm:-bottom-1 sm:-right-6 sm:w-[152px]",
-    panelPad: "sm:pr-[84px]",
-    /* Was "Universities soon". The feature grid below now shows the
-       universities table as a live surface, so a "soon" chip four screens
-       above it is the page contradicting itself. The primer is this card's
-       own second half — the body already argues it — and nothing in the grid
-       restates it. */
-    facts: ["29 countries", "Fees + deadlines", "Shortlist primer"],
   },
   {
-    title: "The part after the band",
-    body: "A score is a ticket, not an admission. Country tracks and a mentor take you through the shortlist, the statement, the scholarship forms and the visa interview.",
-    tint: "sand",
-    art: <AdmissionTrack />,
-    artSrc: "/landing/pillars/03-get-in.png",
-    span: "lg:col-span-5",
-    artClass: "-bottom-11 -right-2 w-[140px] rotate-[4deg] sm:-bottom-12 sm:-right-5 sm:w-[196px]",
-    panelPad: "sm:pr-[120px]",
-    /* Was ["Country tracks", "1-on-1 strategy", "Scholarship + visa"]. The
-       feature grid below names the Admission Center's three surfaces by their
-       real labels — Package Courses, 1-on-1 Strategy, Universities — so this
-       card keeps the *stages* its own body walks through and leaves the
-       surface names to the grid. Enforced by `landing-facts.test.ts`. */
-    facts: ["Statement + essays", "Scholarship forms", "Visa interview"],
-  },
-  {
+    step: "04",
+    stepLabel: "Work",
     title: "The job the degree is for",
-    body: "Fifty-five fields mapped job by job: what a day in it is, whether it needs a diploma, how long to a first salary, and the English level it actually asks for — because that is the number the exam upstairs was always about.",
+    caption:
+      "A 28-card quiz, done in as few as 22, matched across 55 fields and 800+ jobs.",
     tint: "lilac",
-    art: <CareerLadder />,
-    artSrc: "/landing/pillars/04-work.png",
-    span: "lg:col-span-7",
-    artClass: "-bottom-6 -right-5 w-[120px] -rotate-[2deg] sm:-bottom-6 sm:-right-12 sm:w-[238px]",
-    panelPad: "sm:pr-[138px]",
-    facts: ["55 fields", "800+ jobs", "Entry + English"],
   },
 ];
 
+/* ══════════════════════════════════════════════════════════════════════════
+   Card parts
+
+   Four compositions share these atoms rather than one `<PillarCard>` taking
+   a `layout` prop: the slots differ in what goes above what, and a single
+   component reordering itself through three booleans is harder to read than
+   four short JSX blocks that each say plainly what they draw.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+function Card({
+  p,
+  className = "",
+  children,
+}: {
+  p: PillarSpec;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <article
+      className={`pillar-stage-in relative isolate flex flex-col overflow-hidden rounded-[24px] p-6 transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 sm:p-7 ${TINTS[p.tint].bg} ${TINTS[p.tint].slab} ${className}`}
+    >
+      {children}
+    </article>
+  );
+}
+
+function Eyebrow({ p }: { p: PillarSpec }) {
+  return (
+    <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-neutral-500">
+      {p.step} · {p.stepLabel}
+    </span>
+  );
+}
+
+/* h3, not h2: the section heading above is this grid's h2, so a card title at
+   the same level would tell a screen reader the page has four peers here
+   rather than one section with four cards. */
+function Title({ children }: { children: React.ReactNode }) {
+  return (
+    <h3 className="mt-1.5 max-w-[19ch] text-[clamp(1.15rem,2.1vw,1.4rem)] font-medium leading-[1.2] tracking-[-0.015em] text-neutral-950">
+      {children}
+    </h3>
+  );
+}
+
+function Caption({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <p className={`mt-2 text-[12.5px] leading-[1.55] text-neutral-600 ${className}`}>{children}</p>;
+}
+
+/**
+ * The headline number, split into figure and noun at the first space.
+ *
+ * The split happens here rather than in the data because the data has to
+ * keep the two adjacent — `landing-facts.test.ts` scans this file's source
+ * for "85 majors" as one string, and a hero written as two fields would read
+ * as two unrelated literals to the guard that checks the major count.
+ */
+function Hero({ text }: { text: string }) {
+  const [figure, ...rest] = text.split(" ");
+  return (
+    <p className="mt-2 flex items-baseline gap-1.5">
+      <span className="text-[clamp(2.1rem,4.6vw,2.9rem)] font-semibold leading-none tracking-[-0.03em] text-neutral-950">
+        {figure}
+      </span>
+      <span className="text-[15px] font-medium text-neutral-700">{rest.join(" ")}</span>
+    </p>
+  );
+}
+
+/** The absolutely-positioned box every illustration is drawn into. */
+function Art({ className, children }: { className: string; children: React.ReactNode }) {
+  return <div className={`pointer-events-none absolute select-none ${className}`}>{children}</div>;
+}
+
 /**
  * Adds `pillars-live` to the section the first time it comes into view, which
- * is what starts the diagram animations (see `.pf-*` in globals.css).
+ * is what starts the illustration animations (see `.pf-*` in globals.css).
  *
  * It has to be view-triggered rather than run-on-mount: the section sits below
  * the fold, so a mount animation would finish before anyone scrolled to it and
- * every card would be found already at rest. Observing once and unobserving
- * also means the bars don't replay on every scroll past.
+ * every picture would be found already at rest. Observing once and
+ * unobserving also means nothing replays on every scroll past.
  */
 function useLiveOnView<T extends HTMLElement>() {
   const ref = React.useRef<T>(null);
@@ -757,6 +566,71 @@ function useLiveOnView<T extends HTMLElement>() {
   return ref;
 }
 
+/**
+ * The bento. CSS Grid's default auto-flow fills cards in DOM order, left to
+ * right, top to bottom, skipping cells a span has already claimed, which is
+ * all this shape needs:
+ *
+ *   [ 01 exam   ] [ 02 choose ] [ 03 apply ]
+ *   [ (rows 1-2)] [   04 work (2 columns)  ]
+ *
+ * At `sm` there are two columns and the same two spans still land somewhere
+ * sane; below that it is one column and every span is off, so the four cards
+ * stack in journey order.
+ */
+function PillarGrid() {
+  const [exam, major, country, work] = PILLARS;
+
+  return (
+    <div className="mx-auto mt-10 grid max-w-5xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* 01 — title on top, the screen filling everything under it. */}
+      <Card p={exam} className="min-h-[420px] lg:row-span-2 lg:min-h-[520px]">
+        <Eyebrow p={exam} />
+        <Title>{exam.title}</Title>
+        <Caption className="max-w-[34ch]">{exam.caption}</Caption>
+        <Art className="inset-x-6 -bottom-12 top-[172px] sm:top-[186px]">
+          <ExamArt wash={TINTS[exam.tint].wash} accent={TINTS[exam.tint].accent} />
+        </Art>
+      </Card>
+
+      {/* 02 — picture first, then the one number this page shouts. */}
+      <Card p={major} className="min-h-[300px]">
+        <Eyebrow p={major} />
+        <Art className="inset-x-6 top-9 h-[124px]">
+          <MajorArt wash={TINTS[major.tint].wash} accent={TINTS[major.tint].accent} />
+        </Art>
+        <div className="mt-auto pt-[132px]">
+          <Hero text={major.hero!} />
+          <p className="mt-1 text-[13px] font-medium text-neutral-800">{major.title}</p>
+          <Caption className="mt-1">{major.caption}</Caption>
+        </div>
+      </Card>
+
+      {/* 03 — picture first, title under it. */}
+      <Card p={country} className="min-h-[300px]">
+        <Eyebrow p={country} />
+        <Art className="inset-x-4 top-8 h-[150px]">
+          <CountryArt wash={TINTS[country.tint].wash} accent={TINTS[country.tint].accent} />
+        </Art>
+        <div className="mt-auto pt-[150px]">
+          <Title>{country.title}</Title>
+          <Caption>{country.caption}</Caption>
+        </div>
+      </Card>
+
+      {/* 04 — copy left, route running off the right edge. */}
+      <Card p={work} className="min-h-[260px] sm:col-span-2">
+        <Eyebrow p={work} />
+        <Title>{work.title}</Title>
+        <Caption className="max-w-[38ch]">{work.caption}</Caption>
+        <Art className="-bottom-2 -right-4 h-[210px] w-[70%] sm:w-[62%]">
+          <WorkArt wash={TINTS[work.tint].wash} accent={TINTS[work.tint].accent} />
+        </Art>
+      </Card>
+    </div>
+  );
+}
+
 export function Pillars() {
   const liveRef = useLiveOnView<HTMLElement>();
 
@@ -764,102 +638,21 @@ export function Pillars() {
     <section
       id="platform-overview"
       ref={liveRef}
-      /*
-        The bottom padding is not spacing taste — it is the room the cards'
-        own base needs. Each card carries `0 8px 0 <slab>, 0 20px 30px -16px
-        <ambient>`, growing to 10px and 24px on hover, so its paint reaches
-        ~42px below its box. This section had no bottom padding at all, so
-        that paint fell outside it and the next section — Testimonials, which
-        is `relative isolate overflow-hidden bg-white` and therefore its own
-        stacking context laid over anything reaching into it — covered the
-        slab along the whole bottom row.
-
-        A shadow that leaves its section is the section's bug, not the next
-        one's: fix it here rather than by pushing Testimonials down, or the
-        same thing happens to whatever is moved in next.
-      */
-      className="scroll-mt-16 bg-white pt-24 pb-12 sm:pt-32 sm:pb-20"
+      /* Bottom padding is not spacing taste — it is the room each card's own
+         base needs. Every card carries `0 8px 0 <slab>, …`, so its paint
+         reaches past its own box; a section with no bottom padding lets that
+         paint fall into whatever comes next. */
+      className="scroll-mt-16 bg-white pt-16 pb-14 sm:pt-24 sm:pb-20"
     >
       <div className="container-wide">
-        {/* Two across, not four. Each card carries a heading, a paragraph, a
-            fact strip, a UI panel *and* an object bleeding off its corner —
-            at a quarter of `container-wide` (~272px) there is room for about
-            two of those five. Two up gives everything room at the size it was
-            drawn for, and the four still cross in reading order, which is the
-            only thing the single row was protecting.
+        <p className="text-center text-[11px] font-bold uppercase tracking-[0.22em] text-[var(--green-deep)]">
+          The journey
+        </p>
+        <h2 className="mx-auto mt-2 max-w-2xl text-center text-[clamp(1.7rem,3.1vw,2.35rem)] font-medium leading-[1.12] tracking-[-0.02em] text-neutral-950">
+          From the first mock to the first job
+        </h2>
 
-            Two *uneven* across: twelve columns split 7/5 then 5/7, per each
-            card's `span`. Equal halves made the section four instances of one
-            template, which is the read the objects in the corners were added
-            to break and could not — a card's own width is a louder signal than
-            what is drawn on it. Uneven columns also do the art's work for it:
-            a 500px card cannot carry the 700px card's object at the same size,
-            so the four objects have to differ. */}
-        <div className="grid grid-cols-1 gap-x-6 gap-y-10 lg:grid-cols-12">
-          {PILLARS.map((p) => (
-            <article
-              key={p.artSrc}
-              className={`relative isolate flex flex-col overflow-hidden rounded-[26px] p-7 pb-[104px] transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 sm:p-9 sm:pb-10 ${p.span} ${CARD_TINT[p.tint]}`}
-            >
-              <h2 className="text-[clamp(1.3rem,2vw,1.6rem)] font-medium leading-[1.2] tracking-[-0.015em] text-neutral-950">
-                {p.title}
-              </h2>
-              {/* Held to ~46 characters so the paragraph never runs under the
-                  object in the corner — the art is placed against a measure,
-                  not against whatever width the grid happens to give. */}
-              <p className="mt-3 max-w-[46ch] text-[14.5px] leading-[1.6] text-neutral-600">
-                {p.body}
-              </p>
-
-              <ul className="flex list-none flex-wrap gap-x-2 gap-y-2 pt-5">
-                {p.facts.map((f) => (
-                  <li
-                    key={f}
-                    className="rounded-full bg-white/70 px-2.5 py-1 text-[11.5px] font-medium text-neutral-700"
-                  >
-                    {f}
-                  </li>
-                ))}
-              </ul>
-
-              {/* The UI panel sits on the tint like a screenshot pinned to a
-                  board, pushed to the card foot by mt-auto so the four panels
-                  share a baseline however long the paragraphs run.
-
-                  The right inset is per card and tuned against that card's
-                  object — see `panelPad`. */}
-              <div className={`mt-auto w-full pt-8 ${p.panelPad}`}>
-                <div className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(12,23,17,0.04),0_18px_44px_-22px_rgba(12,23,17,0.30)]">
-                  {p.art}
-                </div>
-              </div>
-
-              {/* The object. Two thirds of it hangs outside the card, which is
-                  what sells the depth — a drawing framed inside the padding is
-                  an icon, one breaking the edge is a photograph of a thing.
-                  `overflow-hidden` on the article does the cropping, so the
-                  PNG needs no matte of its own.
-
-                  The drop-shadow is deliberately light. These renders already
-                  carry their own soft contact shading, and the heavier shadow
-                  this started with read as a second one stacked under the
-                  first — a sticker stuck onto a sticker.
-
-                  Decorative: empty alt and aria-hidden, because every claim it
-                  illustrates is already written above it in text. */}
-              <Image
-                src={p.artSrc}
-                alt=""
-                aria-hidden
-                width={800}
-                height={800}
-                sizes="240px"
-                loading="lazy"
-                className={`pointer-events-none absolute z-10 h-auto select-none drop-shadow-[0_12px_20px_rgba(12,23,17,0.10)] ${p.artClass}`}
-              />
-            </article>
-          ))}
-        </div>
+        <PillarGrid />
       </div>
     </section>
   );

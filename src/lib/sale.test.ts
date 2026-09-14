@@ -126,33 +126,51 @@ describe("countdownParts", () => {
 });
 
 describe("showsSaleBar", () => {
-  it("shows on in-app pages", () => {
+  it("shows on the two surfaces a session starts on, and nowhere else", () => {
+    expect(showsSaleBar("/")).toBe(true);
+    expect(showsSaleBar("/home")).toBe(true);
+    // And / has to escape the sidebar gutter, like the page under it.
+    expect(isFullBleedPath("/")).toBe(true);
+  });
+
+  it("hides on every other in-app page", () => {
+    /*
+      These all carried the bar under the old denylist. The bar is an advert,
+      not chrome, and an advert on a drill hub, a podcast episode or someone's
+      own profile is charging every screen in the product a strip of height to
+      repeat what they read on the way in.
+    */
     for (const path of [
-      "/home",
       "/tests",
       "/drills",
       "/drills/reading",
       "/drills/listening",
+      "/drills/writing",
+      "/drills/speaking",
       "/courses/reading",
       "/courses/reading/reading-foundations",
       "/admission",
       "/admission/packages/ivy-league",
       "/podcast/p09v622k",
       "/profile",
+      "/vocabulary",
+      "/leaderboard",
+      "/planner",
     ]) {
-      expect(showsSaleBar(path)).toBe(true);
+      expect(`${path}: ${showsSaleBar(path)}`).toBe(`${path}: false`);
     }
   });
 
-  it("shows on the landing page, which prices nothing itself", () => {
-    // The one marketing surface that keeps the bar: /pricing states the sale
-    // in its own prices, / never mentions a plan. See SALE_BAR_HIDDEN_EXACT.
-    expect(showsSaleBar("/")).toBe(true);
-    // And it has to escape the sidebar gutter, like the page under it.
-    expect(isFullBleedPath("/")).toBe(true);
-  });
-
-  it("hides on marketing, auth, pricing and admin surfaces", () => {
+  it("still hides on the surfaces that must never carry it", () => {
+    /*
+      An allowlist makes each of these false for free, which is the point — but
+      they are the reasons the denylist existed and every one of them is still
+      a reason. If the allowlist ever widens, this is the list that has to keep
+      passing: /pricing prices the sale itself, so a bar over it says the same
+      thing twice; auth and admin are not marketing surfaces; and every path
+      below is a timed or immersive shell where the bar either interrupts a run
+      or pushes the primary action off a laptop screen.
+    */
     for (const path of [
       "/login",
       "/pricing",
@@ -163,45 +181,34 @@ describe("showsSaleBar", () => {
       "/admin",
       "/admin/tests",
       "/terms",
+      "/privacy",
+      "/refund-policy",
+      "/profile/about",
+      // The exam route group, end to end.
+      "/tests/reading/cambridge-19/test-1",
+      "/tests/listening/cambridge-19/test-2",
+      "/tests/mock/cambridge-19/test-1",
+      "/tests/speaking",
+      // Lesson shells.
+      "/courses/reading/reading-foundations/lesson-1",
+      "/admission/packages/ivy-league/personal-statement",
+      // Drill players.
+      "/drills/matching-headings",
+      "/drills/note-completion",
+      "/drills/writing/chart-overview",
+      "/drills/speaking/rapid-fire",
+      // Full-viewport path boards.
+      "/general",
+      "/general/grammar",
+      "/grammar",
     ]) {
-      expect(showsSaleBar(path)).toBe(false);
+      expect(`${path}: ${showsSaleBar(path)}`).toBe(`${path}: false`);
     }
   });
 
-  it("hides across the whole exam route group", () => {
-    expect(showsSaleBar("/tests/reading/cambridge-19/test-1")).toBe(false);
-    expect(showsSaleBar("/tests/listening/cambridge-19/test-2")).toBe(false);
-    expect(showsSaleBar("/tests/mock/cambridge-19/test-1")).toBe(false);
-    // No book/test segments, but still the full-bleed exam shell.
-    expect(showsSaleBar("/tests/speaking")).toBe(false);
-    // Legacy query-string redirects live in the same group.
-    expect(showsSaleBar("/tests/reading")).toBe(false);
-  });
-
-  it("hides inside a lesson shell", () => {
-    expect(showsSaleBar("/courses/reading/reading-foundations/lesson-1")).toBe(false);
-    expect(showsSaleBar("/admission/packages/ivy-league/personal-statement")).toBe(false);
-    expect(showsSaleBar("/general")).toBe(false);
-    expect(showsSaleBar("/general/grammar")).toBe(false);
-    expect(showsSaleBar("/grammar")).toBe(false);
-  });
-
-  it("hides on a drill player (exam shell) but not on the skill hubs", () => {
-    expect(showsSaleBar("/drills/matching-headings")).toBe(false);
-    expect(showsSaleBar("/drills/note-completion")).toBe(false);
-    // Static routes — hubs with the sidebar, never a drill id.
-    expect(showsSaleBar("/drills/reading")).toBe(true);
-    expect(showsSaleBar("/drills/listening")).toBe(true);
-    expect(showsSaleBar("/drills/writing")).toBe(true);
-    expect(showsSaleBar("/drills/speaking")).toBe(true);
-    // Writing/speaking players are boards one level down.
-    expect(showsSaleBar("/drills/writing/chart-overview")).toBe(false);
-    expect(showsSaleBar("/drills/speaking/rapid-fire")).toBe(false);
-  });
-
   it("ignores a trailing slash and handles no path", () => {
-    expect(showsSaleBar("/pricing/")).toBe(false);
     expect(showsSaleBar("/home/")).toBe(true);
+    expect(showsSaleBar("/pricing/")).toBe(false);
     expect(showsSaleBar(null)).toBe(false);
     expect(showsSaleBar("")).toBe(false);
   });

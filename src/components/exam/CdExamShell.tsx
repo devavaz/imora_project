@@ -60,7 +60,7 @@ export { CdPauseOverlay, CdStartGate, CdSubmitConfirm, CdScoringVeil } from "./C
 export { CdScrollArea, CdPartBanner } from "./CdExamLayout";
 export { ExamNotesPad } from "./ExamNotesPad";
 export {
-  CD_FONT, CD_SHELL, CD_SCALE, candidateIdFrom, focusQuestion,
+  CD_FONT, CD_SHELL, CD_SCALE, bookLabelFrom, candidateIdFrom, focusQuestion,
   formatExamTime, formatRemaining, timeAnnouncement, hasAnswer, useCdScale,
   type CdFontScale, type CdFontFamily,
 } from "./cd-exam-shared";

@@ -27,7 +27,16 @@ export type SkillKey =
    * `internal` while it is being written, so it never reaches this union's
    * other consumers through the published curriculum — see `CurriculumSkill`.
    */
-  | "software";
+  | "software"
+  /**
+   * Choosing a field, a major and a job — the "Choose" step of the product,
+   * which has had tools (`/kasb`, `/majors`) and no teaching since it shipped.
+   * The section is declared here before it has courses on purpose: the
+   * category that carries it is drawn from `CATEGORY_META`, not from what Neon
+   * happens to hold, so the shelf lights up on the first seed with no code
+   * change. See `src/data/courses/categories.ts`.
+   */
+  | "career";
 
 /** XP granted the first time a curriculum lesson is completed. */
 export const XP_PER_LESSON = 25;

@@ -78,3 +78,78 @@ export function sanitizeProps(props?: AnalyticsProps): AnalyticsProps {
   }
   return out;
 }
+
+/**
+ * ── Real-user latency ──────────────────────────────────────────────────────
+ *
+ * Where to run the serverless functions is a question about the network
+ * between our readers and the region, and that cannot be answered from a
+ * developer's laptop: measured from one, Frankfurt looked like 277ms and Tokyo
+ * like 70ms, because the laptop was in Seoul and its Frankfurt route left via
+ * Los Angeles. The readers are in Uzbekistan. So the measurement has to come
+ * from them.
+ *
+ * `ttfb_ms` is the number that answers it — request sent to first byte back,
+ * which is the round trip plus whatever the function spent. The rest are there
+ * to keep it honest: a slow `ttfb_ms` with a slow `tcp_ms` beside it is
+ * distance, and with a fast one it is our own server time. `response_ms` is
+ * bandwidth, not distance, and is the one to ignore when comparing regions.
+ *
+ * PostHog attaches `$geoip_country_code` server-side, so breaking these down
+ * per country needs nothing further sent from the browser.
+ */
+
+/** The slice of `PerformanceNavigationTiming` the props below are built from. */
+export type NavigationTimingLike = {
+  type?: string;
+  requestStart?: number;
+  responseStart?: number;
+  responseEnd?: number;
+  domainLookupStart?: number;
+  domainLookupEnd?: number;
+  connectStart?: number;
+  connectEnd?: number;
+  secureConnectionStart?: number;
+};
+
+/**
+ * Anything longer than this is a backgrounded tab or a suspended laptop, not a
+ * page load — averaging one in would move a whole region's median.
+ */
+const MAX_TIMING_MS = 120_000;
+
+/**
+ * A phase, in whole ms, or `undefined` where the browser did not measure it.
+ *
+ * Zero-width is kept: on a reused connection every phase mark collapses onto
+ * `requestStart`, and "DNS took 0ms because nothing was looked up" is a real
+ * reading, not a missing one.
+ */
+function span(from?: number, to?: number): number | undefined {
+  if (typeof from !== "number" || typeof to !== "number") return undefined;
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return undefined;
+  const ms = to - from;
+  if (ms < 0 || ms > MAX_TIMING_MS) return undefined;
+  return Math.round(ms);
+}
+
+/** Pure: navigation entry → pageview props. Browser access lives in `client.ts`. */
+export function navigationTimingProps(
+  entry?: NavigationTimingLike | null,
+): AnalyticsProps {
+  if (!entry) return {};
+  return sanitizeProps({
+    nav_type: typeof entry.type === "string" ? entry.type : undefined,
+    dns_ms: span(entry.domainLookupStart, entry.domainLookupEnd),
+    tcp_ms: span(entry.connectStart, entry.connectEnd),
+    // Spec: `secureConnectionStart` is 0 on a plain-HTTP or reused connection,
+    // where `connectEnd - 0` would report the whole time origin as a handshake.
+    tls_ms:
+      typeof entry.secureConnectionStart === "number" &&
+      entry.secureConnectionStart > 0
+        ? span(entry.secureConnectionStart, entry.connectEnd)
+        : undefined,
+    ttfb_ms: span(entry.requestStart, entry.responseStart),
+    response_ms: span(entry.responseStart, entry.responseEnd),
+  });
+}

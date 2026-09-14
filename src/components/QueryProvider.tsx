@@ -54,9 +54,21 @@ export default function QueryProvider({ children }: { children: React.ReactNode 
     <QueryClientProvider client={queryClient}>
       <SessionRefresh />
       {children}
-      {process.env.NODE_ENV === "development" && (
-        <ReactQueryDevtools initialIsOpen={false} />
-      )}
+      {/*
+        Opt-in, not on by default in dev. The devtools' floating logo parks
+        itself flush in the bottom-right corner — which is exactly where
+        `CdExamNav`'s review action (Submit / Next / Results) lives, 68 x 53.5px
+        against the same corner. The logo won the hit test over the middle of
+        that button, so clicking Submit on a drill or an exam opened the
+        devtools panel instead of scoring the paper. Every other corner the
+        devtools offer is taken too: bottom-left by Next's dev indicator,
+        top-left by the exam shell's IELTS mark, top-right by its header icons.
+        Set NEXT_PUBLIC_RQ_DEVTOOLS=1 when you actually need the cache view.
+      */}
+      {process.env.NODE_ENV === "development" &&
+        process.env.NEXT_PUBLIC_RQ_DEVTOOLS === "1" && (
+          <ReactQueryDevtools initialIsOpen={false} />
+        )}
     </QueryClientProvider>
   );
 }

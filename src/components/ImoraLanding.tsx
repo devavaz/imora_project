@@ -11,7 +11,10 @@ import { UniversityRow } from "@/components/landing/university-marks";
 import { Pillars } from "@/components/landing/pillars";
 import { Testimonials } from "@/components/landing/testimonials";
 import { FeatureGrid } from "@/components/landing/feature-grid";
+import { Habit } from "@/components/landing/habit";
+import { LandingFaq } from "@/components/landing/faq";
 import { Illustration } from "@/components/landing/illustration";
+import { Screens } from "@/components/landing/screens";
 
 const AuthModal = dynamic(() => import("@/components/AuthModal"), { ssr: false });
 
@@ -36,6 +39,23 @@ const CLOSING_FIGURES: ReadonlyArray<[figure: string, caption: string]> = [
   ["29", "Destinations"],
   ["55", "Career maps"],
 ];
+
+/*
+  The hairlines between the four ledger cells in the closing card, one entry
+  per cell, in CLOSING_FIGURES' order.
+
+  Written out rather than computed from the index, and rather than left to
+  `divide-x`: the grid is 2-up on a phone and 4-up from `sm`, so which edges a
+  cell owns changes at the breakpoint, and `divide-*` only knows DOM order —
+  it puts a rule down the left of cell 3, which is the *first* cell of the
+  second row on a phone, i.e. a stray line hanging off the card's left edge.
+*/
+const CLOSING_CELL_RULES = [
+  "border-neutral-200",
+  "border-neutral-200 border-l",
+  "border-neutral-200 border-t sm:border-t-0 sm:border-l",
+  "border-neutral-200 border-l border-t sm:border-t-0",
+] as const;
 
 // Tiny 32×22 WebP (~274B) of the park panorama — paints instantly under the
 // full hero while /newhero.webp (≈140KB) streams in.
@@ -186,17 +206,34 @@ export default function ImoraLanding() {
             what they showed. */}
         <Pillars />
 
-        {/* ── What it did for someone ──────────────────────────────────────
-            Pillars is us describing the journey. This is the one block on the
-            page where the claim comes from outside the company, which is why
-            it follows immediately: the reader has just been told what Imora
-            intends to do, and the next thing they meet is somebody saying
-            whether it worked.
+        {/* ── A look inside ───────────────────────────────────────────────
+            Evidence, and the only block on the page that is neither an
+            argument nor a claim: six of the product's own screens, small,
+            framed in browser chrome with a caption under each, in one row
+            that runs off the right edge of the window and is dragged. It
+            lands here, right after the four decisions and
+            before the grid that names six areas, because Pillars has just
+            told a reader what the platform covers and the natural next
+            question is what any of it looks like — a question every screen
+            behind the login makes it impossible for them to answer for
+            themselves.
 
-            It is running on SAMPLE TEXT. See the `PLACEHOLDER` flag at the top
-            of testimonials.tsx — the section prints a visible tag saying so
-            until real, consented quotes replace it. */}
-        <Testimonials />
+            Deliberately the quietest block on the page. A full-width hero
+            screenshot was the first cut and it took the page over three
+            inches after the section that is meant to carry it; at this size
+            the pictures are figures beside the prose, which is their job —
+            and it is what lets there be six of them in one strip instead of
+            one of them filling a screen.
+
+            It is also the altitude seam working twice: tinted trays →
+            pictures on the app's own paper → white product sheets, three
+            registers in a row, none of them a grid of the one before.
+
+            Running on PLACEHOLDER art. Each frame draws a skeleton of the
+            screen it stands for and carries a visible "Preview" chip until
+            a real capture is dropped into `public/landing/screens/` and
+            named in `src` — see the header of screens.tsx. */}
+        <Screens />
 
         {/* ── Feature rows — REPLACED by the bento grid below ────────────
             The eight feature rows that used to live here (one product tile
@@ -216,9 +253,10 @@ export default function ImoraLanding() {
 
             WHAT IMORA ACTUALLY SHIPS
             ─────────────────────────
-            The spine is four decisions, in this order — get the band, choose
-            the country, get in, know the job. `Pillars` above still tells it;
-            these are the features hanging off each step.
+            The spine is five decisions, in this order — get the band, choose
+            the major, choose the country, get in, know the job. `Pillars`
+            above still tells it; these are the features hanging off each
+            step.
 
             1 · AI marking — `/tests/(exam)/writing`, `/tests/(exam)/speaking`
                 Write an essay or record a speaking answer, get a band on all
@@ -273,6 +311,15 @@ export default function ImoraLanding() {
                 plus daily streaks and levels. The gamification layer is what
                 holds the months between the band and the application.
 
+            9 · Major map & quiz — `/majors`
+                85 majors — years to a first paycheck, the subjects that gate
+                entry, what each one closes off — joined to the universities
+                that teach them by ISCED code. A 12–28-question adaptive quiz
+                narrows the map to the 6 best matches. Free, no account.
+                Counts come from `MAJORS.length` (85), `SHOWN` in
+                `lib/majors/quiz-match.ts` (6) and `MIN_ITEMS`/`MAX_ITEMS` in
+                `lib/majors/quiz-deck.ts` (12/28) — never hand-typed.
+
             Also live and never carried by a landing row: `/grammar` (the
             grammar spine and its exercise engine), `/vocabulary` (decks and
             five review games), `/courses`, `/general`, `/news`.
@@ -281,12 +328,53 @@ export default function ImoraLanding() {
             `/admission` content is Uzbek — a known, accepted seam. */}
 
         {/* ── How it actually works ───────────────────────────────────────
-            The shape the comment above was waiting for. Eight of the nine
-            inventory items, at mechanic altitude — destinations and career
-            maps are left out because Pillars cards 2 and 4 already depict
-            them, and the same feature drawn twice on one page makes both
-            weaker. See the header of feature-grid.tsx. */}
+            The shape the comment above was waiting for. Six of the nine
+            inventory items, at mechanic altitude — destinations, the major
+            map and career maps (items 5, 9 and 6) are left out because
+            Pillars' country, major and job cards already depict them, and the
+            same feature drawn twice on one page makes both weaker. See the
+            header of feature-grid.tsx. */}
         <FeatureGrid />
+
+        {/* ── What gets you back tomorrow ─────────────────────────────────
+            The grid says what is inside; this says what makes anyone use it
+            on a Tuesday in month three. It is item 8 of the inventory above —
+            streak, XP, levels, the Telegram reminder — which that comment has
+            called "the layer that holds the months between the band and the
+            application" since launch while the page showed a visitor none of
+            it. See the header of habit.tsx. */}
+        <Habit />
+
+        {/* ── What it did for someone ──────────────────────────────────────
+            Proof, and it lands *after* the two blocks it is proof of. It used
+            to sit directly under Pillars, where a reader met "the plan told
+            me what to do each morning" before the page had shown them a plan;
+            a testimonial arriving ahead of the claim it supports is a
+            sentence about a product the reader has not seen yet.
+
+            Moving it here also restores the seam feature-grid.tsx reasons
+            about in its own header — four tinted concept trays handing
+            straight over to six white product sheets, which is the altitude
+            change that makes the second grid read as a different kind of
+            argument rather than as the first one continuing.
+
+            It is running on SAMPLE TEXT. See the `PLACEHOLDER` flag at the top
+            of testimonials.tsx — the section prints a visible tag saying so
+            until real, consented quotes replace it. */}
+        <Testimonials />
+
+        {/* ── The five questions ──────────────────────────────────────────
+            Objections, immediately before the button, which is the only place
+            they belong: "is it free" is a question a reader asks once they
+            want the thing.
+
+            This block is also a fix. The page has shipped `FAQPage` JSON-LD
+            since launch describing answers that appeared nowhere on it —
+            markup for invisible content, which is a structured data policy
+            break and, since FAQ rich results were retired for ordinary sites,
+            was buying nothing in return. Both halves now read the one array in
+            `src/data/landing-faq.ts`. */}
+        <LandingFaq />
 
         {/* ── Free-vs-Pro table — REMOVED ─────────────────────────────────
             A six-row Free/Pro comparison used to sit here, between the
@@ -302,82 +390,141 @@ export default function ImoraLanding() {
             file to its `ALL` list), never hand-copied out of a comment. */}
 
         {/* ── Closing CTA ─────────────────────────────────────────────────
-            A sage tray on the white ground rather than a full-bleed band: the
-            same tint, radius and copy-beside-art rhythm as the concept-card
-            trays up in Pillars, so the page ends inside its own grammar
-            instead of introducing a new surface on the last screen. It
-            follows Testimonials directly, which is why it carries its own top
-            padding — the block that used to supply that gap is gone. */}
+            Built as a **feature card**, not as a tray: the same sheet the six
+            cards in FeatureGrid are cut from — hairline border, 26px radius,
+            and the 8px slab of the page's own ink under it — so the last
+            surface on the page is one the reader met a section earlier
+            instead of a seventh new shape introduced on the last screen.
+
+            The card's one structural idea is carried over whole: a rule
+            splitting it into two halves that do different jobs. Above the
+            rule, tinted, is the argument and the button. Below it, on white,
+            is the ledger — the four figures set in their own cells, divided
+            by hairlines rather than by whitespace. That inverts the feature
+            card (drawing above, words below) on purpose: this block's
+            evidence is numeric, and numbers in ruled cells read as a
+            statement of account, which is the note to end on.
+
+            No hover lift. The six cards lift because they are a grid of
+            peers a cursor travels across; a single full-width block that
+            rises under the pointer reads as a control, and the only control
+            here is the button.
+
+            The tint is the same #eef4ef the Pillars trays use, so the head
+            still closes the page in the argument's register — it is only the
+            *edge* that comes from the grid. */}
         <section className="bg-white pb-24 pt-16 sm:pb-32 sm:pt-20">
           <div className="container-wide">
-            <div className="rounded-2xl bg-[#eef4ef] px-7 py-12 sm:px-14 sm:py-16">
-              {/*
-                Flex, not a 2-col grid, precisely because the art can vanish:
-                `empty:hidden` catches the wrapper when Illustration renders null
-                (see illustration.tsx) and the copy simply takes the tray back —
-                a grid would hold a dead half-row instead.
-              */}
-              <div className="flex flex-col items-start gap-10 lg:flex-row lg:items-center lg:justify-between lg:gap-16">
-                <div className="max-w-xl">
-                  <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
-                    Your test date isn&rsquo;t moving.
-                  </h2>
-                  <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-600">
-                    Neither is the application deadline. Start free — your first
-                    mock test, drill and lesson are on us, and the career maps
-                    are open to everyone, no card needed.
-                  </p>
+            <article className="relative isolate overflow-hidden rounded-[26px] border border-neutral-200 bg-white shadow-[0_8px_0_#d3d6d1,0_20px_30px_-16px_rgba(12,23,17,0.22)]">
+              {/* The head. Flex, not a 2-col grid, precisely because the art
+                  can vanish: `empty:hidden` catches the wrapper when
+                  Illustration renders null (see illustration.tsx) and the
+                  copy simply takes the width back — a grid would hold a dead
+                  half-row instead. */}
+              <div className="border-b border-neutral-200 bg-[#eef4ef] px-7 py-12 sm:px-14 sm:py-16">
+                <div className="flex flex-col items-start gap-10 lg:flex-row lg:items-center lg:justify-between lg:gap-16">
+                  <div className="max-w-xl">
+                    <h2 className="text-[clamp(1.7rem,3.1vw,2.45rem)] font-medium leading-[1.16] tracking-[-0.02em] text-neutral-950">
+                      Your deadlines are already set
+                    </h2>
+                    <p className="mt-5 text-[15.5px] leading-[1.6] text-neutral-600">
+                      The exam date, the application window — neither of them
+                      moves. What you do between now and then is the only part
+                      still in your hands. Start free: your first mock test,
+                      drill and lesson are on us, and the career maps are open
+                      to everyone, no card needed.
+                    </p>
 
-                  {user ? (
-                    <Link href="/home" className="cta-primary mt-8 h-12 px-7 text-[15px]">
-                      Go to dashboard <ArrowRight className="h-4 w-4" />
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => openAuth("signup")}
-                      className="cta-primary mt-8 h-12 px-7 text-[15px]"
-                    >
-                      Start free <ArrowRight className="h-4 w-4" />
-                    </button>
-                  )}
+                    {user ? (
+                      <Link href="/home" className="cta-primary mt-8 h-12 px-7 text-[15px]">
+                        Go to dashboard <ArrowRight className="h-4 w-4" />
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => openAuth("signup")}
+                        className="cta-primary mt-8 h-12 px-7 text-[15px]"
+                      >
+                        Start free <ArrowRight className="h-4 w-4" />
+                      </button>
+                    )}
 
-                  {/* The same four facts the page has always closed on, set as
-                      values rather than prose — see CLOSING_FIGURES. A sentence
-                      makes four claims the eye reads as one; a ladder makes the
-                      scale of each one visible, which is the only reason to
-                      print a number at all. Two columns on a phone, four from
-                      `sm`: a wrapped one-line strip read as a list of features
-                      rather than as a spine, and a grid does not wrap. */}
-                  <dl className="mt-9 grid max-w-md grid-cols-2 gap-x-8 gap-y-6 sm:max-w-lg sm:grid-cols-4 sm:gap-x-6">
-                    {CLOSING_FIGURES.map(([figure, caption]) => (
-                      <div key={caption}>
-                        <dd className="fig text-[30px] sm:text-[33px]">{figure}</dd>
-                        <dt className="src mt-2">{caption}</dt>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
+                    {/* The price anchor, and one line is the whole of it.
 
-                {/*
-                  Wider and shorter than the other art boxes on purpose: this
-                  slot holds three mascots side by side (~1.77:1), so a box cut
-                  for a single upright figure would letterbox it down to about
-                  100px of actual drawing. The cap keeps it below the copy
-                  column's `max-w-xl` — mascot art is the second thing in the
-                  tray, never the largest.
+                        A six-row Free/Pro table used to sit in this section
+                        and was removed for good reasons that have not
+                        changed — the comparison belongs on `/pricing`, which
+                        counts its figures from the data instead of restating
+                        them. What went with it, and should not have, was any
+                        mention that the product costs money at all: the only
+                        route to a price was the footer, so a reader deciding
+                        under the button had to leave the page to find out
+                        whether "start free" meant a trial or a tier.
 
-                  Each width is its height x 1.77, i.e. the art's own ratio.
-                  `object-contain` fits to whichever axis binds first, so a box
-                  wider than that leaves dead space inside the flex row that
-                  reads as a gap between the copy and the art rather than as
-                  padding around it.
-                */}
-                <div className="h-[160px] w-full max-w-[290px] shrink-0 self-center empty:hidden sm:h-[215px] sm:max-w-[390px] lg:h-[240px] lg:max-w-[430px]">
-                  <Illustration name="cta-graduation" alt="" />
+                        The number is the cheapest plan, so it is a floor a
+                        reader can trust rather than an average they will
+                        discover was optimistic. Pinned against `PLANS` in
+                        `landing-facts.test.ts` — a stale price on a marketing
+                        surface is the one stale figure that costs money in
+                        both directions. */}
+                    <p className="mt-4 text-[13.5px] leading-[1.5] text-neutral-500">
+                      Free to start ·{" "}
+                      <Link
+                        href="/pricing"
+                        className="font-semibold text-[var(--green-deep)] underline-offset-4 hover:underline"
+                      >
+                        Pro from 59,000 UZS a month
+                      </Link>
+                    </p>
+                  </div>
+
+                  {/*
+                    Wider and shorter than the other art boxes on purpose: this
+                    slot holds three mascots side by side (~1.77:1), so a box cut
+                    for a single upright figure would letterbox it down to about
+                    100px of actual drawing. The cap keeps it below the copy
+                    column's `max-w-xl` — mascot art is the second thing in the
+                    card, never the largest.
+
+                    Each width is its height x 1.77, i.e. the art's own ratio.
+                    `object-contain` fits to whichever axis binds first, so a box
+                    wider than that leaves dead space inside the flex row that
+                    reads as a gap between the copy and the art rather than as
+                    padding around it.
+
+                    It is *not* run down to the rule and clipped by it, the way
+                    a feature card's stage is. A clipped panel of UI says "there
+                    is more of this"; a clipped drawing of three figures says
+                    their feet are missing.
+                  */}
+                  <div className="h-[160px] w-full max-w-[290px] shrink-0 self-center empty:hidden sm:h-[215px] sm:max-w-[390px] lg:h-[240px] lg:max-w-[430px]">
+                    <Illustration name="cta-graduation" alt="" />
+                  </div>
                 </div>
               </div>
-            </div>
+
+              {/* The foot. The same four facts the page has always closed on,
+                  set as values rather than prose — see CLOSING_FIGURES. A
+                  sentence makes four claims the eye reads as one; a ledger
+                  makes the scale of each one visible, which is the only
+                  reason to print a number at all.
+
+                  Two cells on a phone, four from `sm`. The dividers are
+                  written per cell rather than with `divide-x`, which walks
+                  DOM order and so draws a stray rule down the left edge of
+                  the second row when the grid wraps to two columns. */}
+              <dl className="grid grid-cols-2 sm:grid-cols-4">
+                {CLOSING_FIGURES.map(([figure, caption], i) => (
+                  <div
+                    key={caption}
+                    className={`px-7 py-6 sm:px-8 sm:py-7 ${CLOSING_CELL_RULES[i]}`}
+                  >
+                    <dd className="fig text-[30px] sm:text-[33px]">{figure}</dd>
+                    <dt className="src mt-2">{caption}</dt>
+                  </div>
+                ))}
+              </dl>
+            </article>
           </div>
         </section>
       </main>

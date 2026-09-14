@@ -14,7 +14,6 @@ import { Dialog } from "@base-ui/react/dialog";
 import { ArrowLeft, Minus, Plus, ShieldCheck, Star } from "@phosphor-icons/react";
 
 import LessonProvenance from "@/components/lesson/LessonProvenance";
-import { SegmentedTabs, type TabItem } from "@/components/PageTabs";
 import { cn } from "@/lib/utils";
 import {
   AXIS_W,
@@ -44,28 +43,32 @@ import { JobPanel } from "./job-panel";
 
 type Filter = "all" | JobKind;
 
-/** A kind's colour, as the tab's leading glyph. */
-function dot(color: string) {
-  const Dot = () => (
-    <span
-      aria-hidden
-      className="h-[7px] w-[7px] shrink-0 rounded-full"
-      style={{ background: color }}
-    />
-  );
-  return Dot;
-}
+/**
+ * The kind filter, at the foot of the board and set as a legend rather than a
+ * control.
+ *
+ * It was a segmented tab row in the top-right corner, which is the shape the
+ * app switches *pages* with — so a row of chrome that reads as navigation sat
+ * over a board it only tints. And the three kinds already have a legend: the
+ * colour down the left edge of every plate. Printing the same three words in
+ * the same three colours twice, once as a key and once as tabs, is one idea
+ * paying for two bands.
+ *
+ * So this is the key, and clicking a line of it filters. Small text and a dot,
+ * no pill, no segment, no border between the four; the active one is simply
+ * the one that is not greyed. At the foot of the card because that is where a
+ * chart's key goes, and floating over the board rather than under it because
+ * every row beneath the frame is a row of map the reader does not get.
+ */
+const FILTERS: readonly { key: Filter; color?: string }[] = [
+  { key: "all" },
+  { key: "remote", color: KIND_META.remote.color },
+  { key: "local", color: KIND_META.local.color },
+  { key: "abroad", color: KIND_META.abroad.color },
+];
 
-/* The shared first-level tab row, the same one the rest of the app switches
- * with. It used to be a line of hand-rolled pills — a fifth button style on a
- * page that already had the segmented row on it. */
-function filtersFor(lang: Lang): TabItem[] {
-  return [
-    { key: "all", label: COPY.all[lang] },
-    { key: "remote", label: say(KIND_META.remote.label, lang), icon: dot(KIND_META.remote.color) },
-    { key: "local", label: say(KIND_META.local.label, lang), icon: dot(KIND_META.local.color) },
-    { key: "abroad", label: say(KIND_META.abroad.label, lang), icon: dot(KIND_META.abroad.color) },
-  ];
+function filterLabel(key: Filter, lang: Lang): string {
+  return key === "all" ? COPY.all[lang] : say(KIND_META[key].label, lang);
 }
 
 const PARAM = "ish";
@@ -398,12 +401,6 @@ export function CareerMap({
         {/* Same pill as a course lesson. The list inside stays empty until a
             salary is wired; filling `FIELD_SOURCES` is what lights it up. */}
         <LessonProvenance sources={sources} lang={lang} variant="kasb" />
-        <SegmentedTabs
-          className="ml-auto"
-          items={filtersFor(lang)}
-          active={filter}
-          onSelect={(key) => setFilter(key as Filter)}
-        />
       </div>
 
       <div
@@ -578,6 +575,42 @@ export function CareerMap({
 
         <Fade side="left" show={more.left} />
         <Fade side="right" show={more.right} />
+
+        {/* The colour key, which is also the filter — see `FILTERS`. Bottom
+            left: bottom-right is the global feedback launcher and top-right is
+            the zoom, so it is the one free corner, and a key belongs at the
+            foot of its chart anyway. It carries the card's own background
+            because the board pans underneath it. */}
+        <div className="absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-card/95 px-2.5 py-1 shadow-sm ring-1 ring-foreground/10 backdrop-blur-sm">
+          {FILTERS.map(({ key, color }) => {
+            const on = filter === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setFilter(key)}
+                className={cn(
+                  "flex items-center gap-1.5 text-[0.6875rem] leading-4 transition-colors",
+                  /* Underlined rather than bolded: weight would move the three
+                     words beside it every time the reader changed their mind. */
+                  on
+                    ? "font-medium text-foreground underline decoration-1 underline-offset-[3px]"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {color && (
+                  <span
+                    aria-hidden
+                    className="h-[6px] w-[6px] shrink-0 rounded-full transition-opacity"
+                    style={{ background: color, opacity: on || filter === "all" ? 1 : 0.35 }}
+                  />
+                )}
+                {filterLabel(key, lang)}
+              </button>
+            );
+          })}
+        </div>
 
         {/* Zoom sits on the board, top-right — bottom-right is the global
             feedback launcher, and the two used to occupy the same corner. */}

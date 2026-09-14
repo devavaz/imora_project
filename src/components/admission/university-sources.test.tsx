@@ -27,12 +27,18 @@ const CITED: UniRow = {
   band: 6.5,
   altProof: ["TOEFL iBT 88"],
   tuition: { usd: 350, local: "€172 semester fee" },
+  scholarship: {
+    name: "Global Scholarship",
+    usd: 2000,
+    local: "€1,850 / year",
+    coveragePercent: 70,
+  },
   livingUsd: 1150,
   deadline: "2027-01-15",
   intake: "October",
   language: "English & German",
   acceptance: 8,
-  programs: ["Informatics", "Physics"],
+  programs: [{ name: "Informatics", isced: "0613" }, { name: "Physics", isced: "0533" }],
   website: "https://example.de/en/study",
   sources: [
     {
@@ -42,7 +48,7 @@ const CITED: UniRow = {
       checked: "2026-09-08",
     },
     {
-      fields: ["tuition", "deadline"],
+      fields: ["tuition", "scholarship", "deadline"],
       title: "Fees and application dates",
       url: "https://example.de/en/studies/fees",
       checked: "2026-09-08",
@@ -60,7 +66,7 @@ const MASTER: UniRow = {
   level: "master",
   band: 7,
   deadline: "2027-05-31",
-  programs: ["Data Engineering", "Robotics"],
+  programs: [{ name: "Data Engineering" }, { name: "Robotics" }],
 };
 
 describe("the sample banner", () => {
@@ -107,6 +113,15 @@ describe("a researched row", () => {
     expect(html).not.toContain("Fees and application dates");
   });
 
+  it("shows scholarship coverage and name in the comparison table", () => {
+    const html = renderToStaticMarkup(
+      <UniversityList universities={[CITED]} sample={false} />,
+    );
+    expect(html).toContain("Scholarship");
+    expect(html).toContain("70%");
+    expect(html).toContain("Global Scholarship");
+  });
+
   it("carries a source for each figure the page will not publish uncited", () => {
     for (const field of ["band", "tuition", "deadline"] as const) {
       expect(
@@ -114,5 +129,6 @@ describe("a researched row", () => {
         `no source for ${field}`,
       ).toBe(true);
     }
+    expect(CITED.sources?.some((s) => s.fields.includes("scholarship"))).toBe(true);
   });
 });

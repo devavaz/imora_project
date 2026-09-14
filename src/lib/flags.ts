@@ -15,6 +15,9 @@ export const FLAGS = {
   /** Beta-tester feedback button rendered globally. */
   feedbackWidget: flag("FEEDBACK_WIDGET", true),
 
+  /** "How this app works" video launcher rendered globally. */
+  howToUseVideo: flag("HOW_TO_USE_VIDEO", true),
+
   /** Weekly Arena tab in the practice ecosystem. */
   weeklyArena: flag("WEEKLY_ARENA", true),
 

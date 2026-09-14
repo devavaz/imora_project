@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import ImoraLanding from "@/components/ImoraLanding";
 import { jsonLdString } from "@/lib/json-ld";
+import { faqPageSchema } from "@/data/landing-faq";
 import { ogImages, ogImageUrl } from "@/lib/og";
 
 const siteUrl = "https://imora.uz";
@@ -30,61 +31,20 @@ export const metadata: Metadata = {
 };
 
 /*
-  The FAQ answers the four questions a student arriving from search actually
-  types, one per step of the journey — what this is, what it costs, which
-  countries, which careers. The old set asked four variations of "does it cover
-  IELTS", which the page itself answers in its first screen.
+  The FAQ answers the five questions a student arriving from search actually
+  types, one per step of the journey — what this is, what it covers, which
+  countries, which careers, what it costs.
 
-  Figures here are the same ones the page prints, and `landing-facts.test.ts`
-  pins the counts against the data they are drawn from.
+  The text is NOT here any more. It lives in `src/data/landing-faq.ts`, which
+  `landing/faq.tsx` renders on the page and this file marks up, so the markup
+  can never describe an answer the reader cannot see — which is exactly what
+  it did while the Q&As were a literal in this file and the page had no FAQ
+  block at all. See that file's header for why hidden FAQ markup is a policy
+  break rather than a missed opportunity.
+
+  Figures in the answers are pinned by `landing-facts.test.ts` against the data
+  they describe.
 */
-const faqSchema = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: [
-    {
-      "@type": "Question",
-      name: "What is Imora?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Imora is an education and career guidance platform for students in Uzbekistan. It covers the whole path in one place: IELTS preparation on real Cambridge tests with AI marking, choosing a study destination from 29 country tracks, building the application with a mentor, and mapping the careers a degree actually leads to.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Which IELTS skills does Imora cover?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "All four: Listening, Reading, Writing (Task 1 and Task 2) and Speaking. There are 200+ authentic Cambridge and partner practice tests on a reconstruction of the computer-delivered exam screen, 2,700+ drills covering all 16 question types, and AI marking that scores writing and speaking against the four official criteria and quotes the phrases costing you marks.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Which countries can I study in, and what do they require?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Imora publishes 29 destination tracks — including Türkiye, South Korea, Italy, Germany, Poland, Hungary, the United Kingdom, Canada, the United States, Japan, the UAE and Malaysia — each with its published annual fee range, its application deadline and the score it asks for. Entry scores differ: Korea from IELTS 5.5, Türkiye and Italy from 6.0, Germany from 6.5. Seven destinations are not gated on IELTS at all but on German, TOEFL, JLPT or HSK, and each track states which.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Does Imora help with choosing a career or a major?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "Yes. Imora maps 55 fields — from IT, finance and medicine to nuclear engineering, gemmology and speech therapy — as landscapes of real jobs rather than lists of majors. Each job says what a working day in it is, whether it requires a degree, how long it takes to a first salary, the English level it asks for, and whether you can do it remotely from Uzbekistan, only in the country you move to, or only by moving again.",
-      },
-    },
-    {
-      "@type": "Question",
-      name: "Is Imora free to use?",
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: "The career maps are free and need no account. Imora free also includes one full test from every category, one drill per question type, and one vocabulary card. Pro unlocks the full test library, AI feedback, unlimited practice and the admission tracks.",
-      },
-    },
-  ],
-};
-
 /*
   Two schemas, because the page now makes two different claims and Google reads
   them as different things. `Course` stays scoped to what it has always
@@ -153,7 +113,7 @@ export default function Home() {
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: jsonLdString(faqSchema) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdString(faqPageSchema()) }}
       />
       <script
         type="application/ld+json"

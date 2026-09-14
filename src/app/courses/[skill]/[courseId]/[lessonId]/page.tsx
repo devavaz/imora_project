@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 import { jsonLdString } from "@/lib/json-ld";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -8,11 +10,7 @@ import { canAccessCourse } from "@/lib/pro/courses";
 import { ProExamGate } from "@/components/ProExamGate";
 import LessonShell from "./LessonShell";
 import { LessonBody } from "@/components/lesson/mdx-body";
-import {
-  splitBeats,
-  COURSE_BEAT_MAX_WORDS,
-  COURSE_BEAT_MIN_WORDS,
-} from "@/data/curriculum/beats";
+import { splitLessonBeats } from "@/data/curriculum/beats";
 import { ogImages } from "@/lib/og";
 
 interface LessonPageProps {
@@ -91,12 +89,9 @@ export default async function LessonPage({ params }: Params) {
         skill={skill as SkillKey}
         courseId={courseId}
         lessonId={lessonId}
-        skillTitle={section.title}
         courseTitle={course.title}
         lessonTitle={lesson.title}
-        minutes={lesson.minutes}
         index={index}
-        total={course.lessons.length}
         lessons={course.lessons.map((l) => ({ slug: l.slug, title: l.title }))}
         prev={prev ? { slug: prev.slug, title: prev.title } : null}
         next={next ? { slug: next.slug, title: next.title } : null}
@@ -105,11 +100,20 @@ export default async function LessonPage({ params }: Params) {
         courseLang={course.lang}
         courseSubject={course.subject}
         isFreeContent={access.isFree}
-        beats={splitBeats(mdx, {
-          maxWords: COURSE_BEAT_MAX_WORDS,
-          minWords: COURSE_BEAT_MIN_WORDS,
-        }).map((beat, i) => (
-          <LessonBody key={i} source={beat} />
+        beats={splitLessonBeats(mdx).map((beat, i) => (
+          <Fragment key={i}>
+            {/* A beat is one titled section, so it introduces itself. The one
+                exception is a section too long to hand over whole: that
+                continuation opens with no heading of its own, and without this
+                line the reader presses Continue and lands mid-idea on "Also,
+                …". It names the section they are still inside. */}
+            {beat.continued && (
+              <p className="lesson-continued">
+                {beat.heading} <span>{course.lang ? "davomi" : "continued"}</span>
+              </p>
+            )}
+            <LessonBody source={beat.mdx} />
+          </Fragment>
         ))}
       />
     </>

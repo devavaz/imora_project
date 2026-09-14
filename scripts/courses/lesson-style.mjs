@@ -170,6 +170,34 @@ export const COURSE_SHAPES = {
     "NAZARIYADAN MASHQQA: start from the abstract finding and build one drill out of it in stages, tightening it until it is exam-ready.",
     "NIMA ISHLAMAYDI: begin with the debiasing fixes that FAILED under testing, and arrive at the few that actually hold up.",
   ],
+  // Social-mechanism course: each lesson is ONE thing that passes between
+  // people — or only appears to. Its unit is the pair, the group, the class,
+  // the neighbourhood, never the individual, so the tafakkur-tarzi bank (built
+  // around a lever inside one person) and the aniq-fikrlash bank (built around
+  // one reasoning error) both bend out of shape here. Nearly every shape has to
+  // carry the selection-versus-influence question, which is the course's spine.
+  "atrofdagi-odamlar": [
+    "SHIOR TEKSHIRUVI: open with the sentence everyone repeats about this topic, take it apart as a testable claim — what would have to be true, and measured how — then follow the evidence to what survives.",
+    "TASODIFIY TAYINLASH: build the lesson around the study that got randomisation into a social question (roommates, squadrons, lotteries), and teach the mechanism through why that design was necessary.",
+    "IKKI TUSHUNTIRISH: run one finding twice at full strength — once as influence, once as selection or shared environment — and let the reader see which evidence would separate them.",
+    "MASHHUR ISH VA UNING TANQIDI: the celebrated paper first, told at its most convincing, then the reanalysis that dismantled it, then an honest statement of where the question now stands.",
+    "TAJRIBA XONASI: put the reader inside the experiment as a participant — give them the room, the task, the other people present — before anything is named or explained.",
+    "TESKARI NATIJA: open with an intervention built on this mechanism that produced the OPPOSITE of its prediction, and find the mechanism in the failure.",
+    "IKKI GURUH: two comparable people or groups placed in different social environments; track them and locate the mechanism in the divergence rather than in their characters.",
+    "EFFEKT KATTALIGI: teach the mechanism through the honest size of its effect — in whom, measured how, over what period — and what a small-but-real social effect is worth to one reader.",
+    "YOSH BO'YICHA: build the lesson around how this effect changes with age, and let the developmental curve carry the teaching.",
+    "MEXANIZM: show step by step how the thing actually passes from one person to another, then teach the reader precisely where the chain can be strengthened or broken.",
+    "MA'LUMOT QAYERDAN: start from the data itself — one town since 1948, one academy's squadrons, 72 million accounts — and teach what that source can and cannot answer.",
+    "SAVOL-JAVOB: the questions a sceptical adult would put to this research, each answered from what the studies actually found, including the ones with no good answer yet.",
+    "TISHLI CHEKLIST: a checklist where every item carries its own failure condition — how the reader knows they are doing it wrong rather than doing it slowly.",
+    "BIR GURUH USTIDA: take one real study group, class or workplace — a poor one — and rebuild it in stages using this mechanism, explaining each repair as it is made.",
+    "NIMA ISHLAMAYDI: begin with the versions of this fix that FAILED under testing — telling people the norm, warning them, motivating them — and arrive at the few that hold up.",
+    "MADANIYAT SINOVI: start from who this research was actually run on, ask honestly what transfers to a reader in Uzbekistan, and teach the mechanism through that test.",
+    "TARIXIY VOQEA: one documented episode where the people around someone decided an outcome — a career, a cohort, a public failure — the story first, the principle extracted from it.",
+    "KITOB VA MAQOLA: set the bestseller's version against the paper it came from, line by line, and teach the mechanism through what was lost in translation.",
+    "OZ TARMOG'INGIZ: have the reader map their own week of contact — who, how long, about what — and teach the mechanism while the map is being drawn.",
+    "XARITA: place this social mechanism among its neighbours — what it explains that the nearby ones do not — and teach it through those contrasts.",
+  ],
 };
 
 /** The shape bank a course draws on: its own when it has one, else the default. */

@@ -25,12 +25,20 @@ export function usePro(): {
   hasAdmission: boolean;
 } {
   const { user, loading: authLoading, sessionSyncing } = useAuth();
-  const { data, isLoading, isFetching, isPending, isError } = useProfile();
+  const { data, isPending, isError } = useProfile();
 
   const isPro = profileIsPro(data);
   const hasAdmission = hasAdmissionAccess(data);
-  const resolving =
-    !!user && !isError && (isPending || isLoading || isFetching || data === undefined);
+  // `isPending` covers the whole first fetch, retry gaps included, so the
+  // retry guarantee above holds without watching `isFetching`. Watching it was
+  // a real bug: `isFetching` is also true for a *background* refetch of a
+  // profile we already hold, so every `invalidateQueries(["profile"])` — which
+  // is what finishing any session fires, via `SessionRefresh` — flipped this
+  // hook back to `loading` for the length of one request. A gate that swaps its
+  // children for a spinner on that (`DrillRunnerLoader` did) unmounts them, and
+  // an unmounted drill loses every answer in it. During a refetch the cached
+  // profile is still here and still the right answer to give.
+  const resolving = !!user && !isError && (isPending || data === undefined);
   const loading = authLoading || sessionSyncing || resolving;
 
   return {

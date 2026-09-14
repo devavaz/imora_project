@@ -7,9 +7,9 @@ import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 import {
   getDailyDrillsListPage,
   getListeningDrillsListPage,
+  MAX_DRILL_LIST_PAGE_SIZE,
   type DrillListPage,
 } from "@/data/drills/list";
-import { isDrillDifficulty } from "@/data/drills/types";
 
 import { DrillTypeShell, type DrillTypeMeta } from "./drill-type-shell";
 import { ogImages } from "@/lib/og";
@@ -63,9 +63,6 @@ export default async function DrillTypePage({ params, searchParams }: DrillTypeP
   const { type: slug } = await params;
   const sParams = await searchParams;
   const isListening = one(sParams?.skill) === "listening";
-  const page = Math.max(1, parseInt(one(sParams?.page) ?? "1", 10) || 1);
-  const diffRaw = one(sParams?.diff) ?? one(sParams?.level);
-  const difficulty = isDrillDifficulty(diffRaw) ? diffRaw : undefined;
 
   const readingMeta: DrillTypeMeta | null = isListening
     ? null
@@ -74,19 +71,18 @@ export default async function DrillTypePage({ params, searchParams }: DrillTypeP
     LISTENING_DRILL_TYPES.find((t) => t.slug === slug) ?? null;
   if (!readingMeta && !listeningMeta) redirect("/drills");
 
-  const PAGE_SIZE = 20;
+  // The whole pool, once — the type page deals a topic from it rather than
+  // paginating, so there is no page to fetch beyond the first.
   let initialList: DrillListPage;
   if (readingMeta) {
     initialList = await getDailyDrillsListPage(readingMeta.type, {
-      page,
-      pageSize: PAGE_SIZE,
-      difficulty,
+      page: 1,
+      pageSize: MAX_DRILL_LIST_PAGE_SIZE,
     });
   } else {
     initialList = await getListeningDrillsListPage(listeningMeta!.type, {
-      page,
-      pageSize: PAGE_SIZE,
-      difficulty,
+      page: 1,
+      pageSize: MAX_DRILL_LIST_PAGE_SIZE,
     });
   }
 
@@ -119,8 +115,6 @@ export default async function DrillTypePage({ params, searchParams }: DrillTypeP
           readingMeta={readingMeta}
           listeningMeta={listeningMeta}
           initialList={initialList}
-          initialPage={page}
-          initialDiff={difficulty ?? "all"}
         />
       </Suspense>
     </>

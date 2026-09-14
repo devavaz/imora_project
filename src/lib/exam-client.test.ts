@@ -140,4 +140,37 @@ describe("forClientExam", () => {
     ).toBeUndefined();
     expect(client.reading[0].groups[0].items[0].prompt).toBe("Q1");
   });
+
+  it("strips per-item evidence from both papers", () => {
+    // The excerpt an answer turns on settles the question for the matching
+    // types. /api/exams/submit returns it with the key instead.
+    const src = minimalTest();
+    src.reading[0].groups[0].items[0].evidence = "READING PROOF";
+    src.listening[0].groups = [
+      {
+        range: [1, 1],
+        type: "short_answer",
+        instructions: "Write",
+        items: [{ number: 1, prompt: "Q", evidence: ["LISTENING PROOF"] }],
+      },
+    ];
+
+    const client = forClientExam(src);
+
+    expect(client.reading[0].groups[0].items[0].evidence).toBeUndefined();
+    expect(client.listening[0].groups[0].items[0].evidence).toBeUndefined();
+    expect(JSON.stringify(client)).not.toContain("PROOF");
+    // …and the question itself is untouched.
+    expect(client.reading[0].groups[0].items[0].prompt).toBe("Q1");
+  });
+
+  it("does not mutate the cached server-side test", () => {
+    const src = minimalTest();
+    src.reading[0].groups[0].items[0].evidence = "READING PROOF";
+
+    forClientExam(src);
+
+    expect(src.reading[0].groups[0].items[0].evidence).toBe("READING PROOF");
+    expect(src.answerKey.reading).not.toEqual({});
+  });
 });

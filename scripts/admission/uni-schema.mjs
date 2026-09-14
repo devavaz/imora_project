@@ -10,6 +10,28 @@
 // domestic fee, last year's deadline, or a band of 10.5; JSON.parse is happy
 // with all three.
 
+import ISCED_CODES from "../lib/isced-codes.json" with { type: "json" };
+
+/**
+ * The field-of-education codes the majors map can resolve, frozen from the
+ * corpus by `npm run majors:isced-index`.
+ *
+ * A programme carries one so that `/majors` can answer "which universities
+ * teach this" — see `src/lib/majors/universities.ts`. It is deliberately *not*
+ * in `CITED_FIELDS`: an ISCED classification is a judgement about a taxonomy,
+ * not a figure the university publishes, so demanding a citation on the
+ * university's own domain would be demanding evidence that does not exist. It
+ * is checked against this list instead, which is the only check that means
+ * anything — a code nothing on the map carries joins to nothing and would sit
+ * in the corpus looking correct forever.
+ */
+export const MAPPED_ISCED = new Set(ISCED_CODES.map((r) => r.code));
+
+/** One line per code for a prompt: `0613 — Software engineering / Data science`. */
+export function iscedMenu() {
+  return ISCED_CODES.map((r) => `${r.code} — ${r.majors.join(" / ")}`).join("\n");
+}
+
 /** Country codes the flag set and the list filter already know. */
 export const COUNTRY_CODES = [
   "it", "ch", "de", "gb", "kr", "tr", "us", "ca", "au", "at", "pl", "hu",
@@ -18,7 +40,7 @@ export const COUNTRY_CODES = [
 ];
 
 export const SOURCE_FIELDS = [
-  "band", "altProof", "tuition", "living", "deadline", "intake", "language",
+  "band", "altProof", "tuition", "scholarship", "living", "deadline", "intake", "language",
   "acceptance", "programs",
 ];
 
@@ -59,6 +81,43 @@ function str(value, name, { max = 200 } = {}) {
   if (typeof value !== "string" || value.trim() === "") fail(`${name} must be a non-empty string`);
   if (value.length > max) fail(`${name} is longer than ${max} characters`);
   return value.trim();
+}
+
+/**
+ * A programme, in either of the two shapes the corpus carries.
+ *
+ * The nineteen records researched before the majors join existed wrote a bare
+ * string, and they stay valid: a name with no code is a programme we have not
+ * classified, which joins to nothing and is honest about it. New research
+ * writes `{ name, isced }`. Same accept-both migration `validate.mjs` runs for
+ * a TTS script's `speakers`/`voices`, and for the same reason — a corpus that
+ * has to be rewritten in one go is a corpus that does not get migrated.
+ */
+function programArray(value, name, { max = 12 } = {}) {
+  if (!Array.isArray(value)) fail(`${name} must be an array`);
+  if (value.length > max) fail(`${name} has more than ${max} entries`);
+  return value.map((v, i) => {
+    const at = `${name}[${i}]`;
+    if (typeof v === "string") return { name: str(v, at, { max: 80 }) };
+    if (typeof v !== "object" || v === null || Array.isArray(v)) {
+      fail(`${at} must be a string or { name, isced }`);
+    }
+    for (const key of Object.keys(v)) {
+      if (key !== "name" && key !== "isced") fail(`${at} has unknown field "${key}"`);
+    }
+    const out = { name: str(v.name, `${at}.name`, { max: 80 }) };
+    if (v.isced != null) {
+      const code = str(v.isced, `${at}.isced`, { max: 4 });
+      if (!MAPPED_ISCED.has(code)) {
+        fail(
+          `${at}.isced "${code}" is not a field the majors map carries — ` +
+            `omit it if this programme has no plate, or run npm run majors:isced-index`,
+        );
+      }
+      out.isced = code;
+    }
+    return out;
+  });
 }
 
 function strArray(value, name, { max = 12 } = {}) {
@@ -113,7 +172,7 @@ export function validateRecord(value, { domain, requireSources = true } = {}) {
 
   const known = new Set([
     "id", "name", "city", "country", "type", "level", "band", "altProof",
-    "tuition", "livingUsd", "deadline", "intake", "language", "acceptance",
+    "tuition", "scholarship", "livingUsd", "deadline", "intake", "language", "acceptance",
     "programs", "packageSlug", "website", "sources", "updated",
   ]);
   for (const key of Object.keys(r)) {
@@ -130,12 +189,13 @@ export function validateRecord(value, { domain, requireSources = true } = {}) {
     band: num(r.band, "band", { min: 4, max: 9 }),
     altProof: strArray(r.altProof ?? [], "altProof"),
     tuition: null,
+    scholarship: null,
     livingUsd: num(r.livingUsd, "livingUsd", { min: 50, max: 5000 }),
     deadline: str(r.deadline, "deadline", { max: 10 }),
     intake: str(r.intake, "intake", { max: 60 }),
     language: str(r.language, "language", { max: 80 }),
     acceptance: r.acceptance == null ? null : num(r.acceptance, "acceptance", { min: 1, max: 100 }),
-    programs: strArray(r.programs ?? [], "programs"),
+    programs: programArray(r.programs ?? [], "programs"),
     website: url(r.website, "website", { host: domain }),
     sources: [],
     updated: r.updated ? str(r.updated, "updated", { max: 10 }) : null,
@@ -168,6 +228,22 @@ export function validateRecord(value, { domain, requireSources = true } = {}) {
     local: str(r.tuition.local, "tuition.local", { max: 40 }),
   };
 
+  if (r.scholarship != null) {
+    if (typeof r.scholarship !== "object" || Array.isArray(r.scholarship)) {
+      fail("scholarship must be null or an object");
+    }
+    out.scholarship = {
+      name: str(r.scholarship.name, "scholarship.name", { max: 120 }),
+      local: str(r.scholarship.local, "scholarship.local", { max: 60 }),
+      usd: num(r.scholarship.usd, "scholarship.usd", { min: 0, max: 100_000 }),
+      coveragePercent: num(r.scholarship.coveragePercent, "scholarship.coveragePercent", {
+        min: 1,
+        max: 100,
+        integer: true,
+      }),
+    };
+  }
+
   if (r.packageSlug != null) out.packageSlug = str(r.packageSlug, "packageSlug", { max: 40 });
 
   if (!Array.isArray(r.sources)) fail("sources must be an array");
@@ -197,6 +273,13 @@ export function validateRecord(value, { domain, requireSources = true } = {}) {
         fail(`"${field}" is cited only off-site — one source must be on ${domain}`);
       }
     }
+    if (out.scholarship) {
+      const backing = out.sources.filter((s) => s.fields.includes("scholarship"));
+      if (backing.length === 0) fail('no source cited for "scholarship"');
+      if (domain && !backing.some((s) => sameSite(new URL(s.url).hostname, domain))) {
+        fail(`"scholarship" is cited only off-site — one source must be on ${domain}`);
+      }
+    }
   }
 
   return out;
@@ -214,6 +297,7 @@ export function toIndexRow(record) {
     band: record.band,
     altProof: record.altProof,
     tuition: record.tuition,
+    scholarship: record.scholarship,
     livingUsd: record.livingUsd,
     deadline: record.deadline,
     intake: record.intake,

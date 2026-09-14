@@ -1,0 +1,764 @@
+[
+  {
+    "code": "0111",
+    "cluster": "Education",
+    "majors": [
+      "Education science & curriculum",
+      "Special education & speech therapy"
+    ],
+    "ids": [
+      "education-science",
+      "special-education"
+    ]
+  },
+  {
+    "code": "0112",
+    "cluster": "Education",
+    "majors": [
+      "Pre-school teaching"
+    ],
+    "ids": [
+      "preschool-education"
+    ]
+  },
+  {
+    "code": "0113",
+    "cluster": "Education",
+    "majors": [
+      "Primary teaching"
+    ],
+    "ids": [
+      "primary-teaching"
+    ]
+  },
+  {
+    "code": "0114",
+    "cluster": "Education",
+    "majors": [
+      "Subject teaching"
+    ],
+    "ids": [
+      "subject-teaching"
+    ]
+  },
+  {
+    "code": "0211",
+    "cluster": "Arts & humanities",
+    "majors": [
+      "Film & media production"
+    ],
+    "ids": [
+      "film-media"
+    ]
+  },
+  {
+    "code": "0212",
+    "cluster": "Arts & humanities",
+    "majors": [
+      "Design (graphic, interior, fashion)"
+    ],
+    "ids": [
+      "design"
+    ]
+  },
+  {
+    "code": "0213",
+    "cluster": "Arts & humanities",
+    "majors": [
+      "Fine arts"
+    ],
+    "ids": [
+      "fine-arts"
+    ]
+  },
+  {
+    "code": "0214",
+    "cluster": "Arts & humanities",
+    "majors": [
+      "Handicrafts & applied arts"
+    ],
+    "ids": [
+      "handicrafts"
+    ]
+  },
+  {
+    "code": "0215",
+    "cluster": "Arts & humanities",
+    "majors": [
+      "Music & performing arts"
+    ],
+    "ids": [
+      "music-performing"
+    ]
+  },
+  {
+    "code": "0221",
+    "cluster": "Arts & humanities",
+    "majors": [
+      "Islamic studies & theology"
+    ],
+    "ids": [
+      "islamic-studies"
+    ]
+  },
+  {
+    "code": "0222",
+    "cluster": "Arts & humanities",
+    "majors": [
+      "History & archaeology"
+    ],
+    "ids": [
+      "history-archaeology"
+    ]
+  },
+  {
+    "code": "0223",
+    "cluster": "Arts & humanities",
+    "majors": [
+      "Philosophy"
+    ],
+    "ids": [
+      "philosophy"
+    ]
+  },
+  {
+    "code": "0231",
+    "cluster": "Arts & humanities",
+    "majors": [
+      "Translation & languages"
+    ],
+    "ids": [
+      "translation"
+    ]
+  },
+  {
+    "code": "0232",
+    "cluster": "Arts & humanities",
+    "majors": [
+      "Literature & linguistics"
+    ],
+    "ids": [
+      "philology"
+    ]
+  },
+  {
+    "code": "0311",
+    "cluster": "Social sciences & journalism",
+    "majors": [
+      "Economics"
+    ],
+    "ids": [
+      "economics"
+    ]
+  },
+  {
+    "code": "0312",
+    "cluster": "Social sciences & journalism",
+    "majors": [
+      "Politics & international relations"
+    ],
+    "ids": [
+      "political-science"
+    ]
+  },
+  {
+    "code": "0313",
+    "cluster": "Social sciences & journalism",
+    "majors": [
+      "Psychology"
+    ],
+    "ids": [
+      "psychology"
+    ]
+  },
+  {
+    "code": "0314",
+    "cluster": "Social sciences & journalism",
+    "majors": [
+      "Sociology"
+    ],
+    "ids": [
+      "sociology"
+    ]
+  },
+  {
+    "code": "0321",
+    "cluster": "Social sciences & journalism",
+    "majors": [
+      "Journalism"
+    ],
+    "ids": [
+      "journalism"
+    ]
+  },
+  {
+    "code": "0322",
+    "cluster": "Social sciences & journalism",
+    "majors": [
+      "Library & information studies"
+    ],
+    "ids": [
+      "library-information"
+    ]
+  },
+  {
+    "code": "0411",
+    "cluster": "Business, admin & law",
+    "majors": [
+      "Accounting & taxation"
+    ],
+    "ids": [
+      "accounting"
+    ]
+  },
+  {
+    "code": "0412",
+    "cluster": "Business, admin & law",
+    "majors": [
+      "Finance & banking",
+      "Actuarial science & risk"
+    ],
+    "ids": [
+      "finance-banking",
+      "actuarial-risk"
+    ]
+  },
+  {
+    "code": "0413",
+    "cluster": "Business, admin & law",
+    "majors": [
+      "Management & administration"
+    ],
+    "ids": [
+      "management"
+    ]
+  },
+  {
+    "code": "0414",
+    "cluster": "Business, admin & law",
+    "majors": [
+      "Marketing & advertising"
+    ],
+    "ids": [
+      "marketing"
+    ]
+  },
+  {
+    "code": "0415",
+    "cluster": "Business, admin & law",
+    "majors": [
+      "Office administration"
+    ],
+    "ids": [
+      "office-administration"
+    ]
+  },
+  {
+    "code": "0416",
+    "cluster": "Business, admin & law",
+    "majors": [
+      "Retail & sales management"
+    ],
+    "ids": [
+      "retail-sales"
+    ]
+  },
+  {
+    "code": "0421",
+    "cluster": "Business, admin & law",
+    "majors": [
+      "Law"
+    ],
+    "ids": [
+      "law"
+    ]
+  },
+  {
+    "code": "0511",
+    "cluster": "Sciences & mathematics",
+    "majors": [
+      "Biology"
+    ],
+    "ids": [
+      "biology"
+    ]
+  },
+  {
+    "code": "0512",
+    "cluster": "Sciences & mathematics",
+    "majors": [
+      "Biotechnology & biochemistry"
+    ],
+    "ids": [
+      "biotechnology"
+    ]
+  },
+  {
+    "code": "0521",
+    "cluster": "Sciences & mathematics",
+    "majors": [
+      "Environmental science"
+    ],
+    "ids": [
+      "environmental-science"
+    ]
+  },
+  {
+    "code": "0522",
+    "cluster": "Sciences & mathematics",
+    "majors": [
+      "Wildlife & protected areas"
+    ],
+    "ids": [
+      "wildlife-conservation"
+    ]
+  },
+  {
+    "code": "0531",
+    "cluster": "Sciences & mathematics",
+    "majors": [
+      "Chemistry"
+    ],
+    "ids": [
+      "chemistry"
+    ]
+  },
+  {
+    "code": "0532",
+    "cluster": "Sciences & mathematics",
+    "majors": [
+      "Geology & earth sciences"
+    ],
+    "ids": [
+      "earth-sciences"
+    ]
+  },
+  {
+    "code": "0533",
+    "cluster": "Sciences & mathematics",
+    "majors": [
+      "Physics"
+    ],
+    "ids": [
+      "physics"
+    ]
+  },
+  {
+    "code": "0541",
+    "cluster": "Sciences & mathematics",
+    "majors": [
+      "Mathematics"
+    ],
+    "ids": [
+      "mathematics"
+    ]
+  },
+  {
+    "code": "0542",
+    "cluster": "Sciences & mathematics",
+    "majors": [
+      "Statistics"
+    ],
+    "ids": [
+      "statistics"
+    ]
+  },
+  {
+    "code": "0612",
+    "cluster": "Information technology",
+    "majors": [
+      "Cybersecurity",
+      "Networks & systems administration"
+    ],
+    "ids": [
+      "cybersecurity",
+      "network-administration"
+    ]
+  },
+  {
+    "code": "0613",
+    "cluster": "Information technology",
+    "majors": [
+      "Software engineering",
+      "Applied programming (college)",
+      "Data science & statistics",
+      "AI & machine learning"
+    ],
+    "ids": [
+      "software-engineering",
+      "applied-programming",
+      "data-science",
+      "artificial-intelligence"
+    ]
+  },
+  {
+    "code": "0711",
+    "cluster": "Engineering & construction",
+    "majors": [
+      "Chemical engineering"
+    ],
+    "ids": [
+      "chemical-engineering"
+    ]
+  },
+  {
+    "code": "0712",
+    "cluster": "Engineering & construction",
+    "majors": [
+      "Environmental technology"
+    ],
+    "ids": [
+      "environmental-technology"
+    ]
+  },
+  {
+    "code": "0713",
+    "cluster": "Engineering & construction",
+    "majors": [
+      "Electrical & energy engineering"
+    ],
+    "ids": [
+      "electrical-energy"
+    ]
+  },
+  {
+    "code": "0714",
+    "cluster": "Engineering & construction",
+    "majors": [
+      "Electronics & automation"
+    ],
+    "ids": [
+      "electronics-automation"
+    ]
+  },
+  {
+    "code": "0715",
+    "cluster": "Engineering & construction",
+    "majors": [
+      "Mechanical engineering"
+    ],
+    "ids": [
+      "mechanical-engineering"
+    ]
+  },
+  {
+    "code": "0716",
+    "cluster": "Engineering & construction",
+    "majors": [
+      "Vehicle & aircraft engineering",
+      "Railway engineering"
+    ],
+    "ids": [
+      "automotive-aero",
+      "railway-engineering"
+    ]
+  },
+  {
+    "code": "0721",
+    "cluster": "Engineering & construction",
+    "majors": [
+      "Food technology"
+    ],
+    "ids": [
+      "food-technology"
+    ]
+  },
+  {
+    "code": "0722",
+    "cluster": "Engineering & construction",
+    "majors": [
+      "Materials engineering"
+    ],
+    "ids": [
+      "materials-engineering"
+    ]
+  },
+  {
+    "code": "0723",
+    "cluster": "Engineering & construction",
+    "majors": [
+      "Textile & apparel technology"
+    ],
+    "ids": [
+      "textile-technology"
+    ]
+  },
+  {
+    "code": "0724",
+    "cluster": "Engineering & construction",
+    "majors": [
+      "Mining & extraction"
+    ],
+    "ids": [
+      "mining-extraction"
+    ]
+  },
+  {
+    "code": "0731",
+    "cluster": "Engineering & construction",
+    "majors": [
+      "Architecture & urban planning",
+      "Urban planning"
+    ],
+    "ids": [
+      "architecture",
+      "urban-planning"
+    ]
+  },
+  {
+    "code": "0732",
+    "cluster": "Engineering & construction",
+    "majors": [
+      "Civil engineering",
+      "Hydraulic & water engineering"
+    ],
+    "ids": [
+      "civil-engineering",
+      "water-engineering"
+    ]
+  },
+  {
+    "code": "0811",
+    "cluster": "Agriculture & veterinary",
+    "majors": [
+      "Agronomy"
+    ],
+    "ids": [
+      "agronomy"
+    ]
+  },
+  {
+    "code": "0812",
+    "cluster": "Agriculture & veterinary",
+    "majors": [
+      "Horticulture"
+    ],
+    "ids": [
+      "horticulture"
+    ]
+  },
+  {
+    "code": "0821",
+    "cluster": "Agriculture & veterinary",
+    "majors": [
+      "Forestry"
+    ],
+    "ids": [
+      "forestry"
+    ]
+  },
+  {
+    "code": "0831",
+    "cluster": "Agriculture & veterinary",
+    "majors": [
+      "Fisheries & aquaculture"
+    ],
+    "ids": [
+      "fisheries-aquaculture"
+    ]
+  },
+  {
+    "code": "0841",
+    "cluster": "Agriculture & veterinary",
+    "majors": [
+      "Veterinary medicine"
+    ],
+    "ids": [
+      "veterinary"
+    ]
+  },
+  {
+    "code": "0911",
+    "cluster": "Health & welfare",
+    "majors": [
+      "Dentistry"
+    ],
+    "ids": [
+      "dentistry"
+    ]
+  },
+  {
+    "code": "0912",
+    "cluster": "Health & welfare",
+    "majors": [
+      "Medicine",
+      "Paediatrics"
+    ],
+    "ids": [
+      "medicine",
+      "paediatrics"
+    ]
+  },
+  {
+    "code": "0913",
+    "cluster": "Health & welfare",
+    "majors": [
+      "Nursing & midwifery",
+      "Midwifery"
+    ],
+    "ids": [
+      "nursing",
+      "midwifery"
+    ]
+  },
+  {
+    "code": "0914",
+    "cluster": "Health & welfare",
+    "majors": [
+      "Medical diagnostics & imaging"
+    ],
+    "ids": [
+      "medical-diagnostics"
+    ]
+  },
+  {
+    "code": "0915",
+    "cluster": "Health & welfare",
+    "majors": [
+      "Therapy & rehabilitation"
+    ],
+    "ids": [
+      "therapy-rehabilitation"
+    ]
+  },
+  {
+    "code": "0916",
+    "cluster": "Health & welfare",
+    "majors": [
+      "Pharmacy"
+    ],
+    "ids": [
+      "pharmacy"
+    ]
+  },
+  {
+    "code": "0917",
+    "cluster": "Health & welfare",
+    "majors": [
+      "Traditional medicine"
+    ],
+    "ids": [
+      "traditional-medicine"
+    ]
+  },
+  {
+    "code": "0921",
+    "cluster": "Health & welfare",
+    "majors": [
+      "Elderly & disability care"
+    ],
+    "ids": [
+      "elderly-disability-care"
+    ]
+  },
+  {
+    "code": "0922",
+    "cluster": "Health & welfare",
+    "majors": [
+      "Child & youth work"
+    ],
+    "ids": [
+      "child-youth-work"
+    ]
+  },
+  {
+    "code": "0923",
+    "cluster": "Health & welfare",
+    "majors": [
+      "Social work & counselling"
+    ],
+    "ids": [
+      "social-work"
+    ]
+  },
+  {
+    "code": "1012",
+    "cluster": "Services",
+    "majors": [
+      "Hair & beauty services"
+    ],
+    "ids": [
+      "beauty-services"
+    ]
+  },
+  {
+    "code": "1013",
+    "cluster": "Services",
+    "majors": [
+      "Hotel & restaurant management"
+    ],
+    "ids": [
+      "hospitality"
+    ]
+  },
+  {
+    "code": "1014",
+    "cluster": "Services",
+    "majors": [
+      "Sport & coaching"
+    ],
+    "ids": [
+      "sport-coaching"
+    ]
+  },
+  {
+    "code": "1015",
+    "cluster": "Services",
+    "majors": [
+      "Travel & tourism"
+    ],
+    "ids": [
+      "tourism"
+    ]
+  },
+  {
+    "code": "1021",
+    "cluster": "Services",
+    "majors": [
+      "Public health & sanitation"
+    ],
+    "ids": [
+      "public-health"
+    ]
+  },
+  {
+    "code": "1022",
+    "cluster": "Services",
+    "majors": [
+      "Occupational health & safety"
+    ],
+    "ids": [
+      "occupational-safety"
+    ]
+  },
+  {
+    "code": "1031",
+    "cluster": "Services",
+    "majors": [
+      "Military & defence"
+    ],
+    "ids": [
+      "military-defence"
+    ]
+  },
+  {
+    "code": "1032",
+    "cluster": "Services",
+    "majors": [
+      "Policing & security"
+    ],
+    "ids": [
+      "policing-security"
+    ]
+  },
+  {
+    "code": "1041",
+    "cluster": "Services",
+    "majors": [
+      "Transport & logistics"
+    ],
+    "ids": [
+      "transport-logistics"
+    ]
+  }
+]

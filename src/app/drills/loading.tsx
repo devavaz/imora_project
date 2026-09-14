@@ -44,15 +44,11 @@ export default function DrillsLoading() {
           {Array.from({ length: 9 }).map((_, i) => (
             <div
               key={i}
-              className="border border-border rounded-lg bg-card min-h-[160px] flex flex-col justify-between overflow-hidden"
+              className="border border-border rounded-lg bg-card min-h-[172px] flex flex-col justify-between overflow-hidden"
             >
+              {/* The type archetype's banner (`question-type-art.tsx`). */}
+              <div className="h-[88px] border-b border-border/40 bg-secondary/20" />
               <div className="p-4 space-y-3 flex-1">
-                <div className="flex items-start justify-between">
-                  <Bar className="h-9 w-9 rounded-lg" />
-                  <div className="flex gap-1.5">
-                    <Bar className="h-4 w-10" />
-                  </div>
-                </div>
                 <div className="space-y-1.5">
                   <Bar className="h-4 w-3/4" />
                   <Bar className="h-3 w-full" />

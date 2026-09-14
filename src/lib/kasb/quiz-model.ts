@@ -19,6 +19,24 @@
  * changed by one step dropping the right field out of the six they are shown —
  * it halves, 6% to 3%.
  *
+ * **Two of those numbers have since been re-measured and one does not hold.**
+ * `quiz-recovery.test.ts` is the harness the table never had — it was written
+ * for the majors quiz and pointed back here first, precisely so that a claim
+ * this design rests on would stop being a prose record of a throwaway script.
+ * On readers who are allowed to disagree with their own field: the six-shown
+ * figure reproduces (88.3%), the correlation baseline reproduces (36.8% against
+ * "~34%"), the one-changed-answer cost is *better* than claimed (1.3%, not 3%)
+ * — and **the exact-field figure is 51%, not 81%**. It cannot be 81%:
+ * generating readers from this model's own likelihood, where it is by
+ * construction optimal, reaches 48%; only a near-noiseless reader reaches the
+ * low 90s. So the row above describes a reader with almost no response noise.
+ *
+ * The decision the table was used to justify is unaffected — the margin over
+ * the measure this replaced is real and is asserted in that suite. What is
+ * affected is what may be *claimed*: top-six is the honest promise, which is
+ * what the product shows anyway. The row is left standing rather than quietly
+ * edited because the discrepancy is the useful part.
+ *
  * Two things buy that, and neither is exotic:
  *
  * 1. **Every item is read on its own terms.** A distance measure has to

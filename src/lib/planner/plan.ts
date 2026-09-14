@@ -378,6 +378,114 @@ export function weightedSkillRing(gaps: Record<Skill, number>): Skill[] {
   });
 }
 
+/** Plan length is only ever 1–8 weeks; one clamp, used everywhere. */
+export function clampWeeks(weeks: number): number {
+  if (!Number.isFinite(weeks)) return DEFAULT_WEEKS;
+  return Math.min(MAX_WEEKS, Math.max(MIN_WEEKS, Math.round(weeks)));
+}
+
+/**
+ * The days a plan of this shape puts work on, in order.
+ *
+ * Extracted so the setup dialog can draw the horizon it is about to build
+ * from the same rule `generatePlan` schedules by — a preview computed from a
+ * second copy of the weekend rule is a preview that can lie.
+ */
+export function planStudyDays(
+  startDate: string,
+  weeks: number,
+  includeWeekends: boolean,
+): DateTime[] {
+  const start = DateTime.fromISO(startDate).startOf("day");
+  if (!start.isValid) return [];
+  const totalDays = clampWeeks(weeks) * 7;
+  const out: DateTime[] = [];
+  for (let i = 0; i < totalDays; i++) {
+    const d = start.plus({ days: i });
+    // Always keep the start day so onboarding on a Saturday still puts a
+    // task on Today's Route. Later weekends stay off unless opted in.
+    if (d.weekday >= 6 && !includeWeekends && i !== 0) continue;
+    out.push(d);
+  }
+  return out;
+}
+
+/**
+ * Tasks a study day carries: standard 4, intense up to 5, light 3.
+ * Mock/section base tasks are padded up to this with supplements.
+ */
+export function dailyTaskTarget(intensity: PlanConfig["intensity"]): number {
+  return intensity === "intense" ? 5 : intensity === "light" ? 3 : 4;
+}
+
+/** One day on the horizon strip: a rest day carries no phase. */
+export interface PlanPreviewDay {
+  /** ISO date, "YYYY-MM-DD". */
+  key: string;
+  /** Luxon weekday, 1 = Monday. */
+  weekday: number;
+  study: boolean;
+  phase: Phase | null;
+}
+
+export interface PlanPreview {
+  weeks: number;
+  studyDays: number;
+  tasksPerDay: number;
+  dailyMinutes: number;
+  /** Rough task count — every study day is padded to `tasksPerDay`. */
+  totalTasks: number;
+  days: PlanPreviewDay[];
+  /** Last day on the horizon, or null when the start date is unusable. */
+  endDate: string | null;
+}
+
+/**
+ * What a plan built with these settings would look like, without building it.
+ *
+ * Pure and synchronous, so the setup dialog can answer "what does intense buy
+ * me?" as the reader presses the button rather than after a round trip that
+ * has already overwritten their plan.
+ */
+export function planPreview(opts: {
+  startDate: string;
+  examDate: string | null;
+  includeWeekends: boolean;
+  intensity: PlanConfig["intensity"];
+  dailyMinutes?: number;
+}): PlanPreview {
+  const weeks = weeksUntilExam(opts.startDate, opts.examDate);
+  const study = planStudyDays(opts.startDate, weeks, opts.includeWeekends);
+  const tasksPerDay = dailyTaskTarget(opts.intensity);
+  const studyKeys = new Map(study.map((d, i) => [d.toISODate() as string, i]));
+
+  const start = DateTime.fromISO(opts.startDate).startOf("day");
+  const days: PlanPreviewDay[] = [];
+  if (start.isValid) {
+    for (let i = 0; i < weeks * 7; i++) {
+      const d = start.plus({ days: i });
+      const key = d.toISODate() as string;
+      const idx = studyKeys.get(key);
+      days.push({
+        key,
+        weekday: d.weekday,
+        study: idx !== undefined,
+        phase: idx === undefined ? null : phaseForDay(idx, study.length),
+      });
+    }
+  }
+
+  return {
+    weeks,
+    studyDays: study.length,
+    tasksPerDay,
+    dailyMinutes: dailyMinuteBudget(opts.intensity, opts.dailyMinutes),
+    totalTasks: study.length * tasksPerDay,
+    days,
+    endDate: days.length > 0 ? days[days.length - 1].key : null,
+  };
+}
+
 export function dailyMinuteBudget(
   intensity: PlanConfig["intensity"],
   dailyMinutes?: number,
@@ -437,21 +545,11 @@ export function generatePlan(
 
   const weeks =
     config.weeks > 0
-      ? Math.min(MAX_WEEKS, Math.max(MIN_WEEKS, config.weeks))
+      ? clampWeeks(config.weeks)
       : weeksUntilExam(config.startDate, config.examDate);
-  const totalDays = weeks * 7;
-  // Daily task-count target: standard days carry 4 tasks, intense up to 5,
-  // light 3. Mock/section base tasks are padded up to this with supplements.
-  const targetCount = config.intensity === "intense" ? 5 : config.intensity === "light" ? 3 : 4;
+  const targetCount = dailyTaskTarget(config.intensity);
 
-  const studyDays: DateTime[] = [];
-  for (let i = 0; i < totalDays; i++) {
-    const d = start.plus({ days: i });
-    // Always keep the start day so onboarding on a Saturday still puts a
-    // task on Today's Route. Later weekends stay off unless opted in.
-    if (d.weekday >= 6 && !config.includeWeekends && i !== 0) continue;
-    studyDays.push(d);
-  }
+  const studyDays = planStudyDays(config.startDate, weeks, config.includeWeekends);
   if (studyDays.length === 0) return {};
 
   const gaps = skillGaps(

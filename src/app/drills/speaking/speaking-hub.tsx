@@ -99,7 +99,7 @@ function DrillCard({ kind, result }: { kind: ProductiveKind; result?: DrillResul
                   other five the pill said the same thing five times over. */}
               {kind.grade === "ai" && <GradeBadge grade={kind.grade} />}
             </div>
-            <h4 className="text-sm font-semibold leading-snug tracking-tight text-foreground transition-colors group-hover:text-brand-primary">
+            <h4 className="text-[15px] font-semibold leading-snug tracking-tight text-foreground transition-colors group-hover:text-brand-primary">
               {kind.label}
             </h4>
             <p className="text-xs leading-relaxed text-muted-foreground/75">{kind.blurb}</p>

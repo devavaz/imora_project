@@ -8,13 +8,17 @@
     "admission:sources": "node scripts/admission/gen-sources.mjs",
     "admission:index": "node scripts/admission/build-index.mjs",
     "admission:validate": "node scripts/admission/validate.mjs",
+    "admission:plates": "node scripts/admission/build-destination-plates.mjs",
     "admission:numbers": "node scripts/admission/check-numbers.mjs",
     "admission:build": "for p in foundation italy germany united-kingdom switzerland south-korea turkiye united-states canada australia austria poland hungary china japan netherlands france spain ireland czechia latvia lithuania uae malaysia finland norway sweden hong-kong taiwan new-zealand; do node scripts/admission/build-index.mjs $p && node scripts/admission/validate.mjs $p || exit 1; done",
     "uni:discover": "node scripts/admission/uni-discover.mjs",
     "uni:research": "node scripts/admission/uni-research.mjs",
+    "uni:prompt": "node scripts/admission/uni-prompt.mjs",
+    "uni:import": "node scripts/admission/uni-import.mjs",
     "uni:index": "node scripts/admission/uni-index.mjs",
     "uni:validate": "node scripts/admission/uni-validate.mjs",
     "uni:build": "node scripts/admission/uni-index.mjs && node scripts/admission/uni-validate.mjs",
+    "majors:isced-index": "tsx scripts/majors/build-isced-index.ts",
     "kasb:admission-map": "tsx scripts/kasb/build-admission-map.ts",
     "kasb:dossiers": "node scripts/kasb/gen-dossiers.mjs",
     "kasb:answers": "node scripts/kasb/gen-answers.mjs",
@@ -128,7 +132,8 @@
     "tts:upload-r2": "node scripts/tts/upload-r2.mjs",
     "tts:align": "tsx scripts/tts/align-answers.ts",
     "cambridge:audit-text": "node scripts/cambridge/audit-text-quality.mjs",
-    "kasb:gen-index": "node scripts/kasb/gen-research-index.mjs"
+    "kasb:gen-index": "node scripts/kasb/gen-research-index.mjs",
+    "majors:feeds-map": "tsx scripts/majors/build-feeds-map.ts"
   },
   "dependencies": {
     "@aws-sdk/client-polly": "^3.1093.0",

@@ -103,8 +103,32 @@ function PromoBar({
       /* `promo-bar` is a styling hook, not a style: it carries no rules of its
          own here and exists so a surface can restyle the bar without this
          component learning which surfaces exist. The landing page uses it to
-         lay the bar on the hero's sky — see `.imora-landing` in globals.css. */
-      className={`promo-bar relative bg-gradient-to-r from-primary to-primary-hover text-white ${isFullScreen ? "w-screen rail-escape" : "w-full"}`}
+         lay the bar on the hero's sky — see `.imora-landing` in globals.css.
+
+         ── The ground is the rail's, not the brand's ──────────────────────────
+         This was `bg-gradient-to-r from-primary to-primary-hover` — a flat
+         chartreuse ramp — and it was the last piece of top-level chrome still
+         painted in the brand green. The app has exactly one chrome ground now,
+         `--rail-bg`, and the bar butts straight into it: the rail runs down the
+         left, the bar runs across the top, and at the corner they meet. Two
+         near-adjacent grounds in different hues is the pairing the rail's own
+         note in globals.css warns to watch, and here it was unresolved — acid
+         green against teal, with a hard vertical seam at x = --rail.
+
+         Same token, so the two are one L-shaped surface. The rail's own 1px
+         `--rail-edge` still runs up the join, which is right — it is the rail's
+         edge, and it now reads as a fold in one colour rather than as the
+         boundary between two hues. Change the ground there and this moves with
+         it, which is the point of reading the variable rather than copying
+         #1f5560 down here.
+
+         It is also the contrast fix. White on #6db802 is 2.47:1 — a documented
+         brand exception taken on the logo and on buttons, but this strip sets
+         12-13px type and a ticking countdown in it, which is the size and the
+         motion where 2.47:1 hurts most. On the rail's ground the same white is
+         7.8:1. Nothing about `--color-primary` changed; the bar simply stopped
+         being a green surface. */
+      className={`promo-bar relative bg-[var(--rail-bg)] text-white ${isFullScreen ? "w-screen rail-escape" : "w-full"}`}
     >
       <div className="mx-auto flex max-w-5xl items-center justify-center gap-2.5 px-10 py-2 sm:gap-3.5 sm:px-12">
         {icon}
@@ -171,8 +195,10 @@ type SaleBarProps = {
 /**
  * Presentational sale bar — exported so design previews can render it directly.
  *
- * Solid brand green with a white CTA pill: unmistakably get9, and the white pill
- * keeps the call to action readable against it.
+ * The rail's teal ground with a white CTA pill. On a green bar the white pill
+ * was one bright thing among several and had to shout to be found; on chrome
+ * it is the only bright thing on the strip, so the sale reads louder for
+ * having given up the colour.
  */
 export function SaleBar({
   label,
@@ -186,10 +212,17 @@ export function SaleBar({
   return (
     <PromoBar
       icon={
+        /* The rail's accent, on the rail's ground, under the rail's own rule:
+           `--rail-accent` is graphic-only at the 3:1 threshold and never text.
+           A filled tag at 15px is exactly that, and it measures 4.50:1 here —
+           the ground is bare rather than the active fill the 3.43:1 in
+           globals.css is quoted against. It is also the one warm note left on
+           a strip that stopped being green, which is what keeps the bar
+           reading as ours. */
         <Tag
           size={15}
           weight="fill"
-          className="shrink-0 text-white/80 max-sm:hidden"
+          className="shrink-0 text-[var(--rail-accent)] max-sm:hidden"
         />
       }
       label={
@@ -232,10 +265,11 @@ function ProBar({
   return (
     <PromoBar
       icon={
+        /* Same accent as the sale bar's tag — one strip, one graphic colour. */
         <Icon
           size={15}
           weight="fill"
-          className="shrink-0 text-white/80 max-sm:hidden"
+          className="shrink-0 text-[var(--rail-accent)] max-sm:hidden"
         />
       }
       label={

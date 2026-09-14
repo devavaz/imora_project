@@ -1,25 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Target } from "lucide-react";
+import { ArrowLeft, Target } from "lucide-react";
+import { Crosshair, Warning, Wrench } from "@phosphor-icons/react";
 
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/context/AuthContext";
-import { PageHeader, PageShell } from "@/components/PageShell";
 import { CARD_CHIP, FreeBadge, ProBadge, ProPaywall } from "@/components/ProPaywall";
 import { Badge } from "@/components/ui/badge";
-import { Pagination } from "@/components/ui/pagination";
 import { usePro } from "@/hooks/usePro";
 import { canAccess } from "@/lib/pro/access";
 import { pricingHref } from "@/lib/pro/return-path";
 import { cn } from "@/lib/utils";
 import { syncCompletedDrills, useCompletedDrills } from "@/lib/completed-drills";
+import TopicReel, { type ReelItem } from "@/components/drills/topic-reel";
+import { BoardShell, BriefLayout, BriefRow } from "@/components/drills/productive/shell";
+import { getTypeCoaching } from "@/data/drills/type-coaching";
 import type { QuestionType } from "@/data/cambridge/types";
 import type { Drill, DrillDifficulty } from "@/data/drills/types";
-import type { DrillListCard, DrillListPage } from "@/lib/drills-wire";
+import type { DrillListPage } from "@/lib/drills-wire";
 
 /**
  * Difficulty is a three-step state, so it reads as coloured text on the bare
@@ -31,6 +33,30 @@ const DIFFICULTY_CHIP: Record<DrillDifficulty, string> = {
   medium: "border-transparent bg-transparent text-amber-600 uppercase",
   hard: "border-transparent bg-transparent text-rose-600 uppercase",
 };
+
+/**
+ * Same shape as `productive/shell.tsx`'s `SKILL_TONE`, for the two skills
+ * that module doesn't cover — this page wears the same board chrome
+ * (`BoardShell`/`BriefLayout`/`BriefRow`) as a Writing or Speaking drill.
+ */
+const RECEPTIVE_TONE: Record<"reading" | "listening", { text: string; bg: string; chip: string; label: string }> = {
+  reading: {
+    text: "text-module-reading",
+    bg: "bg-module-reading-surface",
+    chip: "bg-module-reading",
+    label: "Reading",
+  },
+  listening: {
+    text: "text-module-listening",
+    bg: "bg-module-listening-surface",
+    chip: "bg-module-listening",
+    label: "Listening",
+  },
+};
+
+function toneFor(isListening: boolean) {
+  return RECEPTIVE_TONE[isListening ? "listening" : "reading"];
+}
 
 import { DrillRunner } from "./drill-runner";
 import { Spinner } from "@/components/ui/spinner";
@@ -47,20 +73,9 @@ interface DrillTypeShellProps {
   readingMeta: DrillTypeMeta | null;
   listeningMeta: DrillTypeMeta | null;
   initialList: DrillListPage;
-  initialPage: number;
-  initialDiff: DiffFilter;
 }
 
-const PER_PAGE = 20;
 type DiffFilter = "all" | DrillDifficulty;
-
-function sourceLabel(source: string): string {
-  if (source.startsWith("ai-gen:")) return "Daily";
-  if (source.startsWith("cambridge-")) return "Cambridge";
-  if (source.startsWith("voa/")) return "VOA";
-  if (source.startsWith("listening/")) return "Listening";
-  return "Drill";
-}
 
 function cleanCardTitle(raw: string): string {
   let t = raw.trim();
@@ -80,244 +95,164 @@ function cleanCardTitle(raw: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-function DrillCard({
-  card,
-  slug,
-  isListening,
+/** Small trailing badge for a reel row: Pro-lock/Free, then difficulty. */
+function DrillMeta({
   locked,
   isFree,
-  unlockHref,
-  currentPage,
-  diffFilter,
+  difficulty,
 }: {
-  card: DrillListCard;
-  slug: string;
-  isListening: boolean;
   locked: boolean;
   isFree: boolean;
-  unlockHref: string;
-  currentPage: number;
-  diffFilter: DiffFilter;
+  difficulty?: DrillDifficulty;
 }) {
-  const completed = useCompletedDrills();
-  const isDone = completed.has(card.id);
-  const title = cleanCardTitle(card.title || card.source);
-
-  const qs = new URLSearchParams();
-  qs.set("id", card.id);
-  if (isListening) qs.set("skill", "listening");
-  if (currentPage > 1) qs.set("page", String(currentPage));
-  if (diffFilter !== "all") qs.set("diff", diffFilter);
-  const href = locked ? unlockHref : `/drills/${slug}?${qs.toString()}`;
-
   return (
-    <Link
-      href={href}
-      className={cn(
-        "block rounded-lg border border-l-2 border-black/[0.06] bg-card p-4 transition-colors hover:bg-surface/60",
-        isDone ? "border-l-emerald-500/70" : "border-l-transparent",
-        locked && "opacity-90",
+    <span className="flex shrink-0 items-center gap-1">
+      {locked ? <ProBadge /> : isFree ? <FreeBadge /> : null}
+      {difficulty && (
+        <Badge variant="outline" className={cn(CARD_CHIP, DIFFICULTY_CHIP[difficulty])}>
+          {difficulty}
+        </Badge>
       )}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            {isDone && (
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-            )}
-            <p className="text-sm font-semibold text-foreground truncate leading-snug">
-              {title}
-            </p>
-          </div>
-          <p className="mt-0.5 text-[11px] text-muted-foreground/60">
-            {sourceLabel(card.source)}
-          </p>
-        </div>
-        <div className="flex flex-col items-end gap-1 shrink-0 mt-0.5">
-          {locked ? <ProBadge /> : isFree ? <FreeBadge /> : null}
-          {card.difficulty && (
-            <Badge
-              variant="outline"
-              className={cn(CARD_CHIP, DIFFICULTY_CHIP[card.difficulty])}
-            >
-              {card.difficulty}
-            </Badge>
-          )}
-        </div>
-      </div>
-    </Link>
+    </span>
   );
 }
 
-function DrillListView({
+const DIFF_CHIPS: Array<{ value: DiffFilter; label: string }> = [
+  { value: "all", label: "All" },
+  { value: "easy", label: "Easy" },
+  { value: "medium", label: "Medium" },
+  { value: "hard", label: "Hard" },
+];
+
+function DrillReelView({
   meta,
   isListening,
   freeIds,
   unlockHref,
   initialList,
-  initialPage,
-  initialDiff,
 }: {
   meta: DrillTypeMeta;
   isListening: boolean;
   freeIds: Set<string>;
   unlockHref: string;
   initialList: DrillListPage;
-  initialPage: number;
-  initialDiff: DiffFilter;
 }) {
   const { isPro } = usePro();
-  const sp = useSearchParams();
   const router = useRouter();
-  const [diffFilter, setDiffFilterState] = useState<DiffFilter>(initialDiff);
-  const [page, setPage] = useState(initialPage);
-  const [list, setList] = useState<DrillListPage>(initialList);
-  const [loadingPage, setLoadingPage] = useState(false);
+  const pathname = usePathname();
+  const completed = useCompletedDrills();
+  const [diffFilter, setDiffFilter] = useState<DiffFilter>("all");
 
   useEffect(() => {
     void syncCompletedDrills();
   }, []);
 
-  // Keep local state in sync when the server re-renders with new searchParams.
-  useEffect(() => {
-    setList(initialList);
-    setPage(initialPage);
-    setDiffFilterState(initialDiff);
-  }, [initialList, initialPage, initialDiff]);
+  const skill: "reading" | "listening" = isListening ? "listening" : "reading";
+  const tone = toneFor(isListening);
+  const coaching = getTypeCoaching(meta.type, skill);
+  const backHref = isListening ? "/drills/listening" : "/drills/reading";
+  const hasDifficulty = initialList.hasDifficulty;
 
-  const fetchPage = useCallback(
-    async (nextPage: number, nextDiff: DiffFilter) => {
-      setLoadingPage(true);
-      try {
-        const qs = new URLSearchParams();
-        qs.set("type", meta.slug);
-        qs.set("skill", isListening ? "listening" : "reading");
-        qs.set("page", String(nextPage));
-        qs.set("pageSize", String(PER_PAGE));
-        if (nextDiff !== "all") qs.set("diff", nextDiff);
-        const res = await fetch(`/api/drills/list?${qs.toString()}`);
-        if (!res.ok) return;
-        const data = (await res.json()) as DrillListPage;
-        setList(data);
-        setPage(data.page);
-      } finally {
-        setLoadingPage(false);
-      }
-    },
-    [meta.slug, isListening],
+  const filteredCards = useMemo(
+    () =>
+      diffFilter === "all"
+        ? initialList.cards
+        : initialList.cards.filter((c) => c.difficulty === diffFilter),
+    [initialList.cards, diffFilter],
   );
 
-  const backHref = isListening ? "/drills/listening" : "/drills/reading";
+  const items: ReelItem[] = useMemo(
+    () =>
+      filteredCards.map((card) => {
+        const isFree = freeIds.has(card.id);
+        const locked = !canAccess(isPro, isFree);
+        return {
+          id: card.id,
+          title: cleanCardTitle(card.title || card.source),
+          meta: <DrillMeta locked={locked} isFree={isFree} difficulty={card.difficulty} />,
+        };
+      }),
+    [filteredCards, freeIds, isPro],
+  );
 
-  function replaceListQuery(next: { page?: number; diff?: DiffFilter }) {
-    const params = new URLSearchParams(sp.toString());
-    params.delete("id");
-    const nextPage = next.page ?? page;
-    const nextDiff = next.diff ?? diffFilter;
-    if (nextPage <= 1) params.delete("page");
-    else params.set("page", String(nextPage));
-    if (nextDiff === "all") params.delete("diff");
-    else params.set("diff", nextDiff);
-    const q = params.toString();
-    router.replace(q ? `?${q}` : "?", { scroll: false });
-  }
+  const done = useMemo(() => [...completed], [completed]);
 
-  function setDiffFilter(value: DiffFilter) {
-    setDiffFilterState(value);
-    setPage(1);
-    replaceListQuery({ page: 1, diff: value });
-    void fetchPage(1, value);
-  }
-
-  function onPageChange(newPage: number) {
-    setPage(newPage);
-    replaceListQuery({ page: newPage });
-    void fetchPage(newPage, diffFilter);
-  }
-
-  const DIFF_CHIPS: Array<{ value: DiffFilter; label: string }> = [
-    { value: "all", label: "All" },
-    { value: "easy", label: "Easy" },
-    { value: "medium", label: "Medium" },
-    { value: "hard", label: "Hard" },
-  ];
-
-  const cards = list.cards;
-  const totalPages = list.totalPages;
-  const hasDifficulty = list.hasDifficulty;
+  const onStart = useCallback(
+    (id: string) => {
+      const isFree = freeIds.has(id);
+      const locked = !canAccess(isPro, isFree);
+      if (locked) {
+        router.push(unlockHref);
+        return;
+      }
+      const qs = new URLSearchParams();
+      qs.set("id", id);
+      if (isListening) qs.set("skill", "listening");
+      router.push(`${pathname}?${qs.toString()}`);
+    },
+    [freeIds, isPro, unlockHref, isListening, pathname, router],
+  );
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex-col transition-colors duration-300">
-      <Navbar />
-      <PageShell>
-        <div>
-          <Link
-            href={backHref}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors mb-4"
-          >
-            <ArrowLeft className="h-3 w-3" />
-            Back to drills
-          </Link>
-          <PageHeader
-            title={meta.label}
-            description={`${list.total} drill${list.total === 1 ? "" : "s"} available`}
-          />
-        </div>
-
-        {hasDifficulty && (
-          <div className="flex flex-wrap gap-1.5">
-            {DIFF_CHIPS.map(({ value, label }) => {
-              const active = diffFilter === value;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setDiffFilter(value)}
-                  className={cn(
-                    "cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors",
-                    active
-                      ? "border-transparent bg-foreground text-white"
-                      : "border-transparent bg-surface text-muted hover:text-foreground",
-                  )}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <div className={cn(loadingPage && "opacity-60 pointer-events-none transition-opacity")}>
-          {cards.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {cards.map((card) => {
-                const isFree = freeIds.has(card.id);
-                const locked = !canAccess(isPro, isFree);
+    <BoardShell
+      back={backHref}
+      backLabel={`Back to ${tone.label} drills`}
+      dot={tone.chip}
+      title={meta.label}
+      srTitle={`${tone.label} drill: ${meta.label}`}
+    >
+      <BriefLayout
+        eyebrow={tone.label.toUpperCase()}
+        eyebrowClass={tone.text}
+        title={meta.label}
+        blurb={`${initialList.total} drill${initialList.total === 1 ? "" : "s"} available`}
+        rows={
+          <>
+            <BriefRow icon={<Crosshair size={16} weight="bold" />} label="Trains" text={coaching.trains} />
+            <BriefRow
+              icon={<Warning size={16} weight="bold" />}
+              label="Trap"
+              text={coaching.trap}
+              tone="text-coral"
+            />
+            <BriefRow icon={<Wrench size={16} weight="bold" />} label="Move" text={coaching.improve} />
+          </>
+        }
+        extra={
+          hasDifficulty ? (
+            <div className="flex flex-wrap gap-1.5">
+              {DIFF_CHIPS.map(({ value, label }) => {
+                const active = diffFilter === value;
                 return (
-                  <DrillCard
-                    key={card.id}
-                    card={card}
-                    slug={meta.slug}
-                    isListening={isListening}
-                    locked={locked}
-                    isFree={isFree}
-                    unlockHref={unlockHref}
-                    currentPage={page}
-                    diffFilter={diffFilter}
-                  />
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setDiffFilter(value)}
+                    className={cn(
+                      "cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors",
+                      active
+                        ? "border-transparent bg-foreground text-white"
+                        : "border-transparent bg-surface text-muted hover:text-foreground",
+                    )}
+                  >
+                    {label}
+                  </button>
                 );
               })}
             </div>
+          ) : undefined
+        }
+        action={
+          items.length > 0 ? (
+            <TopicReel items={items} done={done} onStart={onStart} />
           ) : (
-            <div className="py-16 text-center text-xs text-muted-foreground">
-              No drills match this filter.
-            </div>
-          )}
-        </div>
-
-        <Pagination page={page} totalPages={totalPages} onPageChange={onPageChange} />
-      </PageShell>
-    </div>
+            <p className="text-xs text-muted-foreground">No drills match this filter.</p>
+          )
+        }
+        tip={coaching.tip}
+        tipClass={cn(tone.bg, tone.text)}
+      />
+    </BoardShell>
   );
 }
 
@@ -337,6 +272,7 @@ function DrillRunnerLoader({
   backHref: string;
 }) {
   const { isPro, loading: proLoading } = usePro();
+  const pinnedRef = useRef<{ id: string; drill: Drill } | null>(null);
   const [drill, setDrill] = useState<Drill | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -364,6 +300,30 @@ function DrillRunnerLoader({
       cancelled = true;
     };
   }, [drillId]);
+
+  // Once a drill is on screen it stays on screen. Every branch below this one
+  // replaces the runner with something else, and replacing it *unmounts* it —
+  // taking with it every answer the student has entered, which reads as the
+  // page resetting itself under them. The gates are here to decide whether to
+  // open a drill, not to re-litigate one already open, so the first allowed
+  // drill is pinned and re-rendered from then on. (`usePro` no longer reports a
+  // background refetch as `loading`, which is what used to trip this; pinning
+  // is what stops the next such refetch from mattering at all.) Keyed by id, so
+  // moving to a different drill still loads through the gates.
+  if (pinnedRef.current && pinnedRef.current.id !== drillId) pinnedRef.current = null;
+  if (drill && canAccess(isPro, isFree)) pinnedRef.current = { id: drillId, drill };
+  const pinned = pinnedRef.current?.drill;
+  if (pinned) {
+    return (
+      <DrillRunner
+        key={drillId}
+        drills={[pinned]}
+        type={meta.type}
+        label={meta.label}
+        backHref={backHref}
+      />
+    );
+  }
 
   if (loading || proLoading) {
     return (
@@ -394,8 +354,7 @@ function DrillRunnerLoader({
     );
   }
 
-  const allowed = canAccess(isPro, isFree);
-  if (!allowed) {
+  if (!canAccess(isPro, isFree)) {
     return (
       <div className="min-h-screen bg-background text-foreground flex">
         <Navbar />
@@ -416,23 +375,15 @@ function DrillRunnerLoader({
     );
   }
 
-  return (
-    <DrillRunner
-      key={drillId}
-      drills={[drill]}
-      type={meta.type}
-      label={meta.label}
-      backHref={backHref}
-    />
-  );
+  // Unreachable: `drill` is non-null and access is allowed, so the pin above
+  // has already returned the runner.
+  return null;
 }
 
 export function DrillTypeShell({
   readingMeta,
   listeningMeta,
   initialList,
-  initialPage,
-  initialDiff,
 }: DrillTypeShellProps) {
   const { user, loading: authLoading } = useAuth();
   const sp = useSearchParams();
@@ -449,33 +400,13 @@ export function DrillTypeShell({
     [initialList.freeIds],
   );
 
-  const listQs = new URLSearchParams();
-  if (isListening) listQs.set("skill", "listening");
-  const savedPageForList = sp.get("page");
-  if (savedPageForList && savedPageForList !== "1") listQs.set("page", savedPageForList);
-  const savedDiffForList = sp.get("diff");
-  if (
-    savedDiffForList === "easy" ||
-    savedDiffForList === "medium" ||
-    savedDiffForList === "hard"
-  ) {
-    listQs.set("diff", savedDiffForList);
-  }
-  const listPath = pathname + (listQs.toString() ? `?${listQs.toString()}` : "");
+  const listPath = pathname + (isListening ? "?skill=listening" : "");
   const unlockHref = pricingHref(listPath);
 
   const drillId = sp.get("id");
 
   if (drillId) {
-    const backQs = new URLSearchParams();
-    if (isListening) backQs.set("skill", "listening");
-    const savedPage = sp.get("page");
-    if (savedPage && savedPage !== "1") backQs.set("page", savedPage);
-    const savedDiff = sp.get("diff");
-    if (savedDiff === "easy" || savedDiff === "medium" || savedDiff === "hard") {
-      backQs.set("diff", savedDiff);
-    }
-    const backHref = `/drills/${meta.slug}${backQs.toString() ? `?${backQs.toString()}` : ""}`;
+    const backHref = `/drills/${meta.slug}${isListening ? "?skill=listening" : ""}`;
     const isFree = freeIds.has(drillId);
 
     if (authLoading) {
@@ -513,45 +444,40 @@ export function DrillTypeShell({
     );
   }
 
-  if (initialList.total === 0 && initialDiff === "all") {
+  if (initialList.total === 0) {
+    const tone = toneFor(isListening);
     return (
-      <div className="min-h-screen bg-background text-foreground flex-col transition-colors duration-300">
-        <Navbar />
-        <PageShell narrow>
-          <Link
-            href={isListening ? "/drills/listening" : "/drills/reading"}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand-primary transition-colors"
-          >
-            <ArrowLeft className="h-3 w-3" />
-            Back to drills
-          </Link>
-          <div className="py-16 text-center space-y-3 max-w-md mx-auto">
-            <div className="mx-auto h-10 w-10 rounded-lg bg-brand-surface border border-brand-primary/15 text-brand-primary flex items-center justify-center">
-              <Target className="h-5 w-5" />
-            </div>
-            <h2 className="text-base font-semibold text-foreground">
-              No drills available yet for this question type
-            </h2>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              No drills have been authored for{" "}
-              <strong className="text-foreground">{meta.label}</strong> yet. Check back
-              soon.
-            </p>
+      <BoardShell
+        back={isListening ? "/drills/listening" : "/drills/reading"}
+        backLabel={`Back to ${tone.label} drills`}
+        dot={tone.chip}
+        title={meta.label}
+        srTitle={`${tone.label} drill: ${meta.label}`}
+      >
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-5 py-10 text-center">
+          <div className="mx-auto h-10 w-10 rounded-lg bg-brand-surface border border-brand-primary/15 text-brand-primary flex items-center justify-center">
+            <Target className="h-5 w-5" />
           </div>
-        </PageShell>
-      </div>
+          <h2 className="text-base font-semibold text-foreground">
+            No drills available yet for this question type
+          </h2>
+          <p className="max-w-md text-xs text-muted-foreground leading-relaxed">
+            No drills have been authored for{" "}
+            <strong className="text-foreground">{meta.label}</strong> yet. Check back
+            soon.
+          </p>
+        </div>
+      </BoardShell>
     );
   }
 
   return (
-    <DrillListView
+    <DrillReelView
       meta={meta}
       isListening={isListening}
       freeIds={freeIds}
       unlockHref={unlockHref}
       initialList={initialList}
-      initialPage={initialPage}
-      initialDiff={initialDiff}
     />
   );
 }

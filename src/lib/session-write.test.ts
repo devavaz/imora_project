@@ -6,10 +6,13 @@ import {
   MAX_XP_CLIENT_SCORED,
   MAX_XP_PER_SESSION,
   MAX_XP_WRITING_SPEAKING,
+  XP_PER_CORRECT_SERVER,
 } from "./session-xp";
 
 describe("computeSessionXp", () => {
-  it("awards full XP for server-scored exams", () => {
+  it("awards server-scored exams per correct answer, all the way to 40", () => {
+    // Rate x correct, and the cap does not bind before a perfect paper — the
+    // point of the rate change: a 30/40 paper must out-earn a 20/40 one.
     expect(
       computeSessionXp({
         module: "listening",
@@ -17,7 +20,7 @@ describe("computeSessionXp", () => {
         total_questions: 40,
         server_scored: true,
       }),
-    ).toBe(200); // 30*10 capped at 200
+    ).toBe(30 * XP_PER_CORRECT_SERVER);
     expect(
       computeSessionXp({
         module: "reading",
@@ -25,7 +28,24 @@ describe("computeSessionXp", () => {
         total_questions: 40,
         server_scored: true,
       }),
-    ).toBe(100);
+    ).toBe(10 * XP_PER_CORRECT_SERVER);
+    // A perfect paper is exactly the cap; nothing below it is.
+    expect(
+      computeSessionXp({
+        module: "reading",
+        correct_count: 40,
+        total_questions: 40,
+        server_scored: true,
+      }),
+    ).toBe(MAX_XP_PER_SESSION);
+    expect(
+      computeSessionXp({
+        module: "reading",
+        correct_count: 39,
+        total_questions: 40,
+        server_scored: true,
+      }),
+    ).toBeLessThan(MAX_XP_PER_SESSION);
   });
 
   it("caps client-scored drill XP", () => {
@@ -56,6 +76,40 @@ describe("computeSessionXp", () => {
         band_estimate: 9,
       }),
     ).toBe(Math.min(36, MAX_XP_WRITING_SPEAKING));
+  });
+
+  it("never pays a graded attempt less than an ungraded one", () => {
+    // The floor was applied as an alternative rather than as a floor, so the
+    // two crossed at band 3.75: a graded band 3 essay paid 12 XP against the
+    // 15 an ungraded one paid. Being told your work was weak cannot cost you.
+    for (const band of [0.5, 1, 2, 3, 3.5, 4, 5, 6, 7, 8, 9]) {
+      const graded = computeSessionXp({
+        module: "writing",
+        correct_count: 0,
+        total_questions: 2,
+        band_estimate: band,
+      });
+      const ungraded = computeSessionXp({
+        module: "writing",
+        correct_count: 0,
+        total_questions: 2,
+        band_estimate: null,
+      });
+      expect(`band ${band}: ${graded}`).toBe(`band ${band}: ${Math.max(graded, ungraded)}`);
+    }
+  });
+
+  it("caps writing/speaking at a band the rubric can actually award", () => {
+    // The cap was 40 against a band validated at 9 or under (9 * 4 = 36), so
+    // it could never bind and was guarding nothing.
+    expect(MAX_XP_WRITING_SPEAKING).toBe(
+      computeSessionXp({
+        module: "speaking",
+        correct_count: 0,
+        total_questions: 0,
+        band_estimate: 9,
+      }),
+    );
   });
 
   it("returns 0 for incomplete sessions", () => {
@@ -98,7 +152,7 @@ describe("RETAKE_XP_FACTOR", () => {
 
 describe("computeXp (legacy)", () => {
   it("still awards server-rate XP from a correct count", () => {
-    expect(computeXp(5)).toBe(50);
+    expect(computeXp(5)).toBe(5 * XP_PER_CORRECT_SERVER);
     expect(computeXp(100)).toBe(MAX_XP_PER_SESSION);
   });
 });

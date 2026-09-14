@@ -22,6 +22,7 @@ import {
   CdStartGate,
   CdSubmitConfirm,
   ExamResultsDialog,
+  bookLabelFrom,
   candidateIdFrom,
   focusQuestion,
   hasAnswer,
@@ -110,6 +111,7 @@ export function ListeningExam({
     score,
     correctAnswers,
     transcripts: reviewTranscripts,
+    evidence: reviewEvidence,
     timeUsedSeconds,
   } = exam;
 
@@ -389,6 +391,23 @@ export function ListeningExam({
     [user?.uid],
   );
 
+  // The score report's slices of the paper: one run per section, and every
+  // question group in range for the by-type breakdown. Both come off
+  // `visibleSections`, so a restricted sitting reports its one section.
+  const reportRuns = useMemo(
+    () =>
+      visibleSections.map((sec) => ({
+        label: `Section ${sec.number}`,
+        range: sec.questionRange,
+      })),
+    [visibleSections],
+  );
+  const reportGroups = useMemo(
+    () =>
+      visibleSections.flatMap((sec) => sec.groups.map((g) => ({ type: g.type, range: g.range }))),
+    [visibleSections],
+  );
+
   // Navigator parts. In single-section practice only that section is offered.
   const navParts = useMemo(
     () =>
@@ -597,6 +616,7 @@ export function ListeningExam({
                         transcript={text}
                         groups={section.groups ?? []}
                         correctAnswers={correctAnswers}
+                        evidence={reviewEvidence}
                         range={section.questionRange}
                         autoFocusFirstWrong={ownsFirstWrong}
                         isCorrect={(q) => isAnswerCorrect(answers[q], correctAnswers[q])}
@@ -722,24 +742,31 @@ export function ListeningExam({
       <ExamResultsDialog
         open={resultsOpen}
         onOpenChange={setResultsOpen}
-        title="Listening results"
-        description={
+        skill="listening"
+        masthead="Imora · IELTS Academic practice"
+        moduleLabel={
+          restrictedSection ? `Listening · Section ${restrictedSection.number}` : "Listening"
+        }
+        testLabel={`${bookLabelFrom(test.bookId)} · Test ${test.testNumber}`}
+        candidateId={candidateId}
+        noBandNote={
           restrictedSection
-            ? `Single-section practice (Section ${restrictedSection.number}) — band conversion requires the full test.`
-            : "Academic Listening scoring — raw correct answers converted to an IELTS band."
+            ? "A band is a conversion of the whole 40-question paper — a single section cannot produce one."
+            : undefined
         }
         score={score}
         total={restrictedSection ? inRangeCount : 40}
         band={restrictedSection || score === null ? null : rawToBand(score)}
         timeUsedSeconds={timeUsedSeconds}
         markedCount={Object.values(markedQuestions).filter(Boolean).length}
-        unansweredCount={inRangeCount - answeredCount}
         questionStart={inRangeStart}
         questionCount={inRangeCount}
+        runs={reportRuns}
+        groups={reportGroups}
         isCorrect={(qNum) => isAnswerCorrect(answers[qNum], correctAnswers[qNum])}
         hasAnswer={(qNum) => hasAnswer(answers[qNum])}
         onJumpToQuestion={scrollToQuestion}
-        reviewLabel="Close & review transcripts"
+        reviewLabel="Review transcripts"
       />
     </CdExamShell>
   );

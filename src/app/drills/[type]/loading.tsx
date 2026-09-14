@@ -28,8 +28,8 @@ export default function DrillTypeLoading() {
 
         {/* Difficulty chips */}
         <div className="flex flex-wrap gap-1.5">
-          {[48, 56, 68, 56].map((w) => (
-            <Bar key={w} className="h-[26px] rounded-full" style={{ width: w }} />
+          {[48, 56, 68, 56].map((w, i) => (
+            <Bar key={i} className="h-[26px] rounded-full" style={{ width: w }} />
           ))}
         </div>
 

@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useTestsHubHref } from "@/lib/tests-hub";
 import { markTestDone } from "@/lib/completed-tests";
+import { bookLabelFrom } from "@/components/exam";
 import type { CambridgeTest } from "@/data/cambridge/types";
 import {
   MOCK_STAGES,
@@ -56,9 +57,7 @@ export function MockRunner({ test }: { test: CambridgeTest }) {
   const stage: MockStage = MOCK_STAGES[stageIndex];
   const isLastStage = stageIndex >= MOCK_STAGES.length - 1;
 
-  const bookLabel = test.bookId
-    .replace("-", " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  const bookLabel = bookLabelFrom(test.bookId);
 
   const handleComplete = useCallback(
     (result: MockStageResult) => {

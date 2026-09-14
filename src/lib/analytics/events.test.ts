@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { FORBIDDEN_PROP_KEYS, POSTHOG_HOST, sanitizeProps } from "./events";
+import {
+  FORBIDDEN_PROP_KEYS,
+  navigationTimingProps,
+  POSTHOG_HOST,
+  sanitizeProps,
+} from "./events";
 
 describe("sanitizeProps", () => {
   it("never lets the reader's own work leave the app", () => {
@@ -45,5 +50,65 @@ describe("POSTHOG_HOST", () => {
   it("has no trailing slash, so `${host}/i/v0/e/` is a real path", () => {
     expect(POSTHOG_HOST).not.toMatch(/\/$/);
     expect(POSTHOG_HOST).toMatch(/^https?:\/\//);
+  });
+});
+
+describe("navigationTimingProps", () => {
+  /** A plausible Tashkent → Frankfurt load: ~95ms round trip, TLS on top. */
+  const tashkent = {
+    type: "navigate",
+    domainLookupStart: 12,
+    domainLookupEnd: 30,
+    connectStart: 30,
+    secureConnectionStart: 125,
+    connectEnd: 220,
+    requestStart: 220,
+    responseStart: 316,
+    responseEnd: 480,
+  };
+
+  it("reduces a navigation entry to the phases that compare regions", () => {
+    expect(navigationTimingProps(tashkent)).toEqual({
+      nav_type: "navigate",
+      dns_ms: 18,
+      tcp_ms: 190,
+      tls_ms: 95,
+      ttfb_ms: 96,
+      response_ms: 164,
+    });
+  });
+
+  it("keeps a reused connection's zero-width phases, which are real readings", () => {
+    // Every mark collapses onto requestStart when the socket is already open.
+    const props = navigationTimingProps({
+      type: "navigate",
+      domainLookupStart: 100,
+      domainLookupEnd: 100,
+      connectStart: 100,
+      connectEnd: 100,
+      secureConnectionStart: 0,
+      requestStart: 100,
+      responseStart: 190,
+      responseEnd: 240,
+    });
+    expect(props.dns_ms).toBe(0);
+    expect(props.tcp_ms).toBe(0);
+    expect(props.ttfb_ms).toBe(90);
+    // 0 means "no handshake here", not "a handshake that took 100ms".
+    expect(props).not.toHaveProperty("tls_ms");
+  });
+
+  it("drops a backgrounded tab rather than letting it move a median", () => {
+    const props = navigationTimingProps({
+      ...tashkent,
+      responseStart: 220 + 600_000,
+    });
+    expect(props).not.toHaveProperty("ttfb_ms");
+  });
+
+  it("survives a browser that measured nothing", () => {
+    expect(navigationTimingProps()).toEqual({});
+    expect(navigationTimingProps(null)).toEqual({});
+    expect(navigationTimingProps({})).toEqual({});
   });
 });

@@ -20,7 +20,7 @@ import Image from "next/image";
  *           object resting in the corner beside them and breaking the card's
  *           edge.
  *
- * Both, not either — the pairing the four Pillars cards use one section up.
+ * Both, not either — the pairing the Pillars cards use one section up.
  * The drawing is why the card says something a competitor could not also say;
  * the object is why a wall of six white sheets reads from across a room. They
  * are kept in *separate registers* on purpose (see the note on the object
@@ -33,8 +33,8 @@ import Image from "next/image";
  * It replaced a bento of tinted cards with 3D objects resting on white
  * panels. That grammar belongs to Pillars, one section up, and repeating it
  * here made the page two grids of the same thing; a reader who has just met
- * four tinted slabs needs the next section to *look different* before it can
- * read as a different altitude. White sheets on a white ground, ruled and
+ * a row of tinted slabs needs the next section to *look different* before it
+ * can read as a different altitude. White sheets on a white ground, ruled and
  * gridded, are what "the product itself" looks like beside "the argument for
  * it".
  *
@@ -46,12 +46,12 @@ import Image from "next/image";
  * landing page is asking "what is in here", not "list your endpoints".
  *
  * ── What the stages may say ───────────────────────────────────────────────
- * Pillars owns the headline counts (papers, drills, destinations, fields,
- * jobs — see `landing-facts.test.ts`), and this grid stays off them. What a
- * stage shows is *product state*: a band, a plan, a road half walked. Every
- * figure drawn inside a stage is a plausible single reading, never a claim
- * about the corpus, which is what lets it be an illustration rather than a
- * statistic that has to be pinned to a file.
+ * Pillars owns the headline counts (papers, drills, destinations, majors,
+ * fields, jobs — see `landing-facts.test.ts`), and this grid stays off them.
+ * What a stage shows is *product state*: a band, a plan, a road half walked.
+ * Every figure drawn inside a stage is a plausible single reading, never a
+ * claim about the corpus, which is what lets it be an illustration rather
+ * than a statistic that has to be pinned to a file.
  */
 
 /* ── Stage ─────────────────────────────────────────────────────────────────
@@ -205,87 +205,129 @@ function ExamStage() {
 }
 
 /* ══ 2 · Drills ════════════════════════════════════════════════════════════
-   `/drills/*`, `npm run drills:build-maps`
+   `/drills`, `/drills/listening`, `/drills/writing`, `/drills/speaking`
 
-   A plan, because map and plan labelling is defined by relating a description
-   to a picture — a drill of that type with no image is not a hard drill, it
-   is an unanswerable one. The letters run in reading order across the plan
-   while the questions follow the order the recording visits them, which is
-   exactly why a real key scrambles and why these are not A B C D E. */
+   Four rows because there are four hubs, and the card's body makes the same
+   claim in words — a reader who takes it from the sentence finds it confirmed
+   by the picture, and one who scans the picture first reads it before the
+   sentence.
+
+   It replaced a single listening site plan. That drawing was accurate about
+   one drill and silent about the other three sections, and sitting next to a
+   card titled "Writing & Speaking Marking" it actively taught the wrong
+   thing: that the productive skills are graded but never drilled.
+
+   **The unit is printed per row and it differs** — "by question type", "by
+   task", "by part". That is the honest structure rather than a tidier
+   parallel: Writing is cut by Task 1 / Task 2 type and Speaking by the
+   examiner's own three parts, so a row claiming "Speaking by question type"
+   would be a sentence no screen in the product could back up. The differing
+   units are also the evidence that these are four real hubs and not one hub
+   with a filter on it.
+
+   Type names are the real ones (`drills-wire.ts`, `task-types.ts`,
+   `kinds.ts`). No row carries a count: the corpus totals are Pillars' to
+   print, and `landing-facts.test.ts` enforces that split.
+
+   Both axes are clipped, which is the stage grammar doing the work the
+   numbers are not allowed to. The panel runs off the foot of the frame like
+   every other stage, and each row's chips run off its right edge — together
+   they say "there is more of this in every one of these" without claiming a
+   figure that would have to be pinned to a file. */
 function DrillsStage() {
-  const pins = [
-    { id: "A", x: 46, y: 36 },
-    { id: "B", x: 222, y: 92 },
-    { id: "C", x: 272, y: 40 },
-    { id: "D", x: 90, y: 108 },
-    { id: "E", x: 212, y: 170 },
+  const sections = [
+    {
+      name: "Listening",
+      unit: "by question type",
+      chips: ["Map / Plan Labelling", "Form / Note Completion"],
+    },
+    {
+      name: "Reading",
+      unit: "by question type",
+      chips: ["Matching Headings", "True / False / Not Given"],
+    },
+    { name: "Writing", unit: "by task", chips: ["Task 1 · Process", "Task 2 · Opinion"] },
+    { name: "Speaking", unit: "by part", chips: ["Part 2 · Long turn", "Part 3 · Discussion"] },
   ];
+
   return (
-    <Stage label="A site plan with five lettered positions to label from the recording">
-      <div className="absolute inset-x-7 top-6 flex items-center justify-between text-[11px]">
-        <span className="font-semibold uppercase tracking-[0.14em] text-neutral-500">
-          Questions 11&ndash;15
-        </span>
-        <span className="rounded-full bg-[#e5f2ea] px-2 py-0.5 font-semibold text-[var(--green-deep)]">
-          Label the plan
-        </span>
-      </div>
-      <svg
-        viewBox="0 0 320 200"
-        className="absolute inset-x-7 top-[50px] w-[calc(100%-56px)]"
-        aria-hidden
-      >
-        <rect x="1" y="1" width="318" height="198" rx="10" fill="#f8faf7" stroke="#dfe6dd" />
-        {/* Paths — drawn in when the section arms. */}
-        <path
-          className="pf-draw"
-          d="M14 146 H306"
-          stroke="#cdd9ca"
-          strokeWidth="10"
-          strokeLinecap="round"
-          fill="none"
-          pathLength={1}
-        />
-        <path
-          className="pf-draw"
-          d="M150 190 V10"
-          stroke="#cdd9ca"
-          strokeWidth="10"
-          strokeLinecap="round"
-          fill="none"
-          pathLength={1}
-          style={{ transitionDelay: "160ms" }}
-        />
-        <ellipse cx="272" cy="40" rx="32" ry="17" fill="#dbe9f2" />
-        <rect x="20" y="20" width="52" height="30" rx="4" fill="#e9ede6" />
-        <rect x="60" y="94" width="58" height="28" rx="4" fill="#e9ede6" />
-        <rect x="194" y="78" width="56" height="28" rx="4" fill="#e9ede6" />
-        <rect x="180" y="158" width="64" height="24" rx="4" fill="#e9ede6" />
-        <rect x="24" y="160" width="48" height="22" rx="4" fill="#e9ede6" />
-        {pins.map((p, i) => (
-          <g
-            key={p.id}
-            className="pf-pop"
-            style={{
-              transitionDelay: `${360 + i * 90}ms`,
-              transformBox: "fill-box",
-              transformOrigin: "center",
-            }}
+    <Stage label="The drills area: Listening, Reading, Writing and Speaking, each cut into its own practice types">
+      <div className="absolute inset-x-7 top-6 rounded-t-xl border border-b-0 border-neutral-200 bg-white">
+        <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-2.5">
+          <span className="text-[12px] font-bold text-neutral-900">Drills</span>
+          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-400">
+            Choose a type
+          </span>
+        </div>
+
+        {sections.map((section, row) => (
+          <div
+            key={section.name}
+            className="flex items-center gap-3 border-b border-neutral-100 px-4 py-[10px]"
           >
-            <circle cx={p.x} cy={p.y} r="14" fill="var(--green)" />
-            <text
-              x={p.x}
-              y={p.y + 5}
-              textAnchor="middle"
-              fontSize="14"
-              fontWeight="700"
-              fill="#fff"
-            >
-              {p.id}
-            </text>
-          </g>
+            <span className="w-[92px] shrink-0">
+              <span className="flex items-center gap-1.5">
+                {/* Green because the row's claim is "this section has them" —
+                    the one thing the old drawing could not say. */}
+                <span
+                  className="pf-pop h-[6px] w-[6px] shrink-0 rounded-full bg-[var(--green)]"
+                  style={{ transitionDelay: `${row * 110}ms` }}
+                  aria-hidden
+                />
+                <span className="text-[12px] font-semibold leading-none text-neutral-900">
+                  {section.name}
+                </span>
+              </span>
+              <span className="mt-1 block text-[10px] leading-none text-neutral-400">
+                {section.unit}
+              </span>
+            </span>
+
+            {/* `flex-nowrap` + the parent's clip: a chip that does not fit is
+                cut by the card edge rather than wrapping to a second line,
+                which is what keeps every row exactly one line tall and lets
+                the fourth row land where the frame crops it. */}
+            <span className="flex min-w-0 flex-nowrap gap-1.5 overflow-hidden">
+              {section.chips.map((chip, i) => (
+                <span
+                  key={chip}
+                  className="pf-pop whitespace-nowrap rounded-md border border-neutral-200 bg-[#fafbfa] px-2 py-[5px] text-[10px] font-medium text-neutral-600"
+                  style={{ transitionDelay: `${180 + row * 110 + i * 60}ms` }}
+                >
+                  {chip}
+                </span>
+              ))}
+            </span>
+          </div>
         ))}
-      </svg>
+
+        {/* The level filter, and it is here to be cropped.
+            The four rows have to sit clear of the frame — every section name
+            and its unit is the point of the drawing — so they cannot be the
+            thing running off the foot, and a panel that stops inside the frame
+            says "that is all there is", which is the one reading this stage
+            was rebuilt to prevent. Squeezing the rows until the panel
+            overflowed cut the descenders off "by part" by 4px. So the fourth
+            row keeps its air and the hub's own filter strip takes the crop:
+            about half of it shows, which is what a screen continuing past a
+            fold actually looks like. */}
+        <div className="flex items-center gap-2 px-4 py-2">
+          <span className="text-[10px] font-semibold text-neutral-400">Level</span>
+          {["All", "Easy", "Medium"].map((level, i) => (
+            <span
+              key={level}
+              className={`pf-pop rounded-md px-2 py-1 text-[10px] font-semibold ${
+                i === 0
+                  ? "bg-[#e5f2ea] text-[var(--green-deep)]"
+                  : "border border-neutral-200 text-neutral-500"
+              }`}
+              style={{ transitionDelay: `${640 + i * 60}ms` }}
+            >
+              {level}
+            </span>
+          ))}
+        </div>
+      </div>
     </Stage>
   );
 }
@@ -622,12 +664,31 @@ const FEATURES: {
     stage: <ExamStage />,
   },
   {
+    /* The body names all four sections because nothing else on the page does.
+       Pillars sells drills as "2,700+ drills cut by question type" and its
+       "4 skills" chip is about *marking* — so a reader met a drills card
+       describing a listening plan, then a card titled "Writing & Speaking
+       Marking", and reasonably concluded the productive skills are graded but
+       never drilled. They are: `/drills/writing` is Task 1 and Task 2 by type,
+       `/drills/speaking` is the test's own three parts.
+
+       Each section is named with the unit it is actually cut by rather than
+       the four being listed flat — "Writing by task" is true where "Writing by
+       question type" is not, and the differing units are themselves the
+       evidence that these are four real hubs and not one hub with four
+       filters. It does not open on the skill names because card 1 does, and
+       two adjacent cards reciting the same four words read as padding.
+
+       Keep `title`, `body` and `artSrc` adjacent: `landing-facts.test.ts`
+       finds a card by matching the three in sequence, so a comment between
+       them drops the card from the inventory and every count in that block
+       silently goes one short. */
     title: "Question Drills",
-    body: "One question type at a time, with the plan or diagram the question is about drawn right there.",
+    body: "Every section of the test: Listening and Reading by question type, Writing by task, Speaking by part — with the plan or diagram drawn right there.",
     artSrc: "/landing/features/02-drills.png",
     /* a plan lying flat is all horizontal, so it goes widest and barely tilts */
     artClass: "-bottom-4 -right-9 w-[158px] rotate-[3deg]",
-    label: "A site plan with lettered positions to label from the recording",
+    label: "The drills area: Listening, Reading, Writing and Speaking, each cut into its own types",
     stage: <DrillsStage />,
   },
   {
@@ -705,10 +766,11 @@ export function FeatureGrid() {
   return (
     <section id="features" ref={liveRef} className="scroll-mt-16 bg-white py-16 sm:py-24">
       <div className="container-wide">
-        {/* Pillars carries no heading — four cards in reading order are their
-            own argument. Six need one: without a line saying what changed, a
-            reader arriving at a second grid reads it as the first one
-            continuing, and the altitude shift is the whole point.
+        {/* Pillars opens on a title too, and the pair is what makes the
+            altitude shift legible: up there the line names the two ends of a
+            journey, here it names the size of what carries it. Without a
+            second line saying something *different*, a reader arriving at a
+            second grid of cards reads it as the first one continuing.
 
             The line under it is gone, and the heading is centred over the
             grid rather than set against its left edge. A standfirst is what a
