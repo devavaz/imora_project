@@ -3,7 +3,10 @@ import type { Metadata } from "next";
 import Navbar from "@/components/Navbar";
 import { PageShell } from "@/components/PageShell";
 import { UniversityList } from "@/components/admission/UniversityList";
-import { getUniversities, getUniversityStats } from "@/lib/content/universities";
+import {
+  getUniversitiesWithDeadlines,
+  getUniversityStats,
+} from "@/lib/content/universities";
 
 /**
  * Indexing follows the corpus, not a comment.
@@ -28,8 +31,21 @@ export function generateMetadata(): Metadata {
   };
 }
 
-export default function UniversitiesPage() {
-  const { rows, source } = getUniversities();
+/**
+ * Revalidated rather than dynamic.
+ *
+ * The rows come out of a static import, so this page was prerendered at build
+ * and cost nothing to serve. It now also reads the hand-set deadline
+ * overrides, which live in the store — and a `force-dynamic` here would buy
+ * freshness nobody needs at the price of a database round trip on every visit
+ * to a public browse page. An hour is the ceiling; `setDeadlineOverride`
+ * drops the cached read immediately, so in practice a fix is visible on the
+ * next request rather than in an hour.
+ */
+export const revalidate = 3600;
+
+export default async function UniversitiesPage() {
+  const { rows, source } = await getUniversitiesWithDeadlines();
 
   return (
     <div className="min-h-screen bg-background text-foreground">

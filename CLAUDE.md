@@ -1581,6 +1581,39 @@ researched record lands, all three flip on their own. And the list component is
 `"use client"`, so it receives rows **as props from the page**; the loader is
 `server-only` and `content/` never enters the bundle.
 
+**A deadline is the one figure an admin may set by hand, because it is the one
+that expires on its own.** A research run that was right in March is wrong in
+September with nobody having touched it: on 2026-09-16 four records were
+serving dates that had already passed, and the lowest-band one was the first
+row on the page. ImoraAdmin's **Uni deadlines** tab searches the corpus and
+repairs one; `npm run uni:validate` is what finds them (it reports them as
+`stale` and **exits 0**, so nothing currently fails because of them).
+
+The edit is a row in Neon (`university_deadlines`), merged at read time by
+`getUniversitiesWithDeadlines()` — **not** a write into
+`content/admission/universities/`. That corpus is a *static import*, compiled
+into the bundle, so a file written from the admin app would work in dev and
+change nothing in production until the next deploy. This is the
+`cambridge_assets` override shape, not the Cambridge test-editor shape, and
+which one applies is decided by whether the reader's loader uses `fs` or
+`import`.
+
+Three things hold it together:
+
+- **The citation moves with the date.** The edit requires a source URL on the
+  university's own domain (`sameSite`, the same rule `uni-schema.mjs` enforces)
+  and that page *replaces* the deadline's entry in `sources`. Keeping the
+  researched citation would leave the Sources list pointing at a page showing a
+  different date — a citation that no longer backs its own figure.
+- **Only `deadline`.** Band, tuition and scholarship stay research-only:
+  a hand-typed fee beside a "Sources" button is the failure the corpus exists
+  to prevent. `updated` is left alone too — it records a research run.
+- **Nothing handed to `cached()` may be a `Map`.** It is serialised through
+  `unstable_cache` in production and comes back `{}`; `next dev` skips that
+  layer, so the Map version worked by hand and failed the production build with
+  `b.get is not a function`. The cached value is an array and the Map is built
+  on this side of it.
+
 ### ISCED-F is the join key, and `/majors` is its first consumer
 
 `Major.isced` is an ISCED-F 2013 detailed code and so is
