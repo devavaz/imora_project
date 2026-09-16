@@ -1598,6 +1598,41 @@ change nothing in production until the next deploy. This is the
 which one applies is decided by whether the reader's loader uses `fs` or
 `import`.
 
+```bash
+npm run uni:validate                      # errors fail; stale only warns
+npm run uni:validate -- --fail-stale      # stale fails too — the nightly job
+npm run uni:apply-overrides -- --dry-run  # what the drain would fold in
+npm run uni:apply-overrides               # fold them in, delete the rows
+```
+
+**The override is a patch queue, and it drains.** Rule 1 in
+`content/README.md` is one home per content type, and it names the failure:
+256 drill files beside 1,008 rows, 233 of the files stale behind admin edits,
+and an audit that read the files giving the wrong answer about the product. A
+second home is only safe while it is temporary, so `uni:apply-overrides` folds
+each override into its record file — same citation swap the reader sees — runs
+it through `validateRecord` with the university's own domain, and deletes the
+row. Run it before a research pass; after it, `content/admission/universities/`
+is once again the whole truth. A record it cannot validate stays pending rather
+than being dropped, because losing the correction would leave the expired date
+in the file.
+
+**Staleness is caught by the calendar, not by a diff.** `--fail-stale` is off
+by default and on in `.github/workflows/content-freshness.yml` (nightly). A
+time-dependent check in the PR gate fails a branch that passed on Friday, the
+author learns the red X is not about their change, and from then on it is
+noise.
+
+**And the page no longer takes the corpus's word for it.** `isPastDeadline`
+and `compareByDeadline` (`lib/admission/university-deadline.ts`) mean an
+expired row is struck through and labelled "passed", the detail panel says the
+date *has passed* instead of that it "is the next application deadline", and
+"Deadline: soonest" sinks expired rows beneath every live one — soonest means
+the next one a reader can still apply to. `today` is computed on the **server**
+and passed as a required prop: a clock read during hydration can disagree with
+the one the HTML was built with. This is the half that holds whether or not
+anybody notices, which is why it matters more than the data fix.
+
 Three things hold it together:
 
 - **The citation moves with the date.** The edit requires a source URL on the

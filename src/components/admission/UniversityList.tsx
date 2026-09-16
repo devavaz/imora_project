@@ -28,6 +28,7 @@ import {
   FOCUS_RING,
   useSavedUniversities,
 } from "@/components/admission/universities-shared";
+import { compareByDeadline, isPastDeadline } from "@/lib/admission/university-deadline";
 import type {
   DegreeLevel,
   SourceField,
@@ -230,16 +231,19 @@ function Select({
 
 function Row({
   uni,
+  today,
   onOpen,
   saved,
   onToggleSaved,
 }: {
   uni: UniRow;
+  today: string;
   onOpen: () => void;
   saved: boolean;
   onToggleSaved: () => void;
 }) {
   const country = COUNTRIES[uni.country];
+  const past = isPastDeadline(uni.deadline, today);
 
   return (
     <li>
@@ -291,6 +295,7 @@ function Row({
                 ? `${uni.scholarship.coveragePercent}% scholarship`
                 : "No scholarship listed"}{" "}
               · {formatDeadline(uni.deadline)}
+              {past && " (passed)"}
             </p>
           </div>
 
@@ -335,10 +340,25 @@ function Row({
             )}
           </div>
 
+          {/* A passed deadline is struck through and labelled, not printed as
+              though it were upcoming. Four rows were doing exactly that, and
+              the column header says "Deadline" — a reader scanning down it has
+              no way to tell an expired date from a future one unless the row
+              says so. */}
           <div className={NUM_CELL}>
-            <span className="text-[12.5px] tabular-nums leading-none text-foreground/80">
+            <span
+              className={cn(
+                "text-[12.5px] tabular-nums leading-none",
+                past ? "text-muted-foreground/60 line-through" : "text-foreground/80",
+              )}
+            >
               {formatDeadline(uni.deadline)}
             </span>
+            {past && (
+              <span className="mt-1 text-[10px] font-medium leading-none text-muted-foreground">
+                passed
+              </span>
+            )}
           </div>
 
           {/* Points right, and never turns. A caret that rotates is the
@@ -386,9 +406,11 @@ function Row({
  */
 function UniversityDialog({
   uni,
+  today,
   onClose,
 }: {
   uni: UniRow | null;
+  today: string;
   onClose: () => void;
 }) {
   const country = uni ? COUNTRIES[uni.country] : null;
@@ -440,7 +462,7 @@ function UniversityDialog({
               </Dialog.Close>
 
               <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
-                <DetailPanel uni={uni} id={`uni-${uni.id}-detail`} />
+                <DetailPanel uni={uni} today={today} id={`uni-${uni.id}-detail`} />
               </div>
             </>
           )}
@@ -464,7 +486,7 @@ function UniversityDialog({
  * panel apologising for sitting inside a grid it was not part of; the dialog
  * gives it a plain box and the measurements went with the row.
  */
-function DetailPanel({ uni, id }: { uni: UniRow; id: string }) {
+function DetailPanel({ uni, today, id }: { uni: UniRow; today: string; id: string }) {
   const country = COUNTRIES[uni.country];
   const sourcesId = `${id}-sources`;
   const [showSources, setShowSources] = useState(false);
@@ -576,14 +598,29 @@ function DetailPanel({ uni, id }: { uni: UniRow; id: string }) {
               band you clear, the money you are given — and a deadline is the
               opposite of a reassurance. It is the page's existing caution
               colour, the same one the unverified-data notice wears. */}
-          <p className="text-[14px] leading-snug text-foreground">
-            <span className="font-semibold tabular-nums text-amber-700 dark:text-amber-400">
-              {formatDeadline(uni.deadline)}
-            </span>{" "}
-            <span className="text-muted-foreground">
-              is the next application deadline
-            </span>
-          </p>
+          {isPastDeadline(uni.deadline, today) ? (
+            /* The sentence below is a claim, and on an expired row it is a
+               false one — this is the whole defect, stated in words rather
+               than implied by a number. Say it has gone and send the reader
+               to the only page that can tell them what replaced it. */
+            <p className="text-[14px] leading-snug text-foreground">
+              <span className="font-semibold tabular-nums text-muted-foreground line-through">
+                {formatDeadline(uni.deadline)}
+              </span>{" "}
+              <span className="text-muted-foreground">
+                has passed — check the university&apos;s own page for the next intake.
+              </span>
+            </p>
+          ) : (
+            <p className="text-[14px] leading-snug text-foreground">
+              <span className="font-semibold tabular-nums text-amber-700 dark:text-amber-400">
+                {formatDeadline(uni.deadline)}
+              </span>{" "}
+              <span className="text-muted-foreground">
+                is the next application deadline
+              </span>
+            </p>
+          )}
           <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">
             Studies start in{" "}
             <span className="font-medium text-foreground">{uni.intake}</span>
@@ -798,11 +835,22 @@ function CostBar({ tuition, living }: { tuition: number; living: number }) {
 export function UniversityList({
   universities,
   sample,
+  today,
 }: {
   /** The corpus, loaded on the server — see `lib/content/universities.ts`. */
   universities: UniRow[];
   /** True while the list is running on the invented sample fixture. */
   sample: boolean;
+  /**
+   * Today, as `YYYY-MM-DD`, computed on the **server** and passed down.
+   *
+   * Never `new Date()` in here. This component is server-rendered and then
+   * hydrated, so a date read in the browser can disagree with the one the
+   * HTML was built with — a reader in Tashkent at 02:00 is on tomorrow while
+   * the server is still on yesterday, and React tears the tree down and
+   * re-renders it. Same rule `formatDeadline` above follows, and `news-core`.
+   */
+  today: string;
 }) {
   const [query, setQuery] = useState("");
   const [country, setCountry] = useState("all");
@@ -866,16 +914,15 @@ export function UniversityList({
           return a.band - b.band || a.name.localeCompare(b.name);
         case "tuition":
           return a.tuition.usd - b.tuition.usd || a.name.localeCompare(b.name);
-        /* ISO dates sort correctly as strings — no parsing, no timezone. */
+        /* Expired rows sink — the rule and its reasoning live in
+           `university-deadline.ts`, where a test can actually select it. */
         case "deadline":
-          return (
-            a.deadline.localeCompare(b.deadline) || a.name.localeCompare(b.name)
-          );
+          return compareByDeadline(a, b, today);
         default:
           return a.name.localeCompare(b.name);
       }
     });
-  }, [universities, degree, query, country, myBand, sort, savedOnly, altOnly, saved]);
+  }, [universities, degree, query, country, myBand, sort, savedOnly, altOnly, saved, today]);
 
   const reset = () => {
     setQuery("");
@@ -1106,6 +1153,7 @@ export function UniversityList({
               <Row
                 key={uni.id}
                 uni={uni}
+                today={today}
                 onOpen={() => setOpenId(uni.id)}
                 saved={saved.includes(uni.id)}
                 onToggleSaved={() => toggle(uni.id)}
@@ -1121,6 +1169,7 @@ export function UniversityList({
           itself rather than showing a row that is no longer there. */}
       <UniversityDialog
         uni={rows.find((r) => r.id === openId) ?? null}
+        today={today}
         onClose={() => setOpenId(null)}
       />
 

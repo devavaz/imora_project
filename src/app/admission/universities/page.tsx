@@ -7,6 +7,7 @@ import {
   getUniversitiesWithDeadlines,
   getUniversityStats,
 } from "@/lib/content/universities";
+import { todayIso } from "@/lib/admission/university-deadline";
 
 /**
  * Indexing follows the corpus, not a comment.
@@ -46,12 +47,16 @@ export const revalidate = 3600;
 
 export default async function UniversitiesPage() {
   const { rows, source } = await getUniversitiesWithDeadlines();
+  /* Computed here, not in the client component: a date read in the browser
+     can disagree with the one the HTML was rendered with, which is a
+     hydration mismatch. `revalidate` above bounds how stale it can get. */
+  const today = todayIso();
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
       <PageShell as="main">
-        <UniversityList universities={rows} sample={source === "sample"} />
+        <UniversityList universities={rows} sample={source === "sample"} today={today} />
       </PageShell>
     </div>
   );

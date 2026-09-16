@@ -169,3 +169,26 @@ export function applyDeadlineOverride<
 export function isPastDeadline(deadline: string, today: string = todayIso()): boolean {
   return deadline < today;
 }
+
+/**
+ * "Deadline: soonest", with expired rows at the bottom.
+ *
+ * Soonest means *the next one a reader can still apply to*. A deadline that
+ * has gone is not soon, it is over — and ordering it by its own date put the
+ * four most useless rows in the corpus at the very top of the one view that
+ * exists to answer "what can I still catch?".
+ *
+ * Extracted from the component because a sort is chosen in client state and
+ * cannot be selected in static markup, so this is the only place the rule can
+ * actually be asserted. ISO dates compare correctly as strings — no parsing,
+ * no timezone.
+ */
+export function compareByDeadline(
+  a: { deadline: string; name: string },
+  b: { deadline: string; name: string },
+  today: string,
+): number {
+  const ap = isPastDeadline(a.deadline, today) ? 1 : 0;
+  const bp = isPastDeadline(b.deadline, today) ? 1 : 0;
+  return ap - bp || a.deadline.localeCompare(b.deadline) || a.name.localeCompare(b.name);
+}

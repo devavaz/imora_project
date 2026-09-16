@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   applyDeadlineOverride,
+  compareByDeadline,
   isPastDeadline,
   sameSite,
   siteHost,
@@ -189,5 +190,41 @@ describe("applyDeadlineOverride", () => {
     applyDeadlineOverride(row, override);
     expect(row.deadline).toBe("2026-09-15");
     expect(row.sources[0].fields).toEqual(["band", "deadline", "language"]);
+  });
+});
+
+describe("compareByDeadline", () => {
+  const today = "2026-09-16";
+  const u = (name: string, deadline: string) => ({ name, deadline });
+
+  /** The defect: expired rows led the one view that answers "what can I catch?". */
+  it("puts every expired row below every live one", () => {
+    const rows = [
+      u("Gone soonest", "2026-01-01"),
+      u("Live later", "2027-06-01"),
+      u("Gone yesterday", "2026-09-15"),
+      u("Live sooner", "2026-10-01"),
+    ];
+    expect([...rows].sort((a, b) => compareByDeadline(a, b, today)).map((r) => r.name)).toEqual([
+      "Live sooner",
+      "Live later",
+      "Gone soonest",
+      "Gone yesterday",
+    ]);
+  });
+
+  it("orders live rows by date, soonest first", () => {
+    const rows = [u("B", "2027-06-01"), u("A", "2026-10-01")];
+    expect([...rows].sort((a, b) => compareByDeadline(a, b, today))[0].name).toBe("A");
+  });
+
+  it("falls back to name when two share a date", () => {
+    const rows = [u("Zeta", "2027-01-01"), u("Alpha", "2027-01-01")];
+    expect([...rows].sort((a, b) => compareByDeadline(a, b, today))[0].name).toBe("Alpha");
+  });
+
+  it("counts today as live, so it sorts ahead of yesterday's", () => {
+    const rows = [u("Yesterday", "2026-09-15"), u("Today", "2026-09-16")];
+    expect([...rows].sort((a, b) => compareByDeadline(a, b, today))[0].name).toBe("Today");
   });
 });

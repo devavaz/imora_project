@@ -17,6 +17,7 @@
     "uni:import": "node scripts/admission/uni-import.mjs",
     "uni:index": "node scripts/admission/uni-index.mjs",
     "uni:validate": "node scripts/admission/uni-validate.mjs",
+    "uni:apply-overrides": "node scripts/admission/uni-apply-overrides.mjs",
     "uni:build": "node scripts/admission/uni-index.mjs && node scripts/admission/uni-validate.mjs",
     "majors:isced-index": "tsx scripts/majors/build-isced-index.ts",
     "kasb:admission-map": "tsx scripts/kasb/build-admission-map.ts",

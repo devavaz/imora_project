@@ -1,0 +1,39 @@
+name: Content freshness
+
+# Separate from `ci.yml` on purpose.
+#
+# CI answers "is this diff sound?" — schema, types, tests, build. This answers
+# "is the corpus still true?", and that is a function of the calendar rather
+# than of anything anyone pushed. A university's application deadline expires
+# on a Sunday with no commit behind it; four of them had already passed before
+# anybody noticed, and the lowest-band one was the first row on the page.
+#
+# Putting a time-dependent check in the PR gate is how a check gets ignored: a
+# branch that passed on Friday fails on Monday, the author learns the failure
+# is not about their change, and from then on every red X is noise.
+on:
+  schedule:
+    # 06:00 UTC — 11:00 in Tashkent, so a failure is waiting at the start of
+    # the working day rather than arriving in the middle of the night.
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  universities:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # `--fail-stale` promotes an expired deadline or a year-old citation from
+      # a warning to a failure. Without it this script exits 0 on exactly the
+      # problem it exists to find, which is how the four expired records sat
+      # there being reported and ignored.
+      - name: Universities corpus is still true
+        run: npm run uni:validate -- --fail-stale

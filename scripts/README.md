@@ -96,6 +96,13 @@ last two. It produces `content/admission/universities/`, where every band, fee
 and deadline carries the university's own page as a citation — read
 `admission/UNIVERSITIES.md` before running it.
 
+`uni:apply-overrides` is the drain for deadlines repaired by hand in ImoraAdmin:
+it folds each one into its record file, swapping the deadline's citation for
+the page the new date was read on, and deletes the row. Run it before a
+research pass so `content/` is the whole truth again. `uni:validate
+--fail-stale` promotes an expired deadline from a warning to a failure and is
+what the nightly `content-freshness` workflow runs.
+
 ## kasb/ — career map
 
 `kasb:dossiers` → `kasb:answers` → `kasb:sources` → `kasb:ai` / `kasb:ai-answers`

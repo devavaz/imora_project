@@ -1,9 +1,9 @@
 // Check the researched corpus — every record file, and the index built from
 // them. Run it before committing a research batch and in CI.
 //
-//   node scripts/admission/uni-validate.mjs [--only=a,b]
+//   node scripts/admission/uni-validate.mjs [--only=a,b] [--fail-stale]
 //
-// Three classes of problem, and only the first is fatal:
+// Three classes of problem, and only the first is fatal by default:
 //
 //   error    the record cannot ship — schema, an uncited figure, a deadline in
 //            the past, a citation on an agency domain
@@ -13,6 +13,13 @@
 //   note     something a human should look at — a suspiciously round fee, a
 //            tuition of zero with no local-fee note, an acceptance rate that
 //            almost no university actually publishes.
+//
+// `--fail-stale` makes the second class fatal too. It is off by default and
+// on in the scheduled workflow, and the split is deliberate: staleness is a
+// function of *time*, not of the diff. A pull request that passes today would
+// fail in a fortnight with nobody having touched the corpus, which teaches
+// everyone to ignore the check. A nightly run has no such problem and is the
+// only thing that can notice a deadline expiring on a Sunday.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -122,3 +129,10 @@ console.log(
   `\n${checked} record(s) checked — ${errors.length} error(s), ${stale.length} stale, ${notes.length} note(s)`,
 );
 if (errors.length > 0) process.exitCode = 1;
+// Time, not the diff — see the header. Nightly runs pass `--fail-stale`.
+if (args.rest.includes("--fail-stale") && stale.length > 0) {
+  console.error(
+    `\n${stale.length} record(s) are stale. Re-research them, or repair a deadline in ImoraAdmin → Uni deadlines.`,
+  );
+  process.exitCode = 1;
+}
