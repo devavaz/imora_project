@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useMemo } from "react";
+import { track } from "@/lib/analytics/client";
 import {
   Target,
   Gauge,
@@ -227,23 +228,54 @@ export default function OnboardingModal({
     };
   }, [band, level, date, skills, xp, mins, takenBefore, lastTest]);
 
+  /**
+   * The step between `signed_up` and any activation, and the one the funnel
+   * could not see: a reader who signs up and never leaves this modal is
+   * indistinguishable from one who signed up and bounced off the home page.
+   *
+   * Sent on **both** exits, separated by `exit`, rather than only on Finish.
+   * Skip writes a profile and lands the reader in the app exactly as Finish
+   * does, so counting only Finish would print a drop-off that is not one —
+   * and the interesting question here is the ratio between the two, which
+   * needs both in the same denominator. `step` says how far a skipper got,
+   * which is what says whether the flow is too long or the first question is
+   * the wrong one.
+   */
+  const trackExit = useCallback(
+    (exit: "finish" | "skip", v: OnboardingValues) => {
+      track("onboarding_completed", {
+        exit,
+        step,
+        target_band: v.targetBand,
+        focus_skills: v.focusSkills.length,
+        taken_before: takenBefore,
+        has_test_date: Boolean(v.satTestDate),
+      });
+    },
+    [step, takenBefore],
+  );
+
   const finish = useCallback(async () => {
     setSaving(true);
     try {
-      await onComplete(values());
+      const v = values();
+      await onComplete(v);
+      trackExit("finish", v);
     } finally {
       setSaving(false);
     }
-  }, [onComplete, values]);
+  }, [onComplete, values, trackExit]);
 
   const skip = useCallback(async () => {
     setSaving(true);
     try {
-      await onSkip(values());
+      const v = values();
+      await onSkip(v);
+      trackExit("skip", v);
     } finally {
       setSaving(false);
     }
-  }, [onSkip, values]);
+  }, [onSkip, values, trackExit]);
 
   // Enter advances; the summary's Enter finishes.
   useEffect(() => {

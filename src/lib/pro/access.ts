@@ -275,7 +275,7 @@ export function profileIsPro(
 /* ─────────────────────── Career map, grammar road, canvas, games ───────────
  * The four surfaces that shipped ungated. Each keeps the same shape as the
  * rules above — a *free taste* selected from a stable order, never a hard
- * wall — because all four are also acquisition surfaces: `/kasb` and
+ * wall — because all four are also acquisition surfaces: `/job` and
  * `/grammar` are in the sitemap, and a reader who cannot see one lesson or
  * one field has no reason to believe the rest is worth paying for.
  */

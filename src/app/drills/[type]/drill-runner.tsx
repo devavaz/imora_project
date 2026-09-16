@@ -4,7 +4,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/lib/toast";
-import { ArrowRight, Eye, EyeOff, RefreshCcw } from "lucide-react";
+import {
+  ArrowRight,
+  Eye,
+  EyeSlash,
+  ArrowsCounterClockwise,
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
@@ -872,7 +877,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                             className="shrink-0 mt-1 flex items-center gap-1.5 text-[13px] text-[#767676] hover:text-black"
                           >
                             {passageHighlight ? (
-                              <><EyeOff className="w-3.5 h-3.5" /> Hide evidence</>
+                              <><EyeSlash className="w-3.5 h-3.5" /> Hide evidence</>
                             ) : (
                               <><Eye className="w-3.5 h-3.5" /> Show evidence</>
                             )}
@@ -1165,7 +1170,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                   : {
                       label: "Next",
                       onClick: goNext,
-                      icon: <ArrowRight size={16} strokeWidth={3.2} />,
+                      icon: <ArrowRight size={16} />,
                     }
             }
           />
@@ -1198,7 +1203,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                 }}
                 className={REPORT_ACTION}
               >
-                <RefreshCcw className="h-3.5 w-3.5" />
+                <ArrowsCounterClockwise className="h-3.5 w-3.5" />
                 Try again
               </button>
             </>

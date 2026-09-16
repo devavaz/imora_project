@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { errorLine } from "@/lib/log/error-line";
+
 type ErrorBody = { error: string };
 
 function jsonError(message: string, status: number): NextResponse<ErrorBody> {
@@ -15,26 +17,19 @@ function jsonError(message: string, status: number): NextResponse<ErrorBody> {
  * error a route *catches* and turns into a 500 here never reaches
  * `onRequestError`, so without this the caught ones — which is most of them —
  * would stay uncountable while the uncaught ones became legible.
+ *
+ * "Matching" is now enforced rather than intended: both call `errorLine`. This
+ * half used to build its own object and shipped without a `fingerprint`, so
+ * every caught 500 — the majority — was ungroupable, and nothing failed. That
+ * is the whole argument for the shared builder.
  */
 export function apiError(
   err: unknown,
   fallback = "Something went wrong",
   status = 500,
 ): NextResponse<ErrorBody> {
-  const error = err instanceof Error ? err : new Error(String(err));
-  console.error(
-    JSON.stringify({
-      level: "error",
-      event: "api_error",
-      status,
-      name: error.name,
-      message: error.message.slice(0, 500),
-      code: (error as Error & { code?: unknown }).code,
-      cause:
-        error.cause instanceof Error ? error.cause.message.slice(0, 300) : undefined,
-      stack: error.stack?.slice(0, 2000),
-    }),
-  );
+  const code = err instanceof Error ? (err as Error & { code?: unknown }).code : undefined;
+  console.error(errorLine("api_error", err, { status, code }));
   return jsonError(fallback, status);
 }
 

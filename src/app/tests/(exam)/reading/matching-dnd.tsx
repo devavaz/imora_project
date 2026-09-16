@@ -21,7 +21,10 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { RotateCcw, X } from "lucide-react";
+import {
+  ArrowCounterClockwise,
+  X,
+} from "@phosphor-icons/react";
 import type { Choice, QuestionItem } from "@/data/cambridge/types";
 import { isAnswerCorrect, type AnswerValue } from "@/lib/scoring";
 import { cn } from "@/lib/utils";
@@ -369,7 +372,7 @@ export function MatchingDragDrop({
             className="ml-1 inline-flex items-center gap-1 self-center px-1.5 py-0.5 text-[13px] text-[#767676] opacity-0 transition-opacity hover:text-black focus-visible:opacity-100 group-hover/pool:opacity-100"
             title="Clear every answer in this group"
           >
-            <RotateCcw className="h-3 w-3" />
+            <ArrowCounterClockwise className="h-3 w-3" />
             Reset
           </button>
         )}

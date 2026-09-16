@@ -7,7 +7,9 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Zap } from "lucide-react";
+import {
+  Lightning,
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import {
@@ -264,7 +266,7 @@ export function SpeedClient() {
     return (
       <SessionExit>
         <FocusEmpty
-          icon={<Zap className="h-8 w-8" strokeWidth={2} />}
+          icon={<Lightning className="h-8 w-8" />}
           focusTitle={focusTitle(focus.id)}
           need={OPTIONS}
         />
@@ -307,7 +309,7 @@ export function SpeedClient() {
                   so a fresh round is not decorated with a zero. */}
               {streak > 1 && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-coral/10 px-2.5 py-1 text-[11px] font-bold tabular-nums text-coral">
-                  <Zap className="h-3 w-3" strokeWidth={2.5} />
+                  <Lightning className="h-3 w-3" />
                   {streak} in a row
                 </span>
               )}

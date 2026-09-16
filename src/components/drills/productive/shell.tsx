@@ -67,7 +67,7 @@ export const GHOST =
  * chrome and is not a Writing or Speaking drill: it has no `ProductiveKind`,
  * no criterion, no grade, and its receipt must not write a practice session.
  * Every measurement, class and token below is the drill's — that is the whole
- * point of the split. A second copy of this markup under `/kasb` would be one
+ * point of the split. A second copy of this markup under `/job` would be one
  * board that drifts from the other the first time either is touched.
  */
 export function BoardShell({
@@ -186,8 +186,6 @@ export function Brief({
   const tone = SKILL_TONE[kind.skill];
   return (
     <BriefLayout
-      eyebrow={`${tone.label} · ${kind.criterion}`}
-      eyebrowClass={tone.text}
       title={kind.label}
       blurb={kind.blurb}
       rows={
@@ -237,25 +235,27 @@ export function BriefLayout({
   tip,
   tipClass,
 }: {
-  eyebrow: string;
-  eyebrowClass: string;
+  eyebrow?: string;
+  eyebrowClass?: string;
   title: string;
-  blurb: string;
+  blurb?: string;
   rows?: ReactNode;
   /** Summary text to fold `rows` behind, or undefined to show them open. */
   foldRows?: string;
   extra?: ReactNode;
   action: ReactNode;
-  tip: string;
-  tipClass: string;
+  tip?: string;
+  tipClass?: string;
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 px-5 py-10">
         <div className="space-y-2">
-          <p className={cn("text-xs font-bold uppercase tracking-wider", eyebrowClass)}>{eyebrow}</p>
+          {eyebrow && (
+            <p className={cn("text-xs font-bold uppercase tracking-wider", eyebrowClass)}>{eyebrow}</p>
+          )}
           <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
-          <p className="text-sm text-muted">{blurb}</p>
+          {blurb && <p className="text-sm text-muted">{blurb}</p>}
         </div>
 
         {!rows ? null : foldRows ? (
@@ -271,7 +271,9 @@ export function BriefLayout({
 
         {extra}
         {action}
-        <p className={cn("rounded-lg px-3 py-2 text-sm font-medium", tipClass)}>“{tip}”</p>
+        {tip && (
+          <p className={cn("rounded-lg px-3 py-2 text-sm font-medium", tipClass)}>“{tip}”</p>
+        )}
       </div>
     </div>
   );

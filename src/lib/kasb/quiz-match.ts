@@ -503,7 +503,7 @@ export function matchJobs(answers: Answers): QuizResult {
         degree: job.degree,
         fieldSlug: slug,
         fieldLabel: FIELD_BY_SLUG.get(slug)?.label ?? slug,
-        href: `/kasb/${slug}/${job.id}`,
+        href: `/job/${slug}/${job.id}`,
         payUsd: peak.usd,
         payCountry: peak.country,
         band: bandOf(job).label,
@@ -518,7 +518,7 @@ export function matchJobs(answers: Answers): QuizResult {
     fields: considered.slice(0, 3).map(({ slug, p }) => ({
       slug,
       label: FIELD_BY_SLUG.get(slug)?.label ?? slug,
-      href: `/kasb/${slug}`,
+      href: `/job/${slug}`,
       score: p,
     })),
     code,

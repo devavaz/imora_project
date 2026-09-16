@@ -1,4 +1,8 @@
-import { GraduationCap, Package, UserCheck } from "lucide-react";
+import {
+  GraduationCap,
+  Package,
+  UserCheck,
+} from "@phosphor-icons/react/dist/ssr";
 
 import { SegmentedTabs } from "@/components/PageTabs";
 
@@ -20,7 +24,7 @@ import { SegmentedTabs } from "@/components/PageTabs";
  *
  * **It cannot simply go, and the breakpoint is the whole reason.** Below 901px
  * there is no rail — the sidebar is desktop-only, and the mobile bottom bar's
- * six slots are spoken for, its one Future slot landing on `/kasb`. This row is
+ * six slots are spoken for, its one Future slot landing on `/job`. This row is
  * the only door from a phone to Strategy and Universities. Deleting it means
  * first giving those two some other way in.
  *

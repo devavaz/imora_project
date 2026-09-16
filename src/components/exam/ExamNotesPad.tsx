@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { SquarePen, Trash2, X } from "lucide-react";
+import {
+  NotePencil,
+  Trash,
+  X,
+} from "@phosphor-icons/react";
 import { C } from "./cd-exam-shared";
 
 export function ExamNotesPad({
@@ -51,7 +55,7 @@ export function ExamNotesPad({
         className="flex items-center gap-2 px-3 py-2"
         style={{ borderBottom: "1px solid #e6e6e6" }}
       >
-        <SquarePen size={16} strokeWidth={2.2} color={C.inkSoft} />
+        <NotePencil size={16} color={C.inkSoft} />
         <p className="font-bold" style={{ fontSize: 13 }}>
           Notes
         </p>
@@ -62,7 +66,7 @@ export function ExamNotesPad({
           className="ml-auto inline-flex h-7 w-7 items-center justify-center rounded text-[#767676] transition-colors hover:bg-black/[0.06] hover:text-[#111] disabled:opacity-30"
           title="Clear notes"
         >
-          <Trash2 size={14} strokeWidth={2.2} />
+          <Trash size={14} />
         </button>
         <button
           type="button"
@@ -70,7 +74,7 @@ export function ExamNotesPad({
           className="inline-flex h-7 w-7 items-center justify-center rounded text-[#767676] transition-colors hover:bg-black/[0.06] hover:text-[#111]"
           title="Close notes"
         >
-          <X size={16} strokeWidth={2.2} />
+          <X size={16} />
         </button>
       </div>
       <textarea

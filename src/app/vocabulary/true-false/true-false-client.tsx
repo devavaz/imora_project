@@ -7,7 +7,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { ArrowRight, Check, Scale, X } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Scales,
+  X,
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import {
@@ -231,7 +236,7 @@ export function TrueFalseClient() {
     return (
       <SessionExit>
         <FocusEmpty
-          icon={<Scale className="h-8 w-8" strokeWidth={2} />}
+          icon={<Scales className="h-8 w-8" />}
           focusTitle={focusTitle(focus.id)}
           need={MIN_POOL}
         />
@@ -289,7 +294,7 @@ export function TrueFalseClient() {
                   onClick={() => call(false)}
                   className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-border bg-white px-4 py-4 text-sm font-bold text-foreground transition-all hover:border-coral hover:text-coral active:scale-[0.98]"
                 >
-                  <X className="h-5 w-5" strokeWidth={2.5} />
+                  <X className="h-5 w-5" />
                   No
                 </button>
                 <button
@@ -297,7 +302,7 @@ export function TrueFalseClient() {
                   onClick={() => call(true)}
                   className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-border bg-white px-4 py-4 text-sm font-bold text-foreground transition-all hover:border-emerald-500 hover:text-emerald-600 active:scale-[0.98]"
                 >
-                  <Check className="h-5 w-5" strokeWidth={2.5} />
+                  <Check className="h-5 w-5" />
                   Yes
                 </button>
               </div>

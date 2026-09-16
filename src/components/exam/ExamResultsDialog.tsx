@@ -1,7 +1,9 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowLeft } from "lucide-react";
+import {
+  ArrowLeft,
+} from "@phosphor-icons/react";
 
 import { getTypeCoaching } from "@/data/drills/type-coaching";
 import {

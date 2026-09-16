@@ -300,6 +300,20 @@ const nextConfig: NextConfig = {
       // hands its ranking over rather than competing with the new one — it has
       // been in the sitemap, and it is what any existing link points at.
       { source: "/curriculum", destination: "/grammar", permanent: true },
+      // The career map moved off /kasb. Permanent, and the wildcard matters
+      // more here than it did for /grammar: every field and every one of the
+      // ~890 job pages was in the sitemap under the old prefix, so the whole
+      // subtree has ranking to hand over, not just the hub. Everything behind
+      // the route still says `kasb` on purpose — `src/data/kasb/**`,
+      // `src/lib/kasb/**`, `/api/kasb/*`, the `imora.kasb.*` storage keys and
+      // the `kasb:*` scripts — the same split /grammar keeps over
+      // `src/data/curriculum/**`. The URL is a name; the key is a record.
+      { source: "/kasb", destination: "/job", permanent: true },
+      { source: "/kasb/:path*", destination: "/job/:path*", permanent: true },
+      // Attempts are the whole of /progress, so the extra segment was a hub
+      // with one child. Permanent — the sidebar's "My Progress" pointed here,
+      // so the URL is in readers' history and their open tabs.
+      { source: "/progress/attempts", destination: "/progress", permanent: true },
       // The admission plan page is gone — a lesson's steps are ticked in the
       // lesson itself now. Permanent, because Telegram nudges already sitting
       // in readers' chats link here, and a 404 there is the last thing a

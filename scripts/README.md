@@ -11,7 +11,8 @@ R2 directly. Run them from the repo root.
 |---|---|
 | `courses/` | Course + lesson + curriculum (grammar spine) authoring, all the way to publish |
 | `admission/` | Admission-package lesson pipeline (`/admission`) |
-| `kasb/` | Career-map research pipeline (`/kasb`) |
+| `kasb/` | Career-map research pipeline (`/job`) |
+| `majors/` | Majors map: frozen ISCED/feeds indexes + the researched earnings & AI corpus |
 | `cambridge/` | Cambridge & exam-book import: PDF → OCR → structured test JSON |
 | `bbc/` | BBC 6 Minute English episode sync + karaoke timings |
 | `voa/` | VOA Learning English import + drill generation |
@@ -101,6 +102,15 @@ and deadline carries the university's own page as a citation — read
 → `kasb:trim` → `kasb:validate`. `kasb:field` runs one field end to end.
 `kasb:field-copy` and `kasb:job-names` produce the English switch.
 `bands.mjs`, `cli.mjs`, `plan.mjs` and the `dump-*.ts` probes are internals.
+
+## majors/ — the majors map
+
+`majors:isced-index` freezes the ISCED-F codes the university research is
+validated against; `majors:feeds-map` freezes the major → job names the panel
+prints. `majors:verify-sources` fetches every page the researched half of a
+plate cites (`content/majors/<cluster>.json`) and fails on a dead link — the
+companion to `src/lib/content/majors.test.ts`, which proves a printed number is
+carried by a figure but cannot prove the page still exists.
 
 ## cambridge/ — exam book import
 

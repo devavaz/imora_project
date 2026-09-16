@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import {
+  Minus,
+  Plus,
+} from "@phosphor-icons/react";
 import { AdminImageSlot } from "@/components/AdminImageSlot";
 
 /** Map/diagram zoom: 75%–140% of base size (step 10%). Caps keep it readable without dominating the shell. */

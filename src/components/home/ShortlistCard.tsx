@@ -27,7 +27,7 @@ const SHOWN = 4;
 /**
  * The jobs this reader marked on the career map, on their dashboard.
  *
- * `/kasb` is 52 fields and 823 plates, and until now a reader who found the
+ * `/job` is 52 fields and 823 plates, and until now a reader who found the
  * two they cared about had nowhere to put them — the marks sat in one device's
  * localStorage and no other screen in the product knew they existed. This is
  * the other end of that: the shelf, where the marks are worth something.
@@ -110,7 +110,7 @@ export default function ShortlistCard({ signedIn }: { signedIn: boolean }) {
       </ul>
 
       <Link
-        href="/kasb"
+        href="/job"
         className="flex items-center justify-between border-t border-border/30 px-6 py-3 text-xs font-bold text-foreground transition-colors hover:bg-surface max-md:px-3.5 max-md:py-2.5"
       >
         {more > 0 ? `${more} more on the map` : "Back to the map"}

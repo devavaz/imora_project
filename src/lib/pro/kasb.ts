@@ -3,7 +3,7 @@
  *
  * The free set is a pure function of the field catalogue, so it is the same
  * on the server and in the browser and needs no session to compute — which is
- * what lets `/kasb/<field>` and `/kasb/<field>/<job>` stay statically
+ * what lets `/job/<field>` and `/job/<field>/<job>` stay statically
  * generated while still knowing which of them are behind the paywall.
  *
  * Imported by client components, so it reads `data/kasb/fields` and **not**

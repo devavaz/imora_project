@@ -8,6 +8,7 @@ import { apiBadRequest, apiError, apiForbidden, apiNotFound, apiUnauthorized } f
 import { normalizeAnswers } from "@/lib/exam-score";
 import { scoreGroup, type AnswerValue } from "@/lib/scoring";
 import { collectEvidence, type DrillSubmitResult } from "@/lib/drills-wire";
+import { trackServerAsync } from "@/lib/analytics/server";
 
 export const dynamic = "force-dynamic";
 
@@ -84,6 +85,26 @@ export async function POST(req: Request) {
           })()
         : {}),
     };
+
+    // The activation step between signing up and meeting the paywall, and the
+    // one the funnel was missing: `exam_submitted` only fires for a full
+    // 40-question paper, which most readers never sit. A drill is the thing
+    // almost everyone does first, and doing one is what "activated" means here.
+    //
+    // Fired from the scorer rather than the browser for the same reason
+    // `exam_submitted` is — this drill was scored against a key the client
+    // never received, so the event cannot be fabricated. `questionType` rides
+    // along because the hub already reports per-type accuracy, so the funnel
+    // and that panel can be read against each other.
+    trackServerAsync("drill_completed", user.uid, {
+      drill_id: drill.id,
+      skill: drill.skill,
+      question_type: drill.questionType,
+      difficulty: drill.difficulty ?? "cambridge",
+      correct,
+      total,
+    });
+
     return NextResponse.json(result);
   } catch (e) {
     return apiError(e, "Could not score drill");

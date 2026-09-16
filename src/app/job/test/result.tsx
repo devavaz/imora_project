@@ -187,7 +187,7 @@ export function QuizResult({
   }, [matches, intents, setIntent]);
 
   const onShare = useCallback(async () => {
-    const url = `${window.location.origin}/kasb/test?j=${share}`;
+    const url = `${window.location.origin}/job/test?j=${share}`;
     const text = COPY.shareText[lang];
     // The native sheet is the whole point on a phone — it is one tap into
     // Telegram, which is where this link actually travels here. Desktop has no

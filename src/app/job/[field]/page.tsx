@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { field } = await params;
   const f = findField(field);
   if (!f) return { title: "Kasb yoʻllari" };
-  const url = `${SITE}/kasb/${f.slug}`;
+  const url = `${SITE}/job/${f.slug}`;
   return {
     title: f.title,
     description: f.description,
@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * The field map. Static — the selected job is a `?ish=` param the client reads,
  * so this page builds once and the panel fills in on the browser. A job's
- * shareable address is its own page at /kasb/<field>/<job>; this param only
+ * shareable address is its own page at /job/<field>/<job>; this param only
  * keeps the map's state on the URL between reloads.
  *
  * No `PageShell`: the reading column every hub page shares is the wrong frame

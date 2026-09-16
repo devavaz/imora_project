@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronDown, Target } from "lucide-react";
+import {
+  ArrowRight,
+  CaretDown,
+  Target,
+} from "@phosphor-icons/react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -143,7 +147,7 @@ export function DrillsClient({
                     <option value="medium">Medium</option>
                     <option value="hard">Hard</option>
                   </select>
-                  <ChevronDown className="absolute right-2.5 h-3 w-3 text-muted-foreground/55 pointer-events-none" />
+                  <CaretDown className="absolute right-2.5 h-3 w-3 text-muted-foreground/55 pointer-events-none" />
                 </div>
               </div>
 

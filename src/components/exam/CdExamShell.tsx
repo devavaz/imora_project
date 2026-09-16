@@ -34,15 +34,15 @@ import React, {
 import Link from "next/link";
 import {
   Bell,
-  LogOut,
-  Maximize2,
-  Minimize2,
+  SignOut,
+  CornersOut,
+  CornersIn,
   Pause,
   Play,
-  SquarePen,
-  Wifi,
-  WifiOff,
-} from "lucide-react";
+  NotePencil,
+  WifiHigh,
+  WifiSlash,
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import { useExamClockSeconds, type ExamClock } from "./exam-clock";
@@ -490,9 +490,9 @@ export function CdExamShell({
         <div className="ml-auto flex shrink-0 items-center" style={{ gap: 12 }}>
           <HeaderStatus label={online ? "Connected" : "No connection"}>
             {online ? (
-              <Wifi size={28} strokeWidth={2.6} aria-hidden />
+              <WifiHigh size={28} aria-hidden />
             ) : (
-              <WifiOff size={28} strokeWidth={2.6} color="#c1121f" aria-hidden />
+              <WifiSlash size={28} color="#c1121f" aria-hidden />
             )}
           </HeaderStatus>
 
@@ -505,7 +505,7 @@ export function CdExamShell({
                 setMenuOpen(false);
               }}
             >
-              <Bell size={26} strokeWidth={2.4} />
+              <Bell size={26} />
             </HeaderButton>
             {bellOpen && (
               <Popover>
@@ -631,9 +631,9 @@ export function CdExamShell({
                   <MenuRow
                     icon={
                       isFullscreen ? (
-                        <Minimize2 size={16} strokeWidth={2.2} />
+                        <CornersIn size={16} />
                       ) : (
-                        <Maximize2 size={16} strokeWidth={2.2} />
+                        <CornersOut size={16} />
                       )
                     }
                     label={isFullscreen ? "Exit full screen" : "Full screen"}
@@ -647,9 +647,9 @@ export function CdExamShell({
                   <MenuRow
                     icon={
                       isPaused ? (
-                        <Play size={16} strokeWidth={2.2} />
+                        <Play size={16} />
                       ) : (
-                        <Pause size={16} strokeWidth={2.2} />
+                        <Pause size={16} />
                       )
                     }
                     label={isPaused ? "Resume test" : "Pause test"}
@@ -666,7 +666,7 @@ export function CdExamShell({
                     <MenuRule />
                     {onBack ? (
                       <MenuRow
-                        icon={<LogOut size={16} strokeWidth={2.2} />}
+                        icon={<SignOut size={16} />}
                         label={backLabel}
                         tone="danger"
                         onClick={() => {
@@ -681,7 +681,7 @@ export function CdExamShell({
                         className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 font-medium text-[#c1121f] transition-colors hover:bg-[#fdeaec]"
                         style={{ fontSize: 13 }}
                       >
-                        <LogOut size={16} strokeWidth={2.2} />
+                        <SignOut size={16} />
                         {backLabel}
                       </Link>
                     )}
@@ -697,7 +697,7 @@ export function CdExamShell({
               active={notesOpen}
               onClick={() => setNotesOpen((o) => !o)}
             >
-              <SquarePen size={21} strokeWidth={2.2} />
+              <NotePencil size={21} />
             </HeaderButton>
           )}
         </div>

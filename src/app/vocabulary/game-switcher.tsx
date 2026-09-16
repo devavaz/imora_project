@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import {
-  ArrowLeftRight,
-  LayoutGrid,
+  ArrowsLeftRight,
+  SquaresFour,
   Lightbulb,
-  Link2,
-  Scale,
-  Zap,
-} from "lucide-react";
+  Link as Link2,
+  Scales,
+  Lightning,
+} from "@phosphor-icons/react";
 
 import type { VocabGame } from "@/lib/vocab/seen";
 import { TINTS } from "./data";
@@ -51,28 +51,28 @@ export const GAME_LINKS: ReadonlyArray<{
     key: "match",
     href: "/vocabulary/match",
     title: "Match",
-    icon: ArrowLeftRight,
+    icon: ArrowsLeftRight,
     tint: TINTS.blue.accent,
   },
   {
     key: "speed",
     href: "/vocabulary/speed",
     title: "Speed Round",
-    icon: Zap,
+    icon: Lightning,
     tint: TINTS.coral.accent,
   },
   {
     key: "true-false",
     href: "/vocabulary/true-false",
     title: "True or False",
-    icon: Scale,
+    icon: Scales,
     tint: TINTS.pink.accent,
   },
   {
     key: "memory",
     href: "/vocabulary/memory",
     title: "Memory",
-    icon: LayoutGrid,
+    icon: SquaresFour,
     tint: TINTS.indigo.accent,
   },
   {

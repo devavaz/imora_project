@@ -7,25 +7,25 @@ import Navbar from "@/components/Navbar";
 import { PageHeader, PageShell } from "@/components/PageShell";
 import { SegmentedTabs, UnderlineTabs } from "@/components/PageTabs";
 import {
-  Search,
+  MagnifyingGlass,
   Clock,
   ArrowRight,
   X,
   BookOpen,
   Headphones,
-  PenLine,
-  Mic,
-  CheckCircle2,
-  LayoutGrid,
+  PencilLine,
+  Microphone,
+  CheckCircle,
+  SquaresFour,
   GraduationCap,
-  FlaskConical,
-  FileCheck,
+  Flask,
+  FileText,
   Trophy,
-  Bot,
-  ClipboardCheck,
+  Robot,
+  ClipboardText,
   Timer,
-  type LucideIcon,
-} from "lucide-react";
+} from "@phosphor-icons/react";
+import type { Icon as PhIcon } from "@phosphor-icons/react";
 import { Pagination } from "@/components/ui/pagination";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
@@ -103,14 +103,14 @@ interface TestsClientProps {
 
 // Extra sits next to Cambridge (not merged into it). "Full Mock" is a distinct
 // browse mode (whole tests sat end-to-end), placed first as the headline flow.
-const CATEGORY_TABS: Array<{ id: HubTab; label: string; icon: LucideIcon }> = [
-  { id: "simulation", label: "Full Mock", icon: ClipboardCheck },
-  { id: "all", label: "All", icon: LayoutGrid },
+const CATEGORY_TABS: Array<{ id: HubTab; label: string; icon: PhIcon }> = [
+  { id: "simulation", label: "Full Mock", icon: ClipboardText },
+  { id: "all", label: "All", icon: SquaresFour },
   { id: "cambridge", label: "Cambridge", icon: GraduationCap },
   { id: "extra", label: "Extra", icon: Trophy },
-  { id: "trainer", label: "Trainer", icon: FlaskConical },
-  { id: "past-papers", label: "Past Papers", icon: FileCheck },
-  { id: "mock", label: "AI Mocks", icon: Bot },
+  { id: "trainer", label: "Trainer", icon: Flask },
+  { id: "past-papers", label: "Past Papers", icon: FileText },
+  { id: "mock", label: "AI Mocks", icon: Robot },
 ];
 
 const CATEGORY_LABEL: Record<Category, string> = {
@@ -132,11 +132,11 @@ const CATEGORY_BADGE: Record<Category, string> = {
   mock: "border-rose-500/30 bg-rose-500/10 text-rose-700",
 };
 
-const SKILL_TABS: Array<{ id: Skill; icon: LucideIcon }> = [
+const SKILL_TABS: Array<{ id: Skill; icon: PhIcon }> = [
   { id: "Reading", icon: BookOpen },
   { id: "Listening", icon: Headphones },
-  { id: "Writing", icon: PenLine },
-  { id: "Speaking", icon: Mic },
+  { id: "Writing", icon: PencilLine },
+  { id: "Speaking", icon: Microphone },
 ];
 
 // Skill-aware chip labels and underlying Part values.
@@ -474,7 +474,7 @@ export function TestsClient({ tests, mockTests }: TestsClientProps) {
         <div className="space-y-3">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <div className="relative flex-1 max-w-md bg-card ring-1 ring-foreground/10 rounded-lg px-2.5 py-1.5 shadow-3xs flex items-center gap-2">
-              <Search className="h-3.5 w-3.5 text-muted-foreground/40 shrink-0" />
+              <MagnifyingGlass className="h-3.5 w-3.5 text-muted-foreground/40 shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
@@ -581,7 +581,7 @@ export function TestsClient({ tests, mockTests }: TestsClientProps) {
                                 <FreeBadge />
                               ) : null}
                               <div className="flex items-center gap-1">
-                                <Clock className="h-3 w-3 opacity-60" strokeWidth={1.5} />
+                                <Clock className="h-3 w-3 opacity-60" />
                                 <span>{test.duration}m</span>
                               </div>
                             </div>
@@ -600,7 +600,7 @@ export function TestsClient({ tests, mockTests }: TestsClientProps) {
                         <CardFooter className="py-2.5 px-4 flex items-center justify-between text-[11px] bg-secondary/25 border-t border-border/30">
                           {isDone(test) ? (
                             <span className="flex items-center gap-1 text-xsmall font-semibold text-emerald-600">
-                              <CheckCircle2 className="h-3 w-3" strokeWidth={2} />
+                              <CheckCircle className="h-3 w-3" />
                               Completed
                             </span>
                           ) : (
@@ -649,7 +649,7 @@ export function TestsClient({ tests, mockTests }: TestsClientProps) {
                             <div className="flex items-center gap-1 shrink-0">
                               {locked ? <ProBadge /> : !test.isPremium ? <FreeBadge /> : null}
                               <div className="flex items-center gap-1">
-                                <Clock className="h-2.5 w-2.5 opacity-50" strokeWidth={1.5} />
+                                <Clock className="h-2.5 w-2.5 opacity-50" />
                                 <span className="font-mono">{test.duration}m</span>
                               </div>
                             </div>
@@ -664,7 +664,7 @@ export function TestsClient({ tests, mockTests }: TestsClientProps) {
                         <div className="mt-auto px-3 py-1.5 flex items-center justify-between text-xsmall border-t border-border/30 bg-secondary/20">
                           {isDone(test) ? (
                             <span className="flex items-center gap-1 font-semibold text-emerald-600">
-                              <CheckCircle2 className="h-2.5 w-2.5" strokeWidth={2} />
+                              <CheckCircle className="h-2.5 w-2.5" />
                               Completed
                             </span>
                           ) : (
@@ -730,7 +730,7 @@ function MockGrid({
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-3 rounded-xl border border-border/60 bg-secondary/25 px-4 py-3">
-        <Timer className="h-4 w-4 mt-0.5 shrink-0 text-brand-primary" strokeWidth={1.75} />
+        <Timer className="h-4 w-4 mt-0.5 shrink-0 text-brand-primary" />
         <p className="text-xs text-muted-foreground/80 leading-relaxed">
           <span className="font-semibold text-foreground">Exam simulation.</span>{" "}
           Sit a whole test in the real IELTS order — Listening → Reading → Writing
@@ -770,7 +770,7 @@ function MockGrid({
                     <div className="flex items-center gap-1">
                       {locked ? <ProBadge /> : !test.isPremium ? <FreeBadge /> : null}
                       <div className="flex items-center gap-1">
-                        <Clock className="h-3 w-3 opacity-60" strokeWidth={1.5} />
+                        <Clock className="h-3 w-3 opacity-60" />
                         <span>~2h 45m</span>
                       </div>
                     </div>
@@ -784,15 +784,15 @@ function MockGrid({
                   <div className="flex items-center gap-2 text-xs text-muted-foreground/75">
                     <span className="flex items-center gap-1"><Headphones className="h-3 w-3" /> Listening</span>
                     <span className="flex items-center gap-1"><BookOpen className="h-3 w-3" /> Reading</span>
-                    <span className="flex items-center gap-1"><PenLine className="h-3 w-3" /> Writing</span>
-                    <span className="flex items-center gap-1"><Mic className="h-3 w-3" /> Speaking</span>
+                    <span className="flex items-center gap-1"><PencilLine className="h-3 w-3" /> Writing</span>
+                    <span className="flex items-center gap-1"><Microphone className="h-3 w-3" /> Speaking</span>
                   </div>
                 </CardContent>
 
                 <CardFooter className="py-2.5 px-4 flex items-center justify-between text-[11px] bg-secondary/25 border-t border-border/30">
                   {done ? (
                     <span className="flex items-center gap-1 text-xsmall font-semibold text-emerald-600">
-                      <CheckCircle2 className="h-3 w-3" strokeWidth={2} />
+                      <CheckCircle className="h-3 w-3" />
                       Completed
                     </span>
                   ) : (

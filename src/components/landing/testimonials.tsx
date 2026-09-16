@@ -2,7 +2,9 @@
 
 import React from "react";
 import Image from "next/image";
-import { ChevronRight } from "lucide-react";
+import {
+  CaretRight,
+} from "@phosphor-icons/react";
 
 /**
  * What a student says, set as the page's largest sentence — on the page's
@@ -202,7 +204,7 @@ function NavButton({ next, onClick }: { next?: boolean; onClick: () => void }) {
       aria-label={next ? "Next" : "Previous"}
       className="flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-[var(--green-deep)] transition hover:border-[rgba(var(--green-deep-rgb),0.35)] hover:bg-[rgba(var(--green-rgb),0.12)] active:scale-95"
     >
-      <ChevronRight className={`h-[18px] w-[18px] ${next ? "" : "rotate-180"}`} />
+      <CaretRight className={`h-[18px] w-[18px] ${next ? "" : "rotate-180"}`} />
     </button>
   );
 }
@@ -356,7 +358,7 @@ export function Testimonials() {
                   <p className="flex items-center gap-2.5">
                     <span className="fig nums text-[17px] text-neutral-500">{voice.stat.from}</span>
                     <span aria-hidden className="text-[var(--green-deep)]">
-                      <ChevronRight className="h-4 w-4" />
+                      <CaretRight className="h-4 w-4" />
                     </span>
                     <span className="fig nums text-[17px] text-[var(--green-deep)]">
                       {voice.stat.to}

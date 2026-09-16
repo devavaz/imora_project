@@ -539,8 +539,52 @@ npm run r2:upload:dry    # dry-run preview
 
 ## Architecture
 
+### The product is in English; Uzbek is opt-in on two surfaces
+
+**Author every page in English.** The two corpora that carry a researched
+second language — the job answers under `/job` and the majors board — offer a
+UZ/EN toggle, and nothing else does. That toggle defaults to **English**
+(`src/lib/kasb/lang.ts`), because this reader is a student already spending an
+hour a day inside English IELTS material and these answers name foreign
+institutions, exams, job boards and salary bands whose English is the original.
+Uzbek there is a reading they ask for, not a fallback the page degrades into;
+`say()` still falls back per answer, so the ~790 jobs the research pipeline has
+not reached read correctly under either setting.
+
+This is written down because the code used to claim the reverse. `lang.ts` said
+"the rest of the product is Uzbek and stays Uzbek" while 24 of 361 component
+files carried any Uzbek at all and `/home` was English top to bottom. A stated
+policy the code contradicts is worse than none: the next person writes a screen
+to match the comment. Two consequences that are easy to get wrong:
+
+- **Content is not chrome.** `/grammar` still picks its *lesson body and
+  exercise* language from the reader's level (`LEVELS[...].lang`, Advanced is
+  English) — that is the teaching material, and `nodes.test.ts` enforces it.
+  The surrounding UI is English at every level, as it is everywhere.
+- **Metadata on `/job/<field>/<job>` stays Uzbek.** It is written once on the
+  server for search, where the audience is a person typing Uzbek into Google,
+  and a `Bilingual` handed to a description field without `say()` prints
+  `[object Object]`.
+
+There is no i18n library and no locale module. A surface that needs two
+languages uses a `COPY` dict keyed by `Lang`, the way `career-map.tsx` and the
+majors board do.
+
 ### Tech stack
 Next.js 16 (App Router) + React 19, TypeScript, Tailwind CSS v4, Firebase Auth (session cookie), **Neon Postgres** as the product document store (`src/lib/db` — Firestore-shaped wrapper over a `documents` table), Firebase Admin **only** as the Cambridge catalog fallback, Cloudflare R2 for media, LemonSqueezy + UzCard for payments, Telegram login + reminders, Vitest for unit tests.
+
+**Icons are Phosphor, and only Phosphor.** `@phosphor-icons/react` in a client
+component, `@phosphor-icons/react/dist/ssr` in a server one — the main entry
+renders through a React context and cannot mount on the server. Nothing sets
+`IconContext`, so the two entries are otherwise interchangeable and a `.ts`
+data module that merely *holds* icon references (`rooms.ts`, `vocabulary/data.ts`)
+takes the `ssr` one. Weight is the `weight` prop; `strokeWidth` does nothing
+here, because Phosphor paths are filled rather than stroked.
+
+`lucide-react` was the second icon set — 141 distinct icons across 58 files
+against Phosphor's 114 — and it is gone. Two icon libraries is two visual
+vocabularies, and the cost is not bundle bytes (both tree-shake per icon) but
+that no two screens drawn by different people looked like the same product.
 
 ### Functions run where the database runs
 
@@ -623,6 +667,21 @@ JSON each, in the same shape**, carrying a `fingerprint` — ids and digits mask
 — so one fault recurring across different rows groups into a single countable
 thing an alert can fire on, plus the `cause`, which is where `withTransaction`
 parks the original driver error.
+
+**That shape is built in one place, `src/lib/log/error-line.ts`, because
+"matching" as an intention did not survive.** `apiError` was written with its
+own inline object and shipped with no `fingerprint` at all — so the majority
+half, 55 call sites across 42 of the 64 routes, was ungroupable while the two
+smaller halves were fine, and nothing failed: both sides logged valid JSON, and
+the only symptom was a dashboard that saw a fraction of the errors. All three
+emitters (`onRequestError`, `unhandledRejection`, `apiError`) call `errorLine`
+now, and `error-line.test.ts` pins the fields each must carry.
+
+**Nothing drains these lines yet, and that is the remaining half.** They go to
+the platform's runtime log, which has a retention window and no alerting, so
+the `fingerprint` is a group key nothing is currently grouping by. Wiring a log
+drain (or an error tracker) is an account decision, not a code change — the
+shape is already what one wants.
 
 `register()` covers what no request hook can see. It logs `unhandledRejection`
 rather than letting Node kill an instance and every request in flight with it,
@@ -857,6 +916,29 @@ transcripts, prompts and emails on the way out; `client.ts` is the browser
 half; `server.ts` is a `fetch` to PostHog's `/i/v0/e/` with no SDK, because
 these routes run on functions that can be frozen the moment a response
 returns and a batching client's queue would go with the instance.
+
+**A declared event is not a sent event, and `wired.test.ts` is what says so.**
+Three names sat in the union and were fired from nowhere — `exam_started`,
+`drill_completed` and `onboarding_completed` — which is the failure this
+taxonomy invites, because writing the name feels like most of the work. The
+result was not a missing dashboard but a *plausible* one: the funnel rendered,
+the surviving steps had numbers, and the two activation steps in the middle
+read as zero, indistinguishable from a product nobody was using. The test
+parses the union out of the source text (a type is erased at runtime) and fails
+on any name the rest of `src` never mentions. Where each now fires:
+
+- `drill_completed` — `POST /api/drills/submit`, server-side beside the score,
+  for the reason `exam_submitted` is: the key never reached the client, so the
+  event cannot be fabricated. It is the activation step that matters, because
+  `exam_submitted` needs a full 40-question paper and most readers never sit one.
+- `exam_started` — `useExamStarted` (`src/components/exam/exam-started.ts`) in
+  all three exam shells, once per mount. Client-side on purpose: starting is
+  not a claim worth forging and there is no request to hang it on, so the pair
+  is an *upper* bound on abandonment, which is the safe direction to be wrong in.
+- `onboarding_completed` — both exits of `OnboardingModal`, separated by
+  `exit: "finish" | "skip"`. Skip writes a profile and lands the reader in the
+  app exactly as Finish does, so counting only Finish would print a drop-off
+  that is not one.
 
 Four rules, each of which has a way of being quietly broken:
 
@@ -1177,20 +1259,32 @@ it amplifies the trim noise into white blowouts across the whole border. If the
 blocks matter, regenerate it on an opaque ground rather than post-processing.
 
 **The files are served straight from `/public`, not through `next/image`.**
-They are pre-compressed to 480x640 at q72 — ~24KB each, 489KB for the twenty
-on the shelf — so the optimizer has nothing left to win and costs a round trip
-per cover on a cold CDN. The first four in a section load eagerly and the rest
-lazily.
+They are pre-compressed at q72 to the size the card actually renders, so the
+optimizer has nothing left to win and costs a round trip per cover on a cold
+CDN. The first four in a section load eagerly and the rest lazily.
 
-The size is measured off the card, not assumed. The grid is `grid-cols-2
-md:grid-cols-3 lg:grid-cols-4`, so 4-up on a 1416px window is a ~224 CSS px
-card and 2-up on a 390px phone is ~161 — the widest anyone renders is 483 on a
-3x phone. It shipped at 540x720 (3.3x the phone card) and dropping to 480 took
-the shelf from 712KB to 489KB with nothing visible changing. **Quality is not
-the lever and neither is the format**: over the whole shelf q72 -> q50 saves
-18% and starts eating the cloth weave, the guilloche and the engraved
-hatching, and AVIF came in at 98% of WebP — these plates are texture, which is
-the one thing lossy compression cannot cheapen quietly.
+The size is measured off the card, not assumed, and `OUT_W`/`OUT_H` in
+`build-cover-plates.mjs` is where that measurement lives — currently
+**720x960**. The grid is `grid-cols-2 md:grid-cols-3 lg:grid-cols-4` inside a
+`max-w-5xl` scroll container, and `max-w-5xl` is the load-bearing part: it caps
+the 4-up desktop card at 219 CSS px, so widening the window buys nothing and
+the *desktop* case is the least demanding one. The ceiling is a 744px iPad mini
+2-up (342 CSS px, 684 @2x) and a 430px phone (189, 567 @3x) — roughly 700, not
+the 483 an earlier note claimed off a 390px phone. It shipped at 540x720, went
+to 480x640 on that wrong figure, and is 720x960 now. **Quality is not the lever
+and neither is the format**: on the old painterly plates q72 -> q50 saved 18%
+and started eating the cloth weave, the guilloche and the engraved hatching;
+the flat-ground plates have no texture to lose, which is why tripling the pixel
+count cost so little. AVIF came in at 98% of WebP, for the price of a second
+format and a `<picture>` in place of the plain `<img>` the card wants.
+
+**Eleven of the twenty-five plates predate the 720 bump and are still 480x640**,
+upscaling ~1.4x on exactly the two devices the bump was for — invisible on a
+laptop, which is the only place a cover shelf ever gets reviewed. Each needs its
+own 3.5MB master to rebuild and none of those are in the repo.
+`src/data/courses/cover-plates.test.ts` reads `OUT_W`/`OUT_H` out of the script
+and holds the eleven as a named list that may only shrink, so a *new* cover at
+the wrong size fails the build and a rebuilt one has to be struck off.
 
 One dev trap, now sidestepped but worth knowing: Next caches optimized images
 at **`.next/dev/cache/images`, not `.next/cache/images`**. While the covers
@@ -1309,11 +1403,21 @@ Gamification: a flawless set (every graded exercise first try, none revealed) pa
 
 Client side: `useLessonXp()` (`src/lib/lessons/progress-client.ts`) is the map, the write and the reward in one hook — `complete(vars, { source })` marks the lesson, bumps XP optimistically, and calls `celebrateXp()` so the pressed button pops and a "+25 XP" badge arcs into `#xp-pill` (or the toast pill on boards that have none). It no-ops on an already-finished lesson and never promises XP to a signed-out reader. Endpoints: `POST /api/lessons/progress` for every kind (paid content is gated there as well as on the page); `/api/courses/lesson-progress` stays for the courses client and writes through the same helper. Adding a fifth surface means a key builder, a `resolveLesson()` branch in `resolve.server.ts`, and nothing else.
 
-### Career map (`/kasb`) — researched, bilingual job pages
+### Career map (`/job`) — researched, bilingual job pages
 
 A field is a landscape of jobs; opening a plate opens a panel written as a
 lesson. Everything that panel prints beyond its geometry is **researched, not
 remembered** — see `scripts/kasb/AGENT.md` for the full contract.
+
+**The route is `/job`; everything behind it still says `kasb`.** Same split
+`/grammar` keeps over `src/data/curriculum/**`, and for the same reason — the
+URL is a name, the identifiers are a record. `src/data/kasb/**`,
+`src/lib/kasb/**`, `/api/kasb/*`, the `imora.kasb.*` storage keys and the
+`kasb:*` scripts are unchanged, and the word is the Uzbek for "profession" in
+several hundred lesson bodies besides. `next.config.ts` carries a permanent 308
+for `/kasb` **and** `/kasb/:path*`: the wildcard matters more here than it did
+for `/grammar`, because every field and all ~890 job pages were in the sitemap
+under the old prefix, so the whole subtree has ranking to hand over.
 
 ```bash
 npm run kasb:field -- it                    # research → write → cite → check
@@ -1388,14 +1492,14 @@ localisation afterthought but the reading a student practising for IELTS
 actually wants.
 
 **The UZ/EN switch is on the hub beside the title, not only on a job panel** —
-a reader who wants English wants it before reading fifty Uzbek cards to find
-their field. One stored value (`lib/kasb/lang.ts`) backs both, so the choice
-follows them hub → map → job. That is why `npm run kasb:field-copy` exists: it
+a reader who wants a different language wants it before reading fifty cards to
+find their field. One stored value (`lib/kasb/lang.ts`) backs both, so the
+choice follows them hub → map → job. That is why `npm run kasb:field-copy` exists: it
 translates the 50-field catalogue into `fields.en.json`, read through
 `fieldCopy()`, so the cards under the switch actually change. It is a
 *translation* step, deliberately outside `kasb:field` — there is nothing to
 verify against a register, and the dossier machinery would invite the model to
-"improve" copy that was a deliberate choice. `src/app/kasb/page.tsx` stays a
+"improve" copy that was a deliberate choice. `src/app/job/page.tsx` stays a
 server component for its metadata; `hub.tsx` is the client half.
 
 **The plate names are the other half of that, and `Job.name` is `Bilingual`
@@ -1409,7 +1513,7 @@ hand-edited source someone moves plates in. It is all-or-nothing by test —
 still carrying an `oʻ`/`gʻ` digraph — because one Uzbek plate among sixteen is
 the whole switch looking broken. The map's own chrome (zoom, "you are here",
 the axis) reads from a `COPY` dict in `career-map.tsx` for the same reason.
-Metadata on `/kasb/<field>/<job>` stays Uzbek: it is written once on the server,
+Metadata on `/job/<field>/<job>` stays Uzbek: it is written once on the server,
 for search, and `say(…, "uz")` is what keeps a `Bilingual` from printing
 `[object Object]` into a description.
 
@@ -1619,7 +1723,44 @@ CONTENT_CACHE_DEV_TTL_MS=600000 npm run dev   # hold content for 10 min
 
 ### Rate limiting
 
-`src/lib/rate-limit.ts` — sliding-window limiter. In production, set `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` for multi-instance safety. Without them, each serverless instance has its own in-process Map (limits are soft).
+`src/lib/rate-limit.ts` — sliding-window limiter with two backends, and which
+one a limit gets is **opt-in per call site**.
+
+The default is an in-process `Map`: counts per function instance, so the real
+ceiling is the stated limit times however many are warm. That is correct for
+every limit whose actual wall is somewhere else — a durable per-user counter in
+the store, or an operation cheap enough that a multiplied ceiling is still a
+ceiling.
+
+`shared: true` sends the scope to Upstash Redis instead, one counter across all
+instances. Reserved for the limits that *are* the wall: guessing a secret,
+spending money, or mailing an address the caller chose. Per-instance counting
+does not weaken those so much as delete the property they exist for — a 6-digit
+Telegram login code guessed at 10/min/instance falls N times faster with N
+instances, and nothing downstream notices.
+
+**Eleven scopes carry it**, pinned by `src/lib/rate-limit-shared.test.ts`, which
+also fails if a scope is shared in one route and not another (two counts, so
+neither is the advertised limit). Every one is a once-or-twice-in-an-account's-
+life event, which is what makes the set affordable: the Upstash pipeline is four
+commands per request, so a scope on the reader's normal path costs ~72 commands
+per active day against a free allowance of 500K a month. All ~70 call sites were
+shared once, which put the whole app's ceiling at **~230 daily users** — and put
+a Redis round trip on the reader's path for a check the database mostly already
+performs, against the "fewer round trips" rule above. `auth.telegram.session.poll`
+is the one to keep in mind: ~200 polls per login attempt, so sharing it alone
+would outspend every other scope combined.
+
+`/api/grade` is shared for a reason worth not undoing. `assertGradeQuota` reads
+`grade_usage` **without locking** and `incrementGradeQuota` only runs *after*
+Gemini answers, so concurrent submits can all pass the check against the same
+stale count. The burst limit is what bounds that window; the durable quota is
+the budget, not the concurrency guard.
+
+Without the `UPSTASH_*` pair those eleven degrade to per-instance — still
+counted, never uncounted — and `register()` in `src/instrumentation.ts` names
+them at boot. That warning is deliberately narrow: it means the guessing,
+mail-sending and spend walls are soft, not that rate limiting is off.
 
 ### Scripts
 
@@ -1633,7 +1774,7 @@ directly.
 |---|---|
 | `scripts/courses/` | Courses, lessons, curriculum (the grammar spine) — author → verify → publish |
 | `scripts/admission/` | Admission-package lessons (`/admission`) **and** the researched universities corpus — see `scripts/admission/UNIVERSITIES.md` |
-| `scripts/kasb/` | Career-map research (`/kasb`) |
+| `scripts/kasb/` | Career-map research (`/job`) |
 | `scripts/cambridge/` | Exam-book import: PDF → OCR → structured test JSON |
 | `scripts/bbc/`, `scripts/voa/`, `scripts/librivox/` | Outside audio sources |
 | `scripts/tts/` | Listening drills we write ourselves: write → validate → synth → upload |

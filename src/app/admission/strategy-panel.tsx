@@ -6,14 +6,14 @@ import { usePathname } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  BadgeCheck,
+  SealCheck,
   Check,
-  CheckCircle2,
+  CheckCircle,
   Clock,
   Lock,
-  MessageCircle,
+  ChatCircle,
   ShieldCheck,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 import { ProPaywall } from "@/components/ProPaywall";
 import { usePro } from "@/hooks/usePro";
 import { pricingHref } from "@/lib/pro/return-path";
@@ -165,7 +165,7 @@ export function StrategyPanel() {
         {/* Watermark — the tab's own icon as a large tonal mark, the same
             treatment the package cards give their skill icon. Before the
             content in DOM order so it stays under the text without z-index. */}
-        <MessageCircle
+        <ChatCircle
           size={250}
           strokeWidth={1.1}
           className="pointer-events-none absolute -bottom-12 -right-10 opacity-[0.09]"
@@ -213,7 +213,7 @@ export function StrategyPanel() {
                               : "border-border bg-card text-muted-foreground",
                         )}
                       >
-                        {done ? <Check size={11} strokeWidth={3.5} /> : i + 1}
+                        {done ? <Check size={11} /> : i + 1}
                       </span>
                       <span
                         className={cn(
@@ -229,7 +229,6 @@ export function StrategyPanel() {
                         {showLock && (
                           <Lock
                             size={11}
-                            strokeWidth={2.75}
                             className="text-amber-500"
                             aria-label="Pro only"
                           />
@@ -260,13 +259,13 @@ export function StrategyPanel() {
               <p className="mt-2.5 flex items-center gap-1.5 text-[12px] font-black tracking-tight text-foreground">
                 Step {step + 1} of {STEPS.length} · {STEPS[step]}
                 {locked && isLast && (
-                  <Lock size={11} strokeWidth={2.75} className="text-amber-500" aria-label="Pro only" />
+                  <Lock size={11} className="text-amber-500" aria-label="Pro only" />
                 )}
               </p>
             </div>
 
             <p className="mt-6 hidden items-center gap-1.5 text-[11.5px] font-semibold text-muted-foreground lg:flex">
-              <ShieldCheck size={13} strokeWidth={2.25} className="text-primary" aria-hidden />
+              <ShieldCheck size={13} className="text-primary" aria-hidden />
               Free with 6-month Pro
             </p>
           </div>
@@ -289,7 +288,7 @@ export function StrategyPanel() {
                   <ul className="space-y-2.5">
                     {HELPS_WITH.map((t) => (
                       <li key={t} className="flex items-start gap-2.5">
-                        <CheckCircle2
+                        <CheckCircle
                           size={15}
                           strokeWidth={2.5}
                           className="mt-[3px] shrink-0"
@@ -314,7 +313,7 @@ export function StrategyPanel() {
                   <ul className="space-y-4">
                     {OUTCOMES.map((item) => (
                       <li key={item.title} className="flex gap-3">
-                        <CheckCircle2
+                        <CheckCircle
                           size={17}
                           strokeWidth={2.5}
                           className="mt-0.5 shrink-0"
@@ -354,7 +353,7 @@ export function StrategyPanel() {
                           color: ACCENT,
                         }}
                       >
-                        <BadgeCheck size={20} strokeWidth={2.25} aria-hidden />
+                        <SealCheck size={20} aria-hidden />
                       </span>
                       <span
                         aria-hidden
@@ -493,7 +492,7 @@ export function StrategyPanel() {
                   onClick={() => setStep((s) => s - 1)}
                   className="flex items-center gap-1.5 rounded-lg px-2.5 py-2.5 text-sm font-bold text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  <ArrowLeft size={15} strokeWidth={2.5} aria-hidden />
+                  <ArrowLeft size={15} aria-hidden />
                   Back
                 </button>
               ) : (
@@ -511,7 +510,7 @@ export function StrategyPanel() {
                   className="btn-solid inline-flex items-center gap-2 px-5 text-sm font-bold"
                 >
                   Continue
-                  <ArrowRight size={16} strokeWidth={2.5} aria-hidden />
+                  <ArrowRight size={16} aria-hidden />
                 </button>
               ) : locked ? (
                 /* The paywall card above owns the single Unlock CTA — a second
@@ -521,7 +520,7 @@ export function StrategyPanel() {
                   className="flex items-center gap-1.5 rounded-lg px-2.5 py-2.5 text-sm font-bold text-muted-foreground transition-colors hover:text-foreground"
                 >
                   See plans
-                  <ArrowRight size={15} strokeWidth={2.5} aria-hidden />
+                  <ArrowRight size={15} aria-hidden />
                 </Link>
               ) : (
                 <a
@@ -534,7 +533,7 @@ export function StrategyPanel() {
                   )}
                 >
                   Message on Telegram
-                  <ArrowRight size={16} strokeWidth={2.5} aria-hidden />
+                  <ArrowRight size={16} aria-hidden />
                 </a>
               )}
             </div>

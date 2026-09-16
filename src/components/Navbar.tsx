@@ -76,12 +76,12 @@ function NavbarContent() {
    *
    * This list used to name all fifty career-map fields, which cost **986 KB of
    * RSC payloads on every page load of the entire site** — measured on
-   * `/pricing`, a page with one link to `/kasb` and nothing else to do with
+   * `/pricing`, a page with one link to `/job` and nothing else to do with
    * it. Fifty fields warmed so that the one a reader might open is instant is
    * a megabyte spent to save a hundred kilobytes, and it was spent on every
    * visit, including the visits that never touched the career map.
    *
-   * `/kasb` is warmed instead: it is the door, and once a reader is standing
+   * `/job` is warmed instead: it is the door, and once a reader is standing
    * in it Next's own `<Link>` prefetching warms the fields actually on screen.
    *
    * Warmed once per page load, not once per `router` identity — that
@@ -102,7 +102,7 @@ function NavbarContent() {
       "/planner",
       "/vocabulary",
       "/admission",
-      "/kasb",
+      "/job",
       "/majors",
       "/news",
     ];

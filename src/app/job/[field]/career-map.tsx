@@ -123,7 +123,7 @@ const STRETCH_MAX = 1.35;
  * It still lives on the URL as `?ish=` through `history.replaceState`, so a
  * reload comes back to the same job and the address bar is shareable. That
  * param is a view state, not an address: the page a link should point at is the
- * job's own `/kasb/<field>/<job>`, which is what search indexes.
+ * job's own `/job/<field>/<job>`, which is what search indexes.
  *
  * Base UI's dialog owns the focus trap, Escape and scroll lock; this only says
  * when it is open and which heading labels it.
@@ -376,7 +376,7 @@ export function CareerMap({
       {/* Chrome is a toolbar, not a stack of blocks: every row above the board
           is a row the board does not get, and on a laptop the board needs all
           of them. So the page carries its title and one way back, and nothing
-          else — choosing a field is the hub's job at /kasb, and the tallies it
+          else — choosing a field is the hub's job at /job, and the tallies it
           used to end with are on that hub's cards, where they are read before
           a field is opened rather than after. */}
       {/* One line of chrome over the board: where you came from, what you are
@@ -389,7 +389,7 @@ export function CareerMap({
           description and the hub card's blurb. */}
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
         <Link
-          href="/kasb"
+          href="/job"
           aria-label={COPY.back[lang]}
           className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground ring-1 ring-foreground/10 transition-colors hover:bg-surface hover:text-foreground"
         >

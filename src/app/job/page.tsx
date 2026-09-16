@@ -24,12 +24,12 @@ const DESCRIPTION =
 export const metadata: Metadata = {
   title: "Kasb yoʻllari",
   description: DESCRIPTION,
-  alternates: { canonical: `${SITE}/kasb` },
+  alternates: { canonical: `${SITE}/job` },
   openGraph: {
     images: ogImages,
     title: "Kasb yoʻllari | Imora",
     description: DESCRIPTION,
-    url: `${SITE}/kasb`,
+    url: `${SITE}/job`,
   },
 };
 

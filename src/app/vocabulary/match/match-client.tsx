@@ -8,7 +8,10 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { ArrowLeftRight, Check } from "lucide-react";
+import {
+  ArrowsLeftRight,
+  Check,
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import {
@@ -256,7 +259,7 @@ export function MatchClient() {
     return (
       <SessionExit>
         <FocusEmpty
-          icon={<ArrowLeftRight className="h-8 w-8" strokeWidth={2} />}
+          icon={<ArrowsLeftRight className="h-8 w-8" />}
           focusTitle={focusTitle(focus.id)}
           need={PER_BOARD}
         />
@@ -342,7 +345,7 @@ export function MatchClient() {
                   >
                     {isSolved && (
                       <span className="mr-1.5 inline-flex items-center gap-1 font-semibold text-emerald-600">
-                        <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                        <Check className="h-3.5 w-3.5" />
                         {w.word}
                       </span>
                     )}

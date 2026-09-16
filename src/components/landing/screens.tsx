@@ -216,8 +216,8 @@ const SHOTS: Shot[] = [
   {
     label: "The career map",
     caption: "Every field of work, mapped job by job.",
-    href: "/kasb",
-    route: "imora.uz/kasb",
+    href: "/job",
+    route: "imora.uz/job",
     shape: "map",
     tint: "lilac",
     alt: "The Imora career map, with one job panel open beside it",

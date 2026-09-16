@@ -29,7 +29,7 @@ const SYNC_DELAY_MS = 800;
 /**
  * The career map's marks, resolved from the two places they can live.
  *
- * `/kasb` is public and statically generated, so a guest must be able to mark a
+ * `/job` is public and statically generated, so a guest must be able to mark a
  * plate — their copy is localStorage, and that stays the instant half for
  * everyone. A signed-in reader gets the same marks mirrored onto their profile,
  * so a shortlist built on a phone is there on a laptop.
@@ -117,7 +117,7 @@ export function useKasbIntent() {
   // A pending write must survive leaving the page. `pagehide` is the event that
   // actually fires on a mobile browser being backgrounded; `keepalive` is what
   // lets the request outlive the document. Unmount flushes too, since a soft
-  // navigation off /kasb fires neither.
+  // navigation off /job fires neither.
   useEffect(() => {
     const onHide = () => flush(true);
     window.addEventListener("pagehide", onHide);

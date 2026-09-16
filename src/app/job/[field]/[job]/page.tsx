@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       0,
       200,
     );
-  const url = `${SITE}/kasb/${f.slug}/${job.id}`;
+  const url = `${SITE}/job/${f.slug}/${job.id}`;
 
   return {
     title,

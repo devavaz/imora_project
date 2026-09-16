@@ -1,7 +1,9 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef } from "react";
-import { Play } from "lucide-react";
+import {
+  Play,
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import { locateAnswers, type AnswerAnchor } from "@/lib/listening/answer-locate";

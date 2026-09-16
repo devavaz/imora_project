@@ -2,7 +2,11 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { Check, Lock, X } from "lucide-react";
+import {
+  Check,
+  Lock,
+  X,
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import {
@@ -240,7 +244,7 @@ function FocusRow({
         style={{ color: set.locked ? undefined : set.tint }}
       >
         {set.locked ? (
-          <Lock className="h-[18px] w-[18px] text-muted-foreground/60" strokeWidth={2} />
+          <Lock className="h-[18px] w-[18px] text-muted-foreground/60" />
         ) : (
           <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
         )}
@@ -270,7 +274,7 @@ function FocusRow({
         {set.count.toLocaleString("en-US")}
       </span>
       <span className="w-4 shrink-0 self-start pt-1">
-        {selected && <Check className="h-4 w-4 text-primary" strokeWidth={2.5} />}
+        {selected && <Check className="h-4 w-4 text-primary" />}
       </span>
     </>
   );

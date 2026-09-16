@@ -13,15 +13,15 @@ import Link from "next/link";
 import { Dialog } from "@base-ui/react/dialog";
 import { toast } from "@/lib/toast";
 import {
-  AlertTriangle,
-  ArrowLeftRight,
-  ImagePlus,
-  Loader2,
-  Maximize2,
-  RotateCcw,
-  Trash2,
+  Warning,
+  ArrowsLeftRight,
+  ImageSquare,
+  CircleNotch,
+  CornersOut,
+  ArrowCounterClockwise,
+  Trash,
   X,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
@@ -50,6 +50,7 @@ import {
   useUnloadGuard,
 } from "@/components/exam";
 import { useExamClock } from "@/components/exam/exam-clock";
+import { useExamStarted } from "@/components/exam/exam-started";
 import type { TipTapEditorHandle } from "./tiptap-editor";
 
 // TipTap + GradePanel are heavy — only needed once the user opens rich text / results.
@@ -150,7 +151,7 @@ function TaskImage({ src }: { src: string }) {
           draggable={false}
         />
         <span className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-md bg-foreground/80 px-2 py-1 text-[10px] font-semibold text-white opacity-0 shadow-sm backdrop-blur-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-          <Maximize2 className="h-3 w-3" strokeWidth={2.25} />
+          <CornersOut className="h-3 w-3" />
           Expand
         </span>
       </button>
@@ -168,7 +169,7 @@ function TaskImage({ src }: { src: string }) {
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-foreground"
                   aria-label="Close"
                 >
-                  <X className="h-4 w-4" strokeWidth={2} />
+                  <X className="h-4 w-4" />
                 </Dialog.Close>
               </div>
               <div className="min-h-0 flex-1 overflow-auto bg-[#fafafa] p-3 sm:p-5">
@@ -246,7 +247,7 @@ function WritingTaskImage({
   return (
     <AdminImageSlot slotId={slot} alwaysShowControls allowDelete={false}>
       <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
-        <ImagePlus className="h-6 w-6 text-slate-400" strokeWidth={1.75} />
+        <ImageSquare className="h-6 w-6 text-slate-400" />
         <p className="text-[12px] font-medium text-slate-600">
           No Task 1 chart yet
         </p>
@@ -291,6 +292,7 @@ function SampleAnswerBlock({ answer }: { answer: string }) {
 export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
   const testsHubHref = useTestsHubHref();
   const { user } = useAuth();
+  useExamStarted("writing", test.bookId, test.testNumber, restrictToTask, Boolean(mock));
   const tasks = test.writing;
 
   const totalTime = useMemo(() => {
@@ -715,7 +717,7 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
               isDragging && "border-primary text-primary",
             )}
           >
-            <ArrowLeftRight className="h-3.5 w-3.5" />
+            <ArrowsLeftRight className="h-3.5 w-3.5" />
           </span>
         </div>
 
@@ -821,7 +823,7 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
           different sitting must not quietly overwrite a fresh start. */}
       <CdStartGate
         open={resumeOffer !== null}
-        icon={<RotateCcw className="h-6 w-6" />}
+        icon={<ArrowCounterClockwise className="h-6 w-6" />}
         title="Resume your writing?"
         description={
           resumeOffer ? (
@@ -849,7 +851,7 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
         }}
         secondaryAction={{
           label: "Start over",
-          icon: <Trash2 className="h-3.5 w-3.5" />,
+          icon: <Trash className="h-3.5 w-3.5" />,
           onClick: () => {
             draft.clear();
             setResumeOffer(null);
@@ -907,7 +909,7 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
 
             {allUnderTarget && (
               <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-800">
-                <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                <Warning className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                 <span>
                   One or more responses are below the recommended word count. In a real
                   IELTS exam, this affects your Task Achievement / Response score.
@@ -942,7 +944,7 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
             </span>
             {gradingActive ? (
               <span className="flex items-center gap-1.5 text-slate-600">
-                <Loader2 className="h-3 w-3 animate-spin text-emerald-600" /> AI examiner is grading…
+                <CircleNotch className="h-3 w-3 animate-spin text-emerald-600" /> AI examiner is grading…
               </span>
             ) : overallBand != null ? (
               <span className="text-slate-600">

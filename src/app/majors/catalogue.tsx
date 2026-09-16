@@ -132,7 +132,7 @@ export function MajorsCatalogue({
    * channels, scored by a likelihood that can tell the corpus apart.
    *
    * `?j=` is the career quiz's code, kept as a weaker second door so a reader
-   * arriving from `/kasb/test` still gets something. It folds twenty-four
+   * arriving from `/job/test` still gets something. It folds twenty-four
    * answers into six RIASEC means and correlates them against a three-letter
    * Holland code — which cannot separate the 59 majors of 85 that share a code,
    * and prints mechanical, automotive and electrical engineering the same
@@ -276,7 +276,7 @@ export function MajorsCatalogue({
             fits={fits}
             onSelect={select}
           />
-          {/* Same board-local control as `/kasb/[field]`: identical corner,
+          {/* Same board-local control as `/job/[field]`: identical corner,
               spacing, surface and button sizes. The percentage resets this
               authored-to-fit board to its full-size view. */}
           <div className="absolute top-3 right-3 z-10 flex items-center gap-1 rounded-lg bg-card/95 p-1 shadow-sm ring-1 ring-foreground/10 backdrop-blur-sm">

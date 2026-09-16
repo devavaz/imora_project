@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, ChevronDown, ExternalLink, Globe2, MapPin } from "lucide-react";
+import {
+  ArrowLeft,
+  CaretDown,
+  ArrowSquareOut,
+  Globe,
+  MapPin,
+} from "@phosphor-icons/react";
 
 import { UnderlineTabs } from "@/components/PageTabs";
 import { cn } from "@/lib/utils";
@@ -225,9 +231,9 @@ export function UniversityDetail({ uni }: { uni: University }) {
                   "btn-solid px-5 text-[14px] font-bold",
                 )}
               >
-                <Globe2 className="h-4 w-4" />
+                <Globe className="h-4 w-4" />
                 Visit website
-                <ExternalLink className="h-3.5 w-3.5 opacity-70" />
+                <ArrowSquareOut className="h-3.5 w-3.5 opacity-70" />
               </a>
             </div>
           </div>
@@ -262,7 +268,7 @@ export function UniversityDetail({ uni }: { uni: University }) {
                   )}
                 >
                   {q}
-                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform group-open:rotate-180" />
+                  <CaretDown className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform group-open:rotate-180" />
                 </summary>
                 <p className="pb-4 pr-8 text-[14px] leading-relaxed text-muted-foreground">
                   {a}

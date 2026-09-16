@@ -4,15 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "@/lib/toast";
 import {
-  Mic,
+  Microphone,
   Square,
-  Sparkles,
-  PenLine,
-  RotateCcw,
+  Sparkle,
+  PencilLine,
+  ArrowCounterClockwise,
   Shuffle,
   Check,
   Timer,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
 import { useTestsHubHref } from "@/lib/tests-hub";
@@ -415,7 +415,7 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
               </div>
               <div className="flex min-h-[140px] flex-1 flex-col rounded-xl border border-slate-200 bg-white p-4">
                 <span className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                  <PenLine className="h-3.5 w-3.5" /> Notes
+                  <PencilLine className="h-3.5 w-3.5" /> Notes
                 </span>
                 <textarea
                   value={notes}
@@ -427,7 +427,7 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
               </div>
               <div className="mt-6">
                 <Button onClick={handleSkipToRecord} className="h-12 w-full gap-2 text-sm">
-                  <Mic className="h-4 w-4" />
+                  <Microphone className="h-4 w-4" />
                   Start speaking
                 </Button>
               </div>
@@ -462,7 +462,7 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
                   aria-label="Start recording"
                   className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-primary hover:text-primary active:scale-95"
                 >
-                  <Mic className="h-8 w-8" />
+                  <Microphone className="h-8 w-8" />
                 </button>
               )}
 
@@ -542,7 +542,7 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
                   disabled={gradeStatus === "loading"}
                   className="h-12 w-full gap-2 border-slate-300 text-sm hover:border-brand-primary/40 hover:bg-brand-surface hover:text-brand-wine"
                 >
-                  <RotateCcw className="h-4 w-4" />
+                  <ArrowCounterClockwise className="h-4 w-4" />
                   Re-speak this card
                 </Button>
                 <button
@@ -568,7 +568,7 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
                 disabled={gradeStatus === "loading" || transcript.trim().length < 20}
                 className="h-12 w-full gap-2 text-sm font-semibold"
               >
-                <Sparkles className="h-4 w-4" />
+                <Sparkle className="h-4 w-4" />
                 {gradeStatus === "loading"
                   ? "Submitting…"
                   : gradeStatus === "error"

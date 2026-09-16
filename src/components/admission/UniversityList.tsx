@@ -5,10 +5,10 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   Bookmark,
-  ChevronDown,
+  CaretDown,
   FileText,
-  Search,
-} from "lucide-react";
+  MagnifyingGlass,
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import {
@@ -211,7 +211,7 @@ function Select({
           </option>
         ))}
       </select>
-      <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/70 transition-colors group-hover:text-foreground" />
+      <CaretDown className="pointer-events-none absolute right-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/70 transition-colors group-hover:text-foreground" />
     </div>
   );
 }
@@ -347,7 +347,7 @@ function Row({
             </span>
           </div>
 
-          <ChevronDown
+          <CaretDown
             aria-hidden
             className={cn(
               "h-3.5 w-3.5 text-muted-foreground/50 transition-transform duration-200",
@@ -832,7 +832,7 @@ export function UniversityList({
           second row reading as a continuation of the first. */}
       <div className="space-y-2.5">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/50" />
+          <MagnifyingGlass className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/50" />
           <input
             type="search"
             value={query}

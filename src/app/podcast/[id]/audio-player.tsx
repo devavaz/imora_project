@@ -1,7 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { LoaderCircle, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from "lucide-react";
+import {
+  CircleNotch,
+  Pause,
+  Play,
+  ArrowCounterClockwise,
+  ArrowClockwise,
+  SpeakerHigh,
+  SpeakerX,
+} from "@phosphor-icons/react";
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
 const SKIP_SECONDS = 10;
@@ -150,7 +158,7 @@ export function PodcastPlayer({
         <SkipButton
           label={`Back ${SKIP_SECONDS} seconds`}
           onClick={() => skip(-SKIP_SECONDS)}
-          icon={<RotateCcw className="h-[18px] w-[18px]" />}
+          icon={<ArrowCounterClockwise className="h-[18px] w-[18px]" />}
         />
         <button
           type="button"
@@ -159,7 +167,7 @@ export function PodcastPlayer({
           className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-primary text-white shadow-sm shadow-brand-primary/30 transition-transform hover:scale-[1.04] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
         >
           {waiting && playing ? (
-            <LoaderCircle className="h-[18px] w-[18px] animate-spin" />
+            <CircleNotch className="h-[18px] w-[18px] animate-spin" />
           ) : playing ? (
             <Pause className="h-[18px] w-[18px] fill-current" />
           ) : (
@@ -169,7 +177,7 @@ export function PodcastPlayer({
         <SkipButton
           label={`Forward ${SKIP_SECONDS} seconds`}
           onClick={() => skip(SKIP_SECONDS)}
-          icon={<RotateCw className="h-[18px] w-[18px]" />}
+          icon={<ArrowClockwise className="h-[18px] w-[18px]" />}
         />
 
         <span className="shrink-0 pl-1 text-[11px] font-semibold tabular-nums text-foreground">
@@ -209,7 +217,7 @@ export function PodcastPlayer({
           aria-label={muted ? "Unmute" : "Mute"}
           className="hidden h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:grid"
         >
-          {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+          {muted ? <SpeakerX className="h-4 w-4" /> : <SpeakerHigh className="h-4 w-4" />}
         </button>
       </div>
     </div>

@@ -52,7 +52,7 @@ import { QuizResult } from "./result";
 /**
  * The career quiz.
  *
- * `/kasb` is 887 plates across 55 fields, which is the right size for a map
+ * `/job` is 887 plates across 55 fields, which is the right size for a map
  * and the wrong size for a first visit: a stranger cannot browse their way to
  * an answer. This is the two-minute way in — and it is the cheapest page on
  * the site to reach on purpose, with no account, no gate and no round trip
@@ -316,7 +316,7 @@ export function QuizClient() {
   /**
    * Start over.
    *
-   * A `<Link href="/kasb/test">` looks like the obvious way and is wrong: the
+   * A `<Link href="/job/test">` looks like the obvious way and is wrong: the
    * reader is already on that route, so the App Router re-renders rather than
    * remounts, the mount effect that reads the code never runs again, and the
    * button does nothing at all. Resetting here is also the only thing that
@@ -376,7 +376,7 @@ export function QuizClient() {
 
   return (
     <BoardShell
-      back="/kasb"
+      back="/job"
       backLabel={COPY.backToMap[lang]}
       dot="bg-primary"
       title={t("board")}

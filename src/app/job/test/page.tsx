@@ -33,18 +33,18 @@ const DESCRIPTION =
  * No `PageShell` and no `Navbar` of its own: the quiz runs on the drill board,
  * and `BoardShell` brings both — see `quiz-client.tsx`.
  *
- * Metadata is Uzbek at both languages, like `/kasb`: it is what search indexes
+ * Metadata is Uzbek at both languages, like `/job`: it is what search indexes
  * and what a forwarded link previews, and a device-local toggle cannot move it.
  */
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
-  alternates: { canonical: `${SITE}/kasb/test` },
+  alternates: { canonical: `${SITE}/job/test` },
   openGraph: {
     images: ogImages,
     title: `${TITLE} | Imora`,
     description: DESCRIPTION,
-    url: `${SITE}/kasb/test`,
+    url: `${SITE}/job/test`,
   },
 };
 

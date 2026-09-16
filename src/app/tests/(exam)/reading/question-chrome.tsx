@@ -10,7 +10,11 @@
  */
 
 import React from "react";
-import { AlertCircle, Bookmark, CheckCircle2 } from "lucide-react";
+import {
+  WarningCircle,
+  Bookmark,
+  CheckCircle,
+} from "@phosphor-icons/react";
 import { isAnswerCorrect, type AnswerValue } from "@/lib/scoring";
 
 /* ------------------------------------------------------------------ */
@@ -186,7 +190,7 @@ export function ReviewIcon({
   const ok = isAnswerCorrect(userAnswer, correctAnswers[qNum]);
 
   if (ok) {
-    return <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" />;
+    return <CheckCircle className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" />;
   }
 
   // Correct answers are always shown in ExplainPanel after submit. When a
@@ -206,7 +210,7 @@ export function ReviewIcon({
         }`}
         title="Highlight evidence in passage"
       >
-        <AlertCircle className="h-3 w-3" />
+        <WarningCircle className="h-3 w-3" />
       </button>
     );
   }
@@ -217,7 +221,7 @@ export function ReviewIcon({
       title="Incorrect"
       aria-label="Incorrect"
     >
-      <AlertCircle className="h-3 w-3" />
+      <WarningCircle className="h-3 w-3" />
     </span>
   );
 }

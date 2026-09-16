@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useSyncExternalStore, type ReactNode } from "react";
-import { Bookmark } from "lucide-react";
+import {
+  Bookmark,
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import { formatBand, type University } from "@/lib/admission/universities";

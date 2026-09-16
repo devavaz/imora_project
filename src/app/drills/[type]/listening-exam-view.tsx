@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Headphones, Volume2 } from "lucide-react";
+import {
+  Warning,
+  ArrowRight,
+  Headphones,
+  SpeakerHigh,
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
@@ -269,7 +274,7 @@ export function ListeningExam(props: ListeningExamProps) {
             "Drill complete"
           ) : audioLive ? (
             <>
-              <Volume2 className="h-3.5 w-3.5 shrink-0 animate-pulse" />
+              <SpeakerHigh className="h-3.5 w-3.5 shrink-0 animate-pulse" />
               Audio is playing
             </>
           ) : audioStarted ? (
@@ -299,7 +304,7 @@ export function ListeningExam(props: ListeningExamProps) {
                 <Headphones className="h-4 w-4" />
               </span>
               <div className="flex flex-1 items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <Warning className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 {user || !audioSrc ? (
                   <span>
                     Audio unavailable for this drill. You can still answer the
@@ -493,7 +498,7 @@ export function ListeningExam(props: ListeningExamProps) {
                 : {
                     label: "Next",
                     onClick: props.onNext,
-                    icon: <ArrowRight size={16} strokeWidth={3.2} />,
+                    icon: <ArrowRight size={16} />,
                   }
           }
         />

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 /**
  * The rack the reader watches fill while they answer.
  *
- * Same job as `/kasb/test`'s compass and the same argument for having one at
+ * Same job as `/job/test`'s compass and the same argument for having one at
  * all: two dozen questions with a progress bar is an exam, and two dozen
  * questions that visibly *build something* is a machine the reader is
  * operating. What changes is the reading. A career quiz produces a direction

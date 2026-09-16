@@ -1,7 +1,10 @@
 "use client";
 
 import { useMemo } from "react";
-import { Check, ListChecks } from "lucide-react";
+import {
+  Check,
+  ListChecks,
+} from "@phosphor-icons/react";
 
 import type { AdmissionLessonBlock } from "@/data/admission/packages";
 import { lessonActionItems, planItemKey } from "@/lib/admission/plan-items";
@@ -114,7 +117,7 @@ export function LessonSteps({
                     backgroundColor: ticked ? accent : "var(--color-background)",
                   }}
                 >
-                  {ticked ? <Check size={11} strokeWidth={3.5} className="text-white" /> : null}
+                  {ticked ? <Check size={11} className="text-white" /> : null}
                 </span>
                 <span
                   className={`text-[12.5px] leading-relaxed transition-colors ${

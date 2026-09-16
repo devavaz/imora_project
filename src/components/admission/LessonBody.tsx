@@ -1,7 +1,13 @@
 "use client";
 
 import { useMemo } from "react";
-import { Check, Info, Quote, Timer, X } from "lucide-react";
+import {
+  Check,
+  Info,
+  Quotes,
+  Timer,
+  X,
+} from "@phosphor-icons/react";
 import type { AdmissionLessonBlock } from "@/data/admission/packages";
 import { lessonActionItemIndex, planItemKey } from "@/lib/admission/plan-items";
 import { useAdmissionPlan } from "@/lib/admission/plan-client";
@@ -135,7 +141,7 @@ export function LessonBody({
                   className="mb-1 flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider"
                   style={{ color: accent }}
                 >
-                  <Info size={13} strokeWidth={2.5} aria-hidden />
+                  <Info size={13} aria-hidden />
                   {block.title || "Note"}
                 </p>
                 <p className="text-[14px] leading-relaxed text-foreground/85">{block.text}</p>
@@ -251,9 +257,9 @@ export function LessonBody({
                       }`}
                     >
                       {side.good ? (
-                        <Check size={13} strokeWidth={3} aria-hidden />
+                        <Check size={13} aria-hidden />
                       ) : (
-                        <X size={13} strokeWidth={3} aria-hidden />
+                        <X size={13} aria-hidden />
                       )}
                       {side.title}
                     </p>
@@ -292,7 +298,7 @@ export function LessonBody({
                   </p>
                   {block.minutes ? (
                     <span className="flex flex-none items-center gap-1 text-[11px] font-bold tabular-nums text-muted">
-                      <Timer size={12} strokeWidth={2.5} aria-hidden />
+                      <Timer size={12} aria-hidden />
                       {block.minutes} daq
                     </span>
                   ) : null}
@@ -326,7 +332,7 @@ export function LessonBody({
                 className="border-l-2 pl-4"
                 style={{ borderColor: accent }}
               >
-                <Quote
+                <Quotes
                   size={14}
                   aria-hidden
                   className="mb-1.5 text-muted"
@@ -407,7 +413,7 @@ function ChecklistRow({
             backgroundColor: done ? accent : "var(--color-background)",
           }}
         >
-          {done ? <Check size={11} strokeWidth={3.5} className="text-white" /> : null}
+          {done ? <Check size={11} className="text-white" /> : null}
         </span>
         <span
           className={`text-[13px] leading-relaxed transition-colors ${
@@ -455,7 +461,7 @@ function TaskStepRow({
         color: done ? "#fff" : accent,
       }}
     >
-      {done ? <Check size={11} strokeWidth={3.5} /> : number}
+      {done ? <Check size={11} /> : number}
     </span>
   );
 

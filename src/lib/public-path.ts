@@ -36,7 +36,7 @@ export function isPublicPath(pathname: string | null): boolean {
   if (pathname.startsWith("/pricing/")) return true;
   if (pathname.startsWith("/admission/")) return true;
   // The career map and every job page — the addresses search sends people to.
-  if (pathname === "/kasb" || pathname.startsWith("/kasb/")) return true;
+  if (pathname === "/job" || pathname.startsWith("/job/")) return true;
   // The majors map and the quiz that feeds it, for the same reason. A prefix
   // rather than an exact match: `/majors/test` is the top of this funnel, and
   // an exact match would have put it behind the sign-in wall — where nobody

@@ -241,7 +241,7 @@ export function JobPanel({
     <article className="lesson-shell-enter">
       {page && (
         <Link
-          href={`/kasb/${field.slug}?ish=${job.id}`}
+          href={`/job/${field.slug}?ish=${job.id}`}
           className="mb-5 inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-foreground"
         >
           <ArrowLeft size={14} weight="bold" />
@@ -316,7 +316,7 @@ export function JobPanel({
           title={t("lockTitle")}
           description={t("lockBody")}
           freeHint={t("lockHint")}
-          secondaryHref="/kasb/it"
+          secondaryHref="/job/it"
           secondaryLabel={t("lockCta")}
         />
       )}
@@ -709,7 +709,7 @@ function NextSteps({
         {label}
       </button>
     ) : (
-      <Link key={id} href={`/kasb/${field.slug}/${id}`} className={className}>
+      <Link key={id} href={`/job/${field.slug}/${id}`} className={className}>
         {label}
       </Link>
     );

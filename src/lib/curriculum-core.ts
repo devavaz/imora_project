@@ -30,7 +30,7 @@ export type SkillKey =
   | "software"
   /**
    * Choosing a field, a major and a job — the "Choose" step of the product,
-   * which has had tools (`/kasb`, `/majors`) and no teaching since it shipped.
+   * which has had tools (`/job`, `/majors`) and no teaching since it shipped.
    * The section is declared here before it has courses on purpose: the
    * category that carries it is drawn from `CATEGORY_META`, not from what Neon
    * happens to hold, so the shelf lights up on the first seed with no code

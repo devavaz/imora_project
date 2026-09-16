@@ -5,14 +5,14 @@ import Link from "next/link";
 import {
   ArrowRight,
   Bookmark,
-  BookmarkCheck,
+  BookmarkSimple,
   Check,
   List,
-  RotateCcw,
-  Sparkles,
-  Volume2,
-  Zap,
-} from "lucide-react";
+  ArrowCounterClockwise,
+  Sparkle,
+  SpeakerHigh,
+  Lightning,
+} from "@phosphor-icons/react";
 
 import { ProPaywall } from "@/components/ProPaywall";
 import { usePro } from "@/hooks/usePro";
@@ -75,7 +75,7 @@ const DUE_REVIEW_DECK: Deck = {
   id: DUE_REVIEW_ID,
   title: "Today's session",
   blurb: "Reviews that came round, plus a measured batch of new words.",
-  icon: Sparkles,
+  icon: Sparkle,
   tint: TINTS.green,
 };
 
@@ -507,7 +507,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
     return (
       <SessionExit>
         <EmptyState
-          icon={<Check className="h-8 w-8" strokeWidth={2.5} />}
+          icon={<Check className="h-8 w-8" />}
           title={
             isPractice
               ? "Nothing left to drill"
@@ -637,7 +637,7 @@ export function ReviewClient({ deckId }: { deckId: string }) {
                   onClick={undoLast}
                   className="btn-ghost btn-ghost-sm inline-flex w-full items-center justify-center px-3 text-xs font-bold"
                 >
-                  <RotateCcw className="inline h-3.5 w-3.5 mr-1.5 -mt-0.5" />
+                  <ArrowCounterClockwise className="inline h-3.5 w-3.5 mr-1.5 -mt-0.5" />
                   Undo “{undo.card.w.word}”
                 </button>
               )}
@@ -724,7 +724,7 @@ function PracticeButton({
 }) {
   return (
     <button type="button" onClick={onClick} className={BTN_AMBER}>
-      <Zap className="h-4 w-4" />
+      <Lightning className="h-4 w-4" />
       Practise {count} more
     </button>
   );
@@ -748,7 +748,7 @@ function FrontFace({ word }: { word: Word }) {
           className="inline-flex items-center justify-center h-8 w-8 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
           aria-label="Play pronunciation"
         >
-          <Volume2 className="h-4.5 w-4.5" />
+          <SpeakerHigh className="h-4.5 w-4.5" />
         </button>
       </div>
       <div className="flex items-center gap-2 text-sm text-muted-foreground/70">
@@ -783,7 +783,7 @@ function BackFace({
           className="inline-flex items-center justify-center h-7 w-7 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
           aria-label="Play pronunciation"
         >
-          <Volume2 className="h-4 w-4" />
+          <SpeakerHigh className="h-4 w-4" />
         </button>
         <span className="text-[11px] text-muted-foreground/60 font-mono">{word.ipa}</span>
         <span className="text-[11px] italic text-muted-foreground/55">{word.pos}</span>
@@ -805,7 +805,7 @@ function BackFace({
           aria-label={saved ? "Remove from My words" : "Save to My words"}
         >
           {saved ? (
-            <BookmarkCheck className="h-4 w-4" />
+            <BookmarkSimple className="h-4 w-4" />
           ) : (
             <Bookmark className="h-4 w-4" />
           )}
@@ -882,9 +882,9 @@ function CompletionModal({
         tone={isPractice ? "amber" : "primary"}
         icon={
           isPractice ? (
-            <Zap className="h-8 w-8" strokeWidth={2.5} />
+            <Lightning className="h-8 w-8" />
           ) : (
-            <Check className="h-8 w-8" strokeWidth={2.5} />
+            <Check className="h-8 w-8" />
           )
         }
         eyebrow={isPractice ? "Extra practice" : "Session complete"}
@@ -925,7 +925,7 @@ function CompletionModal({
         </Link>
         {scheduledLeft > 0 && (
           <button type="button" onClick={onRestart} className={BTN_QUIET}>
-            <RotateCcw className="h-4 w-4" />
+            <ArrowCounterClockwise className="h-4 w-4" />
             {scheduledLeft} still scheduled
           </button>
         )}

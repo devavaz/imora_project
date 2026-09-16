@@ -4,7 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Target } from "lucide-react";
+import {
+  ArrowLeft,
+  Target,
+} from "@phosphor-icons/react";
 import { Crosshair, Warning, Wrench } from "@phosphor-icons/react";
 
 import Navbar from "@/components/Navbar";
@@ -117,11 +120,32 @@ function DrillMeta({
   );
 }
 
-const DIFF_CHIPS: Array<{ value: DiffFilter; label: string }> = [
-  { value: "all", label: "All" },
-  { value: "easy", label: "Easy" },
-  { value: "medium", label: "Medium" },
-  { value: "hard", label: "Hard" },
+/**
+ * Each option's active state borrows the same emerald/amber/rose reading as
+ * `DIFFICULTY_CHIP` on the reel rows below it, so picking "Easy" here and
+ * seeing green badges in the list is one colour, not a coincidence.
+ */
+const DIFF_CHIPS: Array<{ value: DiffFilter; label: string; active: string }> = [
+  {
+    value: "all",
+    label: "All",
+    active: "bg-foreground text-background shadow-sm",
+  },
+  {
+    value: "easy",
+    label: "Easy",
+    active: "bg-emerald-500/15 text-emerald-700 shadow-sm dark:bg-emerald-500/20 dark:text-emerald-300",
+  },
+  {
+    value: "medium",
+    label: "Medium",
+    active: "bg-amber-500/15 text-amber-700 shadow-sm dark:bg-amber-500/20 dark:text-amber-300",
+  },
+  {
+    value: "hard",
+    label: "Hard",
+    active: "bg-rose-500/15 text-rose-700 shadow-sm dark:bg-rose-500/20 dark:text-rose-300",
+  },
 ];
 
 function DrillReelView({
@@ -202,10 +226,7 @@ function DrillReelView({
       srTitle={`${tone.label} drill: ${meta.label}`}
     >
       <BriefLayout
-        eyebrow={tone.label.toUpperCase()}
-        eyebrowClass={tone.text}
         title={meta.label}
-        blurb={`${initialList.total} drill${initialList.total === 1 ? "" : "s"} available`}
         rows={
           <>
             <BriefRow icon={<Crosshair size={16} weight="bold" />} label="Trains" text={coaching.trains} />
@@ -220,19 +241,23 @@ function DrillReelView({
         }
         extra={
           hasDifficulty ? (
-            <div className="flex flex-wrap gap-1.5">
-              {DIFF_CHIPS.map(({ value, label }) => {
-                const active = diffFilter === value;
+            <div
+              role="radiogroup"
+              aria-label="Filter by difficulty"
+              className="inline-flex gap-1 rounded-lg bg-secondary/60 p-1"
+            >
+              {DIFF_CHIPS.map(({ value, label, active }) => {
+                const selected = diffFilter === value;
                 return (
                   <button
                     key={value}
                     type="button"
+                    role="radio"
+                    aria-checked={selected}
                     onClick={() => setDiffFilter(value)}
                     className={cn(
-                      "cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors",
-                      active
-                        ? "border-transparent bg-foreground text-white"
-                        : "border-transparent bg-surface text-muted hover:text-foreground",
+                      "cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
+                      selected ? active : "text-muted hover:text-foreground",
                     )}
                   >
                     {label}
@@ -249,8 +274,6 @@ function DrillReelView({
             <p className="text-xs text-muted-foreground">No drills match this filter.</p>
           )
         }
-        tip={coaching.tip}
-        tipClass={cn(tone.bg, tone.text)}
       />
     </BoardShell>
   );

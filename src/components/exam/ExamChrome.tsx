@@ -4,12 +4,12 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Clock,
-  Maximize2,
-  Minimize2,
+  CornersOut,
+  CornersIn,
   Pause,
   Play,
-  Settings,
-} from "lucide-react";
+  Gear,
+} from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
 /** Shared exam shell styles — one language for R / L / W / Speaking. */
@@ -148,7 +148,7 @@ export function ExamChrome({
               className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
               title="Display settings"
             >
-              <Settings className="h-3.5 w-3.5" />
+              <Gear className="h-3.5 w-3.5" />
             </button>
           )}
           {onToggleFullscreen && (
@@ -159,9 +159,9 @@ export function ExamChrome({
               title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
             >
               {isFullscreen ? (
-                <Minimize2 className="h-3.5 w-3.5" />
+                <CornersIn className="h-3.5 w-3.5" />
               ) : (
-                <Maximize2 className="h-3.5 w-3.5" />
+                <CornersOut className="h-3.5 w-3.5" />
               )}
             </button>
           )}
