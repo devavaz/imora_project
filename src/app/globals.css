@@ -438,26 +438,6 @@ body {
   100% { transform: translateX(100%); }
 }
 
-/* Admission → Universities: the expanded row.
- *
- * The panel is mounted on open rather than hidden (a `hidden` block is still
- * read by a screen reader and by find-on-page), so it has no height to
- * animate from — it enters with one short fade-and-settle instead. Short on
- * purpose: the row above it does not move, and a long reveal on a list the
- * reader is opening and closing row by row reads as lag. */
-@keyframes uni-panel-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: none; }
-}
-
-.uni-panel {
-  animation: uni-panel-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .uni-panel { animation: none; }
-}
-
 @keyframes fadeUp {
   0% { opacity: 1; transform: translate(-50%, 0); }
   100% { opacity: 0; transform: translate(-50%, -20px); }
