@@ -183,20 +183,12 @@ export function LessonClient({
         </div>
       }
       eyebrow={
-        <>
-          <span className="text-[11px] font-black uppercase tracking-wider" style={{ color: accent }}>
-            {pkg.title}
-          </span>
-          <span className="text-[11px] font-medium text-muted">
-            · {index + 1}-dars, jami {lessons.length} ta · {lesson.minutes} daqiqalik o&apos;qish
-          </span>
-          {/* Same slot as a course lesson's provenance button. These lessons
-              teach figures that expire — fees, visa rules, scholarship counts —
-              so the register each one came from has to be one tap away. */}
-          {sources.length > 0 && (
-            <LessonProvenance sources={sources} lang="uz" variant="official" />
-          )}
-        </>
+        /* Same slot as a course lesson's provenance button. These lessons
+           teach figures that expire — fees, visa rules, scholarship counts —
+           so the register each one came from has to be one tap away. */
+        sources.length > 0 ? (
+          <LessonProvenance sources={sources} lang="uz" variant="official" />
+        ) : undefined
       }
       title={lesson.title}
       aside={
@@ -214,6 +206,7 @@ export function LessonClient({
           <LessonNotes packageSlug={pkg.slug} lessonSlug={lesson.slug} accent={accent} />
         </div>
       }
+      asideClassName="w-full"
       footer={
         <button
           type="button"

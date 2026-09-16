@@ -34,6 +34,14 @@ public/landing/platform-showcase.png
 .tmp-c17/**
 tmp/**
 
-# Landing mascot PNG masters — the app renders the pre-sized .webp beside each
-# (see src/components/landing/illustration.tsx); keep the sources, don't ship them.
+# Landing PNG masters — the app renders the pre-sized .webp beside each, built
+# by `node scripts/media/build-landing-art.mjs` (illustrations are hand-made to
+# the same spec; see public/landing/illustrations/README.md). Keep the sources
+# in the repo, don't ship 2.3MB of them to serve 181KB of objects.
 public/landing/illustrations/*.png
+public/landing/features/*.png
+public/landing/habit/*.png
+
+# Superseded pillar art: `pillars.tsx` draws inline SVG doodles now and nothing
+# reads these (see public/landing/pillars/README.md).
+public/landing/pillars/*.png

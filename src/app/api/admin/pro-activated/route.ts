@@ -76,6 +76,9 @@ export async function POST(req: NextRequest) {
     scope: "admin.pro-activated",
     limit: 30,
     windowMs: 60_000,
+    // Shared: the only guard on guessing the bearer secret, and what it opens
+    // is a Pro grant plus the invite payouts that settle behind it.
+    shared: true,
   });
   if (limited) return limited;
 

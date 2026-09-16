@@ -101,6 +101,8 @@ export async function POST(request: Request) {
       scope: "grade.audio.post",
       limit: isPro ? 20 : 6,
       windowMs: 5 * 60_000,
+      // Shared: same check-then-act window as /api/grade, same Gemini bill.
+      shared: true,
     });
     if (limited) return limited;
 

@@ -42,7 +42,7 @@ import {
   writeJson,
 } from "../lib/opencode.mjs";
 import { createBreaker } from "../kasb/cli.mjs";
-import { LEVELS, SOURCE_FIELDS, iscedMenu, validateRecord } from "./uni-schema.mjs";
+import { LEVELS, SOURCE_FIELDS, iscedMenu, packageSlugFor, validateRecord } from "./uni-schema.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../..");
@@ -327,7 +327,11 @@ for (const [i, job] of queue.entries()) {
         return parsed;
       },
     });
-    if (target.packageSlug && !record.packageSlug) record.packageSlug = target.packageSlug;
+    /* The target may name the package; otherwise the country does. Either way
+       the row keeps its "How to apply to <country>" link — see packageSlugFor. */
+    if (!record.packageSlug) {
+      record.packageSlug = target.packageSlug || packageSlugFor(target.country) || undefined;
+    }
     record.updated = record.updated || today();
     writeJson(outFile(id), record);
     stats.written += 1;

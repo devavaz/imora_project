@@ -195,9 +195,31 @@ function hashId(s) {
 function isFemaleVoiceName(name) {
   const n = String(name).trim().toLowerCase();
   if (/^[a-f0-9]{32}$/i.test(n)) return false; // raw id — gender unknown
+  if (n === "female") return true;
+  if (n === "male") return false;
   if (n.startsWith("bf_") || n.startsWith("af_")) return true;
   if (n.startsWith("bm_") || n.startsWith("am_")) return false;
   return ["kore", "aoede", "leda", "despina", "zephyr", "emma", "alice", "isabella", "lily"].includes(n);
+}
+
+/**
+ * A script declares its cast, not a provider's voice ids.
+ *
+ * New scripts carry `speakers` — name, gender hint, role — so one script can be
+ * rendered with any provider; the older `voices` form hard-codes one provider's
+ * ids and cannot. Every cast assigner below still works off the `voices` shape,
+ * so a `speakers` script is normalised into it here, with the gender hint
+ * standing in for the voice name that `isFemaleVoiceName` would have read.
+ * Without this the fish and elevenlabs paths crash on `Object.keys(undefined)`
+ * — which is how a script that validated cleanly still failed to synthesise.
+ */
+function castFromSpeakers(speakers) {
+  const out = {};
+  for (const sp of speakers ?? []) {
+    if (!sp?.name) continue;
+    out[sp.name] = String(sp.gender ?? "").toLowerCase() === "female" ? "female" : "male";
+  }
+  return out;
 }
 
 function pickFromPool(pool, start, used) {
@@ -342,6 +364,7 @@ function toElevenName(name) {
 const scriptPath = join(process.cwd(), "src/data/tts/scripts", `${scriptId}.json`);
 if (!existsSync(scriptPath)) { console.error(`✗ No script at ${scriptPath}`); process.exit(1); }
 const script = JSON.parse(readFileSync(scriptPath, "utf8"));
+if (!script.voices) script.voices = castFromSpeakers(script.speakers);
 
 // ── delivery rate by difficulty ─────────────────────────────────────────────
 // "easy" drills are Band 5–6 material, so they are spoken a touch slower to give

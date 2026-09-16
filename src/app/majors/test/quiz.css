@@ -3,7 +3,7 @@
  *
  * SVG paint that has no utility class, plus the one size that has to step
  * with the *height* of the window rather than its width. Sibling of
- * `app/kasb/test/quiz.css`, and deliberately the same shape: the rack and the
+ * `app/job/test/quiz.css`, and deliberately the same shape: the rack and the
  * compass are two instruments in one product and they are lit the same way.
  * Layout stays in the components, in Tailwind, like the rest of the app.
  * ════════════════════════════════════════════════════════════════════ */

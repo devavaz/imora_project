@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 
 /**
  * The habit layer — streak, XP and the Telegram nudge.
@@ -316,15 +315,23 @@ function CellObject({ src, className }: { src: string; className: string }) {
   if (failed) return null;
 
   return (
-    <Image
+    /* Pre-sized and served straight from `/public`, for the reasons the
+       feature grid gives at its own `StageObject`: 384px is 3x the 122px the
+       widest `artClass` draws, which takes 317KB of PNG to 22KB of WebP and
+       takes the image optimizer's cold round trip out of the path. Eager and
+       low-priority for the same reason too — the object is the cell, so it
+       must not arrive after it. */
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
       ref={checkOnAttach}
       src={src}
       alt=""
       aria-hidden
-      width={1200}
-      height={1200}
-      sizes="150px"
-      loading="lazy"
+      width={384}
+      height={384}
+      loading="eager"
+      fetchPriority="low"
+      decoding="async"
       onError={fail}
       /* Light, for the reason the feature grid gives: these renders carry
          their own soft contact shading, and a heavier shadow reads as a
@@ -344,7 +351,7 @@ const CELLS = [
     /* STREAK_MIN_PROBLEMS = 1, MAX_FREEZE_RESCUE_DAYS = 2 (src/lib/streak.ts).
        The day is the reader's own calendar day, not UTC — see local-day.ts. */
     src: "One problem a day · a freeze bridges up to two",
-    artSrc: "/landing/habit/01-streak.png",
+    artSrc: "/landing/habit/01-streak.webp",
     /* A calendar is broad and flat, so it tilts least. The ice cube is the
        part worth keeping inside the frame — it is the only thing in the
        render carrying the freeze's colour, which is the cell's whole point. */
@@ -359,7 +366,7 @@ const CELLS = [
     /* The exact string `landing-facts.test.ts` pins against session-xp.ts and
        curriculum-core.ts. Edit the rates there, not here. */
     src: "Exam 5 XP a correct answer · Drill 3 XP · Lesson 25 XP",
-    artSrc: "/landing/habit/02-xp.png",
+    artSrc: "/landing/habit/02-xp.webp",
     /* The shield's three discs trail off to the right, so it is pushed
        furthest out: the discs take the crop, and they are the repeated
        element rather than the identifying one. */
@@ -374,7 +381,7 @@ const CELLS = [
     /* /api/telegram/daily, hourly cron, gated on the profile's own
        telegramReminderHour and idempotent per local day. */
     src: "One message · your hour · your day",
-    artSrc: "/landing/habit/03-telegram.png",
+    artSrc: "/landing/habit/03-telegram.webp",
     /* The phone is the tallest subject and the only one read top-to-bottom,
        so it is set narrowest — at a shared width it would tower over the
        other two — and cropped least. The other two are wide objects whose

@@ -143,6 +143,12 @@ export async function POST(request: Request) {
       scope: "grade.post",
       limit: isPro ? 20 : 6,
       windowMs: 5 * 60_000,
+      // Shared, and not redundant with the quota below it. `assertGradeQuota`
+      // reads without locking and `incrementGradeQuota` only runs *after*
+      // Gemini answers, so concurrent submits can all pass the check against
+      // the same stale count. This burst limit is what bounds that window, and
+      // per-instance it would widen with every extra instance.
+      shared: true,
     });
     if (limited) return limited;
 

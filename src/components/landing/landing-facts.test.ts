@@ -529,14 +529,21 @@ describe("the feature grid", () => {
       the whole contract with `public/landing/features/`. Two cards sharing a
       path would render one image twice and drop a key warning; a card with no
       entry in that README is art nobody will know to draw.
+
+      Matched on the **stem**, not the filename. The README briefs the master a
+      person draws (`01-exams.png`, down to the `magick` line that sizes it);
+      the card renders the `.webp` that `scripts/media/build-landing-art.mjs`
+      builds from it. Those are the same slot in two formats, and pinning the
+      extension here would have the brief go stale the day the delivered format
+      changes — which is exactly what it did.
     */
     expect(cards).toHaveLength(6);
     expect(new Set(cards.map((c) => c.art)).size).toBe(6);
     const readme = read("public/landing/features/README.md");
     for (const c of cards) {
-      const file = c.art.replace("/landing/features/", "");
-      expect(`${file}: ${readme.includes(file) ? "briefed" : "NOT IN THE README"}`).toBe(
-        `${file}: briefed`,
+      const stem = c.art.replace("/landing/features/", "").replace(/\.[a-z0-9]+$/, "");
+      expect(`${stem}: ${readme.includes(stem) ? "briefed" : "NOT IN THE README"}`).toBe(
+        `${stem}: briefed`,
       );
     }
   });

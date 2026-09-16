@@ -12,6 +12,9 @@ export async function GET(req: Request) {
     scope: "referrals.validate",
     limit: 15,
     windowMs: 60_000,
+    // Shared: public and unauthenticated, so this is the wall against
+    // enumerating teacher codes for their discounts.
+    shared: true,
   });
   if (limited) return limited;
 

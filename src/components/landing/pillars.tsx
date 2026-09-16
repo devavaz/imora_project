@@ -11,7 +11,7 @@ import React from "react";
  * study, which country and how to get in, which job — and the product has a
  * surface for each: /tests and /drills, the 85-major map and quiz at
  * /majors, the 29 country tracks under /admission with a mentor beside them,
- * and the field maps at /kasb. A visitor cannot infer any of that from the
+ * and the field maps at /job. A visitor cannot infer any of that from the
  * feature rows further down; those prove individual capabilities and say
  * nothing about scope. So this block sits directly under the hero and
  * answers the scope question once, in order, before the rows start proving

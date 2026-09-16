@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 
-import { cohesionForType, examinerForType, setsForType } from "@/data/drills/productive/task-content";
-import { sprintPromptsForType } from "@/data/drills/productive/content";
-import { sessionFor } from "@/data/drills/productive/session";
+import { dealOpening } from "@/data/drills/productive/deal";
+import type { TaskTypeContent } from "@/data/drills/productive/session";
 import type { TaskType } from "@/data/drills/productive/task-types";
 import { VisualView } from "@/lib/writing/visuals";
 import DeckDrill, { type DeckSet } from "./deck-drill";
@@ -42,24 +41,44 @@ type Phase = "deck" | "cohesion" | "examiner" | "sprint";
  * The one deliberate pause is sprint's own "Start" — a three-minute
  * countdown beginning the instant a reader lands on the screen would be
  * worse than the merge is trying to fix, so it keeps its brief.
+ *
+ * **`content` arrives as a prop, resolved by the page.** It used to call
+ * `setsForType` / `cohesionForType` / `examinerForType` / `sessionFor`
+ * directly, and each of those reaches into `task-content.ts` — the barrel
+ * over every Task 1 and Task 2 set on the paper. This is a client
+ * component, so that shipped 768KB of corpus to the browser to run one
+ * type. The two `[type]/page.tsx` files are statically generated server
+ * components; they call `taskTypeContent()` and hand down the one type's
+ * slice. `./deal` is the only data module left here and it reads no
+ * content at all.
  */
-export default function TaskTypePlayer({ type }: { type: TaskType }) {
+export default function TaskTypePlayer({
+  type,
+  content,
+}: {
+  type: TaskType;
+  content: TaskTypeContent;
+}) {
   const [phase, setPhase] = useState<Phase>("deck");
   const label = type.task === 1 ? "The visual" : "The question";
-  const topics: DeckSet[] = setsForType(type.task, type.slug).map((s) => ({
-    id: s.id,
-    title: s.title,
-    exercises: s.exercises,
-    contextLabel: label,
-    context: <VisualView visual={s.visual} />,
-  }));
+  // The type's own topics, in authoring order — `rounds` is those plus the
+  // language round, which the reel must never offer as a topic to deal.
+  const topics: DeckSet[] = content.rounds
+    .filter((r) => !r.skill)
+    .map((r) => ({
+      id: r.id,
+      title: r.title,
+      exercises: r.exercises,
+      contextLabel: label,
+      context: <VisualView visual={r.visual!} />,
+    }));
 
   // The steps a Task 2 run walks after the deck, in order — only the ones
   // this type has content for, always ending on sprint. Task 1 never builds
   // this list, so its deck keeps showing its own receipt exactly as before.
   const sequence: Phase[] =
     type.task === 2
-      ? (["deck", cohesionForType(type.slug) ? "cohesion" : null, examinerForType(type.slug) ? "examiner" : null, "sprint"].filter(
+      ? (["deck", content.cohesion ? "cohesion" : null, content.examiner ? "examiner" : null, "sprint"].filter(
           Boolean,
         ) as Phase[])
       : ["deck"];
@@ -69,7 +88,7 @@ export default function TaskTypePlayer({ type }: { type: TaskType }) {
   };
 
   if (phase === "cohesion") {
-    const set = cohesionForType(type.slug)!;
+    const set = content.cohesion!;
     return (
       <ProductiveBoard kind={type}>
         <ReorderDrill kind={type} sets={[set]} autoStart onSessionComplete={advance} />
@@ -78,7 +97,7 @@ export default function TaskTypePlayer({ type }: { type: TaskType }) {
   }
 
   if (phase === "examiner") {
-    const pair = examinerForType(type.slug)!;
+    const pair = content.examiner!;
     return (
       <ProductiveBoard kind={type}>
         <ExaminerDrill kind={type} pairs={[pair]} autoStart onSessionComplete={advance} />
@@ -89,7 +108,7 @@ export default function TaskTypePlayer({ type }: { type: TaskType }) {
   if (phase === "sprint") {
     return (
       <ProductiveBoard kind={type}>
-        <SprintDrill kind={type} prompts={sprintPromptsForType(type.slug)} />
+        <SprintDrill kind={type} prompts={content.sprint} />
       </ProductiveBoard>
     );
   }
@@ -100,7 +119,7 @@ export default function TaskTypePlayer({ type }: { type: TaskType }) {
         kind={type}
         sets={topics}
         session={(openingId) => {
-          const rounds = sessionFor(type.task, type.slug, openingId);
+          const rounds = dealOpening(content.rounds, openingId);
           const dealt = rounds[0];
           return rounds.map((r) => ({
             id: r.id,

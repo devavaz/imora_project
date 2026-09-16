@@ -7,7 +7,14 @@ import { checkRateLimit, callerKey } from "@/lib/rate-limit";
 export async function POST(req: Request) {
   const limited = await checkRateLimit(
     `send-password-reset:${callerKey(req)}`,
-    { limit: 3, windowMs: 5 * 60 * 1000, scope: "send-password-reset" },
+    // Shared: this mails an address the caller typed, so the limit is the
+    // only thing standing between the form and a stranger's inbox.
+    {
+      limit: 3,
+      windowMs: 5 * 60 * 1000,
+      scope: "send-password-reset",
+      shared: true,
+    },
   );
   if (limited) return limited;
 

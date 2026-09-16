@@ -1,10 +1,19 @@
 # Habit-card art — the three cells on "What gets you back tomorrow"
 
+
+> **The master is what this briefs; the page renders the `.webp` beside it.**
+> Draw the PNG to the spec below, then run `npm run media:landing-art` — it
+> writes the pre-sized WebP the component actually loads (384px wide, 3x the
+> 122px the card draws) and leaves the master alone. The masters are kept in
+> the repo and excluded from the deploy artifact by `.vercelignore`: all nine
+> across both sections are 2.3MB of source to paint 181KB of objects.
+
 Each cell in `src/components/landing/habit.tsx` rests one transparent render
 against the right edge of its body. The filenames below are wired into
-`CELLS[].artSrc` and are the whole contract — **drop a PNG on the path and the
-cell picks it up.** No code change. A missing file drops the object and the
-cell's drawn stage stands alone, so the three can land one at a time.
+`CELLS[].artSrc` and are the whole contract — **drop a PNG on the path, run
+`npm run media:landing-art`, and the cell picks it up.** No code change. A
+missing file drops the object and the cell's drawn stage stands alone, so the
+three can land one at a time.
 
 | File | Cell | Hue | Object |
 |---|---|---|---|

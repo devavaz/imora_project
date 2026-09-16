@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Navbar from "@/components/Navbar";
 import { ProductiveHub, type SampleLink, type WritingTab } from "../productive-hub";
-import { findTaskType } from "@/data/drills/productive/task-types";
+import { findTaskType, TASK1_TYPES, TASK2_TYPES } from "@/data/drills/productive/task-types";
+import { sessionSize } from "@/data/drills/productive/session";
 import { allWritingSamples } from "@/data/writing/samples";
 import { overallFromCriteria } from "@/lib/ielts-rubric";
 import { ogImages } from "@/lib/og";
@@ -20,6 +21,19 @@ export const metadata: Metadata = {
 };
 
 const TABS: WritingTab[] = ["task-1", "task-2"];
+
+/**
+ * Questions per type, counted here for the same reason the samples are
+ * resolved here: `sessionSize` reads `task-content.ts`, and the hub is a
+ * client component. Fourteen integers travel instead of the corpus.
+ */
+function typeSizes(): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const t of [...TASK1_TYPES, ...TASK2_TYPES]) {
+    out[`${t.task}:${t.slug}`] = sessionSize(t.task, t.slug);
+  }
+  return out;
+}
 
 /**
  * The marked samples, resolved here so the corpus never reaches the browser.
@@ -45,7 +59,7 @@ export default async function WritingDrillsPage({
   return (
     <div className="min-h-screen bg-background text-foreground flex-col transition-colors duration-300">
       <Navbar />
-      <ProductiveHub skill="writing" tab={active} samples={sampleLinks()} />
+      <ProductiveHub skill="writing" tab={active} samples={sampleLinks()} sizes={typeSizes()} />
     </div>
   );
 }

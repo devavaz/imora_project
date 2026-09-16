@@ -8,83 +8,41 @@ import { FLAGS } from "@/lib/flags";
 import { DraggableSheet, type SnapKey } from "./draggable-sheet";
 
 /**
- * "How this app works" — a global launcher that opens the walkthrough video
- * in a draggable sheet instead of a fixed modal.
+ * "How this app works" — the dashboard launcher that opens the walkthrough
+ * video in a draggable sheet instead of a fixed modal.
  *
  * The point of dragging is the peek state: pull the sheet down to a small
  * strip and it keeps playing while you actually try the thing it just
  * explained, instead of forcing watch → close → try-to-remember. Drag it
  * back up to focus on it again. See `draggable-sheet.tsx` for the mechanics.
  *
- * Same route-hiding rationale as `FeedbackButton`: fullscreen exam/drill UI
- * and lesson players already claim fixed screen edges, and a second fixed
- * button there is a collision, not a feature.
+ * It launches on the dashboard (`/home`) and nowhere else. A fixed button on
+ * every route is a fixed button on top of something: the exam and drill
+ * players, the lesson stage and the kasb map all claim their own screen
+ * edges, and a launcher parked over them is a collision rather than a
+ * feature. One place, one video — the reader learns where it lives instead
+ * of meeting it everywhere.
  */
 
-const HIDDEN_ROUTES = [
-  "/tests/listening",
-  "/tests/reading",
-  "/tests/writing",
-  "/tests/speaking",
-  "/drills/",
-  "/grammar",
-  "/general/grammar",
-];
+const HOME_ROUTE = "/home";
 
-// Which walkthrough plays depends on which part of the app the reader opened
-// it from — a Home tour doesn't explain the Kasb map. Checked in order
-// against the pathname; the first prefix match wins, first item unreachable
-// last. Anything not listed (home, profile, progress, news, …) gets the
-// `home` default rather than a section of its own — a file per top-level
-// route would mean producing and maintaining two dozen videos for areas that
-// don't need their own tour.
-//
-// `/grammar` and `/general/grammar` are declared here for when a future
-// change lets the button surface on those routes — today they're always in
-// HIDDEN_ROUTES above, so `grammar.mp4` is never actually requested.
-const VIDEO_SECTIONS: [prefix: string, section: string][] = [
-  ["/tests", "tests"],
-  ["/drills", "drills"],
-  ["/grammar", "grammar"],
-  ["/general/grammar", "grammar"],
-  ["/admission", "admission"],
-  ["/kasb", "kasb"],
-  ["/planner", "planner"],
-];
+// One file, same convention as the rest of the public bucket (bbc/timings,
+// drills/maps) — no per-asset env var to add. No configured bucket → no
+// button: a launcher pointed at a 404 is worse than no launcher.
+const VIDEO_URL = process.env.NEXT_PUBLIC_R2_PUBLIC_URL
+  ? `${process.env.NEXT_PUBLIC_R2_PUBLIC_URL}/app/how-to-use/home.mp4`
+  : null;
 
-function sectionForPath(pathname: string): string {
-  return VIDEO_SECTIONS.find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? "home";
-}
-
-// One file per section, same convention throughout — no per-asset env var to
-// add, same shape as bbc/timings and drills/maps under the public bucket. No
-// configured bucket → no button: a launcher pointed at a 404 is worse than no
-// launcher.
-function videoUrlForSection(section: string): string | null {
-  return process.env.NEXT_PUBLIC_R2_PUBLIC_URL
-    ? `${process.env.NEXT_PUBLIC_R2_PUBLIC_URL}/app/how-to-use/${section}.mp4`
-    : null;
-}
-
-const R2_CONFIGURED = !!process.env.NEXT_PUBLIC_R2_PUBLIC_URL;
-
-const RESUME_KEY = (section: string) => `imora.howToUse.t.${section}`;
+const RESUME_KEY = "imora.howToUse.t.home";
 
 export default function HowToUseButton() {
   const pathname = usePathname() ?? "";
   const [open, setOpen] = useState(false);
   const [entered, setEntered] = useState(false);
   const [snap, setSnap] = useState<SnapKey>("half");
-  // Captured at the moment the button is pressed, not tracked live against
-  // `pathname` while the sheet is open — the whole point of "peek" is
-  // dragging the sheet small and navigating on to try the thing it just
-  // explained, and a live section would swap the video out from under that.
-  const [section, setSection] = useState("home");
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  const hiddenOnRoute = HIDDEN_ROUTES.some((p) => pathname.startsWith(p));
-  const visible = FLAGS.howToUseVideo && R2_CONFIGURED && !hiddenOnRoute;
-  const videoUrl = videoUrlForSection(section);
+  const visible = FLAGS.howToUseVideo && !!VIDEO_URL && pathname === HOME_ROUTE;
 
   useEffect(() => {
     if (!visible) return;
@@ -102,8 +60,7 @@ export default function HowToUseButton() {
     const video = videoRef.current;
     if (!open || !video) return;
 
-    const resumeKey = RESUME_KEY(section);
-    const saved = Number(localStorage.getItem(resumeKey) || 0);
+    const saved = Number(localStorage.getItem(RESUME_KEY) || 0);
     const onLoaded = () => {
       if (saved > 1 && saved < video.duration - 2) video.currentTime = saved;
     };
@@ -113,7 +70,7 @@ export default function HowToUseButton() {
     const onTime = () => {
       if (video.currentTime - lastSaved < 4) return;
       lastSaved = video.currentTime;
-      localStorage.setItem(resumeKey, String(video.currentTime));
+      localStorage.setItem(RESUME_KEY, String(video.currentTime));
     };
     video.addEventListener("timeupdate", onTime);
 
@@ -121,7 +78,7 @@ export default function HowToUseButton() {
       video.removeEventListener("loadedmetadata", onLoaded);
       video.removeEventListener("timeupdate", onTime);
     };
-  }, [open, section]);
+  }, [open]);
 
   // Dropping to peek is "keep playing, small"; closing outright pauses it —
   // nobody wants a hidden voiceover still running in the background.
@@ -143,7 +100,6 @@ export default function HowToUseButton() {
           // `snap` copy — kept only to gate native video `controls` — has to
           // be told the same thing at the one place `open` actually flips.
           setSnap("half");
-          setSection(sectionForPath(pathname));
           setOpen(true);
         }}
         aria-label="How this app works"
@@ -187,15 +143,10 @@ export default function HowToUseButton() {
             always exactly at the top of the content, which is the only part
             a peek ever shows. */}
         <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-xl bg-black">
-          {videoUrl && (
+          {VIDEO_URL && (
             <video
-              // Keyed so a section change (a click while a previous sheet's
-              // video was mid-teardown, or simply a different open) mounts a
-              // fresh element — reusing one across `src` changes can leave a
-              // stale frame or a paused state from the last section's video.
-              key={section}
               ref={videoRef}
-              src={videoUrl}
+              src={VIDEO_URL}
               className="absolute inset-0 h-full w-full object-cover object-top"
               controls={snap !== "peek"}
               autoPlay

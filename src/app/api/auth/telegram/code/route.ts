@@ -22,6 +22,10 @@ export async function POST(request: Request) {
     scope: "auth.telegram.code",
     limit: 10,
     windowMs: 60_000,
+    // Shared, and the clearest case for it: this budget is the entire wall
+    // against guessing a 6-digit code. Counted per instance it is 10/min times
+    // however many are warm, and the wall weakens with traffic.
+    shared: true,
   });
   if (limited) return limited;
 

@@ -54,6 +54,7 @@ export function LessonChrome({
   readerScale,
   readPercent: readPercentProp,
   aside,
+  asideClassName = "mx-auto max-w-[32rem]",
   asideLabel = "Mashq",
   footer,
   variant = "article",
@@ -99,6 +100,8 @@ export function LessonChrome({
   readPercent?: number;
   /** Right pane in `split` — the knowledge-check quiz on courses. */
   aside?: ReactNode;
+  /** Width of the `aside` content inside its pane. Defaults to a centred 32rem column (courses); pass `"w-full"` to let it fill the pane. */
+  asideClassName?: string;
   /** Mobile tab label for the right pane. */
   asideLabel?: string;
   /** Rendered below the bottom rule (article) or pinned under the right pane (split). */
@@ -276,7 +279,7 @@ export function LessonChrome({
             style={{ width: `${100 - leftPercent}%` }}
           >
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-8 max-md:px-4 max-md:py-6">
-              <div className="mx-auto max-w-[32rem]">{aside}</div>
+              <div className={asideClassName}>{aside}</div>
             </div>
             {footer ? (
               <div className={`hidden shrink-0 items-center justify-end gap-3 border-t ${SPLIT_RULE} bg-background px-6 py-4 md:flex`}>

@@ -15,6 +15,8 @@ export async function POST(req: Request) {
     scope: "referrals.apply",
     limit: 8,
     windowMs: 60_000,
+    // Shared: attaches a discount, so a guessed code costs real money.
+    shared: true,
   });
   if (limited) return limited;
 

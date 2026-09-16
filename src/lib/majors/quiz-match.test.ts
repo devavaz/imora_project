@@ -280,7 +280,7 @@ describe("the URL code", () => {
 });
 
 describe("a career result seeds the interest channel", () => {
-  it("reads /kasb/test's own code", () => {
+  it("reads /job/test's own code", () => {
     // The two decks ask the same twenty-four interest items, so a reader who
     // has taken the career quiz should not be asked them again.
     const career = "5" + "0".repeat(12);
