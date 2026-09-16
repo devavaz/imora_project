@@ -9,8 +9,8 @@
  * to write their own. This module is what turns the first into the second's
  * replacement.
  *
- * **Pure and content-free on purpose.** `LessonBody` computes ids in the
- * browser from the blocks it was handed; the API route and the plan page
+ * **Pure and content-free on purpose.** `LessonSteps` computes ids in the
+ * browser from the blocks it was handed; the API route and the Telegram nudge
  * compute the same ids on the server from `bodies.ts`. Importing that module is
  * 4.2MB (see its header), so the shared half must not touch it — only the
  * `AdmissionLessonBlock` *type*, which erases at build.
@@ -34,7 +34,11 @@ export interface PlanActionItem {
   kind: "checklist" | "task";
   /** A task block's title; checklists are ungrouped. */
   group?: string;
-  /** Where it sits in the body — how `LessonBody` finds an item's id again. */
+  /**
+   * Where it sits in the body. Nothing renders from these now that the article
+   * draws no to-dos, but they are what makes the walk's order — and so which
+   * repeat gets a `~2` — reproducible and debuggable.
+   */
   blockIndex: number;
   itemIndex: number;
 }
@@ -104,19 +108,6 @@ export function lessonActionItems(blocks: AdmissionLessonBlock[]): PlanActionIte
     }
   });
   return items;
-}
-
-/**
- * `"<blockIndex>:<itemIndex>"` → id, for a renderer walking the blocks rather
- * than the flat list. Built from the same walk, so the two can never disagree
- * about which item a `~2` suffix belongs to.
- */
-export function lessonActionItemIndex(blocks: AdmissionLessonBlock[]): Map<string, string> {
-  const map = new Map<string, string>();
-  for (const item of lessonActionItems(blocks)) {
-    map.set(`${item.blockIndex}:${item.itemIndex}`, item.id);
-  }
-  return map;
 }
 
 /** How many things this lesson asks the reader to do. */

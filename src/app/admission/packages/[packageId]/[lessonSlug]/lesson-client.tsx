@@ -239,12 +239,9 @@ export function LessonClient({
     >
       <div className="space-y-6">
         <LessonVideo video={lesson.video} title={lesson.title} accent={accent} />
-        <LessonBody
-          blocks={blocks}
-          accent={accent}
-          packageSlug={pkg.slug}
-          lessonSlug={lesson.slug}
-        />
+        {/* No slugs: the body draws no tickable item any more, so it needs no
+            tick map. Every to-do is `LessonSteps`' in the pane beside it. */}
+        <LessonBody blocks={blocks} accent={accent} />
       </div>
     </LessonChrome>
     </ProExamGate>
