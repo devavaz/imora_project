@@ -1,7 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo } from "react";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+} from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import type { AnswerValue } from "@/lib/scoring";
 import { C, CD_FONT, hasAnswer } from "./cd-exam-shared";
@@ -160,7 +164,7 @@ export function CdExamNav({
           disabled={prevDisabled}
           tone="secondary"
         >
-          <ArrowLeft size={26} strokeWidth={3} />
+          <ArrowLeft size={26} />
         </NavArrow>
         <NavArrow
           label="Next question"
@@ -168,7 +172,7 @@ export function CdExamNav({
           disabled={nextDisabled}
           tone="primary"
         >
-          <ArrowRight size={26} strokeWidth={3} />
+          <ArrowRight size={26} />
         </NavArrow>
       </div>
 
@@ -343,7 +347,7 @@ export function CdExamNav({
               style={{ width: 16, height: 16 }}
             />
           ) : (
-            review.icon ?? <Check size={18} strokeWidth={3.2} />
+            review.icon ?? <Check size={18} />
           )}
         </span>
       </button>

@@ -1,7 +1,12 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import { Monitor, Pause, Play, Volume2 } from "lucide-react";
+import {
+  Monitor,
+  Pause,
+  Play,
+  SpeakerHigh,
+} from "@phosphor-icons/react";
 import type { ExamClock } from "./exam-clock";
 import { C, CD_FONT, formatRemaining } from "./cd-exam-shared";
 
@@ -107,7 +112,7 @@ export function CdPauseOverlay({
   return (
     <Overlay label={title}>
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#f1f1f1]">
-        <Pause size={20} strokeWidth={2.4} color={C.inkSoft} />
+        <Pause size={20} color={C.inkSoft} />
       </div>
       <h3 className="mt-4 font-bold" style={{ fontSize: 17 }}>
         {title}
@@ -160,7 +165,7 @@ export function CdStartGate({
   return (
     <Overlay label={title} width={440}>
       <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#f1f1f1]">
-        {icon ?? <Volume2 size={24} strokeWidth={2.2} color={C.inkSoft} />}
+        {icon ?? <SpeakerHigh size={24} color={C.inkSoft} />}
       </div>
       <h3 className="mt-4 font-bold" style={{ fontSize: 18 }}>
         {title}
@@ -177,7 +182,7 @@ export function CdStartGate({
         className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-md font-bold text-white transition-colors hover:bg-[#333]"
         style={{ background: C.next, fontSize: 15 }}
       >
-        <Play size={16} strokeWidth={2.6} /> {actionLabel}
+        <Play size={16} /> {actionLabel}
       </button>
       {secondaryAction && (
         <button
@@ -186,7 +191,7 @@ export function CdStartGate({
           className="mt-3 inline-flex items-center justify-center gap-1.5 underline underline-offset-2 transition-colors hover:text-black"
           style={{ fontSize: 13, color: C.inkMuted }}
         >
-          {secondaryAction.icon ?? <Monitor size={14} strokeWidth={2.2} />}
+          {secondaryAction.icon ?? <Monitor size={14} />}
           {secondaryAction.label}
         </button>
       )}

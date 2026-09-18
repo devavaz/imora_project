@@ -7,7 +7,10 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { ArrowRight, Link2 } from "lucide-react";
+import {
+  ArrowRight,
+  Link,
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import {
@@ -185,7 +188,7 @@ export function CollocationsClient() {
     return (
       <SessionExit>
         <FocusEmpty
-          icon={<Link2 className="h-8 w-8" strokeWidth={2} />}
+          icon={<Link className="h-8 w-8" />}
           focusTitle={focusTitle(focus.id)}
           need={OPTIONS}
         />

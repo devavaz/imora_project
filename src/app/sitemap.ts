@@ -114,7 +114,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     {
       // The quiz is the door most readers should come through, so it outranks
       // the field maps it feeds.
-      url: `${siteUrl}/kasb/test`,
+      url: `${siteUrl}/job/test`,
       lastModified: now,
       changeFrequency: "monthly" as const,
       priority: 0.9,
@@ -137,13 +137,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     ...FIELDS.flatMap((f) => [
     {
-      url: `${siteUrl}/kasb/${f.slug}`,
+      url: `${siteUrl}/job/${f.slug}`,
       lastModified: now,
       changeFrequency: "weekly" as const,
       priority: 0.8,
     },
     ...fieldJobsBare(f.slug).map((job) => ({
-      url: `${siteUrl}/kasb/${f.slug}/${job.id}`,
+      url: `${siteUrl}/job/${f.slug}/${job.id}`,
       lastModified: now,
       changeFrequency: "monthly" as const,
       priority: 0.7,

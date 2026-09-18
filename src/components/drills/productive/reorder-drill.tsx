@@ -40,6 +40,15 @@ import { TaskCard } from "./deck-drill";
 /** Snappy but soft — a sentence should feel dropped into place, not fired at it. */
 const SPRING = { type: "spring", stiffness: 480, damping: 32 } as const;
 
+/** What a cohesion round proved, for the run that owns it. */
+export interface CohesionSummary {
+  /** Tries taken to get the paragraph in order — 1 is a clean rebuild. */
+  orderAttempts: number;
+  /** Linking words chosen right first time, out of the round's gaps. */
+  linkingFirstTry: number;
+  linkingTotal: number;
+}
+
 export default function ReorderDrill({
   kind,
   sets,
@@ -53,8 +62,10 @@ export default function ReorderDrill({
   /**
    * Called instead of showing this drill's own receipt — the run continues
    * straight into another activity. See `DeckDrill`'s prop of the same name.
+   * What this round proved travels with it, because the run's session is
+   * written at the far end and this screen is gone by then.
    */
-  onSessionComplete?: () => void;
+  onSessionComplete?: (summary: CohesionSummary) => void;
 }) {
   const [screen, setScreen] = useState<"brief" | "order" | "gaps" | "done">(autoStart ? "order" : "brief");
   const [round, setRound] = useState(0);
@@ -100,6 +111,17 @@ export default function ReorderDrill({
       <Receipt
         kind={kind}
         title={attempts === 0 ? "Paragraph rebuilt first time" : `Rebuilt after ${attempts + 1} tries`}
+        record={{
+          score: { correct: first, outOf: deckResults.length, unit: "linking words" },
+          worked: true,
+          details: {
+            round: "cohesion",
+            paragraph: set.reorder.id,
+            orderAttempts: attempts + 1,
+            linkingFirstTry: first,
+            linkingTotal: deckResults.length,
+          },
+        }}
         note="Claim, support, example, link. If the order felt obvious, that is the shape to write in."
         stats={
           <>
@@ -125,7 +147,14 @@ export default function ReorderDrill({
           onDone={(r) => {
             setDeckResults(r);
             if (onSessionComplete) {
-              onSessionComplete();
+              // `r`, not `deckResults` — the state set on the line above is
+              // still the previous render's value inside this closure, and a
+              // run reported from it would file zero linking words every time.
+              onSessionComplete({
+                orderAttempts: attempts + 1,
+                linkingFirstTry: r.filter((x) => x.firstTry).length,
+                linkingTotal: r.length,
+              });
               return;
             }
             setScreen("done");
@@ -239,7 +268,17 @@ export default function ReorderDrill({
                           whileTap={{ scale: 0.97 }}
                           onClick={() => {
                             setMarks(null);
-                            setPlaced((p) => [...p, i]);
+                            // Guarded, because a tapped tile is not gone yet:
+                            // `AnimatePresence` keeps it mounted and tappable
+                            // while it animates out, and `popLayout` leaves it
+                            // sitting where the finger already is. A second tap
+                            // inside that window placed the same sentence in two
+                            // slots — which also cost some other sentence its
+                            // slot, emptied the bank, and left a paragraph that
+                            // could not be made right without undoing it.
+                            setPlaced((p) =>
+                              p.includes(i) || p.length >= set.reorder.sentences.length ? p : [...p, i],
+                            );
                           }}
                           className="w-full rounded-xl border border-border bg-background px-3.5 py-3 text-left text-[15px] leading-relaxed transition-colors hover:border-primary/40 hover:bg-primary/[0.04]"
                         >

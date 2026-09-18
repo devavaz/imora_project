@@ -323,8 +323,8 @@ export type Track = {
  * which meant the answer was only ever found by someone who had already walked
  * into the question.
  *
- * `/kasb/test`'s match has to be checked before Job Map's, and Job Map's has to
- * exclude it: `/kasb/test` starts with `/kasb`, so a bare prefix test lights
+ * `/job/test`'s match has to be checked before Job Map's, and Job Map's has to
+ * exclude it: `/job/test` starts with `/job`, so a bare prefix test lights
  * both rows at once.
  *
  * Study Abroad carries all three of the admission hub's panes, not one row onto
@@ -367,19 +367,19 @@ const FUTURE_GROUP: NavGroup = {
       header: "Career",
       items: [
         {
-          href: "/kasb/test",
+          href: "/job/test",
           label: "Career Quiz",
           icon: Compass,
           badge: "new",
-          match: (p) => p.startsWith("/kasb/test"),
+          match: (p) => p.startsWith("/job/test"),
         },
         /* No badge, and not an oversight — see the note on the section above.
            The row directly overhead already marks Career NEW. */
         {
-          href: "/kasb",
+          href: "/job",
           label: "Job Map",
           icon: Signpost,
-          match: (p) => p.startsWith("/kasb") && !p.startsWith("/kasb/test"),
+          match: (p) => p.startsWith("/job") && !p.startsWith("/job/test"),
         },
       ],
     },
@@ -397,7 +397,7 @@ const FUTURE_GROUP: NavGroup = {
           href: "/majors",
           label: "Majors Map",
           icon: MapTrifold,
-          // The same trap the header describes for `/kasb`: `/majors/test`
+          // The same trap the header describes for `/job`: `/majors/test`
           // starts with `/majors`, so a bare prefix would light both rows.
           match: (p) => p.startsWith("/majors") && !p.startsWith("/majors/test"),
         },
@@ -702,7 +702,7 @@ export const TRACKS: Track[] = [
       },
       /* Future's only door on a phone. The rail is desktop-only, so the group
          row that carries these seven surfaces at ≥901px does not exist here,
-         and `/kasb` and `/admission` used to be reached through a bottom bar
+         and `/job` and `/admission` used to be reached through a bottom bar
          of their own that a track switch swapped in — a bar this rail no
          longer has any way to summon.
 
@@ -721,11 +721,11 @@ export const TRACKS: Track[] = [
          longest of the six labels is "Profile" at 32.4px. A seventh slot cuts
          the cell to 54.3px — 38.3px of text — and starts truncating. */
       {
-        href: "/kasb",
+        href: "/job",
         label: "Future",
         icon: RocketLaunch,
         match: (p) =>
-          p.startsWith("/kasb") ||
+          p.startsWith("/job") ||
           p.startsWith("/majors") ||
           p.startsWith("/admission"),
       },
@@ -761,7 +761,7 @@ export const SHARED_SECTIONS: NavSection[] = [
   {
     header: "Progress",
     items: [
-      { href: "/progress/attempts", label: "My Progress", icon: ChartLineUp },
+      { href: "/progress", label: "My Progress", icon: ChartLineUp },
       { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
     ],
   },
@@ -781,7 +781,7 @@ const TRACK_PREFIX: Array<[TrackId, string]> = [["general", "/general"]];
  * /leaderboard, /profile) fall through to IELTS, which is right while it is
  * the only track that shows them.
  *
- * One prefix left, now that `/kasb` and `/admission` fall through to the main
+ * One prefix left, now that `/job` and `/admission` fall through to the main
  * rail like every other path. Longest-prefix matching is not needed and would
  * hide a collision rather than fix it: no track's prefix is inside another's.
  * Keep it that way — /general is the English namespace.

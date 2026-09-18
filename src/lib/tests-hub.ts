@@ -9,6 +9,9 @@
  */
 
 import { useSyncExternalStore } from "react";
+import { useSearchParams } from "next/navigation";
+
+import { readPlanReturn } from "@/lib/plan-return";
 
 export const TESTS_HUB_STORAGE_KEY = "imora.tests-hub";
 
@@ -93,11 +96,24 @@ export function readTestsHubHref(): string {
   return "/tests";
 }
 
-/** Client hook: server + first paint use `/tests`; after hydrate, stored path. */
+/**
+ * Where Exit goes: server + first paint use `/tests`; after hydrate, the
+ * stored hub path — unless the study plan sent the reader here, in which case
+ * it is the plan.
+ *
+ * The `?from=` check comes first because it is the stronger claim. The stored
+ * hub path answers "where was I browsing before this exam?", which is the
+ * right question for someone who picked the paper off the shelf and the wrong
+ * one for someone whose plan handed it to them: their list is the plan, and it
+ * may be a shelf they have never opened. Both are remembered, so switching
+ * between the two ways in never loses either.
+ */
 export function useTestsHubHref(): string {
-  return useSyncExternalStore(
+  const planReturn = readPlanReturn(useSearchParams());
+  const stored = useSyncExternalStore(
     () => () => {},
     readTestsHubHref,
     () => "/tests",
   );
+  return planReturn ?? stored;
 }

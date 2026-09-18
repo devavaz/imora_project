@@ -57,6 +57,13 @@ const CITED: UniRow = {
   updated: "2026-09-08",
 };
 
+/**
+ * A fixed "today" for every render below. These tests are about citations, and
+ * a real clock would quietly change what they assert the day a fixture's
+ * deadline passes.
+ */
+const TODAY = "2026-01-01";
+
 const SAMPLE: UniRow = { ...CITED, id: "sample-ba", sources: undefined };
 
 /** The same university at the other level — two rows, two sets of figures. */
@@ -72,10 +79,10 @@ const MASTER: UniRow = {
 describe("the sample banner", () => {
   it("appears only when the list is running on the fixture", () => {
     const withSample = renderToStaticMarkup(
-      <UniversityList universities={[SAMPLE]} sample />,
+      <UniversityList universities={[SAMPLE]} sample today={TODAY} />,
     );
     const withCorpus = renderToStaticMarkup(
-      <UniversityList universities={[CITED]} sample={false} />,
+      <UniversityList universities={[CITED]} sample={false} today={TODAY} />,
     );
     expect(withSample).toContain("Sample data.");
     expect(withCorpus).not.toContain("Sample data.");
@@ -85,7 +92,7 @@ describe("the sample banner", () => {
 describe("the degree filter", () => {
   it("shows bachelor's rows by default and hides the master's row", () => {
     const html = renderToStaticMarkup(
-      <UniversityList universities={[CITED, MASTER]} sample={false} />,
+      <UniversityList universities={[CITED, MASTER]} sample={false} today={TODAY} />,
     );
     /* Both rows are the same university, so what tells them apart is their
        figures: the bachelor's deadline is on screen and the master's is not. */
@@ -95,7 +102,7 @@ describe("the degree filter", () => {
 
   it("counts distinct universities in the header, not rows", () => {
     const html = renderToStaticMarkup(
-      <UniversityList universities={[CITED, MASTER]} sample={false} />,
+      <UniversityList universities={[CITED, MASTER]} sample={false} today={TODAY} />,
     );
     expect(html).toContain("for 1");
     expect(html).toContain("university");
@@ -108,14 +115,14 @@ describe("a researched row", () => {
      screenful of expanded detail per university. */
   it("keeps the citations out of the closed list", () => {
     const html = renderToStaticMarkup(
-      <UniversityList universities={[CITED]} sample={false} />,
+      <UniversityList universities={[CITED]} sample={false} today={TODAY} />,
     );
     expect(html).not.toContain("Fees and application dates");
   });
 
   it("shows scholarship coverage and name in the comparison table", () => {
     const html = renderToStaticMarkup(
-      <UniversityList universities={[CITED]} sample={false} />,
+      <UniversityList universities={[CITED]} sample={false} today={TODAY} />,
     );
     expect(html).toContain("Scholarship");
     expect(html).toContain("70%");

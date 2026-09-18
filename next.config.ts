@@ -94,7 +94,12 @@ const nextConfig: NextConfig = {
     "/api/cambridge-audio": CAMBRIDGE_BOOKS,
     "/api/admin/cambridge-assets": CAMBRIDGE_BOOKS,
     "/api/speaking/cues": CAMBRIDGE_BOOKS,
-    "/api/planner/**": CAMBRIDGE_BOOKS,
+    // The planner reads the book index for its catalog, and — since the plan
+    // can now schedule a grammar node — the curriculum lesson bodies too, to
+    // know which nodes are written. Without the second entry the directory is
+    // missing in the function, `writtenCurriculumIds()` returns nothing, and
+    // grammar simply never appears in a plan, silently and only in production.
+    "/api/planner/**": [...CAMBRIDGE_BOOKS, ...CURRICULUM_LESSONS],
     "/grammar": CURRICULUM_LESSONS,
     "/grammar/**": CURRICULUM_LESSONS,
     // The lesson-XP route resolves a curriculum node by reading its body off
@@ -161,7 +166,6 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: [
       "@phosphor-icons/react",
-      "lucide-react",
       "firebase",
       "firebase/app",
       "firebase/auth",
@@ -214,6 +218,10 @@ const nextConfig: NextConfig = {
   //  - upload.wikimedia.org / firebasestorage / storage.googleapis → drill images
   //  - lh3.googleusercontent.com → Google avatars; t.me → Telegram avatars
   //    (photoURL minted in /api/auth/telegram/code)
+  //    The browser holds this socket itself (Vercel cannot), so it is the one
+  //    external origin the *page* talks to rather than the server. Ephemeral
+  //    token only; the API key never leaves the server.
+  //    See src/lib/speaking/live/client.ts.
   //  - /__/auth/* (proxied Firebase auth helper) gets a looser scoped policy —
   //    the helper page loads Google's own JS from apis.google.com / gstatic.
   // script-src keeps 'unsafe-inline' for Next's bootstrap inline scripts; a
@@ -300,6 +308,20 @@ const nextConfig: NextConfig = {
       // hands its ranking over rather than competing with the new one — it has
       // been in the sitemap, and it is what any existing link points at.
       { source: "/curriculum", destination: "/grammar", permanent: true },
+      // The career map moved off /kasb. Permanent, and the wildcard matters
+      // more here than it did for /grammar: every field and every one of the
+      // ~890 job pages was in the sitemap under the old prefix, so the whole
+      // subtree has ranking to hand over, not just the hub. Everything behind
+      // the route still says `kasb` on purpose — `src/data/kasb/**`,
+      // `src/lib/kasb/**`, `/api/kasb/*`, the `imora.kasb.*` storage keys and
+      // the `kasb:*` scripts — the same split /grammar keeps over
+      // `src/data/curriculum/**`. The URL is a name; the key is a record.
+      { source: "/kasb", destination: "/job", permanent: true },
+      { source: "/kasb/:path*", destination: "/job/:path*", permanent: true },
+      // Attempts are the whole of /progress, so the extra segment was a hub
+      // with one child. Permanent — the sidebar's "My Progress" pointed here,
+      // so the URL is in readers' history and their open tabs.
+      { source: "/progress/attempts", destination: "/progress", permanent: true },
       // The admission plan page is gone — a lesson's steps are ticked in the
       // lesson itself now. Permanent, because Telegram nudges already sitting
       // in readers' chats link here, and a 404 there is the last thing a

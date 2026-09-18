@@ -23,7 +23,7 @@ export const metadata = {
  * param the client reads, so this builds once.
  *
  * The corpus is read here and handed down rather than imported by the
- * catalogue, which is a client component: the same rule `/kasb`'s pages keep.
+ * catalogue, which is a client component: the same rule `/job`'s pages keep.
  * It costs little today and it is the only shape that still works once the
  * researched half is merged in on the server.
  *

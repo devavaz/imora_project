@@ -21,6 +21,8 @@ export async function POST(req: Request) {
     scope: "invites.claim",
     limit: 5,
     windowMs: 60_000,
+    // Shared: a claim grants Pro days, which is the invite economy's payout.
+    shared: true,
   });
   if (limited) return limited;
 

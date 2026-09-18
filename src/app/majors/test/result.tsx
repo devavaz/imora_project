@@ -27,6 +27,10 @@ const COPY = {
   },
   openMap: { uz: "Xaritada koʻrish", en: "See them on the map" },
   again: { uz: "Qaytadan", en: "Take it again" },
+  // The consultation this result leads to. Offered here rather than before the
+  // quiz because this is the moment the question changes from "what suits me"
+  // to "what do I actually do now", which is the one a person wants to ask out
+  // loud — and the one a list of six plates cannot answer.
   survivors: { uz: "shartlaringga mos", en: "fit your conditions" },
   top: { uz: "Eng yaqini", en: "Closest" },
   years: { uz: "yil", en: "yrs" },

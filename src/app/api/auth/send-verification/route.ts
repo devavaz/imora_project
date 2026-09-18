@@ -81,6 +81,9 @@ export async function POST(req: Request) {
       limit: 30,
       windowMs: 5 * 60 * 1000,
       scope: "send-verification-anon",
+      // Shared: an unauthenticated flood wall. Per-instance it multiplies by
+      // the instance count, which is the opposite of what a flood wall is for.
+      shared: true,
     });
     if (flooding) return flooding;
     return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
@@ -90,6 +93,8 @@ export async function POST(req: Request) {
     limit: 3,
     windowMs: 5 * 60 * 1000,
     scope: "send-verification",
+    // Shared: sends mail. Same reason as the reset route.
+    shared: true,
   });
   if (limited) return limited;
 

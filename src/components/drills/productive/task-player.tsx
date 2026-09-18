@@ -1,19 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import { cohesionForType, examinerForType, setsForType } from "@/data/drills/productive/task-content";
-import { sprintPromptsForType } from "@/data/drills/productive/content";
-import { sessionFor } from "@/data/drills/productive/session";
+import { dealOpening } from "@/data/drills/productive/deal";
+import type { TaskTypeContent } from "@/data/drills/productive/session";
 import type { TaskType } from "@/data/drills/productive/task-types";
+import type { ExerciseResult } from "@/lib/exercises/types";
 import { VisualView } from "@/lib/writing/visuals";
 import DeckDrill, { type DeckSet } from "./deck-drill";
-import ExaminerDrill from "./examiner-drill";
-import ReorderDrill from "./reorder-drill";
+import OverviewSprint from "./overview-sprint";
+import PlanDrill, { type PlanSummary } from "./plan-drill";
+import ExaminerDrill, { type ExaminerSummary } from "./examiner-drill";
+import ReorderDrill, { type CohesionSummary } from "./reorder-drill";
 import { ProductiveBoard } from "./shell";
 import SprintDrill from "./sprint-drill";
 
-type Phase = "deck" | "cohesion" | "examiner" | "sprint";
+type Phase = "deck" | "overview" | "plan" | "cohesion" | "examiner" | "sprint";
 
 /**
  * A Task 1 or Task 2 question type: the deck, with the dealt visual above it.
@@ -42,46 +44,147 @@ type Phase = "deck" | "cohesion" | "examiner" | "sprint";
  * The one deliberate pause is sprint's own "Start" — a three-minute
  * countdown beginning the instant a reader lands on the screen would be
  * worse than the merge is trying to fix, so it keeps its brief.
+ *
+ * **`content` arrives as a prop, resolved by the page.** It used to call
+ * `setsForType` / `cohesionForType` / `examinerForType` / `sessionFor`
+ * directly, and each of those reaches into `task-content.ts` — the barrel
+ * over every Task 1 and Task 2 set on the paper. This is a client
+ * component, so that shipped 768KB of corpus to the browser to run one
+ * type. The two `[type]/page.tsx` files are statically generated server
+ * components; they call `taskTypeContent()` and hand down the one type's
+ * slice. `./deal` is the only data module left here and it reads no
+ * content at all.
  */
-export default function TaskTypePlayer({ type }: { type: TaskType }) {
+export default function TaskTypePlayer({
+  type,
+  content,
+}: {
+  type: TaskType;
+  content: TaskTypeContent;
+}) {
   const [phase, setPhase] = useState<Phase>("deck");
+  /**
+   * What the run has proved so far, and when it opened.
+   *
+   * A Task 2 run shows one receipt, at the very end, so three of its four
+   * activities are over and off the screen before anything is written down.
+   * Each phase hands its numbers here on the way past and the sprint files
+   * the lot as one session — one run, one attempt in the feed, one XP award,
+   * rather than four sessions for what the reader experienced as one sitting.
+   */
+  const [log, setLog] = useState<Record<string, unknown>>({});
+  const [startedAt, setStartedAt] = useState(0);
+  /** The topic the reel dealt, named on the session the sprint writes. */
+  const dealt = useRef<string | null>(null);
+  /**
+   * The dealt topic's id, in state rather than in the ref beside it.
+   *
+   * Task 1's run only continues past the deck when the topic the reel dealt
+   * has an overview sprint, and 18% of the corpus has none (`overview-item.ts`
+   * derives them and takes what it can get). So whether the deck hands on or
+   * shows its own receipt is decided by *which chart came up* — which the deck
+   * reports on start, one render before it could possibly finish. A ref would
+   * not re-render the deck with the right `onSessionComplete`.
+   */
+  const [dealtId, setDealtId] = useState<string | null>(null);
+  /** Bumped by "Another set", to remount the deck and deal again. */
+  const [run, setRun] = useState(0);
   const label = type.task === 1 ? "The visual" : "The question";
-  const topics: DeckSet[] = setsForType(type.task, type.slug).map((s) => ({
-    id: s.id,
-    title: s.title,
-    exercises: s.exercises,
-    contextLabel: label,
-    context: <VisualView visual={s.visual} />,
-  }));
+  // The type's own topics, in authoring order — `rounds` is those plus the
+  // language round, which the reel must never offer as a topic to deal.
+  const topics: DeckSet[] = content.rounds
+    .filter((r) => !r.skill)
+    .map((r) => ({
+      id: r.id,
+      title: r.title,
+      exercises: r.exercises,
+      contextLabel: label,
+      context: <VisualView visual={r.visual!} />,
+    }));
 
   // The steps a Task 2 run walks after the deck, in order — only the ones
   // this type has content for, always ending on sprint. Task 1 never builds
   // this list, so its deck keeps showing its own receipt exactly as before.
+  const overview = type.task === 1 && dealtId ? (content.overviews[dealtId] ?? null) : null;
   const sequence: Phase[] =
     type.task === 2
-      ? (["deck", cohesionForType(type.slug) ? "cohesion" : null, examinerForType(type.slug) ? "examiner" : null, "sprint"].filter(
-          Boolean,
-        ) as Phase[])
-      : ["deck"];
+      ? ([
+          "deck",
+          // Planning comes before every activity that produces prose, because
+          // that is where it comes on test day — and after the deck, because
+          // the deck is the warm-up that puts the type's moves in mind.
+          content.plan ? "plan" : null,
+          content.cohesion ? "cohesion" : null,
+          content.examiner ? "examiner" : null,
+          "sprint",
+        ].filter(Boolean) as Phase[])
+      : overview
+        ? ["deck", "overview"]
+        : ["deck"];
   const advance = () => {
     const next = sequence[sequence.indexOf(phase) + 1];
     if (next) setPhase(next);
   };
 
-  if (phase === "cohesion") {
-    const set = cohesionForType(type.slug)!;
+  const deckDone = (results: ExerciseResult[], seconds: number) => {
+    // The run opened when the deck did, which is `seconds` ago — the deck owns
+    // that clock and this is where it is handed over.
+    setStartedAt(Date.now() - seconds * 1000);
+    setLog({
+      topic: dealt.current,
+      deckQuestions: results.length,
+      deckFirstTry: results.filter((r) => r.firstTry).length,
+      deckRevealed: results.filter((r) => r.revealed).length,
+      deckAttempts: results.reduce((a, r) => a + r.attempts, 0),
+    });
+    advance();
+  };
+
+  const roundDone = (summary: CohesionSummary | ExaminerSummary | PlanSummary) => {
+    setLog((l) => ({ ...l, ...summary }));
+    advance();
+  };
+
+  if (phase === "overview" && overview) {
     return (
       <ProductiveBoard kind={type}>
-        <ReorderDrill kind={type} sets={[set]} autoStart onSessionComplete={advance} />
+        <OverviewSprint
+          kind={type}
+          sprint={overview}
+          autoStart
+          run={startedAt ? { startedAt, details: log } : undefined}
+          onAgain={() => {
+            setPhase("deck");
+            setDealtId(null);
+            setRun((n) => n + 1);
+          }}
+        />
+      </ProductiveBoard>
+    );
+  }
+
+  if (phase === "plan" && content.plan) {
+    return (
+      <ProductiveBoard kind={type}>
+        <PlanDrill kind={type} set={content.plan} autoStart onSessionComplete={roundDone} />
+      </ProductiveBoard>
+    );
+  }
+
+  if (phase === "cohesion") {
+    const set = content.cohesion!;
+    return (
+      <ProductiveBoard kind={type}>
+        <ReorderDrill kind={type} sets={[set]} autoStart onSessionComplete={roundDone} />
       </ProductiveBoard>
     );
   }
 
   if (phase === "examiner") {
-    const pair = examinerForType(type.slug)!;
+    const pair = content.examiner!;
     return (
       <ProductiveBoard kind={type}>
-        <ExaminerDrill kind={type} pairs={[pair]} autoStart onSessionComplete={advance} />
+        <ExaminerDrill kind={type} pairs={[pair]} autoStart onSessionComplete={roundDone} />
       </ProductiveBoard>
     );
   }
@@ -89,7 +192,11 @@ export default function TaskTypePlayer({ type }: { type: TaskType }) {
   if (phase === "sprint") {
     return (
       <ProductiveBoard kind={type}>
-        <SprintDrill kind={type} prompts={sprintPromptsForType(type.slug)} />
+        <SprintDrill
+          kind={type}
+          prompts={content.sprint}
+          run={startedAt ? { startedAt, details: log } : undefined}
+        />
       </ProductiveBoard>
     );
   }
@@ -97,22 +204,27 @@ export default function TaskTypePlayer({ type }: { type: TaskType }) {
   return (
     <ProductiveBoard kind={type}>
       <DeckDrill
+        key={run}
         kind={type}
         sets={topics}
         session={(openingId) => {
-          const rounds = sessionFor(type.task, type.slug, openingId);
-          const dealt = rounds[0];
+          const rounds = dealOpening(content.rounds, openingId);
+          const opener = rounds[0];
+          dealt.current = opener?.title ?? null;
+          setDealtId(opener?.id ?? null);
           return rounds.map((r) => ({
             id: r.id,
             // Every round wears the dealt topic's name, because every round
             // is about it. The strip must not start naming something else.
-            title: dealt?.title ?? r.title,
+            title: opener?.title ?? r.title,
             exercises: r.exercises,
             contextLabel: label,
-            context: <VisualView visual={r.visual ?? dealt?.visual ?? { kind: "prompt", text: "" }} />,
+            context: <VisualView visual={r.visual ?? opener?.visual ?? { kind: "prompt", text: "" }} />,
           }));
         }}
-        onSessionComplete={type.task === 2 ? advance : undefined}
+        // Task 1 hands on only when the dealt chart has an overview to write;
+        // otherwise the deck keeps its own receipt, as it always did.
+        onSessionComplete={type.task === 2 || overview ? deckDone : undefined}
       />
     </ProductiveBoard>
   );

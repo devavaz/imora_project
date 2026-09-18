@@ -11,7 +11,9 @@ import {
   rubricBlock,
   speakingCriteria,
   writingCriteria,
+  writingLength,
   writingWordMinimum,
+  isIntroduction,
 } from "@/lib/ielts-rubric";
 import { parseGradeJson } from "@/lib/grade";
 
@@ -82,6 +84,23 @@ describe("task shape", () => {
     expect(writingCriteria("Academic Writing Task 2")[0]).toBe("Task Response");
     expect(writingCriteria("Academic Writing Task 1")[0]).toBe("Task Achievement");
     expect(writingCriteria("Task 2")).toHaveLength(4);
+  });
+
+  it("reads an introduction as its own task, not as a short Task 2", () => {
+    // The sprint drill's task string says "Task 2" as well, and the order the
+    // two are tested in is the whole difference between marking a 55-word
+    // introduction on what it is and marking it 195 words short of an essay.
+    const intro = "Academic Writing Task 2 — introduction only";
+    expect(isIntroduction(intro)).toBe(true);
+    expect(isIntroduction("Academic Writing Task 2")).toBe(false);
+    expect(writingWordMinimum(intro)).toBe(40);
+    expect(writingLength(intro)).toEqual({ min: 40, max: 70 });
+    expect(writingLength("Academic Writing Task 2").max).toBeUndefined();
+  });
+
+  it("marks an introduction on the one criterion a paragraph can evidence", () => {
+    const intro = "Academic Writing Task 2 — introduction only";
+    expect(writingCriteria(intro)).toEqual(["Task Response"]);
   });
 });
 

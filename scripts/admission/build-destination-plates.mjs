@@ -42,17 +42,25 @@ const OUT_DIR = `${ROOT}/public/admission/destinations`;
 /**
  * The size a card actually renders — measured off the grid, not guessed.
  *
- * `/admission` is a `max-w-[1200px]` shell on a `grid-cols-2 md:grid-cols-3
- * lg:grid-cols-4`, and the subject band is the card's full width at 16:10. So
+ * `/admission` is a `max-w-[1200px]` shell on a `grid-cols-2 md:grid-cols-4
+ * lg:grid-cols-5`, and the subject band is the card's full width at 16:10. So
  * the three cases are:
  *
- *   phone 390px, 2-up, DPR 3   (390-32-20)/2 = 169 CSS  ->  507 x 317 device px
- *   tablet 768px, 3-up, DPR 3  (768-64-48)/3 = 219 CSS  ->  656 x 410
- *   desktop 1200px, 4-up, DPR 2 (1136-72)/4 = 266 CSS   ->  532 x 333
+ *   phone 390px, 2-up, DPR 3    (390-32-16)/2 = 171 CSS  ->  513 x 321 device px
+ *   tablet 768px, 4-up, DPR 3   (768-64-60)/4 = 161 CSS  ->  483 x 302
+ *   desktop 1200px, 5-up, DPR 2 (1200-64-80)/5 = 211 CSS ->  422 x 264
  *
  * 720 x 460 covers the worst of those with room to spare. It was 900 x 620,
  * which is 1.4x more pixel than any screen asks for — and a plate's decode
  * cost is per pixel, on the phone least able to afford it.
+ *
+ * The shelf went from four across to five, so the headroom is now wider than
+ * it was meant to be: the biggest case used to be the tablet at 656 x 410 and
+ * is now the phone at 513 x 321. Nothing is broken by that — `fit: inside`
+ * with `withoutEnlargement` means a plate is never scaled up — but if the
+ * bytes are ever worth reclaiming, drop these two constants and run
+ * `--all --from=~/Desktop`, which is exactly what the recorded `build.source`
+ * is for.
  */
 const MAX_W = 720;
 const MAX_H = 460;

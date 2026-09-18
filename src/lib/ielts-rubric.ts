@@ -117,6 +117,15 @@ const SPEAKING_PRONUNCIATION: BandDescriptors = {
 
 /** Which criteria a writing task is graded on, in report order. */
 export function writingCriteria(taskType?: string): WritingCriterion[] {
+  // An introduction is marked on one criterion, because three of the four
+  // cannot be evidenced by sixty words. Cohesion is the movement *between*
+  // paragraphs, and a single paragraph has none; range in lexis and grammar
+  // is a claim about a whole script, and an opening that plays two sentences
+  // safe is not thereby a band 5. Task Response is the one the paragraph
+  // really answers — did it paraphrase the task, take a position, and say
+  // what the essay will do — so it is the one that is scored. Same principle
+  // as `speakingCriteria(false)` dropping Pronunciation off a transcript.
+  if (isIntroduction(taskType)) return ["Task Response"];
   return [
     isTask2(taskType) ? "Task Response" : "Task Achievement",
     "Coherence & Cohesion",
@@ -186,12 +195,41 @@ export function isTask2(taskType?: string): boolean {
 }
 
 /**
- * The minimum printed on the real task. Under it, the examiner penalises the
- * first criterion — an essay that does not reach 250 words cannot have
- * developed its ideas, which is what that criterion measures.
+ * An opening paragraph submitted on its own — the Task 2 sprint drill, not a
+ * whole essay.
+ *
+ * Checked before `isTask2`, and every length and criterion rule below asks
+ * this first, because an introduction's task string says "Task 2" too. Read
+ * in the other order, a 55-word introduction is an essay 195 words short of
+ * the minimum and comes back marked as one: the grader is told to penalise
+ * the first criterion for a response "too short to develop its ideas", which
+ * is exactly what an introduction is supposed to be.
  */
+export function isIntroduction(taskType?: string): boolean {
+  return /introduction/i.test(taskType ?? "");
+}
+
+/**
+ * The length the task itself asks for: a floor, and for an introduction a
+ * ceiling too.
+ *
+ * The floor is the minimum printed on the real task. Under it, the examiner
+ * penalises the first criterion — an essay that does not reach 250 words
+ * cannot have developed its ideas, which is what that criterion measures.
+ *
+ * An introduction is the one writing task with a `max`. Nothing on the paper
+ * forbids a long opening, but a 120-word introduction is eating the body
+ * paragraphs' time and the drill exists to teach the window, so the grader is
+ * told both ends of it.
+ */
+export function writingLength(taskType?: string): { min: number; max?: number } {
+  if (isIntroduction(taskType)) return { min: 40, max: 70 };
+  return { min: isTask2(taskType) ? 250 : 150 };
+}
+
+/** The floor alone — what the report prints under the word count. */
 export function writingWordMinimum(taskType?: string): number {
-  return isTask2(taskType) ? 250 : 150;
+  return writingLength(taskType).min;
 }
 
 /** Words as an examiner counts them: whitespace-separated tokens with a letter or digit. */

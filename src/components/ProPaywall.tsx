@@ -4,7 +4,12 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { track } from "@/lib/analytics/client";
-import { Crown, Lock, Sparkles, X } from "lucide-react";
+import {
+  Crown,
+  Lock,
+  Sparkle,
+  X,
+} from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { pricingHref } from "@/lib/pro/return-path";
 import { cn } from "@/lib/utils";
@@ -34,6 +39,8 @@ interface ProPaywallProps {
   onClose?: () => void;
   secondaryHref?: string;
   secondaryLabel?: string;
+  /** Use for an in-place free sample (for example, another plate in a map). */
+  secondaryOnClick?: () => void;
 }
 
 const DEFAULT_TITLE = "This is a Pro feature";
@@ -49,6 +56,7 @@ export function ProPaywall({
   onClose,
   secondaryHref = "/tests",
   secondaryLabel = "Browse free tests",
+  secondaryOnClick,
 }: ProPaywallProps) {
   const pricingUrl = usePricingHref();
   const pathname = usePathname();
@@ -70,7 +78,7 @@ export function ProPaywall({
         )}
       >
         <div className="flex h-9 w-9 shrink-0 items-center justify-center text-amber-500">
-          <Crown className="h-4.5 w-4.5" strokeWidth={2} />
+          <Crown className="h-4.5 w-4.5" />
         </div>
         <div className="min-w-0 flex-1 space-y-2">
           <div>
@@ -86,7 +94,7 @@ export function ProPaywall({
             href={pricingUrl}
             className="btn-solid btn-solid-sm inline-flex items-center gap-1.5 px-3.5 text-xs font-bold"
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Sparkle className="h-3.5 w-3.5" />
             Unlock Pro
           </Link>
         </div>
@@ -103,7 +111,7 @@ export function ProPaywall({
         )}
       >
         <div className="flex h-8 w-8 items-center justify-center text-amber-500">
-          <Lock className="h-3.5 w-3.5" strokeWidth={2.25} />
+          <Lock className="h-3.5 w-3.5" />
         </div>
         <p className="text-xs font-semibold text-foreground">{title}</p>
         <Link
@@ -138,7 +146,7 @@ export function ProPaywall({
           </button>
         )}
         <div className="mx-auto h-12 w-12 rounded-2xl bg-gradient-to-br from-amber-400/20 to-brand-primary/15 text-amber-600 flex items-center justify-center mb-4">
-          <Crown className="h-6 w-6" strokeWidth={1.75} />
+          <Crown className="h-6 w-6" />
         </div>
         <h2 className="text-lg font-semibold tracking-tight text-foreground">
           {title}
@@ -159,15 +167,25 @@ export function ProPaywall({
             href={pricingUrl}
             className="btn-solid inline-flex items-center justify-center gap-2 px-5 text-sm font-bold"
           >
-            <Sparkles className="h-4 w-4" />
+            <Sparkle className="h-4 w-4" />
             Unlock everything
           </Link>
-          <Link
-            href={secondaryHref}
-            className="btn-ghost inline-flex items-center justify-center gap-2 px-5 text-sm font-bold"
-          >
-            {secondaryLabel}
-          </Link>
+          {secondaryOnClick ? (
+            <button
+              type="button"
+              onClick={secondaryOnClick}
+              className="btn-ghost inline-flex items-center justify-center gap-2 px-5 text-sm font-bold"
+            >
+              {secondaryLabel}
+            </button>
+          ) : (
+            <Link
+              href={secondaryHref}
+              className="btn-ghost inline-flex items-center justify-center gap-2 px-5 text-sm font-bold"
+            >
+              {secondaryLabel}
+            </Link>
+          )}
         </div>
       </div>
     </div>
@@ -185,7 +203,7 @@ export function ProBadge({ className }: { className?: string }) {
         className,
       )}
     >
-      <Lock className="h-2.5 w-2.5 shrink-0" strokeWidth={2.5} aria-hidden />
+      <Lock className="h-2.5 w-2.5 shrink-0" aria-hidden />
       Pro
     </Badge>
   );

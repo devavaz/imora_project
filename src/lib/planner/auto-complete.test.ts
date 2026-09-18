@@ -187,3 +187,115 @@ describe("hasMatchableEvidence", () => {
     expect(hasMatchableEvidence({ ...drillSession, incomplete: true })).toBe(false);
   });
 });
+
+describe("timed passages and sections", () => {
+  const task = (href: string): PlanTask => ({
+    id: "t",
+    title: "x",
+    type: "reading",
+    timeEstimate: "20m",
+    href,
+  });
+
+  it("closes a scheduled reading passage with that passage", () => {
+    expect(
+      sessionCompletesTask(task("/tests/reading/cambridge-18/1?part=2"), {
+        module: "reading",
+        source: "cambridge-18/test-1",
+        activityType: "passage-2",
+      }),
+    ).toBe(true);
+  });
+
+  it("closes a scheduled listening section with that section", () => {
+    expect(
+      sessionCompletesTask(
+        { ...task("/tests/listening/cambridge-18/1?part=3"), type: "listening" },
+        { module: "listening", source: "cambridge-18/test-1", activityType: "section-3" },
+      ),
+    ).toBe(true);
+  });
+
+  it("does not close passage 2 with passage 3", () => {
+    expect(
+      sessionCompletesTask(task("/tests/reading/cambridge-18/1?part=2"), {
+        module: "reading",
+        source: "cambridge-18/test-1",
+        activityType: "passage-3",
+      }),
+    ).toBe(false);
+  });
+
+  it("closes a part when the whole paper was sat", () => {
+    expect(
+      sessionCompletesTask(task("/tests/reading/cambridge-18/1?part=2"), {
+        module: "reading",
+        source: "cambridge-18/test-1",
+        activityType: "full",
+      }),
+    ).toBe(true);
+  });
+});
+
+describe("lessons", () => {
+  const lesson = (href: string): PlanTask => ({
+    id: "t",
+    title: "x",
+    type: "reading",
+    timeEstimate: "9m",
+    href,
+  });
+
+  it("reads a course lesson's completion key off its href", () => {
+    expect(taskIdentity("/courses/writing/blueprint/thesis")).toEqual({
+      kind: "lesson",
+      lessonKey: "writing/blueprint/thesis",
+    });
+  });
+
+  it("keeps the grammar road's historical `curriculum/` key", () => {
+    // The route is `/grammar/<node>` and the key is `curriculum/<node>` — the
+    // two cannot be derived from each other by trimming a slash.
+    expect(taskIdentity("/grammar/relative-clauses")).toEqual({
+      kind: "lesson",
+      lessonKey: "curriculum/relative-clauses",
+    });
+  });
+
+  it("does not mistake a course or hub page for a lesson", () => {
+    expect(taskIdentity("/courses/writing")).toBeNull();
+    expect(taskIdentity("/courses/writing/blueprint")).toBeNull();
+    expect(taskIdentity("/grammar")).toBeNull();
+  });
+
+  it("closes the plan row the finished lesson answers", () => {
+    expect(
+      sessionCompletesTask(lesson("/courses/writing/blueprint/thesis"), {
+        lessonKey: "writing/blueprint/thesis",
+      }),
+    ).toBe(true);
+  });
+
+  it("never closes a different lesson", () => {
+    expect(
+      sessionCompletesTask(lesson("/courses/writing/blueprint/thesis"), {
+        lessonKey: "writing/blueprint/overview",
+      }),
+    ).toBe(false);
+    expect(sessionCompletesTask(lesson("/courses/writing/blueprint/thesis"), {})).toBe(false);
+  });
+
+  it("counts a lesson key as evidence worth reading the plan for", () => {
+    expect(hasMatchableEvidence({ lessonKey: "writing/blueprint/thesis" })).toBe(true);
+    expect(hasMatchableEvidence({ lessonKey: null })).toBe(false);
+  });
+
+  it("picks the lesson row out of a whole day", () => {
+    const day: PlanTask[] = [
+      lesson("/courses/writing/blueprint/thesis"),
+      { ...lesson("/vocabulary"), id: "v" },
+      { ...lesson("/courses/reading/accelerator/skimming"), id: "other" },
+    ];
+    expect(tasksCompletedBy(day, { lessonKey: "writing/blueprint/thesis" })).toEqual(["t"]);
+  });
+});

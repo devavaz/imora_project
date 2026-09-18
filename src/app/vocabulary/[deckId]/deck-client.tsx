@@ -5,13 +5,13 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
-  BarChart3,
+  ChartBar,
   Bookmark,
-  BookmarkCheck,
-  ChevronDown,
-  Search,
-  Volume2,
-} from "lucide-react";
+  BookmarkSimple,
+  CaretDown,
+  MagnifyingGlass,
+  SpeakerHigh,
+} from "@phosphor-icons/react";
 
 import { PageShell } from "@/components/PageShell";
 import { Badge } from "@/components/ui/badge";
@@ -276,12 +276,12 @@ export function DeckClient({ deckId }: { deckId: string }) {
                   : "border-border/80 bg-white text-muted-foreground hover:text-foreground",
               )}
             >
-              <BarChart3 className="h-3.5 w-3.5" />
+              <ChartBar className="h-3.5 w-3.5" />
               Progress
             </button>
 
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/55" />
+              <MagnifyingGlass className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/55" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -419,7 +419,7 @@ function WordRow({
             >
               {state.label}
             </span>
-            <ChevronDown
+            <CaretDown
               className={cn(
                 "h-4 w-4 text-muted-foreground/50 transition-transform",
                 open && "rotate-180",
@@ -444,7 +444,7 @@ function WordRow({
           aria-label={saved ? "Unsave word" : "Save word"}
         >
           {saved ? (
-            <BookmarkCheck className="h-4 w-4" />
+            <BookmarkSimple className="h-4 w-4" />
           ) : (
             <Bookmark className="h-4 w-4" />
           )}
@@ -460,7 +460,7 @@ function WordRow({
               className="inline-flex items-center justify-center h-7 w-7 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
               aria-label="Play pronunciation"
             >
-              <Volume2 className="h-4 w-4" />
+              <SpeakerHigh className="h-4 w-4" />
             </button>
             <Badge variant="outline" className="border-border/70">
               {word.band}

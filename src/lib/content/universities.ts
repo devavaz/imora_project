@@ -10,6 +10,8 @@ import type { SourceField, UniProgram, UniRow, UniSource } from "@/lib/admission
 import { isMappedIsced } from "@/data/majors/isced";
 import { MOCK_UNIVERSITIES } from "@/data/admission/universities-mock";
 import { arr, nonEmpty, num, obj, oneOf, opt, str, ContentError } from "./validate";
+import { readDeadlineOverrides } from "@/lib/admission/deadline-overrides";
+import { applyDeadlineOverride, todayIso } from "@/lib/admission/university-deadline";
 
 /**
  * The researched university corpus — `content/admission/universities/`, one
@@ -193,6 +195,49 @@ export function getUniversities(): { rows: UniRow[]; source: "corpus" | "sample"
           };
   }
   return cached;
+}
+
+/**
+ * The corpus with hand-set deadlines laid over it — what the page renders.
+ *
+ * A deadline is the only figure on a row that expires without anyone touching
+ * it, so it is the only one an admin may repair between research runs; see
+ * `lib/admission/deadline-overrides.ts` for why that repair is a store row and
+ * not an edit to the JSON file.
+ *
+ * The citation moves with the date. An override carries the university page it
+ * was read on, and that page *replaces* the deadline's entry in `sources`
+ * rather than joining it — leaving the researched citation there would leave
+ * the Sources list pointing at a page showing a different date, which is a
+ * citation that no longer backs its own figure.
+ *
+ * Only `deadline` is touched. `updated` is deliberately left alone: it records
+ * when the row was *researched*, and a hand-edit is not a research run.
+ */
+export async function getUniversitiesWithDeadlines(): Promise<{
+  rows: UniRow[];
+  source: "corpus" | "sample";
+}> {
+  const base = getUniversities();
+  // The fixture is invented end to end; overriding one figure on it would
+  // dress an invented row up as a maintained one.
+  if (base.source === "sample") return base;
+
+  const overrides = await readDeadlineOverrides();
+  if (overrides.size === 0) return base;
+
+  return {
+    source: base.source,
+    rows: base.rows.map((row) => {
+      const o = overrides.get(row.id);
+      if (!o) return row;
+      return applyDeadlineOverride(row, {
+        deadline: o.deadline,
+        sourceUrl: o.sourceUrl,
+        checked: todayIso(new Date(o.updatedAt || Date.now())),
+      }) as UniRow;
+    }),
+  };
 }
 
 /**

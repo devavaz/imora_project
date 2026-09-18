@@ -83,15 +83,15 @@
    * Every ratio below is measured against the surface actually behind that
    * token. The active label sits on the fill, not on the ground.
    *
-   * **The promo bar shares this ground.** `SaleBanner` paints itself
+   * **The promo bar shares this ground.** `--promo-bar-bg` below is
    * `var(--rail-bg)`, so the rail down the left and the bar across the top are
    * one L-shaped surface — it was the last piece of chrome still in the brand
    * green, and acid green against teal was the near-adjacent pairing warned
    * about two paragraphs up. `--rail-edge` still runs up the join and should:
    * a 1px fold in one colour is the rail's edge, where a hue change was a
-   * seam. Moving this token
-   * moves the bar with it; its tag icon reads `--rail-accent` under the same
-   * graphic-only rule. */
+   * seam. Moving this token moves the bar with it. Its tag icon does *not*
+   * take `--rail-accent` — a lime glyph is the only coloured thing in a row of
+   * white type and reads as a second accent; it takes the ink instead. */
   --rail-bg: #1f5560;                    /* L* 33.2 · 7.82:1 vs the page     */
   --rail-edge: #153a41;
   --rail-foot: #1b4a54;                  /* recedes; on a lighter ground a
@@ -108,6 +108,36 @@
    * fail here at the 9px the rail sets them in. */
   --rail-badge-new: #a0c4eb;             /* 4.60:1                           */
   --rail-badge-soon: #ebb77c;            /* 4.60:1                           */
+
+  /* ── The promo bar's own palette ────────────────────────────────────────
+   * `SaleBanner` paints every part of itself from these four and holds no
+   * colour of its own, so the strip above `/home` is one decision made here.
+   * They were referenced by the component and never defined anywhere, which
+   * is not a subtle failure: `bg-[var(--promo-bar-bg)]` on an undefined token
+   * is an invalid declaration, so the bar shipped with no ground at all —
+   * a sale announcement in dark ink floating on the dashboard, and a CTA pill
+   * whose fill (`--promo-bar-fg`) was equally absent, leaving white text on
+   * nothing.
+   *
+   * The ground is the rail's, so the bar across the top and the rail down the
+   * left are one L-shaped surface in one colour rather than two near-adjacent
+   * chrome hues meeting at a hard vertical seam at x = --rail. Moving
+   * `--rail-bg` moves the bar with it, on purpose.
+   *
+   * Dark ground, so the ink is white (8.31:1) and the pill inverts: a white
+   * chip is the brightest mark on a dark strip, which is the rule — the thing
+   * you press is the highest-contrast thing in the row. Its ink is the ground
+   * again at 8.31:1, so the pair reads as the bar turned inside out.
+   *
+   * The landing overrides `background` outright and re-declares
+   * `--promo-bar-fg` — see `:root:has(.imora-landing) .promo-bar` — so the
+   * icon, countdown units and dismiss follow the hero without this component
+   * or these tokens knowing the landing exists. */
+  --promo-bar-bg: var(--rail-bg);        /* one surface with the rail        */
+  --promo-bar-fg: #ffffff;               /* on that ground        8.31:1     */
+  --promo-bar-pill-bg: #ffffff;          /* the loudest mark in the row      */
+  --promo-bar-pill-fg: var(--rail-bg);   /* on the pill           8.31:1     */
+  --promo-bar-wash: rgba(255, 255, 255, 0.14); /* dismiss hover              */
 }
 
 @theme inline {
@@ -436,26 +466,6 @@ body {
 @keyframes shimmer {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(100%); }
-}
-
-/* Admission → Universities: the expanded row.
- *
- * The panel is mounted on open rather than hidden (a `hidden` block is still
- * read by a screen reader and by find-on-page), so it has no height to
- * animate from — it enters with one short fade-and-settle instead. Short on
- * purpose: the row above it does not move, and a long reveal on a list the
- * reader is opening and closing row by row reads as lag. */
-@keyframes uni-panel-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: none; }
-}
-
-.uni-panel {
-  animation: uni-panel-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .uni-panel { animation: none; }
 }
 
 @keyframes fadeUp {
@@ -1121,6 +1131,19 @@ body {
     rgba(6, 46, 101, 0) 100%
   );
   text-shadow: 0 1px 10px rgba(3, 60, 120, 0.55);
+
+  /* The ink is re-declared rather than inherited from `:root`, and that is
+     the point of it being a token: the gradient above replaces the teal
+     ground this strip is normally set on, so the label, the countdown, its
+     dimmed units, the tag and the dismiss cross all have to be told about the
+     sky — and they are told once, here, instead of in five class names that
+     would each need a landing variant. White is the hero's own ink (the
+     headline, the header logo, the glass tray all use it) and the veil plus
+     the text-shadow above are what carry it; the value happens to match the
+     global one today, so a later change of ground for `/home` cannot quietly
+     drag the hero's type off-white with it. */
+  --promo-bar-fg: #ffffff;
+  --promo-bar-wash: rgba(255, 255, 255, 0.18);
 }
 
 /* ── ...and the pill, demoted to second place ─────────────────────────────
@@ -1572,14 +1595,23 @@ body {
 }
 .marquee-strip { display: flex; width: max-content; animation: marqueeSlide 65s linear infinite; }
 .marquee-strip:hover { animation-play-state: paused; }
+/* The testimonial wall is two strips, and stopping only the one under the
+   cursor leaves the reader finishing a quote beside a second row still
+   sliding. One hover, both rows. */
+.tm-wall:hover .marquee-strip { animation-play-state: paused; }
 @keyframes marqueeSlide { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
 /* Stopping the animation would strand the row mid-scroll with no way to reach
-   the names past the fold, so hand the overflow back to the user instead. */
+   the names past the fold, so hand the overflow back to the user instead.
+   `.tm-marquee` is the testimonial wall's two rows, which have the same
+   problem and more of it: a university past the fold is a logo, a testimonial
+   past the fold is a paragraph nobody can reach. */
 @media (prefers-reduced-motion: reduce) {
   .marquee-strip { animation: none; }
-  .university-marquee { overflow-x: auto; scrollbar-width: none; }
-  .university-marquee::-webkit-scrollbar { display: none; }
+  .university-marquee,
+  .tm-marquee { overflow-x: auto; scrollbar-width: none; }
+  .university-marquee::-webkit-scrollbar,
+  .tm-marquee::-webkit-scrollbar { display: none; }
 }
 
 /* ── The screens filmstrip ────────────────────────────────────────────────
@@ -2443,16 +2475,15 @@ body {
   }
 }
 
-/* ── Testimonials: the ground, the highlighter, the swap ──────────────────
-   Three rules, and the middle one is the section.
+/* ── Testimonials: the highlighter ────────────────────────────────────────
+   One rule and its stagger, which is all that is left of this section's CSS.
 
-   `.tm-glow` is gone, and so is the reasoning it carried: a soft green pool
-   gave the quote a centre of gravity while it floated on flat white, on the
-   argument that a card was the one thing a quote must not look like. The quote
-   is on a card now (see the header of testimonials.tsx — the blocks either
-   side of it converged on one sheet, and an exception is only legible against
-   a rule), so the sheet's own edge does that job and a radial bleeding out
-   from behind a bordered card reads as a halo, not as gravity.
+   `.tm-glow` went first: a soft green pool gave a single quote a centre of
+   gravity while it floated on flat white. `.tm-slide` went with the carousel
+   that needed it — it faded each incoming quote in, and there is no incoming
+   quote any more; all four voices are on the page at once (see the header of
+   testimonials.tsx for why). A mount fade on four cards that are simply
+   *there* would be a section performing on arrival.
 
    `.tm-mark` is the highlighter, and it is painted as a *background width* —
    one composited property, no reflow of the sentence it crosses, and it wraps
@@ -2461,22 +2492,41 @@ body {
    paper never lands centred on the x-height, and a perfectly centred band
    reads as a table cell instead.
 
-   The sweep is armed by `.tm-live`, added once when the section is scrolled
+   The sweeps are armed by `.tm-live`, added once when the section is scrolled
    to. Held until then on purpose: a highlighter that finished drawing before
    you arrived is just a green background — the drawing is the gesture.
    `forwards`, not `both`, so the delay holds at the undrawn state rather than
    snapping backwards from a drawn one.
 
-   With JS off the sweep never arms and the clause simply renders unhighlighted
-   in full-contrast ink, which is a fair trade for never flashing a drawn
-   highlight and undrawing it. Reduced motion gets it drawn, instantly, below.
+   `--tm-i` is the card's place in its ROW, set inline by `VoiceCard`, and it
+   is what turns ten simultaneous sweeps into one gesture crossing the wall.
+   Per row rather than per card in `VOICES`, so the two rows draw together
+   instead of the second waiting out the first. 0.13s apart: close enough to
+   read as a single sweep travelling, far enough that no two are drawing the
+   same stroke at the same moment. The fallback `0` matters — anything
+   rendering a `.tm-mark` outside the wall draws on time rather than never.
 
-   `.tm-slide` fades each quote in on mount; the figure is keyed on the voice,
-   so switching a quote replaces the node and replays both animations. */
+   The marquee duplicates each row for its wrap, so a clause and its copy carry
+   the same `--tm-i` and draw in step; whichever of the two is on screen when
+   the section arms shows the sweep, and the other is already drawn by the time
+   it comes round.
+
+   With JS off the sweeps never arm and the clauses simply render
+   unhighlighted in full-contrast ink, which is a fair trade for never
+   flashing a drawn highlight and undrawing it. Nothing else here depends on
+   JS: the cards are plain tinted blocks with no entrance state to get stuck
+   in. Reduced motion gets the highlight drawn, instantly, below. */
 .imora-landing .tm-mark {
+  /* 0.42, where this was 0.3 for as long as the quote sat on white. A
+     highlighter is a translucent ink and every point of that alpha was
+     spent against the ground under it; the wall put all four clauses on a
+     pale tint instead, and on the warmer of the two (`--green-tint`) a 30%
+     lime over a green tint is lime on lime — measured on the shipped page it
+     was a patch you had to be told was there. The mark has to survive both
+     grounds, so it is mixed for the ground it is actually on now. */
   background-image: linear-gradient(
-    rgba(var(--green-rgb), 0.3),
-    rgba(var(--green-rgb), 0.3)
+    rgba(var(--green-rgb), 0.42),
+    rgba(var(--green-rgb), 0.42)
   );
   background-repeat: no-repeat;
   background-position: 0 0.12em;
@@ -2486,22 +2536,15 @@ body {
   box-decoration-break: clone;
 }
 .imora-landing .tm-live .tm-mark {
-  animation: tmSweep 0.72s cubic-bezier(0.65, 0, 0.35, 1) 0.22s forwards;
+  animation: tmSweep 0.72s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  animation-delay: calc(0.22s + var(--tm-i, 0) * 0.13s);
 }
 @keyframes tmSweep {
   from { background-size: 0% 92%; }
   to { background-size: 100% 92%; }
 }
 
-.imora-landing .tm-slide {
-  animation: tmRise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-@keyframes tmRise {
-  from { opacity: 0; transform: translateY(10px); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .imora-landing .tm-slide { animation: none; }
   .imora-landing .tm-mark {
     animation: none;
     background-size: 100% 92%;

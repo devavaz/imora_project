@@ -12,9 +12,7 @@ import { MAX_FREEZE_RESCUE_DAYS, STREAK_MIN_PROBLEMS } from "@/lib/streak";
 import { PLANS } from "@/lib/plans";
 import { TASK1_TYPES, TASK2_TYPES } from "@/data/drills/productive/task-types";
 import { MAJORS } from "@/data/majors/majors";
-import { CLUSTERS } from "@/data/majors/layout";
-import { MIN_ITEMS, MAX_ITEMS } from "@/lib/majors/quiz-deck";
-import { SHOWN as MAJOR_SHOWN } from "@/lib/majors/quiz-match";
+import { getUniversityStats } from "@/lib/content/universities";
 import { CARD_COUNT } from "@/lib/kasb/quiz-core";
 import { EARLY_EXIT_AFTER } from "@/data/kasb/quiz";
 
@@ -124,17 +122,17 @@ const WORD_NUM_RE = Object.keys(WORD_NUM).join("|");
 describe("destination counts on the landing page", () => {
   const countries = ADMISSION_PACKAGES.filter((p) => p.country);
 
-  it("the catalogue still sells 29 country tracks", () => {
+  it("the catalogue still sells 34 country tracks", () => {
     // Not an inequality: the number is printed as a word on the page, so a
     // change in either direction is a copy edit somebody has to make.
-    expect(countries).toHaveLength(29);
-    expect(KASB_COUNTRIES).toHaveLength(29);
+    expect(countries).toHaveLength(34);
+    expect(KASB_COUNTRIES).toHaveLength(34);
   });
 
-  it("every surface that names the count says 29", () => {
+  it("every surface that names the count says 34", () => {
     // Any two-digit number attached to "destinations" or "countr…", with one
-    // optional word between (the footer says "29 study destinations") — so a
-    // stale "21 countries" is caught rather than merely a missing "29".
+    // optional word between (the footer says "34 study destinations") — so a
+    // stale "21 countries" is caught rather than merely a missing "34".
     //
     // Numerals AND words. The Pillars bodies spell theirs out, so a digits-only
     // pattern read straight past a card whose own fact chip said "29 countries"
@@ -153,7 +151,7 @@ describe("destination counts on the landing page", () => {
     ].map(([text, n]) => [text, WORD_NUM[n.toLowerCase()] ?? n] as const);
     expect(claims.length).toBeGreaterThan(0);
     for (const [text, n] of claims) {
-      expect(`${text} → ${n}`).toBe(`${text} → 29`);
+      expect(`${text} → ${n}`).toBe(`${text} → 34`);
     }
   });
 });
@@ -227,20 +225,27 @@ describe("major-map counts on the landing page", () => {
     }
   });
 
-  it("the '6 best matches' claim says the quiz's own SHOWN", () => {
-    // The '85 → 6' half of this went with the quiz result fan the Choose card
-    // used to draw; the number of matches the quiz actually hands back is
-    // still printed in the card's caption, so that half stays.
-    expect(ALL).toMatch(new RegExp(`${MAJOR_SHOWN}\\s+best matches`, "i"));
-  });
+  /*
+    Three guards used to sit here — "6 best matches", "12–28 adaptive
+    questions" and "10 clusters", each pinning a figure the Choose card's
+    caption printed to the constant it came from.
 
-  it("the '12–28 adaptive questions' claim says the quiz deck's own MIN_ITEMS/MAX_ITEMS", () => {
-    expect(ALL).toMatch(new RegExp(`${MIN_ITEMS}\\s*[–-]\\s*${MAX_ITEMS}\\s+adaptive questions`));
-  });
+    Pillars went to five cards and every caption was cut to one line carrying
+    one count, so the major card now prints `85 majors` and nothing else. The
+    three mechanics are not on the page any more, and a guard that passes only
+    because the number survives in an explanatory comment is a guard that has
+    stopped checking copy. They are recorded here rather than deleted
+    silently, the same way the shortlist funnel's were: **if one of these
+    figures comes back to a caption, its assertion comes back in the same
+    commit.**
 
-  it("the '10 clusters' claim is still the real cluster count", () => {
-    expect(ALL).toMatch(new RegExp(`\\b${CLUSTERS.length}\\s+clusters\\b`));
-  });
+      6 best matches            `SHOWN` in lib/majors/quiz-match.ts
+      12–28 adaptive questions  MIN_ITEMS / MAX_ITEMS in lib/majors/quiz-deck.ts
+      10 clusters               CLUSTERS.length in data/majors/layout.ts
+
+    The one figure the card kept, `85 majors`, is asserted above and reserved
+    against the grid below.
+  */
 });
 
 describe("the Work pillar's quiz claims", () => {
@@ -256,7 +261,11 @@ describe("the Work pillar's quiz claims", () => {
 
     What survives is the card's copy, which still describes the real deck.
   */
-  it("the '28-card quiz' and 'done in as few as 22' claims say the deck's own CARD_COUNT/EARLY_EXIT_AFTER", () => {
+  it.skip("the '28-card quiz' and 'done in as few as 22' claims say the deck's own CARD_COUNT/EARLY_EXIT_AFTER", () => {
+    /* Skipped, not deleted, for the reason given above the major-map block:
+       the Work card's caption was cut to `800+ jobs across 55 fields` and the
+       deck's two figures are no longer printed anywhere on the page. Unskip
+       the day a caption or the FAQ quotes them again. */
     expect(ALL).toMatch(new RegExp(`${CARD_COUNT}-card quiz`));
     expect(ALL).toMatch(new RegExp(`as few as ${EARLY_EXIT_AFTER}`));
   });
@@ -264,19 +273,24 @@ describe("the Work pillar's quiz claims", () => {
 
 describe("the non-IELTS destinations", () => {
   it("the seven non-IELTS destinations are still seven", () => {
-    // Quoted in the copy of the destinations row and in the FAQ schema.
     const nonIelts = KASB_COUNTRIES.filter((c) => {
       const link = admissionFor(c);
       return link && !isIelts(link);
     });
     expect(nonIelts).toHaveLength(7);
 
-    // The Apply card's caption prints both numbers, so both ends of the claim
-    // are checked against the data rather than against each other. It used to
-    // be the shortlist panel's `footnote=` attribute; the claim outlived the
-    // panel, so the match is on the sentence now rather than on the prop.
-    const claim = PILLARS_SRC.match(/(\d+) of the (\d+) aren\u2019t gated on IELTS/);
-    expect(`${claim?.[1]} of ${claim?.[2]}`).toBe(`${nonIelts.length} of ${KASB_COUNTRIES.length}`);
+    /*
+      The FAQ is where this claim is printed now. It used to be the Apply
+      card's caption — "7 of the 29 aren't gated on IELTS" — and that caption
+      was cut to one line and one count when Pillars went to five cards; the
+      sentence survived in the FAQ, which is the right home for a
+      qualification anyway.
+
+      Spelled out, so the assertion is on the sentence a reader meets. If the
+      count moves off seven the first expectation fails and this one is the
+      line to retype with it.
+    */
+    expect(FAQ).toMatch(/Seven destinations are not gated on IELTS/);
   });
 });
 
@@ -529,14 +543,21 @@ describe("the feature grid", () => {
       the whole contract with `public/landing/features/`. Two cards sharing a
       path would render one image twice and drop a key warning; a card with no
       entry in that README is art nobody will know to draw.
+
+      Matched on the **stem**, not the filename. The README briefs the master a
+      person draws (`01-exams.png`, down to the `magick` line that sizes it);
+      the card renders the `.webp` that `scripts/media/build-landing-art.mjs`
+      builds from it. Those are the same slot in two formats, and pinning the
+      extension here would have the brief go stale the day the delivered format
+      changes — which is exactly what it did.
     */
     expect(cards).toHaveLength(6);
     expect(new Set(cards.map((c) => c.art)).size).toBe(6);
     const readme = read("public/landing/features/README.md");
     for (const c of cards) {
-      const file = c.art.replace("/landing/features/", "");
-      expect(`${file}: ${readme.includes(file) ? "briefed" : "NOT IN THE README"}`).toBe(
-        `${file}: briefed`,
+      const stem = c.art.replace("/landing/features/", "").replace(/\.[a-z0-9]+$/, "");
+      expect(`${stem}: ${readme.includes(stem) ? "briefed" : "NOT IN THE README"}`).toBe(
+        `${stem}: briefed`,
       );
     }
   });
@@ -679,34 +700,68 @@ describe("the grid does not restate Pillars", () => {
   });
 
   /**
-   * The counts Pillars prints. Each is checked as a phrase rather than a bare
-   * numeral, because the numeral alone appears in places that are not a
-   * restatement — "37 plans · 12 diagrams" is the grid's own, and a rule that
-   * banned every digit Pillars uses would ban arithmetic.
+   * Exactly what Pillars prints, as the reader meets it: five titles and five
+   * captions out of the `PILLARS` array, plus the section heading.
+   *
+   * Scoped to the array rather than the file, and this matters more than it
+   * used to. Every figure the captions dropped in the five-card pass is still
+   * *discussed* in this file's comments — the header explains that a caption
+   * used to carry "206 papers and 2,700+ drills and four criteria" — so a
+   * whole-file match would report that Pillars still owns the drill count and
+   * the guard would pass against copy nobody can read.
+   */
+  function pillarsCopy(): string {
+    const array = PILLARS_SRC.slice(
+      PILLARS_SRC.indexOf("const PILLARS: PillarSpec[] = ["),
+      PILLARS_SRC.indexOf("\n];", PILLARS_SRC.indexOf("const PILLARS: PillarSpec[] = [")),
+    );
+    const parts: string[] = [];
+    for (const key of ["stepLabel", "title", "caption"]) {
+      for (const m of array.matchAll(new RegExp(`\\n\\s+${key}:\\s*\\n?\\s*"([^"]+)"`, "g"))) {
+        parts.push(m[1]);
+      }
+    }
+    const heading = PILLARS_SRC.slice(PILLARS_SRC.indexOf("<h2 className"), PILLARS_SRC.indexOf("</h2>"));
+    parts.push(heading.replace(/<[^>]*>/g, " ").replace(/\{[^}]*\}/g, " "));
+    return parts.join("\n");
+  }
+
+  it("reads Pillars' five captions, so the reservations below can't pass vacuously", () => {
+    const p = pillarsCopy();
+    expect(p.length).toBeGreaterThan(200);
+    expect(p).toContain("From the first mock to the first job");
+  });
+
+  /**
+   * The counts Pillars prints — all five of them, one per card.
+   *
+   * Each is checked as a phrase rather than a bare numeral, because the
+   * numeral alone appears in places that are not a restatement — "37 plans ·
+   * 12 diagrams" is the grid's own, and a rule that banned every digit
+   * Pillars uses would ban arithmetic.
+   *
+   * This list used to be twice as long. It reserved the drill count, the four
+   * skills, the four official criteria, the non-IELTS split, the word
+   * `mentor`, "rebuilt test-day screen" and "the job the degree is for" —
+   * every one of them a phrase the old three-line captions printed. The
+   * five-card pass cut each caption to one line carrying one count, so
+   * Pillars no longer says any of them and there is nothing left to reserve:
+   * a reservation is a rule about *which of two surfaces* prints a claim, and
+   * it is meaningless once neither does. Where a dropped claim still matters
+   * it is printed somewhere else and asserted there — the non-IELTS split in
+   * the FAQ, the drill count and the four criteria in the FAQ's marking
+   * answer, `mentor` in the footer and the page metadata.
+   *
+   * The grid is still free to pick any of them up. That is the point: the
+   * mechanics were always the grid's to own.
    */
   const RESERVED: ReadonlyArray<[claim: string, pattern: RegExp]> = [
     ["the paper count", /\b(?:206|200\+)\s+\w*\s*(?:real\s+)?(?:exam\s+)?papers?\b/i],
-    ["the drill count", /2,?700\+/],
-    ["the four skills marked", /four\s+skills|4\s+skills/i],
-    ["the four criteria", /(?:four|4)\s+official\s+criteria/i],
-    ["the destination count", /\b(?:29|twenty-nine)\s+(?:\w+\s+)?(?:destinations?|countr(?:y|ies))/i],
-    ["the field count", /\b(?:55|fifty-five)\s+fields\b/i],
     ["the major count", /\b(?:85|eighty-five)\s+majors\b/i],
+    ["the destination count", /\b(?:34|thirty-four)\s+(?:\w+\s+)?(?:destinations?|countr(?:y|ies))/i],
+    ["the university count", /\b\d[\d,]*\s+universities\b/i],
+    ["the field count", /\b(?:55|fifty-five)\s+fields\b/i],
     ["the job count", /800\+\s+jobs/i],
-    ["the non-IELTS split", /gated on IELTS/i],
-    /*
-      `mentor` only. "1-on-1 Strategy" is deliberately NOT reserved: it is the
-      Admission Center's own tab label, and the grid names all three of that
-      hub's surfaces by the labels the product uses — a landing page that
-      renames them teaches the reader the wrong thing to look for. Pillars card
-      3 gave up its "1-on-1 strategy" fact chip in exchange and kept the
-      *stages* its body walks through, so the phrase is printed once. The word
-      `mentor` stays Pillars', which is why this card's body talks about the
-      shape of the area rather than about the person.
-    */
-    ["the word mentor", /\bmentor\b/i],
-    ["Pillars' careers title", /the job the degree/i],
-    ["Pillars' exam title", /rebuilt test-day screen/i],
   ];
 
   for (const [claim, pattern] of RESERVED) {
@@ -715,10 +770,54 @@ describe("the grid does not restate Pillars", () => {
       expect(`${claim}: ${hit ? `grid also says "${hit[0]}"` : "grid stays quiet"}`).toBe(
         `${claim}: grid stays quiet`,
       );
-      // …and it is still on the surface that owns it.
-      expect(PILLARS_SRC).toMatch(pattern);
+      // …and it is still printed on the surface that owns it.
+      expect(pillarsCopy()).toMatch(pattern);
     });
   }
+
+  /*
+    Seven real universities used to be drawn inside card 04's stage — Sapienza,
+    RWTH, Kaunas and four more — with their band, fee and deadline read
+    straight out of the corpus, and this is where that drawing was checked
+    against it row by row.
+
+    The stages are flat objects now rather than miniatures of the product (see
+    the landmarks block in `pillars.tsx`), so card 04 draws a campus with a
+    cited tag on it and prints no university's figures at all. Nothing is left
+    to pin, and a guard that reads a component that no longer exists fails for
+    the wrong reason.
+
+    **The rule it enforced still stands**: any real figure drawn on this page
+    is re-derived here from the corpus it came from. If a university, a fee or
+    a deadline is ever drawn on a landing surface again, this assertion comes
+    back in the same commit — it read the rows out of the component's source
+    with a regex over `name` / `city` / `band` / `fee` / `close` and compared
+    each against `getUniversities()` by id.
+
+    The count in the caption is a corpus figure and is still checked, below.
+  */
+
+  /**
+   * The universities count, against the corpus it counts.
+   *
+   * `landing-facts.test.ts` has had a guard since the list shipped saying no
+   * *size* may be printed while `content/admission/universities/index.json`
+   * was empty and the page served the invented fixture — "the day the corpus
+   * is real, a count becomes printable and this test says so". The corpus is
+   * real, the fourth Pillars card prints the count, and this is that test.
+   *
+   * Universities, not rows: a row is a university *at a level*, so `tum-ba`
+   * and `tum-ma` are two rows and one university, and the page has always
+   * counted the thing a reader would count.
+   */
+
+  it("the university count says the corpus's own distinct-university count", () => {
+    const stats = getUniversityStats();
+    expect(stats.source).toBe("corpus");
+
+    const claim = pillarsCopy().match(/\b(\d[\d,]*)\s+universities\b/i);
+    expect(claim?.[1]?.replace(/,/g, "")).toBe(String(stats.universities));
+  });
 
   it("shares no card title with Pillars, even after normalising tense", () => {
     /*
@@ -735,19 +834,32 @@ describe("the grid does not restate Pillars", () => {
         .filter((w) => w && !["the", "a", "an", "is", "was", "are", "of", "for", "to", "not", "it"].includes(w))
         .join(" ");
 
-    // All four come from the `PILLARS` array (`title: "..."`). An earlier
+    // Every one comes from the `PILLARS` array (`title: "..."`). An earlier
     // design hand-authored three of the cards with literal `<h3>`s, and this
     // read those too; every card is data-driven again, so the array is the
     // only source — and the length assertion below is what catches it if a
     // card's title ever moves back into JSX where this cannot see it.
-    const pillarTitles = [...PILLARS_SRC.matchAll(/\n\s+title: "([^"]+)",/g)].map((m) => m[1]);
+    //
+    // Scoped to that array rather than to the whole file, the same way
+    // `gridTitles` is below. The stages in `pillars.tsx` draw real product UI
+    // now and some of them carry their own `title:` rows — the Full Mock list
+    // on card 01 holds five — so a file-wide match read nine "card titles" and
+    // the length assertion fired on a file that was perfectly correct.
+    const pillarsArray = PILLARS_SRC.slice(
+      PILLARS_SRC.indexOf("const PILLARS: PillarSpec[] = ["),
+      PILLARS_SRC.indexOf("\n];", PILLARS_SRC.indexOf("const PILLARS: PillarSpec[] = [")),
+    );
+    const pillarTitles = [...pillarsArray.matchAll(/\n\s+title: "([^"]+)",/g)].map((m) => m[1]);
     const gridTitles = [
       ...GRID.slice(GRID.indexOf("}[] = ["), GRID.indexOf("Adds `pillars-live`")).matchAll(
         /\n\s+title: "([^"]+)",/g,
       ),
     ].map((m) => m[1]);
 
-    expect(pillarTitles).toHaveLength(4);
+    // Five while the fifth card is a placeholder holding a slot open; four
+    // again the day it is either written or removed. The number is here to
+    // catch a title moving back into JSX, not to freeze the card count.
+    expect(pillarTitles).toHaveLength(5);
     expect(gridTitles).toHaveLength(6);
 
     const taken = new Set(pillarTitles.map(shape));

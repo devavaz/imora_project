@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 /**
  * The majors quiz.
  *
- * Statically rendered, like `/kasb/test` and for the same reason: this is the
+ * Statically rendered, like `/job/test` and for the same reason: this is the
  * cheapest thing on the site to reach and there must be no account, no Pro gate
  * and no round trip between a visitor and their answer. The client reads its
  * `?y=` / `?j=` parameters from `window.location`, never `useSearchParams`,

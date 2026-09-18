@@ -128,7 +128,7 @@ export type UniRow = {
    * The admission package that teaches this country's route.
    *
    * A slug, not an import. The package catalogue is ~115KB and has no place in
-   * a client component — the same reason `/kasb` freezes its admission join
+   * a client component — the same reason `/job` freezes its admission join
    * into `admission-map.json` rather than importing `packages.tsx`.
    */
   packageSlug?: string;

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { PageShell } from "@/components/PageShell";
 import TelegramReminderCard from "@/components/TelegramReminderCard";
+import LevelBadge from "@/components/LevelBadge";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/lib/toast";
 import { pricingHref } from "@/lib/pro/return-path";
@@ -495,9 +496,24 @@ function AccountCard({
             * which is what lets five different kinds of thing — an address, a
             * date, a rank — sit in one column without a label apiece. */}
           <div className="min-w-[15rem] flex-1">
-            <h1 className="truncate text-[21px] font-semibold leading-tight tracking-[-0.025em] text-foreground max-md:text-lg">
-              {displayName}
-            </h1>
+            {/* The badge sits on the name, which is the one line on this card
+              * everybody reads. It gets room to be a picture here — 40px rather
+              * than the 32 it had crowded into the monogram's corner — and it
+              * lands next to the thing it is a statement about.
+              *
+              * `min-w-0` on the heading, or the truncate never fires: a flex
+              * item's default min-width is `auto`, so a long name would push
+              * the badge off the card instead of clipping itself. The badge is
+              * `shrink-0`, so the name yields first.
+              *
+              * Decorative on purpose — the `Fact` row directly below prints
+              * `Lv N · Title`, and an alt here would be that fact twice. */}
+            <div className="flex items-center gap-2.5">
+              <h1 className="min-w-0 truncate text-[21px] font-semibold leading-tight tracking-[-0.025em] text-foreground max-md:text-lg">
+                {displayName}
+              </h1>
+              <LevelBadge level={level.level} px={40} />
+            </div>
             <dl className="mt-2.5 space-y-1.5">
               <Fact icon={EnvelopeSimple} label="Email" value={email || "—"} />
               <Fact icon={Lightning} label="Level" value={`Lv ${level.level} · ${level.title}`} />
@@ -662,7 +678,12 @@ function LevelAvatar({ initials, level, pct }: { initials: string; level: number
         {initials}
       </div>
       {/* Dark chip, white numeral: on a white card the numeral has to invert,
-        * or the badge is a pale disc on a pale ground. */}
+        * or the badge is a pale disc on a pale ground.
+        *
+        * The badge itself sits beside the name instead. A 32px emblem in this
+        * corner had to compete with the monogram and the progress ring inside
+        * a 66px square, and at that size it read as a smudge on the avatar
+        * rather than as a thing earned. */}
       <span className="absolute bottom-0 right-0 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1.5 text-[9.5px] font-bold tabular-nums text-white ring-2 ring-white">
         {level}
       </span>

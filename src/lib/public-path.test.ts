@@ -26,6 +26,8 @@ describe("isPublicPath", () => {
       "/podcast/some-episode",
       "/news",
       "/news/imora-mobile",
+      // A shared result card — every visitor is a stranger with no account.
+      "/s/ABCDEFGH23456X",
     ]) {
       expect(isPublicPath(path), path).toBe(true);
     }
@@ -46,6 +48,9 @@ describe("isPublicPath", () => {
       "/vocabulary/saved/review",
       "/ai",
       "/leaderboard",
+      // Not the share *hub* — there isn't one, and /s alone is not a card.
+      "/s",
+      "/s/ABCDEFGH23456X/edit",
     ]) {
       expect(isPublicPath(path), path).toBe(false);
     }

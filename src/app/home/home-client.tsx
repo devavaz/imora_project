@@ -29,7 +29,7 @@ import dynamic from "next/dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { intensityFromWeeklyXp, type PlanTask, type TaskMap } from "@/lib/planner/plan";
 import { isUnavailablePlanTaskHref } from "@/data/cambridge/retired";
-import TodayRoute, { SKILL_BORDER, TILE } from "./today-route";
+import TodayRoute, { TILE } from "./today-route";
 import ProgressEdge from "@/components/home/progress-edge";
 import { SKILL } from "@/components/ui/skill";
 import { homeQueryKey, usePlanSync, usePlanTaskToggle } from "./plan-sync";
@@ -115,8 +115,6 @@ const SKILLS: {
   { key: "writing", label: "Writing", icon: PencilLine, tint: "text-coral", bar: "bg-coral", href: "/tests?skill=Writing", verb: "Practise a Writing task" },
   { key: "speaking", label: "Speaking", icon: Microphone, tint: "text-emerald-500", bar: "bg-emerald-500", href: "/tests?skill=Speaking", verb: "Practise Speaking Part 2" },
 ];
-
-const CHALLENGE_BORDER: Record<HomeChallenge["category"], string> = SKILL_BORDER;
 
 /** The API names its icon as a string; this is where that name becomes a glyph. */
 const CHALLENGE_ICON: Record<HomeChallenge["icon"], React.ElementType> = {
@@ -559,7 +557,7 @@ export default function HomeClient({
       return;
     }
 
-    const homeKey = ["home", user?.uid ?? null] as const;
+    const homeKey = homeQueryKey(homeUid);
     queryClient.setQueryData<HomeQueryData>(homeKey, (old) =>
       old ? { ...old, profile: { ...old.profile, ...patch } } : old,
     );
@@ -692,6 +690,14 @@ export default function HomeClient({
   const loadingCourse = isHydrating;
   const loadingChallenges = isHydrating;
 
+  /* A claim made this session, latched by the day it paid out. The cache patch
+     in `markClaimedLocally` is the normal signal and it can be lost: the RSC
+     payload reseeds the query whenever this component remounts, and a refetch
+     can land the server's 30s-cached copy from before the claim. Either one put
+     a live Claim button back on a day already paid. The latch outranks the
+     payload until the day turns over. */
+  const [claimedDay, setClaimedDay] = useState<string | null>(null);
+
   // Reward state comes from the same pure function the API grants against, so
   // the chip the card highlights is always the chip the claim pays out. Deriving
   // it from `profile.streak` alone was off by one every morning: before today's
@@ -724,7 +730,8 @@ export default function HomeClient({
       problemsSolvedToday,
     ],
   );
-  const hasClaimedToday = rewardState.claimedToday;
+  const hasClaimedToday = rewardState.claimedToday || claimedDay === todayStr;
+  const canClaimNow = rewardState.canClaim && !hasClaimedToday;
   const currentRewardDay = rewardState.rewardDay;
   const freezesHeld = profile?.streakFreezes || 0;
   // What today's claim actually pays, freeze ceiling applied — mirrors the
@@ -840,7 +847,8 @@ export default function HomeClient({
 
   /** Mark today claimed in the cache — shared by the success and 409 paths. */
   const markClaimedLocally = (patch: Partial<HomeProfile> = {}) => {
-    queryClient.setQueryData<HomeQueryData>(["home", user?.uid ?? null], (old) => {
+    setClaimedDay(todayStr);
+    queryClient.setQueryData<HomeQueryData>(homeQueryKey(homeUid), (old) => {
       if (!old) return old;
       const history = old.profile?.claimedRewards || [];
       return {
@@ -856,7 +864,7 @@ export default function HomeClient({
   };
 
   const handleClaimReward = async () => {
-    if (claiming || !rewardState.canClaim) {
+    if (claiming || !canClaimNow) {
       if (!claiming && rewardState.problemsRemaining > 0) {
         toast.error(
           `Complete ${rewardState.problemsRemaining} more ${rewardState.problemsRemaining === 1 ? "activity" : "activities"} first`,
@@ -1068,7 +1076,7 @@ export default function HomeClient({
         <div className="mb-6 grid grid-cols-4 gap-4 max-md:mb-4 max-md:grid-cols-2 max-md:gap-3">
           {loadingProfile ? (
             [1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-[136px] rounded-2xl skeleton max-md:h-[116px]" />
+              <div key={i} className="h-[118px] rounded-2xl skeleton max-md:h-[100px]" />
             ))
           ) : (
             <>
@@ -1076,16 +1084,15 @@ export default function HomeClient({
               <GoalCard
                 icon={CalendarBlank}
                 iconClass="text-coral"
-                wash="bg-gradient-to-br from-coral/10 to-transparent"
                 label="Test day"
               >
                 {daysUntilTest != null ? (
                   <>
-                    <p className="flex items-baseline gap-1.5 text-4xl font-black leading-none text-foreground max-md:text-[28px]">
+                    <p className="flex items-baseline gap-1.5 text-[32px] font-black leading-none text-foreground max-md:text-[26px]">
                       <AnimatedNumber value={daysUntilTest} className="" suffix="" />
                       <span className="text-sm font-bold text-muted">days</span>
                     </p>
-                    <div className="mt-3.5">
+                    <div className="mt-3">
                       <ProgressBar pct={testProgressPct} barClass="bg-coral" />
                       <p className="mt-1.5 text-[10px] font-medium text-muted">
                         {formattedTestDate}
@@ -1094,8 +1101,8 @@ export default function HomeClient({
                   </>
                 ) : (
                   <>
-                    <p className="text-4xl font-black leading-none text-border max-md:text-[28px]">—</p>
-                    <div className="mt-3.5"><SetLink>Set test date</SetLink></div>
+                    <p className="text-[32px] font-black leading-none text-border max-md:text-[26px]">—</p>
+                    <div className="mt-3"><SetLink>Set test date</SetLink></div>
                   </>
                 )}
               </GoalCard>
@@ -1104,18 +1111,17 @@ export default function HomeClient({
               <GoalCard
                 icon={Target}
                 iconClass="text-primary"
-                wash="bg-gradient-to-br from-primary/10 to-transparent"
                 label="Target band"
               >
                 {targetBand != null ? (
                   <>
-                    <p className="text-4xl font-black leading-none text-foreground max-md:text-[28px]">{targetBand.toFixed(1)}</p>
-                    <p className="mt-3.5 text-[11px] font-medium leading-relaxed text-muted">Overall goal across all four skills</p>
+                    <p className="text-[32px] font-black leading-none text-foreground max-md:text-[26px]">{targetBand.toFixed(1)}</p>
+                    <p className="mt-3 text-[11px] font-medium leading-relaxed text-muted">Overall goal across all four skills</p>
                   </>
                 ) : (
                   <>
-                    <p className="text-4xl font-black leading-none text-border max-md:text-[28px]">—</p>
-                    <div className="mt-3.5"><SetLink>Set target band</SetLink></div>
+                    <p className="text-[32px] font-black leading-none text-border max-md:text-[26px]">—</p>
+                    <div className="mt-3"><SetLink>Set target band</SetLink></div>
                   </>
                 )}
               </GoalCard>
@@ -1124,13 +1130,12 @@ export default function HomeClient({
               <GoalCard
                 icon={Lightning}
                 iconClass="text-amber-500"
-                wash="bg-gradient-to-br from-amber-50 to-transparent"
                 label="XP this week"
               >
-                <p className="text-4xl font-black leading-none text-foreground max-md:text-[28px]">
+                <p className="text-[32px] font-black leading-none text-foreground max-md:text-[26px]">
                   <AnimatedNumber value={weeklyXp} className="" suffix="" />
                 </p>
-                <div className="mt-3.5">
+                <div className="mt-3">
                   <ProgressBar pct={weeklyXpPct} barClass="bg-amber-500" />
                   <p className="mt-1.5 text-[10px] font-medium text-muted">{weeklyXp.toLocaleString()} / {weeklyXpGoal.toLocaleString()} XP goal</p>
                 </div>
@@ -1140,7 +1145,6 @@ export default function HomeClient({
               <GoalCard
                 icon={Clock}
                 iconClass="text-blue-500"
-                wash="bg-gradient-to-br from-blue-50 to-transparent"
                 label="Studied · 7 days"
               >
                 <StudyGraph data={dailyStudy} goal={dailyMinGoal} />
@@ -1214,7 +1218,7 @@ export default function HomeClient({
                     ))}
                   </div>
                 ) : displayChallenges.length === 0 ? (
-                  <div className={`flex items-center gap-3 rounded-xl px-4 py-3.5 max-md:gap-2.5 max-md:px-3.5 max-md:py-3 ${TILE} border-l-primary/70`}>
+                  <div className={`flex items-center gap-3 rounded-xl px-4 py-3.5 max-md:gap-2.5 max-md:px-3.5 max-md:py-3 ${TILE}`}>
                     <CheckCircle size={22} weight="fill" className="shrink-0 text-primary" />
                     <div className="min-w-0">
                       <p className="text-[13px] font-bold text-foreground max-md:text-xs">
@@ -1234,7 +1238,7 @@ export default function HomeClient({
                           key={task.id}
                           href={task.href}
                           style={{ animationDelay: `${60 + i * 45}ms` }}
-                          className={`stagger-row group flex flex-col rounded-xl p-3 max-md:min-w-[172px] max-md:flex-shrink-0 max-md:p-2.5 ${TILE} ${CHALLENGE_BORDER[task.category]}`}
+                          className={`stagger-row group flex flex-col rounded-xl p-3 max-md:min-w-[172px] max-md:flex-shrink-0 max-md:p-2.5 ${TILE}`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <Icon size={16} weight="duotone" className={`shrink-0 ${task.color}`} />
@@ -1372,7 +1376,7 @@ export default function HomeClient({
                     {perf.focus && (
                       <Link
                         href={perf.focus.href!}
-                        className={`group mt-7 flex items-center justify-between gap-3 rounded-lg px-4 py-3 max-md:mt-5 max-md:px-3 ${TILE} border-l-coral/70`}
+                        className={`group mt-7 flex items-center justify-between gap-3 rounded-lg px-4 py-3 max-md:mt-5 max-md:px-3 ${TILE}`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           <Target size={18} weight="duotone" className="shrink-0 text-coral" />
@@ -1484,7 +1488,7 @@ export default function HomeClient({
                       <button
                         id="claim-btn"
                         onClick={() => handleClaimReward()}
-                        disabled={claiming || !rewardState.canClaim}
+                        disabled={claiming || !canClaimNow}
                         title={
                           rewardState.problemsRemaining > 0
                             ? `Complete ${rewardState.problemsRemaining} more ${rewardState.problemsRemaining === 1 ? "activity" : "activities"} first`
@@ -1578,36 +1582,29 @@ function StatDivider() {
 function GoalCard({
   icon: Icon,
   iconClass,
-  wash,
   label,
   children,
 }: {
   icon: React.ElementType;
   /** The stat's identity hue — carried by the glyph alone, never a fill. */
   iconClass: string;
-  /**
-   * The same top-of-card tint the stat hover cards carry (`Head`'s `wash` in
-   * `components/home/stat-cards.tsx`), and carried the same way: on the label
-   * row alone, full-bleed to the card's edges, so the tint sits *above* the
-   * number rather than behind it. Washing the whole card makes a coloured
-   * card; washing the head makes a white card with a coloured head, which is
-   * what the hover cards do.
-   */
-  wash: string;
   label: string;
   children: React.ReactNode;
 }) {
+  /* The head used to carry a `wash` — a gradient tint fading down out of the
+     top edge, borrowed from the stat hover cards. Behind an opaque white card
+     on the page canvas it did not read as a tint; it read as a coloured
+     shadow pooling under the label. The hue is already on the glyph, so the
+     wash was saying the same thing twice and saying it wrongly. Gone. */
   return (
     <div className="pane overflow-hidden">
-      <div
-        className={`flex items-center gap-2 px-5 pb-3 pt-5 max-md:px-3.5 max-md:pb-2.5 max-md:pt-3.5 ${wash}`}
-      >
-        <Icon size={15} weight="duotone" className={`${iconClass} max-md:size-[13px]`} />
+      <div className="flex items-center gap-2 px-4 pb-2.5 pt-4 max-md:px-3 max-md:pb-2 max-md:pt-3">
+        <Icon size={14} weight="duotone" className={`${iconClass} max-md:size-[12px]`} />
         <span className="text-[10px] font-bold uppercase tracking-wider text-muted max-md:text-[9px]">
           {label}
         </span>
       </div>
-      <div className="px-5 pb-5 max-md:px-3.5 max-md:pb-3.5">{children}</div>
+      <div className="px-4 pb-4 max-md:px-3 max-md:pb-3">{children}</div>
     </div>
   );
 }
@@ -1623,7 +1620,7 @@ function ProgressBar({ pct, barClass }: { pct: number; barClass: string }) {
 function StudyGraph({ data, goal }: { data: { date: string; label: string; minutes: number }[]; goal: number }) {
   const max = Math.max(goal, ...data.map((d) => d.minutes), 1);
   return (
-    <div className="flex h-[52px] items-end justify-between gap-1.5 max-md:h-[46px]">
+    <div className="flex h-[46px] items-end justify-between gap-1.5 max-md:h-[40px]">
       {data.map((d, i) => {
         const isToday = i === data.length - 1;
         const h = d.minutes > 0 ? Math.max(12, (d.minutes / max) * 100) : 6;

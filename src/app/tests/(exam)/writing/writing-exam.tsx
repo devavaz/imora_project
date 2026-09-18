@@ -13,15 +13,15 @@ import Link from "next/link";
 import { Dialog } from "@base-ui/react/dialog";
 import { toast } from "@/lib/toast";
 import {
-  AlertTriangle,
-  ArrowLeftRight,
-  ImagePlus,
-  Loader2,
-  Maximize2,
-  RotateCcw,
-  Trash2,
+  Warning,
+  ArrowsLeftRight,
+  ImageSquare,
+  CircleNotch,
+  CornersOut,
+  ArrowCounterClockwise,
+  Trash,
   X,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
@@ -49,7 +49,15 @@ import {
   useExamDraft,
   useUnloadGuard,
 } from "@/components/exam";
+import {
+  bandTone,
+  ReportFigurePill,
+  ReportModal,
+  ReportTabPanel,
+  ReportTabs,
+} from "@/components/exam/ReportCard";
 import { useExamClock } from "@/components/exam/exam-clock";
+import { useExamStarted } from "@/components/exam/exam-started";
 import type { TipTapEditorHandle } from "./tiptap-editor";
 
 // TipTap + GradePanel are heavy — only needed once the user opens rich text / results.
@@ -150,7 +158,7 @@ function TaskImage({ src }: { src: string }) {
           draggable={false}
         />
         <span className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-md bg-foreground/80 px-2 py-1 text-[10px] font-semibold text-white opacity-0 shadow-sm backdrop-blur-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-          <Maximize2 className="h-3 w-3" strokeWidth={2.25} />
+          <CornersOut className="h-3 w-3" />
           Expand
         </span>
       </button>
@@ -168,7 +176,7 @@ function TaskImage({ src }: { src: string }) {
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-foreground"
                   aria-label="Close"
                 >
-                  <X className="h-4 w-4" strokeWidth={2} />
+                  <X className="h-4 w-4" />
                 </Dialog.Close>
               </div>
               <div className="min-h-0 flex-1 overflow-auto bg-[#fafafa] p-3 sm:p-5">
@@ -246,7 +254,7 @@ function WritingTaskImage({
   return (
     <AdminImageSlot slotId={slot} alwaysShowControls allowDelete={false}>
       <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
-        <ImagePlus className="h-6 w-6 text-slate-400" strokeWidth={1.75} />
+        <ImageSquare className="h-6 w-6 text-slate-400" />
         <p className="text-[12px] font-medium text-slate-600">
           No Task 1 chart yet
         </p>
@@ -291,6 +299,7 @@ function SampleAnswerBlock({ answer }: { answer: string }) {
 export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
   const testsHubHref = useTestsHubHref();
   const { user } = useAuth();
+  useExamStarted("writing", test.bookId, test.testNumber, restrictToTask, Boolean(mock));
   const tasks = test.writing;
 
   const totalTime = useMemo(() => {
@@ -325,10 +334,20 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
   } | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  // Which task's tab is open in the report. Null until the reader picks one,
+  // so the default follows `tasksForSummary` — a single-task sitting
+  // (`restrictToTask`) must not open on a Task 1 tab that is not there.
+  const [reportTask, setReportTask] = useState<number | null>(null);
   const [grades, setGrades] = useState<
     Record<
       number,
-      { status: GradeStatus; grade: GradeResult | null; error?: string; proOnly?: boolean }
+      {
+        status: GradeStatus;
+        grade: GradeResult | null;
+        error?: string;
+        proOnly?: boolean;
+        mock?: boolean;
+      }
     >
   >({});
   const [overallBand, setOverallBand] = useState<number | null>(null);
@@ -460,11 +479,21 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
 
   const tasksForSummary: WritingTask[] = restrictToTask ? visibleTasks : tasks;
 
+  // Derived rather than stored, so the tab can never point at a task this
+  // sitting does not contain.
+  const activeReportTask =
+    reportTask != null && tasksForSummary.some((t) => t.number === reportTask)
+      ? reportTask
+      : (tasksForSummary[0]?.number ?? 1);
+
   const allUnderTarget = tasksForSummary.some(
     (t) => countWords(responses[t.number]) < WORD_TARGET[t.number],
   );
 
   const gradingActive = tasksForSummary.some((t) => grades[t.number]?.status === "loading");
+  // AI grading is switched off and these bands came from the stand-in examiner
+  // (`lib/grade-mock.ts`). The banner must not call a placeholder an estimate.
+  const gradesAreMock = tasksForSummary.some((t) => grades[t.number]?.mock === true);
 
   const fontSizeClass = fontSize === "sm" ? "text-sm" : "text-base";
   const fontFamilyClass = fontFamily === "serif" ? "font-serif" : "font-sans";
@@ -480,7 +509,12 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
         }
         const existing = grades[t.number];
         if (gradedTextRef.current[t.number] === text && existing?.status === "done" && existing.grade) {
-          return { number: t.number, band: existing.grade.band, criteria: existing.grade.criteria };
+          return {
+            number: t.number,
+            band: existing.grade.band,
+            criteria: existing.grade.criteria,
+            mock: existing.mock === true,
+          };
         }
         setGrades((g) => ({ ...g, [t.number]: { status: "loading", grade: null } }));
         track("ai_grade_requested", { module: "writing", task: t.number });
@@ -515,8 +549,16 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
             return null;
           }
           gradedTextRef.current[t.number] = text;
-          setGrades((g) => ({ ...g, [t.number]: { status: "done", grade: json.grade } }));
-          return { number: t.number, band: json.grade.band as number, criteria: json.grade.criteria as GradeResult["criteria"] };
+          setGrades((g) => ({
+            ...g,
+            [t.number]: { status: "done", grade: json.grade, mock: json?.mock === true },
+          }));
+          return {
+            number: t.number,
+            band: json.grade.band as number,
+            criteria: json.grade.criteria as GradeResult["criteria"],
+            mock: json?.mock === true,
+          };
         } catch (e) {
           setGrades((g) => ({ ...g, [t.number]: { status: "error", grade: null, error: (e as Error).message } }));
           return null;
@@ -524,7 +566,12 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
       }),
     );
 
-    const valid = results.filter(Boolean) as { number: number; band: number; criteria?: GradeResult["criteria"] }[];
+    const valid = results.filter(Boolean) as {
+      number: number;
+      band: number;
+      criteria?: GradeResult["criteria"];
+      mock?: boolean;
+    }[];
     let overall: number | null = null;
     if (valid.length === 1) {
       overall = valid[0].band;
@@ -549,6 +596,16 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
       name,
       band: Math.round((sum / n) * 2) / 2,
     }));
+
+    // AI grading is switched off, so there is no measurement to file. A sample
+    // band written here would land in the reader's progress, their Daily
+    // Challenge and the leaderboard as if an examiner had produced it, and
+    // nothing downstream could tell it apart from a real one afterwards. The
+    // report is still shown — it just does not count.
+    if (valid.some((v) => v.mock)) {
+      if (mock) mock.onComplete({ skill: "Writing", band: overall });
+      return;
+    }
 
     void recordPracticeSession({
       module: "writing",
@@ -583,7 +640,10 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
     // In a mock, grading is driven by the effect below (also covers time-up
     // auto-submit, which only flips `submitted`) so it runs exactly once.
     if (!mock) void gradeAndRecord();
-    toast.success("Submitted — an AI examiner is grading your writing…");
+    // Fired before the response lands, so it cannot yet know whether a model
+    // or the stand-in examiner answered (`lib/grade-mock.ts`). Worded to be
+    // true either way — the report itself says which one it was.
+    toast.success("Submitted — grading your writing…");
   };
 
   // Full-mock: grade once as soon as the writing is submitted (manual or time-up),
@@ -715,7 +775,7 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
               isDragging && "border-primary text-primary",
             )}
           >
-            <ArrowLeftRight className="h-3.5 w-3.5" />
+            <ArrowsLeftRight className="h-3.5 w-3.5" />
           </span>
         </div>
 
@@ -821,7 +881,7 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
           different sitting must not quietly overwrite a fresh start. */}
       <CdStartGate
         open={resumeOffer !== null}
-        icon={<RotateCcw className="h-6 w-6" />}
+        icon={<ArrowCounterClockwise className="h-6 w-6" />}
         title="Resume your writing?"
         description={
           resumeOffer ? (
@@ -849,7 +909,7 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
         }}
         secondaryAction={{
           label: "Start over",
-          icon: <Trash2 className="h-3.5 w-3.5" />,
+          icon: <Trash className="h-3.5 w-3.5" />,
           onClick: () => {
             draft.clear();
             setResumeOffer(null);
@@ -907,7 +967,7 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
 
             {allUnderTarget && (
               <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-800">
-                <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                <Warning className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                 <span>
                   One or more responses are below the recommended word count. In a real
                   IELTS exam, this affects your Task Achievement / Response score.
@@ -942,11 +1002,12 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
             </span>
             {gradingActive ? (
               <span className="flex items-center gap-1.5 text-slate-600">
-                <Loader2 className="h-3 w-3 animate-spin text-emerald-600" /> AI examiner is grading…
+                <CircleNotch className="h-3 w-3 animate-spin text-emerald-600" /> AI examiner is grading…
               </span>
             ) : overallBand != null ? (
               <span className="text-slate-600">
-                Estimated band <span className="font-mono font-semibold text-emerald-600">{overallBand.toFixed(1)}</span> · open the report for feedback.
+                {gradesAreMock ? "Sample band" : "Estimated band"}{" "}
+                <span className="font-mono font-semibold text-emerald-600">{overallBand.toFixed(1)}</span> · open the report for feedback.
               </span>
             ) : (
               <span className="text-slate-600">Your response was saved.</span>
@@ -966,46 +1027,66 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
         </div>
       )}
 
-      {/* AI EXAMINER REPORT DIALOG */}
-      <Dialog.Root open={reportOpen} onOpenChange={setReportOpen}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm" />
-          <Dialog.Popup className="fixed left-1/2 top-1/2 z-[61] max-h-[86vh] w-[92vw] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl outline-none">
-            <div className="mb-4 flex items-center justify-between">
-              <Dialog.Title className="text-base font-semibold tracking-tight text-slate-900">
-                AI Examiner Report
-              </Dialog.Title>
-              <button
-                onClick={() => setReportOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="space-y-5">
-              {tasksForSummary.map((t) => {
-                const entry = grades[t.number];
-                return (
-                  <div key={t.number}>
-                    {tasksForSummary.length > 1 && (
-                      <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mb-1.5">
-                        Task {t.number}
-                      </p>
-                    )}
-                    <GradePanel
-                      status={entry?.status ?? "idle"}
-                      grade={entry?.grade ?? null}
-                      error={entry?.error}
-                      proOnly={entry?.proOnly}
-                      title={`Academic Task ${t.number}`}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+      {/* AI EXAMINER REPORT DIALOG
+
+          Academic Writing is two separately-marked answers, and they used to
+          be stacked: a reader had to scroll a full screen of Task 1 before
+          learning whether Task 2 — the one weighted double in the overall
+          band — had even been graded. They are tabs now, each carrying its own
+          band on the tab itself, so both results are legible before anything
+          is clicked.
+
+          The reading, listening and drill reports deliberately have no tabs:
+          one paper is one answer set, and splitting a single result in half
+          would hide part of it for nothing. What they share with this dialog
+          is the card — see `components/exam/ReportCard.tsx`. */}
+      <ReportModal
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+        title="AI Examiner Report"
+        figure={
+          // The overall band, weighted 1:2 across the tasks — the one figure
+          // neither tab can show, because neither task owns it.
+          overallBand != null ? (
+            <ReportFigurePill
+              label="Overall"
+              value={overallBand.toFixed(1)}
+              tone={bandTone(overallBand)}
+            />
+          ) : undefined
+        }
+      >
+        <ReportTabs
+          tabs={tasksForSummary.map((t) => {
+            const band = grades[t.number]?.grade?.band;
+            return {
+              key: String(t.number),
+              label: `Task ${t.number}`,
+              badge: band != null ? band.toFixed(1) : undefined,
+              badgeTone: band != null ? bandTone(band).text : undefined,
+            };
+          })}
+          active={String(activeReportTask)}
+          onChange={(key) => setReportTask(Number(key))}
+        />
+
+        {tasksForSummary.map((t) => {
+          if (t.number !== activeReportTask) return null;
+          const entry = grades[t.number];
+          return (
+            <ReportTabPanel key={t.number} tabKey={String(t.number)}>
+              <GradePanel
+                status={entry?.status ?? "idle"}
+                grade={entry?.grade ?? null}
+                error={entry?.error}
+                proOnly={entry?.proOnly}
+                mock={entry?.mock}
+                title={`Academic Task ${t.number}`}
+              />
+            </ReportTabPanel>
+          );
+        })}
+      </ReportModal>
     </CdExamShell>
   );
 }

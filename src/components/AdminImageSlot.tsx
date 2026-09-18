@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { ImagePlus, Pencil, Trash2, X } from "lucide-react";
+import {
+  ImageSquare,
+  Pencil,
+  Trash,
+  X,
+} from "@phosphor-icons/react";
 import { useAuth } from "@/context/AuthContext";
 import { isValidAssetSlotId } from "@/data/cambridge/asset-slots";
 import { prepareImageForUpload } from "@/lib/prepare-image-upload";
@@ -261,7 +266,7 @@ export function AdminImageSlot({
           {uploading ? (
             <span className="h-3 w-3 rounded-full border border-white/30 border-t-white animate-spin shrink-0" />
           ) : alwaysShowControls ? (
-            <ImagePlus className="h-3 w-3 shrink-0" />
+            <ImageSquare className="h-3 w-3 shrink-0" />
           ) : (
             <Pencil className="h-3 w-3 shrink-0" />
           )}
@@ -283,7 +288,7 @@ export function AdminImageSlot({
             {deleting ? (
               <span className="h-3 w-3 rounded-full border border-white/30 border-t-white animate-spin shrink-0" />
             ) : (
-              <Trash2 className="h-3 w-3 shrink-0" />
+              <Trash className="h-3 w-3 shrink-0" />
             )}
           </button>
         )}

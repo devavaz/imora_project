@@ -818,7 +818,6 @@ function validate(file) {
   // (e.g. answer "ten" colliding with "questions one to ten") or skew ordering.
   const nonNarrTurns = turns.filter((t) => t.speaker !== "Narrator");
   const answerText = nonNarrTurns.map((t) => t.text || "").join(" ");
-  const words = transcript.split(/\s+/).filter(Boolean).length;
   const nonNarrWords = answerText.split(/\s+/).filter(Boolean).length;
   const difficulty = ["easy", "medium", "hard"].includes(s.difficulty) ? s.difficulty : "easy";
   const scriptId = path.basename(file, ".json");

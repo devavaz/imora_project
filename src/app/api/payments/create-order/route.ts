@@ -21,6 +21,8 @@ export async function POST(req: Request) {
     scope: "payments.create",
     limit: 5,
     windowMs: 60_000,
+    // Shared: mints payment orders.
+    shared: true,
   });
   if (limited) return limited;
 

@@ -1,48 +1,46 @@
 "use client";
 
 /**
- * The score report — the sheet a finished paper is handed back on.
+ * The score report — the card a finished paper is handed back on.
  *
- * It is still paper: one sheet on a darkened desk, ruled sections, tabular
- * figures, and the actions on a strip below rather than welded to its bottom
- * edge. What changed is the type and the palette. The first cut set the sheet
- * in a register of its own — warm cream stock, taupe ink, 10px letterspaced
- * caps on every label, dot leaders down the metadata block — and next to the
- * rest of the app that reads as a different typeface even though every word
- * of it is Geist. It is the same face at a size and colour nothing else uses.
+ * It used to be a **ruled form**: full-bleed header strips, hairline figure
+ * cells, a tally table with named columns. That was a deliberate design and it
+ * was the better *document*. It is gone, on purpose, because the product had
+ * two report designs at once — this form for Reading, Listening and drills,
+ * and a rounded card with a band pill and gradient meters for the writing and
+ * speaking AI feedback. A reader who sat a listening paper and then a writing
+ * paper was handed two documents with no part in common.
  *
- * So the sheet now speaks the app's type system:
+ * One of them had to go, and the card won: three of the four reports are read
+ * once, on a phone, right after submitting, and then closed. The form's one
+ * real advantage — printing — is kept, because `.score-report` still carries
+ * the print rules in `globals.css`.
  *
- *   - **One face, Geist, at the app's sizes.** 13px body, 12px meta, 11px
- *     section labels. No `font-display`: Fraunces is loaded by the exam
- *     layout only, so a sheet that reached for it wore a different face on
- *     `/drills` than in `/tests` — and a serif band figure was the single
- *     loudest thing marking this screen as not-the-app.
- *   - **The app's colours.** `foreground` / `muted` / `border`, not the
- *     Examination Hall's `ink` / `ink-faint` / `rule`. The exam shell is a
- *     facsimile of someone else's player; the report is ours.
- *   - **Sentence case.** Section headings read "Answer sheet", not
- *     "ANSWER SHEET" at 10px on 0.14em. Uppercase survives only on the
- *     masthead, where it is a single line of identity.
- *   - **Ornament is not information.** The paper grain, the double rule and
- *     the dotted leaders all went; they cost a reading of the numbers and
- *     bought a texture.
+ * So this file now draws the *contents* of a report — the figure tiles, the
+ * marked answer grid, the by-type breakdown — with the pieces in
+ * `ReportCard.tsx` around them. Edit the paint there; edit what a paper's
+ * result actually says here.
  *
- * Rules the parts below still keep, each of which was the thing being got
- * wrong before:
+ * Rules kept from the form, each of which was the thing being got wrong at the
+ * time:
  *
- *   - **A form rules columns; it does not draw gradients.** There is no
- *     progress bar and no filled accent tile. The figure is set large, the
- *     counts sit in a ruled strip, and the breakdowns are ruled tables.
+ *   - **Nothing is printed twice.** The accuracy percentage went (it is the
+ *     raw score restated), and so did "Marks by passage" — the answer sheet
+ *     already prints `11/13` on every run header. The drill runner's "Marks by
+ *     drill" went the same way; its one extra column, the time on each drill,
+ *     rides on the run header as `run.note`.
+ *   - **One face, Geist, at the app's sizes**, and the app's colours
+ *     (`foreground` / `muted` / `border` / `surface`). No `font-display`:
+ *     Fraunces is loaded by the exam layout only, so a report that reached for
+ *     it wore a different face on `/drills` than in `/tests`.
  *   - **A blank cell is blank.** Correct and wrong are marks drawn *in* the
- *     cell; an unanswered question gets a dashed border and nothing in it,
+ *     cell; an unanswered question gets a dashed cell and nothing in it,
  *     because that is what it was.
- *   - **The buttons are not on the sheet.** They go on a strip below it, on
- *     the backdrop — and the backdrop is dark enough to read them against,
- *     which it was not: white-on-white ghost buttons over a 55%-opaque veil
- *     laid on a white exam page are invisible.
+ *   - **The buttons are not on the card.** The desk's own controls go on a
+ *     strip below it, on a backdrop dark enough to read them against.
  *
- * Two callers: `ExamResultsDialog` (full papers) and the drill runner.
+ * Two callers: `ExamResultsDialog` (full papers) and the drill runner. Their
+ * props did not change when the form became a card.
  */
 
 import Link from "next/link";
@@ -50,51 +48,57 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 import {
+  bandTone,
+  MARK_BAD,
+  MARK_OK,
+  NUMS,
+  TONE_NEUTRAL,
+  type Tone,
+  ReportCard,
+  ReportCardBody,
+  ReportFootnote,
+  ReportMeter,
+  ReportPanel,
+  ReportSection,
+} from "./ReportCard";
+import {
   countMarks,
   questionsInRun,
+  tallyRuns,
   type ReportMark,
   type ReportQuestion,
   type ReportRun,
   type ReportTally,
 } from "@/lib/exam-report";
 
-/* ------------------------------------------------------------------ */
-/* The sheet                                                           */
-/* ------------------------------------------------------------------ */
-
 /**
- * Section headings. Sentence case at a size the eye reads without effort —
- * the app labels a card "Choose a question type", not "CHOOSE A QUESTION
- * TYPE".
+ * The note line and the tone scale live with the card, not here — a pace
+ * verdict on a reading paper and a criterion comment on an essay are the same
+ * kind of sentence and must look it.
  */
-const HEADING = "text-[12px] font-semibold text-foreground";
-/** The one line of caps on the sheet: the masthead. */
+export { ReportNote, bandTone } from "./ReportCard";
+
+/** The one line of caps on the card: the masthead. */
 const MASTHEAD = "text-[11px] font-semibold uppercase tracking-[0.08em] text-muted";
-/** Anything with a digit in it lines up. */
-const NUMS = "tabular-nums [font-variant-numeric:tabular-nums]";
+
+/* ------------------------------------------------------------------ */
+/* The card                                                            */
+/* ------------------------------------------------------------------ */
 
 /**
- * Correct / wrong, in the two colours the reader has just spent an hour
- * looking at — `cd-questions.tsx` marks a reviewed answer with exactly these.
- * The brand green is deliberately not used: `--color-primary` is 2.47:1 on
- * white and these are figures to be read, not a logo.
- */
-const OK = "#1a7f45";
-const BAD = "#c0392b";
-
-export interface ReportMetaItem {
-  label: string;
-  value: ReactNode;
-}
-
-/**
- * The paper itself.
+ * The report itself.
  *
- * `overflow-hidden` keeps the corner radius from being squared off by the
- * full-bleed rules inside.
+ * The header is three lines and no more: who issued it, what it is, and one
+ * wrapped line of context. That line replaced a four-cell `<dl>` of
+ * label/value pairs — 4 facts in a 2×2 grid, ruled off, 105px tall — which
+ * read as a table that had lost its rules and pushed the band below the fold
+ * on a phone.
+ *
+ * `.score-report` is not styling: `globals.css` hangs the print rules off it.
  */
 export function ReportSheet({
   masthead,
+  serial,
   title,
   meta,
   footnote,
@@ -103,280 +107,249 @@ export function ReportSheet({
 }: {
   /** Small caps line above the title — who issued this. */
   masthead: string;
+  /**
+   * Candidate number, set small on the masthead line. It is what makes the
+   * report match the paper the reader just sat, and it costs no row of its own.
+   */
+  serial?: string;
   /** "Test Report Form" / "Practice Record". */
   title: string;
-  meta: readonly ReportMetaItem[];
+  /** Context, joined with middots: module, test, time. */
+  meta: readonly string[];
   footnote: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <div
-      className={cn(
-        "score-report hall-rise relative w-full max-w-[680px] overflow-hidden bg-white text-foreground",
-        "rounded-2xl border border-border",
-        // A sheet on a desk, not a glass panel floating over one: one wide
-        // soft shadow underneath and nothing else.
-        "shadow-[0_18px_44px_-16px_rgba(15,23,42,0.35)]",
-        className,
-      )}
-    >
-      <div className="px-5 py-5 sm:px-7 sm:py-6">
-        {/* Masthead */}
-        <p className={MASTHEAD}>{masthead}</p>
-        <h2 className="mt-0.5 text-[21px] font-bold leading-tight tracking-tight text-foreground sm:text-[23px]">
+    <ReportCard className={cn("score-report hall-rise relative w-full max-w-[680px]", className)}>
+      <div className="border-b border-border px-5 py-4 sm:px-6">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className={MASTHEAD}>{masthead}</p>
+          {serial && <p className={cn("shrink-0 text-[11px] text-muted", NUMS)}>No. {serial}</p>}
+        </div>
+        <h2 className="mt-1 text-[22px] font-bold leading-tight tracking-tight text-foreground sm:text-[24px]">
           {title}
         </h2>
-
-        {/* Metadata. Label over value, in columns — a form field, without the
-            typewriter leader that used to run between the two. */}
-        {/* Label and value on one line, two pairs to a row. Stacked in four
-            columns this block ran 105px to carry four short facts — an eighth
-            of the sheet — and the four-up grid also left only ~136px a cell,
-            which ellipsised "True / False / Not Given" to "True / False / Not
-            Gi…": the one field on the form nobody can guess the rest of. */}
-        <dl className="mt-4 grid grid-cols-1 gap-x-8 gap-y-1.5 border-t border-border pt-3 sm:grid-cols-2">
-          {meta.map((item) => (
-            <div key={item.label} className="flex items-baseline justify-between gap-3 text-[12px]">
-              <dt className="shrink-0 text-muted">{item.label}</dt>
-              <dd className={cn("min-w-0 truncate font-semibold text-foreground", NUMS)}>
-                {item.value}
-              </dd>
-            </div>
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted">
+          {meta.map((item, i) => (
+            <span key={item} className="flex items-center gap-2">
+              {i > 0 && <span aria-hidden>·</span>}
+              {item}
+            </span>
           ))}
-        </dl>
-
-        <div className="mt-5 space-y-4">{children}</div>
-
-        <p className="mt-5 border-t border-border pt-2.5 text-[11px] leading-snug text-muted">
-          {footnote}
         </p>
       </div>
-    </div>
+
+      <ReportCardBody className="sm:px-6">
+        {children}
+        <ReportFootnote>{footnote}</ReportFootnote>
+      </ReportCardBody>
+    </ReportCard>
   );
 }
 
-/** A hairline-headed block on the sheet. */
+/**
+ * A section of the report.
+ *
+ * Kept as a named export because both callers use it; it is `ReportSection`
+ * with the card's own heading treatment, so a section here and a section in
+ * the AI examiner panel are the same object.
+ */
 export function ReportBlock({
   heading,
   aside,
   children,
 }: {
   heading: string;
-  /** Right-hand note on the heading rule. */
+  /** Right-hand note beside the heading. */
   aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section>
-      <div className="flex items-baseline justify-between gap-3 border-b border-border pb-1.5">
-        <h3 className={HEADING}>{heading}</h3>
-        {aside && <span className="text-[11px] text-muted">{aside}</span>}
-      </div>
-      <div className="pt-2.5">{children}</div>
-    </section>
+    <ReportSection heading={heading} aside={aside}>
+      {children}
+    </ReportSection>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* The figure                                                          */
+/* The figures                                                         */
 /* ------------------------------------------------------------------ */
 
-/** The big number and the two beside it — shared by the band and drill boxes. */
+interface FigureCell {
+  label: string;
+  value: ReactNode;
+  /**
+   * The one figure the report is about — set larger, and washed in its own
+   * score's tone. A 7/10 announced on a green ground was the first version and
+   * it read as congratulation; the tile agrees with the number now.
+   */
+  lead?: Tone;
+  color?: string;
+}
+
+/**
+ * The row of figures the report opens with.
+ *
+ * Tiles, not ruled cells. The lead figure wears the same tone wash as the band
+ * pill on the AI examiner card, which is what makes "this is your result" read
+ * the same on a listening paper as on an essay. The rest sit on `surface` —
+ * one step off white, no borders, so four tiles do not read as four boxes.
+ */
 function FigureRow({
-  lead,
-  stats,
-  note,
+  cells,
+  columns,
+  notes,
 }: {
-  lead: ReactNode;
-  stats: ReadonlyArray<{ label: string; value: ReactNode }>;
-  note?: ReactNode;
+  cells: readonly FigureCell[];
+  columns: string;
+  notes?: ReactNode;
 }) {
-  // One row, three columns: the figure, the supporting numbers, then the
-  // sentence. The note used to sit *under* the numbers, which left the right
-  // half of the panel empty and the one line of plain English on the sheet
-  // set smallest and last.
   return (
-    <div className="flex flex-wrap items-center gap-x-7 gap-y-3 rounded-xl bg-surface px-4 py-3">
-      {lead}
-      {stats.map((s) => (
-        <div key={s.label}>
-          <p className="text-[11px] text-muted">{s.label}</p>
-          <p
-            className={cn(
-              "mt-0.5 text-[22px] font-bold leading-none tracking-tight text-foreground",
-              NUMS,
-            )}
+    <div>
+      <div className={cn("grid gap-2", columns)}>
+        {cells.map((c) => (
+          <div
+            key={c.label}
+            className="rounded-xl bg-surface px-3.5 py-2.5"
+            style={c.lead ? { background: c.lead.tint } : undefined}
           >
-            {s.value}
-          </p>
-        </div>
-      ))}
-      {note && (
-        <p className="min-w-[9rem] flex-1 text-[13px] leading-snug text-muted">{note}</p>
-      )}
+            <p
+              className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted"
+              style={c.lead ? { color: c.lead.label } : undefined}
+            >
+              {c.label}
+            </p>
+            <p
+              className={cn(
+                "mt-1 font-bold leading-none tracking-tight text-foreground",
+                c.lead ? "stamp-in text-[32px]" : "text-[20px]",
+                NUMS,
+              )}
+              style={c.color ? { color: c.color } : undefined}
+            >
+              {c.value}
+            </p>
+          </div>
+        ))}
+      </div>
+      {notes && <div className="mt-3 space-y-1">{notes}</div>}
     </div>
   );
 }
 
 /**
- * The band.
+ * Band, raw score, and what was missed.
  *
  * `band === null` prints an em dash and says why rather than quietly
- * relabelling the box to "Accuracy" — a restricted sitting has no band, and
- * an empty box that explains itself is both more honest and more form-like
- * than a box measuring something else under the same heading.
+ * relabelling the tile to "Accuracy" — a restricted sitting has no band, and
+ * an empty tile that explains itself is more honest than a tile measuring
+ * something else under the same label.
  */
 export function ReportBandBox({
   band,
   score,
   total,
-  /** Shown beside the figure when there is no band to print. */
+  questions,
+  /** Shown under the row when there is no band to print. */
   noBandNote,
+  notes,
 }: {
   band: number | null;
   score: number;
   total: number;
+  questions: readonly ReportQuestion[];
   noBandNote?: string;
+  /** `ReportNote` lines set under the row. */
+  notes?: ReactNode;
 }) {
+  const { wrong, blank } = countMarks(questions);
   return (
     <FigureRow
-      lead={
-        <div className="stamp-in">
-          <p className="text-[11px] text-muted">Band</p>
-          <p
-            className={cn(
-              "font-bold leading-none tracking-tight text-foreground",
-              band !== null ? "mt-1 text-[46px]" : "mt-1.5 text-[34px] text-muted",
-              NUMS,
-            )}
-          >
-            {band !== null ? band.toFixed(1) : "—"}
-          </p>
-        </div>
-      }
-      stats={[
+      columns="grid-cols-2 sm:grid-cols-4"
+      cells={[
+        {
+          label: "Band",
+          lead: band === null ? TONE_NEUTRAL : bandTone(band),
+          value: band !== null ? band.toFixed(1) : "—",
+          color: band === null ? "var(--color-muted)" : bandTone(band).hex,
+        },
         {
           label: "Raw score",
           value: (
             <>
               {score}
-              <span className="text-[15px] font-medium text-muted"> / {total}</span>
+              <span className="text-[15px] font-semibold text-muted"> / {total}</span>
             </>
           ),
         },
-        {
-          label: "Accuracy",
-          value: (
-            <>
-              {total > 0 ? Math.round((score / total) * 100) : 0}
-              <span className="text-[15px] font-medium text-muted">%</span>
-            </>
-          ),
-        },
+        { label: "Wrong", value: wrong, color: wrong > 0 ? MARK_BAD : undefined },
+        { label: "Blank", value: blank },
       ]}
-      note={band === null ? noBandNote : undefined}
+      notes={
+        <>
+          {band === null && noBandNote && (
+            <p className="text-[12.5px] leading-snug text-muted">{noBandNote}</p>
+          )}
+          {notes}
+        </>
+      }
     />
   );
 }
 
 /**
- * The drill set's figure: accuracy, in the same frame.
+ * The drill set's figures, in the same row.
  *
- * Deliberately not `ReportBandBox` with `band={null}`. A drill set has no
- * band because it is not a paper, which is a different fact from a
- * restricted sitting whose band could not be converted — and printing an em
- * dash where a reader expects their result reads as a failure rather than as
- * a category.
+ * Deliberately not `ReportBandBox` with `band={null}`. A drill set has no band
+ * because it is not a paper, which is a different fact from a restricted
+ * sitting whose band could not be converted — and printing an em dash where a
+ * reader expects their result reads as a failure rather than as a category.
+ *
+ * The accuracy percentage this used to headline is gone: `7/10` and `70%` are
+ * one fact set twice, and the fraction is the one the reader can check against
+ * the answer sheet below it.
  */
 export function ReportScoreBox({
   correct,
   total,
+  questions,
+  /** One line of plain-language verdict under the row. */
   caption,
+  notes,
 }: {
   correct: number;
   total: number;
-  /** One line of plain-language verdict beside the figure. */
+  questions: readonly ReportQuestion[];
   caption?: string;
+  notes?: ReactNode;
 }) {
-  const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0;
+  const { wrong, blank } = countMarks(questions);
   return (
     <FigureRow
-      lead={
-        <div className="stamp-in">
-          <p className="text-[11px] text-muted">Accuracy</p>
-          <p
-            className={cn(
-              "mt-1 text-[46px] font-bold leading-none tracking-tight text-foreground",
-              NUMS,
-            )}
-          >
-            {accuracy}
-            <span className="text-[22px] font-semibold text-muted">%</span>
-          </p>
-        </div>
-      }
-      stats={[
+      columns="grid-cols-3"
+      cells={[
         {
-          label: "Raw score",
+          label: "Score",
+          lead: bandTone((correct / Math.max(1, total)) * 9),
           value: (
             <>
               {correct}
-              <span className="text-[15px] font-medium text-muted"> / {total}</span>
+              <span className="text-[20px] font-semibold text-muted">/{total}</span>
             </>
           ),
+          color: bandTone((correct / Math.max(1, total)) * 9).hex,
         },
+        { label: "Wrong", value: wrong, color: wrong > 0 ? MARK_BAD : undefined },
+        { label: "Blank", value: blank },
       ]}
-      note={caption}
+      notes={
+        <>
+          {caption && <p className="text-[12.5px] leading-snug text-muted">{caption}</p>}
+          {notes}
+        </>
+      }
     />
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Counts                                                              */
-/* ------------------------------------------------------------------ */
-
-/**
- * Correct / incorrect / blank — one line, not a ruled strip.
- *
- * The strip version stacked a label over a 19px figure in three bordered
- * cells and cost 56px to carry three small integers, one of which (`correct`)
- * the figure block above it has already printed as the numerator of the raw
- * score. Set inline it is 20px and reads at the same glance, because the
- * colour is doing the sorting rather than the rules.
- */
-export function ReportCounts({
-  questions,
-  flagged,
-}: {
-  questions: readonly ReportQuestion[];
-  /** Only rendered above zero — a flagged tally of nothing is noise. */
-  flagged?: number;
-}) {
-  const { correct, wrong, blank } = countMarks(questions);
-  const cells: Array<{ label: string; value: number; color?: string }> = [
-    { label: "correct", value: correct, color: OK },
-    // "wrong", not "incorrect": it is what the screen this replaced said.
-    { label: "wrong", value: wrong, color: BAD },
-    { label: "blank", value: blank },
-  ];
-  if (flagged && flagged > 0) {
-    cells.push({ label: "flagged", value: flagged, color: "#b08a3e" });
-  }
-  return (
-    <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[13px] text-muted">
-      {cells.map((c) => (
-        <span key={c.label}>
-          <b
-            className={cn("text-[15px] font-bold text-foreground", NUMS)}
-            style={c.color ? { color: c.color } : undefined}
-          >
-            {c.value}
-          </b>{" "}
-          {c.label}
-        </span>
-      ))}
-    </div>
   );
 }
 
@@ -387,7 +360,12 @@ export function ReportCounts({
 function MarkGlyph({ mark }: { mark: ReportMark }) {
   if (mark === "correct") {
     return (
-      <svg viewBox="0 0 10 10" className="h-2.5 w-2.5 shrink-0" style={{ color: OK }} aria-hidden>
+      <svg
+        viewBox="0 0 10 10"
+        className="h-2.5 w-2.5 shrink-0"
+        style={{ color: MARK_OK }}
+        aria-hidden
+      >
         <path
           d="M1 5.4 L3.7 8.2 L9 1.8"
           fill="none"
@@ -400,7 +378,12 @@ function MarkGlyph({ mark }: { mark: ReportMark }) {
   }
   if (mark === "wrong") {
     return (
-      <svg viewBox="0 0 10 10" className="h-2.5 w-2.5 shrink-0" style={{ color: BAD }} aria-hidden>
+      <svg
+        viewBox="0 0 10 10"
+        className="h-2.5 w-2.5 shrink-0"
+        style={{ color: MARK_BAD }}
+        aria-hidden
+      >
         <path
           d="M1.6 1.6 L8.4 8.4 M8.4 1.6 L1.6 8.4"
           fill="none"
@@ -421,19 +404,27 @@ const MARK_TITLE: Record<ReportMark, string> = {
   blank: "Unanswered",
 };
 
-/** Cell fill per mark — a tint, so a run of wrong answers is visible at a glance. */
+/**
+ * Cell fill per mark. Every cell is filled, so the grid reads as one — a run of
+ * wrong answers shows as a block of tint rather than as three loose pills.
+ */
 const MARK_CELL: Record<ReportMark, string> = {
-  correct: "border-transparent bg-[#eaf5ee]",
-  wrong: "border-transparent bg-[#fbeceb]",
+  correct: "border-[#c3e2ce] bg-[#eaf5ee]",
+  wrong: "border-[#f0cac5] bg-[#fbeceb]",
   blank: "border-dashed border-border bg-transparent",
 };
 
 /**
  * The marked answer sheet, broken on the paper's own runs.
  *
- * Grouping is the cheap half of the analytics and the legible half: a
- * Passage 3 collapse or a Section 4 collapse is the classic shape, and a run
- * label above each block shows it without a chart.
+ * Grouping is the cheap half of the analytics and the legible half: a Passage
+ * 3 collapse or a Section 4 collapse is the classic shape, and a run header
+ * above each block shows it without a chart.
+ *
+ * The score on the right of each header comes from `tallyRuns`, the same
+ * function the deleted "Marks by passage" table used to call. That table is
+ * gone because this header is it — printed against the questions it counts
+ * rather than fifty lines further down.
  */
 export function ReportAnswerSheet({
   questions,
@@ -445,26 +436,29 @@ export function ReportAnswerSheet({
   /** Omit to render the sheet as a record rather than as navigation. */
   onJumpToQuestion?: (qNum: number) => void;
 }) {
+  const scored = new Map(tallyRuns(questions, runs).map((row) => [row.key, row]));
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       {runs.map((run) => {
+        const row = scored.get(run.label);
+        if (!row) return null;
         const inRun = questionsInRun(questions, run);
-        if (inRun.length === 0) return null;
-        const got = inRun.filter((q) => q.mark === "correct").length;
+        const tone = bandTone((row.correct / Math.max(1, row.total)) * 9);
         return (
           <div key={run.label}>
-            <div className="flex items-baseline justify-between gap-2 pb-1.5">
-              <p className="text-[11px] font-semibold text-foreground">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="min-w-0 truncate text-[11px] font-bold text-foreground">
                 {run.label}
                 <span className="ml-1.5 font-normal text-muted">
                   Q{run.range[0]}–{run.range[1]}
+                  {run.note ? ` · ${run.note}` : ""}
                 </span>
               </p>
-              <p className={cn("text-[11px] font-semibold text-muted", NUMS)}>
-                {got}/{inRun.length}
+              <p className={cn("shrink-0 text-[11px] font-bold", NUMS, tone.text)}>
+                {row.correct}/{row.total}
               </p>
             </div>
-            <div className="grid grid-cols-8 gap-1 sm:grid-cols-10">
+            <div className="mt-1.5 grid grid-cols-8 gap-1 sm:grid-cols-10">
               {inRun.map((q) => {
                 const cell = (
                   <>
@@ -505,58 +499,62 @@ export function ReportAnswerSheet({
 }
 
 /* ------------------------------------------------------------------ */
-/* Breakdown tables                                                    */
+/* Breakdown                                                           */
 /* ------------------------------------------------------------------ */
 
 /**
- * A ruled tally table.
+ * The by-type breakdown, as meters.
  *
- * The deficit is printed as `−2` beside the fraction rather than drawn as a
- * bar: the reader needs to know how many marks a type cost them, and a form
- * states a number.
+ * This is the same component the writing criteria are drawn with
+ * (`ReportMeter`), and that is the whole reason it is not a table any more: a
+ * reader who has learnt that a short amber bar is what cost them marks on an
+ * essay does not have to learn it again on a reading paper.
+ *
+ * The deficit is still a number and still named. `7/10` tells you the score;
+ * `−3` tells you the cost, which is the figure the next step is about. The bar
+ * is what makes the weakest row findable without reading any of them.
+ *
+ * `label` is no longer drawn as a column head — there are no columns — but it
+ * stays in the props because both callers pass it and it names the axis in the
+ * section heading above.
  */
 export function ReportTallyTable({
   rows,
   markWeakest,
+  /** Kept for the callers' sake; the section heading names the axis now. */
+  label: _label,
 }: {
   rows: readonly ReportTally[];
-  /** Row key to mark as the finding — see `weakestTally`. */
+  /** Row key to emphasise — see `weakestTally`. */
   markWeakest?: string | null;
+  label: string;
 }) {
   if (rows.length === 0) return null;
   return (
-    <ul className="divide-y divide-border">
+    <div className="space-y-3">
       {rows.map((row) => {
         const missed = row.total - row.correct;
-        const weak = markWeakest != null && row.key === markWeakest;
         return (
-          <li key={row.key} className="flex items-baseline gap-3 py-1.5 text-[13px] first:pt-0">
-            <span
-              className={cn(
-                "min-w-0 flex-1 truncate",
-                weak ? "font-semibold text-foreground" : "text-muted",
-              )}
-            >
-              {weak && (
-                <span aria-hidden className="mr-1" style={{ color: BAD }}>
-                  ▸
-                </span>
-              )}
-              {row.label}
-            </span>
-            <span className={cn("shrink-0 font-semibold text-foreground", NUMS)}>
-              {row.correct}/{row.total}
-            </span>
-            <span
-              className={cn("w-8 shrink-0 text-right text-[12px]", NUMS)}
-              style={{ color: BAD }}
-            >
-              {missed > 0 ? `−${missed}` : ""}
-            </span>
-          </li>
+          <ReportMeter
+            key={row.key}
+            name={row.label}
+            value={row.correct}
+            max={row.total}
+            emphasis={markWeakest != null && row.key === markWeakest}
+            display={
+              <>
+                {row.correct}/{row.total}
+                {missed > 0 && (
+                  <span className="ml-1.5 font-semibold" style={{ color: MARK_BAD }}>
+                    −{missed}
+                  </span>
+                )}
+              </>
+            }
+          />
         );
       })}
-    </ul>
+    </div>
   );
 }
 
@@ -565,11 +563,13 @@ export function ReportTallyTable({
 /* ------------------------------------------------------------------ */
 
 /**
- * The one thing to do next.
+ * The one thing to do next, and the report's last section.
  *
- * This is what the old modal had no version of: it reported a score and
- * offered "Close & review answers". A weakness with no route out of it is a
- * diagnosis, and the drill for that exact type is one link away.
+ * It reads at the foot because that is where the thing you do after reading a
+ * result goes — and because a weakness with no route out of it is a diagnosis,
+ * the drill for that exact type is one tap away. The button is `bg-foreground`,
+ * not the brand green: `--color-primary` is 2.47:1 against white, and this is
+ * the one control here that has to be unmissable.
  */
 export function ReportNextStep({
   heading,
@@ -583,39 +583,37 @@ export function ReportNextStep({
   hrefLabel?: string;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-surface px-4 py-3">
-      <p className={HEADING}>{heading}</p>
-      <p className="mt-1 text-[13px] leading-snug text-muted">{body}</p>
+    <ReportSection heading={heading}>
+      <ReportPanel>{body}</ReportPanel>
       {href && hrefLabel && (
         <Link
           href={href}
-          className="mt-2 inline-flex items-center gap-1 text-[13px] font-semibold text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
+          className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-foreground px-4 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-85"
         >
           {hrefLabel}
           <span aria-hidden>→</span>
         </Link>
       )}
-    </div>
+    </ReportSection>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* Chrome around the sheet                                             */
+/* Chrome around the card                                              */
 /* ------------------------------------------------------------------ */
 
 /**
- * The sheet on a darkened desk, with its actions on a strip underneath.
+ * The card on a darkened desk, with its actions on a strip underneath.
  *
- * The scroll is on the outer frame rather than inside the sheet: paper does
- * not scroll internally, and a sheet with its own scrollbar and a pinned
- * footer is the card this screen stopped being. On a short viewport the whole
- * desk scrolls and the buttons come up with the foot of the page — which is
- * also where they are on a printed form.
+ * The scroll is on the outer frame rather than inside the card: a result is
+ * read top to bottom once, and a card with its own scrollbar and a pinned
+ * footer is the panel this screen stopped being. On a short viewport the whole
+ * desk scrolls and the buttons come up with the foot of the page.
  *
  * The veil is opaque enough to read white text against. At 55% over a white
  * exam page the ghost buttons on this strip were white-on-near-white and
  * effectively invisible; the fix belongs here rather than on the buttons,
- * because the same veil is what makes the sheet read as lifted off the page.
+ * because the same veil is what makes the card read as lifted off the page.
  */
 export function ReportDesk({
   onDismiss,
@@ -644,7 +642,7 @@ export function ReportDesk({
   );
 }
 
-/** The sheet's own buttons — chrome, so they are not paper-coloured. */
+/** The card's own buttons — chrome, so they are not paper-coloured. */
 export const REPORT_ACTION =
   "inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-white px-5 text-[13px] font-semibold text-foreground shadow-sm transition-colors hover:bg-surface";
 export const REPORT_ACTION_GHOST =

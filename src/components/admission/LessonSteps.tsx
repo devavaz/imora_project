@@ -1,7 +1,10 @@
 "use client";
 
 import { useMemo } from "react";
-import { Check, ListChecks } from "lucide-react";
+import {
+  Check,
+  ListChecks,
+} from "@phosphor-icons/react";
 
 import type { AdmissionLessonBlock } from "@/data/admission/packages";
 import { lessonActionItems, planItemKey } from "@/lib/admission/plan-items";
@@ -19,12 +22,18 @@ import { useAdmissionPlan } from "@/lib/admission/plan-client";
  *
  * The steps are the package's answer to a quiz. They belong here.
  *
- * **They also stay in the body**, and that repetition is deliberate. The body's
- * copy is teaching: it appears at the point in the argument where the lesson
- * earns it, and a reader has to be able to tick the thing they just read
- * without hunting for a panel. This copy is the tally — smaller, all of the
- * lesson's steps in one place, and a live count. Same state on both sides, so
- * ticking either moves both.
+ * **This is the only place they are drawn.** They used to be rendered twice —
+ * here as a tally and again inline in the article, tickable, sharing one tick
+ * map — on the argument that the body's copy taught at the point of need. On
+ * the page it read as one list printed twice: tick a box, meet it again a
+ * screen later already ticked, and stop to work out whether it is the same
+ * box. `LessonBody` now renders neither `checklist` nor a task's `steps`; what
+ * stays there is the task *brief*, which is not a to-do.
+ *
+ * Which is why the groups below exist. A task's steps used to sit under the
+ * task's own title in the article, and arriving here as a flat run they lost
+ * the one thing that said what they were for. `lessonActionItems` already
+ * carried `group` for exactly this and nothing had ever read it.
  *
  * This panel is now the only place a reader sees their steps. There used to be
  * a `/admission/plan` page underneath it that gathered every started package's
@@ -32,6 +41,13 @@ import { useAdmissionPlan } from "@/lib/admission/plan-client";
  * elsewhere. The ticks themselves still live on the account
  * (`lib/admission/plan-client`), which is what the Telegram nudge reads.
  */
+/**
+ * Heading for the run a `checklist` block contributes. That block carries no
+ * title of its own — its items are the lesson's work written back in the past
+ * tense ("tekshirildi", "ochildi"), which is a confirmation pass, not a task.
+ */
+const CHECKLIST_LABEL = "Tekshiruv ro’yxati";
+
 export function LessonSteps({
   blocks,
   packageSlug,
@@ -53,6 +69,23 @@ export function LessonSteps({
   const keys = items.map((item) => planItemKey(packageSlug, lessonSlug, item.id));
   const done = keys.filter((key) => isTicked(key)).length;
   const allDone = !loading && done === items.length;
+
+  /**
+   * Consecutive runs sharing a `group` — a task's steps under that task's
+   * title, and the checklist under a label of its own, since the data gives it
+   * no heading and a bare run after a headed one reads as an orphan.
+   *
+   * By runs rather than by key: the order here is the body's reading order,
+   * and that is what makes a `~2` suffix land on the same repeat everywhere.
+   * Bucketing by title would quietly reorder them.
+   */
+  const groups: { title: string; from: number; items: typeof items }[] = [];
+  items.forEach((item, i) => {
+    const title = item.group ?? CHECKLIST_LABEL;
+    const last = groups[groups.length - 1];
+    if (last && last.title === title) last.items.push(item);
+    else groups.push({ title, from: i, items: [item] });
+  });
 
   return (
     <section
@@ -86,48 +119,57 @@ export function LessonSteps({
       {/* The pane is a fixed column on desktop and a tab on a phone; a long
           lesson's steps scroll inside the card rather than pushing the note pad
           off the bottom of either. */}
-      <ul className="max-h-[38vh] space-y-0.5 overflow-y-auto p-2">
-        {items.map((item, i) => {
-          const key = keys[i];
-          const ticked = isTicked(key);
-          return (
-            <li key={key}>
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={ticked}
-                onClick={() => toggle(key, !ticked)}
-                className="flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2"
-                style={
-                  {
-                    "--tw-ring-color": `color-mix(in oklab, ${accent} 45%, transparent)`,
-                  } as React.CSSProperties
-                }
-              >
-                <span
-                  aria-hidden
-                  className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors"
-                  style={{
-                    borderColor: ticked
-                      ? accent
-                      : `color-mix(in oklab, ${accent} 45%, var(--color-border))`,
-                    backgroundColor: ticked ? accent : "var(--color-background)",
-                  }}
-                >
-                  {ticked ? <Check size={11} strokeWidth={3.5} className="text-white" /> : null}
-                </span>
-                <span
-                  className={`text-[12.5px] leading-relaxed transition-colors ${
-                    ticked ? "text-muted-foreground line-through" : "text-foreground/85"
-                  }`}
-                >
-                  {item.text}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="max-h-[38vh] overflow-y-auto p-2">
+        {groups.map((group) => (
+          <section key={group.from} className="mt-2 first:mt-0">
+            <h3 className="px-2 pb-1 text-[11px] font-black uppercase leading-snug tracking-wider text-muted">
+              {group.title}
+            </h3>
+            <ul className="space-y-0.5">
+              {group.items.map((item, j) => {
+                const key = keys[group.from + j];
+                const ticked = isTicked(key);
+                return (
+                  <li key={key}>
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={ticked}
+                      onClick={() => toggle(key, !ticked)}
+                      className="flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2"
+                      style={
+                        {
+                          "--tw-ring-color": `color-mix(in oklab, ${accent} 45%, transparent)`,
+                        } as React.CSSProperties
+                      }
+                    >
+                      <span
+                        aria-hidden
+                        className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors"
+                        style={{
+                          borderColor: ticked
+                            ? accent
+                            : `color-mix(in oklab, ${accent} 45%, var(--color-border))`,
+                          backgroundColor: ticked ? accent : "var(--color-background)",
+                        }}
+                      >
+                        {ticked ? <Check size={11} className="text-white" /> : null}
+                      </span>
+                      <span
+                        className={`text-[12.5px] leading-relaxed transition-colors ${
+                          ticked ? "text-muted-foreground line-through" : "text-foreground/85"
+                        }`}
+                      >
+                        {item.text}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
 
       {/* The one thing worth saying once every box is ticked. A footer that is
           empty the rest of the time would be a strip promising an action that

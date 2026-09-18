@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import {
   AGGREGATES_COLLECTION,
+  COMPLETED_DRILLS_DOC,
+  COMPLETED_TESTS_DOC,
   RECENT_DOC,
   SKILLS_DOC,
   type SessionFingerprint,
@@ -10,12 +12,18 @@ import {
 import {
   generatePlan,
   intensityFromWeeklyXp,
+  mergePlans,
   pathHeadline,
   skillGaps,
+  skillShares,
+  studyWeekdaysOf,
   weeksUntilExam,
+  type CriterionBand,
   type PlanConfig,
   type PlanContext,
   type Skill,
+  type TaskMap,
+  type WeakType,
 } from "@/lib/planner/plan";
 import { loadPlanContentCatalog } from "@/lib/planner/content";
 import { invalidateHomePayload } from "@/lib/home-data";
@@ -52,19 +60,68 @@ function readLastTest(raw: unknown): Partial<Record<Skill, number>> | null {
 }
 
 /**
- * Lowest-band skills + question types for plan weighting.
+ * Per-question-type accuracy, kept **per skill**.
+ *
+ * `computePracticeAccuracy` pools them, which is right for the dashboard's one
+ * "weakest type" chip and wrong for a plan: eleven of the seventeen types are
+ * set in both Reading and Listening, and a reader who cannot do Matching
+ * Information on a 900-word passage may be fine doing it off audio. The plan
+ * schedules a reading drill or a listening drill, never a "type", so the
+ * signal it needs is per skill too.
+ *
+ * `attempts >= 4` is the floor. Under it a bad run of one drill would rewrite
+ * a month of someone's evenings.
+ */
+function weakTypesFrom(sessions: SessionFingerprint[]): WeakType[] {
+  const agg = new Map<string, { correct: number; total: number }>();
+  for (const s of sessions) {
+    if (s.incomplete === true) continue;
+    const mod = s.module ?? s.mode;
+    if (mod !== "drill") continue;
+    const skill = s.skill === "listening" ? "listening" : s.skill === "reading" ? "reading" : null;
+    if (!skill) continue;
+    const type = typeof s.activity_type === "string" ? s.activity_type : null;
+    if (!type) continue;
+    const total = typeof s.total_questions === "number" ? s.total_questions : 0;
+    const correct = typeof s.correct_count === "number" ? s.correct_count : 0;
+    if (total <= 0) continue;
+    const key = `${skill}:${type}`;
+    const cur = agg.get(key) ?? { correct: 0, total: 0 };
+    cur.correct += correct;
+    cur.total += total;
+    agg.set(key, cur);
+  }
+
+  const out: WeakType[] = [];
+  for (const [key, v] of agg) {
+    if (v.total < 4) continue;
+    const [skill, type] = key.split(":");
+    out.push({
+      skill: skill as "reading" | "listening",
+      type,
+      accuracy: Math.round((v.correct / v.total) * 100),
+      attempts: v.total,
+    });
+  }
+  return out.sort((a, b) => a.accuracy - b.accuracy);
+}
+
+/**
+ * Lowest-band skills, per-type accuracy and graded criteria for plan weighting.
  * Prefer materialised aggregates/skills; fall back to recent sessions.
  */
 async function loadSignals(uid: string): Promise<{
   weakSkills: Skill[];
   skillBands: Partial<Record<Skill, number | null>>;
-  weakTypes: string[];
+  weakTypes: WeakType[];
+  criteria: CriterionBand[];
   overallBand: number | null;
 }> {
   const empty = {
     weakSkills: [] as Skill[],
     skillBands: {} as Partial<Record<Skill, number | null>>,
-    weakTypes: [] as string[],
+    weakTypes: [] as WeakType[],
+    criteria: [] as CriterionBand[],
     overallBand: null as number | null,
   };
 
@@ -111,13 +168,12 @@ async function loadSignals(uid: string): Promise<{
       if (stats.weakestSkill) weakSkills = [stats.weakestSkill as Skill];
     }
 
-    const { weakestType, questionTypes } = computePracticeAccuracy(sessions);
-    const weakTypes: string[] = [];
-    if (weakestType) weakTypes.push(weakestType);
-    const ranked = [...questionTypes]
-      .filter((q) => q.attempts >= 3 && q.type !== weakestType)
-      .sort((a, b) => a.accuracy - b.accuracy);
-    if (ranked[0]) weakTypes.push(ranked[0].type);
+    const weakTypes = weakTypesFrom(sessions);
+    // Criteria are the only per-criterion signal the product has — they come
+    // off every AI-graded writing and speaking answer, and they are what turns
+    // "your Writing is 6" into "your Coherence & Cohesion is 5.5, drill the
+    // paragraph order".
+    const { criteria } = computePracticeAccuracy(sessions);
 
     if (weakSkills.length === 0 && sessions.length > 0) {
       const agg: Record<string, { correct: number; total: number }> = {};
@@ -139,9 +195,56 @@ async function loadSignals(uid: string): Promise<{
       weakSkills = scored.slice(0, 2).map((s) => s.skill);
     }
 
-    return { weakSkills, skillBands, weakTypes, overallBand };
+    return {
+      weakSkills,
+      skillBands,
+      weakTypes,
+      criteria: criteria.map((c) => ({ name: c.name, band: c.band })),
+      overallBand,
+    };
   } catch {
     return empty;
+  }
+}
+
+function asStrings(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
+}
+
+/**
+ * What the reader has already finished.
+ *
+ * The plan should never hand someone a drill they completed last week while a
+ * type they have never opened sits in the corpus. Three aggregate docs and one
+ * profile field, all of which are already maintained on write.
+ */
+async function loadCompleted(
+  uid: string,
+  profile: Record<string, unknown>,
+): Promise<{ drillIds: string[]; testKeys: string[]; lessonKeys: string[] }> {
+  try {
+    const agg = db.collection("profiles").doc(uid).collection(AGGREGATES_COLLECTION);
+    const [drills, tests] = await Promise.all([
+      agg.doc(COMPLETED_DRILLS_DOC).get(),
+      agg.doc(COMPLETED_TESTS_DOC).get(),
+    ]);
+    const progress = profile.courseProgress;
+    const lessonKeys =
+      progress && typeof progress === "object"
+        ? Object.entries(progress as Record<string, unknown>)
+            .filter(([, v]) => Boolean(v))
+            .map(([k]) => k)
+        : [];
+    return {
+      drillIds: asStrings(drills.exists ? drills.data()?.ids : []),
+      testKeys: asStrings(tests.exists ? tests.data()?.keys : []),
+      lessonKeys,
+    };
+  } catch (err) {
+    // A plan that repeats a finished drill is worse than one built without the
+    // list; a plan that fails to build is worse than both.
+    console.error("[planner.generate] completion read failed", err);
+    return { drillIds: [], testKeys: [], lessonKeys: [] };
   }
 }
 
@@ -158,24 +261,36 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json().catch(() => ({}))) as {
       includeWeekends?: boolean;
+      studyWeekdays?: unknown;
       intensity?: PlanConfig["intensity"];
       startDate?: string;
+      dailyMinutes?: number;
+      /** Default true: keep finished and hand-added tasks. */
+      preserve?: boolean;
     };
 
-    const profileSnap = await db.collection("profiles").doc(user.uid).get();
+    const [profileSnap, planSnap] = await Promise.all([
+      db.collection("profiles").doc(user.uid).get(),
+      db.collection("study_plans").doc(user.uid).get(),
+    ]);
     const profile = profileSnap.exists ? (profileSnap.data() as Record<string, unknown>) : {};
     const targetBand = typeof profile.targetBand === "number" ? profile.targetBand : null;
     const examDate = typeof profile.satTestDate === "string" ? profile.satTestDate : null;
     const currentBand = typeof profile.currentBand === "number" ? profile.currentBand : null;
     const lastTest = readLastTest(profile.lastTest);
-    const dailyMinutes = typeof profile.dailyMinGoal === "number" ? profile.dailyMinGoal : 30;
+    const profileMinutes = typeof profile.dailyMinGoal === "number" ? profile.dailyMinGoal : 30;
+    const dailyMinutes =
+      typeof body.dailyMinutes === "number" && body.dailyMinutes >= 10 && body.dailyMinutes <= 240
+        ? Math.round(body.dailyMinutes)
+        : profileMinutes;
     const focusSkills = Array.isArray(profile.focusSkills)
       ? (profile.focusSkills as unknown[]).filter(asSkill)
       : [];
 
-    const [signals, catalog] = await Promise.all([
+    const [signals, catalog, completed] = await Promise.all([
       loadSignals(user.uid),
       loadPlanContentCatalog(),
+      loadCompleted(user.uid, profile),
     ]);
     const startDate =
       typeof body.startDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.startDate)
@@ -189,28 +304,46 @@ export async function POST(req: Request) {
             typeof profile.weeklyXpGoal === "number" ? profile.weeklyXpGoal : 500,
           );
 
+    const includeWeekends = body.includeWeekends ?? false;
+    const studyWeekdays = studyWeekdaysOf({
+      includeWeekends,
+      studyWeekdays: Array.isArray(body.studyWeekdays)
+        ? (body.studyWeekdays as unknown[]).map(Number)
+        : null,
+    });
+
     const config: PlanConfig = {
       targetBand,
       examDate,
-      includeWeekends: body.includeWeekends ?? false,
+      includeWeekends,
+      studyWeekdays,
       intensity,
       startDate,
       weeks,
       dailyMinutes,
-      version: 2,
+      version: 3,
     };
 
     const ctx: PlanContext = {
       skillBands: signals.skillBands,
       focusSkills,
       weakTypes: signals.weakTypes,
+      criteria: signals.criteria,
       currentBand,
       lastTest,
       dailyMinutes,
       catalog,
+      completed,
+      seed: user.uid,
     };
 
-    const tasks = generatePlan(config, signals.weakSkills, ctx);
+    const fresh = generatePlan(config, signals.weakSkills, ctx);
+    // Regenerating is not a reset. Finished ticks, hand-added tasks and every
+    // day already behind the reader survive it — see `mergePlans`.
+    const previous = planSnap.exists
+      ? ((planSnap.data() as { tasks?: TaskMap }).tasks ?? {})
+      : {};
+    const tasks = body.preserve === false ? fresh : mergePlans(previous, fresh, startDate);
 
     const gaps = skillGaps(targetBand, signals.skillBands, currentBand, focusSkills, lastTest);
     const topSkill = ([...SKILLS] as Skill[]).sort((a, b) => gaps[b] - gaps[a])[0] ?? null;
@@ -241,8 +374,12 @@ export async function POST(req: Request) {
       overallCurrent: overall,
       target: targetBand,
       gaps,
+      // The realised split the plan is built to, so the setup screen can show
+      // what it promised rather than counting tasks after the fact.
+      shares: skillShares(gaps),
       focusSkills,
       weakTypes: signals.weakTypes,
+      criteria: signals.criteria,
       headline,
       topSkill,
     };
@@ -251,6 +388,7 @@ export async function POST(req: Request) {
       books: catalog.tests.length,
       readingDrills: catalog.readingDrills.length,
       listeningDrills: catalog.listeningDrills.length,
+      lessons: catalog.lessons.length,
     };
 
     const now = new Date().toISOString();

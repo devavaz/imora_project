@@ -21,6 +21,7 @@ import { useAuth } from "@/context/AuthContext";
 import { celebrateXp, pulse } from "@/components/XpFlyIn";
 import { XP_PER_LESSON } from "@/lib/curriculum-core";
 import type { LessonKind } from "@/lib/lessons/keys";
+import { applyServerTicks } from "@/lib/planner/plan-cache";
 
 export const LESSON_PROGRESS_QUERY_KEY = ["courseProgress"] as const;
 
@@ -46,6 +47,16 @@ export interface CompleteLessonResult {
   xpEarned?: number;
   xp?: number;
   streak?: number;
+  /**
+   * Study-plan task ids this completion closed on the server.
+   *
+   * A lesson can be a plan task, so finishing one has to tick the row that
+   * asked for it — and the reader is usually sent straight back to the plan,
+   * which means the tick has to be on screen when they land rather than one
+   * refetch later. The ids come back with the write so the caches can be
+   * corrected without asking for the plan again.
+   */
+  plannerTicked?: string[];
 }
 
 async function fetchProgress(): Promise<LessonProgressMap> {
@@ -95,6 +106,12 @@ export function useCompleteLesson() {
       );
       return { prev };
     },
+    onSuccess: (result) => {
+      // Paint the plan row the server just closed. Not optimistic — the write
+      // has happened — so there is nothing to undo, and the reader who is
+      // about to be sent back to Today's Route finds it already ticked.
+      applyServerTicks(qc, result.plannerTicked ?? []);
+    },
     onError: (_error, _vars, ctx) => {
       if (ctx?.prev) qc.setQueryData(LESSON_PROGRESS_QUERY_KEY, ctx.prev);
       qc.invalidateQueries({ queryKey: ["profile"] });
@@ -103,6 +120,9 @@ export function useCompleteLesson() {
       qc.invalidateQueries({ queryKey: LESSON_PROGRESS_QUERY_KEY });
       qc.invalidateQueries({ queryKey: ["profile"] });
       qc.invalidateQueries({ queryKey: ["home"] });
+      // The standalone planner copy too, or opening `/planner` after a lesson
+      // serves the pre-tick plan from cache for the rest of its stale window.
+      qc.invalidateQueries({ queryKey: ["planner"] });
     },
   });
 }

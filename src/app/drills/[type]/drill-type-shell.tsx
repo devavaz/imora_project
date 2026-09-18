@@ -4,7 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Target } from "lucide-react";
+import {
+  ArrowLeft,
+  Target,
+} from "@phosphor-icons/react";
 import { Crosshair, Warning, Wrench } from "@phosphor-icons/react";
 
 import Navbar from "@/components/Navbar";
@@ -14,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { usePro } from "@/hooks/usePro";
 import { canAccess } from "@/lib/pro/access";
 import { pricingHref } from "@/lib/pro/return-path";
+import { readPlanReturn } from "@/lib/plan-return";
 import { cn } from "@/lib/utils";
 import { syncCompletedDrills, useCompletedDrills } from "@/lib/completed-drills";
 import TopicReel, { type ReelItem } from "@/components/drills/topic-reel";
@@ -117,11 +121,32 @@ function DrillMeta({
   );
 }
 
-const DIFF_CHIPS: Array<{ value: DiffFilter; label: string }> = [
-  { value: "all", label: "All" },
-  { value: "easy", label: "Easy" },
-  { value: "medium", label: "Medium" },
-  { value: "hard", label: "Hard" },
+/**
+ * Each option's active state borrows the same emerald/amber/rose reading as
+ * `DIFFICULTY_CHIP` on the reel rows below it, so picking "Easy" here and
+ * seeing green badges in the list is one colour, not a coincidence.
+ */
+const DIFF_CHIPS: Array<{ value: DiffFilter; label: string; active: string }> = [
+  {
+    value: "all",
+    label: "All",
+    active: "bg-foreground text-background shadow-sm",
+  },
+  {
+    value: "easy",
+    label: "Easy",
+    active: "bg-emerald-500/15 text-emerald-700 shadow-sm dark:bg-emerald-500/20 dark:text-emerald-300",
+  },
+  {
+    value: "medium",
+    label: "Medium",
+    active: "bg-amber-500/15 text-amber-700 shadow-sm dark:bg-amber-500/20 dark:text-amber-300",
+  },
+  {
+    value: "hard",
+    label: "Hard",
+    active: "bg-rose-500/15 text-rose-700 shadow-sm dark:bg-rose-500/20 dark:text-rose-300",
+  },
 ];
 
 function DrillReelView({
@@ -140,6 +165,7 @@ function DrillReelView({
   const { isPro } = usePro();
   const router = useRouter();
   const pathname = usePathname();
+  const planReturn = readPlanReturn(useSearchParams());
   const completed = useCompletedDrills();
   const [diffFilter, setDiffFilter] = useState<DiffFilter>("all");
 
@@ -150,7 +176,10 @@ function DrillReelView({
   const skill: "reading" | "listening" = isListening ? "listening" : "reading";
   const tone = toneFor(isListening);
   const coaching = getTypeCoaching(meta.type, skill);
-  const backHref = isListening ? "/drills/listening" : "/drills/reading";
+  // A drill opened from the study plan goes back to the plan, not to the
+  // drill hub — the plan is the queue the reader is working through, and the
+  // hub is a shelf they never opened. See `lib/plan-return.ts`.
+  const backHref = planReturn ?? (isListening ? "/drills/listening" : "/drills/reading");
   const hasDifficulty = initialList.hasDifficulty;
 
   const filteredCards = useMemo(
@@ -202,10 +231,7 @@ function DrillReelView({
       srTitle={`${tone.label} drill: ${meta.label}`}
     >
       <BriefLayout
-        eyebrow={tone.label.toUpperCase()}
-        eyebrowClass={tone.text}
         title={meta.label}
-        blurb={`${initialList.total} drill${initialList.total === 1 ? "" : "s"} available`}
         rows={
           <>
             <BriefRow icon={<Crosshair size={16} weight="bold" />} label="Trains" text={coaching.trains} />
@@ -220,19 +246,23 @@ function DrillReelView({
         }
         extra={
           hasDifficulty ? (
-            <div className="flex flex-wrap gap-1.5">
-              {DIFF_CHIPS.map(({ value, label }) => {
-                const active = diffFilter === value;
+            <div
+              role="radiogroup"
+              aria-label="Filter by difficulty"
+              className="inline-flex gap-1 rounded-lg bg-secondary/60 p-1"
+            >
+              {DIFF_CHIPS.map(({ value, label, active }) => {
+                const selected = diffFilter === value;
                 return (
                   <button
                     key={value}
                     type="button"
+                    role="radio"
+                    aria-checked={selected}
                     onClick={() => setDiffFilter(value)}
                     className={cn(
-                      "cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors",
-                      active
-                        ? "border-transparent bg-foreground text-white"
-                        : "border-transparent bg-surface text-muted hover:text-foreground",
+                      "cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
+                      selected ? active : "text-muted hover:text-foreground",
                     )}
                   >
                     {label}
@@ -249,8 +279,6 @@ function DrillReelView({
             <p className="text-xs text-muted-foreground">No drills match this filter.</p>
           )
         }
-        tip={coaching.tip}
-        tipClass={cn(tone.bg, tone.text)}
       />
     </BoardShell>
   );
@@ -259,16 +287,12 @@ function DrillReelView({
 function DrillRunnerLoader({
   drillId,
   meta,
-  isListening,
   isFree,
-  unlockHref,
   backHref,
 }: {
   drillId: string;
   meta: DrillTypeMeta;
-  isListening: boolean;
   isFree: boolean;
-  unlockHref: string;
   backHref: string;
 }) {
   const { isPro, loading: proLoading } = usePro();
@@ -283,9 +307,25 @@ function DrillRunnerLoader({
     setError(null);
     void (async () => {
       try {
-        const res = await fetch(`/api/drills/item?id=${encodeURIComponent(drillId)}`);
-        if (!res.ok) {
-          if (!cancelled) setError(res.status === 404 ? "Drill not found" : "Could not load drill");
+        // Opening a drill is a read, so a 5xx or a dropped radio is worth
+        // asking again — the route answers 503 rather than 404 when the
+        // database is briefly out of reach, precisely so this can. Three
+        // attempts, backing off, then the reader is told.
+        let res: Response | null = null;
+        for (let attempt = 1; attempt <= 3 && !cancelled; attempt += 1) {
+          try {
+            res = await fetch(`/api/drills/item?id=${encodeURIComponent(drillId)}`);
+            if (res.status < 500) break;
+          } catch {
+            res = null;
+          }
+          if (attempt < 3) await new Promise((r) => setTimeout(r, 400 * attempt));
+        }
+        if (cancelled) return;
+        if (!res || !res.ok) {
+          if (!cancelled) {
+            setError(res?.status === 404 ? "Drill not found" : "Could not load drill");
+          }
           return;
         }
         const data = (await res.json()) as { drill: Drill };
@@ -387,6 +427,7 @@ export function DrillTypeShell({
 }: DrillTypeShellProps) {
   const { user, loading: authLoading } = useAuth();
   const sp = useSearchParams();
+  const planReturn = readPlanReturn(sp);
   const pathname = usePathname();
 
   const isListening =
@@ -406,7 +447,8 @@ export function DrillTypeShell({
   const drillId = sp.get("id");
 
   if (drillId) {
-    const backHref = `/drills/${meta.slug}${isListening ? "?skill=listening" : ""}`;
+    const backHref =
+      planReturn ?? `/drills/${meta.slug}${isListening ? "?skill=listening" : ""}`;
     const isFree = freeIds.has(drillId);
 
     if (authLoading) {
@@ -436,9 +478,7 @@ export function DrillTypeShell({
       <DrillRunnerLoader
         drillId={drillId}
         meta={meta}
-        isListening={isListening}
         isFree={isFree}
-        unlockHref={unlockHref}
         backHref={backHref}
       />
     );

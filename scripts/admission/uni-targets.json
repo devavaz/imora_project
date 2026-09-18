@@ -35,6 +35,542 @@
       "lowBand": true
     },
     {
+      "id": "ceu",
+      "name": "Central European University",
+      "city": "Vienna",
+      "country": "at",
+      "domain": "ceu.edu",
+      "packageSlug": "austria"
+    },
+    {
+      "id": "fh-kaernten",
+      "name": "Carinthia University of Applied Sciences",
+      "city": "Villach",
+      "country": "at",
+      "domain": "fh-kaernten.at",
+      "packageSlug": "austria"
+    },
+    {
+      "id": "fh-kufstein",
+      "name": "University of Applied Sciences Kufstein Tirol",
+      "city": "Kufstein",
+      "country": "at",
+      "domain": "fh-kufstein.ac.at",
+      "packageSlug": "austria"
+    },
+    {
+      "id": "fh-ooe",
+      "name": "University of Applied Sciences Upper Austria",
+      "city": "Wels",
+      "country": "at",
+      "domain": "fh-ooe.at",
+      "packageSlug": "austria"
+    },
+    {
+      "id": "fhwn",
+      "name": "University of Applied Sciences Wiener Neustadt",
+      "city": "Wiener Neustadt",
+      "country": "at",
+      "domain": "fhwn.ac.at",
+      "packageSlug": "austria"
+    },
+    {
+      "id": "imc-krems",
+      "name": "IMC University of Applied Sciences Krems",
+      "city": "Krems",
+      "country": "at",
+      "domain": "imc.ac.at",
+      "packageSlug": "austria"
+    },
+    {
+      "id": "jku",
+      "name": "Johannes Kepler University Linz",
+      "city": "Linz",
+      "country": "at",
+      "domain": "jku.at",
+      "packageSlug": "austria"
+    },
+    {
+      "id": "mci",
+      "name": "MCI | The Entrepreneurial School",
+      "city": "Innsbruck",
+      "country": "at",
+      "domain": "mci.edu",
+      "packageSlug": "austria"
+    },
+    {
+      "id": "modul",
+      "name": "MODUL University Vienna",
+      "city": "Vienna",
+      "country": "at",
+      "domain": "modul.ac.at",
+      "packageSlug": "austria"
+    },
+    {
+      "id": "tugraz",
+      "name": "Graz University of Technology",
+      "city": "Graz",
+      "country": "at",
+      "domain": "tugraz.at",
+      "packageSlug": "austria"
+    },
+    {
+      "id": "tuwien",
+      "name": "TU Wien",
+      "city": "Vienna",
+      "country": "at",
+      "domain": "tuwien.at",
+      "packageSlug": "austria"
+    },
+    {
+      "id": "uibk",
+      "name": "University of Innsbruck",
+      "city": "Innsbruck",
+      "country": "at",
+      "domain": "uibk.ac.at",
+      "packageSlug": "austria"
+    },
+    {
+      "id": "uni-graz",
+      "name": "University of Graz",
+      "city": "Graz",
+      "country": "at",
+      "domain": "uni-graz.at",
+      "packageSlug": "austria"
+    },
+    {
+      "id": "uni-klagenfurt",
+      "name": "University of Klagenfurt",
+      "city": "Klagenfurt",
+      "country": "at",
+      "domain": "aau.at",
+      "packageSlug": "austria"
+    },
+    {
+      "id": "univie",
+      "name": "University of Vienna",
+      "city": "Vienna",
+      "country": "at",
+      "domain": "univie.ac.at",
+      "packageSlug": "austria"
+    },
+    {
+      "id": "wu",
+      "name": "Vienna University of Economics and Business",
+      "city": "Vienna",
+      "country": "at",
+      "domain": "wu.ac.at",
+      "packageSlug": "austria"
+    },
+    {
+      "id": "cdu",
+      "name": "Charles Darwin University",
+      "city": "Darwin",
+      "country": "au",
+      "domain": "cdu.edu.au",
+      "packageSlug": "australia"
+    },
+    {
+      "id": "cqu",
+      "name": "CQUniversity",
+      "city": "Rockhampton",
+      "country": "au",
+      "domain": "cqu.edu.au",
+      "packageSlug": "australia"
+    },
+    {
+      "id": "csu",
+      "name": "Charles Sturt University",
+      "city": "Bathurst",
+      "country": "au",
+      "domain": "csu.edu.au",
+      "packageSlug": "australia"
+    },
+    {
+      "id": "federation",
+      "name": "Federation University Australia",
+      "city": "Ballarat",
+      "country": "au",
+      "domain": "federation.edu.au",
+      "packageSlug": "australia"
+    },
+    {
+      "id": "swinburne",
+      "name": "Swinburne University of Technology",
+      "city": "Melbourne",
+      "country": "au",
+      "domain": "swinburne.edu.au",
+      "packageSlug": "australia"
+    },
+    {
+      "id": "une",
+      "name": "University of New England",
+      "city": "Armidale",
+      "country": "au",
+      "domain": "une.edu.au",
+      "packageSlug": "australia"
+    },
+    {
+      "id": "unisc",
+      "name": "University of the Sunshine Coast",
+      "city": "Sunshine Coast",
+      "country": "au",
+      "domain": "usc.edu.au",
+      "packageSlug": "australia"
+    },
+    {
+      "id": "unisq",
+      "name": "University of Southern Queensland",
+      "city": "Toowoomba",
+      "country": "au",
+      "domain": "unisq.edu.au",
+      "packageSlug": "australia"
+    },
+    {
+      "id": "uow",
+      "name": "University of Wollongong",
+      "city": "Wollongong",
+      "country": "au",
+      "domain": "uow.edu.au",
+      "packageSlug": "australia"
+    },
+    {
+      "id": "western-sydney",
+      "name": "Western Sydney University",
+      "city": "Sydney",
+      "country": "au",
+      "domain": "westernsydney.edu.au",
+      "packageSlug": "australia"
+    },
+    {
+      "id": "artevelde",
+      "name": "Artevelde University of Applied Sciences",
+      "city": "Ghent",
+      "country": "be",
+      "domain": "arteveldehogeschool.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "howest",
+      "name": "Howest University of Applied Sciences",
+      "city": "Kortrijk",
+      "country": "be",
+      "domain": "howest.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "kdg",
+      "name": "KdG University of Applied Sciences and Arts",
+      "city": "Antwerp",
+      "country": "be",
+      "domain": "kdg.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "ku-leuven",
+      "name": "KU Leuven",
+      "city": "Leuven",
+      "country": "be",
+      "domain": "kuleuven.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "odisee",
+      "name": "Odisee University of Applied Sciences",
+      "city": "Brussels",
+      "country": "be",
+      "domain": "odisee.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "thomas-more",
+      "name": "Thomas More University of Applied Sciences",
+      "city": "Mechelen",
+      "country": "be",
+      "domain": "thomasmore.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "uantwerp",
+      "name": "University of Antwerp",
+      "city": "Antwerp",
+      "country": "be",
+      "domain": "uantwerpen.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "ucll",
+      "name": "UCLL University of Applied Sciences",
+      "city": "Leuven",
+      "country": "be",
+      "domain": "ucll.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "uclouvain",
+      "name": "UCLouvain",
+      "city": "Louvain-la-Neuve",
+      "country": "be",
+      "domain": "uclouvain.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "ugent",
+      "name": "Ghent University",
+      "city": "Ghent",
+      "country": "be",
+      "domain": "ugent.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "uhasselt",
+      "name": "Hasselt University",
+      "city": "Hasselt",
+      "country": "be",
+      "domain": "uhasselt.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "ulb",
+      "name": "Université libre de Bruxelles",
+      "city": "Brussels",
+      "country": "be",
+      "domain": "ulb.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "uliege",
+      "name": "University of Liège",
+      "city": "Liège",
+      "country": "be",
+      "domain": "uliege.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "umons",
+      "name": "University of Mons",
+      "city": "Mons",
+      "country": "be",
+      "domain": "umons.ac.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "vives",
+      "name": "VIVES University of Applied Sciences",
+      "city": "Kortrijk",
+      "country": "be",
+      "domain": "vives.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "vub",
+      "name": "Vrije Universiteit Brussel",
+      "city": "Brussels",
+      "country": "be",
+      "domain": "vub.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "brandonu",
+      "name": "Brandon University",
+      "city": "Brandon",
+      "country": "ca",
+      "domain": "brandonu.ca",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "cbu",
+      "name": "Cape Breton University",
+      "city": "Sydney",
+      "country": "ca",
+      "domain": "cbu.ca",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "mun",
+      "name": "Memorial University of Newfoundland",
+      "city": "St. John's",
+      "country": "ca",
+      "domain": "mun.ca",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "smu",
+      "name": "Saint Mary's University",
+      "city": "Halifax",
+      "country": "ca",
+      "domain": "smu.ca",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "umanitoba",
+      "name": "University of Manitoba",
+      "city": "Winnipeg",
+      "country": "ca",
+      "domain": "umanitoba.ca",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "unb",
+      "name": "University of New Brunswick",
+      "city": "Fredericton",
+      "country": "ca",
+      "domain": "unb.ca",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "upei",
+      "name": "University of Prince Edward Island",
+      "city": "Charlottetown",
+      "country": "ca",
+      "domain": "upei.ca",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "uregina",
+      "name": "University of Regina",
+      "city": "Regina",
+      "country": "ca",
+      "domain": "uregina.ca",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "usask",
+      "name": "University of Saskatchewan",
+      "city": "Saskatoon",
+      "country": "ca",
+      "domain": "usask.ca",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "uwinnipeg",
+      "name": "University of Winnipeg",
+      "city": "Winnipeg",
+      "country": "ca",
+      "domain": "uwinnipeg.ca",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "bfh",
+      "name": "Bern University of Applied Sciences",
+      "city": "Bern",
+      "country": "ch",
+      "domain": "bfh.ch",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "ehl",
+      "name": "EHL Hospitality Business School",
+      "city": "Lausanne",
+      "country": "ch",
+      "domain": "ehl.edu",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "epfl",
+      "name": "EPFL — Swiss Federal Institute of Technology Lausanne",
+      "city": "Lausanne",
+      "country": "ch",
+      "domain": "epfl.ch",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "ethz",
+      "name": "ETH Zurich",
+      "city": "Zurich",
+      "country": "ch",
+      "domain": "ethz.ch",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "fhgr",
+      "name": "University of Applied Sciences of the Grisons",
+      "city": "Chur",
+      "country": "ch",
+      "domain": "fhgr.ch",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "fhnw",
+      "name": "University of Applied Sciences and Arts Northwestern Switzerland",
+      "city": "Windisch",
+      "country": "ch",
+      "domain": "fhnw.ch",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "fus",
+      "name": "Franklin University Switzerland",
+      "city": "Lugano",
+      "country": "ch",
+      "domain": "fus.edu",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "gsd",
+      "name": "Geneva School of Diplomacy and International Relations",
+      "city": "Geneva",
+      "country": "ch",
+      "domain": "genevadiplomacy.ch",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "heg-geneve",
+      "name": "Geneva School of Business Administration",
+      "city": "Geneva",
+      "country": "ch",
+      "domain": "hesge.ch",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "hslu",
+      "name": "Lucerne University of Applied Sciences and Arts",
+      "city": "Lucerne",
+      "country": "ch",
+      "domain": "hslu.ch",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "sbs",
+      "name": "SBS Swiss Business School",
+      "city": "Zurich",
+      "country": "ch",
+      "domain": "sbs.edu",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "unige",
+      "name": "University of Geneva",
+      "city": "Geneva",
+      "country": "ch",
+      "domain": "unige.ch",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "usi",
+      "name": "Università della Svizzera italiana",
+      "city": "Lugano",
+      "country": "ch",
+      "domain": "usi.ch",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "uzh",
+      "name": "University of Zurich",
+      "city": "Zurich",
+      "country": "ch",
+      "domain": "uzh.ch",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "zhaw",
+      "name": "Zurich University of Applied Sciences",
+      "city": "Winterthur",
+      "country": "ch",
+      "domain": "zhaw.ch",
+      "packageSlug": "switzerland"
+    },
+    {
       "id": "hit",
       "name": "Harbin Institute of Technology",
       "city": "Harbin",
@@ -124,7 +660,8 @@
       "name": "Bard College Berlin",
       "city": "Berlin",
       "country": "de",
-      "domain": "berlin.bard.edu"
+      "domain": "berlin.bard.edu",
+      "packageSlug": "germany"
     },
     {
       "id": "constructor",
@@ -140,14 +677,16 @@
       "name": "EU Business School",
       "city": "Munich",
       "country": "de",
-      "domain": "euruni.edu"
+      "domain": "euruni.edu",
+      "packageSlug": "germany"
     },
     {
       "id": "frankfurt-school",
       "name": "Frankfurt School of Finance & Management",
       "city": "Frankfurt am Main",
       "country": "de",
-      "domain": "frankfurt-school.de"
+      "domain": "frankfurt-school.de",
+      "packageSlug": "germany"
     },
     {
       "id": "hamburg",
@@ -170,7 +709,8 @@
       "name": "Hochschule Fresenius – University of Applied Sciences",
       "city": "Cologne",
       "country": "de",
-      "domain": "hs-fresenius.com"
+      "domain": "hs-fresenius.com",
+      "packageSlug": "germany"
     },
     {
       "id": "hsrw",
@@ -186,14 +726,16 @@
       "name": "IU International University of Applied Sciences",
       "city": "Erfurt",
       "country": "de",
-      "domain": "iu.org"
+      "domain": "iu.org",
+      "packageSlug": "germany"
     },
     {
       "id": "leuphana",
       "name": "Leuphana University Lüneburg",
       "city": "Lüneburg",
       "country": "de",
-      "domain": "leuphana.de"
+      "domain": "leuphana.de",
+      "packageSlug": "germany"
     },
     {
       "id": "rwth",
@@ -208,7 +750,8 @@
       "name": "SRH University Heidelberg",
       "city": "Heidelberg",
       "country": "de",
-      "domain": "hochschule-heidelberg.de"
+      "domain": "hochschule-heidelberg.de",
+      "packageSlug": "germany"
     },
     {
       "id": "tum",
@@ -223,7 +766,176 @@
       "name": "Whitecliffe University of Applied Sciences",
       "city": "Berlin",
       "country": "de",
-      "domain": "whitecliffe.de"
+      "domain": "whitecliffe.de",
+      "packageSlug": "germany"
+    },
+    {
+      "id": "aau",
+      "name": "Aalborg University",
+      "city": "Aalborg",
+      "country": "dk",
+      "domain": "aau.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "au",
+      "name": "Aarhus University",
+      "city": "Aarhus",
+      "country": "dk",
+      "domain": "au.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "cbs",
+      "name": "Copenhagen Business School",
+      "city": "Frederiksberg",
+      "country": "dk",
+      "domain": "cbs.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "dtu",
+      "name": "Technical University of Denmark",
+      "city": "Kongens Lyngby",
+      "country": "dk",
+      "domain": "dtu.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "itu-copenhagen",
+      "name": "IT University of Copenhagen",
+      "city": "Copenhagen",
+      "country": "dk",
+      "domain": "itu.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "ku-copenhagen",
+      "name": "University of Copenhagen",
+      "city": "Copenhagen",
+      "country": "dk",
+      "domain": "ku.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "ruc",
+      "name": "Roskilde University",
+      "city": "Roskilde",
+      "country": "dk",
+      "domain": "ruc.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "sdu",
+      "name": "University of Southern Denmark",
+      "city": "Odense",
+      "country": "dk",
+      "domain": "sdu.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "ucn",
+      "name": "University College of Northern Denmark",
+      "city": "Aalborg",
+      "country": "dk",
+      "domain": "ucn.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "ucsyd",
+      "name": "University College South Denmark",
+      "city": "Esbjerg",
+      "country": "dk",
+      "domain": "ucsyd.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "via-dk",
+      "name": "VIA University College",
+      "city": "Aarhus",
+      "country": "dk",
+      "domain": "via.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "uab",
+      "name": "Autonomous University of Barcelona",
+      "city": "Barcelona",
+      "country": "es",
+      "domain": "uab.cat",
+      "packageSlug": "spain"
+    },
+    {
+      "id": "ub",
+      "name": "University of Barcelona",
+      "city": "Barcelona",
+      "country": "es",
+      "domain": "ub.edu",
+      "packageSlug": "spain"
+    },
+    {
+      "id": "uc3m",
+      "name": "Carlos III University of Madrid",
+      "city": "Madrid",
+      "country": "es",
+      "domain": "uc3m.es",
+      "packageSlug": "spain"
+    },
+    {
+      "id": "unav",
+      "name": "University of Navarra",
+      "city": "Pamplona",
+      "country": "es",
+      "domain": "unav.edu",
+      "packageSlug": "spain"
+    },
+    {
+      "id": "upc",
+      "name": "Polytechnic University of Catalonia",
+      "city": "Barcelona",
+      "country": "es",
+      "domain": "upc.edu",
+      "packageSlug": "spain"
+    },
+    {
+      "id": "upf",
+      "name": "Pompeu Fabra University",
+      "city": "Barcelona",
+      "country": "es",
+      "domain": "upf.edu",
+      "packageSlug": "spain"
+    },
+    {
+      "id": "upv",
+      "name": "Polytechnic University of Valencia",
+      "city": "Valencia",
+      "country": "es",
+      "domain": "upv.es",
+      "packageSlug": "spain"
+    },
+    {
+      "id": "urjc",
+      "name": "Rey Juan Carlos University",
+      "city": "Madrid",
+      "country": "es",
+      "domain": "urjc.es",
+      "packageSlug": "spain"
+    },
+    {
+      "id": "urv",
+      "name": "Rovira i Virgili University",
+      "city": "Tarragona",
+      "country": "es",
+      "domain": "urv.cat",
+      "packageSlug": "spain"
+    },
+    {
+      "id": "uv",
+      "name": "University of Valencia",
+      "city": "Valencia",
+      "country": "es",
+      "domain": "uv.es",
+      "packageSlug": "spain"
     },
     {
       "id": "aalto",
@@ -241,6 +953,14 @@
       "domain": "haaga-helia.fi",
       "packageSlug": "finland",
       "lowBand": true
+    },
+    {
+      "id": "lut",
+      "name": "LUT University",
+      "city": "Lappeenranta",
+      "country": "fi",
+      "domain": "lut.fi",
+      "packageSlug": "finland"
     },
     {
       "id": "metropolia",
@@ -266,6 +986,94 @@
       "country": "fi",
       "domain": "tuni.fi",
       "packageSlug": "finland"
+    },
+    {
+      "id": "utu",
+      "name": "University of Turku",
+      "city": "Turku",
+      "country": "fi",
+      "domain": "utu.fi",
+      "packageSlug": "finland"
+    },
+    {
+      "id": "cyu",
+      "name": "CY Cergy Paris University",
+      "city": "Cergy",
+      "country": "fr",
+      "domain": "cyu.fr",
+      "packageSlug": "france"
+    },
+    {
+      "id": "essec",
+      "name": "ESSEC Business School",
+      "city": "Cergy",
+      "country": "fr",
+      "domain": "essec.edu",
+      "packageSlug": "france"
+    },
+    {
+      "id": "ieseg",
+      "name": "IÉSEG School of Management",
+      "city": "Lille",
+      "country": "fr",
+      "domain": "ieseg.fr",
+      "packageSlug": "france"
+    },
+    {
+      "id": "insa-lyon",
+      "name": "National Institute of Applied Sciences of Lyon",
+      "city": "Villeurbanne",
+      "country": "fr",
+      "domain": "insa-lyon.fr",
+      "packageSlug": "france"
+    },
+    {
+      "id": "pantheon-sorbonne",
+      "name": "Paris 1 Panthéon-Sorbonne University",
+      "city": "Paris",
+      "country": "fr",
+      "domain": "pantheonsorbonne.fr",
+      "packageSlug": "france"
+    },
+    {
+      "id": "polytechnique",
+      "name": "École Polytechnique",
+      "city": "Palaiseau",
+      "country": "fr",
+      "domain": "polytechnique.edu",
+      "packageSlug": "france"
+    },
+    {
+      "id": "psl",
+      "name": "Paris Sciences et Lettres University",
+      "city": "Paris",
+      "country": "fr",
+      "domain": "psl.eu",
+      "packageSlug": "france"
+    },
+    {
+      "id": "sciences-po",
+      "name": "Sciences Po",
+      "city": "Paris",
+      "country": "fr",
+      "domain": "sciencespo.fr",
+      "packageSlug": "france"
+    },
+    {
+      "id": "unistra",
+      "name": "University of Strasbourg",
+      "city": "Strasbourg",
+      "country": "fr",
+      "domain": "unistra.fr",
+      "packageSlug": "france"
+    },
+    {
+      "id": "ut-capitole",
+      "name": "Toulouse Capitole University",
+      "city": "Toulouse",
+      "country": "fr",
+      "domain": "ut-capitole.fr",
+      "packageSlug": "france"
     },
     {
       "id": "bedfordshire",
@@ -336,6 +1144,14 @@
       "lowBand": true
     },
     {
+      "id": "sheffield",
+      "name": "University of Sheffield",
+      "city": "Sheffield",
+      "country": "gb",
+      "domain": "sheffield.ac.uk",
+      "packageSlug": "united-kingdom"
+    },
+    {
       "id": "teesside",
       "name": "Teesside University",
       "city": "Middlesbrough",
@@ -343,6 +1159,86 @@
       "domain": "tees.ac.uk",
       "packageSlug": "united-kingdom",
       "lowBand": true
+    },
+    {
+      "id": "cityu",
+      "name": "City University of Hong Kong",
+      "city": "Hong Kong",
+      "country": "hk",
+      "domain": "cityu.edu.hk",
+      "packageSlug": "hong-kong"
+    },
+    {
+      "id": "cuhk",
+      "name": "The Chinese University of Hong Kong",
+      "city": "Hong Kong",
+      "country": "hk",
+      "domain": "cuhk.edu.hk",
+      "packageSlug": "hong-kong"
+    },
+    {
+      "id": "eduhk",
+      "name": "The Education University of Hong Kong",
+      "city": "Hong Kong",
+      "country": "hk",
+      "domain": "eduhk.hk",
+      "packageSlug": "hong-kong"
+    },
+    {
+      "id": "hkbu",
+      "name": "Hong Kong Baptist University",
+      "city": "Hong Kong",
+      "country": "hk",
+      "domain": "hkbu.edu.hk",
+      "packageSlug": "hong-kong"
+    },
+    {
+      "id": "hkmu",
+      "name": "Hong Kong Metropolitan University",
+      "city": "Hong Kong",
+      "country": "hk",
+      "domain": "hkmu.edu.hk",
+      "packageSlug": "hong-kong"
+    },
+    {
+      "id": "hku",
+      "name": "The University of Hong Kong",
+      "city": "Hong Kong",
+      "country": "hk",
+      "domain": "hku.hk",
+      "packageSlug": "hong-kong"
+    },
+    {
+      "id": "hkust",
+      "name": "The Hong Kong University of Science and Technology",
+      "city": "Hong Kong",
+      "country": "hk",
+      "domain": "hkust.edu.hk",
+      "packageSlug": "hong-kong"
+    },
+    {
+      "id": "hsuhk",
+      "name": "The Hang Seng University of Hong Kong",
+      "city": "Hong Kong",
+      "country": "hk",
+      "domain": "hsu.edu.hk",
+      "packageSlug": "hong-kong"
+    },
+    {
+      "id": "lingnan",
+      "name": "Lingnan University",
+      "city": "Hong Kong",
+      "country": "hk",
+      "domain": "ln.edu.hk",
+      "packageSlug": "hong-kong"
+    },
+    {
+      "id": "polyu",
+      "name": "The Hong Kong Polytechnic University",
+      "city": "Hong Kong",
+      "country": "hk",
+      "domain": "polyu.edu.hk",
+      "packageSlug": "hong-kong"
     },
     {
       "id": "bme",
@@ -396,6 +1292,14 @@
       "packageSlug": "hungary"
     },
     {
+      "id": "dcu",
+      "name": "Dublin City University",
+      "city": "Dublin",
+      "country": "ie",
+      "domain": "dcu.ie",
+      "packageSlug": "ireland"
+    },
+    {
       "id": "maynooth",
       "name": "Maynooth University",
       "city": "Maynooth",
@@ -403,6 +1307,30 @@
       "domain": "maynoothuniversity.ie",
       "packageSlug": "ireland",
       "lowBand": true
+    },
+    {
+      "id": "mtu",
+      "name": "Munster Technological University",
+      "city": "Cork",
+      "country": "ie",
+      "domain": "mtu.ie",
+      "packageSlug": "ireland"
+    },
+    {
+      "id": "setu",
+      "name": "South East Technological University",
+      "city": "Waterford",
+      "country": "ie",
+      "domain": "setu.ie",
+      "packageSlug": "ireland"
+    },
+    {
+      "id": "tcd",
+      "name": "Trinity College Dublin",
+      "city": "Dublin",
+      "country": "ie",
+      "domain": "tcd.ie",
+      "packageSlug": "ireland"
     },
     {
       "id": "tudublin",
@@ -414,6 +1342,22 @@
       "lowBand": true
     },
     {
+      "id": "ucc",
+      "name": "University College Cork",
+      "city": "Cork",
+      "country": "ie",
+      "domain": "ucc.ie",
+      "packageSlug": "ireland"
+    },
+    {
+      "id": "ucd",
+      "name": "University College Dublin",
+      "city": "Dublin",
+      "country": "ie",
+      "domain": "ucd.ie",
+      "packageSlug": "ireland"
+    },
+    {
       "id": "ul",
       "name": "University of Limerick",
       "city": "Limerick",
@@ -421,6 +1365,14 @@
       "domain": "ul.ie",
       "packageSlug": "ireland",
       "lowBand": true
+    },
+    {
+      "id": "university-of-galway",
+      "name": "University of Galway",
+      "city": "Galway",
+      "country": "ie",
+      "domain": "universityofgalway.ie",
+      "packageSlug": "ireland"
     },
     {
       "id": "bologna",
@@ -528,7 +1480,8 @@
       "name": "Gwangju Institute of Science and Technology",
       "city": "Gwangju",
       "country": "kr",
-      "domain": "gist.ac.kr"
+      "domain": "gist.ac.kr",
+      "packageSlug": "south-korea"
     },
     {
       "id": "hanyang",
@@ -579,7 +1532,8 @@
       "name": "Seoul National University of Science and Technology",
       "city": "Seoul",
       "country": "kr",
-      "domain": "seoultech.ac.kr"
+      "domain": "seoultech.ac.kr",
+      "packageSlug": "south-korea"
     },
     {
       "id": "skku",
@@ -594,14 +1548,16 @@
       "name": "Ulsan National Institute of Science and Technology",
       "city": "Ulsan",
       "country": "kr",
-      "domain": "unist.ac.kr"
+      "domain": "unist.ac.kr",
+      "packageSlug": "south-korea"
     },
     {
       "id": "woosong",
       "name": "Woosong University",
       "city": "Daejeon",
       "country": "kr",
-      "domain": "wsu.ac.kr"
+      "domain": "wsu.ac.kr",
+      "packageSlug": "south-korea"
     },
     {
       "id": "yonsei",
@@ -648,11 +1604,35 @@
       "lowBand": true
     },
     {
+      "id": "du",
+      "name": "Daugavpils University",
+      "city": "Daugavpils",
+      "country": "lv",
+      "domain": "du.lv",
+      "packageSlug": "latvia"
+    },
+    {
+      "id": "lbtu",
+      "name": "Latvia University of Life Sciences and Technologies",
+      "city": "Jelgava",
+      "country": "lv",
+      "domain": "lbtu.lv",
+      "packageSlug": "latvia"
+    },
+    {
       "id": "lu",
       "name": "University of Latvia",
       "city": "Riga",
       "country": "lv",
       "domain": "lu.lv",
+      "packageSlug": "latvia"
+    },
+    {
+      "id": "riseba",
+      "name": "RISEBA University of Applied Sciences",
+      "city": "Riga",
+      "country": "lv",
+      "domain": "riseba.lv",
       "packageSlug": "latvia"
     },
     {
@@ -670,6 +1650,38 @@
       "city": "Riga",
       "country": "lv",
       "domain": "rtu.lv",
+      "packageSlug": "latvia"
+    },
+    {
+      "id": "tsi",
+      "name": "Transport and Telecommunication Institute",
+      "city": "Riga",
+      "country": "lv",
+      "domain": "tsi.lv",
+      "packageSlug": "latvia"
+    },
+    {
+      "id": "turiba",
+      "name": "Turība University",
+      "city": "Riga",
+      "country": "lv",
+      "domain": "turiba.lv",
+      "packageSlug": "latvia"
+    },
+    {
+      "id": "via",
+      "name": "Vidzeme University of Applied Sciences",
+      "city": "Valmiera",
+      "country": "lv",
+      "domain": "va.lv",
+      "packageSlug": "latvia"
+    },
+    {
+      "id": "vuas",
+      "name": "Ventspils University of Applied Sciences",
+      "city": "Ventspils",
+      "country": "lv",
+      "domain": "venta.lv",
       "packageSlug": "latvia"
     },
     {
@@ -777,12 +1789,204 @@
       "packageSlug": "netherlands"
     },
     {
+      "id": "radboud",
+      "name": "Radboud University",
+      "city": "Nijmegen",
+      "country": "nl",
+      "domain": "ru.nl",
+      "packageSlug": "netherlands"
+    },
+    {
+      "id": "tilburg",
+      "name": "Tilburg University",
+      "city": "Tilburg",
+      "country": "nl",
+      "domain": "tilburguniversity.edu",
+      "packageSlug": "netherlands"
+    },
+    {
+      "id": "tudelft",
+      "name": "Delft University of Technology",
+      "city": "Delft",
+      "country": "nl",
+      "domain": "tudelft.nl",
+      "packageSlug": "netherlands"
+    },
+    {
       "id": "twente",
       "name": "University of Twente",
       "city": "Enschede",
       "country": "nl",
       "domain": "utwente.nl",
       "packageSlug": "netherlands"
+    },
+    {
+      "id": "wur",
+      "name": "Wageningen University & Research",
+      "city": "Wageningen",
+      "country": "nl",
+      "domain": "wur.nl",
+      "packageSlug": "netherlands"
+    },
+    {
+      "id": "bi",
+      "name": "BI Norwegian Business School",
+      "city": "Oslo",
+      "country": "no",
+      "domain": "bi.no",
+      "packageSlug": "norway"
+    },
+    {
+      "id": "inn",
+      "name": "Inland Norway University of Applied Sciences",
+      "city": "Hamar",
+      "country": "no",
+      "domain": "inn.no",
+      "packageSlug": "norway"
+    },
+    {
+      "id": "kristiania",
+      "name": "Kristiania University of Applied Sciences",
+      "city": "Oslo",
+      "country": "no",
+      "domain": "kristiania.no",
+      "packageSlug": "norway"
+    },
+    {
+      "id": "nmbu",
+      "name": "Norwegian University of Life Sciences",
+      "city": "Ås",
+      "country": "no",
+      "domain": "nmbu.no",
+      "packageSlug": "norway"
+    },
+    {
+      "id": "nmh",
+      "name": "Norwegian Academy of Music",
+      "city": "Oslo",
+      "country": "no",
+      "domain": "nmh.no",
+      "packageSlug": "norway"
+    },
+    {
+      "id": "nord",
+      "name": "Nord University",
+      "city": "Bodø",
+      "country": "no",
+      "domain": "nord.no",
+      "packageSlug": "norway"
+    },
+    {
+      "id": "noroff",
+      "name": "Noroff University College",
+      "city": "Kristiansand",
+      "country": "no",
+      "domain": "noroff.no",
+      "packageSlug": "norway"
+    },
+    {
+      "id": "ntnu-no",
+      "name": "Norwegian University of Science and Technology",
+      "city": "Trondheim",
+      "country": "no",
+      "domain": "ntnu.no",
+      "packageSlug": "norway"
+    },
+    {
+      "id": "uia",
+      "name": "University of Agder",
+      "city": "Kristiansand",
+      "country": "no",
+      "domain": "uia.no",
+      "packageSlug": "norway"
+    },
+    {
+      "id": "uib",
+      "name": "University of Bergen",
+      "city": "Bergen",
+      "country": "no",
+      "domain": "uib.no",
+      "packageSlug": "norway"
+    },
+    {
+      "id": "uio",
+      "name": "University of Oslo",
+      "city": "Oslo",
+      "country": "no",
+      "domain": "uio.no",
+      "packageSlug": "norway"
+    },
+    {
+      "id": "uis",
+      "name": "University of Stavanger",
+      "city": "Stavanger",
+      "country": "no",
+      "domain": "uis.no",
+      "packageSlug": "norway"
+    },
+    {
+      "id": "auckland",
+      "name": "University of Auckland",
+      "city": "Auckland",
+      "country": "nz",
+      "domain": "auckland.ac.nz",
+      "packageSlug": "new-zealand"
+    },
+    {
+      "id": "aut",
+      "name": "Auckland University of Technology",
+      "city": "Auckland",
+      "country": "nz",
+      "domain": "aut.ac.nz",
+      "packageSlug": "new-zealand"
+    },
+    {
+      "id": "canterbury",
+      "name": "University of Canterbury",
+      "city": "Christchurch",
+      "country": "nz",
+      "domain": "canterbury.ac.nz",
+      "packageSlug": "new-zealand"
+    },
+    {
+      "id": "lincoln",
+      "name": "Lincoln University",
+      "city": "Lincoln",
+      "country": "nz",
+      "domain": "lincoln.ac.nz",
+      "packageSlug": "new-zealand"
+    },
+    {
+      "id": "massey",
+      "name": "Massey University",
+      "city": "Palmerston North",
+      "country": "nz",
+      "domain": "massey.ac.nz",
+      "packageSlug": "new-zealand"
+    },
+    {
+      "id": "otago",
+      "name": "University of Otago",
+      "city": "Dunedin",
+      "country": "nz",
+      "domain": "otago.ac.nz",
+      "packageSlug": "new-zealand"
+    },
+    {
+      "id": "vuw",
+      "name": "Victoria University of Wellington",
+      "city": "Wellington",
+      "country": "nz",
+      "domain": "wgtn.ac.nz",
+      "packageSlug": "new-zealand"
+    },
+    {
+      "id": "waikato",
+      "name": "University of Waikato",
+      "city": "Hamilton",
+      "country": "nz",
+      "domain": "waikato.ac.nz",
+      "packageSlug": "new-zealand"
     },
     {
       "id": "kozminski",
@@ -834,6 +2038,278 @@
       "domain": "vistula.edu.pl",
       "packageSlug": "poland",
       "lowBand": true
+    },
+    {
+      "id": "alfaisal",
+      "name": "Alfaisal University",
+      "city": "Riyadh",
+      "country": "sa",
+      "domain": "alfaisal.edu",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "dah",
+      "name": "Dar Al-Hekma University",
+      "city": "Jeddah",
+      "country": "sa",
+      "domain": "dah.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "effat",
+      "name": "Effat University",
+      "city": "Jeddah",
+      "country": "sa",
+      "domain": "effatuniversity.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "iau",
+      "name": "Imam Abdulrahman Bin Faisal University",
+      "city": "Dammam",
+      "country": "sa",
+      "domain": "iau.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "kau",
+      "name": "King Abdulaziz University",
+      "city": "Jeddah",
+      "country": "sa",
+      "domain": "kau.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "kfu",
+      "name": "King Faisal University",
+      "city": "Al-Ahsa",
+      "country": "sa",
+      "domain": "kfu.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "kfupm",
+      "name": "King Fahd University of Petroleum and Minerals",
+      "city": "Dhahran",
+      "country": "sa",
+      "domain": "kfupm.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "kku",
+      "name": "King Khalid University",
+      "city": "Abha",
+      "country": "sa",
+      "domain": "kku.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "ksu",
+      "name": "King Saud University",
+      "city": "Riyadh",
+      "country": "sa",
+      "domain": "ksu.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "pmu",
+      "name": "Prince Mohammad Bin Fahd University",
+      "city": "Al Khobar",
+      "country": "sa",
+      "domain": "pmu.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "pnu",
+      "name": "Princess Nourah bint Abdulrahman University",
+      "city": "Riyadh",
+      "country": "sa",
+      "domain": "pnu.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "psu",
+      "name": "Prince Sultan University",
+      "city": "Riyadh",
+      "country": "sa",
+      "domain": "psu.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "qu",
+      "name": "Qassim University",
+      "city": "Buraydah",
+      "country": "sa",
+      "domain": "qu.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "yu",
+      "name": "Al Yamamah University",
+      "city": "Riyadh",
+      "country": "sa",
+      "domain": "yu.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "chalmers",
+      "name": "Chalmers University of Technology",
+      "city": "Gothenburg",
+      "country": "se",
+      "domain": "chalmers.se",
+      "packageSlug": "sweden"
+    },
+    {
+      "id": "gothenburg",
+      "name": "University of Gothenburg",
+      "city": "Gothenburg",
+      "country": "se",
+      "domain": "gu.se",
+      "packageSlug": "sweden"
+    },
+    {
+      "id": "halmstad",
+      "name": "Halmstad University",
+      "city": "Halmstad",
+      "country": "se",
+      "domain": "hh.se",
+      "packageSlug": "sweden"
+    },
+    {
+      "id": "jonkoping",
+      "name": "Jönköping University",
+      "city": "Jönköping",
+      "country": "se",
+      "domain": "ju.se",
+      "packageSlug": "sweden"
+    },
+    {
+      "id": "kth",
+      "name": "KTH Royal Institute of Technology",
+      "city": "Stockholm",
+      "country": "se",
+      "domain": "kth.se",
+      "packageSlug": "sweden"
+    },
+    {
+      "id": "linnaeus",
+      "name": "Linnaeus University",
+      "city": "Växjö",
+      "country": "se",
+      "domain": "lnu.se",
+      "packageSlug": "sweden"
+    },
+    {
+      "id": "lund",
+      "name": "Lund University",
+      "city": "Lund",
+      "country": "se",
+      "domain": "lu.se",
+      "packageSlug": "sweden"
+    },
+    {
+      "id": "malmo",
+      "name": "Malmö University",
+      "city": "Malmö",
+      "country": "se",
+      "domain": "mau.se",
+      "packageSlug": "sweden"
+    },
+    {
+      "id": "skovde",
+      "name": "University of Skövde",
+      "city": "Skövde",
+      "country": "se",
+      "domain": "his.se",
+      "packageSlug": "sweden"
+    },
+    {
+      "id": "stockholm",
+      "name": "Stockholm University",
+      "city": "Stockholm",
+      "country": "se",
+      "domain": "su.se",
+      "packageSlug": "sweden"
+    },
+    {
+      "id": "uppsala",
+      "name": "Uppsala University",
+      "city": "Uppsala",
+      "country": "se",
+      "domain": "uu.se",
+      "packageSlug": "sweden"
+    },
+    {
+      "id": "curtin-singapore",
+      "name": "Curtin Singapore",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "curtin.edu.sg",
+      "packageSlug": "singapore"
+    },
+    {
+      "id": "jcu-singapore",
+      "name": "James Cook University Singapore",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "jcu.edu.sg",
+      "packageSlug": "singapore"
+    },
+    {
+      "id": "ntu-singapore",
+      "name": "Nanyang Technological University",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "ntu.edu.sg",
+      "packageSlug": "singapore"
+    },
+    {
+      "id": "nus",
+      "name": "National University of Singapore",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "nus.edu.sg",
+      "packageSlug": "singapore"
+    },
+    {
+      "id": "sit",
+      "name": "Singapore Institute of Technology",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "singaporetech.edu.sg",
+      "packageSlug": "singapore"
+    },
+    {
+      "id": "smu-singapore",
+      "name": "Singapore Management University",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "smu.edu.sg",
+      "packageSlug": "singapore"
+    },
+    {
+      "id": "suss",
+      "name": "Singapore University of Social Sciences",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "suss.edu.sg",
+      "packageSlug": "singapore"
+    },
+    {
+      "id": "sutd",
+      "name": "Singapore University of Technology and Design",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "sutd.edu.sg",
+      "packageSlug": "singapore"
+    },
+    {
+      "id": "uas",
+      "name": "University of the Arts Singapore",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "uas.edu.sg",
+      "packageSlug": "singapore"
     },
     {
       "id": "aydin",
@@ -896,6 +2372,22 @@
       "lowBand": true
     },
     {
+      "id": "fcu",
+      "name": "Feng Chia University",
+      "city": "Taichung",
+      "country": "tw",
+      "domain": "fcu.edu.tw",
+      "packageSlug": "taiwan"
+    },
+    {
+      "id": "nccu",
+      "name": "National Chengchi University",
+      "city": "Taipei",
+      "country": "tw",
+      "domain": "nccu.edu.tw",
+      "packageSlug": "taiwan"
+    },
+    {
       "id": "ncku",
       "name": "National Cheng Kung University",
       "city": "Tainan",
@@ -905,6 +2397,38 @@
       "lowBand": true
     },
     {
+      "id": "nsysu",
+      "name": "National Sun Yat-sen University",
+      "city": "Kaohsiung",
+      "country": "tw",
+      "domain": "nsysu.edu.tw",
+      "packageSlug": "taiwan"
+    },
+    {
+      "id": "nthu",
+      "name": "National Tsing Hua University",
+      "city": "Hsinchu",
+      "country": "tw",
+      "domain": "nthu.edu.tw",
+      "packageSlug": "taiwan"
+    },
+    {
+      "id": "ntnu",
+      "name": "National Taiwan Normal University",
+      "city": "Taipei",
+      "country": "tw",
+      "domain": "ntnu.edu.tw",
+      "packageSlug": "taiwan"
+    },
+    {
+      "id": "ntu",
+      "name": "National Taiwan University",
+      "city": "Taipei",
+      "country": "tw",
+      "domain": "ntu.edu.tw",
+      "packageSlug": "taiwan"
+    },
+    {
       "id": "ntust",
       "name": "National Taiwan University of Science and Technology",
       "city": "Taipei",
@@ -912,6 +2436,110 @@
       "domain": "ntust.edu.tw",
       "packageSlug": "taiwan",
       "lowBand": true
+    },
+    {
+      "id": "ntut",
+      "name": "National Taipei University of Technology",
+      "city": "Taipei",
+      "country": "tw",
+      "domain": "ntut.edu.tw",
+      "packageSlug": "taiwan"
+    },
+    {
+      "id": "nycu",
+      "name": "National Yang Ming Chiao Tung University",
+      "city": "Hsinchu",
+      "country": "tw",
+      "domain": "nycu.edu.tw",
+      "packageSlug": "taiwan"
+    },
+    {
+      "id": "yzu",
+      "name": "Yuan Ze University",
+      "city": "Taoyuan",
+      "country": "tw",
+      "domain": "yzu.edu.tw",
+      "packageSlug": "taiwan"
+    },
+    {
+      "id": "asu",
+      "name": "Arizona State University",
+      "city": "Tempe",
+      "country": "us",
+      "domain": "asu.edu",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "iastate",
+      "name": "Iowa State University",
+      "city": "Ames",
+      "country": "us",
+      "domain": "iastate.edu",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "mnsu",
+      "name": "Minnesota State University, Mankato",
+      "city": "Mankato",
+      "country": "us",
+      "domain": "mnsu.edu",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "ua",
+      "name": "University of Alabama",
+      "city": "Tuscaloosa",
+      "country": "us",
+      "domain": "ua.edu",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "ucf",
+      "name": "University of Central Florida",
+      "city": "Orlando",
+      "country": "us",
+      "domain": "ucf.edu",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "uh",
+      "name": "University of Houston",
+      "city": "Houston",
+      "country": "us",
+      "domain": "uh.edu",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "unl",
+      "name": "University of Nebraska-Lincoln",
+      "city": "Lincoln",
+      "country": "us",
+      "domain": "unl.edu",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "usf",
+      "name": "University of South Florida",
+      "city": "Tampa",
+      "country": "us",
+      "domain": "usf.edu",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "uta",
+      "name": "University of Texas at Arlington",
+      "city": "Arlington",
+      "country": "us",
+      "domain": "uta.edu",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "wichita",
+      "name": "Wichita State University",
+      "city": "Wichita",
+      "country": "us",
+      "domain": "wichita.edu",
+      "packageSlug": "united-states"
     }
   ]
 }

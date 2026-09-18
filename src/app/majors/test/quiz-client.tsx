@@ -110,7 +110,7 @@ type Phase = "brief" | "play" | "done";
  * The deck.
  *
  * Its state is held twice on purpose — in React state for rendering and in refs
- * for the keyboard handler — which is the lesson `/kasb/test` records: the
+ * for the keyboard handler — which is the lesson `/job/test` records: the
  * `keydown` listener is attached once per phase, and a state-only version
  * closed over a stale index and dropped keystrokes.
  *
@@ -410,7 +410,7 @@ export function MajorsQuizClient({
 /**
  * The rack, folded above the question.
  *
- * `/kasb/test`'s `CompassStrip` is the parent, and the two things it learned
+ * `/job/test`'s `CompassStrip` is the parent, and the two things it learned
  * carry over unchanged. It **collapses**, because the instrument and the
  * question share one pane and on a short laptop window an always-open strip
  * pushes the thing being asked below the fold. And the two caption slots are

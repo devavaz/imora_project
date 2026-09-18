@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import TaskTypePlayer from "@/components/drills/productive/task-player";
 import { findTaskType, taskTypes } from "@/data/drills/productive/task-types";
+import { taskTypeContent } from "@/data/drills/productive/session";
 
 type Params = { type: string };
 
@@ -24,5 +25,8 @@ export default async function WritingTask2Page({ params }: { params: Promise<Par
   const { type } = await params;
   const def = findTaskType(2, type);
   if (!def) notFound();
-  return <TaskTypePlayer type={def} />;
+  // Resolved here so the corpus never reaches the browser: `session.ts` reads
+  // `task-content.ts`, which barrels every set on the paper. This page is
+  // statically generated, so the slice is built once at build time.
+  return <TaskTypePlayer type={def} content={taskTypeContent(2, def.slug)} />;
 }

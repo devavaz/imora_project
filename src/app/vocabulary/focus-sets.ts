@@ -1,4 +1,8 @@
-import { ChartNoAxesColumnDecreasing, Library, RefreshCw } from "lucide-react";
+import {
+  ChartLineDown,
+  Books,
+  ArrowsClockwise,
+} from "@phosphor-icons/react/dist/ssr";
 
 import { canAccess, isFreeVocabDeck } from "@/lib/pro/access";
 import {
@@ -71,14 +75,14 @@ const COMPUTED = [
     id: "weak" as const,
     title: "Weak words",
     blurb: "Lapsed at least once, or still in the early boxes.",
-    icon: ChartNoAxesColumnDecreasing,
+    icon: ChartLineDown,
     tint: TINTS.coral.accent,
   },
   {
     id: "flight" as const,
     title: "In flight",
     blurb: "Everything your schedule is currently carrying.",
-    icon: RefreshCw,
+    icon: ArrowsClockwise,
     tint: TINTS.blue.accent,
   },
 ];
@@ -87,7 +91,7 @@ const ALL = {
   id: "all" as const,
   title: "All words",
   blurb: "The whole corpus you can open, every deck at once.",
-  icon: Library,
+  icon: Books,
   tint: TINTS.amber.accent,
 };
 

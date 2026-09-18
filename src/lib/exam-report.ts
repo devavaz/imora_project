@@ -38,6 +38,12 @@ export interface ReportQuestion {
 export interface ReportRun {
   label: string;
   range: [number, number];
+  /**
+   * A second fact for the run header — the drill runner puts the time spent
+   * on that drill here. It is the one column the deleted "Marks by drill"
+   * table carried that the answer sheet did not already print.
+   */
+  note?: string;
 }
 
 /** A ruled row in one of the sheet's two breakdown tables. */

@@ -6,9 +6,8 @@ import { ArrowRight } from "@phosphor-icons/react";
 import type { ProductiveKind } from "@/data/drills/productive/kinds";
 import { countFillers, paceLabel, wordCount, wordsPerMinute } from "@/lib/speaking/stats";
 import { playCorrect, playWrong } from "@/lib/sound";
-import { cn } from "@/lib/utils";
 import { RecordControl, TranscriptBox } from "./recorder";
-import { ACTION, Band, Brief, Receipt, Stat } from "./shell";
+import { ACTION, Band, Brief, Dots, Prompt, Receipt, Stage, Stat } from "./shell";
 import { useSpeech } from "./use-speech";
 
 const SLOT = 20;
@@ -122,53 +121,43 @@ export default function RapidFireDrill({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-        <div className="mx-auto flex max-w-xl flex-col items-center gap-6 pt-4">
-          <div className="flex items-center gap-1.5" aria-label={`Question ${turns.length + 1} of ${ROUND}`}>
-            {Array.from({ length: ROUND }, (_, n) => (
-              <span key={n} className={cn("h-1.5 w-8 rounded-full", n < turns.length ? "bg-primary" : n === turns.length ? "bg-primary/40" : "bg-secondary")} />
-            ))}
-          </div>
-          <div className="w-full rounded-2xl border border-border bg-surface px-5 py-6 text-center">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-module-speaking">Part 1 · {q.topic}</p>
-            <p className="mt-2 text-xl font-medium leading-snug tracking-tight">{q.question}</p>
-          </div>
+      <Stage head={<Dots total={ROUND} done={turns.length} />}>
+        <Prompt eyebrow={q.topic}>{q.question}</Prompt>
 
-          {!reviewing ? (
-            <RecordControl
-              recording={speech.isRecording}
-              seconds={speech.durationSec}
-              cap={SLOT}
-              target={[12, SLOT]}
-              onStart={() => void speech.start()}
-              onStop={speech.stop}
-            />
-          ) : (
-            <div className="w-full space-y-4">
-              <div className="grid grid-cols-3 gap-2">
-                <Stat label="Pace" value={pace === "too short" ? "—" : `${wpm}`} hint={pace} tone={pace === "natural" ? "good" : pace === "steady" ? "plain" : "warn"} />
-                <Stat label="Fillers" value={fillers.total} tone={fillers.total === 0 ? "good" : fillers.total <= 1 ? "plain" : "warn"} hint={Object.keys(fillers.found).slice(0, 2).join(", ") || undefined} />
-                <Stat label="Words" value={words} hint={`in ${speech.durationSec}s`} />
-              </div>
-              {speech.audioUrl && <audio controls src={speech.audioUrl} className="w-full" />}
-              <TranscriptBox value={speech.transcript} onChange={speech.setTranscript} supported={speech.supported} />
+        {!reviewing ? (
+          <RecordControl
+            recording={speech.isRecording}
+            seconds={speech.durationSec}
+            cap={SLOT}
+            target={[12, SLOT]}
+            onStart={() => void speech.start()}
+            onStop={speech.stop}
+          />
+        ) : (
+          <div className="w-full space-y-3">
+            <div className="grid grid-cols-3 gap-2">
+              <Stat label="Pace" value={pace === "too short" ? "—" : `${wpm}`} hint={pace} tone={pace === "natural" ? "good" : pace === "steady" ? "plain" : "warn"} />
+              <Stat label="Fillers" value={fillers.total} tone={fillers.total === 0 ? "good" : fillers.total <= 1 ? "plain" : "warn"} hint={Object.keys(fillers.found).slice(0, 2).join(", ") || undefined} />
+              <Stat label="Words" value={words} hint={`in ${speech.durationSec}s`} />
             </div>
-          )}
-          {speech.error && <p className="text-sm text-coral">{speech.error}</p>}
-        </div>
-      </div>
+            {speech.audioUrl && <audio controls src={speech.audioUrl} className="w-full" />}
+            <TranscriptBox value={speech.transcript} onChange={speech.setTranscript} supported={speech.supported} />
+          </div>
+        )}
+        {speech.error && <p className="text-sm text-coral">{speech.error}</p>}
+      </Stage>
       {reviewing && (
         <Band
           tone={words < 10 ? "wrong" : good ? "right" : "shown"}
           title={words < 10 ? "Too short to judge" : good ? "That is a Part 1 answer" : pace === "slow" ? "Slow" : `${fillers.total} fillers`}
           body={
             words < 10
-              ? "Answer, then a reason, then a detail. Try to fill the slot."
+              ? "Answer, then a reason, then a detail."
               : good
                 ? "Answer, reason, detail — and you used the slot."
                 : pace === "slow"
-                  ? "Long gaps between words. Say the first thing that is true, then explain it."
-                  : "Replace the filler with a short silence. The examiner hears “um”; nobody hears a pause."
+                  ? "Say the first thing that is true, then explain it."
+                  : "Swap the filler for a short silence. Nobody hears a pause."
           }
           action={
             <button type="button" className={ACTION} onClick={commit}>

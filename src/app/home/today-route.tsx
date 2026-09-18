@@ -5,6 +5,7 @@ import { ArrowRight, Check, CheckCircle, Circle, Compass } from "@phosphor-icons
 import ProgressEdge from "@/components/home/progress-edge";
 import { SKILL } from "@/components/ui/skill";
 import type { PlanTask, TaskType } from "@/lib/planner/plan";
+import { withPlanReturn } from "@/lib/plan-return";
 
 /**
  * Presentation for a planner task type.
@@ -19,20 +20,18 @@ export const TASK_PRESENTATION: Record<TaskType, { label: string; icon: React.El
   ) as Record<TaskType, { label: string; icon: React.ElementType; tint: string }>;
 
 /**
- * Skill identity as a left rule, not a fill.
+ * Neutral tile shell: one hairline, all four sides.
  *
- * A skill hue is an *identifier*, so it only ever appears as an icon glyph or
- * a 2px rule — never as a tinted background. Pair with `TILE` below, which
- * supplies the hairline on the other three sides; the rule is the one edge
- * carrying colour.
+ * The left edge used to be 2px and tinted with the skill hue, exported here as
+ * a `SKILL_BORDER` map read off `SKILL[...].rule`. On a card holding a stack of
+ * these the rules lined up into a column of coloured stripes down the left
+ * margin, which reads as decoration rather than as identity. The hue is already
+ * on the 14px glyph and in the eyebrow label, so the stripe was a third copy of
+ * a fact the row had stated twice. Identity stays on the glyph; the tile is
+ * neutral.
  */
-export const SKILL_BORDER = Object.fromEntries(
-  Object.entries(SKILL).map(([key, s]) => [key, s.rule]),
-) as Record<TaskType, string>;
-
-/** Neutral tile shell: hairline on three sides, 2px on the left for the rule. */
 export const TILE =
-  "border border-l-2 border-black/[0.06] bg-surface/40 transition-colors hover:bg-surface/70";
+  "border border-black/[0.06] bg-surface/40 transition-colors hover:bg-surface/70";
 
 /**
  * Plan titles are stored with a leading skill name ("Listening: Cambridge 18
@@ -135,7 +134,6 @@ function TickButton({
  * nothing the coloured eyebrow does not.
  */
 function Hero({
-  rule,
   eyebrow,
   title,
   detail,
@@ -144,7 +142,6 @@ function Hero({
   ctaTone = "primary",
   tick,
 }: {
-  rule: string;
   eyebrow: React.ReactNode;
   title: string;
   detail?: React.ReactNode;
@@ -155,7 +152,7 @@ function Hero({
 }) {
   return (
     <div
-      className={`group/hero rounded-xl px-4 py-3.5 max-md:px-3.5 max-md:py-3 ${TILE} ${rule}`}
+      className={`group/hero rounded-xl px-4 py-3.5 max-md:px-3.5 max-md:py-3 ${TILE}`}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold uppercase tracking-[0.07em] max-md:text-[10px]">
@@ -253,7 +250,6 @@ export default function TodayRoute({
                 const Icon = pres.icon;
                 return (
                   <Hero
-                    rule={SKILL_BORDER[nextTask.type]}
                     eyebrow={
                       <>
                         <Icon size={14} weight="duotone" className={`shrink-0 ${pres.tint}`} />
@@ -270,7 +266,7 @@ export default function TodayRoute({
                         ? `${nextTask.count} ${nextTask.unit ?? "questions"}`
                         : undefined
                     }
-                    href={nextTask.href}
+                    href={withPlanReturn(nextTask.href, "/home")}
                     cta="Start"
                     tick={<TickButton done={false} onClick={() => toggleTask(nextTask)} />}
                   />
@@ -278,7 +274,6 @@ export default function TodayRoute({
               })()
             ) : tasks.length > 0 ? (
               <Hero
-                rule="border-l-primary/70"
                 eyebrow={
                   <>
                     <Check size={14} weight="bold" className="shrink-0 text-primary" />
@@ -293,7 +288,6 @@ export default function TodayRoute({
               />
             ) : (
               <Hero
-                rule={SKILL_BORDER[fallback.key]}
                 eyebrow={
                   <>
                     <fallback.icon size={14} weight="duotone" className={`shrink-0 ${fallback.tint}`} />
@@ -357,7 +351,7 @@ export default function TodayRoute({
                         <span className="size-[26px] shrink-0" aria-hidden />
                       ) : (
                         <Link
-                          href={task.href}
+                          href={withPlanReturn(task.href, "/home")}
                           aria-label={`Start ${taskDisplayTitle(task)}`}
                           className="flex size-[26px] shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-primary"
                         >

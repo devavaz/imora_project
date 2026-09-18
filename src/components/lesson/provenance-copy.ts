@@ -27,9 +27,15 @@ export type Lang = "uz" | "en";
  * published it, and re-checkable, because tuition, visa rules and scholarship
  * counts all change between intakes.
  *
- * `kasb` — a career-map field. Salaries stay marked as samples until a listing
- * is wired; the button is on the toolbar either way, and the source list (and
- * the sourced-plate layer on the map) appear once that data is filled in.
+ * `kasb` — a career-map field. What the reader is deciding is whether to point
+ * their twenties at this work, so the card states the chain: official labour
+ * statistics in, an automated trace of every claim back to the dossier, a
+ * human read after it, and the reports themselves at the foot of the card.
+ *
+ * `majors` — the majors board. Same chain over a different corpus, and the
+ * card carries the method only: every figure on the plate already links to the
+ * page it was read off, and the panel prints that bibliography itself, so a
+ * second copy inside the card would be the same list twice.
  *
  * `engineering` — a subject-course lesson (software engineering) written from a
  * dossier of papers, standards and incident reports. Replication status is the
@@ -38,14 +44,26 @@ export type Lang = "uz" | "en";
  * that the attribution is right, that the incidents happened as described, and
  * where the course is telling them an opinion.
  */
-export type Variant = "research" | "official" | "kasb" | "engineering";
+export type Variant = "research" | "official" | "kasb" | "engineering" | "majors";
 
 /**
- * The course-scope headings. Only the two course variants carry one: `kasb`
- * is a map and `official` an admission package, and neither has a curriculum
- * page to put a bibliography on. A variant without this block simply cannot
- * be handed to `CourseSources`, which is a type error rather than a page that
- * says "lesson" three times in a section about a course.
+ * The variants with a lesson list to hang a bibliography on — exactly those
+ * whose `Copy` carries a `course` block. `CourseSources` accepts only these,
+ * so writing that block and widening this union are the same change.
+ */
+export type CourseVariant = Extract<Variant, "research" | "engineering" | "official">;
+
+/**
+ * The track-scope headings — the copy for a bibliography covering a whole
+ * lesson list rather than the one lesson on screen.
+ *
+ * Three variants carry one, because three have a page listing their lessons:
+ * the two course variants, and `official`, whose admission package has exactly
+ * that shape at `/admission/packages/<slug>`. `kasb` is a map and `majors` a
+ * board; neither has a curriculum page to put a bibliography on, so neither
+ * carries this block — and a variant without it simply cannot be handed to
+ * `CourseSources`, which is a type error rather than a page that says "lesson"
+ * three times in a section about a course.
  */
 export interface CourseCopy {
   /** Section heading over the whole bibliography. */
@@ -70,8 +88,15 @@ export interface Copy {
   intro: string;
   how: string;
   steps: { head: string; body: string }[];
-  limitsHead: string;
-  limits: string[];
+  /**
+   * The amber block, and optional because it is a claim about a *lesson*.
+   * A course lesson teaches findings, so what the pipeline refuses to promise
+   * is part of the finding; the two boards state what was checked and how, and
+   * a reader there is picking a field rather than being taught a result. Both
+   * renderers drop the section when a variant omits it.
+   */
+  limitsHead?: string;
+  limits?: string[];
   sourcesHead: string;
   sourcesNote: string;
   course?: CourseCopy;
@@ -189,7 +214,7 @@ export const OFFICIAL_COPY: Record<Lang, Copy> = {
     button: "Manbalar",
     title: "Bu dars qanday tayyorlangan",
     intro:
-      "Universitet tanlash — qaytarib bo’lmaydigan qaror, shuning uchun bu darsdagi har bir raqam rasmiy manbadan olingan va uning sanasi ko’rsatilgan. Quyida o’sha manbalar.",
+      "Universitet tanlash — qaytarib bo’lmaydigan qaror, shuning uchun bu yerdagi har bir raqam rasmiy manbadan olingan va uning sanasi ko’rsatilgan. Quyida o’sha manbalar.",
     how: "Tayyorlash bosqichlari",
     steps: [
       {
@@ -224,12 +249,26 @@ export const OFFICIAL_COPY: Record<Lang, Copy> = {
     sourcesHead: "Shu darsning manbalari",
     sourcesNote:
       "Aynan shu darsni yozishda ishlatilgan sahifalar. Ularni o’zingiz ochib, raqamlar hali kuchda ekanini tekshirishingiz mumkin.",
+    course: {
+      head: "Paket manbalari",
+      note:
+        "Bu paketning darslari quyidagi rasmiy sahifalardan yozilgan. Har biri havolasi bilan berilgan — ochib, raqam hali kuchda ekanini o’zingiz tekshirasiz.",
+      how: "Bu paket qanday tayyorlangan",
+      usedIn: "Qaysi darslarda",
+      usedInAll: (n: number) => `Barcha ${n} ta darsda`,
+      showAll: (n: number) => `Barcha ${n} ta manbani ko’rsatish`,
+      facts: {
+        lessons: (done: number, total: number) => `${done}/${total} dars manbasi ko’rsatilgan`,
+        works: (n: number) => `${n} ta rasmiy manba`,
+        check: "Har bir raqamda sana bor",
+      },
+    },
   },
   en: {
     button: "Sources",
     title: "How this lesson was made",
     intro:
-      "Choosing a university is hard to undo, so every figure in this lesson comes from an official source and carries the year it refers to. Those sources are below.",
+      "Choosing a university is hard to undo, so every figure here comes from an official source and carries the year it refers to. Those sources are below.",
     how: "How it is built",
     steps: [
       {
@@ -264,6 +303,20 @@ export const OFFICIAL_COPY: Record<Lang, Copy> = {
     sourcesHead: "Sources for this lesson",
     sourcesNote:
       "The pages used to write this specific lesson. Open them yourself to check whether the figures are still current.",
+    course: {
+      head: "Package sources",
+      note:
+        "The lessons in this package were written from these official pages. Each one links to the register it was read off, so you can open it and check for yourself whether the figure still stands.",
+      how: "How this package was made",
+      usedIn: "Cited by",
+      usedInAll: (n: number) => `All ${n} lessons`,
+      showAll: (n: number) => `Show all ${n} sources`,
+      facts: {
+        lessons: (done: number, total: number) => `${done} of ${total} lessons name their sources`,
+        works: (n: number) => `${n} official sources`,
+        check: "Every figure is dated",
+      },
+    },
   },
 };
 
@@ -272,81 +325,73 @@ export const KASB_COPY: Record<Lang, Copy> = {
     button: "Manbalar",
     title: "Bu xarita qanday tayyorlangan",
     intro:
-      "Har bir ish o'rni — kun, kirish, ingliz tili, kim yollaydi — ochiq aytiladi. Maosh raqamlari esa manbaga ulanmaguncha namuna: o'ylab topilgan, tuzilmani ko'rsatish uchun. Manba qo'shilganda u shu yerda ochiladi, va xaritada shu ish o'rni belgilangan qatlamda ko'rinadi.",
-    how: "Qanday yoziladi",
+      "Bu xaritadagi har bir ish o'rni — kuni, kirish yo'li, kerakli ingliz tili, kim yollashi — rasmiy mehnat statistikasi va ish beruvchilarning o'z ma'lumotlaridan yig'ilgan. Har bir da'vo avval sun'iy intellekt bilan o'z manbasiga qaytarib solishtiriladi, so'ng odam qayta o'qib tasdiqlaydi. Manbalar shu kartaning oxirida — ochib, o'zingiz ko'rasiz.",
+    how: "Qanday tekshiriladi",
     steps: [
       {
+        head: "Birlamchi manbadan o'qiladi",
+        body: "Har bir ish o'rni uchun alohida dalillar hujjati tuziladi: AQSh Mehnat statistikasi byurosi (BLS), Xalqaro mehnat tashkiloti (ILO), OECD, Eurostat va milliy statistika idoralari. Blog, forum yoki agentlik sahifasi manba sifatida ishlatilmaydi.",
+      },
+      {
+        head: "Sun'iy intellekt har bir da'voni manbaga qaytaradi",
+        body: "Avtomatik tekshiruv har bir raqam va da'voni hujjatdan qidiradi, manba sarlavhasi va havolasini shu hujjatga solishtiradi. Manbaga qaytmagan gap xaritaga umuman tushmaydi.",
+      },
+      {
+        head: "So'ng odam qayta o'qiydi",
+        body: "Tekshiruvdan o'tgan matnni odam boshdan-oxir o'qiydi: tashkilot nomi, yil, kirish yo'li va kim yollashi tasdiqlanadi. Faktik xato tuzatiladi, uslub va tuzilish o'zgartirilmaydi.",
+      },
+      {
         head: "Yo'llar haqiqiy",
-        body: "Chiziq faqat odamlar shu qadamni qiladigan joyda chiziladi. Bir qatordan ikkinchisiga sakrash — odamlar shu yo'lni bosganida.",
+        body: "Chiziq faqat odamlar shu qadamni amalda qiladigan joyda chiziladi. Bir qatordan ikkinchisiga sakrash — o'sha yo'l bosilgani uchun bor, chizma chiroyli chiqishi uchun emas.",
       },
       {
-        head: "Qayerdan ishlash — birinchi savol",
-        body: "Rang masofadan, mahalliy yoki chet elda ekanini ko'rsatadi. Bu maoshdan oldin keladi, chunki qayerdan turib ishlash mumkinligi kirish eshigini belgilaydi.",
+        head: "Maosh — daraja, taklif emas",
+        body: "Raqamlar mamlakatlar va ish o'rinlarini bir-biriga nisbatan joylashtiradi — 2025/26 malakali ish haqi darajalari asosida. Ular yo'nalish tanlash uchun; aniq summani sizga taklif qilgan ish beruvchi aytadi.",
       },
       {
-        head: "Maosh manbaga ulanadi",
-        body: "Har bir raqam e'lon, hisobot yoki ochiq reytingga bog'lanadi. Manbasi yo'q raqam xaritaga 'tasdiqlangan' deb tushmaydi.",
+        head: "Har bir manba ochiq havola",
+        body: "Ro'yxatdagi har bir ishni ochib, biz o'qigan sahifani o'zingiz ko'rasiz. Ko'rsatib bo'lmaydigan manbaga tayanmaymiz.",
       },
-      {
-        head: "Tasdiqlanmagani namuna",
-        body: "Hali ulanmagan maosh o'ylab topilgan deb qoladi — tuzilmani ko'rsatish uchun, ishonch uchun emas.",
-      },
-      {
-        head: "Siz tekshira olasiz",
-        body: "Har bir manba ochiq havola. Raqam hali amalda ekanini o'zingiz kirib ko'rasiz — e'lonlar eskiradi.",
-      },
-    ],
-    limitsHead: "Nimani va'da qilmaymiz",
-    limits: [
-      "Bu ma'lumot, maslahat emas: hech qanday ish o'rni yoki maosh va'da qilinmaydi.",
-      "Raqamlar eskiradi. E'lonni yoki hisobotni o'zingiz qayta tekshiring — bu tekshiruv sizniki.",
-      "O'rtacha guruhni tasvirlaydi, sizni emas. Bir ishning 'odatiy' maoshi sizga beriladigan taklif emas.",
-      "Hech qanday agentlik yoki ish beruvchidan komissiya olmaymiz va hech kimni tavsiya qilmaymiz.",
-      "Xarita sun'iy intellekt yordamida yoziladi, so'ng tekshiriladi. Xato topsangiz, ayting — tuzatamiz.",
     ],
     sourcesHead: "Shu soha manbalari",
     sourcesNote:
-      "Shu xarita uchun ishlatilgan e'lonlar va hisobotlar. Ochib, raqam hali amalda ekanini o'zingiz ko'ring.",
+      "Shu xaritani tuzishda ishlatilgan rasmiy hisobot va statistikalar. Har biri to'liq nomi bilan berilgan — topib, o'zingiz tekshira olasiz.",
   },
   en: {
     button: "Sources",
     title: "How this map was made",
     intro:
-      "Every job — the day, the way in, the English, who hires — is said plainly. Salary figures stay samples until they are wired to a listing: invented, to show the shape. When a source is added it appears here, and that job lights up on the map.",
-    how: "How it is built",
+      "Every role on this map — the day, the way in, the English you need, who hires — is built from official labour statistics and employers' own data. Each claim is first traced back to its source by AI, then read again by a person before it ships. The sources are at the foot of this card, and they are open.",
+    how: "How it is checked",
     steps: [
       {
+        head: "Read from the primary source",
+        body: "Each role gets its own evidence dossier, compiled from the bodies that publish the data: the US Bureau of Labor Statistics, the ILO, the OECD, Eurostat and national statistics offices. Blogs, forums and agency pages are not used as sources.",
+      },
+      {
+        head: "AI traces every claim back to its source",
+        body: "An automated pass looks up every figure and claim in the dossier and checks each source title and link against it. Anything that does not trace back never reaches the map.",
+      },
+      {
+        head: "Then a person reads it again",
+        body: "A human double-check follows: organisation names, years, the route in and who does the hiring are confirmed. Factual errors are corrected; the wording and structure are left alone.",
+      },
+      {
         head: "Routes are real",
-        body: "An edge is drawn only where people actually make that move. A jump between rows exists because that jump is taken.",
+        body: "An edge is drawn only where people actually make that move. A jump between rows is there because that jump is taken, not to make the diagram tidy.",
       },
       {
-        head: "Where you can work comes first",
-        body: "Colour answers remote, local or abroad. That question sits before pay, because it is the door.",
+        head: "Pay is a level, not an offer",
+        body: "The figures place countries and roles against each other on 2025/26 skilled-wage levels. They are for choosing a direction; the exact number comes from the employer making you an offer.",
       },
       {
-        head: "Pay traces to a source",
-        body: "Every figure is tied to a listing, a report or a public ranking. A number with no source does not ship as confirmed.",
+        head: "Every source is one click away",
+        body: "Open any work in the list and you see the same page we read. We do not lean on anything we cannot show you.",
       },
-      {
-        head: "Unsourced stays a sample",
-        body: "A salary not yet wired stays marked as invented — to show the landscape, not to be believed.",
-      },
-      {
-        head: "You can check",
-        body: "Every source is an open link. Listings go stale; re-checking them is yours to do.",
-      },
-    ],
-    limitsHead: "What we do not claim",
-    limits: [
-      "This is information, not advice: no job and no salary is promised.",
-      "Figures go stale. Re-check the listing or the report yourself — that check is yours to make.",
-      "Averages describe groups, not you. A typical headline is not an offer.",
-      "We recommend no agency or employer, and take no commission from any.",
-      "The map is written with AI assistance, then checked. If you find an error, tell us and we will fix it.",
     ],
     sourcesHead: "Sources for this field",
     sourcesNote:
-      "The listings and reports used to build this map. Open them yourself to check whether the figures are still current.",
+      "The official reports and statistics used to build this map. Each is named in full, so you can find it and check it yourself.",
   },
 };
 
@@ -451,9 +496,85 @@ export const ENGINEERING_COPY: Record<Lang, Copy> = {
   },
 };
 
+export const MAJORS_COPY: Record<Lang, Copy> = {
+  uz: {
+    button: "Tekshirilgan",
+    title: "Bu maʼlumotlar qanday tekshirilgan",
+    intro:
+      "Bu doskadagi har bir yoʻnalish — maosh, ishga joylashish, AI taʼsiri — rasmiy statistikadan oʻqilgan. Har bir raqam avval sunʼiy intellekt bilan oʻz manbasiga qaytarib solishtiriladi, soʻng odam qayta oʻqib tasdiqlaydi. Panelning oxirida oʻsha manbalar va tekshirilgan sana turadi.",
+    how: "Qanday tekshiriladi",
+    steps: [
+      {
+        head: "Faqat rasmiy statistika",
+        body: "Butunjahon sogʻliqni saqlash tashkiloti, Xalqaro mehnat tashkiloti, OECD, Eurostat, Jahon banki, AQSh Mehnat statistikasi byurosi va Oʻzbekiston Milliy statistika qoʻmitasi — raqamlar shu idoralarning oʻz nashrlaridan olinadi.",
+      },
+      {
+        head: "Har bir raqam oʻz sahifasini nomlaydi",
+        body: "Panelda koʻrgan har bir son qaysi hisobotning qaysi sahifasidan oʻqilganini oʻzi bilan olib yuradi va shu yerga havola qiladi. Manbasi koʻrsatilmagan raqam sahifaga hech qachon chiqmaydi.",
+      },
+      {
+        head: "Sunʼiy intellekt tekshiradi, odam tasdiqlaydi",
+        body: "Avtomatik tekshiruv matndagi har bir raqamni manbasiga solishtiradi, soʻng odam boshdan-oxir oʻqiydi: nashriyot, yil va koʻrsatkich maʼnosi tasdiqlanadi. Faktik xato tuzatiladi, uslub oʻzgartirilmaydi.",
+      },
+      {
+        head: "Havolalar amalda ekani qayta tekshiriladi",
+        body: "Ishlamaydigan havola tekshirilgandek koʻrinadi, lekin tekshirib boʻlmaydi. Shuning uchun keltirilgan har bir sahifa qayta sinovdan oʻtadi va nashriyot uni koʻchirsa, yangilanadi.",
+      },
+      {
+        head: "Tekshirilgan sanasi koʻrsatiladi",
+        body: "Har bir yoʻnalish oxirgi qachon tekshirilgani bilan beriladi. Maosh, bandlik va qabul shartlari oʻzgaradi — sana raqam qanchalik yangi ekanini oʻzingizga aytadi.",
+      },
+      {
+        head: "Oʻzingiz tekshira olasiz",
+        body: "Har bir manba ochiq havola. Ochib, biz oʻqigan sahifani koʻrasiz — koʻrsatib boʻlmaydigan maʼlumotga tayanmaymiz.",
+      },
+    ],
+    sourcesHead: "Manbalar",
+    sourcesNote:
+      "Shu yoʻnalish boʻyicha oʻqilgan rasmiy nashrlar. Har biri toʻliq nomi bilan berilgan — topib, oʻzingiz tekshira olasiz.",
+  },
+  en: {
+    button: "Verified",
+    title: "How this is verified",
+    intro:
+      "Every field on this board — earnings, employment, AI exposure — is read out of official statistics. Each figure is first traced back to its source by AI, then read again by a person. The sources, and the date it was last checked, sit at the foot of the panel.",
+    how: "How it is checked",
+    steps: [
+      {
+        head: "Official statistics only",
+        body: "The World Health Organization, the ILO, the OECD, Eurostat, the World Bank, the US Bureau of Labor Statistics and Uzbekistan's National Statistics Committee — the numbers come from those bodies' own publications.",
+      },
+      {
+        head: "Every figure names the page it came from",
+        body: "Each number in the panel carries the report and page it was read off, and links there. A figure that names no source never reaches the screen.",
+      },
+      {
+        head: "AI checks it, a person confirms it",
+        body: "An automated pass matches every number in the prose to the source holding it, then a person reads the whole entry: publisher, year and what the measure actually counts are confirmed. Factual errors are corrected; the wording is left alone.",
+      },
+      {
+        head: "Links are re-checked",
+        body: "A dead link looks checkable and is not, so every cited page is re-tested and updated when a publisher moves it.",
+      },
+      {
+        head: "The check date is shown",
+        body: "Each field carries the date it was last verified. Earnings, employment and entry requirements move, and the date tells you how fresh the number is.",
+      },
+      {
+        head: "You can check it yourself",
+        body: "Every source is an open link. Open it and you see the same page we read — we do not lean on anything we cannot show you.",
+      },
+    ],
+    sourcesHead: "Sources",
+    sourcesNote:
+      "The official publications read for this field. Each is named in full, so you can find it and check it yourself.",
+  },
+};
+
 export const COPY: Record<Variant, Record<Lang, Copy>> = {
   research: RESEARCH_COPY,
   official: OFFICIAL_COPY,
   kasb: KASB_COPY,
   engineering: ENGINEERING_COPY,
+  majors: MAJORS_COPY,
 };

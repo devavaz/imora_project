@@ -76,18 +76,6 @@ function issue(severity, code, path, message) {
   return { severity, code, path, message };
 }
 
-function walkGroups(skill, sections, onGroup) {
-  for (const section of sections || []) {
-    const secLabel =
-      skill === "reading"
-        ? `reading[${(section.number ?? "?") - 1}]`
-        : `listening[${(section.number ?? "?") - 1}]`;
-    for (let gi = 0; gi < (section.groups || []).length; gi++) {
-      onGroup(section, section.groups[gi], `${secLabel}.groups[${gi}]`, skill);
-    }
-  }
-}
-
 function collectItemNumbers(sections) {
   const nums = [];
   for (const s of sections || []) {

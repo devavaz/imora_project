@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import type { AdmissionLessonBlock } from "@/data/admission/packages";
 import {
-  lessonActionItemIndex,
   lessonActionItems,
   parsePlanItemKey,
   planItemKey,
@@ -63,15 +62,21 @@ describe("lessonActionItems", () => {
     expect(lessonActionItems([checklist("  ", "Real")]).map((i) => i.text)).toEqual(["Real"]);
   });
 
-  it("indexes every item by its position for the renderer", () => {
+  it("records where each item sits, skipping blocks that contribute none", () => {
     const blocks = [prose, checklist("A", "B"), task("T", "C")];
-    const index = lessonActionItemIndex(blocks);
-    for (const item of lessonActionItems(blocks)) {
-      expect(index.get(`${item.blockIndex}:${item.itemIndex}`)).toBe(item.id);
-    }
-    // The paragraph occupies block 0 and contributes nothing.
-    expect(index.get("0:0")).toBeUndefined();
-    expect(index.size).toBe(3);
+    const items = lessonActionItems(blocks);
+    // The paragraph occupies block 0 and contributes nothing, so the first
+    // item is the checklist's — positions are the block's, not the item's
+    // rank in the flat list.
+    expect(items.map((i) => `${i.blockIndex}:${i.itemIndex}`)).toEqual(["1:0", "1:1", "2:0"]);
+  });
+
+  it("groups a task's steps under its title and leaves a checklist ungrouped", () => {
+    // What the working pane draws its headings from: a task's steps arrive
+    // there as a flat run and the title is the only thing saying what they are
+    // for, now that the article no longer prints them under it.
+    const items = lessonActionItems([checklist("A"), task("Open the portal", "C", "D")]);
+    expect(items.map((i) => i.group)).toEqual([undefined, "Open the portal", "Open the portal"]);
   });
 });
 

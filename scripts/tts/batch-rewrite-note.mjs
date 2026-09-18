@@ -6,7 +6,7 @@
  *   node scripts/tts/batch-rewrite-note.mjs
  *   node scripts/tts/batch-rewrite-note.mjs --from=s1-squash-court-booking
  */
-import { readFileSync, existsSync, appendFileSync } from "node:fs";
+import { existsSync, appendFileSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
 import { loadEpisodes } from "../lib/tts-episodes.mjs";

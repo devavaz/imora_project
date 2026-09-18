@@ -1,10 +1,19 @@
 # Feature-card art — the six stages on "Everything under one login"
 
+
+> **The master is what this briefs; the page renders the `.webp` beside it.**
+> Draw the PNG to the spec below, then run `npm run media:landing-art` — it
+> writes the pre-sized WebP the component actually loads (512px wide, 3x the
+> 168px the card draws) and leaves the master alone. The masters are kept in
+> the repo and excluded from the deploy artifact by `.vercelignore`: all nine
+> across both sections are 2.3MB of source to paint 181KB of objects.
+
 Each card in `src/components/landing/feature-grid.tsx` shows one transparent
 render in its top frame. The filenames below are wired into `FEATURES[].artSrc`
-and are the whole contract — **drop a PNG on the path and the card picks it
-up.** No code change. Until a file exists the card draws its own stage in
-HTML/SVG, so the six can land one at a time.
+and are the whole contract — **drop a PNG on the path, run
+`npm run media:landing-art`, and the card picks it up.** No code change. Until
+a file exists the card draws its own stage in HTML/SVG, so the six can land one
+at a time.
 
 | File | Card | Subject |
 |---|---|---|
@@ -28,7 +37,10 @@ HTML/SVG, so the six can land one at a time.
   session, re-attaching the first result as the reference for the rest.
 
 The prompts are in the chat brief that produced this file; the style block
-matches `/landing/pillars/`, so the two grids read as one set.
+matches `/landing/pillars/`, which is now a superseded folder — Pillars draws
+its objects as inline SVG and those renders are kept for provenance only. They
+are still the right style reference for a *new* card here; they are no longer
+a live set to match.
 
 **Dev gotcha.** Next caches optimized images in `.next/dev/cache/images`.
 After swapping a file: `rm -rf .next/dev/cache/images`, then hard-reload.

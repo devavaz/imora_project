@@ -9,8 +9,9 @@
  * every drill rather than one key per type.
  *
  * Device-local on purpose: this is what the reel deals next, not what the
- * reader is credited for. The XP call belongs on the receipt with the rest
- * of the server work — see the TODO in `shell.tsx`.
+ * reader is credited for. Credit is the receipt's job and it does it now —
+ * `useDrillSession` in `shell.tsx` writes the practice session that moves XP,
+ * the streak and the Attempts feed.
  */
 import { createDoneStore } from "@/lib/lessons/local-done";
 

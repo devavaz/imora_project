@@ -2,7 +2,7 @@
  * Does the majors quiz find the programme a reader actually belongs in — and
  * does the number it prints mean anything?
  *
- * Two halves, and the second is the one this codebase has never had. `/kasb`'s
+ * Two halves, and the second is the one this codebase has never had. `/job`'s
  * model shipped on figures nobody could re-run and a `matchPercent` whose
  * anchors came from a measurement that no longer exists; `quiz-recovery.test.ts`
  * next door is the retro-fit. This suite is what that would have looked like if

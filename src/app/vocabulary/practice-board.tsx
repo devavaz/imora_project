@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import {
-  ArrowLeftRight,
+  ArrowsLeftRight,
   Crown,
-  LayoutGrid,
+  SquaresFour,
   Lightbulb,
-  Link2,
-  Scale,
-  Zap,
-} from "lucide-react";
+  Link as Link2,
+  Scales,
+  Lightning,
+} from "@phosphor-icons/react";
 
 import { usePro } from "@/hooks/usePro";
 import { Badge } from "@/components/ui/badge";
@@ -283,7 +283,7 @@ export function PracticeBoard() {
     },
     {
       href: "/vocabulary/match",
-      icon: ArrowLeftRight,
+      icon: ArrowsLeftRight,
       tint: TINTS.blue.accent,
       title: "Match",
       blurb: "Pair words with their meanings, against the clock.",
@@ -292,7 +292,7 @@ export function PracticeBoard() {
     {
       href: "/vocabulary/speed",
       locked: gameLocked("speed"),
-      icon: Zap,
+      icon: Lightning,
       tint: TINTS.coral.accent,
       title: "Speed Round",
       blurb: "Answer on instinct, before the buzzer.",
@@ -305,7 +305,7 @@ export function PracticeBoard() {
     {
       href: "/vocabulary/true-false",
       locked: gameLocked("true-false"),
-      icon: Scale,
+      icon: Scales,
       tint: TINTS.pink.accent,
       title: "True or False",
       blurb: "A word and a meaning. Is that what it means?",
@@ -314,7 +314,7 @@ export function PracticeBoard() {
     {
       href: "/vocabulary/memory",
       locked: gameLocked("memory"),
-      icon: LayoutGrid,
+      icon: SquaresFour,
       tint: TINTS.indigo.accent,
       title: "Memory",
       blurb: `${ROUND.memory[length] * 5} tiles face down — turn two over and keep the pairs.`,

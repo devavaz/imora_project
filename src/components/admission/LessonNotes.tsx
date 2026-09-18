@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, CloudOff, Copy, NotebookPen, Trash2 } from "lucide-react";
+import {
+  Check,
+  CloudSlash,
+  Copy,
+  NotePencil,
+  Trash,
+} from "@phosphor-icons/react";
 import { useLessonNote } from "@/lib/admission/lesson-notes";
 
 /**
@@ -118,7 +124,7 @@ export function LessonNotes({
               className="flex size-6 shrink-0 items-center justify-center rounded-lg"
               style={{ backgroundColor: `color-mix(in oklab, ${accent} 14%, transparent)` }}
             >
-              <NotebookPen size={13} strokeWidth={2.5} style={{ color: accent }} aria-hidden />
+              <NotePencil size={13} strokeWidth={2.5} style={{ color: accent }} aria-hidden />
             </span>
             Qaydlaringiz
           </h2>
@@ -134,14 +140,14 @@ export function LessonNotes({
               "Saqlanmoqda…"
             ) : status === "saved" ? (
               <span className="flex items-center gap-1 text-brand-primary">
-                <Check size={12} strokeWidth={3} aria-hidden /> Saqlandi
+                <Check size={12} aria-hidden /> Saqlandi
               </span>
             ) : status === "local" ? (
               /* Deliberately not a tick. The account has not got this text, so
                  claiming "saved" would promise the one thing that fails —
                  losing the note with the browser. */
               <span className="flex items-center gap-1" title="Hisobingizga hali yuborilmadi">
-                <CloudOff size={12} strokeWidth={2.5} aria-hidden /> Qurilmada
+                <CloudSlash size={12} aria-hidden /> Qurilmada
               </span>
             ) : null}
           </span>
@@ -199,11 +205,11 @@ export function LessonNotes({
               >
                 {copied ? (
                   <>
-                    <Check size={12} strokeWidth={2.75} aria-hidden /> Nusxalandi
+                    <Check size={12} aria-hidden /> Nusxalandi
                   </>
                 ) : (
                   <>
-                    <Copy size={12} strokeWidth={2.25} aria-hidden /> Nusxalash
+                    <Copy size={12} aria-hidden /> Nusxalash
                   </>
                 )}
               </button>
@@ -218,7 +224,7 @@ export function LessonNotes({
                     : "text-muted-foreground hover:bg-surface hover:text-coral"
                 }`}
               >
-                <Trash2 size={12} strokeWidth={2.25} aria-hidden />
+                <Trash size={12} aria-hidden />
                 {confirming ? "Aniqmi?" : "Tozalash"}
               </button>
             </div>

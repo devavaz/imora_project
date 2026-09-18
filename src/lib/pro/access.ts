@@ -9,6 +9,7 @@
  *  - Podcast: 1 episode per BBC show
  *  - Grammar path: 1 lesson (The Road) / 1 lesson per level (/grammar)
  *  - Career map: 1 field — its map, its job panels and its job pages
+ *  - Majors map: 1 cluster — its major readings
  *  - Vocabulary games: Match; the other four are Pro
  *  - Planner: the structured plan is free, the Excalidraw canvas is Pro
  *  - Admission Center: 6-month Pro / lifetime only (2 free foundation lessons)
@@ -275,13 +276,15 @@ export function profileIsPro(
 /* ─────────────────────── Career map, grammar road, canvas, games ───────────
  * The four surfaces that shipped ungated. Each keeps the same shape as the
  * rules above — a *free taste* selected from a stable order, never a hard
- * wall — because all four are also acquisition surfaces: `/kasb` and
+ * wall — because all four are also acquisition surfaces: `/job` and
  * `/grammar` are in the sitemap, and a reader who cannot see one lesson or
  * one field has no reason to believe the rest is worth paying for.
  */
 
 /** Fields whose maps and job readings are open to everyone. */
 export const FREE_KASB_FIELDS = 1;
+/** Major clusters whose readings are open to everyone. */
+export const FREE_MAJOR_CLUSTERS = 1;
 /** Lessons of each level's road that are open before the paywall. */
 export const FREE_GRAMMAR_NODES = 1;
 

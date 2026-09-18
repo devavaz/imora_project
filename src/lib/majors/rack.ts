@@ -1,7 +1,7 @@
 /**
  * The rack's reading — ten numbers the instrument can draw.
  *
- * `/kasb/test` watches a compass because RIASEC is a circumplex: the career
+ * `/job/test` watches a compass because RIASEC is a circumplex: the career
  * model produces a *direction*, and a needle carries direction and strength in
  * one form nobody has to be taught. This deck produces nothing of the kind. It
  * produces `P(major | answers)` over eighty-five programmes, and what a reader

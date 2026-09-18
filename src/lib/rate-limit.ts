@@ -1,10 +1,27 @@
 // Sliding-window rate limiter for Next.js route handlers.
 //
-// Prefer Upstash Redis when UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
-// are set (multi-instance safe). Falls back to in-process Map for local dev.
+// Two backends, and which one a limit gets is a decision made per call site:
 //
-// Production: set both Upstash env vars. Without them, each serverless instance
-// has its own Map — limits are soft under multi-instance traffic.
+//   - **In-process `Map` — the default.** Counts per function instance, so the
+//     real ceiling is the stated limit times however many instances are warm.
+//     Right for every limit whose actual wall is somewhere else: a durable
+//     per-user counter in the store, or an operation cheap enough that a
+//     multiplied ceiling is still a ceiling.
+//   - **Upstash Redis — `shared: true`.** One counter across every instance.
+//     Reserved for the limits that *are* the wall: guessing a secret, spending
+//     money, or sending mail to an address the caller chose. A per-instance
+//     count does not merely loosen those, it removes the property they exist
+//     for — a 6-digit login code guessed at 10/min/instance falls N times
+//     faster with N instances, and nothing else in the request path notices.
+//
+// The split is also what keeps Redis inside a free plan. Every `shared` scope
+// is a once-or-twice-in-an-account's-life event (reset a password, redeem an
+// invite, grade an essay), so the whole set costs a handful of commands per
+// user; the high-volume scopes — session refresh, login polling, every content
+// read — never leave the instance. Marking a hot scope `shared` is how that
+// budget gets spent in a week: `auth.telegram.session.poll` alone is ~200 polls
+// per login attempt, which at four commands each would outspend all the rest
+// of the app combined.
 
 import { NextResponse } from "next/server";
 
@@ -12,6 +29,14 @@ export interface RateLimitOptions {
   limit: number;
   windowMs: number;
   scope: string;
+  /**
+   * Count this scope in Redis, shared across instances, when Upstash is
+   * configured. Opt-in: the default is the per-instance `Map`. See the file
+   * header for which limits earn it. Forgetting it on a new abuse wall
+   * degrades that wall rather than breaking the route — silent, so the call
+   * sites that carry it state their reason in a comment.
+   */
+  shared?: boolean;
 }
 
 type Bucket = { hits: number[]; windowMs: number };
@@ -134,13 +159,19 @@ async function upstashLimit(
 
 /**
  * Check the limit for `id` (uid or IP) under `scope`.
- * Async so Upstash can be used when configured. Callers should `await`.
+ *
+ * Async because a `shared` scope goes to Redis over HTTP; an unshared one
+ * resolves without touching the network. Callers should `await` either way.
  */
 export async function checkRateLimit(
   id: string,
   opts: RateLimitOptions,
 ): Promise<NextResponse | null> {
-  if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+  if (
+    opts.shared &&
+    process.env.UPSTASH_REDIS_REST_URL &&
+    process.env.UPSTASH_REDIS_REST_TOKEN
+  ) {
     return upstashLimit(id, opts);
   }
   return memoryLimit(id, opts);

@@ -25,14 +25,15 @@
  * run; it is resumable — an episode with a timings file is skipped unless
  * --force.
  */
-import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { locateAnswers } from "../../src/lib/listening/answer-locate";
 import { loadEpisodes } from "../lib/tts-episodes.mjs";
+import { scriptWords, timeLine, whisperWords } from "../lib/word-align.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const OUT_DIR = join(ROOT, "src/data/tts/timings");
@@ -53,111 +54,11 @@ const LEAD_IN = 4;
 /** Seconds kept after, so the sentence finishes. */
 const LEAD_OUT = 4;
 
-interface WordStamp { word: string; start: number; end: number }
-
 /** One question's moment in the recording. */
 interface AnswerTiming { at: number; from: number; to: number }
 
-const normalise = (s: string) =>
-  s.toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim();
-
-function whisperWords(mp3: string, id: string): WordStamp[] {
-  mkdirSync(CACHE, { recursive: true });
-  const jsonPath = join(CACHE, `${id}.json`);
-  if (!existsSync(jsonPath)) {
-    const res = spawnSync(
-      "whisper",
-      [mp3, "--model", model, "--language", "en", "--word_timestamps", "True",
-       "--output_format", "json", "--output_dir", CACHE, "--verbose", "False"],
-      { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-    );
-    if (res.status !== 0) throw new Error(`whisper failed (${res.status})`);
-  }
-  const json = JSON.parse(readFileSync(jsonPath, "utf8"));
-  const out: WordStamp[] = [];
-  for (const seg of json.segments ?? []) {
-    for (const w of seg.words ?? []) {
-      const word = String(w.word ?? "").trim();
-      if (word) out.push({ word, start: Number(w.start), end: Number(w.end) });
-    }
-  }
-  return out;
-}
-
-/** One word of our own script, with where it sits in the transcript. */
-interface ScriptWord { text: string; start: number; end: number }
-
-function scriptWords(transcript: string): ScriptWord[] {
-  const out: ScriptWord[] = [];
-  const re = /[A-Za-z0-9'\u2019]+/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(transcript))) {
-    const text = normalise(m[0]);
-    if (text) out.push({ text, start: m.index, end: m.index + m[0].length });
-  }
-  return out;
-}
-
-/**
- * Line our script up against what Whisper heard, and give every word of ours a
- * time.
- *
- * Searching the ASR text for the answer directly was the first attempt and it
- * found three of six: Whisper writes a spelled-out phone number as digits, and
- * mishears a surname it has never seen. But we *wrote* this audio, so the two
- * word sequences are near-identical — a longest-common-subsequence match pins
- * the words Whisper got right, and everything between two pinned words is
- * interpolated across the gap. An occasional misheard word then costs a
- * fraction of a second, not the whole answer.
- */
-function timeLine(script: ScriptWord[], heard: WordStamp[]): (number | null)[] {
-  const a = script.map((w) => w.text);
-  const b = heard.map((w) => normalise(w.word)).map((w) => w.replace(/\s+/g, ""));
-
-  // LCS over word tokens. The corpus tops out near 1,200 words a side, so the
-  // straightforward O(n·m) table is a few million cells — well inside what a
-  // one-off alignment run can spend, and far easier to trust than a heuristic.
-  const n = a.length, m2 = b.length;
-  const dp = new Uint32Array((n + 1) * (m2 + 1));
-  const at = (i: number, j: number) => i * (m2 + 1) + j;
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m2 - 1; j >= 0; j--) {
-      dp[at(i, j)] =
-        a[i] === b[j]
-          ? dp[at(i + 1, j + 1)] + 1
-          : Math.max(dp[at(i + 1, j)], dp[at(i, j + 1)]);
-    }
-  }
-
-  const times: (number | null)[] = new Array(n).fill(null);
-  let i = 0, j = 0;
-  while (i < n && j < m2) {
-    if (a[i] === b[j]) {
-      times[i] = heard[j].start;
-      i++; j++;
-    } else if (dp[at(i + 1, j)] >= dp[at(i, j + 1)]) i++;
-    else j++;
-  }
-
-  // Fill the gaps: before the first anchor, after the last, and evenly between.
-  const anchors = times.map((t, k) => (t === null ? -1 : k)).filter((k) => k >= 0);
-  if (!anchors.length) return times;
-  const first = anchors[0], last = anchors[anchors.length - 1];
-  for (let k = 0; k < first; k++) times[k] = times[first];
-  for (let k = last + 1; k < n; k++) times[k] = times[last];
-  for (let p = 0; p < anchors.length - 1; p++) {
-    const lo = anchors[p], hi = anchors[p + 1];
-    if (hi - lo <= 1) continue;
-    const t0 = times[lo]!, t1 = times[hi]!;
-    for (let k = lo + 1; k < hi; k++) {
-      times[k] = t0 + ((t1 - t0) * (k - lo)) / (hi - lo);
-    }
-  }
-  return times;
-}
-
 /** The word our anchor's character offset falls in. */
-function wordIndexAt(script: ScriptWord[], offset: number): number {
+function wordIndexAt(script: { start: number; end: number }[], offset: number): number {
   for (let i = 0; i < script.length; i++) {
     if (script[i].end > offset) return i;
   }
@@ -209,7 +110,7 @@ for (const ep of eps) {
     const mp3 = join(CACHE, `${ep.id}.mp3`);
     if (!existsSync(mp3)) execFileSync("curl", ["-sL", "-o", mp3, url], { maxBuffer: 64 * 1024 * 1024 });
 
-    const heard = whisperWords(mp3, ep.id);
+    const heard = whisperWords(mp3, { model, cacheDir: CACHE });
     // The Whisper JSON is the resumable artefact; the audio is not. Keeping
     // every MP3 would leave ~3GB in the temp directory after a corpus run.
     try { rmSync(mp3, { force: true }); } catch { /* best effort */ }

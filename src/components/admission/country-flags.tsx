@@ -510,6 +510,79 @@ function FlagMY({ className }: SvgProps) {
   );
 }
 
+function FlagSG({ className }: SvgProps) {
+  const stars: { x: number; y: number }[] = [];
+  const rRing = 2.0;
+  for (let i = 0; i < 5; i++) {
+    const a = ((Math.PI * 2) / 5) * i - Math.PI / 2;
+    stars.push({ x: 9.8 + rRing * Math.cos(a), y: 6 + rRing * Math.sin(a) });
+  }
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="12" fill="#ED2939" />
+      <rect y="12" width="36" height="12" fill="#FFFFFF" />
+      <circle cx="6.0" cy="6" r="3.6" fill="#FFFFFF" />
+      <circle cx="7.3" cy="6" r="3.2" fill="#ED2939" />
+      {stars.map((s, i) => (
+        <polygon key={i} points={starPoints(s.x, s.y, 0.75)} fill="#FFFFFF" />
+      ))}
+    </svg>
+  );
+}
+
+function FlagDK({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#C8102E" />
+      <rect x="11" width="4" height="24" fill="#FFFFFF" />
+      <rect y="10" width="36" height="4" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
+function FlagBE({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="12" height="24" fill="#000000" />
+      <rect x="12" width="12" height="24" fill="#FFD100" />
+      <rect x="24" width="12" height="24" fill="#FF0F21" />
+    </svg>
+  );
+}
+
+function FlagSA({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#006C35" />
+      <g fill="#FFFFFF">
+        <path d="M7 8h22v1.8H7z M8 11.2h20v1.2H8z M10 7.2h2v4h-2z M14 6.8h1.8v4.4H14z M18 7h2v4.2h-2z M22 6.8h1.8v4.4H22z M25 7.2h2v4h-2z" opacity="0.9" />
+        <path d="M28 16.5h-18c-1.5 0-2.8-.5-3.5-1.2.6 1.8 2.2 2.2 3.5 2.2h18v-1z" />
+        <rect x="25.5" y="15" width="1.2" height="4" rx="0.5" />
+        <circle cx="28.5" cy="17" r="0.9" />
+      </g>
+    </svg>
+  );
+}
+
+function FlagQA({ className }: SvgProps) {
+  const points: string[] = ["0,0", "9.5,0"];
+  const toothH = 24 / 9;
+  for (let i = 0; i < 9; i++) {
+    const yMid = (i + 0.5) * toothH;
+    const yEnd = (i + 1) * toothH;
+    points.push(`13.5,${yMid.toFixed(2)}`);
+    points.push(`9.5,${yEnd.toFixed(2)}`);
+  }
+  points.push("0,24");
+
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#8A1538" />
+      <polygon points={points.join(" ")} fill="#FFFFFF" />
+    </svg>
+  );
+}
+
 /* ----------------------------------------------------------------- motifs */
 /* Single-colour, `currentColor`, cropped for use as an oversized watermark. */
 
@@ -830,6 +903,76 @@ function MotifMY({ className, style }: SvgProps) {
   );
 }
 
+function MotifSG({ className, style }: SvgProps) {
+  const stars: { x: number; y: number }[] = [];
+  for (let i = 0; i < 5; i++) {
+    const a = ((Math.PI * 2) / 5) * i - Math.PI / 2;
+    stars.push({ x: 62 + 18 * Math.cos(a), y: 50 + 18 * Math.sin(a) });
+  }
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <path d="M42,50 A32,32 0 1,1 15.2,18.6 A26,26 0 1,0 15.2,81.4 A32,32 0 0,1 42,50 Z" />
+      {stars.map((s, i) => (
+        <polygon key={i} points={starPoints(s.x, s.y, 6.5)} opacity="0.6" />
+      ))}
+    </svg>
+  );
+}
+
+function MotifDK({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="30" y="8" width="18" height="84" rx="6" />
+      <rect x="8" y="41" width="84" height="18" rx="6" />
+    </svg>
+  );
+}
+
+function MotifBE({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <rect x="10" y="8" width="22" height="84" rx="8" />
+      <rect x="39" y="8" width="22" height="84" rx="8" opacity="0.5" />
+      <rect x="68" y="8" width="22" height="84" rx="8" opacity="0.8" />
+    </svg>
+  );
+}
+
+function MotifSA({ className, style }: SvgProps) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <path
+        d="M50,15 Q50,45 50,55 M50,22 Q30,16 20,26 M50,26 Q70,18 80,30 M50,34 Q24,30 18,44 M50,38 Q76,34 82,48"
+        stroke="currentColor"
+        strokeWidth="4"
+        fill="none"
+        strokeLinecap="round"
+        opacity="0.65"
+      />
+      <path d="M82,72 H24 C18,72 12,68 8,62 C12,78 22,82 30,82 H82 Z" />
+      <rect x="74" y="64" width="4" height="20" rx="2" />
+      <circle cx="85" cy="74" r="3.5" />
+    </svg>
+  );
+}
+
+function MotifQA({ className, style }: SvgProps) {
+  const points: string[] = ["8,8", "40,8"];
+  const toothH = 84 / 9;
+  for (let i = 0; i < 9; i++) {
+    const yMid = 8 + (i + 0.5) * toothH;
+    const yEnd = 8 + (i + 1) * toothH;
+    points.push(`62,${yMid.toFixed(1)}`);
+    points.push(`40,${yEnd.toFixed(1)}`);
+  }
+  points.push("8,92");
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <polygon points={points.join(" ")} />
+    </svg>
+  );
+}
+
 /* --------------------------------------------------------------- registry */
 
 export interface CountryMeta extends CountryMetaData {
@@ -870,6 +1013,11 @@ const ART: Record<CountryCode, Pick<CountryMeta, "Flag" | "Motif">> = {
   nz: { Flag: FlagNZ, Motif: MotifNZ },
   fi: { Flag: FlagFI, Motif: MotifFI },
   my: { Flag: FlagMY, Motif: MotifMY },
+  sg: { Flag: FlagSG, Motif: MotifSG },
+  dk: { Flag: FlagDK, Motif: MotifDK },
+  be: { Flag: FlagBE, Motif: MotifBE },
+  sa: { Flag: FlagSA, Motif: MotifSA },
+  qa: { Flag: FlagQA, Motif: MotifQA },
 };
 
 export const COUNTRIES: Record<CountryCode, CountryMeta> = Object.fromEntries(

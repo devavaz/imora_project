@@ -6,8 +6,8 @@
 // strong claim: every finding is answerable to a real study, and contested ones
 // are taught as contested. A claim like that has to be inspectable, or it is
 // just a nicer kind of marketing. This is the button that lets a reader check —
-// it states how the lesson was built, what the pipeline refuses to claim, and
-// the actual sources behind the lesson they are reading.
+// it states how the lesson was built, what a lesson corpus refuses to claim,
+// and the actual sources behind the lesson they are reading.
 //
 // The lesson body itself stays free of citations (see AGENT.md → Rules): a
 // "Sources" footer breaks the reading voice, and models asked to write
@@ -35,6 +35,16 @@ export default function LessonProvenance({
   variant?: Variant;
 }) {
   const t = COPY[variant][lang];
+  /**
+   * `role` is written in the corpus's own language, not the reader's — one
+   * string, no pair — and the career map's twelve thousand of them are Uzbek.
+   * Under an English reading that printed a line of Uzbek in caps under every
+   * citation ("POLSHA IT BOZORI MAOSH STATISTIKASI"), which is worse than
+   * saying nothing: the reader cannot read it and cannot tell whether the
+   * source is the wrong one or the label is. Every other corpus is authored
+   * in the language it is read in, so only this one drops the line.
+   */
+  const showRole = !(variant === "kasb" && lang === "en");
 
   return (
     <Dialog.Root>
@@ -84,17 +94,23 @@ export default function LessonProvenance({
               ))}
             </ol>
 
-            <h3 className="mt-6 text-[11px] font-black uppercase tracking-wider text-muted">
-              {t.limitsHead}
-            </h3>
-            <ul className="mt-3 space-y-2 rounded-2xl bg-amber-500/[0.07] p-4 ring-1 ring-amber-600/15">
-              {t.limits.map((line) => (
-                <li key={line} className="flex gap-2 text-sm leading-relaxed text-foreground/90">
-                  <span aria-hidden className="mt-[7px] h-1.5 w-1.5 flex-none rounded-full bg-amber-500" />
-                  {line}
-                </li>
-              ))}
-            </ul>
+            {/* Only the lesson corpora carry a limits block — see
+                `provenance-copy.ts`. */}
+            {t.limitsHead && t.limits?.length ? (
+              <>
+                <h3 className="mt-6 text-[11px] font-black uppercase tracking-wider text-muted">
+                  {t.limitsHead}
+                </h3>
+                <ul className="mt-3 space-y-2 rounded-2xl bg-amber-500/[0.07] p-4 ring-1 ring-amber-600/15">
+                  {t.limits.map((line) => (
+                    <li key={line} className="flex gap-2 text-sm leading-relaxed text-foreground/90">
+                      <span aria-hidden className="mt-[7px] h-1.5 w-1.5 flex-none rounded-full bg-amber-500" />
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
 
             {sources.length > 0 && (
               <>
@@ -132,7 +148,7 @@ export default function LessonProvenance({
                             {s.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
                           </a>
                         ) : null}
-                        {s.role ? (
+                        {s.role && showRole ? (
                           <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wider text-muted">
                             {s.role}
                           </p>

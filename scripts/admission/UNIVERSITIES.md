@@ -80,7 +80,7 @@ npm run uni:prompt --silent -- --country=it 2>/dev/null | pbcopy
 ### Two modes, and the difference is who picks the universities
 
 `--open` names no universities at all. It hands the model the criteria — English-taught,
-publishes a band, publishes an international fee, in one of the 29 countries the list
+publishes a band, publishes an international fee, in one of the 33 countries the list
 supports — and asks it to find as many as it can, returning the official `domain` with
 each record. Discovery and research in one turn, which the CLI pipeline deliberately keeps
 apart, so the safeguards move to the importer:

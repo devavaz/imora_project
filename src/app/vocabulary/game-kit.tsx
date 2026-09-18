@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
-import { RotateCcw, Sparkles, Trophy } from "lucide-react";
+import {
+  ArrowCounterClockwise,
+  Sparkle,
+  Trophy,
+} from "@phosphor-icons/react";
 
 import { useVocabProgress } from "@/hooks/useVocabProgress";
 import type { VocabGame } from "@/lib/vocab/seen";
@@ -158,7 +162,7 @@ export function GameResults({
         <OverlayHead
           titleId="vocab-game-title"
           tone="amber"
-          icon={<Sparkles className="h-8 w-8" strokeWidth={2.25} />}
+          icon={<Sparkle className="h-8 w-8" />}
           eyebrow="Round over"
           title={title}
           blurb={blurb}
@@ -199,7 +203,7 @@ export function GameResults({
 
       <OverlayActions>
         <button type="button" onClick={onReplay} className={BTN_AMBER}>
-          <RotateCcw className="h-4 w-4" />
+          <ArrowCounterClockwise className="h-4 w-4" />
           {replayLabel}
         </button>
         <Link href="/vocabulary" className={BTN_QUIET}>

@@ -19,7 +19,7 @@
  *   npm run bbc:sync -- --latest=64 --force --keep-meta      # re-upload audio only
  */
 
-import { readFileSync, writeFileSync, mkdirSync, unlinkSync } from "node:fs";
+import { readFileSync, writeFileSync, unlinkSync } from "node:fs";
 import { loadEpisodes, saveEpisode } from "../lib/podcast-episodes.mjs";
 import { resolve, dirname, join } from "node:path";
 import { tmpdir } from "node:os";

@@ -29,6 +29,12 @@ export type AnalyticsEvent =
   // ── The AI wall — the moment Pro has to justify itself ────────────────────
   | "ai_grade_requested"
   | "ai_grade_blocked"
+  // ── The promo bar ────────────────────────────────────────────────────────
+  // One event for both bars, `bar` telling them apart and `rung` naming which
+  // of the Pro ladder's rungs was showing. The bar had no event on it at all
+  // while it spent a year advertising an exam countdown, so whether anybody
+  // ever clicked the strip was not a question the product could answer.
+  | "promo_bar_clicked"
   // ── Money ────────────────────────────────────────────────────────────────
   | "pricing_viewed"
   | "paywall_viewed"
@@ -38,7 +44,15 @@ export type AnalyticsEvent =
   // ── Invites (student → student) ──────────────────────────────────────────
   | "invite_shared"
   | "invite_claimed"
-  | "invite_reward_granted";
+  | "invite_reward_granted"
+  // ── Shared results (the loop out of the app and back) ────────────────────
+  // Three steps, and the gaps between them are the question: a learner
+  // publishes a card, strangers open it, some of them arrive. Without
+  // `result_share_viewed` a share is indistinguishable from a link nobody
+  // clicked, which is the failure the whole feature exists to avoid.
+  | "result_shared"
+  | "result_share_viewed"
+  | "result_share_cta";
 
 /** Free-form event properties. Values must survive `JSON.stringify`. */
 export type AnalyticsProps = Record<string, string | number | boolean | null | undefined>;

@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Play } from "lucide-react";
+import {
+  Play,
+} from "@phosphor-icons/react";
 import type { AdmissionLessonVideo } from "@/data/admission/packages";
 
 /**
@@ -87,7 +89,7 @@ export function LessonVideo({
                 className="absolute left-1/2 top-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-white shadow-lg transition-transform duration-300 group-hover:scale-110"
                 style={{ backgroundColor: accent }}
               >
-                <Play size={22} fill="currentColor" strokeWidth={0} className="ml-0.5" aria-hidden />
+                <Play size={22} fill="currentColor" className="ml-0.5" aria-hidden />
               </span>
             </button>
           )}

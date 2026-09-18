@@ -1,4 +1,11 @@
-import { LayoutGrid, Timer, Newspaper, Briefcase, MessagesSquare, type LucideIcon } from "lucide-react";
+import {
+  SquaresFour,
+  Timer,
+  Newspaper,
+  Briefcase,
+  Chats,
+} from "@phosphor-icons/react/dist/ssr";
+import type { Icon as PhIcon } from "@phosphor-icons/react";
 
 import Navbar from "@/components/Navbar";
 import { PageHeader, PageShell } from "@/components/PageShell";
@@ -30,12 +37,12 @@ const PER_PAGE = 10;
 type TabKey = ShowKey | "all";
 const TAB_KEYS: TabKey[] = ["all", ...SHOW_KEYS];
 
-const SHOW_ICONS: Record<TabKey, LucideIcon> = {
-  all: LayoutGrid,
+const SHOW_ICONS: Record<TabKey, PhIcon> = {
+  all: SquaresFour,
   "6min": Timer,
   news: Newspaper,
   work: Briefcase,
-  conversations: MessagesSquare,
+  conversations: Chats,
 };
 
 interface Props {

@@ -1,6 +1,8 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import {
+  CaretDown,
+} from "@phosphor-icons/react";
 
 import { LENGTH_COST, type RoundLength } from "@/lib/vocab/focus";
 import type { FocusSet } from "./focus-sets";
@@ -74,7 +76,7 @@ export function FocusBar({
           say "press me". */}
       <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium tabular-nums text-foreground shadow-xs transition-colors group-hover:border-foreground/25 group-hover:bg-muted">
         {LENGTH_COST[length]}
-        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
+        <CaretDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
       </span>
     </button>
   );

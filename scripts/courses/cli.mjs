@@ -85,7 +85,7 @@ export function runCoursesCli(promptText, opts = {}) {
     // COURSES_CODEX_SEARCH=1 for the steps that genuinely need the web.
     // `--skip-git-repo-check` because codex otherwise refuses to run outside a
     // git worktree, and these scripts are run from wherever the repo sits.
-    return execFileSync(
+    return runCapturingStderr(
       "codex",
       [
         "exec",
@@ -97,7 +97,6 @@ export function runCoursesCli(promptText, opts = {}) {
       {
         encoding: "utf8",
         maxBuffer: 10 * 1024 * 1024,
-        stdio: ["ignore", "pipe", "ignore"],
         timeout,
         killSignal: "SIGKILL",
       },
@@ -105,10 +104,9 @@ export function runCoursesCli(promptText, opts = {}) {
   }
 
   if (CLI === "gemini") {
-    return execFileSync("gemini", ["-y", "--skip-trust", "-p", promptText], {
+    return runCapturingStderr("gemini", ["-y", "--skip-trust", "-p", promptText], {
       encoding: "utf8",
       maxBuffer: 10 * 1024 * 1024,
-      stdio: ["ignore", "pipe", "ignore"],
       timeout,
       killSignal: "SIGKILL",
     });
@@ -167,6 +165,38 @@ export function runCoursesCli(promptText, opts = {}) {
     throw err;
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * `execFileSync`, but a failure says what went wrong.
+ *
+ * stderr was `"ignore"` on both the codex and gemini branches, so when the CLI
+ * refused a run there was nothing to report and Node fell back to its default
+ * message — `Command failed: codex exec <the entire prompt>`, tens of KB of
+ * echoed dossier with the actual reason nowhere in it. A codex usage cap
+ * ("You've hit your usage limit ... try again at 9:06 PM") cost another session
+ * ten minutes to identify tonight, because the one line that said so was
+ * discarded at the point it was produced.
+ *
+ * Piping rather than inheriting: these scripts print their own progress, and a
+ * CLI's chatter interleaved with it is why stderr was silenced in the first
+ * place. Captured, it stays out of the way until it is the only thing that can
+ * explain the failure.
+ */
+function runCapturingStderr(file, args, options) {
+  try {
+    return execFileSync(file, args, { ...options, stdio: ["ignore", "pipe", "pipe"] });
+  } catch (err) {
+    const stderr = String(err.stderr ?? "").trim();
+    if (stderr) {
+      // The last non-empty line: these CLIs print a banner first and the
+      // reason last, and the reason is the whole point of capturing it.
+      const reason = stderr.split("\n").filter((l) => l.trim()).pop();
+      err.message = `${file} failed: ${reason}`;
+      err.stderrText = stderr;
+    }
+    throw err;
   }
 }
 

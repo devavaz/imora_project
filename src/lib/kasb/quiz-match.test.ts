@@ -125,7 +125,7 @@ describe("matchJobs", () => {
   it("prints a reason and a real link on every card", async () => {
     const { matches } = await matchJobs(reader(["A", "E"]));
     for (const m of matches) {
-      expect(m.href).toBe(`/kasb/${m.fieldSlug}/${m.id}`);
+      expect(m.href).toBe(`/job/${m.fieldSlug}/${m.id}`);
       const why = m.why as { uz: string; en: string };
       expect(why.uz.endsWith(".")).toBe(true);
       expect(why.en.endsWith(".")).toBe(true);

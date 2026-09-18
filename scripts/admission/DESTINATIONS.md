@@ -182,7 +182,7 @@ the table. It is a decision, not a measurement: a tower wants nearly the whole
 frame, and a cliff line or an opera house wants half of it or it reads as
 looming rather than as a horizon.
 
-## The thirty
+## The thirty-four
 
 A ↻ marks a plate already in the app that predates this brief — it is the
 landmark alone, with no flag and no second object, so it wants re-generating to
@@ -232,15 +232,20 @@ answer.
 | `nz` | New Zealand | `#00247D` `#FFFFFF` `#CC142B` | `0.88` | Auckland's Sky Tower | a kiwi bird |
 | `fi` | Finland | `#FFFFFF` `#003580` | `0.78` | Helsinki Cathedral | a wooden sauna bucket with its ladle |
 | `my` | Malaysia | `#CC0001` `#FFFFFF` `#010066` `#FFCC00` | `0.88` | The Petronas Twin Towers and their skybridge | a hibiscus flower |
+| `sg` | Singapore | `#ED2939` `#FFFFFF` | `0.80` | Marina Bay Sands — three towers under one skypark | the Merlion, spouting |
+| `dk` | Denmark | `#C8102E` `#FFFFFF` | `0.82` | Rosenborg Castle, Copenhagen | a Viking longship under sail |
+| `be` | Belgium | `#000000` `#FFD100` `#FF0F21` | `0.82` | The Atomium, Brussels | a Belgian waffle |
+| `sa` | Saudi Arabia | `#006C35` `#FFFFFF` | `0.90` | The Kingdom Centre, Riyadh | a dallah coffee pot |
 
 The primer (`foundation`) is the one plate that is not a place: it is the card
 for "before you choose", so it gets an instrument rather than a landmark.
 
-**Canada is generated but not shipped.** `toronto.png` came back on a flat grey
-ground with no alpha channel at all, and the build refused it — which is the
-guard doing its job rather than a problem with the pipeline. Re-generate it as
-a cut-out and it goes straight in. Until then the card keeps its drawn CN
-Tower, which is the whole point of the fallback.
+**Canada took two goes, and that is the guard working.** `toronto.png` came
+back on a flat grey ground with no alpha channel at all and the build refused
+it; the card kept its drawn CN Tower until a cut-out replaced it, which is the
+whole point of the fallback. **Austria and Hungary are the two still drawn.**
+Nothing is wrong with them — they are the only two rows of this table without
+a plate, and the shelf does not look unfinished while they wait.
 
 ## Two that need a word
 

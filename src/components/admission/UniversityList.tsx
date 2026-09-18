@@ -2,13 +2,16 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { Dialog } from "@base-ui/react/dialog";
 import {
   ArrowUpRight,
   Bookmark,
-  ChevronDown,
+  CaretDown,
+  CaretRight,
   FileText,
-  Search,
-} from "lucide-react";
+  MagnifyingGlass,
+  X,
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import {
@@ -25,6 +28,7 @@ import {
   FOCUS_RING,
   useSavedUniversities,
 } from "@/components/admission/universities-shared";
+import { compareByDeadline, isPastDeadline } from "@/lib/admission/university-deadline";
 import type {
   DegreeLevel,
   SourceField,
@@ -52,10 +56,17 @@ import type {
  * A column is a number or a short label that means the same thing in every
  * row: band, tuition, deadline. Everything a reader would need a sentence for
  * — living costs in context, which programmes, what English proof is taken
- * instead of IELTS — is in the **expanded row**, which opens in place. In
- * place, rather than on a detail page, because leaving the list to read one
- * university costs the reader their scroll position, their filters and the
- * comparison they were in the middle of making.
+ * instead of IELTS — is in a **dialog over the list** (`UniversityDialog`).
+ *
+ * Over the list, not on a detail page: leaving costs the reader their scroll
+ * position, their filters and the comparison they were in the middle of
+ * making, and the list stays mounted behind the backdrop with all three
+ * intact. And over it rather than *inside* it, which is what this was first
+ * built as — an expanding row pushed every row beneath it half a screen down,
+ * so looking at one university dismantled the column arrangement the reader
+ * was using to choose between them, and closing it returned them somewhere
+ * else in the page. The list is an instrument for reading down; nothing that
+ * opens should move it.
  *
  * ## The band filter is "my band", not "minimum band"
  *
@@ -211,7 +222,7 @@ function Select({
           </option>
         ))}
       </select>
-      <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/70 transition-colors group-hover:text-foreground" />
+      <CaretDown className="pointer-events-none absolute right-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/70 transition-colors group-hover:text-foreground" />
     </div>
   );
 }
@@ -220,50 +231,37 @@ function Select({
 
 function Row({
   uni,
-  open,
-  onToggle,
+  today,
+  onOpen,
   saved,
   onToggleSaved,
 }: {
   uni: UniRow;
-  open: boolean;
-  onToggle: () => void;
+  today: string;
+  onOpen: () => void;
   saved: boolean;
   onToggleSaved: () => void;
 }) {
   const country = COUNTRIES[uni.country];
-  const panelId = `uni-${uni.id}-detail`;
+  const past = isPastDeadline(uni.deadline, today);
 
-  /* The open row wears no fill and no accent. The panel that appears under it
-     is already the loudest thing on the screen — a tint behind it only adds a
-     second edge for the eye to resolve, and on a white list a coloured band is
-     the page shouting a state the reader just chose. The chevron and the panel
-     itself say which row is open. */
   return (
     <li>
-      {/* The hit target wraps the ROW, not the whole <li>. Stretched over the
-          list item it would also cover the expanded panel — eating clicks on
-          the programme chips and the package link, and drawing the focus ring
-          around a block half a screen tall. It stays a *sibling* of the
-          bookmark rather than its parent: a button inside a button is invalid
-          and swallows the inner click. */}
+      {/* The hit target covers the row and stays a *sibling* of the bookmark
+          rather than its parent: a button inside a button is invalid and
+          swallows the inner click. */}
       <div className="relative">
         <button
           type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          aria-controls={panelId}
+          onClick={onOpen}
+          aria-haspopup="dialog"
           className={cn(
             "absolute inset-0 z-0 cursor-pointer rounded-xl transition-colors",
             "hover:bg-black/[0.02]",
             FOCUS_RING,
           )}
         >
-          <span className="sr-only">
-            {open
-              ? `Hide details for ${uni.name}`
-              : `Show details for ${uni.name}`}
-          </span>
+          <span className="sr-only">Details for {uni.name}</span>
         </button>
 
         <div
@@ -297,6 +295,7 @@ function Row({
                 ? `${uni.scholarship.coveragePercent}% scholarship`
                 : "No scholarship listed"}{" "}
               · {formatDeadline(uni.deadline)}
+              {past && " (passed)"}
             </p>
           </div>
 
@@ -341,18 +340,35 @@ function Row({
             )}
           </div>
 
+          {/* A passed deadline is struck through and labelled, not printed as
+              though it were upcoming. Four rows were doing exactly that, and
+              the column header says "Deadline" — a reader scanning down it has
+              no way to tell an expired date from a future one unless the row
+              says so. */}
           <div className={NUM_CELL}>
-            <span className="text-[12.5px] tabular-nums leading-none text-foreground/80">
+            <span
+              className={cn(
+                "text-[12.5px] tabular-nums leading-none",
+                past ? "text-muted-foreground/60 line-through" : "text-foreground/80",
+              )}
+            >
               {formatDeadline(uni.deadline)}
             </span>
+            {past && (
+              <span className="mt-1 text-[10px] font-medium leading-none text-muted-foreground">
+                passed
+              </span>
+            )}
           </div>
 
-          <ChevronDown
+          {/* Points right, and never turns. A caret that rotates is the
+              signature of a disclosure — it promises the thing it reveals will
+              appear below, in the list, where the reader is looking. This one
+              opens a dialog over the list, so it is the "goes somewhere"
+              chevron instead, and has no state to show. */}
+          <CaretRight
             aria-hidden
-            className={cn(
-              "h-3.5 w-3.5 text-muted-foreground/50 transition-transform duration-200",
-              open && "rotate-180",
-            )}
+            className="h-3.5 w-3.5 text-muted-foreground/40"
           />
 
           <BookmarkButton
@@ -363,40 +379,130 @@ function Row({
           />
         </div>
       </div>
-
-
-      {/* Rendered, not hidden. A `hidden` panel is still in the document, which
-          a screen reader and find-on-page read straight through — and mounting
-          it on open is also what resets the citation list, which lives in its
-          state rather than in the row's. */}
-      {open && <DetailPanel uni={uni} id={panelId} />}
     </li>
   );
 }
 
 /**
- * The block that opens under a row.
+ * One university's detail, over the list rather than inside it.
  *
- * A component rather than a branch inside `Row` because it owns state — the
- * citation list — and mounting it with the panel is what makes that state
- * correct for free: closing the row unmounts it, so the next university opens
- * with its sources folded away. The alternative, an effect resetting a flag
- * the row holds, is a cascading render to express "this belongs to the panel".
+ * The list is a comparison instrument: one grid template, every band in a
+ * column, every fee in the next, read *down*. An expanding row broke exactly
+ * that — opening one pushed every row under it half a screen away, so the act
+ * of looking at a university destroyed the arrangement the reader was using to
+ * choose between them, and closing it dropped them somewhere else in the page.
+ *
+ * A dialog keeps the original argument (the list stays mounted behind it, with
+ * its scroll position, its filters and its sort intact — none of which a detail
+ * *page* would preserve) and drops the part that did not work. Nothing moves.
+ *
+ * One instance at the list level, not one per row: a dialog per row is a
+ * thousand portals and a thousand focus traps for a reader who can only ever
+ * open one.
+ *
+ * It renders only when a university is open, which keeps the citation list
+ * correct for free — `DetailPanel` owns that state, so closing unmounts it and
+ * the next university opens with its sources folded away.
  */
-function DetailPanel({ uni, id }: { uni: UniRow; id: string }) {
+function UniversityDialog({
+  uni,
+  today,
+  onClose,
+}: {
+  uni: UniRow | null;
+  today: string;
+  onClose: () => void;
+}) {
+  const country = uni ? COUNTRIES[uni.country] : null;
+
+  return (
+    <Dialog.Root
+      open={uni !== null}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-[2px] duration-200 animate-in fade-in" />
+        {/* Bottom sheet on a phone, centred card above it. A centred dialog on
+            a 430px screen either floats with dead space under it or is a
+            full-screen takeover pretending to be a card; the sheet is the
+            shape a phone already uses for "more about this row". */}
+        <Dialog.Popup className="fixed inset-x-0 bottom-0 z-[110] flex max-h-[88vh] flex-col overflow-hidden rounded-t-2xl bg-background shadow-2xl outline-none duration-200 animate-in fade-in slide-in-from-bottom-4 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[calc(100%-3rem)] sm:max-w-xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:slide-in-from-bottom-0 sm:zoom-in-95">
+          {uni && country && (
+            <>
+              {/* The row is behind the backdrop now, so the identity it was
+                  carrying has to be restated here — otherwise the panel opens
+                  with five labelled figures and no name on them. */}
+              <header className="flex items-start gap-3 border-b border-border/50 px-5 py-4 pr-14">
+                <FlagChip
+                  code={uni.country}
+                  className="mt-0.5 h-[17px] w-[26px] flex-none"
+                />
+                <div className="min-w-0">
+                  <Dialog.Title className="text-[15px] font-semibold leading-snug tracking-tight text-foreground">
+                    {uni.name}
+                  </Dialog.Title>
+                  <Dialog.Description className="mt-0.5 text-[12px] leading-snug text-muted-foreground">
+                    {uni.city}, {country.name} ·{" "}
+                    {uni.type === "public" ? "Public" : "Private"} ·{" "}
+                    {LEVEL_LABEL[uni.level]}
+                  </Dialog.Description>
+                </div>
+              </header>
+
+              <Dialog.Close
+                className={cn(
+                  "absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground",
+                  FOCUS_RING,
+                )}
+              >
+                <X className="h-4 w-4" />
+                <span className="sr-only">Close</span>
+              </Dialog.Close>
+
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+                <DetailPanel uni={uni} today={today} id={`uni-${uni.id}-detail`} />
+              </div>
+            </>
+          )}
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+/**
+ * The body of the dialog: what the columns cannot carry.
+ *
+ * A component rather than a branch inside `UniversityDialog` because it owns
+ * state — the citation list — and mounting it with the dialog is what makes
+ * that state correct for free: closing unmounts it, so the next university
+ * opens with its sources folded away. The alternative, an effect resetting a
+ * flag the parent holds, is a cascading render to express "this belongs here".
+ *
+ * Carries no padding or indent of its own any more. It used to be inset to
+ * clear the row's flag and bookmark columns (`md:pl-[54px]`), which was the
+ * panel apologising for sitting inside a grid it was not part of; the dialog
+ * gives it a plain box and the measurements went with the row.
+ */
+function DetailPanel({ uni, today, id }: { uni: UniRow; today: string; id: string }) {
   const country = COUNTRIES[uni.country];
   const sourcesId = `${id}-sources`;
   const [showSources, setShowSources] = useState(false);
 
   return (
-    <div
-      id={id}
-      className="uni-panel px-3 pb-4 md:px-4 md:pl-[54px] md:pr-[54px]"
-    >
-      <dl className="divide-y divide-border/40 border-t border-border/40">
+    <div id={id}>
+      <dl className="divide-y divide-border/40">
+        {/* One coloured figure per section, and only the figure the section is
+            about: the band that decides whether the reader is eligible, the
+            money a scholarship gives back, the deadline that expires. Colour
+            here is a pointer, not decoration — tint the whole panel and every
+            number is emphasised, which is the same as none being. The prose
+            around each one stays muted so the eye lands on the number first. */}
         <PanelRow label="Entry">
           <p className="text-[14px] leading-snug text-foreground">
-            <span className="font-semibold tabular-nums">
+            <span className="font-semibold tabular-nums text-brand-primary">
               IELTS {band(uni.band)}
             </span>{" "}
             <span className="text-muted-foreground">
@@ -424,7 +530,7 @@ function DetailPanel({ uni, id }: { uni: UniRow; id: string }) {
                 <span className="font-semibold">{uni.scholarship.name}</span>{" "}
                 <span className="text-muted-foreground">
                   offers up to{" "}
-                  <span className="font-medium tabular-nums text-foreground">
+                  <span className="font-semibold tabular-nums text-brand-primary">
                     {uni.scholarship.local}
                   </span>
                   .
@@ -456,7 +562,10 @@ function DetailPanel({ uni, id }: { uni: UniRow; id: string }) {
           <CostBar tuition={uni.tuition.usd} living={uni.livingUsd * 12} />
           {/* The two figures are the bar's legend, so each carries the dot
               of the segment it fills — otherwise the reader has to guess
-              which end of the bar is rent. */}
+              which end of the bar is rent. The tuition figure takes the
+              segment's own colour for the same reason the dot does; living
+              stays in ink, because its segment is the grey one and a legend
+              that does not match its bar is worse than no legend. */}
           <p className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] leading-relaxed text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <span
@@ -464,7 +573,7 @@ function DetailPanel({ uni, id }: { uni: UniRow; id: string }) {
                 className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-primary"
               />
               Tuition{" "}
-              <span className="font-medium tabular-nums text-foreground">
+              <span className="font-semibold tabular-nums text-brand-primary">
                 {usd(uni.tuition.usd)}
               </span>
               <span className="tabular-nums">({uni.tuition.local})</span>
@@ -475,7 +584,7 @@ function DetailPanel({ uni, id }: { uni: UniRow; id: string }) {
                 className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/20"
               />
               Living{" "}
-              <span className="font-medium tabular-nums text-foreground">
+              <span className="font-semibold tabular-nums text-foreground">
                 {usd(uni.livingUsd)}
               </span>
               a month
@@ -484,14 +593,34 @@ function DetailPanel({ uni, id }: { uni: UniRow; id: string }) {
         </PanelRow>
 
         <PanelRow label="Dates">
-          <p className="text-[14px] leading-snug text-foreground">
-            <span className="font-semibold tabular-nums">
-              {formatDeadline(uni.deadline)}
-            </span>{" "}
-            <span className="text-muted-foreground">
-              is the next application deadline
-            </span>
-          </p>
+          {/* Amber rather than the brand green, because this is the one figure
+              on the panel that expires. Green reads as "you have this" — the
+              band you clear, the money you are given — and a deadline is the
+              opposite of a reassurance. It is the page's existing caution
+              colour, the same one the unverified-data notice wears. */}
+          {isPastDeadline(uni.deadline, today) ? (
+            /* The sentence below is a claim, and on an expired row it is a
+               false one — this is the whole defect, stated in words rather
+               than implied by a number. Say it has gone and send the reader
+               to the only page that can tell them what replaced it. */
+            <p className="text-[14px] leading-snug text-foreground">
+              <span className="font-semibold tabular-nums text-muted-foreground line-through">
+                {formatDeadline(uni.deadline)}
+              </span>{" "}
+              <span className="text-muted-foreground">
+                has passed — check the university&apos;s own page for the next intake.
+              </span>
+            </p>
+          ) : (
+            <p className="text-[14px] leading-snug text-foreground">
+              <span className="font-semibold tabular-nums text-amber-700 dark:text-amber-400">
+                {formatDeadline(uni.deadline)}
+              </span>{" "}
+              <span className="text-muted-foreground">
+                is the next application deadline
+              </span>
+            </p>
+          )}
           <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">
             Studies start in{" "}
             <span className="font-medium text-foreground">{uni.intake}</span>
@@ -706,11 +835,22 @@ function CostBar({ tuition, living }: { tuition: number; living: number }) {
 export function UniversityList({
   universities,
   sample,
+  today,
 }: {
   /** The corpus, loaded on the server — see `lib/content/universities.ts`. */
   universities: UniRow[];
   /** True while the list is running on the invented sample fixture. */
   sample: boolean;
+  /**
+   * Today, as `YYYY-MM-DD`, computed on the **server** and passed down.
+   *
+   * Never `new Date()` in here. This component is server-rendered and then
+   * hydrated, so a date read in the browser can disagree with the one the
+   * HTML was built with — a reader in Tashkent at 02:00 is on tomorrow while
+   * the server is still on yesterday, and React tears the tree down and
+   * re-renders it. Same rule `formatDeadline` above follows, and `news-core`.
+   */
+  today: string;
 }) {
   const [query, setQuery] = useState("");
   const [country, setCountry] = useState("all");
@@ -774,16 +914,15 @@ export function UniversityList({
           return a.band - b.band || a.name.localeCompare(b.name);
         case "tuition":
           return a.tuition.usd - b.tuition.usd || a.name.localeCompare(b.name);
-        /* ISO dates sort correctly as strings — no parsing, no timezone. */
+        /* Expired rows sink — the rule and its reasoning live in
+           `university-deadline.ts`, where a test can actually select it. */
         case "deadline":
-          return (
-            a.deadline.localeCompare(b.deadline) || a.name.localeCompare(b.name)
-          );
+          return compareByDeadline(a, b, today);
         default:
           return a.name.localeCompare(b.name);
       }
     });
-  }, [universities, degree, query, country, myBand, sort, savedOnly, altOnly, saved]);
+  }, [universities, degree, query, country, myBand, sort, savedOnly, altOnly, saved, today]);
 
   const reset = () => {
     setQuery("");
@@ -832,7 +971,7 @@ export function UniversityList({
           second row reading as a continuation of the first. */}
       <div className="space-y-2.5">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/50" />
+          <MagnifyingGlass className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/50" />
           <input
             type="search"
             value={query}
@@ -1014,10 +1153,8 @@ export function UniversityList({
               <Row
                 key={uni.id}
                 uni={uni}
-                open={openId === uni.id}
-                onToggle={() =>
-                  setOpenId((id) => (id === uni.id ? null : uni.id))
-                }
+                today={today}
+                onOpen={() => setOpenId(uni.id)}
                 saved={saved.includes(uni.id)}
                 onToggleSaved={() => toggle(uni.id)}
               />
@@ -1025,6 +1162,16 @@ export function UniversityList({
           </ul>
         </div>
       )}
+
+      {/* Resolved against the *filtered* rows, so a university the reader
+          filters out from another tab cannot stay open over a list that no
+          longer contains it — `find` returns undefined and the dialog closes
+          itself rather than showing a row that is no longer there. */}
+      <UniversityDialog
+        uni={rows.find((r) => r.id === openId) ?? null}
+        today={today}
+        onClose={() => setOpenId(null)}
+      />
 
       <p className="text-[12px] leading-relaxed text-muted-foreground/60">
         Bands are the published minimum for international applicants and move

@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, ImageIcon } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Image as ImageIcon,
+} from "@phosphor-icons/react";
 
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/utils";

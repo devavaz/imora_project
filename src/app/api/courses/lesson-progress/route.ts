@@ -4,6 +4,7 @@ import { getUser } from "@/lib/auth-server";
 import { apiError, apiUnauthorized, apiBadRequest } from "@/lib/api-error";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { awardLessonCompletion } from "@/lib/lessons/award";
+import { autoCompletePlanTasks } from "@/lib/planner/auto-complete.server";
 import { resolveLesson } from "@/lib/lessons/resolve.server";
 
 export const dynamic = "force-dynamic";
@@ -57,7 +58,17 @@ export async function POST(request: Request) {
       minutes: found.minutes,
     });
 
-    return NextResponse.json({ ok: true, ...result });
+    // Same plan tick as `/api/lessons/progress`: this is the older door into
+    // the same completion, and a lesson finished through it must close the
+    // same study-plan row.
+    const plannerTicked = await autoCompletePlanTasks(user.uid, result.day, {
+      lessonKey: found.key,
+    }).catch((err) => {
+      console.error("[courses.lesson-progress] plan tick failed", err);
+      return [] as string[];
+    });
+
+    return NextResponse.json({ ok: true, plannerTicked, ...result });
   } catch (error) {
     return apiError(error, "Could not save progress");
   }

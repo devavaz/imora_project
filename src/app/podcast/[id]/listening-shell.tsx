@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { ListChecks, Text, FileText, Keyboard } from "lucide-react";
+import {
+  ListChecks,
+  TextAlignLeft,
+  FileText,
+  Keyboard,
+} from "@phosphor-icons/react";
 
 import type { ListenEpisode } from "@/data/bbc/meta";
 import { buildPracticeQuestions } from "@/data/bbc/transcript";
@@ -65,7 +70,7 @@ export function ListeningShell({
             Dictation
           </TabButton>
         )}
-        <TabButton active={tab === "listen"} onClick={() => setTab("listen")} icon={<Text className="h-3.5 w-3.5" />}>
+        <TabButton active={tab === "listen"} onClick={() => setTab("listen")} icon={<TextAlignLeft className="h-3.5 w-3.5" />}>
           Vocabulary
         </TabButton>
       </div>

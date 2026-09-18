@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useProfile } from "@/hooks/useProfile";
 import { ArrowDown, CaretRight, Flame, CheckCircle, Check, Star } from "@phosphor-icons/react";
 import Navbar from "@/components/Navbar";
@@ -18,6 +18,7 @@ import { useCourseProgress, lessonKey } from "@/data/courses/progress";
 import type { LessonQuizQuestion } from "@/data/courses/types";
 import { useFreeCourses } from "@/hooks/useFreeCourses";
 import { glideIntoView } from "@/lib/scroll-reveal";
+import { readPlanReturn } from "@/lib/plan-return";
 import { playReward } from "@/lib/sound";
 import LessonProvenance from "@/components/lesson/LessonProvenance";
 import { LoadingPane } from "@/components/ui/spinner";
@@ -72,6 +73,7 @@ export default function LessonShell({
   beats: ReactNode[];
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { progress, markDone } = useCourseProgress();
   const { data: profile } = useProfile();
   const streak = profile?.streak || 0;
@@ -82,6 +84,15 @@ export default function LessonShell({
   const done = progress[lessonKey(skill, courseId, lessonId)] === true;
   const isLast = !next;
   const coursePath = `/courses/${skill}/${courseId}`;
+  /**
+   * The study plan sent the reader here, and it is where they go back to.
+   *
+   * Without this a planned lesson behaves like the middle of a course: finish
+   * it and the page advances to the next lesson of a course the reader never
+   * chose, and the close button lands them in its curriculum. The plan has
+   * already decided what comes next — one lesson is what it asked for.
+   */
+  const planReturn = readPlanReturn(searchParams);
   const courseAllowed = isFreeContent || canOpenCourse(skill, courseId);
 
   /**
@@ -131,6 +142,10 @@ export default function LessonShell({
   const goNext = () => {
     if (navigated.current) return;
     navigated.current = true;
+    if (planReturn) {
+      router.push(planReturn);
+      return;
+    }
     router.push(next ? `${coursePath}/${next.slug}` : coursePath);
   };
 
@@ -191,7 +206,7 @@ export default function LessonShell({
   return (
     <LessonChrome
       variant="split"
-      closeHref={coursePath}
+      closeHref={planReturn ?? coursePath}
       prevHref={prev ? `${coursePath}/${prev.slug}` : null}
       nextHref={quizLocked ? null : next ? `${coursePath}/${next.slug}` : null}
       segments={segments}

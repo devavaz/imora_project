@@ -10,6 +10,13 @@ import { cn } from "@/lib/utils";
 import { ACTION, Band, Brief, Receipt, Stat } from "./shell";
 import { TaskCard } from "./deck-drill";
 
+/** What an examiner round proved, for the run that owns it. */
+export interface ExaminerSummary {
+  /** Pairs whose higher band the reader picked. */
+  calledRight: number;
+  pairs: number;
+}
+
 /**
  * Examiner's eye: two paragraphs on one task, pick the higher band.
  *
@@ -32,8 +39,10 @@ export default function ExaminerDrill({
   /**
    * Called instead of showing this drill's own receipt — the run continues
    * straight into another activity. See `DeckDrill`'s prop of the same name.
+   * What this round proved travels with it, because the run's session is
+   * written at the far end and this screen is gone by then.
    */
-  onSessionComplete?: () => void;
+  onSessionComplete?: (summary: ExaminerSummary) => void;
 }) {
   const [screen, setScreen] = useState<"brief" | "play" | "done">(autoStart ? "play" : "brief");
   const [index, setIndex] = useState(0);
@@ -59,7 +68,7 @@ export default function ExaminerDrill({
   const next = () => {
     if (seen >= pairs.length) {
       if (onSessionComplete) {
-        onSessionComplete();
+        onSessionComplete({ calledRight: score, pairs: pairs.length });
         return;
       }
       setScreen("done");
@@ -76,6 +85,11 @@ export default function ExaminerDrill({
       <Receipt
         kind={kind}
         title={score === pairs.length ? "You read like the examiner" : `${score} of ${pairs.length} called right`}
+        record={{
+          score: { correct: score, outOf: pairs.length, unit: "called right" },
+          worked: true,
+          details: { round: "examiner", calledRight: score, pairs: pairs.length },
+        }}
         note="Now read your own last essay with the same three questions: one claim? one developed reason? precise words?"
         stats={
           <>

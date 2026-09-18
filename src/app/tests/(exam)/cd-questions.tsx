@@ -30,7 +30,9 @@
 
 import React, { memo, useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { Keyboard } from "lucide-react";
+import {
+  Keyboard,
+} from "@phosphor-icons/react";
 
 import type { QuestionGroup, QuestionItem } from "@/data/cambridge/types";
 import { cn } from "@/lib/utils";
@@ -542,7 +544,7 @@ function CdFlowChart({
             onClick={() => setHelp((v) => !v)}
             className="inline-flex items-center gap-[8px] text-[#1f6fb2] hover:underline"
           >
-            <Keyboard className="h-[16px] w-[19px]" strokeWidth={1.6} />
+            <Keyboard className="h-[16px] w-[19px]" />
             Help
           </button>
         </div>

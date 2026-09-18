@@ -13,7 +13,7 @@ export default function robots(): MetadataRoute.Robots {
           "/home",
           "/admin",
           "/onboarding-preview",
-          "/progress/",
+          "/progress",
           "/planner",
           "/ai",
           "/login",

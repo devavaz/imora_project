@@ -11,7 +11,8 @@ R2 directly. Run them from the repo root.
 |---|---|
 | `courses/` | Course + lesson + curriculum (grammar spine) authoring, all the way to publish |
 | `admission/` | Admission-package lesson pipeline (`/admission`) |
-| `kasb/` | Career-map research pipeline (`/kasb`) |
+| `kasb/` | Career-map research pipeline (`/job`) |
+| `majors/` | Majors map: frozen ISCED/feeds indexes + the researched earnings & AI corpus |
 | `cambridge/` | Cambridge & exam-book import: PDF → OCR → structured test JSON |
 | `bbc/` | BBC 6 Minute English episode sync + karaoke timings |
 | `voa/` | VOA Learning English import + drill generation |
@@ -20,6 +21,7 @@ R2 directly. Run them from the repo root.
 | `writing/` | Writing Task 1 chart figures: fetch real statistics, verify citations |
 | `vocab/` | Vocabulary deck word index |
 | `librivox/` | Public-domain audiobook import |
+| `levels/` | Level badges: one drawn SVG per level in the XP ladder |
 | `mascot/` | "Imo" mascot SVG rendering |
 | `db/` | Neon + Firestore: schema, health, migrations, seeding, backfills |
 | `admin/` | User / partner / email operations |
@@ -95,12 +97,38 @@ last two. It produces `content/admission/universities/`, where every band, fee
 and deadline carries the university's own page as a citation — read
 `admission/UNIVERSITIES.md` before running it.
 
+`uni:apply-overrides` is the drain for deadlines repaired by hand in ImoraAdmin:
+it folds each one into its record file, swapping the deadline's citation for
+the page the new date was read on, and deletes the row. Run it before a
+research pass so `content/` is the whole truth again. `uni:validate
+--fail-stale` promotes an expired deadline from a warning to a failure and is
+what the nightly `content-freshness` workflow runs.
+
 ## kasb/ — career map
 
 `kasb:dossiers` → `kasb:answers` → `kasb:sources` → `kasb:ai` / `kasb:ai-answers`
 → `kasb:trim` → `kasb:validate`. `kasb:field` runs one field end to end.
 `kasb:field-copy` and `kasb:job-names` produce the English switch.
-`bands.mjs`, `cli.mjs`, `plan.mjs` and the `dump-*.ts` probes are internals.
+`bands.mjs`, `cli.mjs` and `plan.mjs` are internals. The corpus probes are
+run by hand with `npx tsx`, and answer a coverage question across the whole
+catalogue rather than one field at a time:
+
+| Probe | Answers |
+|---|---|
+| `dump-fields.ts` | the field catalogue, as JSON (spawned by `kasb:field-copy`) |
+| `dump-names.ts` | every plate name (spawned by `kasb:job-names`) |
+| `dump-jobs.ts` | one field's jobs |
+| `count-jobs.ts` | how many jobs each live field has — one `tsx` start-up instead of fifty |
+| `dump-all-jobs.ts` | every live field's job ids, for "which jobs still have no answers?" |
+
+## majors/ — the majors map
+
+`majors:isced-index` freezes the ISCED-F codes the university research is
+validated against; `majors:feeds-map` freezes the major → job names the panel
+prints. `majors:verify-sources` fetches every page the researched half of a
+plate cites (`content/majors/<cluster>.json`) and fails on a dead link — the
+companion to `src/lib/content/majors.test.ts`, which proves a printed number is
+carried by a figure but cannot prove the page still exists.
 
 ## cambridge/ — exam book import
 
@@ -114,8 +142,9 @@ the per-book data ops (`export-firestore-cambridge.mjs`,
 `dump-cambridge-listening.mjs`, `patch-audio-urls.mjs`,
 `patch-listening-answers.mjs`, `strip-listening-copyright.mjs`,
 `seed-single-test.mjs`, `cleanup-gold1-stale.mjs`).
-`lib/` holds the schema, validator and OCR engines. `archive/` holds the
-per-book Python fixers whose edits are already committed to `src/data/cambridge`.
+`lib/` holds the schema, validator and OCR engines. The per-book Python fixers
+whose edits are already committed to `src/data/cambridge` live in
+`archive/cambridge/per-book-fixers/`, not beside the live pipeline.
 
 ## bbc/ · voa/ · librivox/ — outside audio sources
 
@@ -132,11 +161,62 @@ per-book Python fixers whose edits are already committed to `src/data/cambridge`
 `script-length.mjs` are internals. `*.log` / `*.state.json` are resume state and
 are gitignored.
 
+`tts:shadowing` (`gen-shadowing.ts`) is the odd one out: it renders the model
+answers the **Speaking** shadowing drill plays, not a listening drill. Same
+Fish Audio path, one British woman at a followable 145wpm, and every word timed
+against the render with Whisper — those times drive the karaoke highlight and
+the in-step score, which is why they are measured rather than guessed. Output
+is `src/data/drills/productive/shadowing-audio.json`; MP3s go to R2 under
+`drills/speaking/shadowing/`. **Re-run it after editing a shadowing script** —
+`shadowing-clips.test.ts` fails if the times no longer match the words.
+
+```bash
+npm run tts:shadowing                            # anything not rendered yet
+npm run tts:shadowing -- --force --only=sh-1     # re-render one
+npm run tts:shadowing -- --dry-run --speed=0.7   # try a pace, upload nothing
+```
+
+`studio-generate.mjs` has no npm script on purpose: it is the admin TTS studio
+renderer, spawned by the **ImoraAdmin** app (`src/lib/tts-regen-jobs.ts`) to
+re-render an existing script with a chosen provider and snapshot the published
+MP3 so two providers can be A/B'd. Its only caller lives in another repo, so a
+reference search inside this one reports it as dead — it is not. Do not archive
+it; `tts:gen` authors new drills and does not replace it.
+
 ## drills/ — visual assets, and the productive drills
 
 Visual assets for reading/listening drills: `drills:build-maps`,
 `drills:build-diagrams`, `drills:relabel-plans`, `drills:apply-rewrite`,
 `drills:validate-visual`, `drills:layouts`, `drills:rebuild-counts`.
+
+Corpus repairs — each one dry-runs by default and writes only with `--write`,
+and each exists because the defect it fixes had shipped:
+
+| Script | npm | What it repairs |
+|---|---|---|
+| `repair-question-order.mjs` | `drills:repair-order` | Items out of question order |
+| `repair-items.mjs` | `drills:repair-items` | Items missing from a group's range |
+| `repair-multi-select.mjs` | `drills:repair-multi-select` | One multi-select group holding several pools |
+| `repair-mc-options.mjs` | `drills:repair-mc-options` | Item options stored as a map, so no option renders |
+| `repair-word-limits.mjs` | `drills:repair-word-limits` | A key longer than the limit the instruction states |
+| `repair-long-keys.mjs` | `drills:repair-long-keys` | Keys no limit can fit, and the questions behind them |
+| `repair-matching-choices.mjs` | `drills:repair-matching-choices` | matching_information groups with no option pool of their own |
+| `repair-passage-shape.mjs` | `drills:repair-passage-shape` | Too-few paragraphs, heading lists with no distractor, letters stuck in the prose |
+
+`drills:audit` (`audit-corpus.mjs`) runs `validate-reading-drill` over every
+published drill and groups the findings by rule. `validate-reading-drill` is
+the gate in front of `cambridge:seed-reading`; this is the sweep behind it, and
+it exists because a gate only ever sees the drills someone remembered to check.
+Use `--errors` for the short list, `--json` for a dashboard, `--limit=N` while
+iterating.
+
+`drills:audit-submit` (`audit-submit.ts`) asks the other question — the
+learner's. It builds the answers a flawless candidate would give from each
+drill's own key and puts them through `JSON`, `normalizeAnswers` and
+`scoreGroup`, so anything short of full marks is a mark no learner can earn
+either. TypeScript under `tsx` for the same reason `drills/productive/validate.ts`
+is: a checker that reimplements the marking rules drifts from them silently.
+Covers the listening corpus too. Exits non-zero on a finding.
 
 `drills/productive/` is the content pipeline behind `/drills/writing` and
 `/drills/speaking` — see its `AGENT.md`.
@@ -216,6 +296,14 @@ R2), `excalidraw:assets` (vendor the editor's fonts), `media:compress-images`.
 `upload-cambridge-audio.mjs`, `upload-gold-audio.mjs`, `upload-zim1-to-r2.mjs`
 and `import-cambridge-audio.mjs` are per-book audio imports, run by hand.
 
+## levels/
+
+`levels:badges` renders one enamel-pin badge per level in `src/lib/levels.ts` to
+`public/levels/<n>.svg` — `data.mjs` is the system as a table, `badge.mjs` the
+shared chrome, `motifs.mjs` the fifteen glyphs. `BADGES.md` explains the design;
+`_preview.mjs` writes a contact sheet at the three sizes a badge actually renders
+at. `src/lib/level-badge.test.ts` re-renders and fails on drift.
+
 ## mascot/
 
 `mascot:build` renders every pose in `poses.mjs` to `public/mascot/<slot>.svg`.
@@ -224,3 +312,12 @@ and `import-cambridge-audio.mjs` are per-book audio imports, run by hand.
 
 Dead by design — see `archive/README.md`. Nothing here is wired to an npm
 script, and nothing should be re-run without reading it first.
+
+It mirrors the layout above, one folder per domain (`archive/cambridge/`,
+`archive/tts/`, `archive/kasb/`, …), so an archived script sits where its live
+counterpart would. There is exactly one archive: a `archive/` folder nested
+inside a domain folder is the shape this replaced.
+
+`scripts/lib/repo-hygiene.test.mjs` enforces the split — a script in a live
+folder that nothing references fails the build, and so does an npm script
+pointing into `archive/`.

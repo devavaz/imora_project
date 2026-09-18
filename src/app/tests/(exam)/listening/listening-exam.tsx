@@ -4,7 +4,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { toast } from "@/lib/toast";
 import { listeningRawToBand as rawToBand } from "@/lib/ielts-bands";
-import { AlertTriangle, Headphones, Volume2 } from "lucide-react";
+import {
+  Warning,
+  Headphones,
+  SpeakerHigh,
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import { useExamFocus } from "@/lib/hooks/use-exam-focus";
@@ -30,6 +34,7 @@ import {
   type CdNotice,
 } from "@/components/exam";
 import { useExamClock } from "@/components/exam/exam-clock";
+import { useExamStarted } from "@/components/exam/exam-started";
 import type {
   CambridgeTest,
   ListeningSection,
@@ -76,6 +81,7 @@ export function ListeningExam({
 }: ListeningExamProps) {
   const { user } = useAuth();
   const testsHubHref = useTestsHubHref();
+  useExamStarted("listening", test.bookId, test.testNumber, restrictToSection, Boolean(mock));
   const layout = useMemo(
     () => resolveLayoutProfile(test.bookId),
     [test.bookId],
@@ -113,6 +119,7 @@ export function ListeningExam({
     transcripts: reviewTranscripts,
     evidence: reviewEvidence,
     timeUsedSeconds,
+    sessionKey,
   } = exam;
 
   const [isPaused, setIsPaused] = useState(false);
@@ -443,7 +450,7 @@ export function ListeningExam({
           "Test complete"
         ) : audioLive ? (
           <>
-            <Volume2 className="h-3.5 w-3.5 shrink-0 animate-pulse" />
+            <SpeakerHigh className="h-3.5 w-3.5 shrink-0 animate-pulse" />
             Audio is playing
           </>
         ) : audioStarted ? (
@@ -476,7 +483,7 @@ export function ListeningExam({
               <Headphones className="w-4 h-4" />
             </span>
             <div className="flex-1 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              <Warning className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               {user ? (
                 <span>Audio unavailable for this section. You can still answer the questions and review the transcript after submission.</span>
               ) : (
@@ -767,6 +774,7 @@ export function ListeningExam({
         hasAnswer={(qNum) => hasAnswer(answers[qNum])}
         onJumpToQuestion={scrollToQuestion}
         reviewLabel="Review transcripts"
+        sessionKey={sessionKey}
       />
     </CdExamShell>
   );

@@ -30,7 +30,6 @@ import { PageHeader, PageShell } from "@/components/PageShell";
 import { SegmentedTabs } from "@/components/PageTabs";
 import { GradeBadge, SKILL_TONE } from "@/components/drills/productive/shell";
 import type { ProductiveKind, ProductiveSkill } from "@/data/drills/productive/kinds";
-import { sessionSize } from "@/data/drills/productive/session";
 import { TASK1_TYPES, TASK2_TYPES } from "@/data/drills/productive/task-types";
 import { hasTypePreview, PreviewBanner, TypePreview } from "@/components/drills/productive/type-preview";
 import { hasSpeakingPreview, SpeakingArt } from "@/components/drills/productive/speaking-preview";
@@ -108,16 +107,28 @@ export function ProductiveHub({
   skill,
   tab = "task-1",
   samples = [],
+  sizes = {},
 }: {
   skill: ProductiveSkill;
   tab?: WritingTab;
   samples?: SampleLink[];
+  /**
+   * Questions per type, keyed `<task>:<slug>` — counted by `sessionSize` on
+   * the server and passed in. Calling it here read `task-content.ts`, the
+   * barrel over every set on the paper, to print fourteen small integers.
+   * A type with no entry simply shows its criterion, which is what the card
+   * said before the count existed.
+   */
+  sizes?: Record<string, number>;
 }) {
   const tone = SKILL_TONE[skill];
 
   // A type card promises the run it opens: "12 questions" is the number a
   // reader is choosing between, where a minute count was a guess.
-  const typeMeta = (t: (typeof TASK1_TYPES)[number]) => `${t.criterion} · ${sessionSize(t.task, t.slug)} questions`;
+  const typeMeta = (t: (typeof TASK1_TYPES)[number]) => {
+    const n = sizes[`${t.task}:${t.slug}`];
+    return n ? `${t.criterion} · ${n} questions` : t.criterion;
+  };
   const items: { kind: ProductiveKind; href: string; meta?: string }[] =
     tab === "task-1"
       ? TASK1_TYPES.map((t) => ({ kind: t, href: `/drills/writing/task-1/${t.slug}`, meta: typeMeta(t) }))

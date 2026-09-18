@@ -20,7 +20,8 @@ import {
   rubricBlock,
   speakingCriteria,
   writingCriteria,
-  writingWordMinimum,
+  writingLength,
+  isIntroduction,
   assertCompleteRubric,
   clampBandValue as clampBand,
 } from "@/lib/ielts-rubric";
@@ -144,11 +145,22 @@ export function parseGradeJson(raw: string): Record<string, unknown> {
   throw new Error("Gemini returned no parseable JSON");
 }
 
-export async function gradeWithGemini(input: GradeInput): Promise<GradeResult> {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error("GEMINI_API_KEY not configured");
-
-  const model = gradeModelId();
+/**
+ * The examiner's brief for one response: the criteria in play, and the prompt
+ * that carries them.
+ *
+ * Pure and exported so the shape of the brief can be asserted without a
+ * Gemini key or a network call. What it decides is not cosmetic — an
+ * introduction told it is an essay comes back marked as a failed one, which
+ * is the defect `grade.test.ts` pins.
+ */
+export function gradePrompt(input: GradeInput): {
+  promptText: string;
+  criteria: readonly string[];
+  /** Reported back on the grade so the report can print "142 / 250 words". */
+  wordCount?: number;
+  wordMinimum?: number;
+} {
   const isWriting = input.module === "writing";
 
   // Pronunciation is not assessable from a transcript. The old prompt asked
@@ -162,21 +174,40 @@ export async function gradeWithGemini(input: GradeInput): Promise<GradeResult> {
     : speakingCriteria(false);
 
   const wordCount = isWriting ? countWords(input.text) : undefined;
-  const wordMinimum = isWriting ? writingWordMinimum(input.taskType) : undefined;
+  const length = isWriting ? writingLength(input.taskType) : undefined;
+  const wordMinimum = length?.min;
+
+  // An introduction submitted on its own is not an essay that stopped early,
+  // and the model will mark it as one unless it is told otherwise — no body,
+  // no examples, no conclusion, band 4. This says what it is looking at and
+  // what the paragraph is for, and it is the reason the sprint could not
+  // simply be pointed at the route the exam uses.
+  const introNote =
+    isWriting && isIntroduction(input.taskType)
+      ? `\nThis is the OPENING PARAGRAPH of a Task 2 essay, written against a three-minute clock — not a complete essay. Judge only what an introduction is for: does it paraphrase the task instead of copying it, state a position the reader cannot mistake, and say what the essay will go on to do? Do NOT penalise the absence of body paragraphs, examples or a conclusion; they were not asked for.\n`
+      : "";
 
   const lengthNote =
-    isWriting && wordCount !== undefined && wordMinimum !== undefined
-      ? `\nLength: the candidate wrote ${wordCount} words; this task requires at least ${wordMinimum}.${
-          wordCount < wordMinimum
-            ? ` It is UNDER-LENGTH — penalise ${criteria[0]}, which cannot be met by a response too short to develop its ideas, and say so in that comment.`
-            : ""
-        }\n`
+    isWriting && wordCount !== undefined && length !== undefined
+      ? length.max !== undefined
+        ? `\nLength: an introduction should run ${length.min}–${length.max} words; the candidate wrote ${wordCount}.${
+            wordCount < length.min
+              ? " It is SHORT for an introduction — say which of the three jobs is missing."
+              : wordCount > length.max
+                ? " It is LONG for an introduction — say what could be cut without losing the position."
+                : ""
+          }\n`
+        : `\nLength: the candidate wrote ${wordCount} words; this task requires at least ${length.min}.${
+            wordCount < length.min
+              ? ` It is UNDER-LENGTH — penalise ${criteria[0]}, which cannot be met by a response too short to develop its ideas, and say so in that comment.`
+              : ""
+          }\n`
       : "";
 
   const promptText = `You are a certified IELTS examiner. Score the response below against the band descriptors given. Be evidence-based and concise.
 
 Module: ${input.module}${isWriting ? "" : " (transcript — you cannot hear the candidate)"}
-${input.taskType ? `Task: ${input.taskType}\n` : ""}${input.prompt ? `Prompt:\n${input.prompt}\n` : ""}${lengthNote}
+${input.taskType ? `Task: ${input.taskType}\n` : ""}${input.prompt ? `Prompt:\n${input.prompt}\n` : ""}${introNote}${lengthNote}
 Response:
 """
 ${input.text}
@@ -201,6 +232,17 @@ Rules: comment <=30 words each; summary <=50 words; exactly 3 improvements, each
 
 Finally, "grammarTags": up to ${MAX_GRAMMAR_TAGS} ids from this list, naming grammar errors you actually saw in the response. Copy ids exactly; use [] if none. Do not let this change any band.
 ${grammarTagCatalogue()}`;
+
+
+  return { promptText, criteria, wordCount, wordMinimum };
+}
+
+export async function gradeWithGemini(input: GradeInput): Promise<GradeResult> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error("GEMINI_API_KEY not configured");
+
+  const model = gradeModelId();
+  const { promptText, criteria, wordCount, wordMinimum } = gradePrompt(input);
 
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,

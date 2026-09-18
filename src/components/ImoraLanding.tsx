@@ -6,7 +6,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { useAuth } from "@/context/AuthContext";
 import Footer from "@/components/Footer";
-import { ArrowRight } from "lucide-react";
+import {
+  ArrowRight,
+} from "@phosphor-icons/react";
 import { UniversityRow } from "@/components/landing/university-marks";
 import { Pillars } from "@/components/landing/pillars";
 import { Testimonials } from "@/components/landing/testimonials";
@@ -14,7 +16,6 @@ import { FeatureGrid } from "@/components/landing/feature-grid";
 import { Habit } from "@/components/landing/habit";
 import { LandingFaq } from "@/components/landing/faq";
 import { Illustration } from "@/components/landing/illustration";
-import { Screens } from "@/components/landing/screens";
 
 const AuthModal = dynamic(() => import("@/components/AuthModal"), { ssr: false });
 
@@ -36,7 +37,7 @@ const AuthModal = dynamic(() => import("@/components/AuthModal"), { ssr: false }
 const CLOSING_FIGURES: ReadonlyArray<[figure: string, caption: string]> = [
   ["206", "Practice papers"],
   ["4", "Skills marked by AI"],
-  ["29", "Destinations"],
+  ["34", "Destinations"],
   ["55", "Career maps"],
 ];
 
@@ -182,13 +183,14 @@ export default function ImoraLanding() {
               every prep centre in Tashkent already sells, and the sentence has
               to get past it fast. It ends on the job because that is what the
               parent paying for this is actually buying, and no competitor here
-              says it out loud.
+              says it out loud. The Uzbek copy keeps that same order in one
+              sentence rather than three.
             */}
             <p className="rise rise-2 mt-6 max-w-2xl rounded-2xl bg-[rgba(3,80,150,0.18)] px-6 py-2.5 text-[16.5px] leading-relaxed text-white backdrop-blur-sm md:rounded-full [text-shadow:0_1px_12px_rgba(3,60,120,0.5)]">
-              Get the band on real Cambridge papers. See which countries it
-              opens, what they cost and when they close. Build the application
-              with a mentor — and know the job waiting at the end of the degree
-              before you choose it.
+              IELTS&apos;dan boshlab, sizga mos davlat va yoʻnalishni tanlash,
+              xarajat va muddatlarni solishtirish, mentor bilan ariza
+              tayyorlash va kelajakdagi kasbingizni tushunishgacha — Imora
+              hammasini bitta joyda birlashtiradi.
             </p>
 
           </div>
@@ -205,35 +207,6 @@ export default function ImoraLanding() {
             piece of it were removed; the comment below is the inventory of
             what they showed. */}
         <Pillars />
-
-        {/* ── A look inside ───────────────────────────────────────────────
-            Evidence, and the only block on the page that is neither an
-            argument nor a claim: six of the product's own screens, small,
-            framed in browser chrome with a caption under each, in one row
-            that runs off the right edge of the window and is dragged. It
-            lands here, right after the four decisions and
-            before the grid that names six areas, because Pillars has just
-            told a reader what the platform covers and the natural next
-            question is what any of it looks like — a question every screen
-            behind the login makes it impossible for them to answer for
-            themselves.
-
-            Deliberately the quietest block on the page. A full-width hero
-            screenshot was the first cut and it took the page over three
-            inches after the section that is meant to carry it; at this size
-            the pictures are figures beside the prose, which is their job —
-            and it is what lets there be six of them in one strip instead of
-            one of them filling a screen.
-
-            It is also the altitude seam working twice: tinted trays →
-            pictures on the app's own paper → white product sheets, three
-            registers in a row, none of them a grid of the one before.
-
-            Running on PLACEHOLDER art. Each frame draws a skeleton of the
-            screen it stands for and carries a visible "Preview" chip until
-            a real capture is dropped into `public/landing/screens/` and
-            named in `src` — see the header of screens.tsx. */}
-        <Screens />
 
         {/* ── Feature rows — REPLACED by the bento grid below ────────────
             The eight feature rows that used to live here (one product tile
@@ -282,7 +255,7 @@ export default function ImoraLanding() {
                 task-types.ts`.
 
             5 · Destinations — `/admission`
-                29 country tracks with published fee, entry score and closing
+                34 country tracks with published fee, entry score and closing
                 month, read against the band you have today. 7 of the 29 are
                 NOT gated on IELTS (Austria German, Japan JLPT, China HSK, US
                 TOEFL, France, Spain, Czechia) — the exam label must always
@@ -293,7 +266,7 @@ export default function ImoraLanding() {
                 with `robots: noindex` — mark it "soon" if shown, never link
                 it from the site-wide footer.
 
-            6 · Career maps — `/kasb`
+            6 · Career maps — `/job`
                 55 fields, 800+ jobs, mapped job by job: what the work is
                 like, whether it needs a diploma, where it can be done from,
                 and the English level it asks for. Free, no account, Uzbek
@@ -324,7 +297,7 @@ export default function ImoraLanding() {
             grammar spine and its exercise engine), `/vocabulary` (decks and
             five review games), `/courses`, `/general`, `/news`.
 
-            Landing copy stays English for now even though `/kasb` and
+            Landing copy stays English for now even though `/job` and
             `/admission` content is Uzbek — a known, accepted seam. */}
 
         {/* ── How it actually works ───────────────────────────────────────
@@ -358,9 +331,11 @@ export default function ImoraLanding() {
             change that makes the second grid read as a different kind of
             argument rather than as the first one continuing.
 
-            It is running on SAMPLE TEXT. See the `PLACEHOLDER` flag at the top
-            of testimonials.tsx — the section prints a visible tag saying so
-            until real, consented quotes replace it. */}
+            It is running on SAMPLE TEXT. See the `PLACEHOLDER` flag at the
+            top of testimonials.tsx: the visible "sample text" tag it controls
+            is switched OFF, so nothing on the page says so except the
+            "Sample voice · replace before launch" line under each quote. All
+            four quotes are written by us and must be replaced before launch. */}
         <Testimonials />
 
         {/* ── The five questions ──────────────────────────────────────────

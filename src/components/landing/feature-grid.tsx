@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 
 /**
  * "Everything under one login" — the six areas, as feature cards.
@@ -20,7 +19,7 @@ import Image from "next/image";
  *           object resting in the corner beside them and breaking the card's
  *           edge.
  *
- * Both, not either — the pairing the Pillars cards use one section up.
+ * Both, not either.
  * The drawing is why the card says something a competitor could not also say;
  * the object is why a wall of six white sheets reads from across a room. They
  * are kept in *separate registers* on purpose (see the note on the object
@@ -30,13 +29,26 @@ import Image from "next/image";
  *   body    a title, one sentence, and the app's own primary button
  *           (`.btn-solid`) going to the area.
  *
- * It replaced a bento of tinted cards with 3D objects resting on white
- * panels. That grammar belongs to Pillars, one section up, and repeating it
- * here made the page two grids of the same thing; a reader who has just met
- * a row of tinted slabs needs the next section to *look different* before it
- * can read as a different altitude. White sheets on a white ground, ruled and
- * gridded, are what "the product itself" looks like beside "the argument for
- * it".
+ * ── Pillars wears this card too now ──────────────────────────────────────
+ * This card used to be the *answer* to Pillars: that section was four tinted
+ * slabs with a soft illustration on each, so this one went white and ruled on
+ * the argument that a reader who has just met a row of tinted slabs needs the
+ * next section to look different before it can read as a different altitude.
+ *
+ * Pillars is cut from this same sheet as of this pass — white face, hairline,
+ * 26px radius, 8px slab, a rule over a title and one line — so that argument
+ * no longer describes the page. What separates the two sections now is what
+ * their stages *draw*, which was always the half doing the real work:
+ *
+ *   Pillars draws the **corpus** — a wall of paper, eighty-five tiles, a year
+ *   of deadlines, a field of jobs. Quantity as texture, shown whole.
+ *
+ *   This grid draws **one reading** — a band, a plan, a road half walked —
+ *   and clips it at the rule, so each card is a window onto something bigger.
+ *
+ * That split is the live rule, and the section below enforces it from this
+ * side: no stage here prints a corpus count. See `pillars.tsx`'s header for
+ * the same reasoning from the other end.
  *
  * ── Six areas, not twelve features ────────────────────────────────────────
  * A card is an **area**, and the sentence under it names what is inside. A
@@ -71,9 +83,11 @@ function Stage({ children, label }: { children: React.ReactNode; label: string }
 }
 
 /* ── The object on the stage ───────────────────────────────────────────────
-   Both, not either — the same construction as the four Pillars cards one
-   section up: a drawn panel of real product UI, with a rendered object
-   resting on its corner and breaking the frame. The drawing is what a
+   Both, not either: a drawn panel of real product UI, with a rendered object
+   resting on its corner and breaking the frame. Pillars used to build the
+   same pairing one section up and no longer does — its four stages are inline
+   SVG and carry no render, so this grid is the only place a commissioned
+   object still lands. The drawing is what a
    competitor cannot claim (the exam stage is a reproduction measured off the
    real player); the object is what makes a wall of six white sheets read from
    across a room. Neither does the other's job.
@@ -86,10 +100,9 @@ function Stage({ children, label }: { children: React.ReactNode; label: string }
 
    Two thirds of it hangs outside the frame. A drawing framed inside the
    padding is an icon; one breaking the edge is a photograph of a thing. The
-   wrapper's `overflow-hidden` does the cropping, so the PNG needs no matte.
+   wrapper's `overflow-hidden` does the cropping, so the render needs no matte.
 
-   `next/image` has no missing-file behaviour of its own and a 404 leaves an
-   empty box, so the failure is caught two ways: `onError` for a load that
+   A 404 leaves an empty box, so the failure is caught two ways: `onError` for a load that
    fails after hydration, and a ref check for one that failed before React
    attached the handler. Either way the object is dropped and the drawn stage
    stands alone — six cards with no renders yet is a state the page survives
@@ -110,18 +123,29 @@ function StageObject({ src, className }: { src: string; className: string }) {
   if (failed) return null;
 
   return (
-    <Image
+    /* Straight from `/public`, not through `next/image`.
+       `scripts/media/build-landing-art.mjs` already writes this file at 512px
+       — 3x the 168px the widest `artClass` draws — so the optimizer has
+       nothing left to win and costs a round trip per object on a cold CDN,
+       which is what had these arriving after the section did. 265KB of PNG
+       became 20KB of WebP; six of them, 1.36MB → 116KB.
+
+       Eager, because these are what the section *is*: lazy meant the six
+       cards painted empty and the objects dropped in behind the reader as
+       they scrolled. `fetchPriority="low"` keeps that promise off the hero's
+       critical path — they queue behind the LCP image and still land long
+       before anyone reaches the grid. */
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
       ref={checkOnAttach}
       src={src}
       alt=""
       aria-hidden
-      width={1536}
-      height={1024}
-      /* A flat width, not breakpoints. The object is sized in px by
-         `className` at every viewport, so a `100vw` entry only ever had the
-         browser fetch a variant nothing could paint. */
-      sizes="260px"
-      loading="lazy"
+      width={512}
+      height={341}
+      loading="eager"
+      fetchPriority="low"
+      decoding="async"
       onError={fail}
       /* Light on purpose. These renders carry their own soft contact
          shading, and a heavier shadow reads as a second one stacked under
@@ -539,7 +563,7 @@ function AdmissionStage() {
 }
 
 /* ══ 6 · Careers ═══════════════════════════════════════════════════════════
-   `/kasb`
+   `/job`
 
    The map's own picture: jobs plotted as a field, and one route walked across
    it. The three named rungs are real IT jobs joined by real map edges —
@@ -657,7 +681,7 @@ const FEATURES: {
   {
     title: "Mock Exams",
     body: "Full Listening, Reading, Writing and Speaking papers on the same screen you will sit in front of on test day.",
-    artSrc: "/landing/features/01-exams.png",
+    artSrc: "/landing/features/01-exams.webp",
     /* the monitor stands up, so it is sunk deepest — its stand is the part worth cropping */
     artClass: "-bottom-6 -right-10 w-[150px] -rotate-[4deg]",
     label: "The computer-delivered exam screen, mid-paper",
@@ -685,7 +709,7 @@ const FEATURES: {
        silently goes one short. */
     title: "Question Drills",
     body: "Every section of the test: Listening and Reading by question type, Writing by task, Speaking by part — with the plan or diagram drawn right there.",
-    artSrc: "/landing/features/02-drills.png",
+    artSrc: "/landing/features/02-drills.webp",
     /* a plan lying flat is all horizontal, so it goes widest and barely tilts */
     artClass: "-bottom-4 -right-9 w-[158px] rotate-[3deg]",
     label: "The drills area: Listening, Reading, Writing and Speaking, each cut into its own types",
@@ -694,7 +718,7 @@ const FEATURES: {
   {
     title: "Writing & Speaking Marking",
     body: "AI marks your essay and your recording, and rewrites the phrase that is costing you the band.",
-    artSrc: "/landing/features/03-marking.png",
+    artSrc: "/landing/features/03-marking.webp",
     /* the gauge is the tallest point; pushed right so the mic breaks the edge, not the dial */
     artClass: "-bottom-7 -right-14 w-[158px] -rotate-[2deg]",
     label: "A marked essay with its band report",
@@ -703,7 +727,7 @@ const FEATURES: {
   {
     title: "Grammar & Vocabulary",
     body: "A grammar road cut to your level, plus word decks and review games that keep it fresh.",
-    artSrc: "/landing/features/04-library.png",
+    artSrc: "/landing/features/04-library.webp",
     /* the road already climbs left-to-right, so the tilt runs with it and it sits highest */
     artClass: "-bottom-3 -right-8 w-[164px] rotate-[4deg]",
     label: "The grammar road: lessons finished and the next ones waiting",
@@ -712,7 +736,7 @@ const FEATURES: {
   {
     title: "Admission Center",
     body: "Package Courses by country, 1-on-1 Strategy sessions on your file, and a Universities list with every fee cited.",
-    artSrc: "/landing/features/05-admission.png",
+    artSrc: "/landing/features/05-admission.webp",
     /* a fanned stack is a thing lying on a desk that the frame crops — deepest and most tilted */
     artClass: "-bottom-8 -right-12 w-[168px] -rotate-[5deg]",
     label: "An application file: documents, the language gate met",
@@ -721,7 +745,7 @@ const FEATURES: {
   {
     title: "Career Map",
     body: "Every job in a field, researched: what a day is like, what it needs, and whether AI is coming for it.",
-    artSrc: "/landing/features/06-careers.png",
+    artSrc: "/landing/features/06-careers.webp",
     /* pushed furthest right so the laptop is what leaves the frame, not the plotted route */
     artClass: "-bottom-5 -right-11 w-[160px] rotate-[2deg]",
     label: "The career map, with one route drawn across it",
@@ -857,10 +881,9 @@ function FeatureCard({ feature: f }: { feature: (typeof FEATURES)[number] }) {
 
           Down here they are two different registers doing two different jobs
           — the drawing proves the product above the rule, the object gives
-          the card its silhouette beside the copy — which is the arrangement
-          Pillars uses one section up, where the object rests on the card and
-          only clips the panel's corner. The article's `overflow-hidden` crops
-          whatever hangs off the edge, so the PNG needs no matte. */}
+          the card its silhouette beside the copy. The article's
+          `overflow-hidden` crops whatever hangs off the edge, so the PNG needs
+          no matte. */}
       <StageObject src={f.artSrc} className={f.artClass} />
     </article>
   );

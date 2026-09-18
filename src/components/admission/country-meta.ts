@@ -52,7 +52,12 @@ export type CountryCode =
   | "tw"
   | "nz"
   | "fi"
-  | "my";
+  | "my"
+  | "sg"
+  | "dk"
+  | "be"
+  | "sa"
+  | "qa";
 
 export interface CountryMetaData {
   /** English name — the card headline. */
@@ -297,6 +302,41 @@ export const COUNTRY_META: Record<CountryCode, CountryMetaData> = {
     accent: "#010066",
     flag: ["#CC0001", "#FFFFFF", "#010066", "#FFCC00"],
     wash: "#FFCC00",
+  },
+  sg: {
+    name: "Singapore",
+    endonym: "Singapore",
+    accent: "#D41E2D",
+    flag: ["#ED2939", "#FFFFFF"],
+    wash: "#ED2939",
+  },
+  dk: {
+    name: "Denmark",
+    endonym: "Danmark",
+    accent: "#C8102E",
+    flag: ["#C8102E", "#FFFFFF"],
+    wash: "#C8102E",
+  },
+  be: {
+    name: "Belgium",
+    endonym: "België · Belgique",
+    accent: "#23201F",
+    flag: ["#000000", "#FFD100", "#FF0F21"],
+    wash: "#FF0F21",
+  },
+  sa: {
+    name: "Saudi Arabia",
+    endonym: "المملكة العربية السعودية · as-Su‘ūdiyya",
+    accent: "#006C35",
+    flag: ["#006C35", "#FFFFFF"],
+    wash: "#006C35",
+  },
+  qa: {
+    name: "Qatar",
+    endonym: "قطر · Dawlat Qatar",
+    accent: "#8A1538",
+    flag: ["#8A1538", "#FFFFFF"],
+    wash: "#8A1538",
   },
 
 };

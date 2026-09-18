@@ -33,7 +33,11 @@ import React, {
   useState,
   type RefObject,
 } from "react";
-import { StickyNote, Trash2, X } from "lucide-react";
+import {
+  Note as StickyNote,
+  Trash,
+  X,
+} from "@phosphor-icons/react";
 
 export type HighlightColor = "yellow" | "crimson" | "teal";
 
@@ -474,7 +478,7 @@ export function HighlightControls({ api }: { api: PassageHighlightsApi }) {
               }}
               className="flex-1 inline-flex items-center justify-center gap-1.5 text-[11px] font-medium text-rose-600 hover:bg-rose-50 rounded-md px-2 py-1 transition-colors"
             >
-              <Trash2 className="w-3 h-3" />
+              <Trash className="w-3 h-3" />
               Remove
             </button>
             <span className="w-px h-4 bg-slate-200 shrink-0" />

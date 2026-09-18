@@ -26,7 +26,7 @@ import {
   runResearchJson,
   writeJson,
 } from "../lib/opencode.mjs";
-import { COUNTRY_CODES, sameSite } from "./uni-schema.mjs";
+import { COUNTRY_CODES, packageSlugFor, sameSite } from "./uni-schema.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TARGETS = path.join(HERE, "uni-targets.json");
@@ -80,7 +80,7 @@ const answer = runResearchJson(prompt, {
       if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`universities[${i}].id "${u.id}" is not a slug`);
       if (!name || !city) throw new Error(`universities[${i}] is missing name or city`);
       if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) throw new Error(`universities[${i}].domain "${u.domain}" is not a domain`);
-      return { id, name, city, country, domain };
+      return { id, name, city, country, domain, packageSlug: packageSlugFor(country) ?? undefined };
     });
   },
 });

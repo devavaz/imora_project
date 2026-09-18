@@ -8,7 +8,9 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { LayoutGrid } from "lucide-react";
+import {
+  SquaresFour,
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import {
@@ -265,7 +267,7 @@ export function MemoryClient() {
     return (
       <SessionExit>
         <FocusEmpty
-          icon={<LayoutGrid className="h-8 w-8" strokeWidth={2} />}
+          icon={<SquaresFour className="h-8 w-8" />}
           focusTitle={focusTitle(focus.id)}
           need={PER_BOARD}
         />

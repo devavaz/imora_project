@@ -1,27 +1,27 @@
 import {
-  BookText,
+  BookOpenText,
   Bookmark,
   Briefcase,
-  Building2,
+  Buildings as Building2,
   Cpu,
-  FlaskConical,
+  Flask,
   Globe,
   GraduationCap,
   Heart,
-  HeartHandshake,
-  Landmark,
+  Handshake,
+  Bank,
   Leaf,
   Newspaper,
   Palette,
-  Plane,
-  Scale,
+  Airplane,
+  Scales,
   Train,
-  Utensils,
+  ForkKnife,
   Brain,
   Bird,
-  Languages,
+  Translate,
   Users,
-} from "lucide-react";
+} from "@phosphor-icons/react/dist/ssr";
 
 /* ─────────────────────────────────────────────────────────────────────────
  * The vocabulary deck catalogue — what a deck is called, how it is drawn.
@@ -100,7 +100,7 @@ export const DECKS: Deck[] = [
     id: "saved",
     title: "Essential IELTS Words",
     blurb: "A hand-picked starter set of high-frequency band 7+ vocabulary.",
-    icon: BookText,
+    icon: BookOpenText,
     tint: TINTS.green,
   },
   {
@@ -177,7 +177,7 @@ export const DECKS: Deck[] = [
     id: "nawl-research",
     title: "Research & Evidence",
     blurb: "The language of method, data and proof — NAWL, for Reading and Task 1.",
-    icon: FlaskConical,
+    icon: Flask,
     tint: TINTS.violet,
   },
   {
@@ -191,7 +191,7 @@ export const DECKS: Deck[] = [
     id: "nawl-society",
     title: "Society, Politics & Economy",
     blurb: "The abstract nouns Task 2 turns on — equality, autonomy, consensus.",
-    icon: Landmark,
+    icon: Bank,
     tint: TINTS.violet,
   },
   {
@@ -212,7 +212,7 @@ export const DECKS: Deck[] = [
     id: "nawl-measurement",
     title: "Numbers, Shapes & Measurement",
     blurb: "Axis, ratio, threshold — the words a Task 1 report is built from.",
-    icon: BookText,
+    icon: BookOpenText,
     tint: TINTS.violet,
   },
   {
@@ -226,7 +226,7 @@ export const DECKS: Deck[] = [
     id: "sport",
     title: "Sport, Fitness & Leisure",
     blurb: "Health, habits and free time — a Speaking Part 1 staple.",
-    icon: HeartHandshake,
+    icon: Handshake,
     tint: TINTS.amber,
   },
   {
@@ -261,7 +261,7 @@ export const DECKS: Deck[] = [
     id: "argument",
     title: "Ideas & Argument",
     blurb: "Concede, refute, qualify — how a Band 8 essay actually moves.",
-    icon: Scale,
+    icon: Scales,
     tint: TINTS.amber,
   },
   {
@@ -289,7 +289,7 @@ export const DECKS: Deck[] = [
     id: "education",
     title: "Education & Learning",
     blurb: "Schooling, pedagogy, skills — recurring Writing & Speaking theme.",
-    icon: BookText,
+    icon: BookOpenText,
     tint: TINTS.amber,
   },
   {
@@ -317,7 +317,7 @@ export const DECKS: Deck[] = [
     id: "crime",
     title: "Crime & Law",
     blurb: "Justice, regulation, ethics. Sharpens argument vocabulary.",
-    icon: Scale,
+    icon: Scales,
     tint: TINTS.amber,
   },
   {
@@ -331,21 +331,21 @@ export const DECKS: Deck[] = [
     id: "travel",
     title: "Travel & Tourism",
     blurb: "Tourism, heritage, mobility. A common Speaking Part 1–2 theme.",
-    icon: Plane,
+    icon: Airplane,
     tint: TINTS.blue,
   },
   {
     id: "government",
     title: "Government & Politics",
     blurb: "Policy, governance, public spending. Formal Task 2 lexis.",
-    icon: Landmark,
+    icon: Bank,
     tint: TINTS.violet,
   },
   {
     id: "science",
     title: "Science & Research",
     blurb: "Discovery, experiments, evidence. Precise academic vocabulary.",
-    icon: FlaskConical,
+    icon: Flask,
     tint: TINTS.emerald,
   },
   {
@@ -359,7 +359,7 @@ export const DECKS: Deck[] = [
     id: "family",
     title: "Family & Relationships",
     blurb: "Upbringing, generations, social bonds. Everyday-to-formal range.",
-    icon: HeartHandshake,
+    icon: Handshake,
     tint: TINTS.coral,
   },
   {
@@ -387,7 +387,7 @@ export const DECKS: Deck[] = [
     id: "food",
     title: "Food & Nutrition",
     blurb: "Diet, agriculture, food security. Versatile everyday-to-academic range.",
-    icon: Utensils,
+    icon: ForkKnife,
     tint: TINTS.amber,
   },
   {
@@ -408,7 +408,7 @@ export const DECKS: Deck[] = [
     id: "language",
     title: "Language & Communication",
     blurb: "Linguistics, multilingualism, discourse. Precise academic register.",
-    icon: Languages,
+    icon: Translate,
     tint: TINTS.coral,
   },
 ];

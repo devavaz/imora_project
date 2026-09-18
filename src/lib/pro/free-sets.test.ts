@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 import { FIELDS } from "@/data/kasb/fields";
 import { LEVEL_ORDER, roadFor, startIndexFor } from "@/app/grammar/nodes";
 import { FREE_KASB_FIELD_SLUGS, isKasbFieldFree } from "@/lib/pro/kasb";
-import { FREE_KASB_FIELDS, selectFreeGrammarNodes } from "@/lib/pro/access";
+import { CLUSTERS } from "@/data/majors/layout";
+import { FREE_MAJOR_CLUSTER_SLUGS, isMajorClusterFree } from "@/lib/pro/majors";
+import {
+  FREE_KASB_FIELDS,
+  FREE_MAJOR_CLUSTERS,
+  selectFreeGrammarNodes,
+} from "@/lib/pro/access";
 import {
   FREE_GRAMMAR_NODE_IDS,
   freeGrammarLessonFor,
@@ -44,6 +50,22 @@ describe("free career-map fields", () => {
   it("locks every other field", () => {
     const locked = FIELDS.filter((f) => !isKasbFieldFree(f.slug));
     expect(locked.length).toBe(FIELDS.length - 1);
+  });
+});
+
+describe("free majors-map clusters", () => {
+  it("keeps IT as the named free sample", () => {
+    expect([...FREE_MAJOR_CLUSTER_SLUGS]).toEqual(["ict"]);
+    expect(isMajorClusterFree("ict")).toBe(true);
+  });
+
+  it("opens exactly the configured number of real clusters", () => {
+    expect(FREE_MAJOR_CLUSTER_SLUGS.size).toBe(FREE_MAJOR_CLUSTERS);
+    const slugs = new Set(CLUSTERS.map((cluster) => cluster.slug));
+    for (const slug of FREE_MAJOR_CLUSTER_SLUGS) expect(slugs).toContain(slug);
+    expect(CLUSTERS.filter((cluster) => !isMajorClusterFree(cluster.slug))).toHaveLength(
+      CLUSTERS.length - FREE_MAJOR_CLUSTERS,
+    );
   });
 });
 

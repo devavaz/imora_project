@@ -5,13 +5,13 @@ import { useRouter } from "next/navigation";
 import {
   Headphones,
   BookOpen,
-  PenLine,
-  Mic,
+  PencilLine,
+  Microphone,
   ArrowRight,
-  CheckCircle2,
+  CheckCircle,
   X,
-  type LucideIcon,
-} from "lucide-react";
+} from "@phosphor-icons/react";
+import type { Icon as PhIcon } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -34,11 +34,11 @@ import { ReadingExam } from "../../../reading/reading-exam";
 import { WritingExam } from "../../../writing/writing-exam";
 import { SpeakingExam } from "../../../speaking/speaking-exam";
 
-const SKILL_ICON: Record<MockSkill, LucideIcon> = {
+const SKILL_ICON: Record<MockSkill, PhIcon> = {
   Listening: Headphones,
   Reading: BookOpen,
-  Writing: PenLine,
-  Speaking: Mic,
+  Writing: PencilLine,
+  Speaking: Microphone,
 };
 
 type Phase = "intro" | "stage" | "interstitial" | "summary";
@@ -227,7 +227,7 @@ function Interstitial({
   return (
     <CenterPanel>
       <div className="flex items-center gap-2 text-emerald-600">
-        <CheckCircle2 className="h-5 w-5" />
+        <CheckCircle className="h-5 w-5" />
         <span className="text-sm font-semibold">{finishedMeta.label} complete</span>
       </div>
 

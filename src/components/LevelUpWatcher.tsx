@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Trophy, ArrowRight } from "@phosphor-icons/react";
+import LevelBadge from "@/components/LevelBadge";
 import { levelFromXp, levelTitle } from "@/lib/levels";
 import { playLevelUp } from "@/lib/sound";
 
@@ -59,8 +60,25 @@ export default function LevelUpWatcher({ xp, uid }: { xp?: number; uid?: string 
         onClick={() => setCelebration(null)}
       />
       <div className="relative w-full max-w-sm rounded-3xl bg-white p-8 text-center shadow-2xl duration-300 animate-in fade-in zoom-in-95">
-        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 shadow-[0_8px_24px_rgba(245,158,11,0.4)] ring-4 ring-amber-200/60">
-          <span className="text-3xl font-black text-white">{celebration.level}</span>
+        {/* The badge, at the one size its motif is legible — everything below
+          * still names the level and its title, so nothing is lost by taking
+          * the numeral out of the disc. It scales in a beat after the card so
+          * the thing the reader just earned is what moves.
+          *
+          * A level with no art yet keeps the disc it always had. */}
+        <div className="mx-auto w-fit duration-500 animate-in zoom-in-50">
+          <LevelBadge
+            level={celebration.level}
+            px={128}
+            eager
+            /* Decorative: the heading and the title line directly below name
+             * this level in text, so an alt here is the same fact twice. */
+            fallback={
+              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 shadow-[0_8px_24px_rgba(245,158,11,0.4)] ring-4 ring-amber-200/60">
+                <span className="text-3xl font-black text-white">{celebration.level}</span>
+              </div>
+            }
+          />
         </div>
         <p className="mt-5 flex items-center justify-center gap-1.5 text-[11px] font-black uppercase tracking-[0.2em] text-amber-500">
           <Trophy size={13} weight="fill" />

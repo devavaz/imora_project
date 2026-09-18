@@ -29,6 +29,7 @@ import {
   type CdNotice,
 } from "@/components/exam";
 import { useExamClock } from "@/components/exam/exam-clock";
+import { useExamStarted } from "@/components/exam/exam-started";
 import {
   HighlightControls,
   usePassageHighlights,
@@ -38,7 +39,10 @@ import type {
   ReadingPassage,
 } from "@/data/cambridge/types";
 
-import { RotateCcw, Trash2 } from "lucide-react";
+import {
+  ArrowCounterClockwise,
+  Trash,
+} from "@phosphor-icons/react";
 
 import { isAnswerCorrect, type AnswerValue } from "./reading-questions";
 import { CdQuestions } from "../cd-questions";
@@ -97,6 +101,7 @@ function splitBodyIntoBlocks(text: string): string[] {
 export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
   const testsHubHref = useTestsHubHref();
   const { user } = useAuth();
+  useExamStarted("reading", test.bookId, test.testNumber, restrictToPart, Boolean(mock));
   const layout = useMemo(
     () => resolveLayoutProfile(test.bookId),
     [test.bookId],
@@ -121,7 +126,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
     inRangeCount,
     mock,
   });
-  const { submitted, submitting, score, correctAnswers, timeUsedSeconds } = exam;
+  const { submitted, submitting, score, correctAnswers, timeUsedSeconds, sessionKey } = exam;
 
   const [isPaused, setIsPaused] = useState(false);
   const { isFullscreen, toggleFullscreen } = useExamFocus({ active: !isPaused });
@@ -853,7 +858,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
           different sitting must not quietly overwrite a fresh start. */}
       <CdStartGate
         open={resumeOffer !== null}
-        icon={<RotateCcw className="h-6 w-6" />}
+        icon={<ArrowCounterClockwise className="h-6 w-6" />}
         title="Resume your test?"
         description={
           resumeOffer ? (
@@ -879,7 +884,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
         }}
         secondaryAction={{
           label: "Start over",
-          icon: <Trash2 className="h-3.5 w-3.5" />,
+          icon: <Trash className="h-3.5 w-3.5" />,
           onClick: () => {
             draft.clear();
             setResumeOffer(null);
@@ -928,6 +933,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
         hasAnswer={(qNum) => hasAnswer(answers[qNum])}
         onJumpToQuestion={scrollToQuestion}
         reviewLabel="Review answers"
+        sessionKey={sessionKey}
       />
     </CdExamShell>
   );

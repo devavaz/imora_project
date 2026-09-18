@@ -2,7 +2,7 @@
  * The majors quiz's own half: its URL code, its constraints, and the seed from
  * a career result.
  *
- * Everything generic lives in `lib/quiz/` and is shared with `/kasb/test`. What
+ * Everything generic lives in `lib/quiz/` and is shared with `/job/test`. What
  * is here is what belongs to *this bank* — which cards exist, how wide each
  * one is, what the three constraint answers mean, and which version character
  * this deck's codes carry.
@@ -36,7 +36,7 @@ export const BANK_SIZE = VALUE_AT + VALUE_BLOCKS.length;
 /**
  * This bank's version character, and its namespace.
  *
- * `/kasb/test` uses "5". A different character here is what makes it impossible
+ * `/job/test` uses "5". A different character here is what makes it impossible
  * for one quiz's code to decode as the other's — the check happens before
  * anything else is read, so a career code pasted into `/majors?y=` is rejected
  * rather than silently rebuilt from answers given to different questions.
@@ -161,7 +161,7 @@ export function deckRng(constraints: readonly number[], answers: MajorAnswers): 
 /* ── Seeding from a career result ──────────────────────────────────────── */
 
 /**
- * A `/kasb/test` code, read as this quiz's interest channel.
+ * A `/job/test` code, read as this quiz's interest channel.
  *
  * The two decks ask the *same twenty-four interest items* — one per published
  * Basic Interest Marker — so a reader who has taken the career quiz has already

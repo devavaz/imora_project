@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Headphones, Volume2 } from "lucide-react";
+import {
+  Warning,
+  ArrowRight,
+  Headphones,
+  SpeakerHigh,
+} from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
@@ -21,6 +26,7 @@ import {
   CdPauseOverlay,
   CdScoringVeil,
   CdStartGate,
+  CdSubmitConfirm,
   candidateIdFrom,
   type CdFontFamily,
   type CdFontScale,
@@ -59,8 +65,9 @@ export interface ListeningExamProps {
   answers: Record<number, AnswerValue>;
   onAnswer: (qNum: number, value: AnswerValue) => void;
   submitted: boolean;
-  allAnswered: boolean;
   score: { correct: number; total: number; scored: boolean };
+  /** Marks still blank. Drives the confirmation, not whether Submit works. */
+  unanswered: number;
   onSubmit: () => void;
   onNext: () => void;
   onPrevDrill?: () => void;
@@ -248,6 +255,7 @@ export function ListeningExam(props: ListeningExamProps) {
   // would make the browser re-request the page, so treat it as unavailable and
   // fall straight through to the questions (+ transcript on review).
   const audioSrc = useGatedAudioSrc(listening.audioUrl);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const audioUnavailable = !audioSrc || audioErrored;
   const audioLive = audioStarted && !isPaused && !submitted && !submitting;
   const partLabel = total > 1 ? `Drill ${index + 1}` : "Part 1";
@@ -269,7 +277,7 @@ export function ListeningExam(props: ListeningExamProps) {
             "Drill complete"
           ) : audioLive ? (
             <>
-              <Volume2 className="h-3.5 w-3.5 shrink-0 animate-pulse" />
+              <SpeakerHigh className="h-3.5 w-3.5 shrink-0 animate-pulse" />
               Audio is playing
             </>
           ) : audioStarted ? (
@@ -299,7 +307,7 @@ export function ListeningExam(props: ListeningExamProps) {
                 <Headphones className="h-4 w-4" />
               </span>
               <div className="flex flex-1 items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <Warning className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 {user || !audioSrc ? (
                   <span>
                     Audio unavailable for this drill. You can still answer the
@@ -481,19 +489,23 @@ export function ListeningExam(props: ListeningExamProps) {
             !submitted
               ? {
                   label: submitting ? "Scoring…" : "Submit",
+                  // Always live. A blank is a legitimate answer on a listening
+                  // drill — the recording does not come back — and an
+                  // unfinished sheet is confirmed rather than refused. It used
+                  // to be disabled, which left a reader who missed one answer
+                  // unable to hear what it was.
                   onClick: () => {
-                    if (!props.allAnswered) return;
-                    props.onSubmit();
+                    if (props.unanswered > 0) setConfirmOpen(true);
+                    else props.onSubmit();
                   },
                   loading: submitting,
-                  disabled: !props.allAnswered,
                 }
               : isLast
                 ? { label: "Results", onClick: props.onSeeResults, done: true }
                 : {
                     label: "Next",
                     onClick: props.onNext,
-                    icon: <ArrowRight size={16} strokeWidth={3.2} />,
+                    icon: <ArrowRight size={16} />,
                   }
           }
         />
@@ -523,6 +535,21 @@ export function ListeningExam(props: ListeningExamProps) {
           onStart={() => {
             setAudioStarted(true);
             void audioRef.current?.play().catch(() => {});
+          }}
+        />
+
+        {/* Inside the shell on purpose: the overlay is `absolute inset-0`, so
+            outside it there is nothing for it to cover. */}
+        <CdSubmitConfirm
+          open={confirmOpen && !submitted}
+          title="Submit drill?"
+          confirmLabel="Submit"
+          unanswered={props.unanswered}
+          markedCount={Object.values(markedQuestions).filter(Boolean).length}
+          onCancel={() => setConfirmOpen(false)}
+          onConfirm={() => {
+            setConfirmOpen(false);
+            props.onSubmit();
           }}
         />
       </CdExamShell>

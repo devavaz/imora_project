@@ -47,7 +47,7 @@ function jobIndex(): Map<string, IndexEntry> {
         kind: job.kind,
         fieldSlug: field.slug,
         fieldLabel: field.label,
-        href: `/kasb/${field.slug}/${job.id}`,
+        href: `/job/${field.slug}/${job.id}`,
       });
     }
   }
