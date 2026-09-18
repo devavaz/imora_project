@@ -43,8 +43,6 @@ export default function AskAiPage() {
   const [messages, setMessages] = useState<Message[]>([
     { role: "ai", content: INITIAL_GREETING }
   ]);
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -56,7 +54,7 @@ export default function AskAiPage() {
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages, loading]);
+  }, [messages]);
 
   // Load conversations from LocalStorage once after mount (defer setState
   // out of the synchronous effect body to satisfy react-hooks rules).
@@ -65,9 +63,7 @@ export default function AskAiPage() {
     queueMicrotask(() => {
       if (cancelled || typeof window === "undefined") return;
       try {
-        const stored =
-          localStorage.getItem("imora.ai.conversations") ||
-          localStorage.getItem("imora.ai.conversations");
+        const stored = localStorage.getItem("imora.ai.conversations");
         if (!stored) return;
         const parsed = JSON.parse(stored) as Conversation[];
         if (cancelled) return;
@@ -86,37 +82,10 @@ export default function AskAiPage() {
     };
   }, []);
 
-  const saveConversation = (id: string, updatedMessages: Message[]) => {
-    try {
-      const stored = localStorage.getItem("imora.ai.conversations");
-      const list: Conversation[] = stored ? JSON.parse(stored) : [];
-      
-      const existingIdx = list.findIndex((c) => c.id === id);
-      const now = new Date().toISOString();
-      
-      if (existingIdx > -1) {
-        list[existingIdx].messages = updatedMessages;
-        list[existingIdx].updatedAt = now;
-      } else {
-        const firstUserMsg = updatedMessages.find((m) => m.role === "user")?.content || "New Conversation";
-        const title = firstUserMsg.length > 30 ? firstUserMsg.substring(0, 30) + "..." : firstUserMsg;
-        list.push({
-          id,
-          title,
-          messages: updatedMessages,
-          updatedAt: now
-        });
-      }
-      
-      localStorage.setItem("imora.ai.conversations", JSON.stringify(list));
-      setConversations(list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()));
-    } catch (e) {
-      console.error("Failed to save conversation to localStorage:", e);
-    }
-  };
-  const handleSend = async (textToSend?: string) => {
-    return; // AI Tutor is coming soon
-  };
+  // `saveConversation` and the send handler live in git history, not here.
+  // The composer below is hard-disabled until the tutor ships, so nothing
+  // could reach them — and dead code beside a disabled feature reads as if
+  // the feature half-works. Restore them with the feature.
 
   const handleSelectConversation = (conv: Conversation) => {
     setConversationId(conv.id);
@@ -180,7 +149,7 @@ export default function AskAiPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex-col flex-col">
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Navbar />
       <main className="flex-1 mx-auto w-full max-w-4xl flex flex-col p-6 md:p-8 chat-page-main overflow-hidden">
         {/* Header */}
@@ -261,27 +230,11 @@ export default function AskAiPage() {
                 );
               })}
 
-              {/* AI Typing loading bubble */}
-              {loading && (
-                <div className="flex gap-3 justify-start">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary text-xs font-bold">
-                    AI
-                  </div>
-                  <div className="max-w-[82%] px-4 py-3 rounded-2xl bg-slate-50 border border-border/50 text-foreground rounded-tl-sm">
-                    <div className="flex items-center gap-1.5 py-1">
-                      <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: "0ms" }} />
-                      <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: "150ms" }} />
-                      <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50 animate-bounce" style={{ animationDelay: "300ms" }} />
-                    </div>
-                  </div>
-                </div>
-              )}
-              
               <div ref={messagesEndRef} />
             </div>
 
             {/* Prompt Suggestions Grid (Shows when chat is in its initial state) */}
-            {messages.length === 1 && !loading && (
+            {messages.length === 1 && (
               <div className="shrink-0 p-5 border-t border-border/40 bg-slate-50/20">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-3">Suggested topics</p>
                 <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
