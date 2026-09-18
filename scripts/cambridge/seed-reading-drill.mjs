@@ -49,6 +49,26 @@ if (!doc.data?.group || !doc.data?.passage) {
   process.exit(1);
 }
 
+// One shape check the full validator also makes, repeated here because this is
+// the boundary that matters: 52 drills reached the corpus with their options
+// stored as a map ({"A":"…"}) rather than the list the renderer reads, and every
+// one of them was published by someone who had not run validate first. A guard
+// that lives only in the optional step is a guard for the runs that did not
+// need it. `.length` is exactly what the renderer asks of options, so a map
+// draws no choices at all and the question cannot be answered.
+const badOptions = (doc.data.group.items ?? []).filter(
+  (it) => it.options !== undefined && !Array.isArray(it.options),
+);
+if (badOptions.length) {
+  console.error(
+    `✗ ${badOptions.length} item(s) store options as ${typeof badOptions[0].options}, not a list: ` +
+      `Q${badOptions.map((it) => it.number).join(", Q")}.\n` +
+      `  Expected [{"label":"A","text":"…"}, …]. Published like this the drill renders no ` +
+      `choices and cannot be answered. Run cambridge:validate-reading for the full report.`,
+  );
+  process.exit(1);
+}
+
 doc.id = doc.id ?? id;
 
 if (dryRun) {

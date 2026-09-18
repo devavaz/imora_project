@@ -189,6 +189,35 @@ Visual assets for reading/listening drills: `drills:build-maps`,
 `drills:build-diagrams`, `drills:relabel-plans`, `drills:apply-rewrite`,
 `drills:validate-visual`, `drills:layouts`, `drills:rebuild-counts`.
 
+Corpus repairs — each one dry-runs by default and writes only with `--write`,
+and each exists because the defect it fixes had shipped:
+
+| Script | npm | What it repairs |
+|---|---|---|
+| `repair-question-order.mjs` | `drills:repair-order` | Items out of question order |
+| `repair-items.mjs` | `drills:repair-items` | Items missing from a group's range |
+| `repair-multi-select.mjs` | `drills:repair-multi-select` | One multi-select group holding several pools |
+| `repair-mc-options.mjs` | `drills:repair-mc-options` | Item options stored as a map, so no option renders |
+| `repair-word-limits.mjs` | `drills:repair-word-limits` | A key longer than the limit the instruction states |
+| `repair-long-keys.mjs` | `drills:repair-long-keys` | Keys no limit can fit, and the questions behind them |
+| `repair-matching-choices.mjs` | `drills:repair-matching-choices` | matching_information groups with no option pool of their own |
+| `repair-passage-shape.mjs` | `drills:repair-passage-shape` | Too-few paragraphs, heading lists with no distractor, letters stuck in the prose |
+
+`drills:audit` (`audit-corpus.mjs`) runs `validate-reading-drill` over every
+published drill and groups the findings by rule. `validate-reading-drill` is
+the gate in front of `cambridge:seed-reading`; this is the sweep behind it, and
+it exists because a gate only ever sees the drills someone remembered to check.
+Use `--errors` for the short list, `--json` for a dashboard, `--limit=N` while
+iterating.
+
+`drills:audit-submit` (`audit-submit.ts`) asks the other question — the
+learner's. It builds the answers a flawless candidate would give from each
+drill's own key and puts them through `JSON`, `normalizeAnswers` and
+`scoreGroup`, so anything short of full marks is a mark no learner can earn
+either. TypeScript under `tsx` for the same reason `drills/productive/validate.ts`
+is: a checker that reimplements the marking rules drifts from them silently.
+Covers the listening corpus too. Exits non-zero on a finding.
+
 `drills/productive/` is the content pipeline behind `/drills/writing` and
 `/drills/speaking` — see its `AGENT.md`.
 

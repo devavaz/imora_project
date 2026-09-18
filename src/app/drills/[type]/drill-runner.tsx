@@ -25,6 +25,7 @@ import {
   CdMenuSegment,
   CdPartBanner,
   CdScoringVeil,
+  CdSubmitConfirm,
   candidateIdFrom,
   hasAnswer,
   type CdFontFamily,
@@ -53,8 +54,13 @@ import { parsePackFromPath } from "@/lib/pro/access";
 import { ListeningExam } from "./listening-exam-view";
 
 import { recordPracticeSession } from "@/lib/activity/record";
+import { drillSetSessionInput } from "@/lib/drills/set-session";
+import { answeredCount as sheetAnsweredCount } from "@/lib/drills/sheet-progress";
+import { postJsonWithRetry, readJson } from "@/lib/net/retry-post";
+import { ensureSessionCookie } from "@/lib/session-client";
 
 import type { Drill } from "@/data/drills/types";
+import type { DrillSubmitResult } from "@/lib/drills-wire";
 import { DRILL_SKILL_STORAGE_KEY } from "@/data/drills/constants";
 import { typeImproveNudge } from "@/data/drills/type-coaching";
 import { drillRemark } from "@/lib/drill-remark";
@@ -137,10 +143,6 @@ function formatSource(src: string | null | undefined): string {
   return src;
 }
 
-function isAnswered(v: AnswerValue | undefined): boolean {
-  return hasAnswer(v);
-}
-
 function parseGroupRange(range: unknown): [number, number] | null {
   if (Array.isArray(range) && range.length >= 2) {
     const from = Number(range[0]);
@@ -217,6 +219,13 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   const [showCompletionModal, setShowCompletionModal] = useState(false);
   // Guards the one-time session log on completion (see effect below).
   const hasRecordedRef = useRef(false);
+  // Identifies this run of this set for the practice-session write. A retry of
+  // the same POST carries the same id and dedupes; a different set — or the
+  // same set after "Try again" — carries a new one and is counted. See
+  // `lib/drills/set-session.ts` for what went wrong without it.
+  const runIdRef = useRef(`${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
+  // Open when Submit is pressed with questions still blank.
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   // Passage term to highlight when user opens an answer explanation.
   const [passageHighlight, setPassageHighlight] = useState<string | string[] | null>(null);
   // Auto-evidence terms computed on submission (stored so user can re-show after hiding).
@@ -390,17 +399,35 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     if (!current || submitting || submitted.has(currentIndex)) return;
     setSubmitting(true);
     try {
-      const res = await fetch("/api/drills/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          drillId: current.id,
-          answers: answers[currentIndex] ?? {},
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Submit failed");
+      // Marking is a pure read — the same answers score the same way every
+      // time and the route writes nothing — so a 5xx or a dropped radio is
+      // worth another attempt rather than a toast that loses the drill. Our
+      // readers are on mobile: `retry-post.ts` exists for exactly this leg.
+      const payload = { drillId: current.id, answers: answers[currentIndex] ?? {} };
+      let res = await postJsonWithRetry("/api/drills/submit", payload, { attempts: 3 });
+      // A 401 here is almost always the five-day session cookie expiring while
+      // the drill was open, not a reader who is signed out: the browser still
+      // holds a live Firebase session. Mint a new cookie and mark the sheet,
+      // rather than asking them to sign in and lose the answers they just gave.
+      if (res?.status === 401 && (await ensureSessionCookie({ forceRefresh: true }))) {
+        res = await postJsonWithRetry("/api/drills/submit", payload, { attempts: 2 });
+      }
+      if (!res) {
+        throw new Error(
+          "No connection. Your answers are still here — try Submit again.",
+        );
+      }
+      const data =
+        (await readJson<Partial<DrillSubmitResult> & { error?: string }>(res)) ?? {};
+      if (!res.ok) {
+        // Still 401 after the re-mint above: genuinely signed out, and
+        // "Unauthorized" tells the reader nothing they can act on.
+        throw new Error(
+          res.status === 401
+            ? "Your session expired. Sign in again, then press Submit — your answers are still here."
+            : (data.error ?? "Submit failed"),
+        );
+      }
 
       const keyMap: Record<number, AnswerValue> = {};
       if (data.correctAnswers && typeof data.correctAnswers === "object") {
@@ -431,10 +458,11 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
               : current.group.range[1] - current.group.range[0] + 1,
         },
       }));
-      if (typeof data.transcript === "string" && data.transcript) {
+      const transcript = data.transcript;
+      if (typeof transcript === "string" && transcript) {
         setReviewTranscripts((prev) => ({
           ...prev,
-          [currentIndex]: data.transcript,
+          [currentIndex]: transcript,
         }));
       }
       if (data.answerTimings && typeof data.answerTimings === "object") {
@@ -510,6 +538,25 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     }
   }, [current, currentIndex, answers, submitting, submitted]);
 
+  /**
+   * What the Submit button does.
+   *
+   * Submit used to be disabled until every question was answered, with nothing
+   * on screen to say why: a reader who could not answer one item could neither
+   * finish the drill nor see the answer that would have taught them it. The
+   * full paper has never worked that way — it submits whenever you ask and
+   * confirms first, naming what is still blank — so drills do that now, and
+   * the confirmation only appears when there is something to confirm.
+   */
+  const requestSubmit = useCallback(
+    (allAnswered: boolean) => {
+      if (submitting) return;
+      if (allAnswered) void submitCurrent();
+      else setConfirmSubmitOpen(true);
+    },
+    [submitCurrent, submitting],
+  );
+
   const goNext = useCallback(() => {
     if (currentIndex < drills.length - 1) {
       const next = drills[currentIndex + 1];
@@ -540,6 +587,8 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
     drillOpenedAtRef.current = Date.now();
     setCurrentIndex(0);
     hasRecordedRef.current = false;
+    // A fresh attempt is a fresh session, not a repeat of the one just filed.
+    runIdRef.current = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     router.refresh();
   }, [router]);
 
@@ -646,26 +695,26 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   useEffect(() => {
     if (!done || hasRecordedRef.current) return;
     hasRecordedRef.current = true;
-    void recordPracticeSession({
-      module: "drill",
-      activityType: type,
-      skill: drills[0]?.skill ?? null,
-      source: drills[0]?.source ?? null,
-      label: `${label} drill`,
-      correct: totals.correct,
-      total: totals.total,
-      drillIds: drills.map((d) => d.id),
-      // The column the schema already had for this — `time_spent_seconds` was
-      // written as 0 on every drill session until the runner started timing.
-      durationSeconds: elapsedSec || undefined,
-      details: {
+    void recordPracticeSession(
+      drillSetSessionInput({
+        type,
+        label,
+        skill: drills[0]?.skill ?? null,
+        source: drills[0]?.source ?? null,
+        correct: totals.correct,
+        total: totals.total,
+        drillIds: drills.map((d) => d.id),
+        // The column the schema already had for this — `time_spent_seconds` was
+        // written as 0 on every drill session until the runner started timing.
+        durationSeconds: elapsedSec || undefined,
+        runId: runIdRef.current,
         perDrill: perDrillScores.map((s, idx) => ({
           correct: s.correct,
           total: s.total,
           seconds: secondsPerDrill[idx],
         })),
-      },
-    });
+      }),
+    );
   }, [done, type, label, drills, totals, perDrillScores, secondsPerDrill, elapsedSec]);
 
   // Latest scored progress, mirrored into a ref so the unmount handler below can
@@ -692,19 +741,21 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
       const live = liveRef.current;
       if (live.submittedCount < 1) return;
       hasRecordedRef.current = true;
-      void recordPracticeSession({
-        module: "drill",
-        activityType: type,
-        skill: drills[0]?.skill ?? null,
-        source: drills[0]?.source ?? null,
-        label: `${label} drill`,
-        correct: live.correct,
-        total: live.total,
-        incomplete: true,
-        keepalive: true,
-        drillIds: live.drillIds,
-        details: { perDrill: live.perDrill },
-      });
+      void recordPracticeSession(
+        drillSetSessionInput({
+          type,
+          label,
+          skill: drills[0]?.skill ?? null,
+          source: drills[0]?.source ?? null,
+          correct: live.correct,
+          total: live.total,
+          incomplete: true,
+          keepalive: true,
+          drillIds: live.drillIds,
+          runId: runIdRef.current,
+          perDrill: live.perDrill,
+        }),
+      );
     };
     window.addEventListener("pagehide", flushPartial);
     return () => {
@@ -757,13 +808,11 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
       ? drillRemark(currentScore.correct, currentScore.total)
       : null;
 
-  // Submit is only enabled once every fillable question is answered.
+  // How much of this drill is filled in. Drives the Submit confirmation, not
+  // whether Submit works — see `requestSubmit`.
   const curAnswers = answers[currentIndex] ?? {};
   const expectedNums = expectedQuestionNumbers(current.group);
-  let answeredCount = 0;
-  for (const q of expectedNums) {
-    if (isAnswered(curAnswers[q])) answeredCount += 1;
-  }
+  const answeredCount = sheetAnsweredCount(current.group, curAnswers, expectedNums);
   const allAnswered = expectedNums.length > 0 && answeredCount >= expectedNums.length;
   const fontZoom = fontSize === "sm" ? 0.9 : fontSize === "lg" ? 1.2 : 1;
   const rightPercent = 100 - leftPercent;
@@ -787,8 +836,8 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
           answers={curAnswers}
           onAnswer={handleAnswer}
           submitted={isSubmitted}
-          allAnswered={allAnswered}
           score={currentScore}
+          unanswered={Math.max(0, expectedNums.length - answeredCount)}
           onSubmit={() => void submitCurrent()}
           onNext={goNext}
           onPrevDrill={goPrevDrill}
@@ -1149,12 +1198,8 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
               !isSubmitted
                 ? {
                     label: submitting ? "Scoring…" : "Submit",
-                    onClick: () => {
-                      if (!allAnswered) return;
-                      void submitCurrent();
-                    },
+                    onClick: () => requestSubmit(allAnswered),
                     loading: submitting,
-                    disabled: !allAnswered,
                   }
                 : isLast
                   ? {
@@ -1171,6 +1216,24 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
           />
 
           <CdScoringVeil open={submitting} />
+
+          {/* Inside the shell on purpose: the overlay is `absolute inset-0`, so
+              outside it there is nothing for it to cover. The paper's own
+              dialog and wording, so a reader who has sat one of our tests
+              already knows what it asks — and only ever opened with blanks
+              outstanding, since a finished drill submits on the first press. */}
+          <CdSubmitConfirm
+            open={confirmSubmitOpen && !isSubmitted}
+            title="Submit drill?"
+            confirmLabel="Submit"
+            unanswered={Math.max(0, expectedNums.length - answeredCount)}
+            markedCount={Object.values(markedQuestions).filter(Boolean).length}
+            onCancel={() => setConfirmSubmitOpen(false)}
+            onConfirm={() => {
+              setConfirmSubmitOpen(false);
+              void submitCurrent();
+            }}
+          />
         </CdExamShell>
       </div>
       )}

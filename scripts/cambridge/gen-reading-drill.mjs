@@ -386,6 +386,14 @@ TYPE: multiple_choice
   5.3%, so assume you are over-reaching for them and cut every one you can.
 - Answers follow passage order. Vary the correct letter across questions.
 - Each item carries "evidence" = the verbatim sentence proving the key.
+- options is a LIST of objects, never a map keyed by letter:
+    "options":[{"label":"A","text":"…"},{"label":"B","text":"…"},
+               {"label":"C","text":"…"},{"label":"D","text":"…"}]
+  A map — {"A":"…","B":"…"} — is the shape this spec used to invite by naming
+  the field and not the shape, and 209 questions across 52 drills shipped that
+  way. The renderer asks options for its .length, which a map does not have, so
+  every one of them drew no choices at all and could not be answered. Write the
+  list.
 - instructions: "Choose the correct letter, A, B, C or D."`,
 
     multiple_choice_multi: `

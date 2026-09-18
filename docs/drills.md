@@ -46,6 +46,229 @@ its header: an image that resolves, more lettered positions than questions
 (the UCLES sample plan offers 9 for 5), a key that does not run in alphabetical
 order, and audio that never names the letter.
 
+## The corpus has to be swept, not just gated
+
+**`validate-reading-drill` is a gate; `drills:audit` is the sweep.** The gate
+sits in front of `cambridge:seed-reading` and judges one drill, so it only ever
+saw the drills someone remembered to run it on — and 143 published drills
+carried an ERROR it would have printed. `scripts/drills/audit-corpus.mjs` runs
+it over all 1,038 and groups findings by rule rather than by drill, because
+that is the shape of the decision: forty drills failing one rule is one fix,
+and one drill failing forty is a different conversation.
+
+It spawns the validator per drill rather than importing it — that script is a
+top-level program over one drill, and rewriting it into a library to save
+process startup would put the checks themselves at risk. What it does avoid is
+the network: the validator loads the whole corpus on every run to compare a
+drill against its peers, so the audit snapshots that query once into
+`DRILL_CORPUS_CACHE` and every child reads the file.
+
+Running it found two bugs in the validator before it found anything else, both
+invisible to a one-drill run:
+
+- **A check that fails what it means to spare.** The single-block summary rule
+  hard-fails a *new* draft and warns on a shipped one, and it told them apart
+  by the draft file's mtime. A published drill has no draft file, so `statSync`
+  threw and the catch called it fresh — every live summary failed a rule
+  written to grandfather it, 46 of them. No path means nothing to date, which
+  means not fresh.
+- **A rule that fires where the thing is not used.** Paragraph letters are the
+  answer pool for the two types that point at a paragraph and decoration
+  everywhere else; warned unconditionally, it fired on 188 drills of which 186
+  have no use for a label. A warning at that hit rate stops being read.
+
+And one finding that was not a defect at all: 44 of the 83 multi-select drills
+carry no per-item prompt, because a real paper prints that question as the
+instruction above the options — "Which TWO features of the 'flow state' are
+mentioned in the text? Choose TWO letters, A–E." The renderer prints the
+instruction line, so the candidate is asked the question; adding a prompt would
+print it twice. The rule now excuses it only when the instructions actually
+carry a question, and `cd-questions.test.tsx` holds the rendering that
+conclusion rests on. Which is the point: whether a row is a defect is a
+question about the screen, and the only way to answer it is to render.
+
+## Submitting is its own corpus check, and its own failure surface
+
+**`drills:audit` judges how a drill is made; `drills:audit-submit` asks the
+learner's question** — when I press Submit, does what I typed reach the marker,
+and does the key it is marked against agree? `scripts/drills/audit-submit.ts`
+answers it by *being* the submit path rather than describing it: it builds the
+answers a flawless candidate would give from each drill's own key and puts them
+through `JSON`, `normalizeAnswers` and `scoreGroup` — the three things that
+actually stand between a keystroke and a mark. Anything short of full marks is a
+mark no learner can earn either. All 1,497 published drills (1,038 reading, 459
+listening) come back clean; run it after any change to the marker, the wire or
+the corpus.
+
+It is TypeScript under `tsx` for the reason `drills/productive/validate.ts` is:
+a checker that reimplements the marking rules drifts from them, silently, and
+the drift only shows up as a learner losing a mark they answered correctly.
+
+The faults it looks for are the ones that render and mark *silently* — a
+question numbered outside 1–40 (`normalizeAnswers` drops it, so the answer never
+reaches the marker), a question in range with no key (a mark nobody can score,
+counted in the denominator anyway), a range and an item list that disagree, and
+a key naming an option the drill does not print.
+
+### What the submit path itself got wrong
+
+The corpus was clean; the path around it was not. Four faults, each of which
+cost a learner work they had already done:
+
+- **Two different drills could share one practice-session key.** With no
+  explicit `submit_id`, `recordPracticeSession` derives one from module +
+  source + question type, and 88 of the 1,038 reading drills share a (source,
+  question type) pair with another — seven `short_answer` drills all read
+  "original". Two of them finished inside the three-minute dedupe window
+  collapsed into one write: the second earned no XP, advanced no streak, never
+  reached the attempts feed, never marked its drills done on the account and
+  never ticked the plan task that asked for it. Nothing failed — the write
+  returned `duplicate: true` and the browser, which does not read the reply,
+  carried on. `lib/drills/set-session.ts` now gives each run of the runner its
+  own id; a network retry re-sends the same one, so the write stays idempotent
+  where it should be. The productive drills reached this conclusion first
+  (`drillSessionInput`), and the reading runner never got the fix.
+- **A database blip told the learner their drill did not exist.**
+  `getDrillById` caught every error and returned `null`, the Pro gate read that
+  as "no such drill", and `/api/drills/submit` answered **404** — the one status
+  a client is right never to retry — for a drill the learner was looking at.
+  The db client raises a saturated pool as a *retryable* error precisely so the
+  route can answer 503. It does now, and so does `/api/drills/item`. The same
+  applies to the Pro check: a profile read that fails is not proof a learner is
+  not Pro, and "Pro required" sends a paying customer to the pricing page with
+  their attempt lost, so `readUserPro` reports `degraded` and the route answers
+  503.
+- **Submit was dead until every question was answered.** The full paper has
+  never worked that way — it submits whenever asked and confirms first, naming
+  what is blank — but a drill hard-disabled the button with nothing on screen to
+  say why, so a reader who could not answer one item could neither finish the
+  drill nor see the answer that would have taught them it. Both runners now use
+  the paper's own `CdSubmitConfirm`, and only when something is outstanding.
+- **A multi-select counted as complete on the first tick.** The renderer mirrors
+  the selected array across every question number in the range so the navigator
+  can tick them all, so counting numbers that hold an answer said "2 of 2" when
+  one box was ticked: the set submitted as finished and the second mark was
+  simply lost. `lib/drills/sheet-progress.ts` counts the ticks.
+
+Marking is a pure read — the same answers score the same way every time and the
+route writes nothing — so the runner now sends it through `postJsonWithRetry`,
+and a 401 (the five-day session cookie expiring while the drill was open, not a
+reader who is signed out) re-mints the cookie and marks the sheet instead of
+asking them to sign in and lose it.
+
+## Evidence cannot be backfilled by search
+
+**451 drills have no `evidence`, so "why?" does nothing on them, and the
+obvious repair does not work.** The tempting fix is to search the passage for
+the sentence that best matches the prompt — cheap, and for `matching_information`
+it can even be restricted to the paragraph the key already names, so a miss
+still lands in the right region.
+
+Measured against the 54 matching_information items that *do* carry authored
+evidence, best-overlap scoring reproduced it exactly 20% of the time and picked
+a different sentence **56%** of the time. The reason is the task itself: a
+matching prompt is a deliberate paraphrase, sharing as little vocabulary with
+its target as the author can manage. "The lack of understanding about what
+gives the storm its distinctive tint" points at "the exact chemical processes
+causing this vivid coloration are still a mystery" and shares not one content
+word with it. Lexical overlap is not weak here, it is anti-correlated with the
+answer.
+
+So evidence stays an authoring output — `cambridge:gen-reading` writes it with
+the passage in hand — and the backlog is a generation run, not a repair script.
+Recorded here so the next person does not spend the afternoon rediscovering it,
+and so nobody ships a highlight that is wrong more often than right. A wrong
+highlight is worse than an absent one: it teaches the passage says something it
+does not.
+
+## The options have to reach the screen
+
+**An option stored as a map is an option that never renders.** `options` is
+`Choice[]` — `[{ label: "A", text: "…" }]` — and 209 items across 52 live
+drills held `{ "A": "…", "B": "…" }` instead. The two are indistinguishable
+until something asks for `.length`, and `CdQuestions` is what asks:
+`(item.options?.length ? item.options : group.choices) ?? []`. On a map that
+length is `undefined`, so it fell through to `group.choices` — which a
+`multiple_choice` group does not carry, every option being per-item — and drew
+an empty list. The candidate got the stem, no radio rows, and no way to answer.
+80% of the reading multiple-choice pool shipped that way. `drills:repair-mc-options`
+converts them; `validate-reading-drill` already called the shape an error.
+
+Two things this cost beyond the 209 questions, both worth remembering:
+
+- **A validator that dies mid-run reports nothing.** The same malformed shape
+  crashed `validate-reading-drill` on `item.options.map(...)` a few checks
+  later, so the drill it was meant to catch is precisely the drill it could not
+  finish auditing. It now reads options through the same `optionsOf`
+  normalisation the repair scripts use, and lets the shape error do the
+  complaining.
+- **A census cannot count what it cannot parse.** `validate-keys` derives pool
+  width from the options, so those 52 drills were *absent from the balance
+  table* — reading multiple choice read n=96 and flat. With them counted it was
+  n=305 and B 44%, χ²=97.5: a student who always picked B scored 44% without
+  reading the passage. `rebalance-keys` flattened it to 25/25/25/25. A green
+  check on a sample that silently excludes the broken fifth is not a green
+  check.
+
+## A key the instructions forbid
+
+**"Choose NO MORE THAN TWO WORDS" over a key of "volatile organic compounds"
+is not a hard question, it is an impossible one.** A candidate who obeys the
+instruction cannot produce the answer and one who ignores it is marked right,
+so the instruction teaches the wrong habit either way. 51 questions across 43
+drills were keyed past their own limit, and 14 more carried a key that never
+occurred in the passage at all — a British spelling for a passage written in
+American ("millimetres" for "millimeters"), "hundreds to thousands" for a
+passage that says "hundreds or thousands".
+
+The key is the part that must not move: it was lifted from the passage, and
+the three-word ones are indivisible ("regulatory T cells", "line of sight",
+"Park Cool Island"). So `drills:repair-word-limits` widens the *instruction*
+instead, preferring the number clause ("…TWO WORDS AND/OR A NUMBER", which
+fixes a key like "2 and 5" without moving the word cap) over a wider cap, and
+never going past THREE — the ceiling a real Academic Reading paper prints.
+`group.wordLimit` and `group.instructions` both carry the limit and both move,
+or the screen contradicts itself.
+
+What no limit could fit went to `drills:repair-long-keys`, one decision per
+question against the passage. Keys shorten to the span a candidate would
+actually write, keeping the long form as an accepted alternate — an array key
+is "any of these" to `isAnswerCorrect`, and review prints it joined with " / ",
+so the list stays to two or three with the in-limit form first. Three questions
+turned out to be asking for two facts at once ("When were the first stone tools
+developed, and where?"); those have no three-word answer and the limit was
+never what was wrong, so the question was narrowed rather than the limit
+widened.
+
+**A short answer may be a composition of lifts.** "Name two materials" is
+answered "bark and hemp" and "Who, and in what year?" is answered "Richard
+Thompson 2004" — neither phrase is printed anywhere, both are right, and the
+flat verbatim check called them fabricated. `validate-reading-drill` now splits
+a `short_answer` key on the joiner and on a trailing year before giving up, and
+requires every *part* to be verbatim. A completion gap gets no such licence: it
+is one contiguous lift by definition, which is why "3.3 million years ago
+Lomekwi" — passage words in an order the passage never uses — still fails.
+
+## Punctuation is the candidate's business
+
+**A key of "continuous, stable electrical current" demanded the comma.** The
+same four words typed plainly scored nothing, and a key of "30,000" rejected
+"30000". `comparable()` already folded a hyphen to a space and dropped the
+habitual trailing full stop; it left every other mark standing, on both the
+key and the typed answer, so the two could only agree if the candidate
+reproduced the author's punctuation exactly. It now closes a comma between
+digits (a thousands separator is not a word boundary), turns any other comma
+into a space, and folds en and em dashes in with the hyphen — a key printed
+"1989–90" has to accept the "1989-90" a keyboard actually produces.
+
+Twenty stored keys carry a comma and one carries an en dash, so the blast
+radius was small; the reason to fix it in the comparator rather than by adding
+spellings to those twenty-one keys is that the next authored key would have
+had the same problem, and a second spelling reads as a typo where review prints
+the alternates joined with " / ". `scoring.test.ts` covers each case, including
+that "stable electrical current" is still *not* the same answer as
+"continuous, stable electrical current".
+
 ## Answer-key balance
 
 **The same defect one level up: a corpus whose keys favour a letter.** A map

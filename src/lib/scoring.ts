@@ -13,15 +13,29 @@ export function normalize(value: string): string {
 }
 
 /**
- * Comparison form for free-text answers: `normalize`, plus the two things
+ * Comparison form for free-text answers: `normalize`, plus the things
  * Cambridge's own keys treat as equivalent — a hyphen is a space
  * ("water-fall" / "water fall") and the trailing full stop a candidate types
  * out of habit is not part of the answer.
+ *
+ * Punctuation inside the answer is the candidate's business, not the key's.
+ * A key of "continuous, stable electrical current" used to demand the comma,
+ * so a candidate who wrote the same four words without it was marked wrong;
+ * "30,000" demanded the separator, so "30000" was wrong. Both sides run
+ * through here, so dropping the mark from both is what makes them agree.
+ * A comma between digits closes up (a thousands separator is not a word
+ * boundary) and any other comma becomes a space.
  */
 function comparable(value: string): string {
   return normalize(
     value
+      // En and em dashes are the hyphen's typographic siblings, and a keyboard
+      // gives a candidate the hyphen: a key printed "1989–90" must accept
+      // "1989-90". Folded together, then to a space, as the hyphen already was.
+      .replace(/[\u2013\u2014]/g, "-")
       .replace(/-/g, " ")
+      .replace(/(\d),(\d)/g, "$1$2")
+      .replace(/,/g, " ")
       .replace(/\.\s*$/, "")
       // A currency symbol binds to its amount. The key writes the symbol as
       // its own optional group -- `(£) 250` -- which expands to "£ 250", and

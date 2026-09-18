@@ -21,7 +21,7 @@
  *
  * `origin` says where a drill came from so a writer can put it back.
  */
-import { readFileSync, readdirSync, existsSync, mkdirSync, unlinkSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { EPISODES_DIR, loadEpisodes } from "./tts-episodes.mjs";
 import { fileURLToPath } from "node:url";
@@ -138,11 +138,22 @@ export async function neonReadingDrills() {
 /**
  * The live reading drills in full — passage included — for tools that patch
  * a row or compare passages. `doc` is the same shape a draft file has.
+ *
+ * `DRILL_CORPUS_CACHE` points at a JSON snapshot of this query. It exists for
+ * one caller: `audit-corpus` runs the per-drill validator over all 1,038 rows,
+ * and the validator loads the whole corpus on every run to compare a drill
+ * against its peers. A thousand round trips for a thousand identical answers
+ * is the difference between a sweep somebody runs and one nobody does — and a
+ * sweep nobody runs is why 52 unanswerable drills sat in the corpus. The
+ * snapshot is written on the first miss and read thereafter; unset the
+ * variable and nothing changes.
  */
 export async function neonReadingDrillDocs() {
+  const cache = process.env.DRILL_CORPUS_CACHE;
+  if (cache && existsSync(cache)) return JSON.parse(readFileSync(cache, "utf8"));
   const sql = await sqlClient();
   const rows = await sql`SELECT id AS row_id, data FROM documents WHERE collection = 'drills'`;
-  return rows
+  const docs = rows
     .filter((r) => r.data?.data?.group)
     .map((r) => ({
       id: r.data.id ?? r.row_id,
@@ -153,6 +164,11 @@ export async function neonReadingDrillDocs() {
       group: r.data.data.group,
       answers: r.data.data.answers ?? {},
     }));
+  if (cache) {
+    mkdirSync(dirname(cache), { recursive: true });
+    writeFileSync(cache, JSON.stringify(docs));
+  }
+  return docs;
 }
 
 /** One live drill by id (document id first, then the `id` field), or null. */

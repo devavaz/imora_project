@@ -43,6 +43,22 @@ const PEERS = (await neonReadingDrillDocs()).filter(
   (d) => d.id !== id && d.rowId !== id,
 );
 
+/**
+ * An item's options as a list, whatever shape they are stored in.
+ *
+ * `options` is `Choice[]` by contract, and the shape check below errors on
+ * anything else — but erroring is not the same as surviving. 52 live drills
+ * stored the map (`{ "A": "…" }`) instead, and every later check here read
+ * `item.options.map(...)` directly, so the run died on the first one and
+ * reported none of the rest. A validator that cannot finish on the drills it
+ * is meant to catch is how those 52 stayed unseen. Read through this; let the
+ * shape error do the complaining.
+ */
+const optionsOf = (o) =>
+  Array.isArray(o) ? o
+  : o && typeof o === "object" ? Object.entries(o).map(([label, text]) => ({ label, text }))
+  : [];
+
 const VALID_TYPES = [
   "true_false_not_given","yes_no_not_given","matching_headings","matching_information",
   "matching_features","multiple_choice","multiple_choice_multi","sentence_completion",
@@ -113,9 +129,18 @@ else {
   if (!Array.isArray(passage.paragraphs) || passage.paragraphs.length < 3)
     err(`data.passage.paragraphs must be array of ≥3 items (got ${passage.paragraphs?.length ?? 0})`);
   else {
+    // Paragraph letters are the answer pool for the two types that point at a
+    // paragraph, and decoration for every other type — nobody matches a letter
+    // in a table-completion drill. Warned unconditionally, this fired on 188
+    // drills of which 186 have no use for a label, which is how a warning
+    // stops being read at all.
+    const NEEDS_PARAGRAPH_LETTERS = ["matching_information", "matching_headings"];
     const labeled = passage.paragraphs.filter(p => p.label);
-    if (labeled.length !== passage.paragraphs.length)
-      warn("some paragraphs are missing labels (A, B, C …)");
+    if (
+      labeled.length !== passage.paragraphs.length &&
+      NEEDS_PARAGRAPH_LETTERS.includes(raw.question_type)
+    )
+      warn("some paragraphs are missing labels (A, B, C …) — this type answers with one");
     passage.paragraphs.forEach((p, i) => {
       if (!p.text || p.text.length < 40)
         warn(`paragraph ${i} text is very short (${p.text?.length ?? 0} chars)`);
@@ -159,7 +184,19 @@ else {
       // a drawing actually exists to carry the numbers.
       const labelsOnImage =
         (group.type === "diagram_labeling" || group.type === "map_labeling") && !!group.imageUrl;
-      if (!item.prompt && !labelsOnImage) err(`items[${i}].prompt missing`);
+      // A multi-select group is ONE question over one pool, and a real paper
+      // prints that question as the instruction above the options — "Which TWO
+      // features of the 'flow state' are mentioned in the text? Choose TWO
+      // letters, A–E." The per-item prompt is then empty by design, and 44 of
+      // the 83 multi-select drills are written that way. `CdQuestions` renders
+      // the instruction line, so the candidate is asked the question; demanding
+      // a prompt as well would print it twice. Only excused when the
+      // instructions actually carry a question — an instruction of bare
+      // "Choose TWO letters, A–E." asks nothing, and that IS a missing prompt.
+      // `cd-questions.test.tsx` holds the rendering this leans on.
+      const askedInInstructions =
+        group.type === "multiple_choice_multi" && /\?/.test(String(group.instructions ?? ""));
+      if (!item.prompt && !labelsOnImage && !askedInInstructions) err(`items[${i}].prompt missing`);
       // A NOT GIVEN answer has no proof to quote — that is the definition — but
       // it does have a *near miss*: the line the statement comes closest to,
       // which still never states it. That is what a teacher points at, and the
@@ -232,9 +269,18 @@ else {
         err("table_completion: context must use pipe `|` column separators");
       }
       if (group.type === "summary_completion" && classified.layout === "single-block") {
-        // Hard fail for new reading summaries — walls of text are the monotony bug
+        // Hard fail for new reading summaries — walls of text are the monotony
+        // bug — but only for *new* ones: a shipped drill is grandfathered to a
+        // warning, because the rule arrived after it did.
+        //
+        // "New" was read off the draft file's mtime, and a published drill has
+        // no draft file: `path` is undefined under --live, `statSync` threw,
+        // and the catch called it fresh. So every live summary failed a check
+        // written to spare it, and the corpus audit opened with 46 errors that
+        // the rule itself did not intend. No path means nothing to date, which
+        // means not fresh.
         let fresh = process.env.LAYOUT_VARIETY_STRICT === "1";
-        if (!fresh) {
+        if (!fresh && path) {
           try {
             fresh = Date.now() - statSync(path).mtimeMs < 48 * 60 * 60 * 1000;
           } catch {
@@ -353,7 +399,30 @@ if (group && passageBody && answers && typeof answers === "object") {
 
     if (COMPLETION_TYPES.includes(group.type)) {
       if (!variants.some((v) => normText(v) && passageBody.includes(normText(v)))) {
-        err(`answers[${num}]=${JSON.stringify(raw)} does not occur in the passage — completion answers must be lifted verbatim`);
+        // A short answer may be a COMPOSITION of lifts rather than one span:
+        // "Name two materials" is answered "bark and hemp", and "Who, and in
+        // what year?" is answered "Richard Thompson 2004". Neither phrase is
+        // printed anywhere, both are right, and the flat check called all of
+        // them fabricated. So for short_answer only, split on the joiner and
+        // on a trailing year/number, and require every PART to be verbatim.
+        // A completion gap gets no such licence: it is one contiguous lift by
+        // definition, and "3.3 million years ago Lomekwi" — words of the
+        // passage in an order the passage never uses — still fails here.
+        const composed =
+          group.type === "short_answer" &&
+          variants.some((v) => {
+            const parts = String(v)
+              .split(/\s*,\s*|\s+and\s+/i)
+              .flatMap((p) => {
+                const m = /^(.*\S)\s+([\d][\d.,\u2013\u2014-]*)$/.exec(p.trim());
+                return m ? [m[1], m[2]] : [p];
+              })
+              .map(normText)
+              .filter(Boolean);
+            return parts.length > 1 && parts.every((p) => passageBody.includes(p));
+          });
+        if (!composed)
+          err(`answers[${num}]=${JSON.stringify(raw)} does not occur in the passage — completion answers must be lifted verbatim`);
       }
       if (limit) {
         const count = (v) => {
@@ -375,7 +444,7 @@ if (group && passageBody && answers && typeof answers === "object") {
 
     if (group.type === "multiple_choice") {
       const item = (group.items ?? []).find((it) => String(it.number) === String(num));
-      const opts = new Set((item?.options ?? []).map((o) => String(o.label ?? o).toUpperCase()));
+      const opts = new Set(optionsOf(item?.options).map((o) => String(o.label ?? o).toUpperCase()));
       if (opts.size && variants.every((v) => !opts.has(String(v).trim().toUpperCase())))
         err(`answers[${num}]=${JSON.stringify(raw)} is not one of the options for Q${num}`);
     }
@@ -537,7 +606,7 @@ if (group && passageBody && answers && typeof answers === "object") {
   if (group.type === "multiple_choice_multi") {
     const pools = new Set(
       (group.items ?? [])
-        .map((it) => (it.options ?? []).map((o) => String(o.text ?? o)).join("|"))
+        .map((it) => optionsOf(it.options).map((o) => String(o.text ?? o)).join("|"))
         .filter(Boolean),
     );
     if (pools.size > 1)
@@ -552,7 +621,7 @@ if (group && passageBody && answers && typeof answers === "object") {
         `multiple_choice_multi answers differ across the range (${[...keys].join(" vs ")}) — one shared pool means ` +
         `one answer array, repeated for every question number in group.range.`,
       );
-    const pool = (group.items?.[0]?.options ?? group.choices ?? []).length;
+    const pool = (optionsOf(group.items?.[0]?.options).length || (group.choices ?? []).length);
     const span = (group.range?.[1] ?? 0) - (group.range?.[0] ?? 0) + 1;
     if (pool && span && pool <= span)
       err(`multiple_choice_multi offers ${pool} options for ${span} answers — there must be distractors`);
@@ -568,7 +637,7 @@ if (group && passageBody && answers && typeof answers === "object") {
     const ABSOLUTE = /\b(only|always|never|exclusively|solely|all of|none of|entirely)\b/i;
     for (const it of group.items ?? []) {
       const key = String(answers?.[String(it.number)] ?? "").trim().toUpperCase();
-      for (const o of it.options ?? []) {
+      for (const o of optionsOf(it.options)) {
         if (String(o.label).toUpperCase() === key) continue;
         if (ABSOLUTE.test(String(o.text ?? "")))
           warn(
@@ -578,7 +647,7 @@ if (group && passageBody && answers && typeof answers === "object") {
       }
     }
     for (const it of group.items ?? []) {
-      const n = (it.options ?? []).length;
+      const n = optionsOf(it.options).length;
       if (n && n !== 4)
         warn(`Q${it.number} offers ${n} options — Academic Reading MC is A–D in 91% of real papers (3 options is a Listening shape)`);
     }

@@ -165,3 +165,34 @@ describe("scoreGroup", () => {
     expect(scoreGroup(g, {}, { 1: "x", 2: "y", 3: "z" })).toBe(0);
   });
 });
+
+describe("punctuation the candidate is not required to reproduce", () => {
+  // Every case here is a real stored key. The comma ones were marked wrong
+  // until `comparable` stopped demanding the mark: a key of "continuous,
+  // stable electrical current" required the comma, and "30,000" required the
+  // separator, so the same words typed plainly scored nothing.
+  it("accepts a comma between words, present or absent, on either side", () => {
+    expect(isAnswerCorrect("continuous stable electrical current", "continuous, stable electrical current")).toBe(true);
+    expect(isAnswerCorrect("continuous, stable electrical current", "continuous stable electrical current")).toBe(true);
+    expect(isAnswerCorrect("centuries if not millennia", "centuries, if not millennia")).toBe(true);
+    expect(isAnswerCorrect("large sensitive ears", "large, sensitive ears")).toBe(true);
+    expect(isAnswerCorrect("nine zero four six two", "nine, zero, four, six, two")).toBe(true);
+  });
+
+  it("closes a thousands separator rather than splitting the number", () => {
+    expect(isAnswerCorrect("30000 degrees Fahrenheit", "30,000 degrees Fahrenheit")).toBe(true);
+    expect(isAnswerCorrect("30,000 degrees Fahrenheit", "30000 degrees Fahrenheit")).toBe(true);
+    // …and does not quietly equate two different numbers.
+    expect(isAnswerCorrect("30 000 degrees Fahrenheit", "31,000 degrees Fahrenheit")).toBe(false);
+  });
+
+  it("treats an en dash as the hyphen a keyboard actually produces", () => {
+    expect(isAnswerCorrect("Tim Berners-Lee 1989-90", "Tim Berners-Lee 1989–90")).toBe(true);
+    expect(isAnswerCorrect("1989–90", "1989-90")).toBe(true);
+  });
+
+  it("still tells different answers apart", () => {
+    expect(isAnswerCorrect("stable electrical current", "continuous, stable electrical current")).toBe(false);
+    expect(isAnswerCorrect("centuries", "centuries, if not millennia")).toBe(false);
+  });
+});

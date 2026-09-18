@@ -307,9 +307,25 @@ function DrillRunnerLoader({
     setError(null);
     void (async () => {
       try {
-        const res = await fetch(`/api/drills/item?id=${encodeURIComponent(drillId)}`);
-        if (!res.ok) {
-          if (!cancelled) setError(res.status === 404 ? "Drill not found" : "Could not load drill");
+        // Opening a drill is a read, so a 5xx or a dropped radio is worth
+        // asking again — the route answers 503 rather than 404 when the
+        // database is briefly out of reach, precisely so this can. Three
+        // attempts, backing off, then the reader is told.
+        let res: Response | null = null;
+        for (let attempt = 1; attempt <= 3 && !cancelled; attempt += 1) {
+          try {
+            res = await fetch(`/api/drills/item?id=${encodeURIComponent(drillId)}`);
+            if (res.status < 500) break;
+          } catch {
+            res = null;
+          }
+          if (attempt < 3) await new Promise((r) => setTimeout(r, 400 * attempt));
+        }
+        if (cancelled) return;
+        if (!res || !res.ok) {
+          if (!cancelled) {
+            setError(res?.status === 404 ? "Drill not found" : "Could not load drill");
+          }
           return;
         }
         const data = (await res.json()) as { drill: Drill };

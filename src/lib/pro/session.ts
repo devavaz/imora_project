@@ -15,21 +15,39 @@ export async function getSessionIsPro(): Promise<boolean> {
   return getUserIsPro(user.uid);
 }
 
+/**
+ * Pro status **and whether it was actually read**.
+ *
+ * `getUserIsPro` below answers `false` when the profile read fails, which is
+ * the right call for a gate in front of content: never hand out paid material
+ * on an error. It is the wrong answer for a gate in front of *work the learner
+ * has already done*. A learner submitting a drill during a connection spike
+ * was told "Pro required" — a sentence about their account, for an event that
+ * had nothing to do with their account — and the attempt was lost. Callers
+ * that are about to refuse someone their own score read `degraded` and answer
+ * 503 instead, so the browser retries rather than the reader re-buying.
+ */
+export const readUserPro = cache(
+  async (uid: string): Promise<{ isPro: boolean; degraded: boolean }> => {
+    try {
+      const snap = await db.collection("profiles").doc(uid).get();
+      if (!snap.exists) return { isPro: false, degraded: false };
+      return { isPro: isProActive(snap.data()), degraded: false };
+    } catch (error) {
+      // A read failure is NOT proof the user is free — it downgrades a paying
+      // customer to the paywall. We still fail closed (never hand out paid
+      // content on an error), but it must be visible in logs, because the
+      // symptom users report is "I'm Pro and the app is locked" with nothing
+      // recorded anywhere to explain it.
+      console.error("[pro.getUserIsPro] profile read failed; denying Pro for", uid, error);
+      return { isPro: false, degraded: true };
+    }
+  },
+);
+
 /** Per-request dedupe — exam shell + audio gate often both need Pro status. */
 export const getUserIsPro = cache(async (uid: string): Promise<boolean> => {
-  try {
-    const snap = await db.collection("profiles").doc(uid).get();
-    if (!snap.exists) return false;
-    return isProActive(snap.data());
-  } catch (error) {
-    // A read failure is NOT proof the user is free — it downgrades a paying
-    // customer to the paywall. We still fail closed (never hand out paid
-    // content on an error), but it must be visible in logs, because the
-    // symptom users report is "I'm Pro and the app is locked" with nothing
-    // recorded anywhere to explain it.
-    console.error("[pro.getUserIsPro] profile read failed; denying Pro for", uid, error);
-    return false;
-  }
+  return (await readUserPro(uid)).isPro;
 });
 
 /**
