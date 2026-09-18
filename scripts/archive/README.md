@@ -11,7 +11,7 @@ nowhere else — there is no second archive under a domain folder.
 
 | Folder | What it did |
 |---|---|
-| `admission/` | `uni-backfill-isced.mjs` — coded the eighteen university records that predate `UniProgram.isced` from a table, once. |
+| `admission/` | `uni-backfill-isced.mjs` — coded the eighteen university records that predate `UniProgram.isced` from a table, once. `packages-data/` is the hand-written Singapore package: `build-singapore.mjs` and `singapore-l1.mjs` wrote `src/data/admission/lessons/singapore/**` block-by-block through `builder-helper.mjs`, once, before the country moved onto the dossier pipeline the other packages use. |
 | `bbc/` | The one-time split of a single `episodes.json` into `content/podcast/episodes/<id>.json`, plus a demo-page builder. |
 | `cambridge/` | Per-book import and repair passes: `rebuild-c10`, `build-exam-essentials-1`, the Trainer structurer and answer writer, the Road-to-IELTS transcript injector, a page-image extractor, and `extract-reading-from-pdf.py` — the pymupdf column-aware passage extractor that `npm run cambridge:ocr` replaced. `per-book-fixers/` is the Python half — verbatim-text and layout repairs whose edits are already committed to `src/data/cambridge/books`. Superseded by `scripts/cambridge/cli.mjs` and the OCR pipeline. |
 | `courses/` | `fold-exam-tail.mjs` — folded a trailing exam section into the lesson bodies once. |
