@@ -117,7 +117,7 @@ export default function Footer() {
                 per step of the journey the landing page opens with, in the
                 same order. */}
             <p className="mt-5 text-[14.5px] leading-[1.6] text-neutral-500">
-              IELTS on real Cambridge papers with AI marking, 29 study
+              IELTS on real Cambridge papers with AI marking, 33 study
               destinations, admission mentoring, and 55 career maps — the whole
               way from a band to the job it was for.
             </p>

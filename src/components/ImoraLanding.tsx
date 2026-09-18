@@ -37,7 +37,7 @@ const AuthModal = dynamic(() => import("@/components/AuthModal"), { ssr: false }
 const CLOSING_FIGURES: ReadonlyArray<[figure: string, caption: string]> = [
   ["206", "Practice papers"],
   ["4", "Skills marked by AI"],
-  ["29", "Destinations"],
+  ["33", "Destinations"],
   ["55", "Career maps"],
 ];
 
@@ -255,7 +255,7 @@ export default function ImoraLanding() {
                 task-types.ts`.
 
             5 · Destinations — `/admission`
-                29 country tracks with published fee, entry score and closing
+                33 country tracks with published fee, entry score and closing
                 month, read against the band you have today. 7 of the 29 are
                 NOT gated on IELTS (Austria German, Japan JLPT, China HSK, US
                 TOEFL, France, Spain, Czechia) — the exam label must always

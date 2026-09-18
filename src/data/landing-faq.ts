@@ -38,7 +38,7 @@ export interface LandingFaq {
 export const LANDING_FAQ: readonly LandingFaq[] = [
   {
     q: "What is Imora?",
-    a: "Imora is an education and career guidance platform for students in Uzbekistan. It covers the whole path in one place: IELTS preparation on real Cambridge tests with AI marking, choosing a study destination from 29 country tracks, building the application with a mentor, and mapping the careers a degree actually leads to.",
+    a: "Imora is an education and career guidance platform for students in Uzbekistan. It covers the whole path in one place: IELTS preparation on real Cambridge tests with AI marking, choosing a study destination from 33 country tracks, building the application with a mentor, and mapping the careers a degree actually leads to.",
   },
   {
     q: "Which IELTS skills does Imora cover?",
@@ -46,7 +46,7 @@ export const LANDING_FAQ: readonly LandingFaq[] = [
   },
   {
     q: "Which countries can I study in, and what do they require?",
-    a: "Imora publishes 29 destination tracks — including Türkiye, South Korea, Italy, Germany, Poland, Hungary, the United Kingdom, Canada, the United States, Japan, the UAE and Malaysia — each with its published annual fee range, its application deadline and the score it asks for. Entry scores differ: Korea from IELTS 5.5, Türkiye and Italy from 6.0, Germany from 6.5. Seven destinations are not gated on IELTS at all but on German, TOEFL, JLPT or HSK, and each track states which.",
+    a: "Imora publishes 33 destination tracks — including Türkiye, South Korea, Italy, Germany, Poland, Hungary, the United Kingdom, Canada, the United States, Japan, the UAE and Malaysia — each with its published annual fee range, its application deadline and the score it asks for. Entry scores differ: Korea from IELTS 5.5, Türkiye and Italy from 6.0, Germany from 6.5. Seven destinations are not gated on IELTS at all but on German, TOEFL, JLPT or HSK, and each track states which.",
   },
   {
     q: "Does Imora help with choosing a career or a major?",

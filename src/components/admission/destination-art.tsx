@@ -680,6 +680,76 @@ function ArtNZ() {
   );
 }
 
+/** Singapore — Marina Bay Sands, three towers under the cantilever sky-park. */
+function ArtSG() {
+  return (
+    <g>
+      <rect x="20" y="170" width="40" height="30" fill={FAR} />
+      <rect x="260" y="160" width="44" height="40" fill={FAR} />
+      <path d="M78 200 L84 76 h24 l-4 124 Z" fill={DEEP} />
+      <path d="M136 200 L140 76 h24 l-2 124 Z" fill={DEEP} />
+      <path d="M194 200 L196 76 h24 l4 124 Z" fill={DEEP} />
+      <path d="M60 74 C90 70 210 68 256 62 C262 61 264 68 254 74 C208 80 88 84 62 82 Z" fill={DEEP} />
+      <rect x="68" y="70" width="180" height="3" fill={LIT} opacity="0.8" />
+      <rect x="0" y="194" width="320" height="6" fill={FAR} opacity="0.6" />
+    </g>
+  );
+}
+
+/** Denmark — Nyhavn gabled canal houses and the spiral spire of Vor Frelsers Kirke. */
+function ArtDK() {
+  return (
+    <g>
+      <path d="M40 200 L44 90 L52 20 L60 90 L64 200 Z" fill={FAR} />
+      <rect x="50" y="10" width="4" height="15" fill={FAR} />
+      <path d="M70 200 V124 L92 98 L114 124 V200 Z" fill={DEEP} />
+      <path d="M114 200 V136 L134 112 L154 136 V200 Z" fill={DEEP} />
+      <path d="M154 200 V118 L178 88 L202 118 V200 Z" fill={DEEP} />
+      <path d="M202 200 V140 L220 120 L238 140 V200 Z" fill={DEEP} />
+      <rect x="84" y="130" width="16" height="20" fill={LIT} opacity="0.85" />
+      <rect x="126" y="142" width="16" height="20" fill={LIT} opacity="0.85" />
+      <rect x="170" y="126" width="16" height="20" fill={LIT} opacity="0.85" />
+      <rect x="0" y="192" width="320" height="8" fill={FAR} opacity="0.8" />
+    </g>
+  );
+}
+
+/** Belgium — Brussels Town Hall Gothic spire and Grand Place guildhalls. */
+function ArtBE() {
+  return (
+    <g>
+      <rect x="40" y="140" width="50" height="60" fill={FAR} />
+      <path d="M40 140 L65 110 L90 140 Z" fill={FAR} />
+      <rect x="230" y="140" width="50" height="60" fill={FAR} />
+      <path d="M230 140 L255 110 L280 140 Z" fill={FAR} />
+      <rect x="120" y="140" width="80" height="60" fill={DEEP} />
+      <path d="M120 140 L160 100 L200 140 Z" fill={DEEP} />
+      <rect x="144" y="90" width="32" height="30" fill={DEEP} />
+      <path d="M144 90 L160 20 L176 90 Z" fill={DEEP} />
+      <rect x="159" y="8" width="2" height="15" fill={DEEP} />
+      <rect x="152" y="100" width="16" height="24" rx="8" fill={LIT} opacity="0.9" />
+      <rect x="132" y="156" width="12" height="18" rx="6" fill={LIT} opacity="0.8" />
+      <rect x="176" y="156" width="12" height="18" rx="6" fill={LIT} opacity="0.8" />
+    </g>
+  );
+}
+
+/** Saudi Arabia — Riyadh Kingdom Centre with inverted parabolic skybridge. */
+function ArtSA() {
+  return (
+    <g>
+      <path d="M0 200 Q70 178 140 190 Q220 172 320 200 Z" fill={FAR} opacity="0.5" />
+      <rect x="50" y="166" width="45" height="34" fill={FAR} />
+      <rect x="225" y="160" width="48" height="40" fill={FAR} />
+      <path d="M125 200 L135 24 L185 24 L195 200 Z" fill={DEEP} />
+      <path d="M145 24 C145 78 175 78 175 24 Z" fill="var(--sky-2, #FFFFFF)" />
+      <rect x="144" y="22" width="32" height="4" fill={DEEP} />
+      <rect x="148" y="23" width="24" height="2" fill={LIT} opacity="0.9" />
+    </g>
+  );
+}
+
+/** Qatar — Museum of Islamic Art stepped cubist geometric terraces & Tornado tower. */
 /** The primer — no country, so no landmark. A compass and a plotted route. */
 function ArtFoundation() {
   return (
@@ -757,6 +827,10 @@ export const DESTINATION_LANDMARKS: Record<CountryCode, () => ReactElement> = {
   nz: ArtNZ,
   fi: ArtFI,
   my: ArtMY,
+  sg: ArtSG,
+  dk: ArtDK,
+  be: ArtBE,
+  sa: ArtSA,
 };
 
 /**

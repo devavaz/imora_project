@@ -26,14 +26,14 @@ import React from "react";
  *
  * What made the split worth doing now is that the fourth decision finally has
  * a corpus behind it. `content/admission/universities/index.json` was an
- * empty Coming Soon shell; it now holds 258 programme rows across 145
+ * empty Coming Soon shell; it now holds 325 programme rows across 192
  * universities, and `uni-schema.mjs` refuses a band, fee, deadline or
  * scholarship cited anywhere but the university's own domain. (Its country
  * coverage is deliberately not written down here: it is a different universe
  * from the destination catalogue's, and any two-digit number beside the word
  * "countries" on a landing surface is read by `landing-facts.test.ts` as a
  * claim about that catalogue.)
- * That is 1,472 citations, and it is the one claim in this market that an
+ * That is 1,940 citations, and it is the one claim in this market that an
  * agency's spreadsheet and a rankings screenshot cannot make.
  *
  * ── One count per card, and the picture does the rest ─────────────────────
@@ -1040,7 +1040,7 @@ const PILLARS: PillarSpec[] = [
     title: "The country",
     label:
       "Four destinations with the language bar each one sets, read against the band you have today",
-    caption: "29 destinations, measured against the band you have today.",
+    caption: "33 destinations, measured against the band you have today.",
     tint: "sage",
   },
   {
@@ -1049,7 +1049,7 @@ const PILLARS: PillarSpec[] = [
     title: "The university",
     label:
       "The universities list: entry band, tuition and deadline for each, with the university's own page cited behind every figure",
-    caption: "145 universities, with every figure cited.",
+    caption: "192 universities, with every figure cited.",
     tint: "sand",
   },
   {
