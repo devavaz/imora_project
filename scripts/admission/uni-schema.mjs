@@ -37,14 +37,14 @@ export function iscedMenu() {
 export const COUNTRY_CODES = [
   "it", "ch", "de", "gb", "kr", "tr", "us", "ca", "au", "at", "pl", "hu",
   "cn", "jp", "nl", "fr", "es", "ie", "cz", "lv", "lt", "ae", "my", "fi",
-  "se", "hk", "tw", "nz", "no",
+  "se", "hk", "tw", "nz", "no", "sg", "dk", "be", "sa",
 ];
 
 /**
  * The admission package each country's rows link to ("How to apply to Japan").
  *
  * Derived from the country code rather than carried per target, because every
- * one of the 29 countries the list supports is already sold as a package and a
+ * one of the 33 countries the list supports is already sold as a package and a
  * target list edited by hand had 24 entries with the field simply left off —
  * which costs those rows the only link there is from the list into the paid
  * product, silently and only in the expanded row.

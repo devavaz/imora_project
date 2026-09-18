@@ -398,8 +398,10 @@ export function CareerMap({
         <h1 className="min-w-0 truncate text-lg font-semibold leading-tight tracking-tight">
           {fieldCopy(field, lang).title}
         </h1>
-        {/* Same pill as a course lesson. The list inside stays empty until a
-            salary is wired; filling `FIELD_SOURCES` is what lights it up. */}
+        {/* Same pill as a course lesson, over this field's whole citation
+            list: the hand-written field-level sources plus every generated
+            per-job one (`fieldSources`). `FIELD_SOURCES` is also what lights
+            up the sourced-plate layer. */}
         <LessonProvenance sources={sources} lang={lang} variant="kasb" />
       </div>
 

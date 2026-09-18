@@ -5,7 +5,7 @@ import { useParams, usePathname } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { PageShell, PAGE_DESCRIPTION_CLASS, PAGE_TITLE_CLASS } from "@/components/PageShell";
 import { FreeBadge, ProBadge } from "@/components/ProPaywall";
-import { ArrowLeft, ArrowRight, CaretRight, CheckCircle, Clock, Lock, Play } from "@phosphor-icons/react";
+import { ArrowLeft, CaretRight, CheckCircle, Clock, Lock, Play } from "@phosphor-icons/react";
 import { findAdmissionPackage, isLessonPublished, packageAccent } from "@/data/admission/packages";
 import { FlagChip } from "@/components/admission/country-flags";
 import { useAdmissionProgress } from "@/lib/admission/lesson-notes";
@@ -202,27 +202,6 @@ export function PackageClient() {
               );
             })}
           </div>
-        </div>
-
-        {/* CTA */}
-        <div
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-5 py-4"
-          style={{ borderColor: `color-mix(in oklab, ${accent} 25%, var(--color-border))`, backgroundColor: `color-mix(in oklab, ${accent} 6%, transparent)` }}
-        >
-          <div>
-            <p className="text-sm font-bold text-foreground">Want this package?</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              The lessons are included with 6-month Pro — enrolling adds {pkg.mentorRole.toLowerCase()}, feedback on your work, and 1-on-1 sessions.
-            </p>
-          </div>
-          <Link
-            href="/pricing"
-            className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold text-white transition-transform hover:scale-[1.02]"
-            style={{ backgroundColor: accent }}
-          >
-            Get in touch
-            <ArrowRight size={13} weight="bold" />
-          </Link>
         </div>
       </PageShell>
     </div>

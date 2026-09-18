@@ -17,8 +17,8 @@ console.error(
   import.meta.url.split("/").pop(),
 );
 
-import { execFileSync, execSync } from "node:child_process";
-import { mkdirSync, readdirSync, writeFileSync, readFileSync, unlinkSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readdirSync, writeFileSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 

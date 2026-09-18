@@ -7,7 +7,6 @@ import {
 } from "./codes";
 import {
   TEACHER_PARTNER_TIER_DEFAULTS,
-  type PublicReferralCode,
   type ReferralCodeDoc,
   type ReferralDoc,
   type TeacherEarnings,

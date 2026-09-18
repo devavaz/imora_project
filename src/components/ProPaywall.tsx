@@ -39,6 +39,8 @@ interface ProPaywallProps {
   onClose?: () => void;
   secondaryHref?: string;
   secondaryLabel?: string;
+  /** Use for an in-place free sample (for example, another plate in a map). */
+  secondaryOnClick?: () => void;
 }
 
 const DEFAULT_TITLE = "This is a Pro feature";
@@ -54,6 +56,7 @@ export function ProPaywall({
   onClose,
   secondaryHref = "/tests",
   secondaryLabel = "Browse free tests",
+  secondaryOnClick,
 }: ProPaywallProps) {
   const pricingUrl = usePricingHref();
   const pathname = usePathname();
@@ -167,12 +170,22 @@ export function ProPaywall({
             <Sparkle className="h-4 w-4" />
             Unlock everything
           </Link>
-          <Link
-            href={secondaryHref}
-            className="btn-ghost inline-flex items-center justify-center gap-2 px-5 text-sm font-bold"
-          >
-            {secondaryLabel}
-          </Link>
+          {secondaryOnClick ? (
+            <button
+              type="button"
+              onClick={secondaryOnClick}
+              className="btn-ghost inline-flex items-center justify-center gap-2 px-5 text-sm font-bold"
+            >
+              {secondaryLabel}
+            </button>
+          ) : (
+            <Link
+              href={secondaryHref}
+              className="btn-ghost inline-flex items-center justify-center gap-2 px-5 text-sm font-bold"
+            >
+              {secondaryLabel}
+            </Link>
+          )}
         </div>
       </div>
     </div>

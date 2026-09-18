@@ -11,7 +11,6 @@ import {
   countMarks,
   drillHref,
   questionTypeLabel,
-  tallyRuns,
   tallyTypes,
   weakestTally,
   type ReportRun,
@@ -19,14 +18,16 @@ import {
   type ReportTypeSource,
 } from "@/lib/exam-report";
 import { paceVerdict } from "@/lib/drill-pace";
+import { ShareResultButton } from "./ShareResultButton";
 import {
   REPORT_ACTION,
+  REPORT_ACTION_GHOST,
   ReportAnswerSheet,
   ReportBandBox,
   ReportBlock,
-  ReportCounts,
   ReportDesk,
   ReportNextStep,
+  ReportNote,
   ReportSheet,
   ReportTallyTable,
 } from "./ScoreReport";
@@ -80,6 +81,13 @@ export type ExamResultsDialogProps = {
   onJumpToQuestion: (qNum: number) => void;
   /** Primary CTA label */
   reviewLabel?: string;
+  /**
+   * `module:source:activityType` from the submit response, enabling the share
+   * control. Absent (or null) on a sitting the server never scored — a mock
+   * run, or a submit whose response carried no key — and the control is simply
+   * not offered there, because there is nothing the server can vouch for.
+   */
+  sessionKey?: string | null;
 };
 
 /**
@@ -116,6 +124,7 @@ export function ExamResultsDialog({
   hasAnswer,
   onJumpToQuestion,
   reviewLabel = "Review answers",
+  sessionKey = null,
 }: ExamResultsDialogProps) {
   if (score === null) return null;
 
@@ -126,7 +135,6 @@ export function ExamResultsDialog({
     markOf: (q) => (!hasAnswer(q) ? "blank" : isCorrect(q) ? "correct" : "wrong"),
   });
   const { blank } = countMarks(questions);
-  const runRows = tallyRuns(questions, runs);
   const typeRows = tallyTypes(questions, skill);
   const weakest = weakestTally(typeRows);
 
@@ -166,23 +174,32 @@ export function ExamResultsDialog({
             // it, and the navigator's Results block reopens it — which is
             // what the footnote used to have to explain.
             actions={
-              <button type="button" onClick={() => onOpenChange(false)} className={REPORT_ACTION}>
-                <ArrowLeft className="h-3.5 w-3.5" />
-                {reviewLabel}
-              </button>
+              <>
+                {/* Share sits before Review and wraps to its own row when it
+                    opens: the sheet it expands into is a block, not a button,
+                    and squeezing it onto the same line as the primary action
+                    would push that action off the right edge on a phone. */}
+                <ShareResultButton
+                  sessionKey={sessionKey}
+                  moduleLabel={moduleLabel}
+                  testLabel={testLabel}
+                  className={REPORT_ACTION_GHOST}
+                />
+                <button type="button" onClick={() => onOpenChange(false)} className={REPORT_ACTION}>
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  {reviewLabel}
+                </button>
+              </>
             }
           >
             <ReportSheet
               masthead={masthead}
+              serial={candidateId}
               title="Test Report Form"
               meta={[
-                { label: "Candidate No.", value: candidateId },
-                { label: "Module", value: moduleLabel },
-                { label: "Test", value: testLabel },
-                {
-                  label: "Time used",
-                  value: timeUsedSeconds > 0 ? formatSpent(timeUsedSeconds) : "—",
-                },
+                moduleLabel,
+                testLabel,
+                timeUsedSeconds > 0 ? formatSpent(timeUsedSeconds) : "Time not recorded",
               ]}
               footnote="Estimated band — a raw-score conversion, not an official IELTS result. Tap any question number to reopen it."
             >
@@ -190,54 +207,66 @@ export function ExamResultsDialog({
                 {moduleLabel} results — {score} of {total}
               </Dialog.Title>
 
+              {/* The result, and directly under it the two sentences that
+                  qualify it. Both used to be sections of their own: pace had a
+                  heading whose aside repeated the sentence below it, and the
+                  blank note was a bordered paragraph restating a count the
+                  panel had already printed. */}
+              {/* The figures, and directly under them the two sentences that
+                  qualify them. Both used to be sections of their own: pace had
+                  a heading whose aside repeated the sentence below it, and the
+                  blank note was a bordered paragraph restating a count the
+                  row had already printed. */}
               <ReportBandBox
                 band={band}
                 score={score}
                 total={total}
+                questions={questions}
                 noBandNote={noBandNote}
+                notes={
+                  <>
+                    {pace && <ReportNote lead={pace.headline}>{pace.detail}</ReportNote>}
+                    {/* A blank is the one certain zero on an IELTS paper, and
+                        it is the cheapest mark on the sheet to recover. */}
+                    {blank > 0 && (
+                      <ReportNote lead="A guess is free.">
+                        IELTS carries no penalty for a wrong answer, and a blank never scores.
+                      </ReportNote>
+                    )}
+                  </>
+                }
               />
 
-              <ReportCounts questions={questions} flagged={markedCount} />
-
-              {/* A blank is the one certain zero on an IELTS paper, and it is
-                  the cheapest mark on the sheet to recover — there is no
-                  penalty for a wrong guess. The old modal printed a grey "2
-                  blank" chip and left the reader to know that. */}
-              {blank > 0 && (
-                <p className="rounded-xl border border-border bg-surface px-4 py-2.5 text-[13px] leading-snug text-muted">
-                  <span className="font-semibold text-foreground">
-                    {blank} question{blank === 1 ? "" : "s"} left blank.
-                  </span>{" "}
-                  There is no penalty for a wrong answer on IELTS — a guess is free, and a blank
-                  never scores.
-                </p>
-              )}
-
-              {pace && (
-                <ReportBlock heading="Pace" aside={pace.headline}>
-                  <p className="text-[13px] leading-snug text-muted">{pace.detail}</p>
-                </ReportBlock>
-              )}
-
-              <ReportBlock heading="Answer sheet" aside="Tap to reopen">
+              {/* The run scores print on each block's own header, so there is
+                  no "Marks by passage" table under this one. Flagged rides on
+                  the strip here rather than taking a figure cell: it is a note
+                  about this grid, not a fifth measurement of the result. */}
+              <ReportBlock
+                heading="Answer sheet"
+                aside={
+                  markedCount > 0
+                    ? `${markedCount} flagged · tap to reopen`
+                    : "Tap a number to reopen it"
+                }
+              >
                 <ReportAnswerSheet questions={questions} runs={runs} onJumpToQuestion={jump} />
               </ReportBlock>
 
-              {runRows.length > 1 && (
-                <ReportBlock heading={skill === "reading" ? "Marks by passage" : "Marks by section"}>
-                  <ReportTallyTable rows={runRows} />
-                </ReportBlock>
-              )}
-
               {typeRows.length > 0 && (
-                <ReportBlock heading="Marks by question type" aside="Weakest first">
-                  <ReportTallyTable rows={typeRows} markWeakest={weakest?.key} />
+                <ReportBlock heading="By question type" aside="Weakest first">
+                  <ReportTallyTable
+                    label="Question type"
+                    rows={typeRows}
+                    markWeakest={weakest?.key}
+                  />
                 </ReportBlock>
               )}
 
+              {/* Last, at the foot of the form: the thing you do after reading
+                  it. */}
               {weakest && (
                 <ReportNextStep
-                  heading="Next step"
+                  heading="Work on this next"
                   body={`${weakest.label} cost you ${weakest.total - weakest.correct} mark${
                     weakest.total - weakest.correct === 1 ? "" : "s"
                   }. ${getTypeCoaching(weakest.key as never, skill).improve}`}

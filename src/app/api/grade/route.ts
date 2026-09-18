@@ -12,6 +12,7 @@ import {
 import { assertGradeQuota, incrementGradeQuota } from "@/lib/grade-quota-server";
 import { type GradeModule } from "@/lib/grade-quota";
 import { gradeWithGemini, type GradeResult } from "@/lib/grade";
+import { gradeMock, gradeMockEnabled } from "@/lib/grade-mock";
 import { flagGrammarNodes } from "@/lib/grammar/flag-server";
 import { runAfterResponse } from "@/lib/after-response";
 import { recordGradedBand } from "@/lib/grade-band-receipt";
@@ -111,6 +112,26 @@ export async function POST(request: Request) {
       prompt: body.prompt,
       text: body.text.trim(),
     });
+
+    // 0) The AI is switched off (`GRADE_MOCK`). Answer with the stand-in
+    //    examiner and stop here — before the caches, the quota and the
+    //    grammar deck. A mock grade is a shape for the report to draw, not a
+    //    result: cached, it would be served to the real grader's next caller
+    //    under this essay's hash, and counted, it would bill a call nobody
+    //    made. `mock: true` rides along so the panel can say so.
+    if (gradeMockEnabled()) {
+      const grade = gradeMock(input);
+      // No receipt either. A receipt is what entitles a practice session to
+      // claim a band, and a sample band is not a measurement of anything — the
+      // clients skip the session write on this path for the same reason.
+      return NextResponse.json({
+        grade,
+        cached: false,
+        mock: true,
+        remaining: -1,
+        module: gradeModule,
+      });
+    }
 
     const key = gradeCacheKey(input);
 

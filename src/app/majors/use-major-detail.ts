@@ -38,7 +38,10 @@ function fromCache(id: string): Resolved {
     : { id, detail: null, loading: true };
 }
 
-export function useMajorDetail(id: string): { detail: MajorDetail | null; loading: boolean } {
+export function useMajorDetail(
+  id: string,
+  enabled: boolean = true,
+): { detail: MajorDetail | null; loading: boolean } {
   const [state, setState] = useState<Resolved>(() => fromCache(id));
 
   /* Adjusted during render, not in an effect. A lazy `useState` initialiser
@@ -53,6 +56,7 @@ export function useMajorDetail(id: string): { detail: MajorDetail | null; loadin
   if (state.id !== id) setState(current);
 
   useEffect(() => {
+    if (!enabled) return;
     if (CACHE.has(id)) return; // resolved during render — nothing to fetch
 
     /* Aborted on unmount: a reader flicking through plates starts a request
@@ -71,7 +75,13 @@ export function useMajorDetail(id: string): { detail: MajorDetail | null; loadin
       });
 
     return () => ac.abort();
-  }, [id]);
+  }, [id, enabled]);
 
-  return { detail: current.detail, loading: current.loading };
+  // Never reveal an entry cached while the same browser session had access
+  // after that access disappears. The server is authoritative too, but this
+  // keeps the UI gate honest without requiring a reload on sign-out.
+  return {
+    detail: enabled ? current.detail : null,
+    loading: enabled && current.loading,
+  };
 }

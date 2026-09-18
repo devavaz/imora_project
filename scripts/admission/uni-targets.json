@@ -243,6 +243,134 @@
       "packageSlug": "australia"
     },
     {
+      "id": "artevelde",
+      "name": "Artevelde University of Applied Sciences",
+      "city": "Ghent",
+      "country": "be",
+      "domain": "arteveldehogeschool.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "howest",
+      "name": "Howest University of Applied Sciences",
+      "city": "Kortrijk",
+      "country": "be",
+      "domain": "howest.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "kdg",
+      "name": "KdG University of Applied Sciences and Arts",
+      "city": "Antwerp",
+      "country": "be",
+      "domain": "kdg.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "ku-leuven",
+      "name": "KU Leuven",
+      "city": "Leuven",
+      "country": "be",
+      "domain": "kuleuven.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "odisee",
+      "name": "Odisee University of Applied Sciences",
+      "city": "Brussels",
+      "country": "be",
+      "domain": "odisee.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "thomas-more",
+      "name": "Thomas More University of Applied Sciences",
+      "city": "Mechelen",
+      "country": "be",
+      "domain": "thomasmore.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "uantwerp",
+      "name": "University of Antwerp",
+      "city": "Antwerp",
+      "country": "be",
+      "domain": "uantwerpen.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "ucll",
+      "name": "UCLL University of Applied Sciences",
+      "city": "Leuven",
+      "country": "be",
+      "domain": "ucll.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "uclouvain",
+      "name": "UCLouvain",
+      "city": "Louvain-la-Neuve",
+      "country": "be",
+      "domain": "uclouvain.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "ugent",
+      "name": "Ghent University",
+      "city": "Ghent",
+      "country": "be",
+      "domain": "ugent.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "uhasselt",
+      "name": "Hasselt University",
+      "city": "Hasselt",
+      "country": "be",
+      "domain": "uhasselt.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "ulb",
+      "name": "Université libre de Bruxelles",
+      "city": "Brussels",
+      "country": "be",
+      "domain": "ulb.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "uliege",
+      "name": "University of Liège",
+      "city": "Liège",
+      "country": "be",
+      "domain": "uliege.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "umons",
+      "name": "University of Mons",
+      "city": "Mons",
+      "country": "be",
+      "domain": "umons.ac.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "vives",
+      "name": "VIVES University of Applied Sciences",
+      "city": "Kortrijk",
+      "country": "be",
+      "domain": "vives.be",
+      "packageSlug": "belgium"
+    },
+    {
+      "id": "vub",
+      "name": "Vrije Universiteit Brussel",
+      "city": "Brussels",
+      "country": "be",
+      "domain": "vub.be",
+      "packageSlug": "belgium"
+    },
+    {
       "id": "brandonu",
       "name": "Brandon University",
       "city": "Brandon",
@@ -640,6 +768,94 @@
       "country": "de",
       "domain": "whitecliffe.de",
       "packageSlug": "germany"
+    },
+    {
+      "id": "aau",
+      "name": "Aalborg University",
+      "city": "Aalborg",
+      "country": "dk",
+      "domain": "aau.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "au",
+      "name": "Aarhus University",
+      "city": "Aarhus",
+      "country": "dk",
+      "domain": "au.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "cbs",
+      "name": "Copenhagen Business School",
+      "city": "Frederiksberg",
+      "country": "dk",
+      "domain": "cbs.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "dtu",
+      "name": "Technical University of Denmark",
+      "city": "Kongens Lyngby",
+      "country": "dk",
+      "domain": "dtu.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "itu-copenhagen",
+      "name": "IT University of Copenhagen",
+      "city": "Copenhagen",
+      "country": "dk",
+      "domain": "itu.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "ku-copenhagen",
+      "name": "University of Copenhagen",
+      "city": "Copenhagen",
+      "country": "dk",
+      "domain": "ku.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "ruc",
+      "name": "Roskilde University",
+      "city": "Roskilde",
+      "country": "dk",
+      "domain": "ruc.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "sdu",
+      "name": "University of Southern Denmark",
+      "city": "Odense",
+      "country": "dk",
+      "domain": "sdu.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "ucn",
+      "name": "University College of Northern Denmark",
+      "city": "Aalborg",
+      "country": "dk",
+      "domain": "ucn.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "ucsyd",
+      "name": "University College South Denmark",
+      "city": "Esbjerg",
+      "country": "dk",
+      "domain": "ucsyd.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "via-dk",
+      "name": "VIA University College",
+      "city": "Aarhus",
+      "country": "dk",
+      "domain": "via.dk",
+      "packageSlug": "denmark"
     },
     {
       "id": "uab",
@@ -1824,6 +2040,118 @@
       "lowBand": true
     },
     {
+      "id": "alfaisal",
+      "name": "Alfaisal University",
+      "city": "Riyadh",
+      "country": "sa",
+      "domain": "alfaisal.edu",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "dah",
+      "name": "Dar Al-Hekma University",
+      "city": "Jeddah",
+      "country": "sa",
+      "domain": "dah.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "effat",
+      "name": "Effat University",
+      "city": "Jeddah",
+      "country": "sa",
+      "domain": "effatuniversity.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "iau",
+      "name": "Imam Abdulrahman Bin Faisal University",
+      "city": "Dammam",
+      "country": "sa",
+      "domain": "iau.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "kau",
+      "name": "King Abdulaziz University",
+      "city": "Jeddah",
+      "country": "sa",
+      "domain": "kau.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "kfu",
+      "name": "King Faisal University",
+      "city": "Al-Ahsa",
+      "country": "sa",
+      "domain": "kfu.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "kfupm",
+      "name": "King Fahd University of Petroleum and Minerals",
+      "city": "Dhahran",
+      "country": "sa",
+      "domain": "kfupm.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "kku",
+      "name": "King Khalid University",
+      "city": "Abha",
+      "country": "sa",
+      "domain": "kku.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "ksu",
+      "name": "King Saud University",
+      "city": "Riyadh",
+      "country": "sa",
+      "domain": "ksu.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "pmu",
+      "name": "Prince Mohammad Bin Fahd University",
+      "city": "Al Khobar",
+      "country": "sa",
+      "domain": "pmu.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "pnu",
+      "name": "Princess Nourah bint Abdulrahman University",
+      "city": "Riyadh",
+      "country": "sa",
+      "domain": "pnu.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "psu",
+      "name": "Prince Sultan University",
+      "city": "Riyadh",
+      "country": "sa",
+      "domain": "psu.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "qu",
+      "name": "Qassim University",
+      "city": "Buraydah",
+      "country": "sa",
+      "domain": "qu.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
+      "id": "yu",
+      "name": "Al Yamamah University",
+      "city": "Riyadh",
+      "country": "sa",
+      "domain": "yu.edu.sa",
+      "packageSlug": "saudi-arabia"
+    },
+    {
       "id": "chalmers",
       "name": "Chalmers University of Technology",
       "city": "Gothenburg",
@@ -1910,6 +2238,78 @@
       "country": "se",
       "domain": "uu.se",
       "packageSlug": "sweden"
+    },
+    {
+      "id": "curtin-singapore",
+      "name": "Curtin Singapore",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "curtin.edu.sg",
+      "packageSlug": "singapore"
+    },
+    {
+      "id": "jcu-singapore",
+      "name": "James Cook University Singapore",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "jcu.edu.sg",
+      "packageSlug": "singapore"
+    },
+    {
+      "id": "ntu-singapore",
+      "name": "Nanyang Technological University",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "ntu.edu.sg",
+      "packageSlug": "singapore"
+    },
+    {
+      "id": "nus",
+      "name": "National University of Singapore",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "nus.edu.sg",
+      "packageSlug": "singapore"
+    },
+    {
+      "id": "sit",
+      "name": "Singapore Institute of Technology",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "singaporetech.edu.sg",
+      "packageSlug": "singapore"
+    },
+    {
+      "id": "smu-singapore",
+      "name": "Singapore Management University",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "smu.edu.sg",
+      "packageSlug": "singapore"
+    },
+    {
+      "id": "suss",
+      "name": "Singapore University of Social Sciences",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "suss.edu.sg",
+      "packageSlug": "singapore"
+    },
+    {
+      "id": "sutd",
+      "name": "Singapore University of Technology and Design",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "sutd.edu.sg",
+      "packageSlug": "singapore"
+    },
+    {
+      "id": "uas",
+      "name": "University of the Arts Singapore",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "uas.edu.sg",
+      "packageSlug": "singapore"
     },
     {
       "id": "aydin",

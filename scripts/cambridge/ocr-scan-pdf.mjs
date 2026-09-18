@@ -20,14 +20,7 @@ console.error(
 );
 
 import { execFileSync } from "node:child_process";
-import {
-  mkdirSync,
-  readdirSync,
-  writeFileSync,
-  readFileSync,
-  existsSync,
-  unlinkSync,
-} from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { tmpdir } from "node:os";

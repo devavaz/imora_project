@@ -21,6 +21,7 @@ import { markTestDone } from "@/lib/completed-tests";
 import { useGrade } from "@/hooks/useGrade";
 import GradePanel from "@/components/GradePanel";
 import { ExamChrome } from "@/components/exam";
+import { ReportModal } from "@/components/exam/ReportCard";
 import { CUE_CARDS, cuePrompt, pickCueFrom, type CueCard } from "@/lib/speaking/cues";
 import { useMediaRecorder } from "@/lib/speaking/use-media-recorder";
 import type { MockHooks } from "@/lib/mock-exam";
@@ -51,12 +52,15 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
   const [notes, setNotes] = useState("");
   const [transcript, setTranscript] = useState("");
   const [attempt, setAttempt] = useState(1);
+  // The report opens itself the moment grading settles, and this reopens it.
+  const [reportOpen, setReportOpen] = useState(false);
 
   const {
     status: gradeStatus,
     grade,
     error: gradeError,
     proOnly: gradeProOnly,
+    mock: gradeIsMock,
     run: runGrade,
     reset: resetGrade,
   } = useGrade();
@@ -184,6 +188,7 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
     recorder.reset();
     stopRecognition();
     resetGrade();
+    setReportOpen(false);
     setCue(pickCueFrom(bank, cue.id));
     setStep("prompt");
     setPrepLeft(60);
@@ -213,6 +218,7 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
     recorder.reset();
     stopRecognition();
     resetGrade();
+    setReportOpen(false);
     setTranscript("");
     setAttempt((a) => a + 1);
     setStep("record");
@@ -227,13 +233,24 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
       toast.error("Add a short transcript of what you said (type or auto).");
       return;
     }
-    const g = await runGrade({
+    const outcome = await runGrade({
       module: "speaking",
       taskType: "Speaking Part 2 (long turn)",
       prompt: cuePrompt(cue),
       text,
     });
-    if (!g) return;
+    // Open it either way: a refusal resolves null, and a Pro paywall or a
+    // notice is exactly what the reader needs to read.
+    setReportOpen(true);
+    if (!outcome) return;
+    const g = outcome.grade;
+
+    // AI grading is switched off, so there is no measurement to file — see the
+    // same guard in the writing paper. The report is shown; it does not count.
+    if (outcome.mock) {
+      if (mock) mock.onComplete({ skill: "Speaking", band: g.band });
+      return;
+    }
 
     // Persist so Daily Challenge (`match.module === "speaking"`) marks the cue-card
     // tile done. Omit correct/total so the progress strip shows Band (not 0/0).
@@ -515,23 +532,37 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
                 className="mb-5 h-28 w-full resize-none rounded-xl border border-slate-200 p-3 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/20 disabled:bg-slate-50 disabled:text-slate-600"
               />
 
-              {(gradeStatus === "loading" ||
-                gradeStatus === "done" ||
-                gradeStatus === "error") && (
-                <div className="mb-4">
-                  <GradePanel
-                    status={gradeStatus}
-                    grade={grade}
-                    error={gradeError}
-                    proOnly={gradeProOnly}
-                    title="Feedback"
-                  />
-                </div>
-              )}
-
-              {gradeStatus === "done" && (
-                <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-semibold text-emerald-800">
-                  Submitted
+              {/* The result arrives in the report dialog, the same one the
+                  writing paper opens. It used to render inline here, under the
+                  transcript box — so one submit handed back a page section and
+                  the other handed back a modal, for the same document. This
+                  strip is what reopens it once it has been closed. */}
+              {(gradeStatus === "done" || gradeStatus === "error") && (
+                <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-muted">
+                      Submitted
+                    </p>
+                    <p className="mt-0.5 truncate text-[12px] text-muted">
+                      {grade ? (
+                        <>
+                          {gradeIsMock ? "Sample band" : "Estimated band"}{" "}
+                          <span className="font-bold text-foreground">
+                            {grade.band.toFixed(1)}
+                          </span>
+                        </>
+                      ) : (
+                        "Your answer was saved."
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReportOpen(true)}
+                    className="h-8 shrink-0 rounded-lg bg-brand-primary px-3 text-[12px] font-semibold text-white transition-colors hover:bg-brand-wine"
+                  >
+                    View AI report
+                  </button>
                 </div>
               )}
 
@@ -584,6 +615,24 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
           </div>
         )}
       </main>
+
+      {/* No figure on the header: one long turn is one card, and that card
+          already carries the band. The writing report puts a pill up here
+          because its overall is weighted across two tabs and belongs to
+          neither of them — there is no second number to show on this one. */}
+      <ReportModal open={reportOpen} onOpenChange={setReportOpen} title="AI Examiner Report">
+        {/* No tabs: Part 2 is one long turn and one band. Tabs exist on the
+            writing report because Academic Writing is two separately-marked
+            answers — see `ReportTabs`. */}
+        <GradePanel
+          status={gradeStatus}
+          grade={grade}
+          error={gradeError}
+          proOnly={gradeProOnly}
+          mock={gradeIsMock}
+          title="Speaking Part 2"
+        />
+      </ReportModal>
     </ExamChrome>
   );
 }

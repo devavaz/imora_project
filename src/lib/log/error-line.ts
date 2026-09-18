@@ -4,9 +4,10 @@
  *
  * There are three emitters and they are genuinely three: `onRequestError`
  * (`src/instrumentation.ts`) sees throws the runtime can attribute to a
- * request, `unhandledRejection` beside it sees the ones nothing awaited, and
- * `apiError` (`src/lib/api-error.ts`) sees everything a route catches and turns
- * into a 500 — which is most of them, 55 call sites across 42 of the 64 routes.
+ * request, `unhandledRejection` (`src/instrumentation-node.ts`) sees the ones
+ * nothing awaited, and `apiError` (`src/lib/api-error.ts`) sees everything a
+ * route catches and turns into a 500 — which is most of them, 55 call sites
+ * across 42 of the 64 routes.
  *
  * They were meant to emit one line of JSON each in the same shape so a drain
  * could parse them without a regex and group by `fingerprint`. They did not:

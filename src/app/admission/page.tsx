@@ -91,17 +91,17 @@ export default function AdmissionPage() {
 
         <AdmissionTabs />
 
-        <div className="grid grid-cols-2 gap-x-5 gap-y-8 pt-1 sm:gap-x-6 sm:gap-y-9 md:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-7 pt-1 sm:gap-x-5 sm:gap-y-8 md:grid-cols-4 lg:grid-cols-5">
           {rows.map((pkg, i) => (
             <DestinationCard
               key={pkg.slug}
               pkg={pkg}
               locked={!hasAdmission}
-              /* The first row only. The grid is four across at its widest, so
-                 four is what can be above the fold; everything after it stays
+              /* The first row only. The grid is five across at its widest, so
+                 five is what can be above the fold; everything after it stays
                  lazy, which is what keeps thirty plates from decoding at once
                  on the phone least able to afford it. */
-              eager={i < 4}
+              eager={i < 5}
             />
           ))}
         </div>

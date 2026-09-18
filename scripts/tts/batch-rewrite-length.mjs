@@ -17,7 +17,6 @@
 import {
   readFileSync,
   writeFileSync,
-  existsSync,
   readdirSync,
   appendFileSync,
   mkdirSync,

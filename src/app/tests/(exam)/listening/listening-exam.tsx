@@ -119,6 +119,7 @@ export function ListeningExam({
     transcripts: reviewTranscripts,
     evidence: reviewEvidence,
     timeUsedSeconds,
+    sessionKey,
   } = exam;
 
   const [isPaused, setIsPaused] = useState(false);
@@ -773,6 +774,7 @@ export function ListeningExam({
         hasAnswer={(qNum) => hasAnswer(answers[qNum])}
         onJumpToQuestion={scrollToQuestion}
         reviewLabel="Review transcripts"
+        sessionKey={sessionKey}
       />
     </CdExamShell>
   );

@@ -25,7 +25,7 @@
  *   npm run bbc:backfill-transcripts -- --dry           # show targets, no API calls, no writes
  */
 
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { resolve, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -136,7 +136,7 @@ async function transcribeAudio(buffer) {
 }
 
 // ── Gemini: vocab + summary (mirrors scripts/bbc/sync.mjs) ───────────────────
-async function generateMeta(title, showLabel, transcript, descFallback) {
+async function generateMeta(title, showLabel, transcript) {
   const prompt = `You are an EFL editor for "${title}" (${showLabel}).
 
 TRANSCRIPT:

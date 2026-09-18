@@ -124,10 +124,10 @@ const COPY = {
     en: "Remote work and work abroad both open with language. This is where to start.",
   },
   englishCta: { uz: "IELTS mashqlarini koʻrish", en: "See the IELTS practice" },
-  sampleTag: { uz: "Namuna", en: "Sample" },
+  sampleTag: { uz: "Daraja", en: "Level" },
   sample: {
-    uz: "Maosh raqamlari hali manbaga ulanmagan — oʻylab topilgan.",
-    en: "The salary figures are not wired to a source yet — they are invented.",
+    uz: "Maosh raqamlari darajani koʻrsatadi — 2025/26 malakali ish haqi nisbatlari asosida, taqqoslash uchun.",
+    en: "The salary figures show a level, on 2025/26 skilled-wage gaps — they are for comparing, not a quote.",
   },
   degreeChip: { uz: "diplom", en: "degree" },
   noDegreeChip: { uz: "diplomsiz", en: "no degree" },
@@ -354,7 +354,7 @@ export function QuizResult({
 
           {/* The same notice the hub carries, for the same reason: these cards
               print a salary, and until `PAY_SOURCED` flips that number is a
-              structural placeholder. */}
+              relative level rather than a figure read off one listing. */}
           {!PAY_SOURCED && (
             <p className="flex items-center gap-2.5 rounded-lg bg-module-start-surface px-3 py-2 text-xs text-module-start">
               <span className="shrink-0 rounded-full border border-current px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider">

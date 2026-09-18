@@ -54,6 +54,12 @@ export type ExamSubmission = {
   /** Seconds spent, as reported by the caller at submit. */
   timeUsedSeconds: number;
   /**
+   * `module:source:activityType`, exactly as the server minted it — the key a
+   * share card is created from. Null until a real submit lands, which is what
+   * keeps a share button off a paper the server never scored.
+   */
+  sessionKey: string | null;
+  /**
    * `durationSeconds` is passed in rather than read off a clock here: the clock
    * is paused by `submitted`/`submitting`, so this hook has to be created
    * before it, and cannot hold it.
@@ -96,6 +102,7 @@ export function useExamSubmission({
   const [correctAnswers, setCorrectAnswers] = useState<Record<number, AnswerValue>>({});
   const [transcripts, setTranscripts] = useState<Record<number, string>>({});
   const [evidence, setEvidence] = useState<Record<number, string | string[]>>({});
+  const [sessionKey, setSessionKey] = useState<string | null>(null);
 
   const submit = useCallback(
     async (answers: Record<number, AnswerValue>, durationSeconds: number) => {
@@ -173,8 +180,13 @@ export function useExamSubmission({
           });
         }
 
+        // The server's own key when it sent one. The local fallback marks the
+        // test done but is NOT used as a share key: a share must be minted
+        // from something the server said, and if the response had no key the
+        // session write is exactly what we cannot vouch for.
         if (typeof data.sessionKey === "string") {
           markTestDone(data.sessionKey);
+          setSessionKey(data.sessionKey);
         } else {
           const part =
             restrictTo === undefined
@@ -215,6 +227,7 @@ export function useExamSubmission({
     transcripts,
     evidence,
     timeUsedSeconds,
+    sessionKey,
     submit,
   };
 }

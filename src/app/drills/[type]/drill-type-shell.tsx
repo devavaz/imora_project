@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { usePro } from "@/hooks/usePro";
 import { canAccess } from "@/lib/pro/access";
 import { pricingHref } from "@/lib/pro/return-path";
+import { readPlanReturn } from "@/lib/plan-return";
 import { cn } from "@/lib/utils";
 import { syncCompletedDrills, useCompletedDrills } from "@/lib/completed-drills";
 import TopicReel, { type ReelItem } from "@/components/drills/topic-reel";
@@ -164,6 +165,7 @@ function DrillReelView({
   const { isPro } = usePro();
   const router = useRouter();
   const pathname = usePathname();
+  const planReturn = readPlanReturn(useSearchParams());
   const completed = useCompletedDrills();
   const [diffFilter, setDiffFilter] = useState<DiffFilter>("all");
 
@@ -174,7 +176,10 @@ function DrillReelView({
   const skill: "reading" | "listening" = isListening ? "listening" : "reading";
   const tone = toneFor(isListening);
   const coaching = getTypeCoaching(meta.type, skill);
-  const backHref = isListening ? "/drills/listening" : "/drills/reading";
+  // A drill opened from the study plan goes back to the plan, not to the
+  // drill hub — the plan is the queue the reader is working through, and the
+  // hub is a shelf they never opened. See `lib/plan-return.ts`.
+  const backHref = planReturn ?? (isListening ? "/drills/listening" : "/drills/reading");
   const hasDifficulty = initialList.hasDifficulty;
 
   const filteredCards = useMemo(
@@ -282,16 +287,12 @@ function DrillReelView({
 function DrillRunnerLoader({
   drillId,
   meta,
-  isListening,
   isFree,
-  unlockHref,
   backHref,
 }: {
   drillId: string;
   meta: DrillTypeMeta;
-  isListening: boolean;
   isFree: boolean;
-  unlockHref: string;
   backHref: string;
 }) {
   const { isPro, loading: proLoading } = usePro();
@@ -410,6 +411,7 @@ export function DrillTypeShell({
 }: DrillTypeShellProps) {
   const { user, loading: authLoading } = useAuth();
   const sp = useSearchParams();
+  const planReturn = readPlanReturn(sp);
   const pathname = usePathname();
 
   const isListening =
@@ -429,7 +431,8 @@ export function DrillTypeShell({
   const drillId = sp.get("id");
 
   if (drillId) {
-    const backHref = `/drills/${meta.slug}${isListening ? "?skill=listening" : ""}`;
+    const backHref =
+      planReturn ?? `/drills/${meta.slug}${isListening ? "?skill=listening" : ""}`;
     const isFree = freeIds.has(drillId);
 
     if (authLoading) {
@@ -459,9 +462,7 @@ export function DrillTypeShell({
       <DrillRunnerLoader
         drillId={drillId}
         meta={meta}
-        isListening={isListening}
         isFree={isFree}
-        unlockHref={unlockHref}
         backHref={backHref}
       />
     );

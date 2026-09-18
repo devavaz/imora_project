@@ -10,7 +10,7 @@ import { playCorrect, playWrong } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { FluencyMap } from "./fluency-map";
 import { RecordControl, TranscriptBox } from "./recorder";
-import { ACTION, Band, Brief, GHOST, Receipt, Stat } from "./shell";
+import { ACTION, Band, Brief, GHOST, Receipt, Stage, Stat } from "./shell";
 import { useSpeech } from "./use-speech";
 
 const PREP = 60;
@@ -140,8 +140,8 @@ export default function CueCardDrill({ kind, cards }: { kind: ProductiveKind; ca
   const prepping = screen === "prep";
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-        <div className="mx-auto grid max-w-3xl gap-4 md:grid-cols-[1.2fr_1fr]">
+      <Stage width="wide">
+        <div className="grid w-full gap-4 md:grid-cols-[1.2fr_1fr]">
           <div className="rounded-2xl border border-border bg-[#fffdf7] px-5 py-5 shadow-sm" style={{ fontFamily: "Arial, Helvetica, sans-serif" }}>
             <p className="text-[17px] font-bold leading-snug">{card.topic}</p>
             <p className="mt-3 text-sm text-foreground/80">You should say:</p>
@@ -153,29 +153,29 @@ export default function CueCardDrill({ kind, cards }: { kind: ProductiveKind; ca
               ))}
             </ul>
           </div>
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Your notes</p>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={7}
-              placeholder="Key words only. One line per bullet."
-              className="w-full resize-none rounded-xl border border-border bg-background px-3.5 py-2.5 text-[15px] leading-relaxed outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
+          {/* No "Your notes" heading — the placeholder already names the box,
+              and it is beside a cue card that is plainly not a notepad. */}
+          <textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={7}
+            aria-label="Your notes"
+            placeholder="Your notes. Key words only, one line per bullet."
+            className="w-full resize-none rounded-xl border border-border bg-background px-3.5 py-2.5 text-[15px] leading-relaxed outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
+          />
         </div>
         {!prepping && (
-          <div className="mx-auto mt-8 max-w-xl">
+          <>
             <RecordControl recording={speech.isRecording} seconds={speech.durationSec} cap={CAP} target={TARGET} onStart={() => void speech.start()} onStop={speech.stop} />
-            {speech.error && <p className="mt-3 text-center text-sm text-coral">{speech.error}</p>}
-          </div>
+            {speech.error && <p className="text-center text-sm text-coral">{speech.error}</p>}
+          </>
         )}
-      </div>
+      </Stage>
       {prepping ? (
         <Band
           tone="plain"
           title={`Preparation · ${formatClock(prepLeft)}`}
-          body="Write one word for each bullet. Recording starts when the minute ends, or when you are ready."
+          body="One word per bullet. Recording starts when the minute ends."
           action={
             <button type="button" className={ACTION} onClick={() => setScreen("speak")}>
               {"I'm ready"} <ArrowRight size={16} weight="bold" />
@@ -185,7 +185,7 @@ export default function CueCardDrill({ kind, cards }: { kind: ProductiveKind; ca
       ) : (
         <Band
           tone="plain"
-          body={speech.isRecording ? "Speak until the clock reaches the green zone. Stop when you have finished." : "Press the microphone and begin: “I'd like to talk about…”"}
+          body={speech.isRecording ? "Keep going until the clock reaches the green zone." : "Press the microphone and begin: “I'd like to talk about…”"}
           action={
             !speech.isRecording ? (
               <button type="button" className={GHOST} onClick={again}>

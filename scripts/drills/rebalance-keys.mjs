@@ -32,8 +32,6 @@
  * exactly the same set of option texts, and its key still points at the same
  * *text* it did before. A run that cannot prove that writes nothing.
  */
-import { writeFileSync } from "node:fs";
-
 import {
   balanceVerdict,
   bucketKey,

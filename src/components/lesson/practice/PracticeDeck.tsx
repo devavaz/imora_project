@@ -11,6 +11,8 @@ import {
   ListBullets,
   Keyboard,
   ListChecks,
+  PencilSimpleLine,
+  TreeStructure,
   MagnifyingGlass,
   PuzzlePiece,
   Quotes,
@@ -25,9 +27,11 @@ import {
   checkBuilder,
   checkChoice,
   checkErrorHunt,
+  checkExtend,
   checkFlashcard,
   checkGap,
   checkMatch,
+  checkTransform,
   checkVerdict,
   shuffledBank,
 } from "@/lib/exercises/check";
@@ -40,6 +44,7 @@ import ErrorHunt from "./ErrorHunt";
 import Flashcard from "./Flashcard";
 import Gap from "./Gap";
 import Matching from "./Matching";
+import Produce from "./Produce";
 import SentenceBuilder from "./SentenceBuilder";
 import Typing from "./Typing";
 import Verdict from "./Verdict";
@@ -159,7 +164,12 @@ const KIND: Record<ExerciseKind, { label: string; Icon: typeof Cards; tint: stri
   "error-hunt": { label: "Find the error", Icon: MagnifyingGlass, tint: "bg-coral/10", text: "text-coral" },
   builder: { label: "Build the sentence", Icon: PuzzlePiece, tint: "bg-primary/10", text: "text-primary" },
   typing: { label: "Type it out", Icon: Keyboard, tint: "bg-indigo-500/10", text: "text-indigo-600" },
+  transform: { label: "Say it again", Icon: TreeStructure, tint: "bg-fuchsia-500/10", text: "text-fuchsia-600" },
+  extend: { label: "Say the next thing", Icon: PencilSimpleLine, tint: "bg-rose-500/10", text: "text-rose-600" },
 };
+
+/** The two rungs the reader answers by writing into an empty box. */
+const PRODUCE_KINDS: readonly ExerciseKind[] = ["transform", "extend"];
 
 /**
  * The `why` is the one piece of text a reader meets over and over, dozens of
@@ -235,6 +245,16 @@ function WhyExplanation({
 /** Chrome, so English — see the note on `COPY` in `app/grammar/stage.tsx`. */
 const COPY = {
   right: "Correct",
+  /**
+   * What the band says when a written answer settles.
+   *
+   * Never "Correct". A checklist proves the reader did the job the exercise
+   * named; it cannot prove the sentence is good, and the one thing this tier
+   * must not do is hand out a verdict it has not earned — a reader told they
+   * are correct stops reading the model answer underneath, which is the half
+   * that teaches. See the head of `types.ts`.
+   */
+  passed: "Checks passed",
   wrong: "Not yet",
   check: "Check",
   next: "Next",
@@ -322,6 +342,10 @@ export default function PracticeDeck({
   // cost, and on test day the reader would still have read the sentence twice.
   const [typed, setTyped] = useState("");
   const [slips, setSlips] = useState<ReadonlySet<number>>(() => new Set());
+  // transform / extend only: the sentence the reader is composing. Separate
+  // from `typed`, which is a copy being compared character by character against
+  // a target — these two have no target, only a checklist.
+  const [written, setWritten] = useState("");
   // How this exercise's `why` is framed once it settles — rerolled per
   // exercise (never twice running) so the explanation doesn't render the same
   // way on every question, or on the next time this lesson is opened.
@@ -419,7 +443,26 @@ export default function PracticeDeck({
   };
 
   const check = () => {
-    if (!exercise || exercise.kind !== "builder" || phase === "settled") return;
+    if (!exercise || phase === "settled") return;
+    if (exercise.kind === "transform" || exercise.kind === "extend") {
+      // A refused sentence is an ordinary wrong attempt, so the deck's one rule
+      // holds here too: the reader stays on it until every line ticks. What
+      // they get in the meantime is the checklist itself, which already says
+      // exactly which line is missing — so there is nothing for the band to add
+      // beyond "not yet", and it does not pretend to know why.
+      const ok =
+        exercise.kind === "transform"
+          ? checkTransform(exercise, written)
+          : checkExtend(exercise, written);
+      if (ok) {
+        playCorrect();
+        settle(true, false);
+      } else {
+        wrongAttempt();
+      }
+      return;
+    }
+    if (exercise.kind !== "builder") return;
     const bank = shuffledBank(exercise);
     if (checkBuilder(exercise, placed.map((i) => bank[i]))) {
       playCorrect();
@@ -514,6 +557,11 @@ export default function PracticeDeck({
       // Fill the box. Nothing is disclosed — the sentence was on screen the
       // whole time — so this is a skip, and it is recorded as one.
       setTyped(exercise.text);
+    } else if (exercise.kind === "transform" || exercise.kind === "extend") {
+      // Put the model in the box. It is the answer, so this is a real reveal
+      // rather than typing's skip — and the panel underneath drops its "read
+      // the two next to each other", because there are no longer two.
+      setWritten(exercise.model);
     } else if (exercise.kind === "matching") {
       // Fill the board rather than only the pairs still open: a half-solved
       // board plus a reveal reads as "these three are yours, those two are
@@ -558,6 +606,7 @@ export default function PracticeDeck({
     setMissed(null);
     setTyped("");
     setSlips(new Set());
+    setWritten("");
     setHintOpen(false);
     if (next >= exercises.length) onDone(results);
   };
@@ -608,7 +657,10 @@ export default function PracticeDeck({
   const hint = exercise.kind === "builder" && wasWrong && !settled ? exercise.hint : undefined;
 
   const tone = settled ? (revealed ? "shown" : "right") : wasWrong ? "wrong" : "plain";
-  const checkable = exercise.kind === "builder" && placed.length > 0 && !settled;
+  const writes = PRODUCE_KINDS.includes(exercise.kind);
+  const checkable =
+    !settled &&
+    (exercise.kind === "builder" ? placed.length > 0 : writes ? written.trim().length > 0 : false);
   // Nothing to say and nothing to press: no band. An empty strip at the foot of
   // the screen is a promise that something is about to happen there.
   const band = settled || wasWrong || checkable;
@@ -751,6 +803,20 @@ export default function PracticeDeck({
                   onPick={pick}
                 />
               </div>
+            ) : exercise.kind === "transform" || exercise.kind === "extend" ? (
+              <div className={wasWrong && !settled ? "practice-shake" : undefined}>
+                <Produce
+                  exercise={exercise}
+                  typed={written}
+                  settled={settled}
+                  revealed={revealed}
+                  size="lg"
+                  onType={(next) => {
+                    setWasWrong(false);
+                    setWritten(next);
+                  }}
+                />
+              </div>
             ) : exercise.kind === "typing" ? (
               <Typing
                 exercise={exercise}
@@ -807,7 +873,7 @@ export default function PracticeDeck({
               {settled ? (
                 <>
                   <p className={`flex flex-wrap items-center gap-2 text-sm font-bold ${BAND[tone].head}`}>
-                    {revealed ? COPY.revealed : COPY.right}
+                    {revealed ? COPY.revealed : writes ? COPY.passed : COPY.right}
                     {!revealed && !firstTryPossible && attempts > 0 && (
                       <span className="font-medium text-muted">
                         · {COPY.attempt} {attempts + 1}

@@ -28,7 +28,7 @@ import { auth } from "@/lib/firebase/client";
 import { signInWithGoogle } from "@/lib/firebase/google-auth";
 import { needsEmailVerification } from "@/lib/email-verification";
 import { friendlyAuthError } from "@/lib/auth-errors";
-import { sendPasswordReset, sendVerification } from "@/lib/auth-action";
+import { sendVerification } from "@/lib/auth-action";
 
 async function apiSendVerification(): Promise<void> {
   const user = auth.currentUser;

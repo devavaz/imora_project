@@ -51,6 +51,13 @@ export function isPublicPath(pathname: string | null): boolean {
   // A news post's permalink — the address an announcement is shared at, so it
   // cannot sit behind the sign-in gate.
   if (/^\/news\/[^/]+$/.test(pathname)) return true;
+  // A shared result card. Every visitor here is a stranger who tapped a link
+  // in someone else's chat, and they have no account by definition — gating
+  // this is gating the one page whose entire job is to convert people who do
+  // not have one. It is also invisible to a server-side check: the page SSRs
+  // fine and the card sits in the flight payload, so `curl | grep` finds it
+  // while a real browser shows the sign-in modal.
+  if (/^\/s\/[^/]+$/.test(pathname)) return true;
   // Deck browse, not /vocabulary/review or /vocabulary/:id/review
   if (
     /^\/vocabulary\/[^/]+$/.test(pathname) &&

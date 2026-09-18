@@ -37,7 +37,10 @@ at a time.
   session, re-attaching the first result as the reference for the rest.
 
 The prompts are in the chat brief that produced this file; the style block
-matches `/landing/pillars/`, so the two grids read as one set.
+matches `/landing/pillars/`, which is now a superseded folder — Pillars draws
+its objects as inline SVG and those renders are kept for provenance only. They
+are still the right style reference for a *new* card here; they are no longer
+a live set to match.
 
 **Dev gotcha.** Next caches optimized images in `.next/dev/cache/images`.
 After swapping a file: `rm -rf .next/dev/cache/images`, then hard-reload.

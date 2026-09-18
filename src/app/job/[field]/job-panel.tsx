@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, CaretDown, X } from "@phosphor-icons/react";
+import {
+  ArrowLeft,
+  ArrowSquareOut,
+  ArrowUpRight,
+  CaretDown,
+  X,
+} from "@phosphor-icons/react";
 
 import { Callout } from "@/components/lesson/blocks";
 import LessonProvenance from "@/components/lesson/LessonProvenance";
@@ -37,6 +43,7 @@ import {
   type TeaserJob,
 } from "@/lib/kasb/body";
 import { useJobBody } from "@/lib/kasb/use-job-body";
+import { splitProse } from "@/lib/kasb/prose";
 
 const INTENTS: Array<{ key: Intent; uz: string; en: string }> = [
   { key: "interested", uz: "Qiziq", en: "Interested" },
@@ -77,6 +84,10 @@ const COPY = {
   verdictLabel: { uz: "Bu ish haqida fikringiz", en: "Your view on this job" },
   back: { uz: "Butun xaritaga qaytish", en: "Back to the whole map" },
   close: { uz: "Yopish", en: "Close" },
+  openPage: { uz: "Alohida sahifada ochish", en: "Open as a page" },
+  sources: { uz: "Manbalar", en: "Sources" },
+  sourcesMore: { uz: "Yana {n} ta manba", en: "Show {n} more sources" },
+  sourcesLess: { uz: "Kamroq koʻrsatish", en: "Show fewer" },
   country: { uz: "Davlat", en: "Country" },
   monthly: { uz: "Oylik", en: "Monthly" },
   payMore: { uz: "Yana {n} ta davlat", en: "Show {n} more countries" },
@@ -255,39 +266,53 @@ export function JobPanel({
           the top of every job would be a setting sitting where the reading
           starts — three lines above the money, on a panel whose whole argument
           is that nothing but the close control comes before the title. This
-          panel reads the choice; it does not offer it again. */}
-      <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span
-          className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
-          style={{ background: meta.surface, color: meta.color }}
-        >
-          {say(meta.label, lang)}
-        </span>
-        <LessonProvenance sources={sources} lang={lang} variant="kasb" />
-      </div>
+          panel reads the choice; it does not offer it again.
 
-      <h1
-        id={titleId}
-        className="mb-6 text-[22px] font-semibold leading-tight tracking-tight text-foreground"
-      >
-        {say(job.name, lang)}
-      </h1>
+          The *modal* draws this in its own pinned header instead (see below),
+          so a reader five screens into "where do you study" still knows which
+          job they are in. A page has its own scroll and its own address bar;
+          it keeps the title in the flow, where a document's title goes. */}
+      {page && (
+        <>
+          <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <KindChip meta={meta} lang={lang} />
+            <LessonProvenance sources={sources} lang={lang} variant="kasb" />
+          </div>
+
+          <h1
+            id={titleId}
+            className="mb-6 text-[22px] font-semibold leading-tight tracking-tight text-foreground"
+          >
+            {say(job.name, lang)}
+          </h1>
+        </>
+      )}
 
       {/* The numbers, as the body's own table rather than chips in a header:
           the money is the first thing anyone came for, and it was not on this
-          page at all before — only on the plate that opened it. */}
-      <div className="my-5 overflow-x-auto rounded-xl border border-border">
+          page at all before — only on the plate that opened it.
+
+          The label is the quiet half and the value is the loud one, which is
+          the way round the majors panel has always had it and this one did
+          not: a bold "Highest" against a muted "$8,200 / mo" asks the reader
+          to read four words to find four numbers. */}
+      <div
+        className={cn(
+          "overflow-x-auto rounded-xl border border-border",
+          page ? "my-5" : "mb-5",
+        )}
+      >
         <table className="w-full border-collapse text-left text-sm leading-snug">
           <tbody>
             {facts.map(([label, value]) => (
               <tr key={label} className="border-b border-border/60 last:border-0">
                 <th
                   scope="row"
-                  className="w-[38%] px-3 py-2.5 align-top font-bold text-foreground"
+                  className="w-[38%] px-3 py-2.5 align-top text-xs font-medium text-muted-foreground"
                 >
                   {label}
                 </th>
-                <td className="px-3 py-2.5 align-top tabular-nums text-foreground/80">
+                <td className="px-3 py-2.5 align-top font-semibold tabular-nums text-foreground">
                   {value}
                 </td>
               </tr>
@@ -335,6 +360,8 @@ export function JobPanel({
         page={page}
       />
 
+      <SourceList sources={sources} lang={lang} t={t} />
+
       <hr className="my-8 border-border/60" />
 
       {/* Asked at the end, where the reader can actually answer it. */}
@@ -367,24 +394,86 @@ export function JobPanel({
 
   if (page) return body;
 
+  /**
+   * The modal's header, which does not scroll.
+   *
+   * It used to be a floating close button over the top of the article, and
+   * the title went with the article: a reader four screens into "where do you
+   * study" — which is eight hundred words about six universities in five
+   * countries — had nothing on screen saying which job any of it was about.
+   * The panel is a reading of one plate on a map the scrim is still showing,
+   * and the one thing it cannot afford to lose is which plate.
+   *
+   * So the eyebrow and the name are pinned, the same shape the majors panel
+   * has always had, and the two controls sit at the end of that row rather
+   * than over the prose. The pay is deliberately *not* up here: the first row
+   * of the facts table is that same figure, sixty pixels below, and a header
+   * that repeats the number the reader is already looking at is noise at the
+   * one moment the panel has their full attention. What the header is for is
+   * the thing that goes missing — which job this is.
+   *
+   * `Alohida sahifada ochish` is the other half: `?ish=` is a view state the
+   * map owns, and the address a reader shares or a search engine indexes is
+   * the job's own route — the popup had no way to reach it at all.
+   */
   return (
     <div className="relative flex h-full min-h-0 flex-col">
-      {onClose && (
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t("close")}
-          /* Floating, not a header bar: the article starts at the top of the
-             popup and this sits over its margin. */
-          className="absolute right-3.5 top-3.5 z-10 grid h-7 w-7 place-items-center rounded-lg bg-card/80 text-muted backdrop-blur-sm transition-colors hover:bg-surface hover:text-foreground"
-        >
-          <X size={14} weight="bold" />
-        </button>
-      )}
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-10 pt-8 max-md:px-4 max-md:pt-6">
+      <div className="flex items-start gap-3 border-b border-border px-6 py-4 max-md:px-4">
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <KindChip meta={meta} lang={lang} />
+            <LessonProvenance sources={sources} lang={lang} variant="kasb" />
+          </div>
+          <h1
+            id={titleId}
+            className="text-lg font-semibold leading-tight tracking-tight text-foreground"
+          >
+            {say(job.name, lang)}
+          </h1>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Link
+            href={`/job/${field.slug}/${job.id}`}
+            aria-label={t("openPage")}
+            title={t("openPage")}
+            className="grid h-7 w-7 place-items-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-foreground"
+          >
+            <ArrowSquareOut size={14} weight="bold" />
+          </Link>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t("close")}
+              className="grid h-7 w-7 place-items-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-foreground"
+            >
+              <X size={14} weight="bold" />
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-10 pt-5 max-md:px-4">
         {body}
       </div>
     </div>
+  );
+}
+
+/** The job's kind, as the colour it is drawn in on the map. */
+function KindChip({
+  meta,
+  lang,
+}: {
+  meta: (typeof KIND_META)[keyof typeof KIND_META];
+  lang: Lang;
+}) {
+  return (
+    <span
+      className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
+      style={{ background: meta.surface, color: meta.color }}
+    >
+      {say(meta.label, lang)}
+    </span>
   );
 }
 
@@ -743,6 +832,97 @@ function NextSteps({
 }
 
 /**
+ * How many citations the foot opens with. The rest is a reference list, and
+ * the panel already has this disclosure on the pay table — see PAY_ROWS_SHOWN.
+ */
+const SOURCES_SHOWN = 6;
+
+/**
+ * The bibliography, at the foot of the reading.
+ *
+ * Every one of these was already on the page, behind the green chip at the
+ * top — which opens a *second* dialog on top of the panel, over the reading,
+ * to answer a question the reader has not asked yet. That modal is the right
+ * home for the method (how the research was done, what it refuses to claim);
+ * it is the wrong home for the list, which is not an argument about the
+ * pipeline but the evidence for the twelve hundred words above it. So the
+ * list is here, where the majors panel has always put it: last, quiet, and
+ * checkable without leaving the page.
+ *
+ * Absent on a locked field, and correctly — a paywalled page has no answers
+ * on it to cite.
+ */
+function SourceList({
+  sources,
+  lang,
+  t,
+}: {
+  sources: KasbSource[];
+  lang: Lang;
+  t: (key: keyof typeof COPY) => string;
+}) {
+  const [all, setAll] = useState(false);
+  if (sources.length === 0) return null;
+  const shown = all ? sources : sources.slice(0, SOURCES_SHOWN);
+  const hidden = sources.length - shown.length;
+
+  return (
+    <section className="mt-8 border-t border-border/60 pt-4">
+      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        {t("sources")}
+      </h3>
+      <ol className="mt-2 space-y-1.5">
+        {shown.map((s, i) => {
+          const line = (
+            <>
+              <span className="font-medium text-foreground">{s.authors}</span>
+              {s.title ? `, ${s.title}` : ""}
+              {s.year ? ` (${s.year})` : ""}
+            </>
+          );
+          return (
+            <li
+              key={`${s.url ?? s.title}-${i}`}
+              className="text-xs leading-relaxed text-muted-foreground"
+            >
+              {s.url ? (
+                <a
+                  href={s.url}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="underline-offset-2 hover:text-foreground hover:underline"
+                >
+                  {line}
+                </a>
+              ) : (
+                line
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {hidden > 0 || all ? (
+        <button
+          type="button"
+          onClick={() => setAll((v) => !v)}
+          aria-expanded={all}
+          className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-muted transition-colors hover:text-foreground"
+        >
+          {all
+            ? COPY.sourcesLess[lang]
+            : COPY.sourcesMore[lang].replace("{n}", String(hidden))}
+          <CaretDown
+            size={11}
+            weight="bold"
+            className={cn("transition-transform", all && "rotate-180")}
+          />
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+/**
  * An answer of any length. Blank lines break paragraphs, the same convention
  * a news post's body uses — so a field can grow from one line to several
  * without this component or the data's type changing. The paragraph itself is
@@ -753,8 +933,28 @@ function Prose({ text }: { text: string }) {
   return (
     <>
       {text.split("\n\n").map((para, i) => (
-        <p key={i} className="mb-3 text-[15px] leading-relaxed text-foreground/80">
-          {para}
+        <p
+          key={i}
+          className="mb-3 break-words text-[15px] leading-relaxed text-foreground/80"
+        >
+          {/* The job boards are the most actionable thing on the panel and
+              were the one thing that could not be clicked — see
+              `lib/kasb/prose`, where the splitting is done and tested. */}
+          {splitProse(para).map((seg, j) =>
+            seg.kind === "link" ? (
+              <a
+                key={j}
+                href={seg.href}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="font-medium text-primary underline-offset-2 hover:underline"
+              >
+                {seg.value}
+              </a>
+            ) : (
+              seg.value
+            ),
+          )}
         </p>
       ))}
     </>

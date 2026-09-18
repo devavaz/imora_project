@@ -40,10 +40,6 @@ function sessionModule(s: SessionFingerprint): string | null {
   return null;
 }
 
-function isSkill(mod: string | null): mod is SkillKey {
-  return mod === "listening" || mod === "reading" || mod === "writing" || mod === "speaking";
-}
-
 /** Full Cambridge-style tests preferred over single parts. */
 export function isFullActivity(activityType: string | null | undefined): boolean {
   if (!activityType) return false;

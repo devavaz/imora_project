@@ -2,11 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  CaretDown,
-  Target,
-} from "@phosphor-icons/react";
+import { ArrowRight, Target } from "@phosphor-icons/react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,13 +13,11 @@ import { cn } from "@/lib/utils";
 import type { QuestionType } from "@/data/cambridge/types";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 import { typeCardBlurb } from "@/data/drills/type-coaching";
-import type { DailyLevelMatrix, DrillDifficulty } from "@/data/drills/types";
+import type { DailyLevelMatrix } from "@/data/drills/types";
 import {
   MIN_QUESTIONS_FOR_VERDICT,
   type TypeAccuracyMap,
 } from "@/lib/drills/type-accuracy";
-
-type LevelFilter = "All" | DrillDifficulty;
 
 interface DrillsClientProps {
   listeningCounts: Record<QuestionType, number>;
@@ -92,30 +86,16 @@ export function DrillsClient({
     dailyCounts[type] = m ? m.easy + m.medium + m.hard : 0;
   }
 
-  const [selectedLevel, setSelectedLevel] = useState<LevelFilter>("All");
   // Scoped to this hub's own skill — the two share almost every question type,
   // and an unscoped fold shows a reader their reading record on /drills/listening.
   const { byType, weakest } = useTypeAccuracy(isListening ? "listening" : "reading");
 
-  const dailyFilteredCounts =
-    selectedLevel === "All"
-      ? dailyCounts
-      : (Object.fromEntries(
-          DRILL_TYPES.map(({ type }) => [
-            type,
-            dailyLevelMatrix[type]?.[selectedLevel] ?? 0,
-          ]),
-        ) as Record<QuestionType, number>);
-
   const dailyTotal = sumCounts(dailyCounts);
   const listeningTotal = sumCounts(listeningCounts, LISTENING_DRILL_TYPES);
 
-  const counts = isListening ? listeningCounts : dailyFilteredCounts;
+  const counts = isListening ? listeningCounts : dailyCounts;
 
   const isActiveCategoryEmpty = isListening ? listeningTotal === 0 : dailyTotal === 0;
-
-  const showLevelFilter = !isListening && !isActiveCategoryEmpty;
-  const filtersActive = !isListening && selectedLevel !== "All";
 
   return (
     <PageShell>
@@ -129,39 +109,6 @@ export function DrillsClient({
         <EmptyState />
       ) : (
         <>
-          {/* Level filter — mirrors the Tests Hub pattern */}
-          {showLevelFilter && (
-            <div className="flex items-center gap-3 text-xs text-muted-foreground/55">
-              <div className="flex items-center gap-1.5">
-                <span>Level</span>
-                <div className="relative flex items-center">
-                  <select
-                    value={selectedLevel}
-                    onChange={(e) =>
-                      setSelectedLevel(e.target.value as LevelFilter)
-                    }
-                    className="appearance-none bg-card text-foreground hover:text-brand-primary hover:border-brand-primary/25 transition-colors py-1 pl-2.5 pr-7 outline-none cursor-pointer border border-border/80 rounded-lg text-[11px] font-semibold shadow-3xs focus:ring-1 focus:ring-brand-primary/30"
-                  >
-                    <option value="All">All Levels</option>
-                    <option value="easy">Easy</option>
-                    <option value="medium">Medium</option>
-                    <option value="hard">Hard</option>
-                  </select>
-                  <CaretDown className="absolute right-2.5 h-3 w-3 text-muted-foreground/55 pointer-events-none" />
-                </div>
-              </div>
-
-              {filtersActive && (
-                <button
-                  onClick={() => setSelectedLevel("All")}
-                  className="text-brand-primary hover:underline font-semibold text-[11px] cursor-pointer transition-colors"
-                >
-                  Reset
-                </button>
-              )}
-            </div>
-          )}
-
           {/* Drill type grid */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -182,9 +129,7 @@ export function DrillsClient({
 
                 const href = isListening
                   ? `/drills/${slug}?skill=listening`
-                  : selectedLevel === "All"
-                    ? `/drills/${slug}?source=daily&level=all`
-                    : `/drills/${slug}?source=daily&level=${selectedLevel}`;
+                  : `/drills/${slug}?source=daily&level=all`;
 
                 const card = (
                   <Card
@@ -249,17 +194,11 @@ export function DrillsClient({
                         </h4>
                         {disabled ? (
                           <p className="text-xs text-muted-foreground/70 leading-relaxed">
-                            {!isListening && selectedLevel !== "All"
-                              ? `No ${selectedLevel} drills yet.`
-                              : "No drills available yet."}
+                            No drills available yet.
                           </p>
                         ) : (
                           <p className="text-xs text-muted-foreground/75 leading-relaxed">
-                            {typeCardBlurb(
-                              type,
-                              isListening ? "listening" : "reading",
-                              count,
-                            )}
+                            {typeCardBlurb(type, isListening ? "listening" : "reading")}
                           </p>
                         )}
                       </div>
@@ -270,7 +209,7 @@ export function DrillsClient({
                           ? "unavailable"
                           : isListening
                             ? `${count} drill${count === 1 ? "" : "s"}`
-                            : `${count} question${count === 1 ? "" : "s"}${selectedLevel === "All" ? "" : ` · ${selectedLevel}`}`}
+                            : `${count} question${count === 1 ? "" : "s"}`}
                       </span>
                       {!disabled && (
                         <span className="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-muted-foreground transition-colors group-hover:text-brand-primary">

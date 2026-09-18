@@ -41,6 +41,11 @@ import sharp from "sharp";
 const SLOTS = [
   { dir: "landing/features", width: 512, draw: "168px (feature-grid.tsx artClass)" },
   { dir: "landing/habit", width: 384, draw: "122px (habit.tsx artClass)" },
+  /* `landing/pillars` was the third slot. `pillars.tsx` draws its five
+     objects as inline SVG now — see that file's object-kit header — so the
+     masters and the WebP beside them are superseded and nothing loads either.
+     The folder and its README are kept for provenance; if a card ever takes a
+     render again, the slot comes back here in the same commit. */
 ];
 
 /** Matches the course covers. Below ~65 the soft contact shading starts to band. */

@@ -126,7 +126,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
     inRangeCount,
     mock,
   });
-  const { submitted, submitting, score, correctAnswers, timeUsedSeconds } = exam;
+  const { submitted, submitting, score, correctAnswers, timeUsedSeconds, sessionKey } = exam;
 
   const [isPaused, setIsPaused] = useState(false);
   const { isFullscreen, toggleFullscreen } = useExamFocus({ active: !isPaused });
@@ -933,6 +933,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
         hasAnswer={(qNum) => hasAnswer(answers[qNum])}
         onJumpToQuestion={scrollToQuestion}
         reviewLabel="Review answers"
+        sessionKey={sessionKey}
       />
     </CdExamShell>
   );

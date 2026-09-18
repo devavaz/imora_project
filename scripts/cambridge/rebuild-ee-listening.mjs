@@ -19,15 +19,6 @@ function opt(labels) {
   return labels.map(([label, text]) => ({ label, text }));
 }
 
-function itemsFrom(map, optionsByNum = null, sharedOptions = null) {
-  return Object.entries(map).map(([n, prompt]) => {
-    const item = { number: Number(n), prompt };
-    if (optionsByNum?.[n]) item.options = optionsByNum[n];
-    else if (sharedOptions) item.options = sharedOptions;
-    return item;
-  });
-}
-
 function group({
   range,
   type,

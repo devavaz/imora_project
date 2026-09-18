@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,6 +16,7 @@ import {
 
 import Navbar from "@/components/Navbar";
 import { recordPracticeSession } from "@/lib/activity/record";
+import { drillSessionInput, type DrillRecord } from "@/lib/drills/productive-session";
 import { recordResult } from "@/lib/speaking/last-result";
 import type { ProductiveKind, ProductiveSkill } from "@/data/drills/productive/kinds";
 import { cn } from "@/lib/utils";
@@ -157,6 +158,91 @@ export function GradeBadge({ grade }: { grade: ProductiveKind["grade"] }) {
     <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-600">
       <Sparkle size={12} weight="fill" /> AI graded · Pro
     </span>
+  );
+}
+
+/**
+ * The play screen's layout: a drill's own content, centred in the board.
+ *
+ * The brief and the receipt have always centred themselves (`flex-1` +
+ * `justify-center`); the play screens did not, so pressing Start moved the
+ * drill to the top of the card and left four hundred pixels of empty white
+ * beneath it. The one screen the reader spends the five minutes on was the
+ * one screen that looked unfinished.
+ *
+ * `flex-1` on the inner column rather than a height is what makes centring
+ * safe inside a scroller: content taller than the board grows the column
+ * instead of being centred out of reach above the scroll origin.
+ *
+ * `head` is pinned above the scroll area rather than centred with the rest,
+ * because it is the set's progress — it must not jump every time the body
+ * below it changes height (a question becoming a stats panel, say).
+ */
+export function Stage({
+  head,
+  width = "narrow",
+  children,
+}: {
+  head?: ReactNode;
+  /** `wide` is the cue card's two-column desk and the shadowing script. */
+  width?: "narrow" | "wide";
+  children: ReactNode;
+}) {
+  return (
+    <>
+      {head && <div className="flex shrink-0 justify-center px-5 pt-4">{head}</div>}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div
+          className={cn(
+            "mx-auto flex w-full flex-1 flex-col items-center justify-center gap-6 px-5 py-6",
+            width === "wide" ? "max-w-3xl" : "max-w-xl",
+          )}
+        >
+          {children}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** How far through the set you are: one dash per item, the current one lit half. */
+export function Dots({ total, done }: { total: number; done: number }) {
+  return (
+    <div className="flex items-center gap-1.5" aria-label={`${Math.min(done + 1, total)} of ${total}`}>
+      {Array.from({ length: total }, (_, n) => (
+        <span
+          key={n}
+          className={cn(
+            "h-1.5 rounded-full transition-all duration-300",
+            n < done ? "w-7 bg-primary" : n === done ? "w-9 bg-primary/40" : "w-7 bg-secondary",
+          )}
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The drill's prompt: the one thing to read before speaking.
+ *
+ * Centred, unboxed, and the largest type on the screen. It used to sit in a
+ * tinted card, which on a screen holding nothing else drew a border around
+ * the only content there was.
+ */
+export function Prompt({
+  eyebrow,
+  children,
+}: {
+  eyebrow?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="w-full text-center">
+      {eyebrow && (
+        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-module-speaking">{eyebrow}</p>
+      )}
+      <p className="mt-2 text-[26px] font-semibold leading-tight tracking-tight text-balance">{children}</p>
+    </div>
   );
 }
 
@@ -324,43 +410,73 @@ export function Stat({
   );
 }
 
+export type { DrillRecord };
+
+/** A run's write, held by whoever decides when it happens. See `useDrillSession`. */
+export interface DrillSession {
+  /** True once the server has taken the write. */
+  logged: boolean;
+  /** File this run. The first call wins; later ones are ignored. */
+  save: (record: DrillRecord, options?: { keepalive?: boolean }) => void;
+  /**
+   * Open a new run on the same holder. `Receipt`'s own session is per-mount
+   * and needs none of this; a drill that keeps its session across "Another
+   * set" — the sprint does, because the receipt unmounts but the drill does
+   * not — must say when the previous run is closed, or the second set finds
+   * the guard still set and is never written.
+   */
+  reset: () => void;
+}
+
+/**
+ * The practice-session write for one finished run, once.
+ *
+ * `Receipt` calls this for itself on mount, which is what every drill wants:
+ * the run is over, the numbers are final, file them. The sprint is the one
+ * that cannot — its AI band arrives *after* the receipt is on screen, when
+ * the reader asks for it — so it holds the session itself and saves at the
+ * moment the grade settles, or on the way out if the reader never asks. One
+ * run is one session either way, which is why the guard is a ref and not a
+ * dependency list.
+ */
+export function useDrillSession(kind: ProductiveKind): DrillSession {
+  const [logged, setLogged] = useState(false);
+  const sent = useRef(false);
+  const save = useCallback(
+    (record: DrillRecord, options?: { keepalive?: boolean }) => {
+      if (sent.current) return;
+      sent.current = true;
+      // Two writes, two readers, and they are not the same record. The server
+      // one is the practice log — XP, the streak, the Attempts feed. This one
+      // is what the Speaking hub reads to open with "your weakest so far" and
+      // to print a result line on the drill you ran yesterday; it is device
+      // local, needs no session, and must not wait on a network round trip to
+      // be true. See `lib/speaking/last-result.ts`.
+      if (record.score && kind.skill === "speaking" && record.worked) {
+        recordResult(kind.slug, {
+          correct: record.score.correct,
+          outOf: record.score.outOf,
+          unit: record.score.unit,
+        });
+      }
+      void recordPracticeSession({
+        ...drillSessionInput(kind, record, Date.now()),
+        keepalive: options?.keepalive,
+      }).then((r) => setLogged(r.ok));
+    },
+    [kind],
+  );
+  const reset = useCallback(() => {
+    sent.current = false;
+    setLogged(false);
+  }, []);
+  return { logged, save, reset };
+}
+
 /**
  * The receipt. `stats` is what the drill can prove; `note` is the one
  * sentence of coaching the reader takes away.
  */
-/**
- * What a finished set proved, for the practice log.
- *
- * `worked` is the honesty gate. A drill's receipt is reached by finishing it,
- * not by doing it well — five silent twenty-second clips reach the same
- * screen as five real answers — so a drill passes `false` when nothing it can
- * grade came back, and the session is written `incomplete`. That is not a new
- * mechanism: `computeSessionXp` already pays an incomplete attempt nothing,
- * while the attempt still lands in the history where the reader can see it.
- * Anything else would make "Another set" a button that prints XP.
- */
-export interface DrillRecord {
-  /**
-   * What the drill scored, in its own units — bullets covered out of four,
-   * script words matched out of sixty, markers hit out of fifteen.
-   *
-   * This does **not** go on the wire as `correct`/`total`, and the reason is
-   * worth keeping. `POST /api/sessions` caps `total_questions` at four for
-   * module `speaking` — a speaking session is Parts 1–3, not questions — so
-   * a drill reporting "8" was rejected outright with a 400 and nothing was
-   * logged at all. Nor could it be relabelled `module: "drill"` to lift the
-   * cap: that pays five XP per "correct", and a shadowing run matching sixty
-   * words of script would have printed the fifty-XP ceiling for four minutes
-   * of reading aloud. Speaking XP is a flat participation award by design.
-   * So the score travels as `details`, where the history can show it and no
-   * scoring policy reads it.
-   */
-  score?: { correct: number; outOf: number; unit: string };
-  durationSeconds?: number;
-  /** Did the reader produce something this drill could actually grade? */
-  worked: boolean;
-}
-
 export function Receipt({
   kind,
   title,
@@ -368,6 +484,7 @@ export function Receipt({
   stats,
   onAgain,
   record,
+  session,
   children,
 }: {
   kind: ProductiveKind;
@@ -376,53 +493,32 @@ export function Receipt({
   stats?: ReactNode;
   onAgain: () => void;
   /**
-   * Log this set as a practice session. Omit it and the receipt writes
-   * nothing — which is what the Writing drills still do, and the reason their
-   * sets do not yet move XP, the streak or the Attempts feed.
+   * Log this set as a practice session, on mount. Omit it and the receipt
+   * writes nothing — which is right for the career quiz and for a drill that
+   * hands its write to `session` below, and wrong everywhere else.
    */
   record?: DrillRecord;
+  /**
+   * A write the drill is holding itself, because it knows something the
+   * receipt does not yet — the sprint's AI band lands seconds after this
+   * screen appears. Given both, `session` wins and `record` is ignored.
+   */
+  session?: DrillSession;
   children?: ReactNode;
 }) {
   const tone = SKILL_TONE[kind.skill];
-  const [logged, setLogged] = useState(false);
   // The receipt mounts once per finished set — "Another set" unmounts it and
   // brings it back, which is a second session and should be written as one.
-  // The ref only stops React's development double-effect from posting twice.
-  const sent = useRef(false);
+  // `save` is idempotent per mount, which is also what stops React's
+  // development double-effect from posting twice.
+  const own = useDrillSession(kind);
+  const active = session ?? own;
+  const { save } = own;
   useEffect(() => {
-    if (!record || sent.current) return;
-    sent.current = true;
-    // Two writes, two readers, and they are not the same record. The server
-    // one is the practice log — XP, the streak, the Attempts feed. This one
-    // is what the Speaking hub reads to open with "your weakest so far" and
-    // to print a result line on the drill you ran yesterday; it is device
-    // local, needs no session, and must not wait on a network round trip to
-    // be true. See `lib/speaking/last-result.ts`.
-    if (record.score && kind.skill === "speaking" && record.worked) {
-      recordResult(kind.slug, {
-        correct: record.score.correct,
-        outOf: record.score.outOf,
-        unit: record.score.unit,
-      });
-    }
-    void recordPracticeSession({
-      module: kind.skill,
-      skill: kind.skill,
-      activityType: kind.slug,
-      source: `drill:${kind.skill}/${kind.slug}`,
-      label: kind.label,
-      durationSeconds: record.durationSeconds,
-      details: record.score
-        ? { drill: kind.slug, correct: record.score.correct, outOf: record.score.outOf, unit: record.score.unit }
-        : { drill: kind.slug },
-      incomplete: !record.worked,
-      // Explicit, and unique per set: the default key is derived from
-      // module+source+activityType, which every set of the same drill shares,
-      // so a second honest set finished inside the three-minute dedupe window
-      // would be swallowed as a double-click.
-      submitId: `${kind.skill}:${kind.slug}:${Date.now()}`,
-    }).then((r) => setLogged(r.ok));
-  }, [kind, record]);
+    if (session || !record) return;
+    save(record);
+  }, [session, record, save]);
+  const logged = active.logged;
   return (
     <ReceiptLayout
       eyebrow="Drill complete"

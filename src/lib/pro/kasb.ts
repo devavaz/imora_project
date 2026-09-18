@@ -11,7 +11,6 @@
  * all 55 fields' dossiers and citations. One import of `FIELDS` for a list of
  * slugs would ship every field's research to every visitor.
  */
-import { FIELDS } from "@/data/kasb/fields";
 import { isFreeKasbField, selectFreeKasbFields } from "@/lib/pro/access";
 
 /**

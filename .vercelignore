@@ -42,6 +42,8 @@ public/landing/illustrations/*.png
 public/landing/features/*.png
 public/landing/habit/*.png
 
-# Superseded pillar art: `pillars.tsx` draws inline SVG doodles now and nothing
-# reads these (see public/landing/pillars/README.md).
+# Superseded pillar art. `pillars.tsx` draws its five objects as inline SVG,
+# so neither the masters nor the WebP built from them is loaded by anything —
+# see public/landing/pillars/README.md.
 public/landing/pillars/*.png
+public/landing/pillars/*.webp

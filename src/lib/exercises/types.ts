@@ -8,14 +8,29 @@
  *
  * **Zero imports.** No React, no fs, no db — the contract stays pure.
  *
- * Eight kinds ship, and they are a ladder rather than a menu — see
+ * Ten kinds ship, and they are a ladder rather than a menu — see
  * `EXERCISE_LADDER` below for the rungs and why a set has to climb them.
  *
- * A free-text answer is deliberately absent. "Rewrite this sentence" is the
- * exercise a grammar course most wants, and it is the one that cannot be graded
- * without either shipping the answer key to the client or sending every keypress
- * to a model. `builder` is the honest version of it: the reader composes the
- * structure themselves, out of parts, and the grading stays exact.
+ * **The top two rungs take free text, and this file used to say they could not
+ * exist.** "Rewrite this sentence" is the exercise a writing course most wants,
+ * and the standing objection was that grading it means either shipping an answer
+ * key to the client or sending every keypress to a model. Both are true of the
+ * exercise asked that way — and asking it that way was the mistake. A grader
+ * never has to decide whether a sentence is *good*. It has to decide whether the
+ * reader did the job the exercise named, and a named job is checkable: "join
+ * these two sentences, starting with Although" is *does it start that way, did
+ * both ideas survive, is it one sentence*. The key is a **constraint**, not a
+ * sentence, so there is nothing to leak by shipping it, and the check is a
+ * handful of string tests, so there is no model to call. `transform` and
+ * `extend` are that exercise; `ProduceCheck` below is the whole of what they are
+ * graded on.
+ *
+ * What a constraint cannot do is pass judgement, and both kinds are built so
+ * they never claim to. A passing answer settles as *checks passed*, never as
+ * correct, and each one reveals a model answer afterwards so the reader's
+ * sentence is read beside the band-7 one. The AI grade stays exactly where it
+ * was — at the checkpoint where a whole answer is produced — and these two rungs
+ * are how a reader arrives there with something to write.
  */
 
 export type ExerciseKind =
@@ -26,7 +41,9 @@ export type ExerciseKind =
   | "matching"
   | "error-hunt"
   | "builder"
-  | "typing";
+  | "typing"
+  | "transform"
+  | "extend";
 
 /**
  * The eight kinds, ordered by what they demand of the reader.
@@ -37,8 +54,10 @@ export type ExerciseKind =
  *   gap         — *choose*  : which form belongs in this slot.
  *   matching    — *connect* : which cue goes with which form, all at once.
  *   error-hunt  — *repair*  : which word is wrong, and what should it be.
- *   builder     — *produce* : write the structure yourself, from parts.
- *   typing      — *write*   : the whole sentence, every character, by hand.
+ *   builder     — *assemble*: put the structure together, out of parts handed to you.
+ *   typing      — *copy*    : the whole sentence, every character, by hand.
+ *   transform   — *recast*  : say it again, in a form you are named but not given.
+ *   extend      — *develop* : say the next thing. Nobody tells you the words.
  *
  * This is a ladder, not a menu, and a practice set is required to climb it
  * (`validateSet`). Noticing an error and being able to write the structure that
@@ -67,7 +86,7 @@ export type ExerciseKind =
  * "each is singular" and still not see it in the wild, and the rung above is
  * where that gets found out.
  *
- * **`typing` is the top rung, and it is the one rung that is not a claim about
+ * **`typing` is the one rung that is not a claim about
  * language.** Copying a sentence proves nothing about grammar — but IELTS on a
  * computer is typed, and between knowing what the sentence should say and
  * having written it stands a keyboard most candidates here have never written
@@ -75,13 +94,33 @@ export type ExerciseKind =
  * spent before a word is planned. So it sits above `builder` on the strength of
  * what it asks the reader to do rather than what it proves they know: builder
  * assembles a sentence out of tiles they were handed, typing produces every
- * character of it, which is what the exam actually collects. A set that ends
- * here ends the way the paper does.
+ * character of it, which is what the exam actually collects.
  *
  * It follows that the sentence must be worth typing. The kind is designed
  * around a *model answer* — the sentence the rungs below have just established
  * is the right one for this chart — so the reader is not transcribing filler,
  * they are writing out the answer they worked for.
+ *
+ * **`transform` and `extend` are the production tier, and they sit above
+ * `typing` for the reason the rest of the ladder is ordered: what the reader
+ * has to supply.** Everything below them puts the right answer on screen
+ * somewhere — in the options, in the tile bank, in the sentence being copied —
+ * so the reader's job is to find it. Above them there is a text box and
+ * nothing in it.
+ *
+ * They are two rungs rather than one because they withhold different things.
+ * `transform` gives the meaning and names the form: *these two sentences, as
+ * one, starting with "Although"*. The reader supplies the structure, and there
+ * is exactly one thing to get right, which is what makes it the first rung a
+ * reader can survive on a blank box. `extend` gives neither. It gives the
+ * argument so far and names a *move* — give the reason, say what follows, admit
+ * the other side — and the content is the reader's to invent. That is the band
+ * boundary the whole tier exists for: Task Response at 7 wants ideas extended
+ * and supported, and a reader who cannot produce a new sentence about their own
+ * claim has nothing to extend with.
+ *
+ * Both are checked, never judged — see the note at the head of this file, and
+ * `ProduceCheck` for the vocabulary the checks are written in.
  *
  * **`matching` sits above `gap` because it asks about a system, not a slot.**
  * A gap is one decision with the sentence around it doing half the work.
@@ -99,6 +138,8 @@ export const EXERCISE_LADDER: readonly ExerciseKind[] = [
   "error-hunt",
   "builder",
   "typing",
+  "transform",
+  "extend",
 ] as const;
 
 /**
@@ -294,6 +335,145 @@ export interface TypingExercise extends ExerciseBase {
   text: string;
 }
 
+/**
+ * One line of a production exercise's checklist: what the reader is trying to
+ * do, and the string test that decides whether they did it.
+ *
+ * The label is not a caption for the rule — it is the *teaching*. A reader
+ * types into the box with these lines under it, ticking as they land, so the
+ * shape of a good sentence is learned by watching four of them go green rather
+ * than by reading a paragraph about it first. That is why the label is authored
+ * rather than generated from the rule: "Keeps both ideas" is the lesson, and
+ * `contains all of: expensive, sales` is a stack trace.
+ *
+ * Every line must pass for the exercise to settle, and `validateExercise` runs
+ * the exercise's own `model` through them — so a set of checks no correct
+ * sentence can satisfy fails in the test suite rather than in front of a reader
+ * who cannot get past it. That is the same guard `bankCanBuild` gives `builder`.
+ */
+export interface ProduceCheck {
+  /** What the reader sees. Short, and about the writing, never about the rule. */
+  label: string;
+  rule: ProduceRule;
+}
+
+/**
+ * The tests a checklist line can be written in.
+ *
+ * Deliberately small, and deliberately not a regular expression. These are
+ * authored in JSON by a generator (`scripts/drills/productive/`), read back by
+ * a validator, and printed to a reader — three consumers, none of which can do
+ * anything useful with an arbitrary pattern, and one of which would be a
+ * security question. Every test below is a word or phrase lookup, a count, or a
+ * comparison against the text the exercise started from.
+ *
+ * Matching is case-insensitive and word-boundaried throughout: punctuation is
+ * flattened to spaces before a phrase is looked for, so `"although"` finds
+ * "Although," and never finds "althoughtful".
+ *
+ *   starts        the answer opens with one of these. The named form.
+ *   contains      every one of these phrases appears.
+ *   contains-any  at least one does — the set of markers a move allows.
+ *   mentions      at least `least` *distinct* ones do. "Name two of these."
+ *   banned        none of these appears. The crutch the exercise is closing.
+ *   words         the length window, inclusive.
+ *   sentences     at most this many. `max: 1` is "one sentence".
+ *   no-digits     no figure anywhere. The Task 1 overview rule, as a test.
+ *                 `allowYears` lets 1800-2099 through: "by 2020" identifies
+ *                 the period an overview covers and is not a data point.
+ *   keep          these words survived from the source, lightly stemmed.
+ *   fresh         at most this share of content words is shared with the source.
+ *
+ * **`fresh` is the one that is not bookkeeping.** A band 6 answer develops an
+ * idea by saying it again in other words, and the writer cannot see themselves
+ * doing it — that is the whole reason it survives to test day. Overlap of
+ * content words is a crude proxy for restatement and a completely reliable one
+ * at the threshold that matters: a sentence that reuses most of the previous
+ * sentence's nouns and verbs has added nothing, whatever it looks like. It is
+ * the only check here that measures the answer against something rather than
+ * against a list, and it is the reason `extend` exists as a kind.
+ */
+export type ProduceRule =
+  | { test: "starts"; any: string[] }
+  | { test: "contains"; all: string[] }
+  | { test: "contains-any"; any: string[] }
+  | { test: "mentions"; any: string[]; least: number }
+  | { test: "banned"; any: string[] }
+  | { test: "words"; min: number; max: number }
+  | { test: "sentences"; max: number }
+  | { test: "no-digits"; allowYears?: boolean }
+  | { test: "keep"; all: string[] }
+  | { test: "fresh"; max: number };
+
+/**
+ * Say it again, in a form you are named but not given.
+ *
+ * One or two plain sentences and an instruction that names the operation —
+ * "join these into one, starting with Although", "make this passive", "say this
+ * with a noun phrase instead of a clause". The reader types the result into an
+ * empty box.
+ *
+ * This is the grammar exercise a writing course most wants and the one this
+ * file long held to be ungradeable. It is gradeable because the *meaning is
+ * given*: the exercise is not asking what the reader thinks, it is asking them
+ * to carry a fixed meaning across into a named structure, and both halves of
+ * that are testable — `keep` for the meaning, `starts` / `contains` for the
+ * structure. What it cannot test is whether the result is elegant, which is
+ * what `model` is for.
+ *
+ * Band 7 Grammatical Range wants "a variety of complex structures", and the gap
+ * between a candidate who knows what *although* does and one who writes it
+ * under time pressure is repetition, not knowledge. So the same pair of
+ * sentences is worth setting more than once with a different join named each
+ * time; that is the drill, not a duplicate.
+ */
+export interface TransformExercise extends ExerciseBase {
+  kind: "transform";
+  /** The material to recast. One or two sentences, shown above the box. */
+  source: string[];
+  /** The operation, named. One line, and specific enough to be checkable. */
+  instruction: string;
+  /** Every line must pass. `model` is proven against them at validation. */
+  checks: ProduceCheck[];
+  /** The band-7 answer, revealed once the reader has settled. */
+  model: string;
+}
+
+/**
+ * Say the next thing.
+ *
+ * The argument so far is on screen — one claim — and the exercise names the
+ * *move* that comes next: give the reason, say what follows from it, give an
+ * example, admit the other side. Nothing names the words.
+ *
+ * It is the top rung because it is the only one where the content is the
+ * reader's. Every other kind in this file, this one's neighbour included, hands
+ * over the meaning and asks for a form. Here the meaning is what is missing,
+ * which is exactly what a band 6 answer is missing: Task Response at 7 asks for
+ * main ideas "extended and supported", and the characteristic band 6 paragraph
+ * states an idea and then states it twice more.
+ *
+ * So the checks come in two halves. A `contains-any` of the move's markers
+ * proves the reader made the move they were asked for, and a `fresh` rule
+ * proves they had something to say — that the new sentence is not the claim
+ * with its words changed. The second is the one that teaches; it is also the
+ * only feedback in this app a reader could not get from a textbook, because
+ * seeing your own restatement requires someone else to count.
+ *
+ * Four of these chained — claim, reason, consequence, example — is a body
+ * paragraph written one graded move at a time, which is the point.
+ */
+export interface ExtendExercise extends ExerciseBase {
+  kind: "extend";
+  /** The argument so far. What the reader is adding to, shown above the box. */
+  claim: string;
+  /** The move being asked for, as the reader reads it. "Give the reason." */
+  move: string;
+  checks: ProduceCheck[];
+  /** The band-7 next sentence, revealed once the reader has settled. */
+  model: string;
+}
+
 export type Exercise =
   | FlashcardExercise
   | ChoiceExercise
@@ -302,7 +482,9 @@ export type Exercise =
   | MatchingExercise
   | ErrorHuntExercise
   | BuilderExercise
-  | TypingExercise;
+  | TypingExercise
+  | TransformExercise
+  | ExtendExercise;
 
 /** One reader's outcome on one exercise. */
 export interface ExerciseResult {

@@ -19,7 +19,34 @@ const eslintConfig = defineConfig([
     // source change can fix, which is the same as having no lint gate.
     "**/.next/**",
     ".preview/**",
+    // `video/` is the Remotion promo project — its own npm project, gitignored,
+    // never part of this app's build or deploy. `tsconfig.json` already
+    // excludes it; linting it reported warnings in code no change to this app
+    // can fix, which is the `.preview/` problem one folder over.
+    "video/**",
+    // Already-run one-offs, kept for provenance only. They are frozen against
+    // the repo as it was, so a rule added today would report on code nobody
+    // is going to edit.
+    "scripts/archive/**",
   ]),
+  {
+    rules: {
+      // The codebase already writes `_receiver`, `_id`, `_done` for a binding
+      // a signature requires and the body does not read — a Proxy trap's third
+      // argument, a destructured field kept for shape. Without this the
+      // convention is decoration and those read as findings, which is how a
+      // warning list stops being read at all.
+      "@typescript-eslint/no-unused-vars": [
+        "warn",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrorsIgnorePattern: "^_",
+          destructuredArrayIgnorePattern: "^_",
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;

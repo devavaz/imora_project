@@ -24,7 +24,6 @@ import {
 } from "@/lib/payments";
 import {
   adminHelpText,
-  isAdminProCommand,
   isPlanToken,
   parsePlanArg,
 } from "@/lib/telegram/admin-pro-parse";

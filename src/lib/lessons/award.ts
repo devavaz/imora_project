@@ -59,6 +59,15 @@ export interface AwardLessonResult {
   /** Profile XP after the write (what the client should animate toward). */
   xp: number;
   streak: number;
+  /**
+   * The learner's local calendar day, as this write computed it.
+   *
+   * Returned rather than recomputed by the caller: the study-plan tick has to
+   * probe the same day this completion was filed under, and deriving it a
+   * second time means a second profile read for the timezone — and a chance
+   * for the two to disagree across a midnight boundary.
+   */
+  day: string;
 }
 
 export function lessonMinutes(minutes?: number | null): number {
@@ -83,14 +92,23 @@ export async function awardLessonCompletion(
     const currentXp = Number(profile.xp) || 0;
     const currentStreak = Number(profile.streak) || 0;
 
-    if (progress[input.key]) {
-      return { firstTime: false, xpEarned: 0, xp: currentXp, streak: currentStreak };
-    }
-
     // Local calendar day, not UTC: home reads dailyActivity by the profile's
     // timezone, so a UTC key would park UZ evening study on the wrong bar.
+    // Computed before the idempotence check, because a re-finish still has to
+    // tell its caller which day to look at.
     const tz = profileTimeZone(profile);
     const today = localDateString(tz);
+
+    if (progress[input.key]) {
+      return {
+        firstTime: false,
+        xpEarned: 0,
+        xp: currentXp,
+        streak: currentStreak,
+        day: today,
+      };
+    }
+
     const dailyRef = profileRef.collection("dailyActivity").doc(today);
 
     // Every read first — the store forbids reads after writes in a transaction.
@@ -163,6 +181,7 @@ export async function awardLessonCompletion(
       xpEarned: xpAward,
       xp: currentXp + xpAward,
       streak: streakOutcome.streak,
+      day: today,
     };
   });
 

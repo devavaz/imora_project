@@ -68,7 +68,14 @@ export function RecordControl({
   );
 }
 
-/** What the recogniser heard, editable — the reader can fix a misheard word before it is graded. */
+/**
+ * What the recogniser heard, editable — the reader can fix a misheard word
+ * before it is graded.
+ *
+ * No "Transcript" label: the placeholder says what the box is on the one
+ * screen where it is ever empty, and a permanent heading over a textarea the
+ * reader is already looking at is a line of chrome that earns nothing.
+ */
 export function TranscriptBox({
   value,
   onChange,
@@ -82,10 +89,9 @@ export function TranscriptBox({
 }) {
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-between">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Transcript</p>
-        {!supported && <p className="text-[11px] text-amber-600">No speech recognition in this browser — type what you said.</p>}
-      </div>
+      {!supported && (
+        <p className="text-[11px] text-amber-600">No speech recognition in this browser — type what you said.</p>
+      )}
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}

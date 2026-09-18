@@ -28,10 +28,16 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { fetchWithSessionRetry } from "@/lib/session-client";
-import type { PlanTask, TaskMap } from "@/lib/planner/plan";
+import type { PlanTask } from "@/lib/planner/plan";
+import { applyTaskDone, homeQueryKey, PLANNER_KEY, stampPlan } from "@/lib/planner/plan-cache";
 
-export const PLANNER_KEY = ["planner"] as const;
-export const homeQueryKey = (uid: string | null) => ["home", uid] as const;
+/**
+ * The cache primitives moved to `lib/planner/plan-cache.ts` — a lesson
+ * finished under `/courses` closes a plan row too, and that module should not
+ * have to import from a route folder to say so. Re-exported here because the
+ * dashboard has always imported them from this path.
+ */
+export { applyTaskDone, homeQueryKey, PLANNER_KEY } from "@/lib/planner/plan-cache";
 
 /** How long after one version check before another may run. Focus and
  *  visibilitychange both fire when a tab comes back; alt-tabbing quickly fires
@@ -43,63 +49,6 @@ const CHECK_GAP_MS = 5_000;
  *  requests a minute against `planner.version`'s 120/min limit; a hidden tab
  *  spends nothing. */
 export const POLL_MS = 20_000;
-
-type PlanShape = { tasks?: TaskMap; updatedAt?: string | null };
-type HomeShape = { planner?: PlanShape | null };
-
-/** Flip one task inside a task map. `null` when the map has no such task —
- *  the caller leaves the cache alone rather than writing back a copy. */
-function mapWithTaskDone(tasks: TaskMap | undefined, taskId: string, done: boolean): TaskMap | null {
-  if (!tasks) return null;
-  let found = false;
-  const next: TaskMap = {};
-  for (const [day, list] of Object.entries(tasks)) {
-    if (!Array.isArray(list)) continue;
-    next[day] = list.map((t: PlanTask) => {
-      if (t.id !== taskId) return t;
-      found = true;
-      return { ...t, done };
-    });
-  }
-  return found ? next : null;
-}
-
-/** Apply `edit` to the plan in both caches. */
-function writePlan(
-  queryClient: QueryClient,
-  uid: string | null,
-  edit: (plan: PlanShape) => PlanShape | null,
-): void {
-  queryClient.setQueryData<HomeShape>(homeQueryKey(uid), (old) => {
-    if (!old?.planner) return old;
-    const next = edit(old.planner);
-    return next ? { ...old, planner: next } : old;
-  });
-  queryClient.setQueryData<PlanShape>(PLANNER_KEY, (old) => {
-    if (!old) return old;
-    return edit(old) ?? old;
-  });
-}
-
-/** The optimistic write behind every tick — synchronous, so the checkbox moves
- *  in the same frame as the click. */
-export function applyTaskDone(
-  queryClient: QueryClient,
-  uid: string | null,
-  taskId: string,
-  done: boolean,
-): void {
-  writePlan(queryClient, uid, (plan) => {
-    const tasks = mapWithTaskDone(plan.tasks, taskId, done);
-    return tasks ? { ...plan, tasks } : null;
-  });
-}
-
-/** Record the revision the server just wrote, so this device does not read its
- *  own tick as "the other device moved" on the next version check. */
-function stampPlan(queryClient: QueryClient, uid: string | null, updatedAt: string): void {
-  writePlan(queryClient, uid, (plan) => ({ ...plan, updatedAt }));
-}
 
 /**
  * Tick a task: cache first, PATCH second, revert on failure.

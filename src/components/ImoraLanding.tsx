@@ -331,9 +331,11 @@ export default function ImoraLanding() {
             change that makes the second grid read as a different kind of
             argument rather than as the first one continuing.
 
-            It is running on SAMPLE TEXT. See the `PLACEHOLDER` flag at the top
-            of testimonials.tsx — the section prints a visible tag saying so
-            until real, consented quotes replace it. */}
+            It is running on SAMPLE TEXT. See the `PLACEHOLDER` flag at the
+            top of testimonials.tsx: the visible "sample text" tag it controls
+            is switched OFF, so nothing on the page says so except the
+            "Sample voice · replace before launch" line under each quote. All
+            four quotes are written by us and must be replaced before launch. */}
         <Testimonials />
 
         {/* ── The five questions ──────────────────────────────────────────

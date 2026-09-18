@@ -20,7 +20,7 @@ import {
   Target,
   Trophy,
 } from "@phosphor-icons/react";
-import { SKILL_BORDER, TILE } from "@/app/home/today-route";
+import { TILE } from "@/app/home/today-route";
 import ProgressEdge from "@/components/home/progress-edge";
 
 const PREVIEW_ICON = { BookOpen, Headphones, PencilLine } as const;
@@ -94,29 +94,29 @@ export default function HomePreviewPage() {
         {/* ── Goal cards ── */}
         <section className="grid grid-cols-4 gap-4">
           <Goal icon={CalendarBlank} tint="text-coral" label="Test day">
-            <p className="flex items-baseline gap-1.5 text-4xl font-black leading-none">
+            <p className="flex items-baseline gap-1.5 text-[32px] font-black leading-none">
               42<span className="text-sm font-bold text-muted">days</span>
             </p>
-            <div className="mt-3.5">
+            <div className="mt-3">
               <Bar pct={38} barClass="bg-coral" />
               <p className="mt-1.5 text-[10px] font-medium text-muted">14 September 2026</p>
             </div>
           </Goal>
           <Goal icon={Target} tint="text-primary" label="Target band">
-            <p className="text-4xl font-black leading-none">8.0</p>
-            <p className="mt-3.5 text-[11px] font-medium leading-relaxed text-muted">
+            <p className="text-[32px] font-black leading-none">8.0</p>
+            <p className="mt-3 text-[11px] font-medium leading-relaxed text-muted">
               Overall goal across all four skills
             </p>
           </Goal>
           <Goal icon={Lightning} tint="text-amber-500" label="XP this week">
-            <p className="text-4xl font-black leading-none">640</p>
-            <div className="mt-3.5">
+            <p className="text-[32px] font-black leading-none">640</p>
+            <div className="mt-3">
               <Bar pct={64} barClass="bg-amber-500" />
               <p className="mt-1.5 text-[10px] font-medium text-muted">640 / 1,000 XP goal</p>
             </div>
           </Goal>
           <Goal icon={Clock} tint="text-blue-500" label="Studied · 7 days">
-            <div className="flex h-[52px] items-end justify-between gap-1.5">
+            <div className="flex h-[46px] items-end justify-between gap-1.5">
               {[40, 65, 20, 80, 55, 30, 90].map((h, i) => (
                 <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
                   <div
@@ -158,7 +158,7 @@ export default function HomePreviewPage() {
                   <Link
                     key={task.id}
                     href="#"
-                    className={`group flex flex-col rounded-xl p-3.5 ${TILE} ${SKILL_BORDER[task.category]}`}
+                    className={`group flex flex-col rounded-xl p-3.5 ${TILE}`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <Icon size={18} weight="duotone" className={`shrink-0 ${task.color}`} />
@@ -203,7 +203,7 @@ export default function HomePreviewPage() {
             {/* Sharpen-next banner */}
             <Link
               href="#"
-              className={`group mt-7 flex items-center justify-between gap-3 rounded-lg px-4 py-3 ${TILE} border-l-coral/70`}
+              className={`group mt-7 flex items-center justify-between gap-3 rounded-lg px-4 py-3 ${TILE}`}
             >
               <span className="flex min-w-0 items-center gap-2.5">
                 <Target size={18} weight="duotone" className="shrink-0 text-coral" />
@@ -365,9 +365,9 @@ function Goal({
   children: React.ReactNode;
 }) {
   return (
-    <div className="pane p-5">
-      <div className="mb-3 flex items-center gap-2">
-        <Icon size={15} weight="duotone" className={tint} />
+    <div className="pane p-4">
+      <div className="mb-2.5 flex items-center gap-2">
+        <Icon size={14} weight="duotone" className={tint} />
         <span className="text-[10px] font-bold uppercase tracking-wider text-muted">{label}</span>
       </div>
       {children}

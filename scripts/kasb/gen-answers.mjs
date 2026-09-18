@@ -197,8 +197,6 @@ const jobs = map.jobs.filter((j) => !only || only.has(j.id));
 
 console.log(`Writing answers for ${jobs.length} job(s) in kasb/${field} via ${cliName()}…`);
 
-const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
-
 /**
  * Strip emphasis the model added despite being told not to.
  *

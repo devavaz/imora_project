@@ -94,7 +94,12 @@ const nextConfig: NextConfig = {
     "/api/cambridge-audio": CAMBRIDGE_BOOKS,
     "/api/admin/cambridge-assets": CAMBRIDGE_BOOKS,
     "/api/speaking/cues": CAMBRIDGE_BOOKS,
-    "/api/planner/**": CAMBRIDGE_BOOKS,
+    // The planner reads the book index for its catalog, and — since the plan
+    // can now schedule a grammar node — the curriculum lesson bodies too, to
+    // know which nodes are written. Without the second entry the directory is
+    // missing in the function, `writtenCurriculumIds()` returns nothing, and
+    // grammar simply never appears in a plan, silently and only in production.
+    "/api/planner/**": [...CAMBRIDGE_BOOKS, ...CURRICULUM_LESSONS],
     "/grammar": CURRICULUM_LESSONS,
     "/grammar/**": CURRICULUM_LESSONS,
     // The lesson-XP route resolves a curriculum node by reading its body off
@@ -161,7 +166,6 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: [
       "@phosphor-icons/react",
-      "lucide-react",
       "firebase",
       "firebase/app",
       "firebase/auth",
@@ -214,6 +218,10 @@ const nextConfig: NextConfig = {
   //  - upload.wikimedia.org / firebasestorage / storage.googleapis → drill images
   //  - lh3.googleusercontent.com → Google avatars; t.me → Telegram avatars
   //    (photoURL minted in /api/auth/telegram/code)
+  //    The browser holds this socket itself (Vercel cannot), so it is the one
+  //    external origin the *page* talks to rather than the server. Ephemeral
+  //    token only; the API key never leaves the server.
+  //    See src/lib/speaking/live/client.ts.
   //  - /__/auth/* (proxied Firebase auth helper) gets a looser scoped policy —
   //    the helper page loads Google's own JS from apis.google.com / gstatic.
   // script-src keeps 'unsafe-inline' for Next's bootstrap inline scripts; a

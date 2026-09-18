@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { CaretDown } from "@phosphor-icons/react";
 
 import PracticeDeck from "@/components/lesson/practice/PracticeDeck";
@@ -66,8 +66,11 @@ export default function DeckDrill({
    * run as the deck's own questions, instead of offering them afterwards as
    * separate, skippable extras. Absent: the deck shows its own receipt, as
    * every Task 1 type still does.
+   *
+   * The seconds go with the results because the run's session is written at
+   * the far end, and by then this deck's clock is gone.
    */
-  onSessionComplete?: (results: ExerciseResult[]) => void;
+  onSessionComplete?: (results: ExerciseResult[], seconds: number) => void;
   /**
    * Whether the context strip is set off from the deck below it — a tint and
    * a rule under it. A chart is a drawing with no edge of its own and needs
@@ -89,6 +92,11 @@ export default function DeckDrill({
   /** Every round's results, flat — the receipt is for the run, not the last round. */
   const [results, setResults] = useState<ExerciseResult[]>([]);
   const [contextOpen, setContextOpen] = useState(true);
+  /** When the reader pressed Start, and how long the finished run took. The
+   *  clock is read where the run ends, not where the receipt draws — a render
+   *  is not a moment in time and a re-render would move the number. */
+  const startedAt = useRef(0);
+  const [elapsed, setElapsed] = useState(0);
 
   const done = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const reelOn = sets.length > 1 && sets.every((s) => s.title);
@@ -102,6 +110,7 @@ export default function DeckDrill({
       setRun((r) => r + 1);
       setResults([]);
       setContextOpen(true);
+      startedAt.current = Date.now();
       setScreen("play");
     },
     [sets, session, done],
@@ -119,8 +128,10 @@ export default function DeckDrill({
         setContextOpen(true);
         return;
       }
+      const seconds = startedAt.current ? Math.round((Date.now() - startedAt.current) / 1000) : 0;
+      setElapsed(seconds);
       if (onSessionComplete) {
-        onSessionComplete(merged);
+        onSessionComplete(merged, seconds);
         return;
       }
       setScreen("done");
@@ -154,10 +165,26 @@ export default function DeckDrill({
     const all = results.length;
     const left = sets.filter((s) => !done.includes(s.id)).length;
     const span = all > 0 ? `${all} question${all === 1 ? "" : "s"} on ${rounds[0]?.title ?? "this type"}. ` : "";
+    const attempts = results.reduce((a, r) => a + r.attempts, 0);
     return (
       <Receipt
         kind={kind}
         title={firstTry === all ? "Clean run" : `${firstTry} of ${all} on the first try`}
+        record={{
+          score: { correct: firstTry, outOf: all, unit: "first try" },
+          durationSeconds: elapsed || undefined,
+          // Answering every question by revealing it is finishing the drill
+          // without doing it, and the receipt is reached either way. The
+          // session still files — it just files `incomplete` and pays nothing.
+          worked: all > 0 && revealed < all,
+          details: {
+            topic: rounds[0]?.title ?? null,
+            questions: all,
+            firstTry,
+            attempts,
+            revealed,
+          },
+        }}
         note={
           span +
           (revealed > 0
@@ -171,7 +198,7 @@ export default function DeckDrill({
         stats={
           <>
             <Stat label="First try" value={`${firstTry}/${all}`} tone={firstTry === all ? "good" : "plain"} />
-            <Stat label="Attempts" value={results.reduce((a, r) => a + r.attempts, 0)} />
+            <Stat label="Attempts" value={attempts} />
             <Stat label="Revealed" value={revealed} tone={revealed ? "warn" : "plain"} />
           </>
         }

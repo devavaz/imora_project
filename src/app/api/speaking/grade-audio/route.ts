@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth-server";
 import { gradeSpeakingAudio } from "@/lib/grade-audio";
+import { gradeMock, gradeMockEnabled, speakingTranscriptMock } from "@/lib/grade-mock";
 import { assertGradeQuota, incrementGradeQuota } from "@/lib/grade-quota-server";
 import { getUserIsPro } from "@/lib/pro/session";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
@@ -93,6 +94,24 @@ export async function POST(request: Request) {
 
     const prompt = String(form.get("prompt") ?? "").slice(0, 1000);
     const taskType = String(form.get("taskType") ?? "Speaking Part 2").slice(0, 80);
+
+    // The AI is switched off (`GRADE_MOCK`). Answer with the stand-in examiner
+    // before the budget is touched — nothing was transcribed, so nothing is
+    // billed. The no-speech check below is skipped with it: it is a judgement
+    // about audio this path never listened to.
+    if (gradeMockEnabled()) {
+      const transcript = speakingTranscriptMock();
+      const grade = gradeMock({ module: "speaking", taskType, prompt, text: transcript });
+      // No band receipt: a sample band is not a measurement, and a receipt is
+      // what would let a session claim it.
+      return NextResponse.json({
+        transcript,
+        grade,
+        mock: true,
+        remaining: -1,
+        module: "speaking",
+      });
+    }
 
     const isPro = await getUserIsPro(user.uid);
 

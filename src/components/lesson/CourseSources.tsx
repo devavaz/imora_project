@@ -260,20 +260,24 @@ export default function CourseSources({
               ))}
             </ol>
 
-            <h3 className="mt-6 text-[11px] font-black uppercase tracking-wider text-muted">
-              {copy.limitsHead}
-            </h3>
-            <ul className="mt-3 space-y-2 rounded-2xl bg-amber-500/[0.07] p-4 ring-1 ring-amber-600/15">
-              {copy.limits.map((line) => (
-                <li key={line} className="flex gap-2 text-sm leading-relaxed text-foreground/90">
-                  <span
-                    aria-hidden
-                    className="mt-[7px] h-1.5 w-1.5 flex-none rounded-full bg-amber-500"
-                  />
-                  {line}
-                </li>
-              ))}
-            </ul>
+            {copy.limitsHead && copy.limits?.length ? (
+              <>
+                <h3 className="mt-6 text-[11px] font-black uppercase tracking-wider text-muted">
+                  {copy.limitsHead}
+                </h3>
+                <ul className="mt-3 space-y-2 rounded-2xl bg-amber-500/[0.07] p-4 ring-1 ring-amber-600/15">
+                  {copy.limits.map((line) => (
+                    <li key={line} className="flex gap-2 text-sm leading-relaxed text-foreground/90">
+                      <span
+                        aria-hidden
+                        className="mt-[7px] h-1.5 w-1.5 flex-none rounded-full bg-amber-500"
+                      />
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
           </div>
         </Dialog.Popup>
       </Dialog.Portal>

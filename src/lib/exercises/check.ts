@@ -21,12 +21,15 @@ import {
   type ErrorHuntExercise,
   type Exercise,
   type ExerciseKind,
+  type ExtendExercise,
   type FlashcardExercise,
   type GapExercise,
   type MatchingExercise,
+  type TransformExercise,
   type TypingExercise,
   type VerdictExercise,
 } from "./types";
+import { passesChecks, validateRule, wordCount } from "./produce";
 import { untypeable } from "./typing";
 
 /** The blank in a gap sentence. Three underscores, so prose can use one. */
@@ -278,6 +281,34 @@ export function checkTyping(exercise: TypingExercise, typed: string): boolean {
   return typed === exercise.text;
 }
 
+/**
+ * The text an answer is measured against — the sentences the exercise gave.
+ *
+ * `fresh` needs it (is this new, or is it the claim again?) and so does the
+ * reader's sense of what the box is for, which is why both kinds show it above
+ * the box rather than only inside the prompt.
+ */
+export function produceSource(exercise: TransformExercise | ExtendExercise): string {
+  return exercise.kind === "transform" ? exercise.source.join(" ") : exercise.claim;
+}
+
+/**
+ * Did the recast do the named job? Every checklist line, or it has not.
+ *
+ * Note what is *not* here: any comparison against `model`. The model is one
+ * right answer, revealed afterwards so the reader has a standard to read their
+ * own sentence against — it is not the key, and an answer that satisfies every
+ * check while looking nothing like it is correct.
+ */
+export function checkTransform(exercise: TransformExercise, typed: string): boolean {
+  return passesChecks(typed, exercise.checks, produceSource(exercise));
+}
+
+/** The same, for the move `extend` asked for. See `checkTransform`. */
+export function checkExtend(exercise: ExtendExercise, typed: string): boolean {
+  return passesChecks(typed, exercise.checks, exercise.claim);
+}
+
 export function checkExercise(
   exercise: Exercise,
   answer: number | boolean | string | readonly string[],
@@ -303,6 +334,10 @@ export function checkExercise(
       return Array.isArray(answer) && checkBuilder(exercise, answer);
     case "typing":
       return typeof answer === "string" && checkTyping(exercise, answer);
+    case "transform":
+      return typeof answer === "string" && checkTransform(exercise, answer);
+    case "extend":
+      return typeof answer === "string" && checkExtend(exercise, answer);
   }
 }
 
@@ -506,6 +541,61 @@ export function validateExercise(exercise: Exercise): string | null {
     if (words < 6) return `${exercise.id}: ${words} words is too short to time`;
     if (words > 24) return `${exercise.id}: ${words} words is a paragraph, not a sentence`;
     if (!/[.!?]$/.test(text)) return `${exercise.id}: text does not end a sentence`;
+    return null;
+  }
+
+  if (exercise.kind === "transform" || exercise.kind === "extend") {
+    const given = exercise.kind === "transform" ? exercise.source.join(" ") : exercise.claim;
+    if (exercise.kind === "transform") {
+      if (exercise.source.length < 1 || exercise.source.length > 2) {
+        return `${exercise.id}: needs one or two source sentences`;
+      }
+      if (exercise.source.some((t) => !t.trim())) return `${exercise.id}: blank source sentence`;
+      if (!exercise.instruction.trim()) return `${exercise.id}: missing instruction`;
+    } else {
+      if (!exercise.claim.trim()) return `${exercise.id}: missing claim`;
+      if (!exercise.move.trim()) return `${exercise.id}: missing move`;
+    }
+
+    if (exercise.checks.length < 2) {
+      // One check is a box with one thing to satisfy, which is a gap with more
+      // typing. The kind earns its rung by asking for a form *and* proving the
+      // meaning came with it, and that is two lines at the very least.
+      return `${exercise.id}: needs at least 2 checks`;
+    }
+    if (exercise.checks.length > 5) {
+      // Past five, the checklist is longer than the sentence it is about and
+      // the reader is writing to satisfy a form rather than to say something.
+      return `${exercise.id}: ${exercise.checks.length} checks is a form, not a sentence`;
+    }
+    for (const check of exercise.checks) {
+      if (!check.label?.trim()) return `${exercise.id}: a check has no label`;
+      const problem = validateRule(check.rule);
+      if (problem) return `${exercise.id}: ${problem}`;
+    }
+    const tests = exercise.checks.map((c) => c.rule.test);
+    if (new Set(tests).size !== tests.length) {
+      // Two rules of the same test are two lines saying one thing, and the
+      // reader cannot tell which of them their sentence failed.
+      return `${exercise.id}: two checks use the same test`;
+    }
+
+    if (!exercise.model.trim()) return `${exercise.id}: missing model answer`;
+    // The guard this kind lives or dies by, and the counterpart of
+    // `bankCanBuild`: a checklist no correct sentence can satisfy is a box with
+    // no way out of it, and the exercise's own model answer is the one sentence
+    // the author has already sworn is right. If it cannot pass, nothing can.
+    for (const [i, check] of exercise.checks.entries()) {
+      if (!passesChecks(exercise.model, [check], given)) {
+        return `${exercise.id}: the model answer fails check ${i + 1} ("${check.label}")`;
+      }
+    }
+    // A model that merely restates its own source would teach the thing
+    // `fresh` exists to refuse, whether or not this exercise happens to check
+    // for it.
+    if (exercise.kind === "extend" && wordCount(exercise.model) < 6) {
+      return `${exercise.id}: the model answer is too short to be a development`;
+    }
     return null;
   }
 

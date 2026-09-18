@@ -26,6 +26,7 @@ import { useCallback } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { CheckCircle, Flame, Lightning, Star, X } from "@phosphor-icons/react";
 
+import LevelBadge from "@/components/LevelBadge";
 import {
   MAX_LEVEL,
   levelThreshold,
@@ -146,30 +147,36 @@ export default function LevelLadder({ level, xp }: { level: LevelInfo; xp: numbe
             {/* ── Where the reader stands ── the same three facts the account
               * card shows, restated here so the ladder below has a "you are
               * here" to be read against without scrolling back to the page. */}
-            <div className="mt-5 rounded-2xl bg-surface p-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <p className="text-[15px] font-semibold tracking-tight text-foreground">
-                  Lv {level.level} · {level.title}
-                </p>
-                <p className="flex items-center gap-1.5 text-[13px] font-bold tabular-nums text-foreground">
-                  <Star size={14} weight="fill" className="text-amber-500" />
-                  {xp.toLocaleString()} XP
+            <div className="mt-5 flex items-start gap-3.5 rounded-2xl bg-surface p-4">
+              {/* The reader's own badge, at the largest size this screen has
+                * room for. It is the "you are here" the ladder below is read
+                * against, and the one place on this modal a motif is legible. */}
+              <LevelBadge level={level.level} px={56} eager className="mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <p className="text-[15px] font-semibold tracking-tight text-foreground">
+                    Lv {level.level} · {level.title}
+                  </p>
+                  <p className="flex items-center gap-1.5 text-[13px] font-bold tabular-nums text-foreground">
+                    <Star size={14} weight="fill" className="text-amber-500" />
+                    {xp.toLocaleString()} XP
+                  </p>
+                </div>
+                <div className="mt-2.5 flex items-center gap-2.5">
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/[0.07]">
+                    <span
+                      className="block h-full rounded-full bg-primary transition-[width] duration-700"
+                      style={{ width: `${level.pct}%` }}
+                    />
+                  </span>
+                  <span className="text-[11px] font-bold tabular-nums text-muted">{level.pct}%</span>
+                </div>
+                <p className="mt-2 text-[12px] font-medium text-muted">
+                  {level.isMax
+                    ? "Top of the ladder — every XP past this is bragging rights."
+                    : `${toNext.toLocaleString()} XP to Lv ${level.level + 1} · ${levelTitle(level.level + 1)}`}
                 </p>
               </div>
-              <div className="mt-2.5 flex items-center gap-2.5">
-                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/[0.07]">
-                  <span
-                    className="block h-full rounded-full bg-primary transition-[width] duration-700"
-                    style={{ width: `${level.pct}%` }}
-                  />
-                </span>
-                <span className="text-[11px] font-bold tabular-nums text-muted">{level.pct}%</span>
-              </div>
-              <p className="mt-2 text-[12px] font-medium text-muted">
-                {level.isMax
-                  ? "Top of the ladder — every XP past this is bragging rights."
-                  : `${toNext.toLocaleString()} XP to Lv ${level.level + 1} · ${levelTitle(level.level + 1)}`}
-              </p>
             </div>
 
             {/* ── The ladder ── */}
@@ -189,26 +196,41 @@ export default function LevelLadder({ level, xp }: { level: LevelInfo; xp: numbe
                       current ? "bg-primary/[0.07]" : ""
                     }`}
                   >
-                    {/* The numeral inverts once the rung is reached — a filled
-                      * chip for what is behind you, an outline for what is
-                      * ahead, which is the whole state of the ladder read in
-                      * one column without a legend. */}
-                    <span
-                      className={`flex h-7 w-7 flex-none items-center justify-center rounded-full text-[11px] font-bold tabular-nums ${
-                        current
-                          ? "bg-primary text-white"
-                          : reached
-                            ? "bg-foreground text-white"
-                            : "bg-surface text-muted ring-1 ring-border"
-                      }`}
-                    >
-                      {rung.level}
-                    </span>
+                    {/* The badge carries the state the numeral chip used to:
+                      * full colour for a rung that is behind you, greyed for
+                      * one that is ahead — the whole ladder read in one column
+                      * without a legend, the way the chip did it, except that
+                      * now the column is also the thing worth collecting.
+                      *
+                      * The numeral moves into the title line rather than being
+                      * dropped. A rung has to stay findable by its number: the
+                      * account card, the stat tile and the level-up modal all
+                      * name one, and at 40px a motif is a tier, not a level. */}
+                    <LevelBadge
+                      level={rung.level}
+                      px={40}
+                      locked={!reached}
+                      fallback={
+                        <span
+                          className={`flex h-7 w-7 flex-none items-center justify-center rounded-full text-[11px] font-bold tabular-nums ${
+                            current
+                              ? "bg-primary text-white"
+                              : reached
+                                ? "bg-foreground text-white"
+                                : "bg-surface text-muted ring-1 ring-border"
+                          }`}
+                        >
+                          {rung.level}
+                        </span>
+                      }
+                    />
                     <span
                       className={`min-w-0 flex-1 truncate text-[13.5px] ${
                         reached ? "font-semibold text-foreground" : "font-medium text-muted"
                       }`}
                     >
+                      <span className="tabular-nums text-muted">{rung.level}</span>
+                      <span className="text-muted/60"> · </span>
                       {rung.title}
                     </span>
                     {current ? (

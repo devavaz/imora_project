@@ -88,10 +88,10 @@ const COPY = {
     uz: "Sohani tanlang — Oʻzbekistonda kam topiladigan yoki qabul davlatida ochiq kasblar. Pastda bugun ochiq eshiklar, tepada besh yildan keyin qayerda boʻlishingiz mumkin. Har bir ish: nima qilasiz, nima kerak va 29 ta qabul davlatida qancha toʻlanadi.",
     en: "Pick a field — work that is hard to find in Uzbekistan, or open to you in a destination country. The bottom row is the doors open to you today; the top is where you could be in five years. For every job: what you do, what you need, and what it pays in each of the 29 destination countries.",
   },
-  sampleTag: { uz: "Namuna", en: "Sample" },
+  sampleTag: { uz: "Daraja", en: "Level" },
   sample: {
-    uz: "Maosh raqamlari hali manbaga ulanmagan — oʻylab topilgan. Tuzilmani koʻrsatish uchun turibdi.",
-    en: "The salary figures are not wired to a source yet — they are invented. They are here to show the structure.",
+    uz: "Maosh raqamlari ish oʻrni har bir qabul davlatida qaysi darajada turishini koʻrsatadi — 2025/26 malakali ish haqi nisbatlari asosida. Yoʻnalishlarni taqqoslash uchun; aniq summani sizga taklif qilgan ish beruvchi belgilaydi.",
+    en: "The salary figures show the level a role sits at in each destination country, on 2025/26 skilled-wage gaps. Use them to compare directions — the exact number comes from the employer making you an offer.",
   },
 } as const;
 

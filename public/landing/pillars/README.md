@@ -1,19 +1,53 @@
-# Pillar art — the objects on "From the first mock to the first job"
+# Pillar art — superseded, kept for provenance
 
-**Superseded.** This pipeline commissioned one 3D-render PNG per card; three
-of the four (everything but `01-prepare.png`) were still marked "needed"
-below when the section stopped being a one-card-at-a-time tab stepper and
-became a four-card grid — which meant three of four cards were bleeding a
-broken-image glyph off their corner on every load, silently, because a tab
-stepper only ever showed one card at a time and the one that had art was
-usually it. `pillars.tsx` now draws its own corner objects: plain inline SVG
-`*Doodle` components (`ExamDoodle`, `MajorDoodle`, `CountryDoodle`,
-`WorkDoodle`), styled as a hand-drawn sketch via the shared `Sketch` helper,
-which can never 404. The brief below is kept for provenance — each doodle's
-comment names the object it replaces — not as a live spec; nothing reads
-`artSrc` any more and no PNG here is wired into a card.
+**Nothing loads these files.** `src/components/landing/pillars.tsx` drew one of
+these renders on each card's bottom-right corner until the redesign that made
+its five objects **inline SVG** — a paper stack, a mortarboard, a globe, a
+faculty front and a case, each taking its card's accent as a prop. The reasons
+are in that file's object-kit header; the short version is that a render cannot
+be re-tinted (card 02 sat objectless for four commits waiting for a coral one),
+that at the 211px a five-column card actually gets a 124px render covered the
+right half of every row it landed beside, and that a drawn object ships with
+nothing to build.
+
+`scripts/media/build-landing-art.mjs` no longer has a slot for this folder, and
+`.vercelignore` keeps both the masters and the WebP out of the deploy artifact.
+
+## What is in here
+
+| File | The card it used to sit on | Object |
+|---|---|---|
+| `01-prepare.png` | 01 · The exam | Answer sheet, pencil, check badge |
+| `02-choose.png` | 03 · The country | Globe with map pins |
+| `03-get-in.png` | 04 · The university | Passport, wallet, approval stamp |
+| `04-work.png` | 05 · The job | Laptop, job profile card, rising chart |
+
+There was never an `02-study.png`. Card 02 — the subject — is the gap that
+never got filled, and the SVG mortarboard is what filled it.
+
+They are still the right **style reference** for anything new in
+`public/landing/features/`, which is the one render set the page still loads:
+soft 3D, rounded, one hue per object, green reserved for the mark that means
+*settled*, two or three sparkles off the upper-left, transparent background.
+The inline SVG objects keep that vocabulary deliberately — a ground shadow, a
+lit face over a darker edge, two sparkles — which is why the two sections still
+read as one commission.
+
+## If a pillar card ever takes a render again
+
+Three things move in one commit: the slot goes back into
+`scripts/media/build-landing-art.mjs`, the `.webp` line comes out of
+`.vercelignore`, and `pillars.tsx` swaps that card's `Obj` for an `<img>` with
+the failure handling `feature-grid.tsx` still carries (`onError`, plus a ref
+check for a load that failed before React attached the handler).
 
 ---
+
+**The rest of this file is the original brief, kept for provenance.** It was
+written when the section was a one-card-at-a-time tab stepper and describes a
+`CornerObject` component that no longer exists; where it disagrees with the
+table above, the table above is right.
+
 
 Each object-bearing card in `src/components/landing/pillars.tsx` used to bleed
 one 3D object off its bottom-right corner, rendered by the (now removed)

@@ -350,9 +350,8 @@ function cmdCheckTools() {
   let missing = 0;
   for (const [bin, args] of tools) {
     const r = spawnSync(bin, args, { encoding: "utf8" });
-    // many print version to stderr
-    const ok = r.status === 0 || (r.stderr || r.stdout || "").length > 0;
-    // spawn fails with status null / error if not found
+    // Presence, not exit status: many of these print their version to stderr
+    // and exit non-zero. A missing binary fails the spawn outright.
     if (r.error && r.error.code === "ENOENT") {
       console.log(`✗ ${bin} — not installed`);
       missing++;

@@ -1,34 +1,45 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Play, SpeakerHigh } from "@phosphor-icons/react";
 
 import type { ShadowSet } from "@/data/drills/productive/content";
 import type { ProductiveKind } from "@/data/drills/productive/kinds";
+import { shadowClip } from "@/data/drills/productive/shadowing-clips";
 import { matchShadow, shadowVerdict, type LevelSample, type ShadowMatch, type WordMark } from "@/lib/speaking/shadow-match";
 import { scriptOverlap, wordCount, wordsPerMinute } from "@/lib/speaking/stats";
 import { playCorrect, playWrong } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { RecordControl, TranscriptBox } from "./recorder";
-import { ACTION, Band, Brief, GHOST, Receipt, Stat } from "./shell";
-import { speak, stopSpeaking, useSpeech } from "./use-speech";
+import { useModelVoice } from "./model-voice";
+import { ACTION, Band, Brief, GHOST, Receipt, Stage, Stat } from "./shell";
+import { useSpeech } from "./use-speech";
 
-const CAP = 40;
+/** The clip plus a beat to finish the last phrase, when there is no render to measure. */
+const FALLBACK_CAP = 40;
 
 /**
  * Shadowing: hear the model, then speak over it.
  *
- * The browser's own voice reads the script and its word-boundary events
- * drive the karaoke highlight, so no audio ships and no timings are
- * authored.
+ * The model is a rendered clip — one British woman, read once by Fish Audio
+ * at a followable 145wpm and timed word by word against that render with
+ * Whisper (`scripts/tts/gen-shadowing.ts`). `useModelVoice` plays it and
+ * reports which token is being spoken off the audio's own clock.
  *
- * **Those same boundary events are the model's timeline**, which is what
- * makes the timing check possible. The transcript can say which words came
- * back; it cannot say *when*, and when is the entire skill — a reader who
- * hears each phrase and then repeats it scores a perfect transcript and has
- * not shadowed anything. So while the clip records, an `AnalyserNode` on the
- * live microphone samples whether the reader is making sound, and
- * `shadow-match.ts` lines that up against the model's word onsets.
+ * It used to be `window.speechSynthesis`, and the *whole drill* rested on
+ * that voice's word-boundary events: they drew the highlight and they were
+ * the model's timeline. That made the score a function of the browser —
+ * Safari and Firefox fire those events sparsely or not at all, so the
+ * highlight stuck on the first word and a perfect run scored as silent — and
+ * "your pace vs the model" compared two readers to two different models.
+ *
+ * **The model's timeline is what makes the timing check possible.** The
+ * transcript can say which words came back; it cannot say *when*, and when is
+ * the entire skill — a reader who hears each phrase and then repeats it
+ * scores a perfect transcript and has not shadowed anything. So while the clip
+ * records, an `AnalyserNode` on the live microphone samples whether the reader
+ * is making sound, and `shadow-match.ts` lines that up against the model's
+ * word onsets.
  *
  * The reader sees it happen: the karaoke highlight goes green while they are
  * audible and hollow while they are not, so falling behind is visible in the
@@ -37,12 +48,8 @@ const CAP = 40;
 export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; sets: ShadowSet[] }) {
   const [screen, setScreen] = useState<"brief" | "listen" | "shadow">("brief");
   const [round, setRound] = useState(0);
-  const [at, setAt] = useState(-1);
-  const [playing, setPlaying] = useState(false);
-  const [modelSeconds, setModelSeconds] = useState(0);
   const speech = useSpeech();
   const set = sets[round % sets.length]!;
-  const startedAt = useRef(0);
 
   /** One clock for both timelines — the model's words and the reader's voice. */
   const originRef = useRef(0);
@@ -52,13 +59,15 @@ export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; s
   /**
    * The marks the match was computed from, kept beside it.
    *
-   * `match.words` is one entry per *boundary event*, and boundary events are
-   * not guaranteed one-per-token: a voice may skip a word, fire twice inside
-   * one, or stay silent through punctuation. Indexing the script's tokens
-   * with a position from the marks array therefore drifts by however many
-   * were missing, and colours the wrong words — silently, and more the
-   * further into the script you read. The marks carry the token index they
-   * belong to, so the receipt joins on that instead of on position.
+   * `match.words` is one entry per *mark*, and a mark is not guaranteed to be
+   * one per token: the browser-voice fallback fires a boundary event per word
+   * it feels like — skipping one, firing twice inside another, staying silent
+   * through punctuation. Indexing the script's tokens by position in the
+   * marks array therefore drifts by however many were missing, and colours the
+   * wrong words — silently, and more the further into the script you read. The
+   * marks carry the token index they belong to, so the receipt joins on that
+   * instead of on position. A rendered clip emits one mark per token and would
+   * not need this; the join is what makes the two paths interchangeable.
    */
   const [marks, setMarks] = useState<WordMark[]>([]);
   /** Is the reader audible *right now* — the live half of the feedback. */
@@ -72,30 +81,52 @@ export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; s
     return out;
   }, [set.script]);
 
-  const play = useCallback(async () => {
-    setPlaying(true);
-    setAt(0);
-    startedAt.current = Date.now();
-    await speak(set.script, {
-      rate: 0.92,
-      onWord: (charIndex) => {
-        let idx = 0;
-        for (let i = 0; i < tokens.length; i++) if (tokens[i]!.start <= charIndex) idx = i;
-        setAt(idx);
-        // Only while shadowing — a listen-through has no reader track to
-        // compare against, and recording marks then would leave a stale
-        // timeline for the run that follows.
-        if (originRef.current > 0 && marksRef.current.at(-1)?.index !== idx) {
-          marksRef.current.push({ index: idx, t: (performance.now() - originRef.current) / 1000 });
-        }
-      },
-    });
-    setModelSeconds((Date.now() - startedAt.current) / 1000);
-    setPlaying(false);
-    setAt(tokens.length);
-  }, [set.script, tokens]);
+  /**
+   * The rendered model, if this set has one and it still fits the script.
+   *
+   * The length check is the guard that matters. A clip's word times are one
+   * per drawn token, so a script edited after the render — a comma added, a
+   * clause cut — leaves times that address the wrong words, and the drill
+   * would highlight and score confidently off a drifting timeline. Refusing
+   * the clip falls back to the browser voice, which is worse and obvious;
+   * keeping it would be worse and invisible. Re-run
+   * `npx tsx scripts/tts/gen-shadowing.ts --force --only=<id>` after an edit.
+   */
+  const clip = useMemo(() => {
+    const c = shadowClip(set.id);
+    return c && c.words.length === tokens.length ? c : null;
+  }, [set.id, tokens.length]);
 
-  useEffect(() => () => stopSpeaking(), []);
+  const voice = useModelVoice(set.script, clip);
+  const { at, playing } = voice;
+
+  /**
+   * How long the clip may run: the model plus a beat to finish the last
+   * phrase. Derived rather than fixed, because the corpus runs from eighteen
+   * seconds to thirty-six and a single cap either cuts the long ones off or
+   * leaves the short ones recording silence.
+   */
+  const CAP = clip ? Math.ceil(clip.seconds + 4) : FALLBACK_CAP;
+
+  /**
+   * Stamp the model's timeline while a clip is being recorded.
+   *
+   * `at` is the model's own elapsed time, not a reading of the wall clock at
+   * the moment the callback happened to fire. With a rendered clip that time
+   * is measured rather than observed, so the timeline no longer carries the
+   * polling jitter the browser voice's boundary events did; the only offset
+   * left against the reader's track is however long `audio.play()` took to
+   * start, which is a tenth of a second against a check that works in words.
+   *
+   * Only while shadowing — a listen-through has no reader track to compare
+   * against, and recording marks then would leave a stale timeline for the
+   * run that follows.
+   */
+  const markWord = (idx: number, at: number) => {
+    if (originRef.current > 0 && marksRef.current.at(-1)?.index !== idx) {
+      marksRef.current.push({ index: idx, t: at });
+    }
+  };
 
   /**
    * Sample the reader's loudness while the clip records.
@@ -146,7 +177,7 @@ export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; s
 
   useEffect(() => {
     if (speech.isRecording && speech.durationSec >= CAP) speech.stop();
-  }, [speech.isRecording, speech.durationSec, speech]);
+  }, [speech.isRecording, speech.durationSec, speech, CAP]);
 
   const finished = screen === "shadow" && speech.status === "stopped";
 
@@ -156,7 +187,7 @@ export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; s
     if (r.ratio >= 0.8) playCorrect();
     else playWrong();
     const marks = [...marksRef.current];
-    const end = marks.length > 0 ? Math.max(marks.at(-1)!.t + 0.6, modelSeconds) : 0;
+    const end = marks.length > 0 ? Math.max(marks.at(-1)!.t + 0.6, voice.seconds) : 0;
     setMatch(matchShadow(marks, levelsRef.current, end));
     setMarks(marks);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per clip, not per transcript edit
@@ -170,17 +201,16 @@ export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; s
     const ok = await speech.start();
     if (!ok) return;
     // Set after the mic opens and before the model does, so the two timelines
-    // share an origin. `play()` reads it to stamp each word boundary.
+    // share an origin. `markWord` reads it to stamp each word onset.
     originRef.current = performance.now();
-    await play();
+    await voice.play(markWord);
     // Give the reader a beat to finish the last phrase, then close the clip.
     setTimeout(() => speech.stop(), 1500);
   };
 
   const again = () => {
-    stopSpeaking();
+    voice.stop();
     speech.reset();
-    setAt(-1);
     setMatch(null);
     setMarks([]);
     marksRef.current = [];
@@ -196,7 +226,7 @@ export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; s
     const r = scriptOverlap(set.script, speech.transcript);
     const pct = Math.round(r.ratio * 100);
     const wpm = wordsPerMinute(speech.transcript, speech.durationSec);
-    const modelWpm = modelSeconds > 0 ? Math.round((wordCount(set.script) / modelSeconds) * 60) : 0;
+    const modelWpm = voice.seconds > 0 ? Math.round((wordCount(set.script) / voice.seconds) * 60) : 0;
     const said = new Set(speech.transcript.toLowerCase().replace(/[^a-z0-9'\s-]/g, " ").split(/\s+/));
     const timing = match && !match.thin ? shadowVerdict(match) : null;
     const silentTokens = new Set<number>();
@@ -283,7 +313,7 @@ export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; s
             </span>
           </p>
         )}
-        <button type="button" className={GHOST} onClick={() => { speech.reset(); setAt(-1); }}>
+        <button type="button" className={GHOST} onClick={() => { voice.stop(); speech.reset(); }}>
           Shadow this one again
         </button>
         {speech.audioUrl && <audio controls src={speech.audioUrl} className="w-full" />}
@@ -295,52 +325,52 @@ export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; s
   const listening = screen === "listen";
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-        <div className="mx-auto flex max-w-2xl flex-col items-center gap-6 pt-2">
-          <div className="w-full">
-            <p className="text-center text-[11px] font-bold uppercase tracking-wider text-module-speaking">Part 1 · model answer</p>
-            <p className="mt-1 text-center text-sm text-muted">{set.question}</p>
-          </div>
-          <p className="w-full rounded-2xl border border-border bg-surface px-5 py-5 text-[19px] leading-[1.9] tracking-tight" aria-live="off">
-            {tokens.map((t, i) => (
-              <span
-                key={i}
-                className={cn(
-                  "mr-[0.3em] inline-block rounded px-0.5 transition-colors duration-100",
-                  i < at && "text-foreground/45",
-                  // The word the model is on. While shadowing it also reports
-                  // the reader: filled while they are audible, hollow while
-                  // they are not — so dropping out is something you see as it
-                  // happens rather than something explained to you afterwards.
-                  i === at && playing && !speech.isRecording && "bg-primary/20 text-foreground",
-                  i === at && playing && speech.isRecording && live && "bg-module-speaking text-white",
-                  i === at &&
-                    playing &&
-                    speech.isRecording &&
-                    !live &&
-                    "text-foreground ring-1 ring-inset ring-coral/60",
-                  i > at && "text-foreground/85",
-                )}
-              >
-                {t.text}
-              </span>
-            ))}
-          </p>
-
-          {listening ? (
-            <button type="button" className={ACTION} onClick={() => void play()} disabled={playing}>
-              <SpeakerHigh size={18} weight="fill" /> {at === -1 ? "Play the model" : "Play again"}
-            </button>
-          ) : (
-            <RecordControl recording={speech.isRecording} seconds={speech.durationSec} cap={CAP} onStart={() => void shadow()} onStop={speech.stop} disabled={playing && !speech.isRecording} />
-          )}
-          {speech.error && <p className="text-sm text-coral">{speech.error}</p>}
+      <Stage width="wide">
+        <div className="w-full text-center">
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-module-speaking">Model answer</p>
+          <p className="mt-1 text-sm text-muted">{set.question}</p>
         </div>
-      </div>
+        <p className="w-full rounded-2xl border border-border bg-surface px-6 py-6 text-[19px] leading-[1.9] tracking-tight" aria-live="off">
+          {tokens.map((t, i) => (
+            <span
+              key={i}
+              className={cn(
+                "mr-[0.3em] inline-block rounded px-0.5 transition-colors duration-100",
+                i < at && "text-foreground/45",
+                // The word the model is on. While shadowing it also reports
+                // the reader: filled while they are audible, hollow while
+                // they are not — so dropping out is something you see as it
+                // happens rather than something explained to you afterwards.
+                i === at && playing && !speech.isRecording && "bg-primary/20 text-foreground",
+                i === at && playing && speech.isRecording && live && "bg-module-speaking text-white",
+                i === at &&
+                  playing &&
+                  speech.isRecording &&
+                  !live &&
+                  "text-foreground ring-1 ring-inset ring-coral/60",
+                i > at && "text-foreground/85",
+              )}
+            >
+              {t.text}
+            </span>
+          ))}
+        </p>
+
+        {listening ? (
+          <button type="button" className={ACTION} onClick={() => void voice.play()} disabled={playing}>
+            <SpeakerHigh size={18} weight="fill" /> {at === -1 ? "Play the model" : "Play again"}
+          </button>
+        ) : (
+          <RecordControl recording={speech.isRecording} seconds={speech.durationSec} cap={CAP} onStart={() => void shadow()} onStop={speech.stop} disabled={playing && !speech.isRecording} />
+        )}
+        {(speech.error || voice.error) && (
+          <p className="text-sm text-coral">{speech.error ?? voice.error}</p>
+        )}
+      </Stage>
       {listening ? (
         <Band
           tone="plain"
-          body="Listen once for the rhythm. Which words are loud? Where does the voice drop?"
+          body="Listen once for the rhythm — which words are loud, and where the voice drops."
           action={
             <button type="button" className={ACTION} disabled={at === -1 || playing} onClick={() => setScreen("shadow")}>
               Shadow it <ArrowRight size={16} weight="bold" />
@@ -350,7 +380,7 @@ export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; s
       ) : (
         <Band
           tone="plain"
-          body={speech.isRecording ? "Speak with the voice. Stay a half-word behind it." : "Press record. The model starts as you do — speak over it."}
+          body={speech.isRecording ? "Stay a half-word behind the voice." : "Press record. The model starts as you do — speak over it."}
           action={
             !speech.isRecording ? (
               <button type="button" className={GHOST} onClick={() => setScreen("listen")}>

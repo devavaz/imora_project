@@ -21,6 +21,7 @@ R2 directly. Run them from the repo root.
 | `writing/` | Writing Task 1 chart figures: fetch real statistics, verify citations |
 | `vocab/` | Vocabulary deck word index |
 | `librivox/` | Public-domain audiobook import |
+| `levels/` | Level badges: one drawn SVG per level in the XP ladder |
 | `mascot/` | "Imo" mascot SVG rendering |
 | `db/` | Neon + Firestore: schema, health, migrations, seeding, backfills |
 | `admin/` | User / partner / email operations |
@@ -108,7 +109,17 @@ what the nightly `content-freshness` workflow runs.
 `kasb:dossiers` → `kasb:answers` → `kasb:sources` → `kasb:ai` / `kasb:ai-answers`
 → `kasb:trim` → `kasb:validate`. `kasb:field` runs one field end to end.
 `kasb:field-copy` and `kasb:job-names` produce the English switch.
-`bands.mjs`, `cli.mjs`, `plan.mjs` and the `dump-*.ts` probes are internals.
+`bands.mjs`, `cli.mjs` and `plan.mjs` are internals. The corpus probes are
+run by hand with `npx tsx`, and answer a coverage question across the whole
+catalogue rather than one field at a time:
+
+| Probe | Answers |
+|---|---|
+| `dump-fields.ts` | the field catalogue, as JSON (spawned by `kasb:field-copy`) |
+| `dump-names.ts` | every plate name (spawned by `kasb:job-names`) |
+| `dump-jobs.ts` | one field's jobs |
+| `count-jobs.ts` | how many jobs each live field has — one `tsx` start-up instead of fifty |
+| `dump-all-jobs.ts` | every live field's job ids, for "which jobs still have no answers?" |
 
 ## majors/ — the majors map
 
@@ -131,8 +142,9 @@ the per-book data ops (`export-firestore-cambridge.mjs`,
 `dump-cambridge-listening.mjs`, `patch-audio-urls.mjs`,
 `patch-listening-answers.mjs`, `strip-listening-copyright.mjs`,
 `seed-single-test.mjs`, `cleanup-gold1-stale.mjs`).
-`lib/` holds the schema, validator and OCR engines. `archive/` holds the
-per-book Python fixers whose edits are already committed to `src/data/cambridge`.
+`lib/` holds the schema, validator and OCR engines. The per-book Python fixers
+whose edits are already committed to `src/data/cambridge` live in
+`archive/cambridge/per-book-fixers/`, not beside the live pipeline.
 
 ## bbc/ · voa/ · librivox/ — outside audio sources
 
@@ -148,6 +160,28 @@ per-book Python fixers whose edits are already committed to `src/data/cambridge`
 `tts:upload-r2`, `tts:gen-index` (prebuild). `lock.mjs`, `sfx.mjs`,
 `script-length.mjs` are internals. `*.log` / `*.state.json` are resume state and
 are gitignored.
+
+`tts:shadowing` (`gen-shadowing.ts`) is the odd one out: it renders the model
+answers the **Speaking** shadowing drill plays, not a listening drill. Same
+Fish Audio path, one British woman at a followable 145wpm, and every word timed
+against the render with Whisper — those times drive the karaoke highlight and
+the in-step score, which is why they are measured rather than guessed. Output
+is `src/data/drills/productive/shadowing-audio.json`; MP3s go to R2 under
+`drills/speaking/shadowing/`. **Re-run it after editing a shadowing script** —
+`shadowing-clips.test.ts` fails if the times no longer match the words.
+
+```bash
+npm run tts:shadowing                            # anything not rendered yet
+npm run tts:shadowing -- --force --only=sh-1     # re-render one
+npm run tts:shadowing -- --dry-run --speed=0.7   # try a pace, upload nothing
+```
+
+`studio-generate.mjs` has no npm script on purpose: it is the admin TTS studio
+renderer, spawned by the **ImoraAdmin** app (`src/lib/tts-regen-jobs.ts`) to
+re-render an existing script with a chosen provider and snapshot the published
+MP3 so two providers can be A/B'd. Its only caller lives in another repo, so a
+reference search inside this one reports it as dead — it is not. Do not archive
+it; `tts:gen` authors new drills and does not replace it.
 
 ## drills/ — visual assets, and the productive drills
 
@@ -233,6 +267,14 @@ R2), `excalidraw:assets` (vendor the editor's fonts), `media:compress-images`.
 `upload-cambridge-audio.mjs`, `upload-gold-audio.mjs`, `upload-zim1-to-r2.mjs`
 and `import-cambridge-audio.mjs` are per-book audio imports, run by hand.
 
+## levels/
+
+`levels:badges` renders one enamel-pin badge per level in `src/lib/levels.ts` to
+`public/levels/<n>.svg` — `data.mjs` is the system as a table, `badge.mjs` the
+shared chrome, `motifs.mjs` the fifteen glyphs. `BADGES.md` explains the design;
+`_preview.mjs` writes a contact sheet at the three sizes a badge actually renders
+at. `src/lib/level-badge.test.ts` re-renders and fails on drift.
+
 ## mascot/
 
 `mascot:build` renders every pose in `poses.mjs` to `public/mascot/<slot>.svg`.
@@ -241,3 +283,12 @@ and `import-cambridge-audio.mjs` are per-book audio imports, run by hand.
 
 Dead by design — see `archive/README.md`. Nothing here is wired to an npm
 script, and nothing should be re-run without reading it first.
+
+It mirrors the layout above, one folder per domain (`archive/cambridge/`,
+`archive/tts/`, `archive/kasb/`, …), so an archived script sits where its live
+counterpart would. There is exactly one archive: a `archive/` folder nested
+inside a domain folder is the shape this replaced.
+
+`scripts/lib/repo-hygiene.test.mjs` enforces the split — a script in a live
+folder that nothing references fails the build, and so does an npm script
+pointing into `archive/`.

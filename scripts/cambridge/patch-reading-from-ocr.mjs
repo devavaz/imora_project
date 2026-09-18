@@ -15,7 +15,7 @@
  *     --book=gold-exam-essentials-1 --tests=2,4,5,6 \
  *     --ocr-dir=~/ocr-work/ee-build
  */
-import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -99,8 +99,6 @@ function findPassageBlobs(raw) {
   // Prefer "You should spend ... Passage N" then body until Questions or next passage header.
   const blobs = { 1: null, 2: null, 3: null };
   const markers = [];
-  const re =
-    /(?:PASSAGE\s*([123])|Reading Passage\s*([123]))[^\n]*\n([\s\S]*?)(?=(?:PASSAGE\s*[123]|Reading Passage\s*[123]|Questions?\s+\d+|WRITING MODULE|SPEAKING MODULE|$))/gi;
   let m;
   const full = raw;
   // Also split on page headers that introduce next passage body pages

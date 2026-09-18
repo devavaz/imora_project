@@ -24,6 +24,7 @@ import { BoardView } from "./board-view";
 import { MajorFilterSheet } from "./filter-sheet";
 import { MajorPanel } from "./major-panel";
 import type { MajorUniversity } from "@/lib/majors/universities";
+import { isMajorClusterFree } from "@/lib/pro/majors";
 import * as seenStore from "@/lib/majors/seen";
 
 /**
@@ -213,6 +214,7 @@ export function MajorsCatalogue({
   }, []);
 
   const selected = selectedId ? (majors.find((m) => m.id === selectedId) ?? null) : null;
+  const freeSampleId = majors.find((major) => isMajorClusterFree(major.cluster))?.id ?? null;
 
   return (
     <>
@@ -322,6 +324,7 @@ export function MajorsCatalogue({
                 fit={fits?.get(selected.id)}
                 universities={universities[selected.id] ?? EMPTY}
                 onClose={() => select(null)}
+                onSelectFreeSample={() => select(freeSampleId)}
               />
             )}
           </Dialog.Popup>

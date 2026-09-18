@@ -8,7 +8,7 @@ import type { ProductiveKind } from "@/data/drills/productive/kinds";
 import { seedFrom, seededShuffle } from "@/lib/exercises/check";
 import { playCorrect, playWrong } from "@/lib/sound";
 import { cn } from "@/lib/utils";
-import { ACTION, Band, Brief, GHOST, Receipt, Stat } from "./shell";
+import { ACTION, Band, Brief, Dots, GHOST, Receipt, Stage, Stat } from "./shell";
 import { speak, stopSpeaking } from "./use-speech";
 
 type Item = { kind: "stress"; w: StressWord } | { kind: "pair"; p: MinimalPair };
@@ -90,81 +90,77 @@ export default function StressDrill({ kind, words, pairs }: { kind: ProductiveKi
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-        <div className="mx-auto flex max-w-xl flex-col items-center gap-6 pt-4">
-          <div className="flex items-center gap-1" aria-label={`${i + 1} of ${items.length}`}>
-            {items.map((_, n) => (
-              <span key={n} className={cn("h-1.5 w-5 rounded-full", n < i ? "bg-primary" : n === i ? "bg-primary/40" : "bg-secondary")} />
-            ))}
-          </div>
+      <Stage head={<Dots total={items.length} done={i} />}>
+        {item.kind === "stress" ? (
+          <>
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-module-speaking">Tap the stressed syllable</p>
+            <div className="flex flex-wrap items-end justify-center gap-1.5">
+              {item.w.syllables.map((s, n) => {
+                const isAnswer = n === item.w.stress;
+                const wrongPick = picked === n && !isAnswer;
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    disabled={settled}
+                    onClick={() => pick(n)}
+                    className={cn(
+                      "rounded-xl border px-5 py-4 text-[28px] font-semibold lowercase tracking-tight transition-all active:scale-95",
+                      !settled && !wrongPick && "border-border bg-surface hover:border-primary/40 hover:bg-primary/[0.04]",
+                      wrongPick && "border-coral/40 bg-coral/[0.06] text-coral",
+                      settled && isAnswer && "-translate-y-1 border-primary bg-primary text-white shadow-md",
+                      settled && !isAnswer && "border-border/60 bg-surface text-foreground/40",
+                    )}
+                  >
+                    {s.toLowerCase()}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-module-speaking">
+              {/* `normal-case` on the sound: the eyebrow is uppercased, and
+                  uppercasing IPA turns /θ/ vs /s/ into /Θ/ VS /S/. */}
+              Which word did you hear?{" "}
+              <span className="font-mono normal-case text-muted">{item.p.sound}</span>
+            </p>
+            <div className="grid w-full grid-cols-2 gap-3">
+              {item.p.pair.map((w, n) => {
+                const isAnswer = n === item.p.play;
+                const wrongPick = picked === n && !isAnswer;
+                return (
+                  <button
+                    key={w}
+                    type="button"
+                    disabled={settled}
+                    onClick={() => pick(n)}
+                    className={cn(
+                      "rounded-2xl border px-4 py-7 text-[28px] font-semibold tracking-tight transition-all active:scale-[0.98]",
+                      !settled && !wrongPick && "border-border bg-surface hover:border-primary/40 hover:bg-primary/[0.04]",
+                      wrongPick && "border-coral/40 bg-coral/[0.06] text-coral",
+                      settled && isAnswer && "border-primary bg-primary/10 text-primary",
+                      settled && !isAnswer && "border-border/60 text-foreground/40",
+                    )}
+                  >
+                    {w}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
 
-          {item.kind === "stress" ? (
-            <>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-module-speaking">Tap the stressed syllable</p>
-              <div className="flex flex-wrap items-end justify-center gap-1.5">
-                {item.w.syllables.map((s, n) => {
-                  const isAnswer = n === item.w.stress;
-                  const wrongPick = picked === n && !isAnswer;
-                  return (
-                    <button
-                      key={n}
-                      type="button"
-                      disabled={settled}
-                      onClick={() => pick(n)}
-                      className={cn(
-                        "rounded-xl border px-4 py-3 text-2xl font-semibold lowercase tracking-tight transition-all active:scale-95",
-                        !settled && !wrongPick && "border-border bg-surface hover:border-primary/40 hover:bg-primary/[0.04]",
-                        wrongPick && "border-coral/40 bg-coral/[0.06] text-coral",
-                        settled && isAnswer && "-translate-y-1 border-primary bg-primary text-white shadow-md",
-                        settled && !isAnswer && "border-border/60 bg-surface text-foreground/40",
-                      )}
-                    >
-                      {s.toLowerCase()}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-module-speaking">Which word did you hear?</p>
-              <p className="text-xs text-muted">{item.p.sound}</p>
-              <div className="grid w-full grid-cols-2 gap-3">
-                {item.p.pair.map((w, n) => {
-                  const isAnswer = n === item.p.play;
-                  const wrongPick = picked === n && !isAnswer;
-                  return (
-                    <button
-                      key={w}
-                      type="button"
-                      disabled={settled}
-                      onClick={() => pick(n)}
-                      className={cn(
-                        "rounded-2xl border px-4 py-6 text-2xl font-semibold tracking-tight transition-all active:scale-[0.98]",
-                        !settled && !wrongPick && "border-border bg-surface hover:border-primary/40 hover:bg-primary/[0.04]",
-                        wrongPick && "border-coral/40 bg-coral/[0.06] text-coral",
-                        settled && isAnswer && "border-primary bg-primary/10 text-primary",
-                        settled && !isAnswer && "border-border/60 text-foreground/40",
-                      )}
-                    >
-                      {w}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          )}
-
-          <button type="button" className={GHOST} onClick={hear}>
-            <SpeakerHigh size={16} weight="fill" /> {item.kind === "stress" ? "Hear the word" : "Play it"}
-          </button>
-        </div>
-      </div>
+        <button type="button" className={GHOST} onClick={hear}>
+          <SpeakerHigh size={16} weight="fill" /> {item.kind === "stress" ? "Hear the word" : "Play it"}
+        </button>
+      </Stage>
       {settled ? (
         <Band
           tone="right"
           title={attempts === 0 ? "Correct" : "Got it"}
-          body={item.kind === "stress" ? item.w.why : `“${item.p.pair[item.p.play]}” — the pair is ${item.p.sound}. Say both, feel where your tongue moves.`}
+          body={item.kind === "stress" ? item.w.why : `“${item.p.pair[item.p.play]}” — ${item.p.sound}. Say both; feel where your tongue moves.`}
           action={
             <button type="button" className={ACTION} onClick={next}>
               {i + 1 >= items.length ? "Finish" : "Next"} <ArrowRight size={16} weight="bold" />
@@ -172,7 +168,7 @@ export default function StressDrill({ kind, words, pairs }: { kind: ProductiveKi
           }
         />
       ) : picked !== null ? (
-        <Band tone="wrong" title="Not that one" body={item.kind === "stress" ? "Hear it again and listen for the loudest syllable." : "Play it again. Listen to the vowel length."} />
+        <Band tone="wrong" title="Not that one" body={item.kind === "stress" ? "Listen again for the loudest syllable." : "Play it again. Listen to the vowel length."} />
       ) : null}
     </div>
   );

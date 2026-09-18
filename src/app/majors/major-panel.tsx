@@ -7,8 +7,13 @@ import { ArrowSquareOut, X } from "@phosphor-icons/react";
    section that is empty on most plates. The country's name beside its city
    reads as well and costs 4KB. */
 import { COUNTRY_META, type CountryCode } from "@/components/admission/country-meta";
+import LessonProvenance from "@/components/lesson/LessonProvenance";
+import { ProPaywall } from "@/components/ProPaywall";
+import { MAJORS_COPY } from "@/components/lesson/provenance-copy";
+import { usePro } from "@/hooks/usePro";
 import type { AiExposure, MajorDetail, MajorFigure } from "@/lib/majors/detail-wire";
 import type { MajorUniversity } from "@/lib/majors/universities";
+import { isMajorClusterFree } from "@/lib/pro/majors";
 import { cn } from "@/lib/utils";
 import { resolveFeeds } from "@/data/majors/feeds";
 import {
@@ -59,8 +64,8 @@ const COPY = {
     en: "Measured against your interest test. This is about what you'd enjoy, not what you can do.",
   },
   pending: {
-    uz: "Bu boʻlim tadqiqotdan keyin toʻldiriladi — oʻylab topilgan raqam yozilmaydi.",
-    en: "This section fills in from research. Nothing invented is printed here.",
+    uz: "Bu boʻlim tekshirilgan tadqiqotdan toʻldiriladi: har bir raqam oʻz manbasi bilan chiqadi.",
+    en: "This section fills in from verified research — every figure arrives with the source it was read from.",
   },
   earnings: { uz: "Maosh va ishga joylashish", en: "Earnings & employment" },
   where: { uz: "Qaysi universitetlarda", en: "Which universities" },
@@ -90,6 +95,19 @@ const COPY = {
   abroad: { uz: "Chet elda", en: "Abroad" },
   both: { uz: "Ikkalasida ham", en: "Both" },
   yrs: { uz: "yil", en: "yrs" },
+  lockTitle: {
+    uz: "Bu yoʻnalishning toʻliq tahlili — Pro'da",
+    en: "The full reading of this major is Pro",
+  },
+  lockBody: {
+    uz: "Qaysi kasblarga olib borishi, nimani yopishi, maosh va ishga joylashish, universitetlar hamda AI taʼsiri — tekshirilgan manbalar bilan. IT yoʻnalishlari hamma uchun ochiq: avval bittasini koʻrib chiqing.",
+    en: "Career paths, trade-offs, earnings and employment, universities, and AI exposure — backed by verified sources. IT majors are open to everyone; explore one there first.",
+  },
+  lockHint: {
+    uz: "Bepul: barcha IT yoʻnalishlari · Pro: 10 ta sohaning barchasi",
+    en: "Free: every IT major · Pro: all 10 clusters",
+  },
+  lockCta: { uz: "IT yoʻnalishini ochish", en: "Open an IT major" },
 } as const;
 
 export function MajorPanel({
@@ -99,6 +117,7 @@ export function MajorPanel({
   fit,
   universities,
   onClose,
+  onSelectFreeSample,
 }: {
   major: Major;
   lang: Lang;
@@ -107,14 +126,19 @@ export function MajorPanel({
   /** Resolved by the server page — see `lib/majors/universities.ts`. */
   universities: MajorUniversity[];
   onClose: () => void;
+  onSelectFreeSample: () => void;
 }) {
   const t = (k: keyof typeof COPY) => say(COPY[k], lang);
   const cluster = clusterOf(major.cluster);
+  const free = isMajorClusterFree(major.cluster);
+  const { isPro, loading: proLoading } = usePro();
+  const unlocked = free || isPro;
   /* Fetched on open rather than handed down by the page: `/majors` is one
      static document holding all 85 plates, and resolving the research on the
      server would put every researched answer into the HTML of a page where a
      reader opens one. See `use-major-detail.ts`. */
-  const { detail, loading } = useMajorDetail(major.id);
+  const { detail, loading } = useMajorDetail(major.id, unlocked);
+  const waiting = (!free && proLoading) || (unlocked && loading);
   /* Resolved here rather than in the list so an id the corpus has dropped
      disappears from the section instead of rendering an empty bullet. */
   const jobs = resolveFeeds(major.feeds);
@@ -126,13 +150,21 @@ export function MajorPanel({
           the job panel keeps. */}
       <div className="flex items-start gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0 flex-1">
-          <span
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider"
-            style={{ color: cluster.color }}
-          >
-            <span aria-hidden className="h-[7px] w-[7px] rounded-full" style={{ background: cluster.color }} />
-            {say(cluster.name, lang)}
-          </span>
+          {/* Cluster and the provenance pill share the line above the title,
+              the way the job panel pairs its kind chip with the same card.
+              Method only — `sources={[]}`: the bibliography is printed at the
+              foot of this panel with live links, and a second copy of it
+              inside the card would be the same list twice. */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider"
+              style={{ color: cluster.color }}
+            >
+              <span aria-hidden className="h-[7px] w-[7px] rounded-full" style={{ background: cluster.color }} />
+              {say(cluster.name, lang)}
+            </span>
+            <LessonProvenance sources={[]} lang={lang} variant="majors" />
+          </div>
           <h2 id={titleId} className="mt-1 text-xl font-semibold leading-tight tracking-tight">
             {say(major.name, lang)}
           </h2>
@@ -197,6 +229,20 @@ export function MajorPanel({
           </dl>
         </section>
 
+        {waiting ? (
+          <MajorBodySkeleton />
+        ) : !unlocked ? (
+          <ProPaywall
+            variant="page"
+            className="min-h-0 px-0 py-4"
+            title={t("lockTitle")}
+            description={t("lockBody")}
+            freeHint={t("lockHint")}
+            secondaryLabel={t("lockCta")}
+            secondaryOnClick={onSelectFreeSample}
+          />
+        ) : (
+          <>
         <section>
           <SectionTitle>{t("leadsTo")}</SectionTitle>
           {/* Links, because `feeds` is job ids now and every plate is its own
@@ -302,6 +348,13 @@ export function MajorPanel({
                 {t("checked")} {isoDay(detail.updated, lang)}
               </span>
             </div>
+            {/* Read from the provenance card's own copy rather than restated
+                here: a claim about how the research is made must not exist
+                twice, or the two copies drift and the reader who finds them
+                disagreeing has a reason to believe neither. */}
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+              {MAJORS_COPY[lang].sourcesNote}
+            </p>
             <ol className="mt-2 space-y-1.5">
               {detail.sources.map((s) => (
                 <li key={s.url} className="text-xs leading-relaxed text-muted-foreground">
@@ -319,6 +372,25 @@ export function MajorPanel({
             </ol>
           </section>
         )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Holds the gate's space while account access and the paid payload resolve. */
+function MajorBodySkeleton() {
+  return (
+    <div aria-label="Loading major details" className="space-y-5 animate-pulse">
+      <div className="space-y-2">
+        <div className="h-3 w-32 rounded bg-border" />
+        <div className="h-3 w-full rounded bg-border/70" />
+        <div className="h-3 w-4/5 rounded bg-border/70" />
+      </div>
+      <div className="space-y-2">
+        <div className="h-3 w-40 rounded bg-border" />
+        <div className="h-20 rounded-lg bg-border/50" />
       </div>
     </div>
   );

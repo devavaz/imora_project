@@ -39,12 +39,11 @@ import {
   REPORT_ACTION_GHOST,
   ReportAnswerSheet,
   ReportBlock,
-  ReportCounts,
   ReportDesk,
   ReportNextStep,
+  ReportNote,
   ReportScoreBox,
   ReportSheet,
-  ReportTallyTable,
 } from "@/components/exam/ScoreReport";
 import { contextCoveredNumbers } from "@/app/tests/(exam)/reading/blank-resolve";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
@@ -65,7 +64,7 @@ import {
   paceVerdict,
 } from "@/lib/drill-pace";
 import { markDrillDone } from "@/lib/completed-drills";
-import { buildQuestions, tallyRuns, type ReportRun } from "@/lib/exam-report";
+import { buildQuestions, type ReportRun } from "@/lib/exam-report";
 
 // Answers that are labels, not passage text — can't be searched in the passage.
 // Single letters (A/B/C) = MC; roman numerals (i/ii/iii) = matching_headings.
@@ -606,7 +605,15 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
   const reportDrills = useMemo(
     () =>
       drills.map((d, idx) => {
-        const run: ReportRun = { label: `Drill ${idx + 1}`, range: d.group.range };
+        // The time on the drill rides on the run header. It is the one thing
+        // the deleted "Marks by drill" table carried that the answer sheet
+        // below did not already print against the questions it counts.
+        const seconds = secondsPerDrill[idx];
+        const run: ReportRun = {
+          label: `Drill ${idx + 1}`,
+          range: d.group.range,
+          note: seconds === undefined ? undefined : formatDuration(seconds),
+        };
         const keys = reviewKeys[idx];
         const given = answers[idx];
         return {
@@ -623,24 +630,12 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
           }),
         };
       }),
-    [drills, reviewKeys, answers],
+    [drills, reviewKeys, answers, secondsPerDrill],
   );
   // Numbers collide across drills, so this is only ever counted, never keyed.
   const reportQuestions = useMemo(
     () => reportDrills.flatMap((d) => d.questions),
     [reportDrills],
-  );
-  const reportDrillRows = useMemo(
-    () =>
-      reportDrills.flatMap((d, idx) => {
-        const rows = tallyRuns(d.questions, [d.run]);
-        const seconds = secondsPerDrill[idx];
-        return rows.map((r) => ({
-          ...r,
-          label: seconds === undefined ? r.label : `${r.label} · ${formatDuration(seconds)}`,
-        }));
-      }),
-    [reportDrills, secondsPerDrill],
   );
 
   // Persist the finished set once, when the last drill is submitted. We log at
@@ -1214,42 +1209,29 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
               per passage. Same paper, same rules, one file. */}
           <ReportSheet
             masthead="Imora · IELTS drills"
+            serial={candidateId}
             title="Practice Record"
             meta={[
-              { label: "Candidate No.", value: candidateId },
-              { label: "Question type", value: label },
-              {
-                label: "Drills",
-                value: `${drills.length} of this type`,
-              },
-              {
-                label: "Time",
-                value: elapsedSec > 0 ? formatDuration(elapsedSec) : "—",
-              },
+              label,
+              `${drills.length} drill${drills.length === 1 ? "" : "s"}`,
+              elapsedSec > 0 ? formatDuration(elapsedSec) : "Time not recorded",
             ]}
             footnote="Accuracy on one question type, not a band — a band needs the whole 40-question paper."
           >
             <ReportScoreBox
               correct={totals.correct}
               total={totals.total}
+              questions={reportQuestions}
               caption={remark.title}
+              notes={pace ? <ReportNote lead={pace.headline}>{pace.detail}</ReportNote> : undefined}
             />
-
-            <ReportCounts questions={reportQuestions} />
-
-            {/* The headline is the aside, not a line of its own: "34s — faster
-                than exam pace" already states the verdict that a separate "On
-                pace" chip was repeating. */}
-            {pace && (
-              <ReportBlock heading="Pace" aside={pace.headline}>
-                <p className="text-[13px] leading-snug text-muted">{pace.detail}</p>
-              </ReportBlock>
-            )}
 
             {/* One answer sheet per drill rather than one flat grid: each
                 drill is sliced from its own source, so two drills in a set
                 can both number their questions from 1 and a single
-                number-keyed grid would collide. */}
+                number-keyed grid would collide. Each carries its own score and
+                time on its header, which is why there is no "Marks by drill"
+                table underneath repeating them. */}
             <ReportBlock heading="Answer sheet">
               <div className="space-y-3">
                 {reportDrills.map((d) => (
@@ -1258,12 +1240,7 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
               </div>
             </ReportBlock>
 
-            {reportDrillRows.length > 1 && (
-              <ReportBlock heading="Marks by drill">
-                <ReportTallyTable rows={reportDrillRows} />
-              </ReportBlock>
-            )}
-
+            {/* Last, at the foot of the form. */}
             <ReportNextStep heading={`How to improve on ${label}`} body={improveNudge} />
           </ReportSheet>
         </ReportDesk>

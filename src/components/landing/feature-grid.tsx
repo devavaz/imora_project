@@ -19,7 +19,7 @@ import React from "react";
  *           object resting in the corner beside them and breaking the card's
  *           edge.
  *
- * Both, not either — the pairing the Pillars cards use one section up.
+ * Both, not either.
  * The drawing is why the card says something a competitor could not also say;
  * the object is why a wall of six white sheets reads from across a room. They
  * are kept in *separate registers* on purpose (see the note on the object
@@ -29,13 +29,26 @@ import React from "react";
  *   body    a title, one sentence, and the app's own primary button
  *           (`.btn-solid`) going to the area.
  *
- * It replaced a bento of tinted cards with 3D objects resting on white
- * panels. That grammar belongs to Pillars, one section up, and repeating it
- * here made the page two grids of the same thing; a reader who has just met
- * a row of tinted slabs needs the next section to *look different* before it
- * can read as a different altitude. White sheets on a white ground, ruled and
- * gridded, are what "the product itself" looks like beside "the argument for
- * it".
+ * ── Pillars wears this card too now ──────────────────────────────────────
+ * This card used to be the *answer* to Pillars: that section was four tinted
+ * slabs with a soft illustration on each, so this one went white and ruled on
+ * the argument that a reader who has just met a row of tinted slabs needs the
+ * next section to look different before it can read as a different altitude.
+ *
+ * Pillars is cut from this same sheet as of this pass — white face, hairline,
+ * 26px radius, 8px slab, a rule over a title and one line — so that argument
+ * no longer describes the page. What separates the two sections now is what
+ * their stages *draw*, which was always the half doing the real work:
+ *
+ *   Pillars draws the **corpus** — a wall of paper, eighty-five tiles, a year
+ *   of deadlines, a field of jobs. Quantity as texture, shown whole.
+ *
+ *   This grid draws **one reading** — a band, a plan, a road half walked —
+ *   and clips it at the rule, so each card is a window onto something bigger.
+ *
+ * That split is the live rule, and the section below enforces it from this
+ * side: no stage here prints a corpus count. See `pillars.tsx`'s header for
+ * the same reasoning from the other end.
  *
  * ── Six areas, not twelve features ────────────────────────────────────────
  * A card is an **area**, and the sentence under it names what is inside. A
@@ -70,9 +83,11 @@ function Stage({ children, label }: { children: React.ReactNode; label: string }
 }
 
 /* ── The object on the stage ───────────────────────────────────────────────
-   Both, not either — the same construction as the four Pillars cards one
-   section up: a drawn panel of real product UI, with a rendered object
-   resting on its corner and breaking the frame. The drawing is what a
+   Both, not either: a drawn panel of real product UI, with a rendered object
+   resting on its corner and breaking the frame. Pillars used to build the
+   same pairing one section up and no longer does — its four stages are inline
+   SVG and carry no render, so this grid is the only place a commissioned
+   object still lands. The drawing is what a
    competitor cannot claim (the exam stage is a reproduction measured off the
    real player); the object is what makes a wall of six white sheets read from
    across a room. Neither does the other's job.
@@ -866,10 +881,9 @@ function FeatureCard({ feature: f }: { feature: (typeof FEATURES)[number] }) {
 
           Down here they are two different registers doing two different jobs
           — the drawing proves the product above the rule, the object gives
-          the card its silhouette beside the copy — which is the arrangement
-          Pillars uses one section up, where the object rests on the card and
-          only clips the panel's corner. The article's `overflow-hidden` crops
-          whatever hangs off the edge, so the PNG needs no matte. */}
+          the card its silhouette beside the copy. The article's
+          `overflow-hidden` crops whatever hangs off the edge, so the PNG needs
+          no matte. */}
       <StageObject src={f.artSrc} className={f.artClass} />
     </article>
   );

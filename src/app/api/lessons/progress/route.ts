@@ -8,6 +8,7 @@ import { isFreeAdmissionLesson, isFreeGrammarLesson } from "@/lib/pro/access";
 import { canAccessAdmission, getSessionIsPro } from "@/lib/pro/session";
 import { isGrammarNodeFree } from "@/lib/pro/grammar-road";
 import { awardLessonCompletion } from "@/lib/lessons/award";
+import { autoCompletePlanTasks } from "@/lib/planner/auto-complete.server";
 import { XP_PER_LESSON } from "@/lib/curriculum-core";
 import { PRACTICE_BONUS_XP } from "@/lib/exercises/score";
 import { isLessonKind, type LessonKind } from "@/lib/lessons/keys";
@@ -111,6 +112,22 @@ export async function POST(request: Request) {
       xp: XP_PER_LESSON + bonus,
     });
 
+    // Tick the study-plan row this lesson answers, if the plan asked for it
+    // today. A lesson records no practice session, so it cannot ride the join
+    // that drills and exams use (`lib/session-write.ts`) and has to call it
+    // here — without this the reader finishes the lesson Today's Route sent
+    // them to, is paid the XP, and comes back to find the row still open.
+    //
+    // Swallowed on failure for the same reason the session path swallows it:
+    // the tick is a convenience over a completion that is already recorded,
+    // and taking the XP down with a plan write would be the wrong trade.
+    const plannerTicked = await autoCompletePlanTasks(user.uid, result.day, {
+      lessonKey: lesson.key,
+    }).catch((err) => {
+      console.error("[lessons.progress] plan tick failed", err);
+      return [] as string[];
+    });
+
     // `awarded` is false on a re-finish (the completion map is idempotent), so
     // it carries the difference between "learned something" and "opened it
     // again" without a second event name — which is what this comment claimed
@@ -124,7 +141,7 @@ export async function POST(request: Request) {
       awarded: result.firstTime,
     });
 
-    return NextResponse.json({ ok: true, key: lesson.key, bonus, ...result });
+    return NextResponse.json({ ok: true, key: lesson.key, bonus, plannerTicked, ...result });
   } catch (error) {
     return apiError(error, "Could not save progress");
   }
