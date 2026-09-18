@@ -749,6 +749,20 @@ function ArtSA() {
   );
 }
 
+function ArtQA() {
+  return (
+    <g>
+      <path d="M230 200 Q242 120 232 50 Q248 120 260 200 Z" fill={FAR} />
+      <rect x="0" y="188" width="320" height="12" fill={FAR} opacity="0.7" />
+      <rect x="60" y="160" width="140" height="30" fill={DEEP} />
+      <rect x="80" y="130" width="100" height="30" fill={DEEP} />
+      <rect x="100" y="100" width="60" height="30" fill={DEEP} />
+      <path d="M110 100 L130 70 L150 100 Z" fill={DEEP} />
+      <rect x="118" y="112" width="24" height="12" fill={LIT} opacity="0.9" />
+    </g>
+  );
+}
+
 /** Qatar — Museum of Islamic Art stepped cubist geometric terraces & Tornado tower. */
 /** The primer — no country, so no landmark. A compass and a plotted route. */
 function ArtFoundation() {
@@ -831,6 +845,7 @@ export const DESTINATION_LANDMARKS: Record<CountryCode, () => ReactElement> = {
   dk: ArtDK,
   be: ArtBE,
   sa: ArtSA,
+  qa: ArtQA,
 };
 
 /**

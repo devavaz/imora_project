@@ -1040,7 +1040,7 @@ const PILLARS: PillarSpec[] = [
     title: "The country",
     label:
       "Four destinations with the language bar each one sets, read against the band you have today",
-    caption: "33 destinations, measured against the band you have today.",
+    caption: "34 destinations, measured against the band you have today.",
     tint: "sage",
   },
   {

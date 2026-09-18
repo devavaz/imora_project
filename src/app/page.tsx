@@ -14,12 +14,12 @@ export const dynamic = "force-static";
 export const metadata: Metadata = {
   title: "Imora — IELTS, Study Abroad and Career Guidance",
   description:
-    "Prepare for IELTS on real Cambridge tests with AI marking, compare 33 study destinations by fee, entry score and deadline, build the application with a mentor, and map 800+ careers by pay, entry route and the English they require.",
+    "Prepare for IELTS on real Cambridge tests with AI marking, compare 34 study destinations by fee, entry score and deadline, build the application with a mentor, and map 800+ careers by pay, entry route and the English they require.",
   alternates: { canonical: siteUrl },
   openGraph: {
     title: "Imora — IELTS, Study Abroad and Career Guidance",
     description:
-      "From your first mock to your first payslip. Real Cambridge tests · AI marking on all four skills · 33 study destinations · 55 career maps.",
+      "From your first mock to your first payslip. Real Cambridge tests · AI marking on all four skills · 34 study destinations · 55 career maps.",
     url: siteUrl,
     type: "website",
     images: ogImages,

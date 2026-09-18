@@ -56,7 +56,8 @@ export type CountryCode =
   | "sg"
   | "dk"
   | "be"
-  | "sa";
+  | "sa"
+  | "qa";
 
 export interface CountryMetaData {
   /** English name — the card headline. */
@@ -329,6 +330,13 @@ export const COUNTRY_META: Record<CountryCode, CountryMetaData> = {
     accent: "#006C35",
     flag: ["#006C35", "#FFFFFF"],
     wash: "#006C35",
+  },
+  qa: {
+    name: "Qatar",
+    endonym: "قطر · Dawlat Qatar",
+    accent: "#8A1538",
+    flag: ["#8A1538", "#FFFFFF"],
+    wash: "#8A1538",
   },
 
 };

@@ -564,6 +564,25 @@ function FlagSA({ className }: SvgProps) {
   );
 }
 
+function FlagQA({ className }: SvgProps) {
+  const points: string[] = ["0,0", "9.5,0"];
+  const toothH = 24 / 9;
+  for (let i = 0; i < 9; i++) {
+    const yMid = (i + 0.5) * toothH;
+    const yEnd = (i + 1) * toothH;
+    points.push(`13.5,${yMid.toFixed(2)}`);
+    points.push(`9.5,${yEnd.toFixed(2)}`);
+  }
+  points.push("0,24");
+
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect width="36" height="24" fill="#8A1538" />
+      <polygon points={points.join(" ")} fill="#FFFFFF" />
+    </svg>
+  );
+}
+
 /* ----------------------------------------------------------------- motifs */
 /* Single-colour, `currentColor`, cropped for use as an oversized watermark. */
 
@@ -937,6 +956,23 @@ function MotifSA({ className, style }: SvgProps) {
   );
 }
 
+function MotifQA({ className, style }: SvgProps) {
+  const points: string[] = ["8,8", "40,8"];
+  const toothH = 84 / 9;
+  for (let i = 0; i < 9; i++) {
+    const yMid = 8 + (i + 0.5) * toothH;
+    const yEnd = 8 + (i + 1) * toothH;
+    points.push(`62,${yMid.toFixed(1)}`);
+    points.push(`40,${yEnd.toFixed(1)}`);
+  }
+  points.push("8,92");
+  return (
+    <svg viewBox="0 0 100 100" className={className} style={style} fill="currentColor" aria-hidden>
+      <polygon points={points.join(" ")} />
+    </svg>
+  );
+}
+
 /* --------------------------------------------------------------- registry */
 
 export interface CountryMeta extends CountryMetaData {
@@ -981,6 +1017,7 @@ const ART: Record<CountryCode, Pick<CountryMeta, "Flag" | "Motif">> = {
   dk: { Flag: FlagDK, Motif: MotifDK },
   be: { Flag: FlagBE, Motif: MotifBE },
   sa: { Flag: FlagSA, Motif: MotifSA },
+  qa: { Flag: FlagQA, Motif: MotifQA },
 };
 
 export const COUNTRIES: Record<CountryCode, CountryMeta> = Object.fromEntries(

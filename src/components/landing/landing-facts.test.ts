@@ -122,17 +122,17 @@ const WORD_NUM_RE = Object.keys(WORD_NUM).join("|");
 describe("destination counts on the landing page", () => {
   const countries = ADMISSION_PACKAGES.filter((p) => p.country);
 
-  it("the catalogue still sells 33 country tracks", () => {
+  it("the catalogue still sells 34 country tracks", () => {
     // Not an inequality: the number is printed as a word on the page, so a
     // change in either direction is a copy edit somebody has to make.
-    expect(countries).toHaveLength(33);
-    expect(KASB_COUNTRIES).toHaveLength(33);
+    expect(countries).toHaveLength(34);
+    expect(KASB_COUNTRIES).toHaveLength(34);
   });
 
-  it("every surface that names the count says 33", () => {
+  it("every surface that names the count says 34", () => {
     // Any two-digit number attached to "destinations" or "countr…", with one
-    // optional word between (the footer says "33 study destinations") — so a
-    // stale "21 countries" is caught rather than merely a missing "33".
+    // optional word between (the footer says "34 study destinations") — so a
+    // stale "21 countries" is caught rather than merely a missing "34".
     //
     // Numerals AND words. The Pillars bodies spell theirs out, so a digits-only
     // pattern read straight past a card whose own fact chip said "29 countries"
@@ -151,7 +151,7 @@ describe("destination counts on the landing page", () => {
     ].map(([text, n]) => [text, WORD_NUM[n.toLowerCase()] ?? n] as const);
     expect(claims.length).toBeGreaterThan(0);
     for (const [text, n] of claims) {
-      expect(`${text} → ${n}`).toBe(`${text} → 33`);
+      expect(`${text} → ${n}`).toBe(`${text} → 34`);
     }
   });
 });
@@ -758,7 +758,7 @@ describe("the grid does not restate Pillars", () => {
   const RESERVED: ReadonlyArray<[claim: string, pattern: RegExp]> = [
     ["the paper count", /\b(?:206|200\+)\s+\w*\s*(?:real\s+)?(?:exam\s+)?papers?\b/i],
     ["the major count", /\b(?:85|eighty-five)\s+majors\b/i],
-    ["the destination count", /\b(?:33|thirty-three)\s+(?:\w+\s+)?(?:destinations?|countr(?:y|ies))/i],
+    ["the destination count", /\b(?:34|thirty-four)\s+(?:\w+\s+)?(?:destinations?|countr(?:y|ies))/i],
     ["the university count", /\b\d[\d,]*\s+universities\b/i],
     ["the field count", /\b(?:55|fifty-five)\s+fields\b/i],
     ["the job count", /800\+\s+jobs/i],
