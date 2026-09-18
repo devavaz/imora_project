@@ -47,11 +47,23 @@ export type Lang = "uz" | "en";
 export type Variant = "research" | "official" | "kasb" | "engineering" | "majors";
 
 /**
- * The course-scope headings. Only the two course variants carry one: `kasb`
- * is a map and `official` an admission package, and neither has a curriculum
- * page to put a bibliography on. A variant without this block simply cannot
- * be handed to `CourseSources`, which is a type error rather than a page that
- * says "lesson" three times in a section about a course.
+ * The variants with a lesson list to hang a bibliography on — exactly those
+ * whose `Copy` carries a `course` block. `CourseSources` accepts only these,
+ * so writing that block and widening this union are the same change.
+ */
+export type CourseVariant = Extract<Variant, "research" | "engineering" | "official">;
+
+/**
+ * The track-scope headings — the copy for a bibliography covering a whole
+ * lesson list rather than the one lesson on screen.
+ *
+ * Three variants carry one, because three have a page listing their lessons:
+ * the two course variants, and `official`, whose admission package has exactly
+ * that shape at `/admission/packages/<slug>`. `kasb` is a map and `majors` a
+ * board; neither has a curriculum page to put a bibliography on, so neither
+ * carries this block — and a variant without it simply cannot be handed to
+ * `CourseSources`, which is a type error rather than a page that says "lesson"
+ * three times in a section about a course.
  */
 export interface CourseCopy {
   /** Section heading over the whole bibliography. */
@@ -202,7 +214,7 @@ export const OFFICIAL_COPY: Record<Lang, Copy> = {
     button: "Manbalar",
     title: "Bu dars qanday tayyorlangan",
     intro:
-      "Universitet tanlash — qaytarib bo’lmaydigan qaror, shuning uchun bu darsdagi har bir raqam rasmiy manbadan olingan va uning sanasi ko’rsatilgan. Quyida o’sha manbalar.",
+      "Universitet tanlash — qaytarib bo’lmaydigan qaror, shuning uchun bu yerdagi har bir raqam rasmiy manbadan olingan va uning sanasi ko’rsatilgan. Quyida o’sha manbalar.",
     how: "Tayyorlash bosqichlari",
     steps: [
       {
@@ -237,12 +249,26 @@ export const OFFICIAL_COPY: Record<Lang, Copy> = {
     sourcesHead: "Shu darsning manbalari",
     sourcesNote:
       "Aynan shu darsni yozishda ishlatilgan sahifalar. Ularni o’zingiz ochib, raqamlar hali kuchda ekanini tekshirishingiz mumkin.",
+    course: {
+      head: "Paket manbalari",
+      note:
+        "Bu paketning darslari quyidagi rasmiy sahifalardan yozilgan. Har biri havolasi bilan berilgan — ochib, raqam hali kuchda ekanini o’zingiz tekshirasiz.",
+      how: "Bu paket qanday tayyorlangan",
+      usedIn: "Qaysi darslarda",
+      usedInAll: (n: number) => `Barcha ${n} ta darsda`,
+      showAll: (n: number) => `Barcha ${n} ta manbani ko’rsatish`,
+      facts: {
+        lessons: (done: number, total: number) => `${done}/${total} dars manbasi ko’rsatilgan`,
+        works: (n: number) => `${n} ta rasmiy manba`,
+        check: "Har bir raqamda sana bor",
+      },
+    },
   },
   en: {
     button: "Sources",
     title: "How this lesson was made",
     intro:
-      "Choosing a university is hard to undo, so every figure in this lesson comes from an official source and carries the year it refers to. Those sources are below.",
+      "Choosing a university is hard to undo, so every figure here comes from an official source and carries the year it refers to. Those sources are below.",
     how: "How it is built",
     steps: [
       {
@@ -277,6 +303,20 @@ export const OFFICIAL_COPY: Record<Lang, Copy> = {
     sourcesHead: "Sources for this lesson",
     sourcesNote:
       "The pages used to write this specific lesson. Open them yourself to check whether the figures are still current.",
+    course: {
+      head: "Package sources",
+      note:
+        "The lessons in this package were written from these official pages. Each one links to the register it was read off, so you can open it and check for yourself whether the figure still stands.",
+      how: "How this package was made",
+      usedIn: "Cited by",
+      usedInAll: (n: number) => `All ${n} lessons`,
+      showAll: (n: number) => `Show all ${n} sources`,
+      facts: {
+        lessons: (done: number, total: number) => `${done} of ${total} lessons name their sources`,
+        works: (n: number) => `${n} official sources`,
+        check: "Every figure is dated",
+      },
+    },
   },
 };
 

@@ -8,6 +8,9 @@ import { FreeBadge, ProBadge } from "@/components/ProPaywall";
 import { ArrowLeft, CaretRight, CheckCircle, Clock, Lock, Play } from "@phosphor-icons/react";
 import { findAdmissionPackage, isLessonPublished, packageAccent } from "@/data/admission/packages";
 import { FlagChip } from "@/components/admission/country-flags";
+import CourseSources, { LessonSourceCount } from "@/components/lesson/CourseSources";
+import { buildBibliography } from "@/lib/courses/bibliography";
+import type { LessonSource } from "@/data/courses/sources";
 import { useAdmissionProgress } from "@/lib/admission/lesson-notes";
 import { packageLessonKey } from "@/lib/lessons/keys";
 import { useLessonProgress } from "@/lib/lessons/progress-client";
@@ -19,7 +22,12 @@ function pick(v: string | string[] | undefined): string {
   return Array.isArray(v) ? v[0] ?? "" : v ?? "";
 }
 
-export function PackageClient() {
+export function PackageClient({
+  sources,
+}: {
+  /** This package's citations, keyed by lesson slug. Server-supplied. */
+  sources: Record<string, LessonSource[]>;
+}) {
   const params = useParams();
   const pathname = usePathname();
   const packageId = pick(params.packageId);
@@ -52,6 +60,19 @@ export function PackageClient() {
   const accent = packageAccent(pkg);
   const published = lessons.filter(isLessonPublished);
   const doneCount = published.filter((l) => lessonDone(l.slug)).length;
+  /**
+   * Published lessons only, on both sides of the fraction. A coming-soon
+   * lesson cites nothing because it has not been written, and counting it
+   * would print a gap ("10 of 12 lessons name their sources") that is really
+   * a lesson the reader cannot open yet.
+   *
+   * No `useMemo`: the React Compiler memoises this, and a manual one defeats
+   * it for the whole component (`react-hooks/preserve-manual-memoization`).
+   */
+  const bibliography = buildBibliography(
+    published.map((l) => l.slug),
+    sources,
+  );
   const packageLocked = !hasAdmission;
   const unlockHref = pricingHref(pathname || `/admission/packages/${pkg.slug}`);
   /** First unfinished lesson the account can actually open. */
@@ -95,6 +116,15 @@ export function PackageClient() {
             <p className={PAGE_DESCRIPTION_CLASS}>{tagline}</p>
           </div>
         </div>
+
+        {/* Counted coverage, opening onto the registers themselves. A package
+            whose citation file is not written yet renders nothing here. */}
+        <CourseSources
+          lessons={published.map((l) => ({ slug: l.slug, title: l.title }))}
+          bibliography={bibliography}
+          coursePath={`/admission/packages/${pkg.slug}`}
+          variant="official"
+        />
 
         {/* Section heading */}
         <div className="flex items-center justify-between pt-1">
@@ -180,9 +210,15 @@ export function PackageClient() {
                     )}
                   </div>
 
-                  <span className="inline-flex shrink-0 items-center gap-1 self-start rounded-md border border-border px-2 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground max-sm:hidden">
-                    <Clock size={10} weight="duotone" />
-                    {lesson.minutes}m
+                  <span className="flex shrink-0 items-center gap-1.5 self-start max-sm:hidden">
+                    {/* How many registers stand behind this one lesson. They
+                        are named in the strip above, where each one also says
+                        which lessons it backs. */}
+                    <LessonSourceCount count={sources[lesson.slug]?.length ?? 0} />
+                    <span className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground">
+                      <Clock size={10} weight="duotone" />
+                      {lesson.minutes}m
+                    </span>
                   </span>
                 </>
               );

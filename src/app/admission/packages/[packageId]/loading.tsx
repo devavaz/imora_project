@@ -7,10 +7,11 @@ function Bar({ className }: { className?: string }) {
 }
 
 /**
- * Mirrors `package-client.tsx`: back link, flag + title header, the
- * "Curriculum" heading with its done-count pill, the lesson timeline, and the
- * enrol CTA under it. The timeline is a rail with 40px nodes, not the bordered
- * list this drew for a release after the path replaced it.
+ * Mirrors `package-client.tsx`: back link, flag + title header, the sources
+ * strip, the "Curriculum" heading with its done-count pill, the lesson
+ * timeline, and the enrol CTA under it. The timeline is a rail with 40px
+ * nodes, not the bordered list this drew for a release after the path
+ * replaced it.
  */
 export default function PackageLessonsLoading() {
   return (
@@ -27,6 +28,9 @@ export default function PackageLessonsLoading() {
             <Bar className="h-3 w-full max-w-md" />
           </div>
         </div>
+
+        {/* Sources strip */}
+        <Bar className="h-11 w-full rounded-xl" />
 
         {/* Section heading + progress pill */}
         <div className="flex items-center justify-between pt-1">

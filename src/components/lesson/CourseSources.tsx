@@ -7,6 +7,11 @@
 // something: a reader looking at a list of fifteen lessons is deciding whether
 // the course is worth fifteen sittings, and on whose authority.
 //
+// It serves an admission package's curriculum page on the same argument. That
+// page is the same shape, and the question there is sharper: a package is paid,
+// so the reader is weighing a hundred official registers before they have
+// bought anything, and the evidence has to be visible from outside the gate.
+//
 // The trigger is the strip itself, and the strip carries **counted facts, not
 // adjectives** — "15/15 lessons name their sources", "3 cited works". Every
 // value on it is derived from the citation lists, so there is nothing on the
@@ -22,7 +27,7 @@ import { useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { BookOpen, CaretRight, ShieldCheck, X } from "@phosphor-icons/react";
 import { citationLead, type Bibliography } from "@/lib/courses/bibliography";
-import { COPY, type Lang, type Variant } from "./provenance-copy";
+import { COPY, type CourseVariant, type Lang } from "./provenance-copy";
 
 /** How many lesson links an entry lists before it collapses to a count. */
 const LESSON_CHIP_CAP = 4;
@@ -40,13 +45,11 @@ interface Lesson {
   title: string;
 }
 
-/** Only the course variants carry course copy — see `provenance-copy.ts`. */
-type CourseVariant = Extract<Variant, "research" | "engineering">;
-
 interface CourseSourcesProps {
   lessons: Lesson[];
   /** Built once by the page, so the strip and the list cannot disagree. */
   bibliography: Bibliography;
+  /** Where a lesson slug hangs, for the "cited by" links. */
   coursePath: string;
   lang?: Lang;
   variant?: CourseVariant;
@@ -91,7 +94,8 @@ export default function CourseSources({
   const [expanded, setExpanded] = useState(false);
 
   // No dossier, no strip. A "Sources" affordance over an empty list is a
-  // stronger claim than saying nothing, and a false one.
+  // stronger claim than saying nothing, and a false one. It is also what an
+  // admission package whose citation file is not written yet renders.
   if (!t || bib.entries.length === 0) return null;
 
   const titleOf = new Map(lessons.map((l) => [l.slug, l.title]));

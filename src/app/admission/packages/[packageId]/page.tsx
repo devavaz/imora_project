@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { ADMISSION_PACKAGES, findAdmissionPackage } from "@/data/admission/packages";
+import { getAdmissionPackageSources } from "@/data/admission/sources";
 import { PackageClient } from "./package-client";
 
 /**
@@ -9,9 +10,14 @@ import { PackageClient } from "./package-client";
  * The catalogue is 24 fixed countries that only change when someone edits the
  * data, so there is nothing to work out per request: these pages were being
  * rendered on demand by a function when they could be finished files on the
- * CDN. Only the lesson list is here — titles, minutes and lock state — so
- * nothing paid is baked into a public file. The lesson pages themselves stay
- * on-demand for exactly that reason.
+ * CDN.
+ *
+ * What that public file holds is the lesson list — titles, minutes, lock state
+ * — and the package's bibliography. No lesson body, and no paid text: the
+ * registers are the evidence a reader weighs *before* paying, the same way a
+ * course's curriculum page prints its works, and evidence behind the paywall
+ * persuades nobody. The lesson pages themselves stay on-demand and gate both
+ * their text and their citations behind the Admission check.
  */
 export function generateStaticParams() {
   return ADMISSION_PACKAGES.map((pkg) => ({ packageId: pkg.slug }));
@@ -31,6 +37,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default function AdmissionPackageRoute() {
-  return <PackageClient />;
+export default async function AdmissionPackageRoute({ params }: Props) {
+  const { packageId } = await params;
+  // The citation registry is a barrel of thirty-four files and stays on the
+  // server; this one package's lists travel down as a prop, exactly as the
+  // course curriculum page is handed its course's (see `content/README.md`).
+  return <PackageClient sources={await getAdmissionPackageSources(packageId)} />;
 }
