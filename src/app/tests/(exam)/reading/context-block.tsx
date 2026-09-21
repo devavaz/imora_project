@@ -88,8 +88,7 @@ function FormBlock({
   const headingClass = cd
     ? "mt-4 mb-1 font-bold text-black first:mt-0"
     : "mt-3 mb-1 font-semibold text-slate-900 dark:text-slate-100 first:mt-0";
-  // The paper centers ALL-CAPS / form headings; Inspera prints them flush left
-  // unless an admin opts in. Same rule the notes renderer uses.
+  // Main handout titles share the same centered alignment in both exam views.
   const centersHandoutTitle = (text: string) =>
     forceCenterTitle ||
     (centerFormTitles &&
@@ -109,9 +108,9 @@ function FormBlock({
         cd ? (
           <h5
             className={cn(
-              "mb-3 text-[17px] font-bold text-black",
+              "mb-3 text-center text-[17px] font-bold text-black",
               forceCenterTitle && "text-center",
-              styledTitleClass(groupTitleStyle),
+              styledTitleClass({ ...groupTitleStyle, align: "center" }),
             )}
           >
             {groupTitle}
@@ -122,7 +121,7 @@ function FormBlock({
               className={cn(
                 "text-[17px] font-bold tracking-tight text-slate-900 dark:text-slate-100",
                 forceCenterTitle || centerFormTitles ? "text-center" : "text-left",
-                styledTitleClass(groupTitleStyle),
+                styledTitleClass({ ...groupTitleStyle, align: "center" }),
               )}
             >
               {groupTitle}
@@ -151,7 +150,7 @@ function FormBlock({
                     "col-span-2",
                     isTitle
                       ? cd
-                        ? "mb-3 text-[17px] font-bold text-black"
+                        ? "mb-3 text-center text-[17px] font-bold text-black"
                         : "mb-2 text-[17px] font-bold tracking-tight text-slate-900 dark:text-slate-100"
                       : headingClass,
                     isTitle && centersHandoutTitle(text) && "text-center",
@@ -262,12 +261,7 @@ export function ContextBlock({
   // Per-group admin overrides (get9admin) win over the book/category profile.
   const groupLayout = group.layout;
   const notesMode = groupLayout?.notesMode ?? layout.notes.mode;
-  const centerFormTitles =
-    groupLayout?.centerTitle === true
-      ? true
-      : groupLayout?.centerTitle === false
-        ? false
-        : layout.notes.centerFormTitles;
+  const centerFormTitles = true;
   const asAuthored = groupLayout?.asAuthored === true;
   const showBullets = groupLayout?.showBullets !== false;
   const labelColumnBold = layout.table.labelColumnBold;
@@ -406,9 +400,21 @@ export function ContextBlock({
     } else if (filtered.length === 1) {
       // Single pipe-row: not a multi-row table — fall through to prose.
     } else if (!rowHasBlank(filtered[0])) {
-      // Classic markdown table: first row is a true header.
-      headerRow = filtered[0];
-      bodyRows = filtered.slice(1);
+      // First row has no blanks. Decide whether it is a true column-header row
+      // (Date | Event | Location) or a data row that happens to need no answer
+      // (Aim | • to investigate …). A genuine header row's cells are short plain
+      // labels; a data row's cells are longer or carry bullet/dash markers.
+      const looksLikeHeader =
+        filtered[0].every(
+          (c) => c.length <= 30 && !/^\s*[•●—–\-]/.test(c),
+        ) || !filtered.slice(1).some(rowHasBlank);
+      if (looksLikeHeader) {
+        headerRow = filtered[0];
+        bodyRows = filtered.slice(1);
+      } else {
+        headerRow = filtered[0].map(() => "");
+        bodyRows = filtered;
+      }
     } else {
       // First row is data (contains blanks). Prefer labels from "Key: value"
       // cell prefixes shared across rows; otherwise use empty column headers.
@@ -539,13 +545,14 @@ export function ContextBlock({
               }
               const bullet = t.match(/^([—–\-•●▪◦])\s+(.*)$/);
               if (bullet) {
+                const glyph = bullet[1] === "•" || bullet[1] === "●" ? "•" : "–";
                 return (
                   <div
                     key={li}
                     className="flex gap-2 leading-[1.85] text-slate-800 dark:text-slate-200"
                   >
                     <span className="shrink-0 select-none" aria-hidden>
-                      –
+                      {glyph}
                     </span>
                     <span className="min-w-0 flex-1">
                       {renderChunk(bullet[2] ?? "")}
@@ -635,7 +642,7 @@ export function ContextBlock({
           const titleMatch = /^\*\*(.*?)\*\*$/.exec(line.trim());
           if (titleMatch && !hasAnswerBlank(line)) {
             return (
-              <p key={`${keyPrefix}-title-${idx}`} className={cn(cd ? "mb-2 text-[17px] font-bold text-black" : "text-sm font-bold text-center text-slate-900 dark:text-slate-100 px-4 pt-3 pb-1", tokCls)}>
+              <p key={`${keyPrefix}-title-${idx}`} className={cn(cd ? "mb-2 text-center text-[17px] font-bold text-black" : "text-sm font-bold text-center text-slate-900 dark:text-slate-100 px-4 pt-3 pb-1", tokCls)}>
                 {titleMatch[1]}
               </p>
             );
@@ -662,7 +669,7 @@ export function ContextBlock({
             return (
               <p
                 key={`${keyPrefix}-title-${idx}`}
-                className={cn(cd ? "mb-2 text-[17px] font-bold text-black" : "text-sm font-bold text-center text-slate-900 dark:text-slate-100 px-4 pt-3 pb-1.5", tokCls)}
+                className={cn(cd ? "mb-2 text-center text-[17px] font-bold text-black" : "text-sm font-bold text-center text-slate-900 dark:text-slate-100 px-4 pt-3 pb-1.5", tokCls)}
               >
                 {plain}
               </p>
@@ -697,18 +704,6 @@ export function ContextBlock({
           {/* Preamble form lines still show when title is group.title only;
               skip entirely when the sole preamble line *is* the colspan title. */}
           {!preambleSpanningTitle && renderNoteLines(preambleLines, "pre")}
-          {/* The player sets the handout title above the grid, flush left —
-              not as a spanning first row inside it. */}
-          {cd && spanningTitle && (
-            <h5
-              className={cn(
-                "mb-3 text-[17px] font-bold text-black",
-                spanningStyle && styledTitleClass(spanningStyle),
-              )}
-            >
-              {spanningTitle}
-            </h5>
-          )}
           <div className="overflow-x-auto">
             <table
               className={cn(
@@ -716,17 +711,19 @@ export function ContextBlock({
                 cd ? "w-auto min-w-[min(100%,44rem)] text-[16px]" : "w-full text-sm",
               )}
             >
-              {((spanningTitle && !cd) || showHeader) && (
+              {(spanningTitle || showHeader) && (
                 <thead>
-                  {spanningTitle && !cd && (
+                  {spanningTitle && (
                     <tr>
                       <th
                         colSpan={colCount}
                         className={cn(
                           cellBorder,
                           cellPad,
-                          "text-center font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900",
-                          spanningStyle && styledTitleClass(spanningStyle),
+                          cd
+                            ? "text-center text-[17px] font-bold text-black bg-white"
+                            : "text-center font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900",
+                          spanningStyle && styledTitleClass({ ...spanningStyle, align: "center" }),
                         )}
                       >
                         {spanningTitle}
@@ -784,13 +781,13 @@ export function ContextBlock({
                           className={cn(
                             cellBorder,
                             cellPad,
-                            "align-top text-slate-800 dark:text-slate-200 text-[16px]",
+                            "align-top text-slate-800 dark:text-slate-200 text-[16px] font-normal",
                             cd ? "leading-[24px]" : "leading-[1.7]",
                             isLabelTable &&
                               ci === 0 &&
                               (cd
                                 ? "whitespace-nowrap font-bold text-black"
-                                : "w-[22%] min-w-[5.5rem] max-w-[9rem] font-normal"),
+                                : "w-[22%] min-w-[5.5rem] max-w-[9rem]"),
                             shadeLabelTable &&
                               isLabelTable &&
                               ci === 0 &&
@@ -984,7 +981,8 @@ export function ContextBlock({
     // Paper-style centered titles need a bounded notes column. Centering a short
     // title in the full CD pane (~1100px) parks it mid-screen while bullets and
     // section heads stay left — looks "not quite center" / shifted right.
-    const paperTitleColumn = forceCenterTitle;
+    const paperTitleColumn =
+      groupLayout?.centerTitle === true || groupTitleStyle.align === "center";
 
     // Row rhythm. The player sets notes solid at 16/24 — one bullet every 24px,
     // with the 23px answer box riding inside the line. Our own look breathes.
@@ -1025,7 +1023,7 @@ export function ContextBlock({
             <h5
               className={cn(
                 "mb-3 w-full text-[17px] font-bold text-black",
-                // Inspera is flush-left; only center when admin opts in.
+                // Center main handout titles consistently across tests.
                 // flex+justify-center avoids text-align inheritance quirks in the CD pane.
                 forceCenterTitle && "flex justify-center text-center",
                 styledTitleClass(groupTitleStyle),
@@ -1052,8 +1050,6 @@ export function ContextBlock({
         <div className={cd ? "space-y-0" : "px-5 py-4 space-y-0"}>
           {lines.map((line, i) => {
             if (line.trim().length === 0) {
-              // Section gaps in cd come from the heading margins below; an
-              // extra spacer here doubles them against the reference.
               return cd ? null : <div key={i} className="h-2.5" aria-hidden />;
             }
             const trimmed = line.trim();
@@ -1075,19 +1071,15 @@ export function ContextBlock({
             const titleMatch = /^\*\*(.*?)\*\*$/.exec(trimmed);
             if (titleMatch && !lineHasBlank(line) && !titleMatch[1].endsWith(":")) {
               const titleText = titleMatch[1];
-              const isAllCaps =
-                titleText === titleText.toUpperCase() && /[A-Z]/.test(titleText);
-              const centerTitle =
-                centerFormTitles &&
-                (group.type === "form_completion" || isAllCaps);
+              const centerTitle = i === firstContentIdx && !groupTitle;
               return (
                 <div
                   key={i}
                   className={
                     cd
-                      ? "mt-5 mb-1.5 font-bold text-black first:mt-0"
+                      ? cn("mt-5 mb-0.5 font-bold text-black first:mt-0", centerTitle && "text-center")
                       : centerTitle
-                        ? "font-bold text-center text-slate-900 dark:text-slate-100 mt-2 mb-1"
+                        ? "font-bold text-center text-slate-900 dark:text-slate-100 mt-2 mb-0.5"
                         : "font-bold text-slate-900 dark:text-slate-100 mt-3 mb-0.5 first:mt-0"
                   }
                 >
@@ -1134,6 +1126,29 @@ export function ContextBlock({
               );
             }
 
+            // [[space]] — explicit one-line gap placed by the admin
+            if (trimmed === "[[space]]") {
+              return <div key={i} className="h-[22px]" aria-hidden />;
+            }
+
+            // [[sub]]Label — smaller, non-bold sub-label set by the admin
+            const subHeader = /^\[\[sub\]\]\s*(.*?):?\s*$/.exec(trimmed);
+            if (subHeader) {
+              const subText = subHeader[1].trim();
+              return (
+                <div
+                  key={i}
+                  className={cn(
+                    cd
+                      ? "mt-0 mb-0 text-[14px] leading-[22px] text-black"
+                      : "text-slate-800 dark:text-slate-200 mt-0 mb-0 text-[14px]",
+                  )}
+                >
+                  {subText}
+                </div>
+              );
+            }
+
             // Official auto titles / section headers (Cambridge family only)
             if (isOfficialSectionHeader(trimmed, i)) {
               // When group.title already fills the paper main heading, the first
@@ -1163,13 +1178,13 @@ export function ContextBlock({
                             // shifted in the CD scroll pane next to indented bullets.
                             center && "flex justify-center text-center",
                           )
-                        : "mt-5 mb-1.5 font-bold text-black first:mt-0"
+                        : "mt-5 mb-0.5 font-bold text-black first:mt-0"
                       : center
-                        ? "flex w-full justify-center font-bold text-center text-slate-900 dark:text-slate-100 mt-1 mb-2 tracking-tight"
+                        ? "flex w-full justify-center font-bold text-center text-slate-900 dark:text-slate-100 mt-1 mb-1 tracking-tight"
                         : isMainTitle
-                          ? "font-bold text-slate-900 dark:text-slate-100 mt-0 mb-2 text-[17px] tracking-tight"
-                          : "font-semibold text-slate-900 dark:text-slate-100 mt-3 mb-1 first:mt-0",
-                    lineStyle ? styledTitleClass(lineStyle) : null,
+                          ? "font-bold text-slate-900 dark:text-slate-100 mt-0 mb-1 text-[17px] tracking-tight"
+                          : "font-semibold text-slate-900 dark:text-slate-100 mt-3 mb-0.5 first:mt-0",
+                    lineStyle ? styledTitleClass({ ...lineStyle, align: center ? "center" : lineStyle.align }) : null,
                   )}
                 >
                   {text}
@@ -1198,7 +1213,7 @@ export function ContextBlock({
               const marker = bulletMatch?.[1] ?? "•";
               const body = bulletMatch?.[2] ?? trimmed;
               const labelSplit = body.match(/^([^:]{1,48}:)(\s+.*)?$/);
-              const displayMarker = cd
+              const displayMarker = cd && !asAuthored
                 ? /^\d+[.)]$/.test(marker)
                   ? marker
                   : isSubBullet
@@ -1210,6 +1225,11 @@ export function ContextBlock({
               return (
                 <div
                   key={i}
+                  style={
+                    asAuthored && indent > 0
+                      ? { paddingLeft: (cd ? 34 : 4) + indent * 5 }
+                      : undefined
+                  }
                   className={cn(
                     "flex gap-2",
                     bulletLead,
@@ -1338,6 +1358,36 @@ export function ContextBlock({
               );
             }
 
+            if (indent >= 2 && !isBulletLine(trimmed)) {
+              return (
+                <div
+                  key={i}
+                  className={cn(
+                    "flex gap-2",
+                    bulletLead,
+                    cd
+                      ? "pl-[34px] text-black"
+                      : "pl-1 text-slate-800 dark:text-slate-200",
+                  )}
+                >
+                  <span className="shrink-0 w-4 invisible" aria-hidden>
+                    •
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    {renderContextWithBlanks(
+                      trimmed,
+                      group.range,
+                      answers,
+                      onAnswer,
+                      submitted,
+                      proseCounter,
+                      blankOpts,
+                    )}
+                  </span>
+                </div>
+              );
+            }
+
             return (
               <div key={i} className={cn(rowLead, rowInk)}>
                 {renderContextWithBlanks(
@@ -1419,15 +1469,15 @@ export function ContextBlock({
         cd ? (
           <h5
             className={cn(
-              "mb-3 text-[17px] font-bold text-black",
-              titleBlockStyle && styledTitleClass(titleBlockStyle),
+              "mb-3 text-center text-[17px] font-bold text-black",
+              titleBlockStyle && styledTitleClass({ ...titleBlockStyle, align: "center" }),
             )}
           >
             {titleBlock}
           </h5>
         ) : (
           <div className="border-b border-slate-200 px-5 pt-3 pb-2">
-            <h5 className={cn("font-bold text-center text-slate-900", titleBlockStyle && styledTitleClass(titleBlockStyle))}>{titleBlock}</h5>
+            <h5 className={cn("font-bold text-center text-slate-900", titleBlockStyle && styledTitleClass({ ...titleBlockStyle, align: "center" }))}>{titleBlock}</h5>
           </div>
         )
       )}

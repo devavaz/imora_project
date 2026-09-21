@@ -8,7 +8,7 @@
  */
 
 import type { ChartSpec } from "@/data/drills/productive/content";
-import { ChartSvg } from "./chart-svg";
+import { ChartSvg, isRoundForm, SERIES_COLOURS } from "./chart-svg";
 import { ProcessSvg, wrapStep } from "./process-svg";
 
 /**
@@ -167,7 +167,6 @@ export type Visual =
   | PromptSpec;
 
 const ARIAL = { fontFamily: "Arial, Helvetica, sans-serif" } as const;
-const PIE_COLOURS = ["#25344c", "#6db802", "#ff6b6b", "#4a90d9", "#b08a3e", "#8b5cf6"];
 
 /**
  * The white paper the drawings sit on.
@@ -209,10 +208,24 @@ function Frame({
   );
 }
 
+/**
+ * A pie, or the same pie with its middle cut out.
+ *
+ * The hole is not decoration. A pie chart's one real weakness as a Task 1
+ * stimulus is that it shows shares and hides the whole they are shares *of*,
+ * and a candidate who writes "housing spending rose" about two pies for two
+ * years has read a change in proportion as a change in amount — the single
+ * commonest misreading of the type. A donut prints that missing whole in the
+ * hole ("4,800 students"), so the drill can ask the question both ways: what
+ * the shares say, and what they cannot.
+ */
 export function PieSvg({ spec }: { spec: ChartSpec }) {
+  const donut = spec.kind === "donut";
   const series = spec.series[0]!;
   const total = series.values.reduce((a, b) => a + b, 0);
   const R = 90;
+  /** The hole. Wide enough for a figure, narrow enough to leave a readable ring. */
+  const inner = donut ? 50 : 0;
   const cx = 110;
   const cy = 110;
   // Cumulative start angles, computed up front so the map below is pure.
@@ -226,13 +239,19 @@ export function PieSvg({ spec }: { spec: ChartSpec }) {
     const x1 = cx + R * Math.cos(a1);
     const y1 = cy + R * Math.sin(a1);
     const mid = (a0 + a1) / 2;
+    // The label sits on the mid-radius of whatever band the slice occupies:
+    // 62% of the way out on a pie, halfway across the ring on a donut, where
+    // 62% would put it on the inner edge.
+    const at = donut ? (R + inner) / 2 : R * 0.62;
     return {
-      d: `M${cx},${cy} L${x0},${y0} A${R},${R} 0 ${large} 1 ${x1},${y1} Z`,
-      lx: cx + R * 0.62 * Math.cos(mid),
-      ly: cy + R * 0.62 * Math.sin(mid),
+      d: donut
+        ? `M${x0},${y0} A${R},${R} 0 ${large} 1 ${x1},${y1} L${cx + inner * Math.cos(a1)},${cy + inner * Math.sin(a1)} A${inner},${inner} 0 ${large} 0 ${cx + inner * Math.cos(a0)},${cy + inner * Math.sin(a0)} Z`
+        : `M${cx},${cy} L${x0},${y0} A${R},${R} 0 ${large} 1 ${x1},${y1} Z`,
+      lx: cx + at * Math.cos(mid),
+      ly: cy + at * Math.sin(mid),
       pct: Math.round((v / total) * 100),
       name: spec.categories[i]!,
-      colour: PIE_COLOURS[i % PIE_COLOURS.length]!,
+      colour: SERIES_COLOURS[i % SERIES_COLOURS.length]!,
     };
   });
   // Centre the legend block vertically, so three slices are not stacked in the
@@ -255,6 +274,17 @@ export function PieSvg({ spec }: { spec: ChartSpec }) {
           )}
         </g>
       ))}
+      {/* What the shares are shares of — the one number the form cannot draw. */}
+      {donut && spec.centre && (
+        <>
+          <text x={cx} y={cy - 1} textAnchor="middle" fontSize={15} fontWeight={700} fill="#25344c">
+            {spec.centre.split(" ")[0]}
+          </text>
+          <text x={cx} y={cy + 14} textAnchor="middle" fontSize={10} fill="#555">
+            {spec.centre.split(" ").slice(1).join(" ")}
+          </text>
+        </>
+      )}
       {slices.map((s, i) => (
         <g key={`l-${s.name}`}>
           <rect x={240} y={legendTop + i * 22} width={12} height={12} fill={s.colour} rx={2} />
@@ -408,7 +438,11 @@ function VisualBody({ visual }: { visual: Visual }) {
     case "chart":
       return (
         <Frame title={visual.title}>
-          {visual.chart.kind === "pie" ? <PieSvg spec={visual.chart} /> : <ChartSvg spec={visual.chart} className="mx-auto h-auto drill-visual w-full" />}
+          {isRoundForm(visual.chart.kind) ? (
+            <PieSvg spec={visual.chart} />
+          ) : (
+            <ChartSvg spec={visual.chart} className="mx-auto h-auto drill-visual w-full" />
+          )}
         </Frame>
       );
     case "table":
@@ -439,7 +473,7 @@ function VisualBody({ visual }: { visual: Visual }) {
             {visual.charts.map((c) => (
               <div key={c.title}>
                 <p className="mb-1 text-center text-xs font-semibold">{c.title}</p>
-                {c.kind === "pie" ? (
+                {isRoundForm(c.kind) ? (
                   <PieSvg spec={c} />
                 ) : (
                   <ChartSvg spec={c} variant="half" className="h-auto w-full" />

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   canGradeInPeriod,
   canGradeToday,
@@ -36,6 +36,44 @@ describe("tier budgets", () => {
       used: 0,
       remaining: 0,
     });
+  });
+});
+
+describe("GRADE_FREE_MONTHLY outside development", () => {
+  const keys = ["GRADE_FREE_MONTHLY", "GRADE_FREE_UNTIL", "VERCEL_ENV"] as const;
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  afterEach(() => {
+    for (const k of keys) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  });
+  const on = "2026-09-19T12:00:00Z";
+
+  it("is honoured locally and on previews without an end date", () => {
+    process.env.GRADE_FREE_MONTHLY = "100";
+    delete process.env.GRADE_FREE_UNTIL;
+    delete process.env.VERCEL_ENV;
+    expect(freeGradeMonthlyLimit(new Date(on))).toBe(100);
+    process.env.VERCEL_ENV = "preview";
+    expect(freeGradeMonthlyLimit(new Date(on))).toBe(100);
+  });
+
+  it("is ignored in production when no end date is set — the .env.local value cannot leak", () => {
+    process.env.GRADE_FREE_MONTHLY = "100";
+    process.env.VERCEL_ENV = "production";
+    delete process.env.GRADE_FREE_UNTIL;
+    expect(freeGradeMonthlyLimit(new Date(on))).toBe(0);
+    process.env.GRADE_FREE_UNTIL = "next month";
+    expect(freeGradeMonthlyLimit(new Date(on))).toBe(0);
+  });
+
+  it("runs a production promo through its last day, then stops by itself", () => {
+    process.env.GRADE_FREE_MONTHLY = "5";
+    process.env.VERCEL_ENV = "production";
+    process.env.GRADE_FREE_UNTIL = "2026-09-19";
+    expect(freeGradeMonthlyLimit(new Date(on))).toBe(5);
+    expect(freeGradeMonthlyLimit(new Date("2026-09-20T00:30:00Z"))).toBe(0);
   });
 });
 

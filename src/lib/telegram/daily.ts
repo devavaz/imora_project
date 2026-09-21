@@ -19,6 +19,7 @@ import {
 import type { QuestionType } from "@/data/cambridge/types";
 import type { SkillKey } from "@/lib/skill-stats";
 import { AGGREGATES_COLLECTION, SKILLS_DOC } from "@/lib/aggregates";
+import { getOrCreateCoachNote, isRecentlyActive } from "@/lib/ai/coach";
 
 export const DEFAULT_TZ = "Asia/Tashkent";
 /** Default daily send hour (local) when the user has not picked one. */
@@ -137,6 +138,18 @@ export async function sendTodaysPlan(
       )
     : null;
 
+  // Today's coach note, for students who have opened the app or practised in
+  // the last few days (`COACH_ACTIVE_DAYS`). Anyone further away would be a
+  // paid note that nobody reads. Written here on the first ask of the day,
+  // read back by /home afterwards; a slow or failed model call only means the
+  // message goes without it.
+  const coach = isRecentlyActive(profile, key)
+    ? await getOrCreateCoachNote(uid, { profile, timeoutMs: 8_000 }).catch((e) => {
+        console.warn("[telegram/daily] coach note skipped:", e instanceof Error ? e.message : e);
+        return null;
+      })
+    : null;
+
   const msg = formatDailyPlanMessage(tasks, {
     name: (profile.displayName as string) || undefined,
     dateLabel: now.toFormat("cccc, d LLL"),
@@ -144,6 +157,9 @@ export async function sendTodaysPlan(
     targetBand: typeof profile.targetBand === "number" ? profile.targetBand : null,
     pathHeadline,
     challenges,
+    coach: coach
+      ? { text: coach.text, href: coach.focus?.href, hrefLabel: coach.focus?.hrefLabel }
+      : null,
   });
 
   if (!msg) {

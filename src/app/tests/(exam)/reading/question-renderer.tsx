@@ -85,11 +85,6 @@ export function QuestionRenderer({
 
   const groupTitleStyle = parseStyledTitle(group.title ?? "");
   const groupTitle = groupTitleStyle.text.trim();
-  const forceCenterTitle =
-    groupTitleStyle.align === "left" || groupTitleStyle.align === "right"
-      ? false
-      : group.layout?.centerTitle === true ||
-        groupTitleStyle.align === "center";
   // Legacy/OCR aliases that still appear in some imported JSON.
   // Keep in sync with scripts/cambridge/lib/schema.mjs TYPE_ALIASES.
   const renderType = resolveRenderType(group.type);
@@ -110,6 +105,12 @@ export function QuestionRenderer({
       renderType === "matching_headings" ||
       renderType === "matching_sentence_endings");
 
+  const forceCenterTitle =
+    groupTitleStyle.align === "left" || groupTitleStyle.align === "right"
+      ? false
+      : group.layout?.centerTitle === true ||
+        groupTitleStyle.align === "center";
+
   const Heading = (
     <div className="space-y-1">
       <h4 className={CD_TITLE}>
@@ -127,9 +128,8 @@ export function QuestionRenderer({
           className={cn(
             "pt-2 w-full",
             CD_TITLE,
-            // Center only when opted in — otherwise flush with the questions.
-            forceCenterTitle && "flex justify-center text-center",
-            styledTitleClass(groupTitleStyle),
+            "flex justify-center text-center",
+            styledTitleClass({ ...groupTitleStyle, align: "center" }),
           )}
         >
           {groupTitle}

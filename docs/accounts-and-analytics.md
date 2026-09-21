@@ -88,7 +88,11 @@ student writes 8–15 essays a month — so the paywall never arrived and the
 Gemini spend bought no conversion. The monthly machinery is kept rather than
 deleted: `GRADE_FREE_MONTHLY` re-opens an allowance without a deploy (a promo,
 a campaign) and the existing `writingMonth`/`speakingMonth` counters stay
-readable.
+readable. In production it also needs `GRADE_FREE_UNTIL` (the promo's last
+day) and switches itself off after that date: `.env.local` carries
+`GRADE_FREE_MONTHLY=100` for local testing, and without the date guard an env
+file imported from the wrong source would hand every free account 100 grades a
+month without anyone noticing.
 
 `assertGradeQuota` distinguishes the two zeros. A free account is an **upsell**
 and the response carries `proOnly: true`, which `useGrade`, the writing exam

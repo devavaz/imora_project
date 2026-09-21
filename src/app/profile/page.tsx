@@ -12,7 +12,6 @@ import { toast } from "@/lib/toast";
 import { pricingHref } from "@/lib/pro/return-path";
 import { ProfileSkeleton } from "./profile-skeleton";
 import { SectionCard } from "./section-card";
-import { INVITE_REWARD_DAYS, INVITE_TRIAL_DAYS } from "@/lib/invites/config";
 import { levelFromXp, type LevelInfo } from "@/lib/levels";
 import LevelLadder from "./LevelLadder";
 import { isSoundEnabled, setSoundEnabled, getClickTone, setClickTone, CLICK_TONES } from "@/lib/sound";
@@ -327,30 +326,11 @@ export default function ProfilePage() {
                 <TelegramReminderCard enabled={!!user && !sessionSyncing} />
 
                 <SectionCard icon={Gift} title="Invite a friend">
-                  <div className="space-y-3.5">
-                    {/* The deal is two numbers, so it is set as two numbers.
-                      * As a sentence with the figures bolded inside it, the
-                      * asymmetry that makes the offer work — they get days on
-                      * arrival, you get days on their purchase — had to be
-                      * read to be seen. */}
-                    <dl className="grid grid-cols-2 gap-2.5">
-                      <RewardTile
-                        value={`${INVITE_TRIAL_DAYS} days`}
-                        label="They get, on joining"
-                      />
-                      <RewardTile
-                        value={`${INVITE_REWARD_DAYS} days`}
-                        label="You get, when they buy"
-                      />
-                    </dl>
-                    <button
-                      type="button"
-                      onClick={() => router.push("/invite")}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-border py-2.5 text-xs font-bold text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5"
-                    >
-                      <Gift size={13} weight="fill" className="text-primary" />
-                      Get my invite link
-                    </button>
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-3.5 py-3">
+                    <p className="text-xs font-medium text-muted">Invite rewards are being prepared.</p>
+                    <span className="shrink-0 rounded-full bg-foreground px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.08em] text-white">
+                      Coming soon
+                    </span>
                   </div>
                 </SectionCard>
 
@@ -855,18 +835,6 @@ function LinkRow({
     <a href={href} className={className}>
       {content}
     </a>
-  );
-}
-
-function RewardTile({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="rounded-xl bg-surface px-3 py-2.5 ring-1 ring-border/70">
-      <dt className="sr-only">{label}</dt>
-      <dd className="text-[17px] font-semibold leading-none tracking-[-0.02em] text-foreground">{value}</dd>
-      <p aria-hidden className="mt-1.5 text-[10.5px] font-medium leading-snug text-muted">
-        {label}
-      </p>
-    </div>
   );
 }
 

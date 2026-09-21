@@ -281,7 +281,7 @@ export function MatchingView(props: TypeViewProps) {
         <div className="space-y-4">
           {heading}
           <MatchingDragDrop
-            variant="features"
+            variant="endings"
             choices={choices}
             items={group.items}
             poolTitle="List of Endings"

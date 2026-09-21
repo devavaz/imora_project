@@ -133,4 +133,26 @@ describe("formatDailyPlanMessage", () => {
     expect(msg).toContain("A &amp; B &lt;script&gt;");
     expect(msg).not.toContain("<script>");
   });
+
+  it("puts the coach note first, escaped, with the drill it points at", () => {
+    const msg = formatDailyPlanMessage([task()], {
+      name: "Ali",
+      coach: {
+        text: "Your Matching Headings accuracy is 42% over 19 questions. Read first & last lines.",
+        href: "/drills/matching-headings",
+        hrefLabel: "Matching Headings drill",
+      },
+    })!;
+    expect(msg.indexOf("Your coach")).toBeLessThan(msg.indexOf("<b>Today</b>"));
+    expect(msg).toContain("Read first &amp; last lines.");
+    expect(msg).toContain(
+      '<a href="https://imora.uz/drills/matching-headings">Matching Headings drill</a>',
+    );
+  });
+
+  it("sends a coach note even on a day with no plan and no challenges", () => {
+    const msg = formatDailyPlanMessage([], { coach: { text: "Your Task Response average is band 5.5." } });
+    expect(msg).toContain("Your Task Response average is band 5.5.");
+    expect(formatDailyPlanMessage([], { coach: { text: "   " } })).toBeNull();
+  });
 });

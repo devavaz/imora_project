@@ -2,15 +2,27 @@
 #
 # Job ID:  8103831
 # Title:   Get9 Telegram daily reminders
-# URL:     https://www.imora.uz/api/telegram/daily
+# URL:     https://beta.imora.uz/api/telegram/daily
 # Method:  GET
 # When:    every hour at :00 UTC
 # Header:  Authorization: Bearer <CRON_SECRET from Vercel env>
 # Console: https://console.cron-job.org/jobs
 #
+# The URL must name the host that actually has a deployment behind it. This
+# said https://www.imora.uz/... after the app moved to beta.imora.uz, and www
+# was answering Vercel's DEPLOYMENT_NOT_FOUND — so every hourly fire got a 404
+# and not one reminder went out. Nothing alerts on this: the cron keeps
+# "running", the endpoint is fine, and the users just stop hearing from us.
+# Re-point this job (and setWebhook, see src/app/api/bot/telegram/route.ts)
+# on every domain move.
+#
 # Manual test:
 #   curl -H "Authorization: Bearer $CRON_SECRET" \
-#     "https://www.imora.uz/api/telegram/daily?force=1"
+#     "https://beta.imora.uz/api/telegram/daily?force=1"
+#   NOTE: ?force=1 ignores the per-user local-hour gate and really does send to
+#   every linked user. The per-day `telegramLastSentDate` stamp keeps it to one
+#   message each, but there is no dry run — don't fire it to "check the wiring".
+#   An unauthenticated GET returning 401 already proves the route is reachable.
 #
 # Requirements on Vercel Production env:
 #   TELEGRAM_BOT_TOKEN

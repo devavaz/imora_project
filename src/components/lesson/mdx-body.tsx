@@ -14,6 +14,8 @@ import {
   Figure,
   type CalloutType,
 } from "@/components/lesson/blocks";
+import { MarkBudget, Trace, bookComponents } from "@/components/book/blocks";
+import type { ChapterCorpus } from "@/data/books/types";
 
 /**
  * The one MDX renderer — sanitizer, element map, and the component that
@@ -32,10 +34,15 @@ import {
 
 // Only these JSX components are allowed through; any other "<Tag" (or stray "<")
 // is escaped so generated content can never break MDX compilation.
-const ALLOWED = new Set(["Callout", "Flow", "Steps", "Step", "Compare", "Do", "Dont", "BandScale", "KeyTerm", "Figure"]);
+// `Worked`, `Trace` and `Problems` are the book blocks (src/components/book).
+// They are allowed through for every body, not only a chapter's: a tag that
+// parses on one surface and is escaped on another is two dialects of one
+// format, which is the thing this module exists to prevent. An unresolved
+// citation renders as plain prose — see `bookComponents`.
+const ALLOWED = new Set(["Callout", "Flow", "Steps", "Step", "Compare", "Do", "Dont", "BandScale", "KeyTerm", "Figure", "Worked", "Trace", "Problems", "MarkBudget"]);
 // Container components that need a matching close tag. (Flow/BandScale/Figure are
 // self-closing and aren't balanced here.)
-const CONTAINER_RE = /<(\/?)(Callout|Steps|Step|Compare|Do|Dont|KeyTerm)\b([^>]*)>/g;
+const CONTAINER_RE = /<(\/?)(Callout|Steps|Step|Compare|Do|Dont|KeyTerm|Worked|Trace)\b([^>]*)>/g;
 
 // Generated prose sometimes mentions a component inline — e.g. "the <Do> example"
 // — leaving a lone opener with no closer, which crashes the MDX parser. Walk a
@@ -130,6 +137,10 @@ export const mdxComponents = {
   BandScale,
   KeyTerm,
   Figure,
+  // Book blocks that need no corpus. `Worked` and `Problems` do, so they are
+  // added per chapter by `bookComponents` inside `LessonBody`.
+  Trace,
+  MarkBudget,
   table: (p: React.HTMLAttributes<HTMLTableElement>) => (
     <div className="my-5 overflow-x-auto rounded-xl border border-border">
       <table className="w-full min-w-[28rem] border-collapse text-left text-sm leading-snug" {...p} />
@@ -156,11 +167,16 @@ export const mdxComponents = {
  * Compile one MDX body. `source` is raw authored text — sanitized here, so no
  * caller has to remember to do it.
  */
-export function LessonBody({ source }: { source: string }) {
+export function LessonBody({ source, corpus }: { source: string; corpus?: ChapterCorpus }) {
+  // A chapter's cited items reach `<Worked>` by closing over the snapshot,
+  // not as props: MDX props are authored text, and an author cannot type a
+  // passage into one. `corpus` is absent for every ordinary lesson, and the
+  // map is then exactly what it always was.
+  const components = corpus ? { ...mdxComponents, ...bookComponents(corpus) } : mdxComponents;
   return (
     <MDXRemote
       source={sanitizeMdx(source)}
-      components={mdxComponents}
+      components={components}
       options={{ mdxOptions: { remarkPlugins: [remarkGfm] } }}
     />
   );

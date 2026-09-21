@@ -34,10 +34,11 @@ import { useChipDrag, type ChipSource, type ChipTarget } from "./use-chip-drag";
 /**
  * How the palette and rows are shaped:
  * - `headings`  — long roman-numeral headings, short row labels ("Paragraph B").
- * - `features`  — lettered options, long statements as row labels.
+ * - `features`  — text options, long statements as row labels.
+ * - `endings`   — lettered sentence endings, long statements as row labels.
  * - `letters`   — bare paragraph/section letters, long statements as row labels.
  */
-export type MatchingVariant = "headings" | "features" | "letters";
+export type MatchingVariant = "headings" | "features" | "endings" | "letters";
 
 export interface MatchingChrome {
   activeQuestion: number;
@@ -446,10 +447,9 @@ function PaletteChip({
         !disabled && "cursor-grab",
       )}
     >
-      {/* Sentence endings print the wording alone. Heading banks keep their
-          roman numeral — the paper prints it, and it is what the answer key
-          refers to. Letter pools are nothing but the letter. */}
-      {(!showText || variant === "headings") && (
+      {/* Keep the paper's labels for headings and sentence endings so the
+          options match the instruction and answer key. */}
+      {(!showText || (variant === "headings" || variant === "endings")) && (
         <span className={cn("shrink-0 text-center font-bold", badgeCls)}>
           {choice.label}
         </span>
@@ -542,7 +542,7 @@ function AnswerSlot({
       >
         {value ? (
           <>
-            {(variant === "headings" || !showText) && (
+            {(variant === "headings" || variant === "endings" || !showText) && (
               <span className={cn("shrink-0 text-center font-bold", badgeCls)}>
                 {value}
               </span>
@@ -602,7 +602,7 @@ function DragGhost({
       }}
       className="flex items-center gap-1.5 border border-[#568cc3] bg-white px-2 py-[3px] text-[16px] leading-[22px] text-black shadow-[0_6px_18px_rgba(15,23,42,0.18)]"
     >
-      {(!showText || variant === "headings") && (
+      {(!showText || (variant === "headings" || variant === "endings")) && (
         <span className={cn("shrink-0 text-center font-bold", badgeWidth(variant))}>
           {drag.label}
         </span>

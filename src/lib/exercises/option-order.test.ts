@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { optionOrder } from "@/lib/exercises/check";
-import { TASK1_SETS, TASK2_SETS } from "@/data/drills/productive/task-content";
-import { TASK1_SOURCED_SETS } from "@/data/drills/productive/task1-sourced";
+import { TASK1_SETS } from "@/data/drills/productive/task1-sets";
+import { TASK2_SETS } from "@/data/drills/productive/task2-sets";
 
 /**
  * The defect this exists to keep fixed: every authored `answer` in the Task 1
@@ -20,7 +20,7 @@ interface OptionExercise {
 }
 
 function optionExercises(): OptionExercise[] {
-  const sets = [...TASK1_SETS, ...TASK2_SETS, ...TASK1_SOURCED_SETS];
+  const sets = [...TASK1_SETS, ...TASK2_SETS];
   const out: OptionExercise[] = [];
   for (const set of sets) {
     for (const e of (set.exercises ?? []) as OptionExercise[]) {

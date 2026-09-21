@@ -31,10 +31,31 @@ export async function bindTelegramChat(
   ]);
 }
 
-/** Resolve the account bound to a chat, or null if none. */
+/**
+ * Resolve the account bound to a chat, or null if none.
+ *
+ * The reverse row can be missing while the profile still carries the chat id:
+ * `bindTelegramChat` writes the two documents in a `Promise.all`, not a
+ * transaction, so a failure on the second leaves exactly that. One of four
+ * linked beta accounts was in this state, and the symptom is silent — the
+ * reminders keep arriving (the sweep reads profiles) while `/today` and
+ * `/stop` answer as if the chat belonged to nobody.
+ *
+ * A Telegram private chat's id *is* the user's Telegram id, so `telegram:<id>`
+ * names the account the code and one-tap flows both mint. Fall back to it when
+ * that profile exists — the chat id arrives inside an authenticated webhook
+ * update, so it can only ever name its own sender. ImoraAdmin derives the link
+ * the same way (`telegramChatIdFrom` in its `user-dto.ts`).
+ */
 export async function findUidByChat(chatId: string | number): Promise<string | null> {
-  const snap = await db.collection("telegramChats").doc(String(chatId)).get();
-  return snap.exists ? ((snap.data()?.uid as string) ?? null) : null;
+  const cid = String(chatId);
+  const snap = await db.collection("telegramChats").doc(cid).get();
+  if (snap.exists) return (snap.data()?.uid as string) ?? null;
+
+  if (!/^\d+$/.test(cid)) return null;
+  const derived = `telegram:${cid}`;
+  const profile = await db.collection("profiles").doc(derived).get();
+  return profile.exists ? derived : null;
 }
 
 /** Forget the chat binding and stop reminders for this account. */
