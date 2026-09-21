@@ -31,6 +31,7 @@ import { intensityFromWeeklyXp, type PlanTask, type TaskMap } from "@/lib/planne
 import { isUnavailablePlanTaskHref } from "@/data/cambridge/retired";
 import TodayRoute, { TILE } from "./today-route";
 import ProgressEdge from "@/components/home/progress-edge";
+import CoachStat from "@/components/home/coach-card";
 import { SKILL } from "@/components/ui/skill";
 import { homeQueryKey, usePlanSync, usePlanTaskToggle } from "./plan-sync";
 import AnimatedNumber from "@/components/AnimatedNumber";
@@ -979,6 +980,17 @@ export default function HomeClient({
                   glyphs only. Each stat opens its own card on hover; see
                   StatHoverCard for why that replaced a click-to-open modal. */}
               <div className="pane flex flex-wrap items-center rounded-full px-1 py-0.5 max-md:w-full max-md:flex-nowrap max-md:justify-between max-md:rounded-lg max-md:py-1">
+                {/* First in the rail, and it draws its own trailing divider —
+                    it is the only stat that can be absent, and a divider owned
+                    by the header would leave a hairline against the rail's
+                    left edge on the days there is no note. */}
+                <CoachStat
+                  uid={homeUid}
+                  openId={openStat?.id ?? null}
+                  openMode={openStat?.mode ?? "closed"}
+                  onOpen={handleStatOpen}
+                  onClose={handleStatClose}
+                />
                 <StatHoverCard
                   id="xp"
                   pillId="xp-pill"

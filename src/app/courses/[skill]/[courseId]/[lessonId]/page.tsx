@@ -11,6 +11,7 @@ import { ProExamGate } from "@/components/ProExamGate";
 import LessonShell from "./LessonShell";
 import { LessonBody } from "@/components/lesson/mdx-body";
 import { splitLessonBeats } from "@/data/curriculum/beats";
+import { getChapterCorpus } from "@/data/books/corpus.server";
 import { ogImages } from "@/lib/og";
 
 interface LessonPageProps {
@@ -66,6 +67,10 @@ export default async function LessonPage({ params }: Params) {
   const { skill: section, course, lesson, index, prev, next } = found;
 
   const body = await getLessonBody(skill, courseId, lessonId);
+  // Null for every lesson that is not a book chapter, which is almost all of
+  // them. When it is set, `<Worked>` and `<Problems>` resolve their citations
+  // against it — see `src/components/book/blocks.tsx`.
+  const corpus = await getChapterCorpus(courseId, lessonId);
   const mdx =
     body ?? `${lesson.summary}\n\n> The full explanation for this lesson is being prepared — check back shortly.`;
 
@@ -112,7 +117,7 @@ export default async function LessonPage({ params }: Params) {
                 {beat.heading} <span>{course.lang ? "davomi" : "continued"}</span>
               </p>
             )}
-            <LessonBody source={beat.mdx} />
+            <LessonBody source={beat.mdx} corpus={corpus ?? undefined} />
           </Fragment>
         ))}
       />

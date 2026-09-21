@@ -71,6 +71,14 @@ describe("multiple choice options reach the screen", () => {
     for (const o of OPTIONS) expect(html).toContain(o.text);
   });
 
+  it("shows each authored option label while the question is unanswered", () => {
+    const html = render(OPTIONS);
+    expect((html.match(/data-option-label="true"/g) ?? []).length).toBe(4);
+    for (const o of OPTIONS) {
+      expect(html).toContain(`data-option-label="true" class="shrink-0 font-bold">${o.label}</span>`);
+    }
+  });
+
   it("draws nothing when they are a map keyed by letter — the shape that shipped", () => {
     const html = render({ A: OPTIONS[0].text, B: OPTIONS[1].text, C: OPTIONS[2].text, D: OPTIONS[3].text });
     // The stem still renders, which is what made this invisible in review:
@@ -141,5 +149,12 @@ describe("a multi-select group with no per-item prompt", () => {
   it("still offers the whole pool to choose from", () => {
     expect((html.match(/type="checkbox"/g) ?? []).length).toBe(5);
     for (const c of CHOICES) expect(html).toContain(c.text);
+  });
+
+  it("shows the authored option labels before submission", () => {
+    expect((html.match(/data-option-label="true"/g) ?? []).length).toBe(5);
+    for (const c of CHOICES) {
+      expect(html).toContain(`data-option-label="true" class="shrink-0 font-bold">${c.label}</span>`);
+    }
   });
 });

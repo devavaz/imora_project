@@ -187,6 +187,25 @@ const LEVEL_LABEL: Record<DegreeLevel, string> = {
   master: "Master's",
 };
 
+/**
+ * The level pill, and why it only exists under "Both degrees".
+ *
+ * Filtered to one level the pill would fire on every row and say nothing —
+ * that is the case the meta line handles, quietly. Under "Both" the list
+ * holds two rows per university that differ in nothing the eye catches, and
+ * the reader comparing a fee against the row above it has to know which fee
+ * they are looking at before they read it. So the pill rides at the name,
+ * where the eye lands first, and the two levels take different colours: the
+ * master's rows can be picked out of the column without reading a word.
+ */
+const LEVEL_PILL =
+  "shrink-0 rounded-full px-1.5 py-[3px] text-[10px] font-semibold uppercase leading-none tracking-wide ring-1 ring-inset";
+
+const LEVEL_PILL_TONE: Record<DegreeLevel, string> = {
+  bachelor: "bg-foreground/[0.06] text-muted-foreground ring-foreground/10",
+  master: "bg-brand-primary/10 text-brand-primary ring-brand-primary/20",
+};
+
 /* ── Controls ────────────────────────────────────────────────────────── */
 
 function Select({
@@ -232,12 +251,15 @@ function Select({
 function Row({
   uni,
   today,
+  showLevel,
   onOpen,
   saved,
   onToggleSaved,
 }: {
   uni: UniRow;
   today: string;
+  /** True only under "Both degrees", where a row is a level and not a university. */
+  showLevel: boolean;
   onOpen: () => void;
   saved: boolean;
   onToggleSaved: () => void;
@@ -261,7 +283,12 @@ function Row({
             FOCUS_RING,
           )}
         >
-          <span className="sr-only">Details for {uni.name}</span>
+          {/* Two rows of the same university would otherwise read out as the
+              same link. */}
+          <span className="sr-only">
+            Details for {uni.name}
+            {showLevel && `, ${LEVEL_LABEL[uni.level]}`}
+          </span>
         </button>
 
         <div
@@ -273,17 +300,24 @@ function Row({
           <FlagChip code={uni.country} className="h-[17px] w-[26px]" />
 
           <div className="min-w-0">
-            <span className="block truncate text-[14px] font-semibold leading-snug tracking-tight text-foreground">
-              {uni.name}
-            </span>
-            {/* The level rides in the meta line rather than as a badge on the
-                name: with the filter on one degree it is a quiet confirmation,
-                and with "Both degrees" it is the only thing telling two rows of
-                the same university apart. A badge would shout it in both. */}
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-[14px] font-semibold leading-snug tracking-tight text-foreground">
+                {uni.name}
+              </span>
+              {showLevel && (
+                <span className={cn(LEVEL_PILL, LEVEL_PILL_TONE[uni.level])}>
+                  {LEVEL_LABEL[uni.level]}
+                </span>
+              )}
+            </div>
+            {/* Filtered to one degree the level stays down here, a quiet
+                confirmation of the control the reader already set. It moves up
+                to the pill under "Both degrees" and comes out of this line —
+                printed in both places it is just noise in one of them. */}
             <p className="mt-0.5 truncate text-[12px] leading-snug text-muted-foreground">
               {uni.city}, {country.name} ·{" "}
-              {uni.type === "public" ? "Public" : "Private"} ·{" "}
-              {LEVEL_LABEL[uni.level]}
+              {uni.type === "public" ? "Public" : "Private"}
+              {!showLevel && ` · ${LEVEL_LABEL[uni.level]}`}
             </p>
             {/* Phone: the columns collapse into one meta line rather than
               vanishing — the numbers are why the reader is here. */}
@@ -1154,6 +1188,7 @@ export function UniversityList({
                 key={uni.id}
                 uni={uni}
                 today={today}
+                showLevel={degree === "all"}
                 onOpen={() => setOpenId(uni.id)}
                 saved={saved.includes(uni.id)}
                 onToggleSaved={() => toggle(uni.id)}

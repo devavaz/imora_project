@@ -24,15 +24,17 @@ const TABS: WritingTab[] = ["task-1", "task-2"];
 
 /**
  * Questions per type, counted here for the same reason the samples are
- * resolved here: `sessionSize` reads `task-content.ts`, and the hub is a
- * client component. Fourteen integers travel instead of the corpus.
+ * resolved here: `sessionSize` reads the corpus, and the hub is a client
+ * component. Twelve integers travel instead of 1.1MB of charts and prompts.
+ *
+ * It is `async` because the corpus is now loaded through a `() => import(…)`
+ * registry rather than statically — see the head of `session.ts`. The two
+ * task modules load once between them, not once per type.
  */
-function typeSizes(): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const t of [...TASK1_TYPES, ...TASK2_TYPES]) {
-    out[`${t.task}:${t.slug}`] = sessionSize(t.task, t.slug);
-  }
-  return out;
+async function typeSizes(): Promise<Record<string, number>> {
+  const types = [...TASK1_TYPES, ...TASK2_TYPES];
+  const sizes = await Promise.all(types.map((t) => sessionSize(t.task, t.slug)));
+  return Object.fromEntries(types.map((t, i) => [`${t.task}:${t.slug}`, sizes[i]!]));
 }
 
 /**
@@ -59,7 +61,7 @@ export default async function WritingDrillsPage({
   return (
     <div className="min-h-screen bg-background text-foreground flex-col transition-colors duration-300">
       <Navbar />
-      <ProductiveHub skill="writing" tab={active} samples={sampleLinks()} sizes={typeSizes()} />
+      <ProductiveHub skill="writing" tab={active} samples={sampleLinks()} sizes={await typeSizes()} />
     </div>
   );
 }

@@ -86,6 +86,10 @@ export interface QuestionGroup {
    * Not the same as `context` section headers inside the skeleton.
    */
   title?: string;
+  /** Heading inside the listening matching options box. */
+  optionsTitle?: string;
+  /** Heading above the listening matching question rows. */
+  itemsTitle?: string;
   context?: string;        // Shared content: summary text, table, flow chart skeleton
   wordLimit?: string;      // "NO MORE THAN TWO WORDS", "ONE WORD ONLY"
   choices?: Choice[];      // The pool for matching tasks (headings, features, endings)

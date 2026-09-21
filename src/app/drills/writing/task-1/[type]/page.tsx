@@ -28,5 +28,5 @@ export default async function WritingTask1Page({ params }: { params: Promise<Par
   // Resolved here so the corpus never reaches the browser: `session.ts` reads
   // `task-content.ts`, which barrels every set on the paper. This page is
   // statically generated, so the slice is built once at build time.
-  return <TaskTypePlayer type={def} content={taskTypeContent(1, def.slug)} />;
+  return <TaskTypePlayer type={def} content={await taskTypeContent(1, def.slug)} />;
 }

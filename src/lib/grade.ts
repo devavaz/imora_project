@@ -25,6 +25,7 @@ import {
   assertCompleteRubric,
   clampBandValue as clampBand,
 } from "@/lib/ielts-rubric";
+import { geminiGenerate } from "@/lib/ai/gemini";
 
 export interface CriterionScore {
   name: string;
@@ -244,33 +245,27 @@ export async function gradeWithGemini(input: GradeInput): Promise<GradeResult> {
   const model = gradeModelId();
   const { promptText, criteria, wordCount, wordMinimum } = gradePrompt(input);
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+  // Thinking is switched off inside `geminiGenerate`, for every model — see
+  // `lib/ai/gemini.ts` for why a version check on the name was not enough.
+  const res = await geminiGenerate(
+    model,
     {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: promptText }] }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          // Scoring must be reproducible: the same essay resubmitted has to
-          // come back with the same band, or the number reads as a lottery.
-          temperature: 0,
-          // Four evidence-carrying comments + summary + 3 improvements. Raised
-          // from 550 because the evidence requirement lengthened the comments
-          // and a cap hit mid-JSON used to throw the grade away.
-          // Three slugs is ~15 tokens; the rest is headroom that also protects
-          // the fields above them. `grammarTags` is last in the schema, so a
-          // cap hit costs the links rather than a band.
-          maxOutputTokens: 1000,
-          // gemini-3.5-flash-lite REJECTS thinkingConfig with a 400 — the
-          // version guard stays until a 3.x model accepts it.
-          ...(model.includes("2.5")
-            ? { thinkingConfig: { thinkingBudget: 0 } }
-            : {}),
-        },
-      }),
+      contents: [{ parts: [{ text: promptText }] }],
+      generationConfig: {
+        responseMimeType: "application/json",
+        // Scoring must be reproducible: the same essay resubmitted has to
+        // come back with the same band, or the number reads as a lottery.
+        temperature: 0,
+        // Four evidence-carrying comments + summary + 3 improvements. Raised
+        // from 550 because the evidence requirement lengthened the comments
+        // and a cap hit mid-JSON used to throw the grade away.
+        // Three slugs is ~15 tokens; the rest is headroom that also protects
+        // the fields above them. `grammarTags` is last in the schema, so a
+        // cap hit costs the links rather than a band.
+        maxOutputTokens: 1000,
+      },
     },
+    { key },
   );
 
   if (!res.ok) {

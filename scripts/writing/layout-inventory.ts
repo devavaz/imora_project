@@ -22,7 +22,7 @@ import {
   validateProcess,
 } from "../../src/lib/writing/process-rules";
 import type { ProcessSpec } from "../../src/lib/writing/visuals";
-import { TASK1_SETS } from "../../src/data/drills/productive/task-content";
+import { TASK1_SETS } from "../../src/data/drills/productive/task1-sets";
 
 const sets = TASK1_SETS.filter((s) => s.visual.kind === "process").map((s) => ({
   id: s.id,

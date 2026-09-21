@@ -59,6 +59,8 @@ export interface DailyMessageOptions {
   pathHeadline?: string | null;
   /** Home daily challenges (optional). */
   challenges?: TelegramChallengeLine[];
+  /** Today's coach note (`lib/ai/coach.ts`), with the drill it points at. */
+  coach?: { text: string; href?: string | null; hrefLabel?: string | null } | null;
 }
 
 /**
@@ -100,8 +102,8 @@ function itemLine(opts: {
 }
 
 /**
- * Build the HTML morning message. Returns `null` only when there are neither
- * plan tasks nor challenges (caller may send a rest-day note).
+ * Build the HTML morning message. Returns `null` only when there are no plan
+ * tasks, no challenges and no coach note (caller may send a rest-day note).
  *
  * Shape is deliberately flat. This is read on a phone, half-awake, and its only
  * job is to get one thing tapped — so the layout leans on what Telegram renders
@@ -123,7 +125,8 @@ export function formatDailyPlanMessage(
 ): string | null {
   const planTasks = tasks ?? [];
   const challenges = opts.challenges ?? [];
-  if (planTasks.length === 0 && challenges.length === 0) return null;
+  const coach = opts.coach?.text?.trim() ? opts.coach : null;
+  if (planTasks.length === 0 && challenges.length === 0 && !coach) return null;
 
   const lines: string[] = [];
 
@@ -141,6 +144,17 @@ export function formatDailyPlanMessage(
     );
   }
   if (meta.length) lines.push(`<i>${meta.join(" · ")}</i>`);
+
+  // The coach note goes first: it is the one part written for this reader
+  // from their own numbers, and it ends on the drill it wants tapped.
+  if (coach) {
+    lines.push("");
+    lines.push("🎙️ <b>Your coach</b>");
+    lines.push(escapeHtml(coach.text.trim()));
+    if (coach.href && coach.hrefLabel) {
+      lines.push(`▶️ <a href="${absolute(coach.href)}">${escapeHtml(coach.hrefLabel)}</a>`);
+    }
+  }
 
   if (planTasks.length > 0) {
     // "1 task · 30m" above a single line that already reads "· 30m" is the

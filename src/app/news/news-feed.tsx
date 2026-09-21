@@ -6,7 +6,7 @@ import { ArrowRight, DeviceMobile, Megaphone } from "@phosphor-icons/react";
 import { NEWS } from "@/data/news";
 import { formatNewsDate } from "@/lib/news-core";
 import { markNewsRead, useNewsArrival } from "@/lib/news";
-import { CategoryChip } from "./post-parts";
+import { CategoryChip, categoryMeta } from "./post-parts";
 
 /**
  * The news feed, and the thing that clears the rail's unread dot.
@@ -40,88 +40,138 @@ export default function NewsFeed() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      {NEWS.map((post) => {
-        const isFresh = fresh.has(post.id);
-        const screens = post.screens?.length ?? 0;
-        // The permalink link is the card's only action when a post has no
-        // in-app destination, so it takes the accent rather than sitting grey
-        // next to nothing.
-        const moreClass = post.href
-          ? "text-foreground/70 hover:text-foreground"
-          : "text-primary hover:text-primary-hover";
+    <div className="relative">
+      {/* The timeline spine */}
+      <div
+        className="absolute left-[15px] top-2 hidden h-[calc(100%-16px)] w-px bg-gradient-to-b from-foreground/15 via-foreground/8 to-transparent md:block"
+        aria-hidden
+      />
 
-        return (
-          <article
-            key={post.id}
-            id={post.id}
-            /* scroll-mt clears the sticky mobile top bar when a #id link lands. */
-            className="pane scroll-mt-20 p-5 md:p-6"
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <CategoryChip category={post.category} />
-              <span className="tag">{formatNewsDate(post.date)}</span>
-              {isFresh && (
-                <span className="tag ml-auto text-primary">
-                  <span className="tag-dot animate-pulse-dot" />
-                  Unread
-                </span>
-              )}
-            </div>
+      <div className="flex flex-col gap-0">
+        {NEWS.map((post, idx) => {
+          const isFresh = fresh.has(post.id);
+          const screens = post.screens?.length ?? 0;
+          const isLatest = idx === 0;
+          const meta = categoryMeta(post.category);
 
-            <h2 className="mt-2.5 text-[17px] font-bold tracking-tight">
-              {/* Every post has a page of its own — the title is how you get a
-                  link worth sending someone. */}
-              <Link
-                href={`/news/${post.id}`}
-                className="text-foreground transition-colors hover:text-primary"
+          return (
+            <article
+              key={post.id}
+              id={post.id}
+              className="group relative scroll-mt-20"
+            >
+              {/* ── Timeline node (desktop) ── */}
+              <div className="absolute left-[11px] top-7 z-10 hidden md:block">
+                <span
+                  className={`block h-[9px] w-[9px] rounded-full ring-[3px] ring-background transition-all duration-200 group-hover:scale-125 ${meta.dotColor}`}
+                />
+              </div>
+
+              {/* ── Card ── */}
+              <div
+                className={`
+                  relative overflow-hidden rounded-2xl border border-transparent
+                  transition-all duration-200
+                  hover:border-foreground/8 hover:bg-white hover:shadow-sm
+                  md:ml-10
+                  ${isLatest ? "bg-white border-foreground/6 shadow-sm" : ""}
+                  ${isFresh ? "bg-primary/[0.02]" : ""}
+                `}
               >
-                {post.title}
-              </Link>
-            </h2>
+                {/* Colored top accent bar for latest post */}
+                {isLatest && (
+                  <div
+                    className={`h-[3px] w-full ${meta.barColor}`}
+                    aria-hidden
+                  />
+                )}
 
-            {post.body.split("\n\n").map((para, i) => (
-              <p
-                key={i}
-                className="mt-2 text-sm leading-relaxed text-foreground/75"
-              >
-                {para}
-              </p>
-            ))}
+                <div
+                  className={`px-5 pb-5 ${isLatest ? "pt-4" : "py-5"}`}
+                >
+                  {/* Meta row */}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <CategoryChip category={post.category} />
+                    <span className="text-[11px] font-medium text-foreground/40">
+                      {formatNewsDate(post.date)}
+                    </span>
+                    {isFresh && (
+                      <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] font-bold text-primary">
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
+                        New
+                      </span>
+                    )}
+                  </div>
 
-            <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2">
-              {post.href && (
-                <Link
-                  href={post.href}
-                  className="inline-flex items-center gap-1.5 text-sm font-bold text-primary transition-colors hover:text-primary-hover"
-                >
-                  {post.hrefLabel ?? "Open"}
-                  <ArrowRight size={14} weight="bold" />
-                </Link>
-              )}
-              {screens > 0 ? (
-                <Link
-                  href={`/news/${post.id}`}
-                  className={`inline-flex items-center gap-1.5 text-sm font-bold transition-colors ${moreClass}`}
-                >
-                  <DeviceMobile size={15} weight="duotone" />
-                  See the screens
-                </Link>
-              ) : (
-                post.detail && (
-                  <Link
-                    href={`/news/${post.id}`}
-                    className={`inline-flex items-center gap-1.5 text-sm font-bold transition-colors ${moreClass}`}
+                  {/* Title */}
+                  <h2
+                    className={`mt-2.5 font-bold tracking-tight transition-colors ${
+                      isLatest
+                        ? "text-xl md:text-[22px]"
+                        : "text-[17px]"
+                    }`}
                   >
-                    Read more
-                    <ArrowRight size={14} weight="bold" />
-                  </Link>
-                )
-              )}
-            </div>
-          </article>
-        );
-      })}
+                    <Link
+                      href={`/news/${post.id}`}
+                      className="text-foreground hover:text-primary"
+                    >
+                      {post.title}
+                    </Link>
+                  </h2>
+
+                  {/* Body */}
+                  {post.body.split("\n\n").map((para, i) => (
+                    <p
+                      key={i}
+                      className={`mt-2 leading-relaxed text-foreground/65 ${
+                        isLatest ? "text-sm" : "text-[13px]"
+                      }`}
+                    >
+                      {para}
+                    </p>
+                  ))}
+
+                  {/* Actions */}
+                  <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+                    {post.href && (
+                      <Link
+                        href={post.href}
+                        className="inline-flex items-center gap-1.5 text-sm font-bold text-primary transition-colors hover:text-primary-hover"
+                      >
+                        {post.hrefLabel ?? "Open"}
+                        <ArrowRight
+                          size={14}
+                          weight="bold"
+                          className="transition-transform group-hover:translate-x-0.5"
+                        />
+                      </Link>
+                    )}
+                    {screens > 0 ? (
+                      <Link
+                        href={`/news/${post.id}`}
+                        className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground/50 transition-colors hover:text-foreground"
+                      >
+                        <DeviceMobile size={15} weight="duotone" />
+                        See the screens
+                      </Link>
+                    ) : (
+                      post.detail && (
+                        <Link
+                          href={`/news/${post.id}`}
+                          className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground/50 transition-colors hover:text-foreground"
+                        >
+                          Read more
+                          <ArrowRight size={14} weight="bold" />
+                        </Link>
+                      )
+                    )}
+                  </div>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
     </div>
   );
 }

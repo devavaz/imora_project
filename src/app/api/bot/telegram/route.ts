@@ -32,14 +32,20 @@ import {
  *
  * Setup (run once): point Telegram at this route, with a shared secret so
  * randoms can't POST fake updates:
- *   https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://www.imora.uz/api/bot/telegram&secret_token=<TELEGRAM_WEBHOOK_SEC>
+ *   https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://beta.imora.uz/api/bot/telegram&secret_token=<TELEGRAM_WEBHOOK_SEC>
  *
- * Use the canonical www host, NOT NEXT_PUBLIC_APP_URL (the apex imora.uz).
- * The apex 308-redirects to www and Telegram does not follow redirects, so a
- * webhook registered on the apex never delivers an update. Verify with
- * getWebhookInfo: `url` must be the www host and `last_error_message` null.
- * A stale local tunnel here (trycloudflare.com etc.) silently breaks login for
- * everyone — re-run setWebhook against production when done debugging.
+ * Use **the host that actually has a deployment**, and never a host that
+ * redirects: Telegram does not follow redirects, so a webhook on a 308ing host
+ * never delivers an update. Today that host is `beta.imora.uz`; this said
+ * `www.imora.uz`, which by then answered every request with Vercel's
+ * DEPLOYMENT_NOT_FOUND, and getWebhookInfo had been reporting
+ * `"Wrong response from the webhook: 404 Not Found"` — every bot command and
+ * the whole Telegram sign-in flow was dead, silently, on a working codebase.
+ *
+ * So verify after every domain move, not just after editing this file:
+ * getWebhookInfo's `url` must name the live host and `last_error_message`
+ * must be absent. A stale local tunnel here (trycloudflare.com etc.) breaks
+ * login for everyone the same way — re-run setWebhook when done debugging.
  */
 
 const CODE_TTL_MS = 2 * 60_000; // a code is good for 2 minutes

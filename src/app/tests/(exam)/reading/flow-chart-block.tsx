@@ -83,7 +83,7 @@ export function FlowChartBlock({
         .filter(Boolean);
       if (bits.length >= 2) {
         return (
-          <span>
+          <span className="whitespace-pre-line">
             {bits.map((bit, bi) => (
               <React.Fragment key={bi}>
                 {renderBlanks(bit)}
@@ -98,7 +98,7 @@ export function FlowChartBlock({
         );
       }
     }
-    return <span>{renderBlanks(text)}</span>;
+    return <span className="whitespace-pre-line">{renderBlanks(text)}</span>;
   };
 
   /**

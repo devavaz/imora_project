@@ -112,9 +112,9 @@ export function CdQuestionNumber({
  * player. The band is pulled left past the question-number column (19px box +
  * 8px gap) so it starts at the column edge the way it does on test day.
  *
- * Option letters are deliberately not shown while answering — the real player
- * lists the option text alone — but they come back after submit so the revealed
- * answer key ("Answer: B") has something on screen to refer to.
+ * Option letters come from the authored choice data and remain visible while
+ * answering, so instructions such as "Choose TWO letters, A–E" correspond to
+ * what the candidate can see on screen.
  */
 export function CdOptionRow({
   type,
@@ -132,7 +132,7 @@ export function CdOptionRow({
   checked: boolean;
   onChange: () => void;
   disabled?: boolean;
-  /** A–G. Hidden while answering, revealed once `showLabel` is set. */
+  /** A–G. */
   optionLabel?: string;
   text: React.ReactNode;
   showLabel?: boolean;

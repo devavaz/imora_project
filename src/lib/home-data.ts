@@ -187,6 +187,17 @@ async function loadHomePayload(user: SessionUserLike): Promise<HomePayload> {
   const today = localDateString(tz);
   const week = today === todayHint ? weekHint : await readWeek(today);
 
+  // "Opened the app today" — the one activity signal nothing else records:
+  // `last_active_date` moves only on practice and `lastLoginDate` only on a
+  // streak claim. The daily coach note reads it to skip students who have
+  // drifted away (`isRecentlyActive`). One write per student per day.
+  if (profileData.last_seen_date !== today) {
+    profileData.last_seen_date = today;
+    profileRef
+      .set({ last_seen_date: today }, { merge: true })
+      .catch((e) => console.error("last_seen_date stamp failed:", e));
+  }
+
   const days = weekDays(today);
   const activityData = week.get(today) ?? {};
   const problemsSolved: number = Number(activityData.problemsSolved) || 0;

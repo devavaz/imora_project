@@ -229,11 +229,13 @@ const nextConfig: NextConfig = {
   async headers() {
     const isDev = process.env.NODE_ENV === "development";
     // The Firebase auth helper origin — must mirror resolveAuthDomain() in
-    // src/lib/firebase/client.ts. In production it equals the page origin, so
-    // 'self' would cover it; from localhost it is cross-origin, and the sign-in
-    // iframe is blocked unless it is named here. Derived from the env var so the
-    // two declarations cannot drift.
-    const authOrigin = `https://${(process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "").trim() || "www.imora.uz"}`;
+    // src/lib/firebase/auth-domain.ts. In production that is now the page's own
+    // host, which 'self' already covers; from localhost it is the Firebase
+    // Hosting helper, cross-origin, and the sign-in iframe is blocked unless it
+    // is named here. The fallback is that dev host, not a production one: this
+    // said `www.imora.uz` while www had no deployment, naming a dead origin in
+    // every response.
+    const authOrigin = `https://${(process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "").trim() || "ielts-fc87f.firebaseapp.com"}`;
     const csp = [
       "default-src 'self'",
       // Dev: react-refresh needs eval; never shipped in production.

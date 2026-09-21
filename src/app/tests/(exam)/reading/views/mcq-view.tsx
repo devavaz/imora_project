@@ -102,7 +102,7 @@ export function McqView(props: TypeViewProps) {
                             onChange={() => onAnswer(item.number, opt.label)}
                             disabled={submitted}
                             optionLabel={opt.label}
-                            showLabel={submitted}
+                            showLabel
                             text={opt.text}
                             state={
                               submitted && isRight
@@ -209,7 +209,7 @@ export function McqView(props: TypeViewProps) {
                       onChange={() => toggle(opt.label)}
                       disabled={submitted}
                       optionLabel={opt.label}
-                      showLabel={submitted}
+                      showLabel
                       text={opt.text}
                       state={
                         submitted && isRight

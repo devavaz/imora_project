@@ -15,10 +15,12 @@ read, not about what is true.
 | [`exams.md`](exams.md) | The Cambridge JSON flow, `types.ts`, the universal question renderer, the two exam shells and `CdExamShell`'s measurements. |
 | [`drills.md`](drills.md) | Drill authoring end to end: layout variety, map and diagram pictures, answer-key balance, the Neon reading corpus, pacing, review. |
 | [`listening-and-podcast.md`](listening-and-podcast.md) | BBC and VOA sync, and the one-file-per-episode catalogues behind both audio corpora. |
-| [`writing-task1.md`](writing-task1.md) | Cited chart figures, invented maps, and why a process diagram's layout is a teaching decision. |
+| [`writing-task1.md`](writing-task1.md) | Cited chart figures, invented maps, the ten chart forms, and why a chart's form and a process diagram's layout are teaching decisions. |
 | [`courses-and-lessons.md`](courses-and-lessons.md) | `/courses` cover plates, internal and non-IELTS courses, `/grammar`'s three screens and the exercise ladder. |
+| [`books.md`](books.md) | Books over `/courses`: the spine and chapter budget, citations into the drill corpus, the frozen snapshot, and why a worked example sits behind a disclosure. |
 | [`career-and-admission.md`](career-and-admission.md) | `/job`, the cited universities corpus, `/majors`, and the ISCED-F code that joins them. |
 | [`accounts-and-analytics.md`](accounts-and-analytics.md) | The product funnel, Pro gating, AI-grade quotas, invites, shared result cards, auth, XP and session recording. |
+| [`ai-coach.md`](ai-coach.md) | The daily coach note: the student snapshot, how a note is checked against the student's own numbers, the voice, and what each costs. |
 | [`runtime-and-reliability.md`](runtime-and-reliability.md) | Region and database co-location, pool and retry behaviour, error logging, content cache, rate limiting, the product store. |
 | [`planner.md`](planner.md) | How `/planner` decides a day: minute budgets, the learn→apply→perform→review ladder, band-gap weighting, the picker, rehearsals, and what a regenerate preserves. |
 | [`product-surfaces.md`](product-surfaces.md) | Two small surfaces with rules of their own: the planner canvas and `/news`. |

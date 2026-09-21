@@ -69,17 +69,20 @@ export default async function NewsPostPage({ params }: Props) {
         <BackToNews />
 
         <article>
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Meta row */}
+          <div className="flex flex-wrap items-center gap-2.5">
             <CategoryChip category={post.category} />
-            <span className="tag">{formatNewsDate(post.date)}</span>
+            <span className="text-[11px] font-medium text-foreground/40">
+              {formatNewsDate(post.date)}
+            </span>
           </div>
 
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-foreground md:text-3xl">
             {post.title}
           </h1>
 
           {paragraphs.map((para, i) => (
-            <p key={i} className="mt-3 text-[15px] leading-relaxed text-foreground/80">
+            <p key={i} className="mt-3 text-[15px] leading-relaxed text-foreground/70">
               {para}
             </p>
           ))}

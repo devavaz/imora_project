@@ -2,7 +2,8 @@
  * AI-grade budgets (writing + speaking, separate counters).
  *
  * Two reset cadences by tier:
- *  - Free: **0** — AI grading is Pro-only (env GRADE_FREE_MONTHLY to re-open it).
+ *  - Free: **0** — AI grading is Pro-only (env GRADE_FREE_MONTHLY to re-open it;
+ *    production also needs GRADE_FREE_UNTIL — see `freeGradeMonthlyLimit`).
  *  - Pro:  6 per module per **day** (env GRADE_PRO_DAILY).
  *
  * Free used to get 50 per module per month, which no real candidate ever
@@ -38,10 +39,23 @@ export function gradeDailyLimit(isPro: boolean): number {
  * Free monthly cap per module (writing + speaking counted separately).
  * Zero by default — AI grading is a Pro feature. Set `GRADE_FREE_MONTHLY` to
  * run a free allowance (e.g. a promo) without shipping code.
+ *
+ * In production the allowance also needs `GRADE_FREE_UNTIL` (YYYY-MM-DD, the
+ * last day it runs), and stops by itself after that day. `.env.local` carries
+ * `GRADE_FREE_MONTHLY=100` so grading can be tried locally without Pro; the
+ * Vercel env is imported from a file, and one pasted from the wrong source
+ * would otherwise hand every free account 100 Gemini grades a month, silently.
+ * A promo has an end date; a leaked dev value does not, so the date is the
+ * difference between the two. Preview and local builds are not gated.
  */
-export function freeGradeMonthlyLimit(): number {
+export function freeGradeMonthlyLimit(now: Date = new Date()): number {
   const n = Number(process.env.GRADE_FREE_MONTHLY);
-  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  if (process.env.VERCEL_ENV === "production") {
+    const until = process.env.GRADE_FREE_UNTIL ?? "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || gradeDayKey(now) > until) return 0;
+  }
+  return Math.floor(n);
 }
 
 /** Which reset cadence applies to a tier: Pro = daily, Free = monthly. */

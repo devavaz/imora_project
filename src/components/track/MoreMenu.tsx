@@ -159,9 +159,6 @@ export default function MoreMenu({
           {[
             { href: NEWS_NAV.href, label: NEWS_NAV.label, icon: NEWS_NAV.icon },
             { href: "/pricing", label: "Upgrade to Pro", icon: Sparkle },
-            // Above Partner on purpose: every reader can send an invite, only
-            // a teacher can become one.
-            { href: "/invite", label: "Invite a friend", icon: Gift },
             { href: "/partners", label: "Become a Partner", icon: Handshake },
           ].map((link) => {
             const Icon = link.icon;
@@ -188,6 +185,16 @@ export default function MoreMenu({
               </Link>
             );
           })}
+          <div
+            aria-disabled="true"
+            className={`flex cursor-not-allowed items-center gap-2.5 rounded-xl px-2.5 py-2 opacity-55 ${rowClass}`}
+          >
+            <Gift size={19} weight="duotone" className={iconClass} />
+            <span className="min-w-0 flex-1 truncate text-[14px] font-bold">Invite a friend</span>
+            <span className="rounded-full border border-current/20 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide">
+              Coming soon
+            </span>
+          </div>
         </div>
       )}
     </div>

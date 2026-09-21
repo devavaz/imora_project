@@ -19,7 +19,7 @@
  *                   through to typed blanks)
  *   map / plan      image left, radio MATRIX right (rows x letter columns) —
  *                   not a dropdown, which is the single biggest tell
- *   choice rows     44px apart, native radio/checkbox, NO A/B/C letters shown,
+ *   choice rows     44px apart, native radio/checkbox, visible A/B/C labels,
  *                   full-width #e9e9e9 band on hover
  *   question number plain bold, except the current one which gets a 1px #568cc3
  *                   box — the only blue on the page besides input focus
@@ -150,11 +150,8 @@ function groupCentersTitle(group: QuestionGroup, titleShown: boolean): boolean {
   const titleStyle = parseStyledTitle(group.title ?? "");
   const title = titleStyle.text.trim();
   if (!title) return false;
-  // Explicit left/right always wins; otherwise only when admin opts in.
   if (titleStyle.align === "left" || titleStyle.align === "right") return false;
-  return (
-    group.layout?.centerTitle === true || titleStyle.align === "center"
-  );
+  return group.layout?.centerTitle === true || titleStyle.align === "center";
 }
 
 /** "Questions 1–7" + instruction + handout title, at the player's rhythm. */
@@ -197,7 +194,6 @@ function CdHeading({
         <h5
           className={cn(
             "mt-[20px] w-full text-[17px] font-bold",
-            // Center inside the paper-width column (see CdGroup) — not the full pane.
             centerTitle && "flex justify-center text-center",
             styledTitleClass(titleStyle),
           )}
@@ -257,7 +253,7 @@ const ROW_REVIEW_LABEL: Record<
 };
 
 /**
- * A choice row: native control, no A/B/C letter (the player hides them), and a
+ * A choice row: native control, an optional author-supplied A/B/C label, and a
  * full-bleed grey band under the pointer. 44px apart, per the reference.
  */
 function CdChoiceRow({
@@ -266,6 +262,7 @@ function CdChoiceRow({
   checked,
   onSelect,
   disabled,
+  optionLabel,
   children,
   review,
 }: {
@@ -274,6 +271,7 @@ function CdChoiceRow({
   checked: boolean;
   onSelect: () => void;
   disabled?: boolean;
+  optionLabel?: string;
   children: React.ReactNode;
   review?: CdRowReview;
 }) {
@@ -302,6 +300,11 @@ function CdChoiceRow({
         className="mt-[4px] h-[13px] w-[13px] shrink-0"
         style={{ accentColor: "#333333" }}
       />
+      {optionLabel && (
+        <span data-option-label className="shrink-0 font-bold">
+          {optionLabel}
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         {children}
         {mark && (
@@ -560,7 +563,7 @@ function CdFlowChart({
         {/* Chart column */}
         <div className="w-full max-w-[484px] shrink-0">
           {parsed.title && (
-            <h6 className="mb-[12px] text-[17px] font-bold text-black">
+            <h6 className="mb-[12px] text-center text-[17px] font-bold text-black">
               {parsed.title}
             </h6>
           )}
@@ -576,7 +579,7 @@ function CdFlowChart({
                   )}
                 </div>
               )}
-              <div className="border border-black px-[16px] py-[13px] text-[16px] leading-[26px] text-black">
+              <div className="whitespace-pre-line border border-black px-[16px] py-[13px] text-[16px] leading-[26px] text-black">
                 {renderStep(step, `s${i}`)}
               </div>
             </React.Fragment>
@@ -654,6 +657,7 @@ function CdFlowChart({
 
 function CdLabelMatrix({
   items,
+  title,
   letters,
   answers,
   onAnswer,
@@ -664,6 +668,7 @@ function CdLabelMatrix({
   registerQuestionRef,
 }: {
   items: QuestionItem[];
+  title?: string;
   letters: string[];
   answers: Record<number, AnswerValue>;
   onAnswer: (qNum: number, value: AnswerValue) => void;
@@ -685,7 +690,9 @@ function CdLabelMatrix({
       <table className="w-auto border-collapse text-[16px] text-black">
         <thead>
           <tr>
-            <th className="p-0" />
+            <th scope="col" className={title?.trim() ? "pb-[10px] pr-[44px] text-left font-bold" : "p-0"}>
+              {title?.trim()}
+            </th>
             {letters.map((L, i) => (
               <th
                 key={L}
@@ -782,12 +789,17 @@ function CdLabelMatrix({
  * body as everything else on the page — the old surface gave this a tinted
  * "LIST OF OPTIONS" header bar, which reads as a different application.
  */
-function CdOptionsList({ choices }: { choices: Choice[] }) {
+function CdOptionsList({ choices, title }: { choices: Choice[]; title?: string }) {
   return (
     <div
       className="mb-[18px] block w-fit min-w-[min(100%,26rem)] max-w-full border px-[16px] py-[12px]"
       style={{ borderColor: CD.grid }}
     >
+      {title?.trim() && (
+        <div className="mb-[8px] text-center text-[16px] font-bold leading-[24px] text-black">
+          {title}
+        </div>
+      )}
       {choices.map((c) => (
         <div
           key={c.label}
@@ -1198,6 +1210,7 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
                           name={`cd-q-${item.number}`}
                           checked={chosen}
                           disabled={submitted}
+                          optionLabel={opt.label}
                           onSelect={() => {
                             onAnswer(item.number, opt.label);
                             setActiveQuestion(item.number);
@@ -1297,6 +1310,7 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
                     // just as confusing as one that silently eats an answer;
                     // the greyed control says "untick one first" without prose.
                     disabled={submitted || (atCap && !checked)}
+                    optionLabel={opt.label}
                     onSelect={() => toggle(opt.label)}
                     review={
                       !submitted
@@ -1335,9 +1349,10 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
       if (!choices.every((c) => /^[A-Z]$/.test(String(c.label).trim()))) break;
       return (
         <CdGroup group={group} showTitle>
-          <CdOptionsList choices={choices} />
+          <CdOptionsList choices={choices} title={group.optionsTitle} />
           <CdLabelMatrix
             items={group.items}
+            title={group.itemsTitle}
             letters={choices.map((c) => c.label)}
             answers={answers}
             onAnswer={onAnswer}
@@ -1381,7 +1396,7 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
       return (
         <CdGroup group={group} showTitle>
           <div className="flex flex-wrap items-start gap-x-[40px] gap-y-[24px]">
-            <div className="w-full max-w-[520px] shrink-0">
+            <div className="min-w-0 max-w-[520px] flex-[1_1_320px]">
               <CdImage
                 url={mapImageUrl || group.imageUrl}
                 slotId={adminSlotId}
@@ -1389,11 +1404,11 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
               />
             </div>
             {/*
-              shrink-0, so a wide matrix wraps under the map instead of being
-              squeezed and hiding its last columns behind an overflow scroll —
-              a candidate can't answer H or I if they can't see them.
+              Keep the map flexible so it can share a row with the matrix.
+              On narrow screens the matrix wraps below and scrolls within its
+              own column, keeping every letter reachable without page overflow.
             */}
-            <div className="shrink-0">
+            <div className="max-w-full shrink-0">
               <CdLabelMatrix
                 items={group.items}
                 letters={letters}
