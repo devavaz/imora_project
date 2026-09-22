@@ -43,7 +43,7 @@ export function isShortFormFieldRest(rest: string): boolean {
   const without = stripBlanks(rest);
   if (without.length <= 12) return true;
   // Short crumbs after the gap ("13th", "evenings") still count as form fields.
-  if (without.length <= 18 && !/\b(the|and|with|for|to|of|on|in|a|an|by|from)\b/i.test(without)) {
+  if (without.length <= 23 && !/\b(the|and|with|for|to|of|on|in|a|an|by|from)\b/i.test(without)) {
     return true;
   }
   return false;
@@ -58,9 +58,12 @@ function parseLine(line: string): ParsedLine {
   const trimmed = line.trim();
   if (!trimmed) return { kind: "empty" };
 
-  // Main `•` bullets / numbered list markers — keep body, no indent needed.
+  const indent = line.match(/^(\s*)/)?.[1] ?? "";
+
+  // Main `•` bullets / numbered list markers — preserve original indent so
+  // ContextBlock can distinguish top-level numbers from sub-item numbers.
   if (/^[•●○▪◦]\s+/.test(trimmed) || /^\d+[.)]\s+/.test(trimmed)) {
-    return { kind: "keep", text: trimmed };
+    return { kind: "keep", text: indent + trimmed };
   }
 
   // Nested dash rows MUST keep a ≥2-space indent. ContextBlock only treats a
@@ -77,19 +80,19 @@ function parseLine(line: string): ParsedLine {
   const m =
     trimmed.match(/^([^—–\n]{1,48}?)\s*[—–]\s+(.+)$/) ??
     trimmed.match(/^([^:]{1,48}):\s+(.+)$/);
-  if (!m) return { kind: "keep", text: trimmed };
+  if (!m) return { kind: "keep", text: indent + trimmed };
 
   const label = m[1].trim();
   const rest = m[2].trim();
-  if (!label || !rest) return { kind: "keep", text: trimmed };
+  if (!label || !rest) return { kind: "keep", text: indent + trimmed };
 
   // "Level: Advanced" / bare metadata without a gap — keep as a field line.
   if (!lineHasAnswerBlank(rest)) {
-    return { kind: "keep", text: trimmed };
+    return { kind: "keep", text: indent + trimmed };
   }
 
   if (isShortFormFieldRest(rest)) {
-    return { kind: "keep", text: trimmed };
+    return { kind: "keep", text: indent + trimmed };
   }
 
   // Substantial note phrase with an embedded gap → section header + bullet.
@@ -97,7 +100,7 @@ function parseLine(line: string): ParsedLine {
     return { kind: "promote", label, rest };
   }
 
-  return { kind: "keep", text: trimmed };
+  return { kind: "keep", text: indent + trimmed };
 }
 
 /**
@@ -161,8 +164,14 @@ export function normalizeFlattenedNoteContext(context: string): string {
 export type FormRow =
   | { kind: "title"; text: string }
   | { kind: "header"; text: string }
+  /** A paper form's left-hand group label. Its following rows occupy the value
+   * column until another section begins (for example, "Flight information"). */
+  | { kind: "section"; text: string }
+  /** A labelled full-width row before grouped sections. Keeping the label
+   * separate preserves editor-authored emphasis without bolding its value. */
+  | { kind: "intro"; label: string; value: string; bold: boolean }
   /** `bullet` is set when the value itself opens a bullet list ("Good Points: • …"). */
-  | { kind: "field"; label: string; value: string; bullet?: string }
+  | { kind: "field"; label: string; value: string; bullet?: string; nested?: boolean; bold?: boolean }
   /** A wrapped value ("value", under the value column) or a free line inside a
    * section block ("full", across both columns). */
   | { kind: "continuation"; text: string; column: "value" | "full" }
@@ -193,7 +202,7 @@ export function parseFormContext(context: string): FormRow[] | null {
   type Raw =
     | { kind: "gap" }
     /** `bullet` is set when the value itself opens a bullet list ("Good Points: • …"). */
-  | { kind: "field"; label: string; value: string; bullet?: string }
+  | { kind: "field"; label: string; value: string; bullet?: string; bold: boolean }
     | { kind: "bullet"; marker: string; text: string }
     | { kind: "other"; text: string; indented: boolean };
   const raw: Raw[] = lines.map((line) => {
@@ -201,13 +210,14 @@ export function parseFormContext(context: string): FormRow[] | null {
     if (!trimmed) return { kind: "gap" };
     const b = BULLET_RE.exec(trimmed);
     if (b) return { kind: "bullet", marker: b[1], text: b[2].trim() };
-    const m = BOLD_FIELD_RE.exec(trimmed) ?? FIELD_RE.exec(trimmed);
+    const boldMatch = BOLD_FIELD_RE.exec(trimmed);
+    const m = boldMatch ?? FIELD_RE.exec(trimmed);
     if (m && !lineHasAnswerBlank(m[1])) {
       const value = m[2].trim();
       const vb = BULLET_RE.exec(value);
       return vb
-        ? { kind: "field", label: m[1].trim(), value: vb[2].trim(), bullet: vb[1] }
-        : { kind: "field", label: m[1].trim(), value };
+        ? { kind: "field", label: m[1].trim(), value: vb[2].trim(), bullet: vb[1], bold: Boolean(boldMatch) }
+        : { kind: "field", label: m[1].trim(), value, bold: Boolean(boldMatch) };
     }
     const indent = line.match(/^(\s*)/)?.[1]?.length ?? 0;
     return { kind: "other", text: trimmed, indented: indent >= 2 };
@@ -226,6 +236,7 @@ export function parseFormContext(context: string): FormRow[] | null {
 
   const rows: FormRow[] = [];
   let seenTitle = false;
+  let inSection = false;
   // Free lines belong to whatever last opened a block: a field's value column,
   // or the full width under a section head.
   let anchor: "field" | "header" = "header";
@@ -234,14 +245,42 @@ export function parseFormContext(context: string): FormRow[] | null {
       if (rows.length > 0 && rows[rows.length - 1].kind !== "gap") {
         rows.push({ kind: "gap" });
       }
+      inSection = false;
       return;
     }
     if (r.kind === "field") {
+      // In the source markup, a bold label with no value denotes the tall
+      // left-hand label for a group of rows, not an empty ordinary field.
+      // This convention is already preserved by the admin context editor.
+      if (r.bold && !r.value) {
+        rows.push({ kind: "section", text: r.label.replace(/:$/, "") });
+        // Unlabelled lines in this block still belong to the section's right
+        // column, just like its labelled fields.
+        anchor = "field";
+        inSection = true;
+        return;
+      }
+      // A labelled line before the first grouped section is a full-width
+      // introduction (e.g. "Maximum weight for carry-on: 7 kilograms").
+      if (!inSection && raw.slice(i + 1).some((next) =>
+        next.kind === "field" && next.bold && !next.value
+      )) {
+        rows.push({
+          kind: "intro",
+          label: r.label,
+          value: r.value,
+          bold: r.bold,
+        });
+        anchor = "header";
+        return;
+      }
       rows.push({
         kind: "field",
         label: r.label,
         value: r.value,
         ...(r.bullet ? { bullet: r.bullet } : {}),
+        ...(inSection ? { nested: true } : {}),
+        ...(r.bold ? { bold: true } : {}),
       });
       anchor = "field";
       return;

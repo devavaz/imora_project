@@ -36,9 +36,11 @@ export interface Choice {
 }
 
 export interface QuestionItem {
-  number: number;          // 1..40
+  number: number;          // 1..40 (0 for example items)
   prompt: string;          // The stem / statement / sentence-with-blank
   options?: Choice[];      // For multiple_choice / multiple_choice_multi
+  example?: boolean;       // True when this item is the worked example, not scored
+  exampleAnswer?: string;  // The pre-filled answer label for the example (e.g. "C")
   // Verbatim passage excerpt(s) the answer turns on. Used by the drill renderer
   // to highlight relevant text when the user checks an answer.
   // Use a string for single-answer types (MC, TFNG, YNGN, matching).
@@ -60,8 +62,9 @@ export interface QuestionGroupLayout {
   /**
    * When true, CD notes render the context string as authored — skip
    * `normalizeFlattenedNoteContext` (which turns "Label: long phrase 1_____"
-   * into a section header + bullet). Use for handouts that already match the
-   * paper (e.g. Cambridge 18 Test 1 Transport survey).
+   * into a section header + bullet), preserve authored dash markers, and avoid
+   * inventing emphasis for colon-prefixed bullet text. Use for handouts that
+   * already match the paper (e.g. Cambridge 18 Test 1 Transport survey).
    */
   asAuthored?: boolean;
   /** Force-center the main notes/form title (group.title or first context line). */

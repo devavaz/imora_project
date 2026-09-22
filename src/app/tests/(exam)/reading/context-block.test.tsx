@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { ContextBlock } from "./context-block";
 import type { QuestionGroup } from "@/data/cambridge/types";
+import zimTest2 from "@/data/cambridge/books/zim-1/test-2.json";
+import zimTest3 from "@/data/cambridge/books/zim-1/test-3.json";
+import zimTest5 from "@/data/cambridge/books/zim-1/test-5.json";
+import succeedTest9 from "@/data/cambridge/books/succeed-ielts-9/test-9.json";
 
 /**
  * A pipe row whose first cell is empty is ambiguous: it is either markdown
@@ -103,5 +107,178 @@ describe("ContextBlock — pipe table columns", () => {
     );
     const lift = rows(html).find((r) => r.some((c) => c.includes("The lift")));
     expect(lift!.findIndex((c) => c.includes("The lift"))).toBe(2);
+  });
+});
+
+describe("ContextBlock — Test 9 prototype table", () => {
+  it("keeps its merged three-column handout and all five answer fields", () => {
+    const testGroup = succeedTest9.listening[2].groups[1] as QuestionGroup;
+    const html = renderToStaticMarkup(
+      <ContextBlock
+        group={testGroup}
+        answers={{}}
+        onAnswer={() => {}}
+        submitted={false}
+        correctAnswers={{}}
+        registerQuestionRef={() => {}}
+        setActiveQuestion={() => {}}
+        cd
+      />,
+    );
+    expect(html).toContain("PROTOTYPE DESIGN");
+    expect(html).toContain("TESTING");
+    expect(html).toContain('rowSpan="4"');
+    expect(html).toContain('rowSpan="3"');
+    expect(html).toContain("5 professional athletes");
+    for (let number = 26; number <= 30; number++) {
+      expect(html.match(new RegExp(`aria-label="Question ${number}`, "g"))?.length).toBe(1);
+    }
+  });
+});
+
+describe("ContextBlock — Test 9 surfing table", () => {
+  it("renders the printed six-column grid with only Q24–26 inputs", () => {
+    const testGroup = succeedTest9.reading[1].groups.at(-1) as QuestionGroup;
+    const html = renderToStaticMarkup(
+      <ContextBlock
+        group={testGroup}
+        answers={{}}
+        onAnswer={() => {}}
+        submitted={false}
+        correctAnswers={{}}
+        registerQuestionRef={() => {}}
+        setActiveQuestion={() => {}}
+      />,
+    );
+    const tableRows = rows(html);
+    expect(tableRows).toHaveLength(5);
+    expect(tableRows[0]).toContain("Longboarding");
+    expect(tableRows[0]).toContain("Shortboarding");
+    expect(tableRows[2]).toContain("difficult water conditions");
+    expect(tableRows[4]).toContain("accommodation");
+    expect(tableRows[4]).toContain("equipment");
+    expect(html).toContain('colSpan="3"');
+    expect(html).toContain("bg-slate-200");
+    for (let number = 24; number <= 26; number++) {
+      expect(html.match(new RegExp(`aria-label="Question ${number}`, "g"))?.length).toBe(1);
+    }
+  });
+});
+
+describe("ContextBlock — listening handout title alignment", () => {
+  function renderListeningGroup(group: QuestionGroup) {
+    return renderToStaticMarkup(
+      <ContextBlock
+        group={group}
+        answers={{}}
+        onAnswer={() => {}}
+        submitted={false}
+        correctAnswers={{}}
+        registerQuestionRef={() => {}}
+        setActiveQuestion={() => {}}
+        cd
+      />,
+    );
+  }
+
+  it("bounds a context-owned form title to the paper column", () => {
+    const html = renderListeningGroup({
+      range: [1, 3],
+      type: "form_completion",
+      instructions: "Complete the form below.",
+      context: "**Cianfanelli Property Loss/Damage Report Form**\n**Name:** Cirilla Fionna\n**Phone number:** 1_____\n**Address:** 2_____\n**Date of arrival:** 3_____",
+      items: [1, 2, 3].map((number) => ({ number, prompt: `blank ${number}` })),
+    } as QuestionGroup);
+
+    expect(html).toContain("max-w-[42rem]");
+    expect(html).toContain("text-center text-[17px]");
+  });
+
+  it("bounds a first-line notes title to the paper column", () => {
+    const html = renderListeningGroup({
+      range: [11, 15],
+      type: "note_completion",
+      instructions: "Complete the notes below.",
+      context: "**KINNEY HOTEL**\nLocated near the 11_____\nRated by a 12_____\nRoom: 13_____\nFood: 14_____\nFacility: 15_____",
+      items: [11, 12, 13, 14, 15].map((number) => ({ number, prompt: `blank ${number}` })),
+    } as QuestionGroup);
+
+    expect(html).toContain("max-w-[42rem]");
+    expect(html).toMatch(/class="[^"]*text-center[^"]*"[^>]*>KINNEY HOTEL</);
+  });
+
+  it("renders a post-table notes heading left-aligned and keeps a wide table", () => {
+    const html = renderListeningGroup({
+      range: [31, 40],
+      type: "table_completion",
+      instructions: "Complete the notes below.",
+      context: [
+        "**SECOND LANGUAGE ACQUISITION**",
+        "Learners encounter 31_____ while acquiring a language.",
+        "Stage | Name | Language development",
+        "1 | **Silent/Receptive** | Learners may engage in 33_____ while developing vocabulary.",
+        "2 | **Early Production** | Learners form 35_____ with grammatical inaccuracy.",
+        "",
+        "**Final notes**",
+        "- Practice and 39_____ enhance language proficiency.",
+        "- Practice history, 40_____ and writing.",
+      ].join("\n"),
+      items: Array.from({ length: 10 }, (_, i) => ({
+        number: i + 31,
+        prompt: `blank ${i + 31}`,
+      })),
+    } as QuestionGroup);
+
+    expect(html).toMatch(
+      /class="[^"]*text-left[^"]*text-\[17px\][^"]*"[^>]*>Final notes</,
+    );
+    expect(html).toContain("min-w-[56rem]");
+    expect(html).toMatch(/<table[^>]*class="[^"]*text-left/);
+  });
+
+  it("renders Final notes from the actual ZIM 1 Test 2 payload", () => {
+    const actual = zimTest2.listening[3].groups[0] as unknown as QuestionGroup;
+    const html = renderListeningGroup(actual);
+
+    expect(actual.context).toContain("**Final notes**");
+    expect(html).toContain(">Language development<");
+    expect(html).toMatch(/>Final notes<\/p>/);
+    expect(html).toContain("min-w-[56rem]");
+  });
+
+  it("renders the actual ZIM 1 Test 3 baggage form as grouped sections", () => {
+    const actual = zimTest3.listening[0].groups[0] as unknown as QuestionGroup;
+    const html = renderListeningGroup(actual);
+
+    expect(html).toContain("max-w-[64rem]");
+    expect(html).toContain("grid-cols-[11rem_minmax(0,1fr)]");
+    expect(html).toMatch(/class="[^"]*font-bold[^"]*"[^>]*>Flight information<\/div><div[^>]*col-start-2[^>]*>/);
+    expect(html).toMatch(/class="[^"]*font-bold[^"]*"[^>]*>Pre-order<\/div><div[^>]*col-start-2[^>]*>/);
+    expect(html).toMatch(/class="[^"]*font-bold[^"]*"[^>]*>Important Notice<\/div><div[^>]*col-start-2[^>]*>/);
+    expect(actual.context).toContain("Maximum weight for carry-on: 7 kilograms");
+    expect(html).toContain(">Maximum weight for carry-on:<");
+    expect(html).toContain("7 kilograms</div>");
+  });
+
+  it("preserves ZIM 1 Test 5 part 4's nested Pioneering Effect notes", () => {
+    const actual = zimTest5.listening[3].groups[0] as unknown as QuestionGroup;
+    const html = renderListeningGroup(actual);
+    const pioneering = html.slice(html.indexOf("The Pioneering Effect:"));
+
+    expect(actual.range).toEqual([31, 40]);
+    expect(actual.layout?.asAuthored).toBe(true);
+    expect(pioneering).toContain("The Pioneering Effect:</div>");
+    expect(pioneering).toMatch(/aria-hidden="true">–<\/span>/);
+    expect(pioneering).not.toMatch(/aria-hidden="true">•<\/span>/);
+    expect(actual.context).toContain("\n- Since late 1900s-2000s:\n  - The number");
+    expect(pioneering).toMatch(/font-medium[^>]*>1891:<\/span> technology started/);
+    expect(pioneering).toMatch(/font-medium[^>]*>1800s-1900s:<\/span> people thought/);
+    expect(pioneering).toMatch(/font-medium[^>]*>Since late 1900s-2000s:<\/span>/);
+    expect(pioneering).not.toMatch(/font-bold[^>]*>technology started/);
+    expect(pioneering).not.toMatch(/font-bold[^>]*>people thought/);
+    expect(pioneering).toContain('style="padding-left:44px"');
+    expect(pioneering).toMatch(
+      />The number of people who were interested in locating and [\s\S]*aria-label="Question 38"/,
+    );
   });
 });

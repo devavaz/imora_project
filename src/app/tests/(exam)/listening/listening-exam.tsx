@@ -582,8 +582,12 @@ export function ListeningExam({
                   registerQuestionRef={registerQuestionRef}
                   submitted={submitted}
                   correctAnswers={correctAnswers}
-                  mapImageUrl={resolveCambridgeAsset(mapImageUrlFor(test, currentSection))}
-                  adminSlotId={slotId(test.bookId, test.testNumber, "map", currentSection.number)}
+                  mapImageUrl={resolveCambridgeAsset(
+                    group.type === "diagram_labeling" && group.imageUrl
+                      ? group.imageUrl
+                      : mapImageUrlFor(test, currentSection),
+                  )}
+                  adminSlotId={slotId(test.bookId, test.testNumber, group.type === "diagram_labeling" ? "diagram" : "map", currentSection.number)}
                   layout={layout}
                 />
               ))}

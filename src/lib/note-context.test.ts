@@ -127,6 +127,40 @@ describe("normalizeFlattenedNoteContext", () => {
 });
 
 describe("parseFormContext", () => {
+  it("keeps bold empty labels as left-column form sections", () => {
+    const rows = parseFormContext(
+      [
+        "**Additional baggage allowance**",
+        "**Maximum weight for carry-on:** 7 kilograms",
+        "",
+        "**Flight information:**",
+        "Passenger's name: Eric 1_____",
+        "Booking number: 2_____",
+        "Place of departure: Hanoi",
+        "",
+        "**Pre-order:**",
+        "Payment method: 6_____",
+      ].join("\n"),
+    );
+
+    expect(rows).toContainEqual({
+      kind: "intro",
+      label: "Maximum weight for carry-on:",
+      value: "7 kilograms",
+      bold: true,
+    });
+    expect(rows?.filter((row) => row.kind === "section")).toEqual([
+      { kind: "section", text: "Flight information" },
+      { kind: "section", text: "Pre-order" },
+    ]);
+    expect(rows).toContainEqual({
+      kind: "field",
+      label: "Passenger's name:",
+      value: "Eric 1_____",
+      nested: true,
+    });
+  });
+
   it("keeps wrapped values in the value column (C19 test 2 guitar group)", () => {
     const rows = parseFormContext(
       [

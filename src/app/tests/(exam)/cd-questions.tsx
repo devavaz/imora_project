@@ -537,6 +537,123 @@ function CdFlowChart({
     </div>
   );
 
+  const isExperimentalDesignChart =
+    /experimental design procedure/i.test(group.context ?? "") &&
+    /safety assessment form/i.test(group.context ?? "");
+
+  if (isExperimentalDesignChart) {
+    const chartBox = (text: string, className: string) => (
+      <div
+        className={cn(
+          "absolute z-10 flex items-center border border-black bg-white px-[12px] py-[8px] text-[16px] leading-[22px] text-black",
+          className,
+        )}
+      >
+        <span className="w-full">{renderStep(text, text.slice(0, 4))}</span>
+      </div>
+    );
+
+    return (
+      <div className="max-w-full overflow-x-auto pb-[8px]">
+        <div className="relative h-[858px] w-[940px] min-w-[940px] text-black">
+          <h6 className="absolute left-[250px] top-0 w-[650px] text-center text-[20px] font-bold leading-[26px]">
+            Experimental Design Procedure For Final Year Projects in Chemistry
+          </h6>
+
+          {/* The printed answer bank is part of the figure, at its left. */}
+          <div className="absolute left-0 top-[272px] z-20 w-[222px] bg-[#777] px-[18px] py-[14px] text-[16px] leading-[29px] text-white">
+            {choices.map((c) => {
+              const isUsed = used.has(c.label.toLowerCase());
+              const isArmed = armed === c.label;
+              return (
+                <div key={c.label} className="flex gap-[13px]">
+                  <span className="w-[16px] shrink-0 font-bold">{c.label}</span>
+                  <span
+                    role="button"
+                    tabIndex={submitted || isUsed ? -1 : 0}
+                    draggable={!submitted && !isUsed}
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData("text/plain", c.label);
+                      e.dataTransfer.effectAllowed = "move";
+                      setArmed(c.label);
+                    }}
+                    onDragEnd={() => setArmed(null)}
+                    onClick={() => {
+                      if (!submitted && !isUsed) {
+                        setArmed((prev) => (prev === c.label ? null : c.label));
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (!submitted && !isUsed && (e.key === "Enter" || e.key === " ")) {
+                        e.preventDefault();
+                        setArmed((prev) => (prev === c.label ? null : c.label));
+                      }
+                    }}
+                    aria-pressed={isArmed}
+                    aria-disabled={submitted || isUsed}
+                    className={cn(
+                      "select-none",
+                      !submitted && !isUsed && "cursor-grab underline-offset-2 hover:underline",
+                      isUsed && !submitted && "opacity-40",
+                      isArmed && "font-bold underline",
+                    )}
+                  >
+                    {c.text}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          <svg
+            className="absolute inset-0 z-0 h-full w-full overflow-visible"
+            viewBox="0 0 940 858"
+            fill="none"
+            aria-hidden
+          >
+            <defs>
+              <marker id="chem-flow-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+                <path d="M0 0 L10 5 L0 10 Z" fill="black" />
+              </marker>
+            </defs>
+            <path d="M575 116 V151" stroke="black" strokeWidth="3" markerEnd="url(#chem-flow-arrow)" />
+            <path d="M575 213 V248" stroke="black" strokeWidth="3" markerEnd="url(#chem-flow-arrow)" />
+            <path d="M575 310 V345" stroke="black" strokeWidth="3" markerEnd="url(#chem-flow-arrow)" />
+            <path d="M575 407 V495" stroke="black" strokeWidth="3" markerEnd="url(#chem-flow-arrow)" />
+            <path d="M575 572 V627" stroke="black" strokeWidth="3" markerEnd="url(#chem-flow-arrow)" />
+            <path d="M575 689 V754" stroke="black" strokeWidth="3" markerEnd="url(#chem-flow-arrow)" />
+
+            <path d="M735 376 H777" stroke="black" strokeWidth="2" markerEnd="url(#chem-flow-arrow)" />
+            <path d="M923 408 H934 V84 H875" stroke="black" strokeWidth="2" markerEnd="url(#chem-flow-arrow)" />
+            <path d="M735 658 H760 V534 H735" stroke="black" strokeWidth="2" markerEnd="url(#chem-flow-arrow)" />
+
+            <path d="M875 116 V279 H737" stroke="#555" strokeWidth="1.5" strokeDasharray="3 3" markerEnd="url(#chem-flow-arrow)" />
+          </svg>
+
+          <span className="absolute left-[745px] top-[353px] z-10 bg-white px-[5px] text-[15px]">No</span>
+          <span className="absolute left-[592px] top-[446px] z-10 bg-white px-[5px] text-[15px]">Yes</span>
+          <span className="absolute left-[738px] top-[634px] z-10 bg-white px-[5px] text-[15px]">No</span>
+          <span className="absolute left-[592px] top-[715px] z-10 bg-white px-[5px] text-[15px]">Yes</span>
+          {/* Keep the annotation inside the figure: the source print places it
+              beside the dotted connector, but flush-right text gets clipped
+              by the chart's horizontal scroll boundary. */}
+          <span className="absolute left-[842px] top-[210px] z-10 w-[76px] bg-white text-[15px] leading-[20px]">copy to<br />Professor</span>
+
+          {chartBox("Student submits experiment safety assessment form to laboratory supervisor", "left-[275px] top-[54px] h-[63px] w-[600px]")}
+          {chartBox("Laboratory supervisor reviews the application", "left-[415px] top-[151px] h-[63px] w-[320px] justify-center text-center")}
+          {chartBox("26_____ makes a recommendation to the professor", "left-[415px] top-[248px] h-[63px] w-[320px]")}
+          {chartBox("27_____ approves experimental design", "left-[415px] top-[345px] h-[63px] w-[320px]")}
+          {chartBox("28_____ notified of safety concerns", "left-[780px] top-[345px] h-[82px] w-[143px]")}
+          {chartBox("29_____ helps student write up experimental safety procedure guidelines", "left-[415px] top-[495px] h-[78px] w-[320px]")}
+          {chartBox("30_____ approves safety procedure guidelines", "left-[415px] top-[627px] h-[63px] w-[320px]")}
+          <div className="absolute left-[485px] top-[754px] z-10 flex h-[62px] w-[180px] items-center justify-center border border-black bg-white text-[17px]">
+            Experiment begins
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       {/* Nothing is draggable once the paper is marked, so the drag help goes. */}
@@ -834,7 +951,7 @@ function CdImage({
   }
   const img = (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={url} alt={alt} className="block h-auto w-full max-w-[520px]" />
+    <img src={url} alt={alt} className="block h-auto w-full" />
   );
   return slotId ? (
     <AdminImageSlot slotId={slotId}>{img}</AdminImageSlot>
@@ -1033,7 +1150,7 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
             {group.items.map((item) => (
               <li
                 key={item.number}
-                className="flex gap-2 pl-[34px] text-[16px] leading-[24px] text-black"
+                className="flex gap-2 py-[6px] pl-[34px] text-[16px] leading-[24px] text-black"
               >
                 <span className="w-4 shrink-0" aria-hidden>
                   •
@@ -1178,22 +1295,30 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
         <CdGroup group={group} showTitle>
           <div className="space-y-[26px]">
             {group.items.map((item) => {
-              const val =
-                typeof answers[item.number] === "string"
+              const isExample = !!item.example;
+              const val = isExample
+                ? (item.exampleAnswer ?? "")
+                : typeof answers[item.number] === "string"
                   ? (answers[item.number] as string)
                   : "";
               const opts = (item.options?.length ? item.options : group.choices) ?? [];
               const correct = correctAnswers[item.number];
               return (
                 <div
-                  key={item.number}
-                  ref={(el) => registerQuestionRef(item.number, el)}
-                  onClick={() => setActiveQuestion(item.number)}
+                  key={isExample ? "example" : item.number}
+                  ref={isExample ? undefined : (el) => registerQuestionRef(item.number, el)}
+                  onClick={isExample ? undefined : () => setActiveQuestion(item.number)}
                 >
                   <div className="flex items-start gap-[10px] text-[16px] leading-[26px] text-black">
-                    <CdNumber active={activeQuestion === item.number}>
-                      {item.number}
-                    </CdNumber>
+                    {isExample ? (
+                      <span className="inline-flex shrink-0 items-center text-[16px] font-bold leading-none text-black">
+                        Example:
+                      </span>
+                    ) : (
+                      <CdNumber active={activeQuestion === item.number}>
+                        {item.number}
+                      </CdNumber>
+                    )}
                     <p className="min-w-0 flex-1 pt-[2px]">
                       {extractStem(item.prompt, opts)}
                     </p>
@@ -1201,30 +1326,34 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
                   <div className="mt-[8px] -ml-[14px]">
                     {opts.map((opt) => {
                       const isRight =
-                        submitted && isAnswerCorrect(opt.label, correct);
+                        !isExample && submitted && isAnswerCorrect(opt.label, correct);
                       const chosen = val === opt.label;
                       return (
                         <CdChoiceRow
                           key={opt.label}
                           kind="radio"
-                          name={`cd-q-${item.number}`}
+                          name={`cd-q-${isExample ? "example" : item.number}`}
                           checked={chosen}
-                          disabled={submitted}
+                          disabled={isExample || submitted}
                           optionLabel={opt.label}
                           onSelect={() => {
-                            onAnswer(item.number, opt.label);
-                            setActiveQuestion(item.number);
+                            if (!isExample) {
+                              onAnswer(item.number, opt.label);
+                              setActiveQuestion(item.number);
+                            }
                           }}
                           review={
-                            !submitted
+                            isExample
                               ? null
-                              : isRight
-                                ? chosen
-                                  ? "correct"
-                                  : "missed"
-                                : chosen
-                                  ? "wrong"
-                                  : null
+                              : !submitted
+                                ? null
+                                : isRight
+                                  ? chosen
+                                    ? "correct"
+                                    : "missed"
+                                  : chosen
+                                    ? "wrong"
+                                    : null
                           }
                         >
                           {opt.text}
@@ -1395,20 +1524,18 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
 
       return (
         <CdGroup group={group} showTitle>
-          <div className="flex flex-wrap items-start gap-x-[40px] gap-y-[24px]">
-            <div className="min-w-0 max-w-[520px] flex-[1_1_320px]">
+          {choices.length > 0 && (
+            <CdOptionsList choices={choices} title={group.optionsTitle} />
+          )}
+          <div className="flex items-start gap-x-[40px]">
+            <div className="min-w-0 flex-[3_1_0%]">
               <CdImage
                 url={mapImageUrl || group.imageUrl}
                 slotId={adminSlotId}
                 alt={renderType === "map_labeling" ? "Map" : "Diagram"}
               />
             </div>
-            {/*
-              Keep the map flexible so it can share a row with the matrix.
-              On narrow screens the matrix wraps below and scrolls within its
-              own column, keeping every letter reachable without page overflow.
-            */}
-            <div className="max-w-full shrink-0">
+            <div className="min-w-0 flex-[2_0_0%] overflow-x-auto">
               <CdLabelMatrix
                 items={group.items}
                 letters={letters}

@@ -33,6 +33,466 @@ const FlowChartBlock = dynamic(() =>
   import("./flow-chart-block").then((m) => m.FlowChartBlock),
 );
 
+/** The printed Denham quotation form has a container diagram between its fields. */
+function DenhamQuotationForm({
+  group, answers, onAnswer, submitted, blankOpts,
+}: {
+  group: QuestionGroup;
+  answers: Record<number, AnswerValue>;
+  onAnswer: (qNum: number, value: AnswerValue) => void;
+  submitted: boolean;
+  blankOpts: {
+    correctAnswers: Record<number, AnswerValue>;
+    registerQuestionRef: (qNum: number, el: HTMLElement | null) => void;
+    setActiveQuestion: (qNum: number) => void;
+  };
+}) {
+  const counter = { value: group.range[0] };
+  const blank = (number: number) =>
+    renderContextWithBlanks(`${number}_____`, group.range, answers, onAnswer, submitted, counter, blankOpts);
+
+  return (
+    <div className="w-full max-w-[760px] px-2 pb-8 text-[16px] leading-[1.55] text-black sm:px-5">
+      <header className="mb-7 text-center font-bold leading-[1.3]">
+        <div className="text-[19px] uppercase">DENHAM’S SHIPPING AGENCY</div>
+        <div className="text-[18px]">customer quotation form</div>
+      </header>
+
+      <div className="ml-2 space-y-0.5 sm:ml-7">
+        <p>Example:</p>
+        <p><strong>Country of destination:</strong> <u className="italic">Ireland</u></p>
+        <p className="pt-1">Name: Tim {blank(1)}</p>
+        <p>Address to be collected from: {blank(2)} University</p>
+        <p>Town: Brighton</p>
+        <p>Postcode: {blank(3)}</p>
+      </div>
+
+      <section className="mt-12 sm:mt-16" aria-label="Size of container">
+        <p className="ml-0 sm:ml-2">Size of container:</p>
+        <div className="relative mx-auto mt-2 h-[300px] w-full max-w-[700px] sm:h-[360px]">
+          <svg className="absolute inset-0 h-full w-full" viewBox="0 0 700 360" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Rectangular shipping container showing length, width and depth">
+            <defs>
+              <linearGradient id="denham-top" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#e0e0e0"/><stop offset="1" stopColor="#bcbcbc"/></linearGradient>
+              <linearGradient id="denham-front" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#b8b8b8"/><stop offset="1" stopColor="#929292"/></linearGradient>
+              <marker id="denham-arrow" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto-start-reverse"><path d="M0 4 8 0 8 8Z" fill="#555"/></marker>
+            </defs>
+            <path d="M120 65 305 15 555 105 370 190Z" fill="url(#denham-top)"/>
+            <path d="M120 65 370 190 370 275 120 150Z" fill="#aaa"/>
+            <path d="M370 190 555 105 555 185 370 275Z" fill="url(#denham-front)"/>
+            <path d="M120 178 362 295" stroke="#555" strokeWidth="2" strokeDasharray="2 6" strokeLinecap="round" markerStart="url(#denham-arrow)" markerEnd="url(#denham-arrow)"/>
+            <path d="M385 295 550 205" stroke="#555" strokeWidth="2" strokeDasharray="2 6" strokeLinecap="round" markerStart="url(#denham-arrow)" markerEnd="url(#denham-arrow)"/>
+            <path d="M568 115 568 184" stroke="#555" strokeWidth="2" strokeDasharray="2 6" strokeLinecap="round" markerStart="url(#denham-arrow)" markerEnd="url(#denham-arrow)"/>
+          </svg>
+          <div className="absolute left-0 top-[36%] leading-[1.3] sm:left-[1%]"><span>Length:</span><br/>2.5m</div>
+          <div className="absolute bottom-0 left-[38%] whitespace-nowrap">Width: {blank(4)}</div>
+          <div className="absolute right-0 top-[53%] whitespace-nowrap">Depth: {blank(5)}</div>
+        </div>
+      </section>
+
+      <div className="ml-2 mt-12 space-y-0.5 sm:ml-7 sm:mt-16">
+        <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start">
+          <span>Contents:</span>
+          <div className="space-y-0.5">
+            <p>books</p>
+            <p>{blank(6)}</p>
+            <p>{blank(7)}</p>
+          </div>
+        </div>
+        <p className="pt-7">Total estimated value: {blank(8)}</p>
+      </div>
+    </div>
+  );
+}
+
+/** Test 9's prototype/testing grid uses merged cells in the printed handout. */
+function GyroscopeTestingTable({
+  group, answers, onAnswer, submitted, blankOpts,
+}: {
+  group: QuestionGroup;
+  answers: Record<number, AnswerValue>;
+  onAnswer: (qNum: number, value: AnswerValue) => void;
+  submitted: boolean;
+  blankOpts: {
+    correctAnswers: Record<number, AnswerValue>;
+    registerQuestionRef: (qNum: number, el: HTMLElement | null) => void;
+    setActiveQuestion: (qNum: number) => void;
+  };
+}) {
+  const counter = { value: group.range[0] };
+  const blank = (number: number) =>
+    renderContextWithBlanks(`${number}_____`, group.range, answers, onAnswer, submitted, counter, blankOpts);
+  const border = "border border-black px-4 py-3 align-middle text-[16px] leading-[1.4] text-black";
+
+  return (
+    <div className="max-w-full overflow-x-auto">
+      <table className="w-full min-w-[680px] max-w-[840px] border-collapse bg-white text-left">
+        <colgroup><col className="w-[26%]"/><col className="w-[34%]"/><col className="w-[40%]"/></colgroup>
+        <thead>
+          <tr>
+            <th className={border} aria-label="Item" />
+            <th className={`${border} text-center font-bold`}>PROTOTYPE DESIGN</th>
+            <th className={`${border} text-center font-bold`}>TESTING</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row" className={`${border} font-normal`}>Estimated Cost</th>
+            <td className={border}>£3,000</td>
+            <td className={border}>{blank(26)}</td>
+          </tr>
+          <tr>
+            <th scope="row" className={`${border} font-normal`}>Number of Weeks</th>
+            <td className={border}>{blank(27)}</td>
+            <td className={border}>6</td>
+          </tr>
+          <tr>
+            <td rowSpan={4} className={border} aria-hidden="true" />
+            <th scope="row" className={`${border} bg-slate-100 font-normal`}>Number of test subjects</th>
+            <td className={border}>{blank(28)}</td>
+          </tr>
+          <tr>
+            <th scope="rowgroup" rowSpan={3} className={`${border} bg-slate-100 font-normal`}>Breakdown of test subjects</th>
+            <td className={border}>5 professional athletes</td>
+          </tr>
+          <tr><td className={border}>{blank(29)}</td></tr>
+          <tr><td className={border}>5 {blank(30)}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Preserve the six-column, shaded surfing table printed for reading Q24–26. */
+function SurfingFactsTable({
+  group, answers, onAnswer, submitted, blankOpts,
+}: {
+  group: QuestionGroup;
+  answers: Record<number, AnswerValue>;
+  onAnswer: (qNum: number, value: AnswerValue) => void;
+  submitted: boolean;
+  blankOpts: {
+    correctAnswers: Record<number, AnswerValue>;
+    registerQuestionRef: (qNum: number, el: HTMLElement | null) => void;
+    setActiveQuestion: (qNum: number) => void;
+  };
+}) {
+  const counter = { value: group.range[0] };
+  const blank = (number: number) =>
+    renderContextWithBlanks(`${number}_____`, group.range, answers, onAnswer, submitted, counter, blankOpts);
+  const cell = "border border-slate-300 px-2 py-2 align-middle text-[16px] leading-[1.35] text-black";
+  const shaded = `${cell} bg-slate-200`;
+
+  return (
+    <div className="max-w-full overflow-x-auto pb-2">
+      <table className="w-full min-w-[950px] max-w-[1050px] table-fixed border-collapse bg-white text-left shadow-sm">
+        <colgroup>
+          <col className="w-[25%]"/><col className="w-[19%]"/><col className="w-[21%]"/>
+          <col className="w-[11%]"/><col className="w-[12%]"/><col className="w-[12%]"/>
+        </colgroup>
+        <tbody>
+          <tr className="h-[66px]">
+            <th scope="row" className={`${shaded} font-bold`}>Subdivisions of<br/>surfing:</th>
+            <td className={cell}>Longboarding</td>
+            <td className={cell}>Shortboarding</td>
+            <td colSpan={3} className={shaded} aria-hidden="true" />
+          </tr>
+          <tr className="h-[42px]">
+            <th scope="row" className={`${shaded} font-bold`}>Surfing originated in:</th>
+            <td className={cell}>The South Pacific</td>
+            <td className={shaded} aria-hidden="true" />
+            <td className={shaded} aria-hidden="true" />
+            <td className={shaded} aria-hidden="true" />
+            <td className={shaded} aria-hidden="true" />
+          </tr>
+          <tr className="h-[92px]">
+            <th scope="row" className={`${shaded} font-bold`}>Common dangers<br/>include:</th>
+            <td className={cell}>{blank(24)}</td>
+            <td className={cell}>if the board’s leash becomes entangled in a reef, can be deadly</td>
+            <td className={cell}>difficult water conditions</td>
+            <td className={cell}>collision &amp; concussion</td>
+            <td className={cell}>attacks by local sealife</td>
+          </tr>
+          <tr className="h-[70px]">
+            <th scope="row" className={`${shaded} font-bold`}>Starting cost of<br/>five-day courses:</th>
+            <td className={cell}>{blank(25)}</td>
+            <td className={shaded} aria-hidden="true" />
+            <td className={shaded} aria-hidden="true" />
+            <td className={shaded} aria-hidden="true" />
+            <td className={shaded} aria-hidden="true" />
+          </tr>
+          <tr className="h-[70px]">
+            <th scope="row" className={`${shaded} font-bold`}>{blank(26)}<br/>include:</th>
+            <td className={cell}>accommodation</td>
+            <td className={cell}>meals</td>
+            <td className={cell}>lessons</td>
+            <td className={cell}>equipment</td>
+            <td className={shaded} aria-hidden="true" />
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Keep the two-column opening and the two full-width sections of this handout. */
+function FairviewLakeNotes({
+  context,
+  group,
+  answers,
+  onAnswer,
+  submitted,
+  blankOpts,
+}: {
+  context: string;
+  group: QuestionGroup;
+  answers: Record<number, AnswerValue>;
+  onAnswer: (qNum: number, value: AnswerValue) => void;
+  submitted: boolean;
+  blankOpts: {
+    correctAnswers: Record<number, AnswerValue>;
+    registerQuestionRef: (qNum: number, el: HTMLElement | null) => void;
+    setActiveQuestion: (qNum: number) => void;
+  };
+}) {
+  const sections = context.split(/\n\s*\n/).map((part) => part.split("\n"));
+  const [opening = [], customer = [], accommodation = [], booking = []] = sections;
+  const counter = { value: group.range[0] };
+  const render = (line: string) =>
+    renderContextWithBlanks(line, group.range, answers, onAnswer, submitted, counter, blankOpts);
+  const bullet = (line: string, index: number) => (
+    <li key={index} className="flex gap-2 leading-[1.65]">
+      <span aria-hidden className="shrink-0">•</span>
+      <span className="min-w-0">{render(line.trim().replace(/^•\s*/, ""))}</span>
+    </li>
+  );
+
+  return (
+    <div className="w-full max-w-[64rem] bg-white px-3 py-4 text-[16px] text-black sm:px-5">
+      <h5 className="mb-4 text-center text-[18px] font-bold">{opening[0]}</h5>
+      <div className="grid gap-6 md:grid-cols-2 md:gap-10">
+        <div className="bg-slate-200 px-4 py-3">
+          <p className="mb-1">{opening[1]}</p>
+          <ul className="space-y-1">{opening.slice(2).map(bullet)}</ul>
+        </div>
+        <div className="space-y-2 py-2">
+          {customer.map((line, index) => <p key={index} className="leading-[1.65]">{render(line)}</p>)}
+        </div>
+      </div>
+      <section className="mt-6">
+        <h6 className="mb-2 text-center text-[17px] font-bold">{accommodation[0]}</h6>
+        <ul>{accommodation.slice(1).map(bullet)}</ul>
+      </section>
+      <div className="relative my-5 border-t border-dotted border-slate-500" aria-hidden>
+        <span className="absolute -left-1 -top-[9px] text-slate-500">◀</span>
+        <span className="absolute -right-1 -top-[9px] text-slate-500">▶</span>
+      </div>
+      <section>
+        <h6 className="mb-3 text-center text-[17px] font-bold">{booking[0]}</h6>
+        <ul className="space-y-3">{booking.slice(1).map(bullet)}</ul>
+      </section>
+    </div>
+  );
+}
+
+function DetailRows({
+  lines,
+  render,
+  wideLabels = false,
+}: {
+  lines: string[];
+  render: (text: string) => React.ReactNode;
+  wideLabels?: boolean;
+}) {
+  return (
+    <div className={cn(
+      "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-5",
+      wideLabels ? "sm:grid-cols-[22rem_minmax(0,1fr)]" : "sm:grid-cols-[16rem_minmax(0,1fr)]",
+    )}>
+      {lines.map((line, index) => {
+        const text = line.replace(/^\*\s*/, "");
+        const match = /^([^:]+:)\s*(.*)$/.exec(text);
+        if (!match) return <div key={index} className="col-span-2 leading-[24px]">{render(text)}</div>;
+        return (
+          <React.Fragment key={index}>
+            <div className="leading-[24px]">{match[1]}</div>
+            <div className="min-w-0 leading-[24px]">{render(match[2])}</div>
+          </React.Fragment>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Test 7 notes use plain, evenly spaced rows without decorative markers. */
+function McFaddenTravelNotes({
+  context,
+  group,
+  answers,
+  onAnswer,
+  submitted,
+  blankOpts,
+}: {
+  context: string;
+  group: QuestionGroup;
+  answers: Record<number, AnswerValue>;
+  onAnswer: (qNum: number, value: AnswerValue) => void;
+  submitted: boolean;
+  blankOpts: {
+    correctAnswers: Record<number, AnswerValue>;
+    registerQuestionRef: (qNum: number, el: HTMLElement | null) => void;
+    setActiveQuestion: (qNum: number) => void;
+  };
+}) {
+  const sections = context.split(/\n\s*\n/).map((part) => part.split("\n"));
+  const [included = [], extras = [], client = []] = sections;
+  const extraItems = extras.slice(1).map((line) => line.replace(/^\*\s*/, ""));
+  const counter = { value: group.range[0] };
+  const render = (text: string) =>
+    renderContextWithBlanks(text, group.range, answers, onAnswer, submitted, counter, blankOpts);
+  const noteList = (lines: string[]) => (
+    <ul className="mt-2 space-y-2">
+      {lines.map((line, index) => (
+        <li key={index} className="leading-[26px]">
+          {render(line.replace(/^\*\s*/, ""))}
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <div className="w-full max-w-[48rem] bg-white text-[16px] text-black">
+      <h5 className="mb-4 text-center text-[18px] font-bold">{included[0]}</h5>
+      <section>
+        <h6 className="font-semibold">{included[1]}</h6>
+        {noteList(included.slice(2))}
+      </section>
+      <section className="mt-5">
+        <h6 className="font-semibold">{extras[0]}</h6>
+        <ul className="mt-2 space-y-2">
+          {Array.from({ length: Math.ceil(extraItems.length / 2) }, (_, index) => (
+            <li key={index} className="flex items-center gap-3 leading-[26px]">
+              <span className="w-28 shrink-0">{extraItems[index * 2]}</span>
+              <span>{render(extraItems[index * 2 + 1] ?? "")}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="mt-6 max-w-[42rem]">
+        <h6 className="mb-3 text-[17px] font-bold">{client[0]}</h6>
+        <DetailRows lines={client.slice(1)} render={render} />
+      </section>
+    </div>
+  );
+}
+
+function BellucisRestaurantNotes({
+  context,
+  group,
+  answers,
+  onAnswer,
+  submitted,
+  blankOpts,
+  layout,
+  cd,
+}: {
+  context: string;
+  group: QuestionGroup;
+  answers: Record<number, AnswerValue>;
+  onAnswer: (qNum: number, value: AnswerValue) => void;
+  submitted: boolean;
+  blankOpts: {
+    correctAnswers: Record<number, AnswerValue>;
+    registerQuestionRef: (qNum: number, el: HTMLElement | null) => void;
+    setActiveQuestion: (qNum: number) => void;
+  };
+  layout: LayoutProfile;
+  cd: boolean;
+}) {
+  const marker = "\n\nCUSTOMER DETAILS\n";
+  const splitAt = context.indexOf(marker);
+  const firstSections = context.slice(0, splitAt);
+  const customer = context.slice(splitAt + marker.length).split("\n");
+  const counter = { value: 8 };
+  const render = (text: string) =>
+    renderContextWithBlanks(text, group.range, answers, onAnswer, submitted, counter, blankOpts);
+
+  return (
+    <div>
+      <ContextBlock
+        group={{ ...group, context: firstSections }}
+        answers={answers}
+        onAnswer={onAnswer}
+        submitted={submitted}
+        correctAnswers={blankOpts.correctAnswers}
+        registerQuestionRef={blankOpts.registerQuestionRef}
+        setActiveQuestion={blankOpts.setActiveQuestion}
+        layout={layout}
+        cd={cd}
+      />
+      <section className="mt-6 max-w-[46rem] bg-white text-[16px] text-black">
+        <h6 className="mb-3 text-[17px] font-bold">CUSTOMER DETAILS</h6>
+        <DetailRows lines={customer} render={render} wideLabels />
+      </section>
+    </div>
+  );
+}
+
+/** Match the printed Part 4 handout's bullets and unbulleted closing notes. */
+function ConservingEnergyNotes({
+  context,
+  group,
+  answers,
+  onAnswer,
+  submitted,
+  blankOpts,
+}: {
+  context: string;
+  group: QuestionGroup;
+  answers: Record<number, AnswerValue>;
+  onAnswer: (qNum: number, value: AnswerValue) => void;
+  submitted: boolean;
+  blankOpts: {
+    correctAnswers: Record<number, AnswerValue>;
+    registerQuestionRef: (qNum: number, el: HTMLElement | null) => void;
+    setActiveQuestion: (qNum: number) => void;
+  };
+}) {
+  const [opening = [], reasons = [], closing = []] = context
+    .split(/\n\s*\n/)
+    .map((part) => part.split("\n"));
+  const counter = { value: group.range[0] };
+  const render = (line: string) =>
+    renderContextWithBlanks(
+      line.replace(/^\*\s*/, ""), group.range, answers, onAnswer, submitted, counter, blankOpts,
+    );
+  const bulletList = (lines: string[]) => (
+    <ul className="space-y-3">
+      {lines.map((line, index) => (
+        <li key={index} className="flex gap-3 leading-[26px]">
+          <span aria-hidden className="shrink-0">•</span>
+          <span className="min-w-0">{render(line)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <div className="w-full max-w-[52rem] bg-white text-[16px] text-black">
+      <h5 className="mb-5 text-center text-[18px] font-bold">{opening[0]}</h5>
+      {bulletList(opening.slice(1))}
+      <section className="mt-6">
+        <h6 className="mb-3 font-bold">{reasons[0]}</h6>
+        {bulletList(reasons.slice(1))}
+      </section>
+      <section className="mt-6 space-y-3">
+        {closing.map((line, index) => (
+          <p key={index} className="leading-[26px]">{render(line)}</p>
+        ))}
+      </section>
+    </div>
+  );
+}
+
 /**
  * "Complete the form below" handouts.
  *
@@ -73,6 +533,12 @@ function FormBlock({
   centerFormTitles: boolean;
 }) {
   const proseCounter = { value: group.range[0] };
+  // A title authored as the first context row owns the same paper column as an
+  // explicit group.title. Without this bound, the grid's flexible value track
+  // expands to the wide CD canvas and centers the title well to the right of
+  // the form it labels.
+  const hasContextTitle = !groupTitle && rows.some((row) => row.kind === "title");
+  const hasSections = rows.some((row) => row.kind === "section");
   const rowLead = cd ? "leading-[24px]" : "leading-[2.4]";
   const rowInk = cd ? "text-black" : "text-slate-800 dark:text-slate-200";
   const blanks = (text: string) =>
@@ -98,11 +564,13 @@ function FormBlock({
 
   return (
     <div
-      className={
+      className={cn(
         cd
           ? "bg-white text-[16px] text-black"
-          : "border border-slate-800 bg-white text-sm text-foreground overflow-hidden"
-      }
+          : "border border-slate-800 bg-white text-sm text-foreground overflow-hidden",
+        cd && (groupTitle || hasContextTitle) &&
+          (hasSections ? "w-full max-w-[64rem]" : "w-full max-w-[42rem]"),
+      )}
     >
       {groupTitle ? (
         cd ? (
@@ -131,7 +599,12 @@ function FormBlock({
       ) : null}
       <div className={cd ? undefined : "px-5 py-4"}>
         {/* One grid for the whole form so every value shares one left edge. */}
-        <div className="grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-6">
+        <div
+          className={cn(
+            "grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-6",
+            hasSections && "grid-cols-[11rem_minmax(0,1fr)] gap-x-8",
+          )}
+        >
           {rows.map((row, i) => {
             if (row.kind === "gap") {
               return (
@@ -157,6 +630,26 @@ function FormBlock({
                   )}
                 >
                   {text}
+                </div>
+              );
+            }
+            if (row.kind === "section") {
+              return (
+                <div
+                  key={i}
+                  className={cn(rowLead, rowInk, "font-bold")}
+                >
+                  {row.text}
+                </div>
+              );
+            }
+            if (row.kind === "intro") {
+              return (
+                <div key={i} className={cn("col-span-2", rowLead, rowInk)}>
+                  <span className={row.bold ? "font-bold" : undefined}>
+                    {row.label.replace(/\*\*/g, "")}
+                  </span>
+                  {row.value ? <> {blanks(row.value)}</> : null}
                 </div>
               );
             }
@@ -193,12 +686,24 @@ function FormBlock({
               );
             }
             return (
-              <React.Fragment key={i}>
+              row.nested ? (
+                <div key={i} className={cn("col-start-2 min-w-0", rowLead, rowInk)}>
+                  <span className={cd ? (row.bold ? "font-bold" : undefined) : "font-medium"}>
+                    {row.label.replace(/\*\*/g, "")}{row.value ? " " : ""}
+                  </span>
+                  {row.bullet ? (
+                    <span className="mr-2 inline-block w-4 select-none" aria-hidden>
+                      {/^[•●○▪◦]$/.test(row.bullet) ? "•" : row.bullet}
+                    </span>
+                  ) : null}
+                  {row.value ? blanks(row.value) : null}
+                </div>
+              ) : <React.Fragment key={i}>
                 <div
                   className={cn(
                     rowLead,
                     rowInk,
-                    cd ? undefined : "font-medium",
+                    cd ? (row.bold ? "font-bold" : undefined) : "font-medium",
                   )}
                 >
                   {row.label.replace(/\*\*/g, "")}
@@ -273,6 +778,111 @@ export function ContextBlock({
   const forceCenterTitle =
     groupLayout?.centerTitle === true || groupTitleStyle.align === "center";
 
+  if (
+    group.type === "note_completion" &&
+    group.range[0] === 1 && group.range[1] === 8 &&
+    ctx.startsWith("DENHAM'S SHIPPING AGENCY\nCustomer Quotation Form\n")
+  ) {
+    return (
+      <DenhamQuotationForm
+        group={group}
+        answers={answers}
+        onAnswer={onAnswer}
+        submitted={submitted}
+        blankOpts={blankOpts}
+      />
+    );
+  }
+
+  if (
+    group.type === "table_completion" &&
+    group.range[0] === 26 && group.range[1] === 30 &&
+    ctx.startsWith("| Phase | Estimated Cost | Weeks | Number of Test Subjects |") &&
+    ctx.includes("5 professional athletes")
+  ) {
+    return (
+      <GyroscopeTestingTable
+        group={group}
+        answers={answers}
+        onAnswer={onAnswer}
+        submitted={submitted}
+        blankOpts={blankOpts}
+      />
+    );
+  }
+
+  if (
+    group.type === "table_completion" &&
+    group.range[0] === 24 && group.range[1] === 26 &&
+    ctx.startsWith("| | Longboarding | Shortboarding |") &&
+    ctx.includes("Board length | up to 3 metres")
+  ) {
+    return (
+      <SurfingFactsTable
+        group={group}
+        answers={answers}
+        onAnswer={onAnswer}
+        submitted={submitted}
+        blankOpts={blankOpts}
+      />
+    );
+  }
+
+  if (group.type === "note_completion" && ctx.startsWith("Fairview Lake Camping Centre\n")) {
+    return (
+      <FairviewLakeNotes
+        context={ctx}
+        group={group}
+        answers={answers}
+        onAnswer={onAnswer}
+        submitted={submitted}
+        blankOpts={blankOpts}
+      />
+    );
+  }
+
+  if (group.type === "note_completion" && ctx.startsWith("McFadden’s Travel\n") && ctx.includes("\nCLIENT DETAILS:\n")) {
+    return (
+      <McFaddenTravelNotes
+        context={ctx}
+        group={group}
+        answers={answers}
+        onAnswer={onAnswer}
+        submitted={submitted}
+        blankOpts={blankOpts}
+      />
+    );
+  }
+
+  if (group.type === "note_completion" && ctx.startsWith("Belluci’s Restaurant\n") && ctx.includes("\nCUSTOMER DETAILS\n")) {
+    return (
+      <BellucisRestaurantNotes
+        context={ctx}
+        group={group}
+        answers={answers}
+        onAnswer={onAnswer}
+        submitted={submitted}
+        blankOpts={blankOpts}
+        layout={layout}
+        cd={cd}
+      />
+    );
+  }
+
+  if (group.type === "note_completion" && ctx.startsWith("Conserving Energy at Home\n")) {
+    return (
+      <ConservingEnergyNotes
+        context={ctx}
+        group={group}
+        answers={answers}
+        onAnswer={onAnswer}
+        submitted={submitted}
+        blankOpts={blankOpts}
+      />
+    );
+  }
+
+
   // ─── Flow chart: dedicated step-card layout ──────────────────────────
   if (group.type === "flow_chart_completion") {
     const parsed = parseFlowChartSteps(ctx);
@@ -293,6 +903,59 @@ export function ContextBlock({
   }
 
   if (looksLikeTable) {
+    // ── Multi-table split ─────────────────────────────────────────────
+    // Pipe blocks separated by a blank line with different column counts
+    // are distinct tables on the paper (e.g. 3-col project header above
+    // a 2-col activity schedule). Render each as its own bordered table.
+    {
+      const parts = ctx.split("\n\n");
+      if (parts.length >= 2) {
+        const colOf = (part: string) => {
+          const pl = part.split("\n").filter((l) => l.includes("|"));
+          return pl.length === 0
+            ? 0
+            : Math.max(...pl.map((l) => l.split("|").length));
+        };
+        const cols = parts.map(colOf);
+        const pipeIdx = cols.flatMap((c, i) => (c > 0 ? [i] : []));
+        const distinct = new Set(pipeIdx.map((i) => cols[i]));
+        if (distinct.size >= 2) {
+          const subs: string[] = [];
+          let pre: string[] = [];
+          for (let i = 0; i < parts.length; i++) {
+            if (cols[i] === 0) {
+              pre.push(parts[i]);
+            } else {
+              subs.push([...pre, parts[i]].join("\n\n"));
+              pre = [];
+            }
+          }
+          if (pre.length > 0 && subs.length > 0) {
+            subs[subs.length - 1] += "\n\n" + pre.join("\n\n");
+          }
+          if (subs.length >= 2) {
+            return (
+              <div className="space-y-4">
+                {subs.map((sub, si) => (
+                  <ContextBlock
+                    key={si}
+                    group={{ ...group, context: sub }}
+                    answers={answers}
+                    onAnswer={onAnswer}
+                    submitted={submitted}
+                    correctAnswers={correctAnswers}
+                    registerQuestionRef={registerQuestionRef}
+                    setActiveQuestion={setActiveQuestion}
+                    layout={layout}
+                    cd={cd}
+                  />
+                ))}
+              </div>
+            );
+          }
+        }
+      }
+    }
     const lines = ctx.split("\n");
     const tableLines: string[] = [];
     /** Non-pipe lines before the first table row (titles, form fields with blanks). */
@@ -641,15 +1304,32 @@ export function ContextBlock({
           const tokCls = styledTitleClass({ align: tok.align, size: tok.size });
           const titleMatch = /^\*\*(.*?)\*\*$/.exec(line.trim());
           if (titleMatch && !hasAnswerBlank(line)) {
+            // A bold line before the grid is the handout's main title. A bold
+            // line after it starts a new notes section (for example "Final
+            // notes") and follows the paper's left-aligned section-heading
+            // treatment instead of looking like a second main title.
+            const isMainTableTitle = keyPrefix === "pre";
             return (
-              <p key={`${keyPrefix}-title-${idx}`} className={cn(cd ? "mb-2 text-center text-[17px] font-bold text-black" : "text-sm font-bold text-center text-slate-900 dark:text-slate-100 px-4 pt-3 pb-1", tokCls)}>
+              <p
+                key={`${keyPrefix}-title-${idx}`}
+                className={cn(
+                  cd
+                    ? isMainTableTitle
+                      ? "mb-2 text-center text-[17px] font-bold text-black"
+                      : "mt-4 mb-1 text-left text-[17px] font-bold text-black"
+                    : isMainTableTitle
+                      ? "px-4 pt-3 pb-1 text-center text-sm font-bold text-slate-900 dark:text-slate-100"
+                      : "px-4 pt-3 pb-1 text-left text-sm font-bold text-slate-900 dark:text-slate-100",
+                  tokCls,
+                )}
+              >
                 {titleMatch[1]}
               </p>
             );
           }
           if (hasAnswerBlank(line)) {
             return (
-              <div key={`${keyPrefix}-${idx}`} className={cd ? "leading-[26px] text-[16px] text-black" : "px-4 pt-2 leading-[2.4] text-sm text-slate-800 dark:text-slate-200"}>
+              <div key={`${keyPrefix}-${idx}`} className={cd ? "text-left leading-[26px] text-[16px] text-black" : "px-4 pt-2 text-left leading-[2.4] text-sm text-slate-800 dark:text-slate-200"}>
                 {renderChunk(line)}
               </div>
             );
@@ -688,7 +1368,7 @@ export function ContextBlock({
             return null;
           }
           return (
-            <p key={`${keyPrefix}-${idx}`} className={cn(cd ? "mb-1.5 text-[16px] font-bold leading-[22px] text-black whitespace-pre-line" : "text-xs leading-relaxed text-slate-600 dark:text-slate-400 whitespace-pre-line px-4 pt-2 font-semibold first:pt-3", tokCls)}>
+            <p key={`${keyPrefix}-${idx}`} className={cn(cd ? "mb-1.5 text-left text-[16px] font-bold leading-[22px] text-black whitespace-pre-line" : "text-left text-xs leading-relaxed text-slate-600 dark:text-slate-400 whitespace-pre-line px-4 pt-2 font-semibold first:pt-3", tokCls)}>
               {plain}
             </p>
           );
@@ -708,7 +1388,11 @@ export function ContextBlock({
             <table
               className={cn(
                 "border-collapse",
-                cd ? "w-auto min-w-[min(100%,44rem)] text-[16px]" : "w-full text-sm",
+                cd
+                  ? colCount >= 3
+                    ? "w-full min-w-[56rem] text-left text-[16px]"
+                    : "w-auto min-w-[min(100%,44rem)] text-left text-[16px]"
+                  : "w-full text-left text-sm",
               )}
             >
               {(spanningTitle || showHeader) && (
@@ -864,6 +1548,11 @@ export function ContextBlock({
   const noteCtx =
     cd && isNoteType && !asAuthored ? normalizeFlattenedNoteContext(ctx) : ctx;
   const lines = noteCtx.split("\n");
+  const firstContentLine = lines.find((line) => line.trim().length > 0)?.trim() ?? "";
+  const hasContextTitle =
+    !groupTitle &&
+    /^\*\*(.*?)\*\*$/.test(firstContentLine) &&
+    !hasAnswerBlank(firstContentLine);
   // Numbered sentence lists often omit the period ("9 By using…") — treat bare
   // 1–2 digit Q labels the same as "9." / "9)" so each item stays on its line.
   const hasListMarkers = lines.some(
@@ -911,7 +1600,7 @@ export function ContextBlock({
       if (/^[^:]{1,40}:\s+\S/.test(trimmed) && !/:\s*$/.test(trimmed)) {
         return false;
       }
-      if (/:\s*$/.test(trimmed) && trimmed.length < 90) return true;
+      if (/:\s*$/.test(trimmed) && trimmed.length < 55) return true;
       if (trimmed.length > 80 || /[.!]$/.test(trimmed)) return false;
       const nxt = nextNonEmpty(i);
       // Cambridge heads sections with a question as readily as with a noun
@@ -982,7 +1671,9 @@ export function ContextBlock({
     // title in the full CD pane (~1100px) parks it mid-screen while bullets and
     // section heads stay left — looks "not quite center" / shifted right.
     const paperTitleColumn =
-      groupLayout?.centerTitle === true || groupTitleStyle.align === "center";
+      groupLayout?.centerTitle === true ||
+      groupTitleStyle.align === "center" ||
+      (cd && hasContextTitle);
 
     // Row rhythm. The player sets notes solid at 16/24 — one bullet every 24px,
     // with the 23px answer box riding inside the line. Our own look breathes.
@@ -1050,7 +1741,7 @@ export function ContextBlock({
         <div className={cd ? "space-y-0" : "px-5 py-4 space-y-0"}>
           {lines.map((line, i) => {
             if (line.trim().length === 0) {
-              return cd ? null : <div key={i} className="h-2.5" aria-hidden />;
+              return <div key={i} className={cd ? "h-3" : "h-2.5"} aria-hidden />;
             }
             const trimmed = line.trim();
             // Skip a context line that merely repeats group.title.
@@ -1257,7 +1948,13 @@ export function ContextBlock({
                   <span className="min-w-0 flex-1">
                     {labelSplit && !lineHasBlank(labelSplit[1] ?? "") ? (
                       <>
-                        <span className="font-medium text-slate-900 dark:text-slate-100">
+                        <span
+                          className={
+                            cd
+                              ? "font-medium text-black"
+                              : "font-bold text-slate-900 dark:text-slate-100"
+                          }
+                        >
                           {labelSplit[1]}
                         </span>
                         {renderContextWithBlanks(
@@ -1333,10 +2030,11 @@ export function ContextBlock({
                   }
                 >
                   <span
-                    className={cn(
-                      "font-medium",
-                      cd ? "text-black" : "text-slate-900 dark:text-slate-100",
-                    )}
+                    className={
+                      cd
+                        ? "text-black"
+                        : "font-medium text-slate-900 dark:text-slate-100"
+                    }
                   >
                     {fieldMatch[1]}
                   </span>
@@ -1363,16 +2061,19 @@ export function ContextBlock({
                 <div
                   key={i}
                   className={cn(
-                    "flex gap-2",
                     bulletLead,
                     cd
-                      ? "pl-[34px] text-black"
-                      : "pl-1 text-slate-800 dark:text-slate-200",
+                      ? indent >= 4
+                        ? "pl-[72px] text-black"
+                        : "flex gap-2 pl-[34px] text-black"
+                      : "flex gap-2 pl-1 text-slate-800 dark:text-slate-200",
                   )}
                 >
-                  <span className="shrink-0 w-4 invisible" aria-hidden>
-                    •
-                  </span>
+                  {!(cd && indent >= 4) && (
+                    <span className="shrink-0 w-4 invisible" aria-hidden>
+                      •
+                    </span>
+                  )}
                   <span className="min-w-0 flex-1">
                     {renderContextWithBlanks(
                       trimmed,
