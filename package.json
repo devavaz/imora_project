@@ -33,7 +33,7 @@
     "kasb:field": "node scripts/kasb/run-field.mjs",
     "dev": "next dev",
     "prebuild": "node --no-warnings scripts/cambridge/gen-catalog-index.mjs && node --no-warnings scripts/bbc/gen-episodes-index.mjs && node --no-warnings scripts/tts/gen-episodes-index.mjs && node --no-warnings scripts/drills/productive/build-index.mjs && node --no-warnings scripts/kasb/gen-research-index.mjs",
-    "build": "next build",
+    "build": "next build --webpack",
     "postbuild": "node scripts/lib/check-tracing.mjs",
     "start": "next start",
     "lint": "eslint",
