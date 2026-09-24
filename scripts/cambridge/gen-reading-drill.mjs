@@ -302,6 +302,10 @@ TYPE: true_false_not_given — statements about FACTS stated in the passage.
 - NOT GIVEN means the passage neither confirms nor denies it. If the passage
   gives a different figure, cause or date, that is FALSE, not NOT GIVEN.
 - The set MUST contain at least one of each verdict. Never all the same.
+- About one statement in four is NOT GIVEN (26-27% in the Cambridge books), and
+  each is a NEAR MISS: about something the passage discusses, adding a
+  comparison, cause, motive, time or quantity the passage never settles. A
+  statement on a subject the passage never raises is ruled out without reading.
 - instructions: "Do the following statements agree with the information given in the reading passage? Write TRUE if the statement agrees with the information, FALSE if the statement contradicts the information, NOT GIVEN if there is no information on this."
 - Shape: { "range":[1,6], "type":"true_false_not_given", "instructions":"…",
   "items":[{ "number":1, "prompt":"the claim to judge", "evidence":"verbatim sentence" }] }
@@ -379,6 +383,11 @@ TYPE: multiple_choice
   convention, not this one. Use A–C only if the passage genuinely supports no
   fourth plausible reading.
 - Distractors must be plausible and drawn from the passage's own subject matter.
+- LENGTH must not give the key away: at least one wrong option is as long as the
+  correct one, or longer. 41% of this corpus's keys were the uniquely longest
+  option (chance is 25%), because the right answer gets its careful
+  qualification and the wrong ones get dashed off; validate-reading-drill now
+  fails a draft where that holds for most questions.
   NEVER build a distractor around "only", "exclusively", "solely", "always",
   "never", "all of" or "none of" — an absolute word is ruled out by a candidate
   who has learned that trick rather than by one who read the passage. Real
@@ -408,6 +417,7 @@ TYPE: multiple_choice_multi
   would draw no options at all and its key could never be entered. Nine drills
   shipped that way and 21 questions were unanswerable on screen.
 - EXACTLY TWO of the five are correct.
+- The two correct options must not be the two longest.
 - Vary which pair is correct — never make "B and C" the answer every time.
 - "evidence" is an ARRAY: one verbatim sentence per correct option.
 - instructions: "Choose TWO letters, A–E."

@@ -87,6 +87,69 @@ carry a question, and `cd-questions.test.tsx` holds the rendering that
 conclusion rests on. Which is the point: whether a row is a defect is a
 question about the screen, and the only way to answer it is to render.
 
+## The reading sweep of September 2026
+
+An audit of the 1,038 live reading drills found problems no single-drill gate
+would: 754 were AI-written under fake source links ("Adapted from The
+Conversation" over 404s and `-12345` ids); the multiple-choice key was the
+uniquely longest option 41% of the time against a 25% chance rate; NOT GIVEN
+was 17–21% of TFNG/YNGN answers against Cambridge's 26–27%, with 28 drills
+having none; YNGN ran over purely factual passages; and 451 drills had no
+`evidence`. Every repair below dry-runs, was read before `--write`, and has a
+backup to return to (`.tmp/backups/reading-drills-2026-09-24.json`).
+
+- **Sources.** 624 drills relabelled `original` (the old claim kept in
+  `source_unverified`), 130 verified sources kept; `source-label.ts` prints
+  nothing for `original`. Then all 761 unsourced passages fact-checked: 61
+  flags on 57 drills, each read by hand, verdicts in
+  `factcheck-decisions.json`. The script protects evidence and completion keys
+  but **not** MC options or TFNG statements — grep the question text after any
+  passage edit (it caught three).
+- **Multiple choice.** New distractors on 142 questions, each re-solved blind;
+  that pushed "key is longest" to 0%, itself a tell, so `balance-mc-lengths`
+  brought it back to 21%.
+- **Question type.** 40 YNGN drills over factual passages retyped TFNG; 17
+  whose statements are framed as views ("The writer believes…") stay YNGN and
+  are listed for rewording.
+- **NOT GIVEN.** 94 new statements in 79 drills. The first draft made 82% of
+  them comparisons (Cambridge: 27%), a new tell, so the script rotates detail /
+  cause / consequence / comparison. Four drills still had none after the
+  judge's rejections; those were written by hand.
+- **Evidence** — see "Evidence cannot be backfilled by search" above.
+- **Passage order.** With evidence on every item, the audit could finally see
+  order: 74 TFNG/YNGN/MC/sentence-ending groups jumped backwards through the
+  passage, which trains re-scanning the exam never rewards.
+  `drills:reorder-by-evidence` renumbers each item (prompt, options and key
+  move together) to the slot its evidence earns. NOT GIVEN items sit at their
+  near miss.
+- **Word limits** — see "A key the instructions forbid" above.
+- **The control nobody could find.** The CD question pane drew TFNG, YNGN and
+  multiple choice itself and never rendered the evidence control, so on those
+  types "why?" did not exist. It is now a worded "Show evidence" toggle under
+  each wrong answer (`EvidenceToggle`), and the matching types' red "!" became
+  the same toggle — on drills only, since a mock test has nothing to highlight.
+
+Then, with agy capped, the last two jobs ran under Codex (`AI_CLI=codex` in
+`lib/agy-json.mjs` — same prompts, same cache, read-only sandbox):
+
+- **Off-topic NOT GIVEN.** "Auroras on Jupiter are much larger than those on
+  Earth" reuses the passage's words around a subject it never names, so it
+  clears the 25% word-overlap bar and is dismissed on sight. `repair-not-given
+  --screen` has a reader flag those: 26 in 140 drills. 24 rewrites passed the
+  gates; 6 were rejected by hand (two risked being TRUE, four were clumsy), 18
+  written. Rerun with `--skip` — the reviewer's rejections are not stored, and
+  the 20 from the first pass were recovered from its log.
+- **View-framed YNGN.** 11 drills over factual passages asked "The writer
+  believes…". `retype-factual-yngn --reword` restates each as the plain claim,
+  and a blind judge must reach the mapped verdict (YES→TRUE, NO→FALSE); 10
+  passed and were retyped. The eleventh, why-we-yawn, failed because its key
+  was wrong: "yawning in a meeting is a sign of extreme exhaustion" was keyed
+  NOT GIVEN over a passage that says it is "just" the brain cooling. Fixed by
+  hand.
+
+Still open: multi-select passages split one pair per drill, which fold
+naturally into full-length passages with several question groups.
+
 ## Submitting is its own corpus check, and its own failure surface
 
 **`drills:audit` judges how a drill is made; `drills:audit-submit` asks the
@@ -181,6 +244,16 @@ and so nobody ships a highlight that is wrong more often than right. A wrong
 highlight is worse than an absent one: it teaches the passage says something it
 does not.
 
+**And then it was authored (2026-09-25).** `drills:backfill-evidence` gives agy
+one drill at a time with the passage, every question and its key, and keeps a
+quote only if it is verbatim in the passage, sits in the paragraph a
+paragraph-keyed answer names, and — for "choose TWO" — comes one per correct
+letter. 2,106 items in 474 drills, none refused by those checks; a hand read of
+28 found one weak pick and no wrong one. Two traps worth knowing: agy keys its
+JSON `"Q3"` about as often as `"3"`, and a lookup on `"3"` alone silently
+discarded nearly every answer as "no quote"; and a quote that is verbatim can
+still be the wrong sentence, which only reading catches (`--show` prints them).
+
 ## The options have to reach the screen
 
 **An option stored as a map is an option that never renders.** `options` is
@@ -248,6 +321,20 @@ a `short_answer` key on the joiner and on a trailing year before giving up, and
 requires every *part* to be verbatim. A completion gap gets no such licence: it
 is one contiguous lift by definition, which is why "3.3 million years ago
 Lomekwi" — passage words in an order the passage never uses — still fails.
+
+**Reversed on 2026-09-25: an over-long alternate is dropped, not kept.**
+`repair-long-keys` kept the long form beside the short one so nothing that
+used to score stopped scoring — "heat" / "heat from the sun" under THREE WORDS.
+But the exam marks the long form wrong, so a drill that accepts it rewards the
+exact habit that loses the mark. 42 such keys in 38 drills, found only because
+the rule was being read from `group.wordLimit` — which 132 groups never set,
+printing the limit in their instructions alone. The validator now reads the
+instructions when the field is empty and fails any accepted alternate over the
+limit, not just a key with no fitting form; `drills:repair-word-limits` drops
+the long alternates and fills `wordLimit` from the prose. Two keys needed a
+hand decision: the passage's "over one metre per day" became the answer to a
+reworded question ("How much can some bamboo species grow in a single day?"),
+and spacesuit labels shortened to the span that still names the part.
 
 ## Punctuation is the candidate's business
 

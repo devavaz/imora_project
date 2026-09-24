@@ -81,6 +81,11 @@ let warnings = 0;
 
 function err(msg)  { console.log(`  ERROR: ${msg}`); errors++; }
 function warn(msg) { console.log(`  WARN:  ${msg}`); warnings++; }
+/**
+ * A rule added after the corpus shipped: it stops a new draft, and only warns
+ * on a published drill so `drills:audit` can still sweep what is left.
+ */
+function draftErr(msg) { live ? warn(msg) : err(msg); }
 
 // Top-level fields
 if (!raw.id)             err("missing id");
@@ -120,6 +125,38 @@ if (!raw.difficulty)     warn("missing difficulty (should be easy|medium|hard)")
 if (!["easy","medium","hard",undefined].includes(raw.difficulty)) err(`invalid difficulty "${raw.difficulty}"`);
 if (!raw.topic)          warn("missing topic");
 if (!raw.source)         warn("missing source");
+
+// A source is printed to the learner as "Adapted from …", so it has to be a
+// page the passage was actually taken from. 624 published drills carried
+// `ai-gen:` URLs that 404ed, were bare homepages, or ended in placeholder ids
+// (`-12345`, `pone.0123456`) that The Conversation and PLOS resolve to
+// unrelated articles. A passage written for Imora says so: `source: "original"`.
+// drills:repair-sources has the fuller check (it also compares page titles).
+if (typeof raw.source === "string" && raw.source.startsWith("ai-gen:")) {
+  const url = /(https?:\/\/.+?)(?::\d{4}-\d{2}-\d{2})?$/.exec(raw.source)?.[1];
+  let path = "";
+  try { path = url ? new URL(url).pathname.replace(/\/+$/, "") : ""; } catch { /* not a URL */ }
+  if (!url || !path) {
+    draftErr(`source "${raw.source}" names no article — cite the page the passage came from, or use "original"`);
+  } else if (/(?:-|\.|\/)(?:0?12345|123456|987654|[1-9]0{4,})\b/.test(url)) {
+    draftErr(`source URL ${url} ends in a placeholder id — cite the page actually fetched, or use "original"`);
+  } else if (!live) {
+    // Network check on drafts only; the audit sweeps 1,000 live rows.
+    try {
+      const res = await fetch(url, {
+        redirect: "follow",
+        signal: AbortSignal.timeout(20_000),
+        headers: { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0 Safari/537.36" },
+      });
+      const landed = new URL(res.url).pathname.replace(/\/+$/, "");
+      if (res.status !== 200) err(`source URL ${url} answers HTTP ${res.status} — cite a page that exists, or use "original"`);
+      else if (landed.toLowerCase() !== path.toLowerCase())
+        err(`source URL ${url} redirects to ${res.url} — cite the page itself, or use "original"`);
+    } catch (e) {
+      err(`source URL ${url} is unreachable (${e.cause?.code ?? e.name}) — cite a page that can be checked, or use "original"`);
+    }
+  }
+}
 
 // data.passage
 const passage = raw.data?.passage;
@@ -387,12 +424,22 @@ function parseWordLimit(wl) {
   return null;
 }
 
-/** Split alternates: arrays, "a / b", "a OR b". */
+/**
+ * Split alternates: arrays, "a / b", "a OR b" — then read the book's optional
+ * brackets the way the scorer's `expandKey` does: "(the) harbour" is
+ * "harbour" or "the harbour", "waterfall(s)" is either spelling.
+ */
 const answerVariants = (a) =>
-  (Array.isArray(a) ? a : [a]).flatMap((v) => String(v).split(/\s*\/\s*|\s+OR\s+/i));
+  (Array.isArray(a) ? a : [a])
+    .flatMap((v) => String(v).split(/\s*\/\s*|\s+OR\s+/i))
+    .flatMap((v) => (/[()]/.test(v) ? [v.replace(/\s*\([^)]*\)\s*/g, " ").trim(), v.replace(/[()]/g, "")] : [v]));
 
 if (group && passageBody && answers && typeof answers === "object") {
-  const limit = parseWordLimit(group.wordLimit);
+  // The instructions are what the student reads, so they count when the
+  // wordLimit field was never set — 72 live drills had the rule on screen and
+  // nothing checking their keys against it.
+  const limitText = group.wordLimit || group.instructions;
+  const limit = parseWordLimit(limitText);
 
   for (const [num, raw] of Object.entries(answers)) {
     const variants = answerVariants(raw);
@@ -430,8 +477,13 @@ if (group && passageBody && answers && typeof answers === "object") {
           if (limit.allowsNumber) toks = toks.filter((t) => !/^[\d.,%-]+$/.test(t));
           return toks.length;
         };
-        if (variants.every((v) => count(v) > limit.max)) {
-          err(`answers[${num}]=${JSON.stringify(raw)} exceeds wordLimit "${group.wordLimit}" — a student obeying the instructions cannot produce it`);
+        const over = variants.filter((v) => count(v) > limit.max);
+        if (over.length === variants.length) {
+          err(`answers[${num}]=${JSON.stringify(raw)} exceeds the word limit "${limitText}" — a student obeying the instructions cannot produce it`);
+        } else if (over.length) {
+          // An over-long alternate is not leniency: the exam marks that answer
+          // wrong, so accepting it here teaches the habit that loses the mark.
+          err(`answers[${num}] accepts ${JSON.stringify(over)}, over the word limit "${limitText}" — the exam marks that wrong; drop it`);
         }
       }
     }
@@ -705,8 +757,32 @@ if (group && passageBody && answers && typeof answers === "object") {
   if (group.type === "true_false_not_given" || group.type === "yes_no_not_given") {
     const vals = Object.values(answers).map((v) => String(v).toUpperCase());
     if (vals.length >= 4 && new Set(vals).size === 1) err(`all ${vals.length} answers are "${vals[0]}"`);
-    else if (vals.length >= 5 && !vals.includes("NOT GIVEN"))
-      warn(`${vals.length} items and no NOT GIVEN — the NOT GIVEN judgement is the whole point of the type`);
+    else if (vals.length >= 4 && !vals.includes("NOT GIVEN"))
+      draftErr(`${vals.length} items and no NOT GIVEN — the NOT GIVEN judgement is the whole point of the type`);
+  }
+
+  // The keyed option must not be findable by length. "Pick the longest" is a
+  // taught trick, and 41% of the corpus's four-option keys were the uniquely
+  // longest option (chance: 25%) until drills:repair-mc-distractors.
+  if (group.type === "multiple_choice") {
+    const items = group.items ?? [];
+    const longest = items.filter((it) => {
+      const opts = optionsOf(it.options);
+      const keyed = opts.find((o) => o.label === answers[String(it.number)]);
+      return keyed && opts.length > 2 && opts.every((o) => o === keyed || String(o.text).length < String(keyed.text).length);
+    });
+    if (items.length && longest.length > items.length / 2)
+      draftErr(`the right answer is the longest option in ${longest.length} of ${items.length} questions (Q${longest.map((it) => it.number).join(", Q")}) — make a wrong option at least as long`);
+  }
+  if (group.type === "multiple_choice_multi") {
+    const first = group.items?.[0];
+    const opts = optionsOf(group.choices?.length ? group.choices : first?.options);
+    const keys = answers[String(first?.number)];
+    if (Array.isArray(keys) && opts.length >= 4) {
+      const top = [...opts].sort((a, b) => String(b.text).length - String(a.text).length).slice(0, keys.length).map((o) => o.label);
+      if (keys.every((k) => top.includes(k)))
+        draftErr(`the ${keys.length} right answers are the ${keys.length} longest options — make a wrong option at least as long`);
+    }
   }
 }
 

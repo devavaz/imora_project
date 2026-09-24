@@ -70,6 +70,7 @@ import {
   paceVerdict,
 } from "@/lib/drill-pace";
 import { markDrillDone } from "@/lib/completed-drills";
+import { formatDrillSource } from "@/lib/drills/source-label";
 import { buildQuestions, type ReportRun } from "@/lib/exam-report";
 
 // Answers that are labels, not passage text — can't be searched in the passage.
@@ -129,18 +130,6 @@ interface DrillRunnerProps {
   type: QuestionType;
   label: string;
   backHref?: string;
-}
-
-// Turn a raw drill source into a clean attribution. Daily drills carry
-// "ai-gen:<provider>:<url>:<date>" — show just "Adapted from <Provider>".
-function formatSource(src: string | null | undefined): string {
-  if (!src) return "";
-  if (src.startsWith("ai-gen:")) {
-    const provider = src.slice("ai-gen:".length).split(":")[0].replace(/[-_]+/g, " ").trim();
-    if (!provider) return "Adapted from an open-licensed source";
-    return `Adapted from ${provider.replace(/\b\w/g, (c) => c.toUpperCase())}`;
-  }
-  return src;
 }
 
 function parseGroupRange(range: unknown): [number, number] | null {
@@ -1058,9 +1047,9 @@ export function DrillRunner({ drills, type, label, backHref: backHrefProp }: Dri
                       })}
                     </div>
 
-                    {formatSource(current.source) ? (
+                    {formatDrillSource(current.source) ? (
                       <p className="pt-4 text-[13px] italic text-[#767676]">
-                        {formatSource(current.source)}
+                        {formatDrillSource(current.source)}
                       </p>
                     ) : null}
                   </section>

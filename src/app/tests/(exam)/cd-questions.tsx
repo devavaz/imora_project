@@ -57,6 +57,7 @@ import {
 } from "./reading/blank-inputs";
 import { parseFlowChartSteps } from "./reading/flow-chart-parse";
 import { ContextBlock } from "./reading/context-block";
+import { EvidenceToggle } from "./reading/question-chrome";
 import {
   DEFAULT_LAYOUT_PROFILE,
   type LayoutProfile,
@@ -978,9 +979,28 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
     adminSlotId,
     layout = DEFAULT_LAYOUT_PROFILE,
     module = "listening",
+    onExplainRequest,
   } = props;
 
   const renderType = resolveRenderType(group.type);
+
+  const [openExplain, setOpenExplain] = useState<number | null>(null);
+  /** The evidence toggle for question `qNum`, or nothing when it was right. */
+  const evidenceToggle = (qNum: number) => {
+    if (!submitted || !onExplainRequest) return null;
+    if (isAnswerCorrect(answers[qNum], correctAnswers[qNum])) return null;
+    return (
+      <EvidenceToggle
+        className="ml-[14px] mt-[4px]"
+        open={openExplain === qNum}
+        onToggle={() => {
+          const next = openExplain === qNum ? null : qNum;
+          setOpenExplain(next);
+          onExplainRequest(next);
+        }}
+      />
+    );
+  };
 
   /** Gap-in-prompt renderer shared by sentence/short-answer lists. */
   const promptWithBox = (item: QuestionItem) => {
@@ -1281,6 +1301,7 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
                       );
                     })}
                   </div>
+                  {evidenceToggle(item.number)}
                 </div>
               );
             })}
@@ -1361,6 +1382,7 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
                       );
                     })}
                   </div>
+                  {!isExample && evidenceToggle(item.number)}
                 </div>
               );
             })}
@@ -1458,6 +1480,7 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
                 );
               })}
             </div>
+            {evidenceToggle(group.range[0])}
           </div>
         </CdGroup>
       );

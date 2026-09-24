@@ -195,6 +195,7 @@ and each exists because the defect it fixes had shipped:
 | Script | npm | What it repairs |
 |---|---|---|
 | `repair-question-order.mjs` | `drills:repair-order` | Items out of question order |
+| `reorder-by-evidence.mjs` | `drills:reorder-by-evidence` | Questions out of *passage* order, placed by where their evidence sits |
 | `repair-items.mjs` | `drills:repair-items` | Items missing from a group's range |
 | `repair-multi-select.mjs` | `drills:repair-multi-select` | One multi-select group holding several pools |
 | `repair-mc-options.mjs` | `drills:repair-mc-options` | Item options stored as a map, so no option renders |
@@ -202,6 +203,22 @@ and each exists because the defect it fixes had shipped:
 | `repair-long-keys.mjs` | `drills:repair-long-keys` | Keys no limit can fit, and the questions behind them |
 | `repair-matching-choices.mjs` | `drills:repair-matching-choices` | matching_information groups with no option pool of their own |
 | `repair-passage-shape.mjs` | `drills:repair-passage-shape` | Too-few paragraphs, heading lists with no distractor, letters stuck in the prose |
+| `repair-sources.mjs` | `drills:repair-sources` | "Adapted from …" over URLs that 404, redirect elsewhere or name nothing → `original` |
+| `factcheck-passages.mjs` | `drills:factcheck` | False claims in passages written without a source; applies only verdicts recorded in `factcheck-decisions.json` |
+| `repair-mc-distractors.mjs` | `drills:repair-mc-distractors` | Multiple-choice keys findable by being the longest option |
+| `balance-mc-lengths.mjs` | `drills:balance-mc-lengths` | …and the overshoot: keys never the longest, brought back to ~25% |
+| `retype-factual-yngn.mjs` | `drills:retype-factual-yngn` | Yes/No/Not Given over passages with no writer's view → True/False/Not Given |
+| `repair-not-given.mjs` | `drills:repair-not-given` | TFNG/YNGN sets with too few NOT GIVENs, or unrelated ones |
+| `backfill-evidence.mjs` | `drills:backfill-evidence` | Label-answer items with no `evidence`, so "why?" highlights nothing |
+
+The seven below `repair-passage-shape` ask antigravity-cli through
+`lib/agy-json.mjs`, which runs calls in parallel, caches every answer under
+`.tmp/agy-cache/` (so a dry run and the `--write` after it see the same text,
+and a run cut short resumes), and stops the run when agy's usage cap hits.
+`AI_CLI=codex` sends the same prompts to the Codex CLI instead (read-only
+sandbox, same cache), so a capped run can finish without re-asking anything.
+Every AI edit passes a mechanical check before it is written, and the ones
+that change a question also pass a blind re-solve that never sees the key.
 
 `drills:audit` (`audit-corpus.mjs`) runs `validate-reading-drill` over every
 published drill and groups the findings by rule. `validate-reading-drill` is
