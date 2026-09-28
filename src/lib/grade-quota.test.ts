@@ -4,12 +4,16 @@ import {
   canGradeToday,
   freeGradeMonthlyLimit,
   gradeDailyLimit,
+  gradeDayKey,
+  gradeMonthKey,
   gradeModuleUsed,
   gradeModuleUsedMonth,
   gradePeriodForTier,
   gradeTierLimit,
+  gradeTierOf,
   nextGradeUsage,
   nextGradeUsageIn,
+  refundGradeUsageIn,
 } from "./grade-quota";
 
 describe("gradeDailyLimit", () => {
@@ -20,12 +24,12 @@ describe("gradeDailyLimit", () => {
 });
 
 describe("tier budgets", () => {
-  it("free gets nothing — AI grading is Pro-only — and Pro gets 6/day", () => {
+  it("free gets nothing — AI grading is Pro-only — and Pro gets 50 a month per module", () => {
     expect(gradePeriodForTier(false)).toBe("month");
-    expect(gradePeriodForTier(true)).toBe("day");
+    expect(gradePeriodForTier(true)).toBe("month");
     expect(gradeTierLimit(false)).toBe(freeGradeMonthlyLimit());
     expect(gradeTierLimit(false)).toBe(0);
-    expect(gradeTierLimit(true)).toBe(6);
+    expect(gradeTierLimit(true)).toBe(50);
   });
 
   it("refuses a free account before any usage exists", () => {
@@ -186,5 +190,71 @@ describe("nextGradeUsage", () => {
       speaking: 1,
       count: 2,
     });
+  });
+});
+
+describe("period keys follow Tashkent (UTC+5)", () => {
+  it("turns the day over at local midnight, not at 05:00", () => {
+    expect(gradeDayKey(new Date("2026-09-29T18:59:59Z"))).toBe("2026-09-29");
+    expect(gradeDayKey(new Date("2026-09-29T19:00:00Z"))).toBe("2026-09-30");
+  });
+
+  it("turns the month over at local midnight on the 1st", () => {
+    expect(gradeMonthKey(new Date("2026-09-30T18:59:59Z"))).toBe("2026-09");
+    expect(gradeMonthKey(new Date("2026-09-30T19:00:00Z"))).toBe("2026-10");
+  });
+});
+
+describe("refundGradeUsageIn", () => {
+  const day = "2026-09-29";
+
+  it("hands back one grade of the refunded module only", () => {
+    const usage = { day, count: 5, writing: 3, speaking: 2 };
+    expect(refundGradeUsageIn(usage, "day", day, "speaking")).toEqual({
+      day,
+      writing: 3,
+      speaking: 1,
+      count: 4,
+    });
+  });
+
+  it("undoes exactly what a reservation took", () => {
+    const before = { day, count: 2, writing: 2, speaking: 0 };
+    const reserved = { ...before, ...nextGradeUsageIn(before, "day", day, "writing") };
+    expect({ ...reserved, ...refundGradeUsageIn(reserved, "day", day, "writing") }).toEqual(before);
+  });
+
+  it("never goes below zero or reaches into another period", () => {
+    expect(refundGradeUsageIn({ day, count: 0, writing: 0 }, "day", day, "writing")).toBeNull();
+    expect(refundGradeUsageIn({ day: "2026-09-28", count: 4, writing: 4 }, "day", day, "writing")).toBeNull();
+    expect(refundGradeUsageIn(null, "month", "2026-09", "writing")).toBeNull();
+  });
+
+  it("works on the monthly counters", () => {
+    const usage = { day, count: 0, month: "2026-09", writingMonth: 4, speakingMonth: 1 };
+    expect(refundGradeUsageIn(usage, "month", "2026-09", "writing")).toEqual({
+      month: "2026-09",
+      writingMonth: 3,
+      speakingMonth: 1,
+      monthCount: 4,
+    });
+  });
+});
+
+describe("invite trials get a taste, not the allowance", () => {
+  it("reads the tier from Pro and the plan", () => {
+    expect(gradeTierOf(false, null)).toBe("free");
+    expect(gradeTierOf(false, "invite-trial")).toBe("free");
+    expect(gradeTierOf(true, "invite-trial")).toBe("trial");
+    expect(gradeTierOf(true, "invite-reward")).toBe("pro");
+    expect(gradeTierOf(true, "pro-monthly")).toBe("pro");
+    expect(gradeTierOf(true, null)).toBe("pro");
+  });
+
+  it("caps a trial at 5 per module, monthly like everyone else", () => {
+    expect(gradeTierLimit("trial")).toBe(5);
+    expect(gradeTierLimit("pro")).toBe(50);
+    expect(gradeTierLimit("free")).toBe(0);
+    expect(gradePeriodForTier("trial")).toBe("month");
   });
 });

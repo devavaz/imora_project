@@ -1,10 +1,16 @@
 /**
  * AI-grade budgets (writing + speaking, separate counters).
  *
- * Two reset cadences by tier:
+ * Both tiers are billed per calendar **month**:
  *  - Free: **0** — AI grading is Pro-only (env GRADE_FREE_MONTHLY to re-open it;
  *    production also needs GRADE_FREE_UNTIL — see `freeGradeMonthlyLimit`).
- *  - Pro:  6 per module per **day** (env GRADE_PRO_DAILY).
+ *  - Trial: 5 writing + 5 speaking (env GRADE_TRIAL_MONTHLY) — see `gradeTierOf`.
+ *  - Pro:  50 writing + 50 speaking per month (env GRADE_PRO_MONTHLY).
+ *
+ * Pro was 6 per module per day — up to ~180 a month each, far past what a
+ * candidate writes (8-15 essays a month), so the cap bounded nothing a real
+ * reader does while leaving the Gemini bill open-ended. A monthly allowance
+ * lets a reader do a heavy week before the exam and still caps the spend.
  *
  * Free used to get 50 per module per month, which no real candidate ever
  * exhausted (a student writes 8-15 essays a month), so the paywall never
@@ -15,10 +21,33 @@
  *
  * The daily helpers below are still used by the chat budget (ai-quota) and the
  * Pro grade path; the monthly/period-aware helpers layer on top for the free tier.
+ * Days and months are Tashkent's (UTC+5) — see `gradeDayKey`.
  */
+
+import { INVITE_TRIAL_PLAN } from "@/lib/invites/config";
 
 export type GradeModule = "writing" | "speaking";
 export type GradePeriod = "day" | "month";
+export type GradeTier = "free" | "trial" | "pro";
+
+/**
+ * Which grading allowance an account has.
+ *
+ * An invite trial is Pro for seven days, and it used to carry Pro's whole
+ * allowance — 50 + 50 grades for making an account. Every account can invite
+ * twenty more, so a script that signs up accounts through its own invite
+ * links is a farm of free Gemini calls. A trial is for *seeing* the grader,
+ * which five of each does; paid Pro, and the inviter's reward days (earned
+ * only when a friend actually pays), keep the full allowance.
+ */
+export function gradeTierOf(isPro: boolean, plan?: string | null): GradeTier {
+  if (!isPro) return "free";
+  return plan === INVITE_TRIAL_PLAN ? "trial" : "pro";
+}
+
+function asTier(tier: GradeTier | boolean): GradeTier {
+  return typeof tier === "boolean" ? (tier ? "pro" : "free") : tier;
+}
 
 /** @deprecated free tier is now billed monthly — kept for env back-compat. */
 export function freeGradeDailyLimit(): number {
@@ -26,6 +55,7 @@ export function freeGradeDailyLimit(): number {
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
 }
 
+/** @deprecated Pro is billed monthly now — see `proGradeMonthlyLimit`. */
 export function proGradeDailyLimit(): number {
   const n = Number(process.env.GRADE_PRO_DAILY);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 6;
@@ -58,24 +88,57 @@ export function freeGradeMonthlyLimit(now: Date = new Date()): number {
   return Math.floor(n);
 }
 
-/** Which reset cadence applies to a tier: Pro = daily, Free = monthly. */
-export function gradePeriodForTier(isPro: boolean): GradePeriod {
-  return isPro ? "day" : "month";
+/** Pro monthly cap per module (writing + speaking counted separately). */
+export function proGradeMonthlyLimit(): number {
+  const n = Number(process.env.GRADE_PRO_MONTHLY);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 50;
 }
 
-/** Per-module cap for a tier in its period: Pro 6/day, Free 0 (Pro-only). */
-export function gradeTierLimit(isPro: boolean): number {
-  return isPro ? proGradeDailyLimit() : freeGradeMonthlyLimit();
+/** Invite-trial cap per module — the whole trial fits inside one month. */
+export function trialGradeMonthlyLimit(): number {
+  const n = Number(process.env.GRADE_TRIAL_MONTHLY);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 5;
 }
 
-/** UTC calendar day key — stable for server quotas. */
+/**
+ * Which reset cadence applies to a tier. Both are monthly; the parameter and
+ * the `"day"` period stay because the daily arithmetic is shared with the chat
+ * budget and the profile API still reports the period to shipped clients.
+ */
+export function gradePeriodForTier(_tier: GradeTier | boolean): GradePeriod {
+  return "month";
+}
+
+/** Per-module cap for a tier in its period: Pro 50/month, trial 5, Free 0 (Pro-only). */
+export function gradeTierLimit(tier: GradeTier | boolean): number {
+  const t = asTier(tier);
+  if (t === "pro") return proGradeMonthlyLimit();
+  if (t === "trial") return trialGradeMonthlyLimit();
+  return freeGradeMonthlyLimit();
+}
+
+/**
+ * Budgets turn over at midnight in Tashkent, not in UTC. The readers are in
+ * Uzbekistan, and a UTC day ends at 05:00 there — the month would turn over
+ * at 05:00 on the 1st, and a reader who checked at 04:00 would be told "next
+ * month" about a reset that was an hour away.
+ * Uzbekistan has kept a fixed UTC+5 with no daylight saving since 1992, so a
+ * constant offset is exact and needs no time-zone database.
+ */
+const QUOTA_UTC_OFFSET_MS = 5 * 60 * 60 * 1000;
+
+function quotaClock(now: Date): string {
+  return new Date(now.getTime() + QUOTA_UTC_OFFSET_MS).toISOString();
+}
+
+/** Tashkent calendar day key (YYYY-MM-DD) — stable for server quotas. */
 export function gradeDayKey(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 10);
+  return quotaClock(now).slice(0, 10);
 }
 
-/** UTC calendar month key (YYYY-MM). */
+/** Tashkent calendar month key (YYYY-MM). */
 export function gradeMonthKey(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 7);
+  return quotaClock(now).slice(0, 7);
 }
 
 /** Period key for a tier's cadence. */
@@ -215,4 +278,28 @@ export function nextGradeUsageIn(
     speakingMonth: nextSpeaking,
     monthCount: nextWriting + nextSpeaking,
   };
+}
+
+/**
+ * Pure: partial usage doc that hands back one grade reserved for this period —
+ * the call it paid for failed, or heard no speech. Null when there is nothing
+ * to hand back (the period has turned over, or the counter is already zero),
+ * so a refund can never push a counter below zero or into a new period.
+ */
+export function refundGradeUsageIn(
+  usage: GradeUsageDoc | null | undefined,
+  period: GradePeriod,
+  key: string,
+  module: GradeModule = "writing",
+): Partial<GradeUsageDoc> | null {
+  const used = gradeModuleUsedIn(usage, module, period, key);
+  if (used <= 0) return null;
+  if (period === "day") {
+    const writing = gradeModuleUsed(usage, "writing", key) - (module === "writing" ? 1 : 0);
+    const speaking = gradeModuleUsed(usage, "speaking", key) - (module === "speaking" ? 1 : 0);
+    return { day: key, writing, speaking, count: writing + speaking };
+  }
+  const writing = gradeModuleUsedMonth(usage, "writing", key) - (module === "writing" ? 1 : 0);
+  const speaking = gradeModuleUsedMonth(usage, "speaking", key) - (module === "speaking" ? 1 : 0);
+  return { month: key, writingMonth: writing, speakingMonth: speaking, monthCount: writing + speaking };
 }

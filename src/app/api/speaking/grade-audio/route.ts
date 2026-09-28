@@ -1,9 +1,17 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth-server";
-import { gradeSpeakingAudio } from "@/lib/grade-audio";
+import {
+  gradeSpeakingAudio,
+  MAX_SPEAKING_AUDIO_SECONDS,
+  speakingAudioSeconds,
+} from "@/lib/grade-audio";
 import { gradeMock, gradeMockEnabled, speakingTranscriptMock } from "@/lib/grade-mock";
-import { assertGradeQuota, incrementGradeQuota } from "@/lib/grade-quota-server";
-import { getUserIsPro } from "@/lib/pro/session";
+import {
+  assertGradeAccess,
+  refundGradeQuota,
+  reserveGradeQuota,
+} from "@/lib/grade-quota-server";
+import { getUserGradeTier } from "@/lib/pro/session";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { recordGradedBand } from "@/lib/grade-band-receipt";
 import {
@@ -55,10 +63,10 @@ const MIME_MAP: Record<string, string> = {
  *
  * Unlike `/api/grade` there is no cache in front of the model: no two
  * recordings are byte-identical, so a cache key would never hit. The budget
- * is the same wallet, though — the `speaking` module counter, checked before
- * the Gemini call and counted after a successful one. A clip the model heard
- * no speech in is answered 422 and NOT counted: silence must not spend one of
- * a free account's fifty monthly grades.
+ * is the same wallet, though — the `speaking` module counter, reserved before
+ * the Gemini call and handed back if it fails. A clip the model heard no
+ * speech in is answered 422 and handed back too: silence must not spend one
+ * of a Pro reader's fifty monthly grades.
  */
 export async function POST(request: Request) {
   const user = await getUser();
@@ -113,7 +121,11 @@ export async function POST(request: Request) {
       });
     }
 
-    const isPro = await getUserIsPro(user.uid);
+    const tier = await getUserGradeTier(user.uid);
+    const isPro = tier !== "free";
+    // Refuse a free account before the length check below spends a round trip.
+    const access = assertGradeAccess(tier, "speaking");
+    if (!access.ok) return access.response;
 
     // Burst rate limit (per 5 min) — same headroom as /api/grade.
     const limited = await checkRateLimit(callerKey(request, user.uid), {
@@ -125,19 +137,48 @@ export async function POST(request: Request) {
     });
     if (limited) return limited;
 
-    // Billable budget (Free 50/month, Pro 6/day, module "speaking") — check
-    // only; count after a successful, speech-bearing grade.
-    const quota = await assertGradeQuota(user.uid, isPro, "speaking");
-    if (!quota.ok) return quota.response;
-
+    // Billable budget (Free 0, Pro 50/month, module "speaking") — reserved
+    // before the call; handed back if it fails or hears no speech.
     const audioBase64 = Buffer.from(await audio.arrayBuffer()).toString("base64");
 
-    const result = await gradeSpeakingAudio({ taskType, prompt, audioBase64, mimeType });
+    // The byte cap above does not bound the bill: Gemini charges audio by the
+    // second, and low-bitrate audio fits an hour in 4MB. Measured before the
+    // grade is reserved, so a refusal costs the reader nothing.
+    let seconds: number;
+    try {
+      seconds = await speakingAudioSeconds({ audioBase64, mimeType });
+    } catch (e) {
+      console.warn("[grade-audio] duration check failed", e instanceof Error ? e.message : e);
+      return apiUnavailable("Grading is temporarily unavailable. Try again in a moment.");
+    }
+    if (seconds > MAX_SPEAKING_AUDIO_SECONDS) {
+      return NextResponse.json(
+        {
+          error: "Recording too long. Keep answers under two minutes.",
+          code: "TOO_LONG",
+          seconds: Math.round(seconds),
+          limit: MAX_SPEAKING_AUDIO_SECONDS,
+        },
+        { status: 413 },
+      );
+    }
+
+    const quota = await reserveGradeQuota(user.uid, tier, "speaking");
+    if (!quota.ok) return quota.response;
+
+    let result: Awaited<ReturnType<typeof gradeSpeakingAudio>>;
+    try {
+      result = await gradeSpeakingAudio({ taskType, prompt, audioBase64, mimeType });
+    } catch (e) {
+      await refundGradeQuota(user.uid, "speaking", quota.period);
+      throw e;
+    }
 
     // Fewer than five heard words is a mic problem, not an answer. Say so,
     // and leave the budget alone.
     const words = result.transcript.trim().split(/\s+/).filter(Boolean);
     if (words.length < 5) {
+      await refundGradeQuota(user.uid, "speaking", quota.period);
       return NextResponse.json(
         {
           error:
@@ -148,8 +189,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const used = await incrementGradeQuota(user.uid, "speaking", quota.period);
-    const remaining = used < 0 ? -1 : Math.max(0, quota.limit - used);
+    const remaining = quota.remaining;
 
     // The ceiling the practice session may claim — see
     // `lib/grade-band-receipt.ts`. Awaited rather than deferred: this route

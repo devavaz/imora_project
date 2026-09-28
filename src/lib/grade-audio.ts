@@ -48,6 +48,54 @@ export function speakingModelId(): string {
   );
 }
 
+/**
+ * The longest recording the grader will listen to. The recorder stops at two
+ * minutes; the extra thirty seconds is slack for container padding.
+ */
+export const MAX_SPEAKING_AUDIO_SECONDS = 150;
+
+/** Gemini bills audio at a flat 32 tokens a second, whatever the bitrate. */
+const AUDIO_TOKENS_PER_SECOND = 32;
+
+/**
+ * How long a recording is, as Gemini will bill it — asked of Gemini's own
+ * `countTokens`, which is free.
+ *
+ * The byte cap alone does not bound the bill. Audio is billed by *duration*,
+ * and 4MB of low-bitrate Opus is over an hour of it: a two-minute answer is
+ * ~3,800 tokens, an hour is ~115,000, for the same one grade off the
+ * allowance. Parsing duration ourselves would mean a parser per container, and
+ * MediaRecorder's WebM famously omits it; the model's own count cannot
+ * disagree with the invoice.
+ */
+export async function speakingAudioSeconds(input: {
+  audioBase64: string;
+  mimeType: string;
+}): Promise<number> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error("GEMINI_API_KEY not configured");
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${speakingModelId()}:countTokens`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        contents: [
+          { parts: [{ inlineData: { mimeType: input.mimeType, data: input.audioBase64 } }] },
+        ],
+      }),
+    },
+  );
+  if (!res.ok) {
+    const t = await res.text();
+    throw new Error(`Gemini countTokens ${res.status}: ${t.slice(0, 200)}`);
+  }
+  const data = (await res.json()) as { totalTokens?: unknown };
+  const tokens = Number(data.totalTokens);
+  if (!Number.isFinite(tokens) || tokens < 0) throw new Error("Gemini countTokens: no count");
+  return tokens / AUDIO_TOKENS_PER_SECOND;
+}
+
 export async function gradeSpeakingAudio(
   input: SpeakingAudioInput,
 ): Promise<SpeakingAudioResult> {

@@ -227,6 +227,22 @@ export function writingLength(taskType?: string): { min: number; max?: number } 
   return { min: isTask2(taskType) ? 250 : 150 };
 }
 
+/**
+ * The most words the grader will take for one response — a hard refusal, not
+ * a marking rule (that is `writingLength`'s `max`).
+ *
+ * Every word is paid for in Gemini input, and the grade is a monthly
+ * allowance rather than a per-word price, so without a ceiling one grade can
+ * be made as expensive as the sender likes. The numbers are far above any
+ * real answer — a strong Task 2 runs 280-380 words, a two-minute Part 2 about
+ * 250-300 — so an honest reader never meets them, while a pasted book does.
+ */
+export function gradeWordCeiling(module: "writing" | "speaking", taskType?: string): number {
+  if (module === "speaking") return 500;
+  if (isIntroduction(taskType)) return 150;
+  return isTask2(taskType) ? 600 : 400;
+}
+
 /** The floor alone — what the report prints under the word count. */
 export function writingWordMinimum(taskType?: string): number {
   return writingLength(taskType).min;
@@ -283,8 +299,8 @@ export function overallFromCriteria(bands: readonly number[]): number {
  * or there is no grade.
  *
  * Throwing is the whole point: the route's catch returns an error, the durable
- * write never happens, and `incrementGradeQuota` — which runs only after a
- * success — never charges for it, so the candidate keeps the attempt.
+ * write never happens, and the route hands the reserved grade back with
+ * `refundGradeQuota`, so the candidate keeps the attempt.
  */
 export function assertCompleteRubric(
   scored: readonly { name: string; band: number }[],

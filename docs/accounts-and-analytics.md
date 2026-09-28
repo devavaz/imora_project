@@ -81,9 +81,16 @@ which is what keeps it out of revenue *and* out of the invite economy.
 ## AI grading is Pro-only
 
 `gradeTierLimit(false)` is **0**. Free accounts get no AI writing or speaking
-grades at all; Pro gets 6 per module per day.
+grades at all; Pro gets **50 writing and 50 speaking per month**
+(`GRADE_PRO_MONTHLY`). Pro used to be 6 per module per day — up to ~180 a
+month each, a cap that bounded nothing a real candidate does while leaving the
+Gemini bill open-ended. Months turn over at midnight on the 1st, **Tashkent**
+time (fixed UTC+5), not UTC. The gate covers cached
+grades too: a cached band costs nothing and is not counted, but a free account
+still gets the paywall rather than somebody else's grade for a pasted essay.
+`GRADE_MOCK` is ignored when `VERCEL_ENV=production`.
 
-It was 50 per module per *month*, which no real candidate ever exhausted — a
+Free was 50 per module per *month*, which no real candidate ever exhausted — a
 student writes 8–15 essays a month — so the paywall never arrived and the
 Gemini spend bought no conversion. The monthly machinery is kept rather than
 deleted: `GRADE_FREE_MONTHLY` re-opens an allowance without a deploy (a promo,
@@ -94,11 +101,11 @@ day) and switches itself off after that date: `.env.local` carries
 file imported from the wrong source would hand every free account 100 grades a
 month without anyone noticing.
 
-`assertGradeQuota` distinguishes the two zeros. A free account is an **upsell**
+`reserveGradeQuota` distinguishes the two zeros. A free account is an **upsell**
 and the response carries `proOnly: true`, which `useGrade`, the writing exam
 and `GradePanel` read to render `ProPaywall` instead of an amber "couldn't
 grade this" card that reads as a bug and teaches the reader to retry. A *Pro*
-account at zero is a misconfigured `GRADE_PRO_DAILY` — an outage, not an offer.
+account at zero is a misconfigured `GRADE_PRO_MONTHLY` — an outage, not an offer.
 The HTTP status stays 429 and `code` stays `GRADE_LIMIT` on purpose: clients
 route that pair to the Pro screen, and changing either would break the upsell
 on every build already shipped.

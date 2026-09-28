@@ -62,7 +62,7 @@ interface AiUsagePayload {
   speaking?: DailyQuota;
   /** @deprecated use writing — kept for older API payloads */
   grade?: DailyQuota;
-  /** "day" for Pro (6/day), "month" for Free (0 — AI grading is Pro-only) */
+  /** "month" for both tiers (Pro 50/month, Free 0 — AI grading is Pro-only) */
   gradePeriod?: "day" | "month";
   resetsAt?: string;
 }
@@ -103,7 +103,7 @@ export default function ProfilePage() {
   const profile: Profile | null = data?.profile ?? null;
   const isPro = !!(data?.profile?.isPro);
   const aiUsage: AiUsagePayload | null = data?.aiUsage ?? null;
-  const gradePeriod: "day" | "month" = aiUsage?.gradePeriod ?? (isPro ? "day" : "month");
+  const gradePeriod: "day" | "month" = aiUsage?.gradePeriod ?? "month";
   const loading = authLoading || sessionSyncing || isLoading || (!!user && isFetching);
 
   // ── Local preferences (persisted to localStorage) ──
@@ -297,19 +297,19 @@ export default function ProfilePage() {
                     <QuotaMeter
                       label="Writing"
                       used={aiUsage?.writing?.used ?? aiUsage?.grade?.used ?? 0}
-                      limit={aiUsage?.writing?.limit ?? aiUsage?.grade?.limit ?? (isPro ? 6 : 0)}
+                      limit={aiUsage?.writing?.limit ?? aiUsage?.grade?.limit ?? (isPro ? 50 : 0)}
                     />
                     <QuotaMeter
                       label="Speaking"
                       used={aiUsage?.speaking?.used ?? 0}
-                      limit={aiUsage?.speaking?.limit ?? (isPro ? 6 : 0)}
+                      limit={aiUsage?.speaking?.limit ?? (isPro ? 50 : 0)}
                     />
                   </div>
                   {isPro ? (
                     <p className="mt-4 border-t border-border/60 pt-3 text-[11px] font-medium text-muted">
                       {gradePeriod === "month"
                         ? "Resets on the 1st of each month"
-                        : "Resets daily at midnight UTC"}
+                        : "Resets daily at midnight, Tashkent time"}
                     </p>
                   ) : (
                     <button
@@ -839,16 +839,11 @@ function LinkRow({
 }
 
 /**
- * **Six grades a day is a countable number, so it is drawn as six things.**
- * This was a percentage bar with `0 / 6` above it and "6 remaining today"
- * beneath — three lines and two numbers to say a thing the reader could have
- * counted at a glance, and a bar whose 17% steps carry no meaning anyway. Pips
- * make the remaining allowance literal: the eye lands on the gap.
- *
- * The bar is kept for the case that made it necessary — `GRADE_FREE_MONTHLY`
- * can re-open a monthly allowance without a deploy, and fifty pips is a
- * hairline comb. Twelve is the switchover: two rows of six is still countable,
- * anything past it is not.
+ * **A small allowance is drawn as countable pips; a large one as a bar.**
+ * Up to twelve, pips make the remaining allowance literal: the eye lands on
+ * the gap. Pro's fifty a month would be a hairline comb as pips, so past
+ * twelve it is a bar with "N of 50 left" above it. Twelve is the switchover:
+ * two rows of six is still countable, anything past it is not.
  */
 function QuotaMeter({ label, used, limit }: { label: string; used: number; limit: number }) {
   const safeLimit = Math.max(0, limit);

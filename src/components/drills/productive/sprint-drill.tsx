@@ -245,7 +245,7 @@ export default function SprintDrill({
                   <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-700">
                     <Sparkle size={16} weight="fill" /> Band this introduction
                   </p>
-                  <p className="text-xs text-muted">Task Response only, one of your 6 daily grades. Pro.</p>
+                  <p className="text-xs text-muted">Task Response only, one of your monthly AI grades. Pro.</p>
                 </div>
                 <button
                   type="button"

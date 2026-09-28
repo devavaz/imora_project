@@ -185,11 +185,12 @@ performs, against the "fewer round trips" rule above. `auth.telegram.session.pol
 is the one to keep in mind: ~200 polls per login attempt, so sharing it alone
 would outspend every other scope combined.
 
-`/api/grade` is shared for a reason worth not undoing. `assertGradeQuota` reads
-`grade_usage` **without locking** and `incrementGradeQuota` only runs *after*
-Gemini answers, so concurrent submits can all pass the check against the same
-stale count. The burst limit is what bounds that window; the durable quota is
-the budget, not the concurrency guard.
+`/api/grade` is shared for a reason worth not undoing: it caps how fast one
+account can spend Gemini calls, whatever its daily budget. The budget itself is
+no longer racy — `reserveGradeQuota` checks and counts `grade_usage` in one
+locked transaction *before* the call, and `refundGradeQuota` hands the grade
+back if the call fails — so concurrent submits queue on the row instead of all
+passing against the same stale count.
 
 Without the `UPSTASH_*` pair those eleven degrade to per-instance — still
 counted, never uncounted — and `register()` names them at boot
