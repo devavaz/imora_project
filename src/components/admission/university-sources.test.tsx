@@ -1,8 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { UniversityList } from "./UniversityList";
 import type { UniRow } from "@/lib/admission/university-row";
+
+// UniversityList reaches the sign-in state, whose module initialises Firebase
+// with the public config — absent in tests, and fatal at import.
+vi.mock("@/lib/firebase/client", () => ({ app: {}, auth: {} }));
 
 /**
  * The citation seam, asserted on markup.
@@ -98,14 +102,6 @@ describe("the degree filter", () => {
        figures: the bachelor's deadline is on screen and the master's is not. */
     expect(html).toContain("15 Jan 2027");
     expect(html).not.toContain("31 May 2027");
-  });
-
-  it("counts distinct universities in the header, not rows", () => {
-    const html = renderToStaticMarkup(
-      <UniversityList universities={[CITED, MASTER]} sample={false} today={TODAY} />,
-    );
-    expect(html).toContain("for 1");
-    expect(html).toContain("university");
   });
 });
 

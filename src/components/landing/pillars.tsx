@@ -203,7 +203,7 @@ const PILLARS: PillarSpec[] = [
     title: "The university",
     label:
       "The universities list: entry band, tuition and deadline for each, with the university's own page cited behind every figure",
-    caption: "194 universities, with every figure cited.",
+    caption: "309 universities, with every figure cited.",
     detail:
       "Entry band, tuition, scholarships and deadlines for each programme, every one linked to the university’s own page.",
   },

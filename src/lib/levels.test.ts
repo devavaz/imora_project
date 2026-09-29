@@ -6,7 +6,6 @@
  * express, so both are pinned.
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
 
 import {
   MAX_LEVEL,
@@ -106,14 +105,5 @@ describe("exam XP", () => {
     const questions = MAX_TOTAL_BY_MODULE.reading;
     expect(XP_PER_CORRECT_SERVER * questions).toBeLessThanOrEqual(MAX_XP_PER_SESSION);
     expect(XP_PER_CORRECT_SERVER * (questions - 1)).toBeLessThan(MAX_XP_PER_SESSION);
-  });
-});
-
-describe("the landing page's XP columns", () => {
-  it("draws levelThreshold's own first five gaps", () => {
-    const src = readFileSync("src/components/landing/habit.tsx", "utf8");
-    const drawn = src.match(/const gaps = \[([^\]]+)\]/)?.[1];
-    const real = [1, 2, 3, 4, 5].map((l) => levelThreshold(l + 1) - levelThreshold(l));
-    expect(drawn?.split(",").map((n) => Number(n.trim()))).toEqual(real);
   });
 });

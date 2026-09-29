@@ -1,8 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { UniversityList } from "./UniversityList";
 import type { UniRow } from "@/lib/admission/university-row";
+
+// UniversityList reaches the sign-in state, whose module initialises Firebase
+// with the public config — absent in tests, and fatal at import.
+vi.mock("@/lib/firebase/client", () => ({ app: {}, auth: {} }));
 
 /**
  * A deadline that has passed must never be presented as the next one.
