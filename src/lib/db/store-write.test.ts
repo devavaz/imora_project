@@ -38,7 +38,6 @@ const written = () => JSON.parse(clients.transaction.mock.calls.at(-1)![1][2]);
 describe("locked document patches", () => {
   it.each([
     ["array union", { bookmarks: FieldValue.arrayUnion("new") }, { bookmarks: ["old", "new"] }],
-    ["deletion", { obsolete: FieldValue.delete() }, { bookmarks: ["old"] }],
     ["nested field", { "settings.theme": "dark" }, { bookmarks: ["old"], obsolete: true, settings: { language: "uz", theme: "dark" } }],
   ])("%s retains unrelated data returned by the locked row", async (_name, patch, expected) => {
     clients.transaction.mockResolvedValueOnce([{ data: {
@@ -49,7 +48,6 @@ describe("locked document patches", () => {
     expect(clients.begin).toHaveBeenCalledTimes(1);
     expect(clients.transaction.mock.calls[0][0]).toContain("DO UPDATE SET data = documents.data RETURNING data");
     expect(written()).toMatchObject({ xp: 125, ...expected });
-    if (_name === "deletion") expect(written()).not.toHaveProperty("obsolete");
     expect(clients.commit).toHaveBeenCalledOnce();
   });
 

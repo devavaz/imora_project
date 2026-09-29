@@ -1,6 +1,7 @@
 import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { adminStorage } from "@/lib/firebase/admin";
 import { db } from "@/lib/db";
+import { revalidatePath } from "next/cache";
 import { cached, invalidateContentCache } from "@/lib/content-cache";
 import { getR2Client, R2_BUCKET } from "@/lib/r2";
 
@@ -31,7 +32,19 @@ function publicUrlForKey(key: string): string {
 function invalidateForSlot(slot: string) {
   invalidateContentCache("cambridge:asset-overrides");
   const m = slot.match(/^(.+)__test-(\d+)__/);
-  if (m) invalidateContentCache(`cambridge:test:${m[1]}:${m[2]}`);
+  if (m) {
+    invalidateContentCache(`cambridge:test:${m[1]}:${m[2]}`);
+    // The exam pages are ISR (see src/app/tests/(exam)/static-exam.ts) and
+    // bake the image URLs in; drop the four cached pages for this test so the
+    // new image shows on the next visit instead of after the hourly window.
+    for (const skill of ["reading", "listening", "writing", "mock"]) {
+      try {
+        revalidatePath(`/tests/${skill}/${m[1]}/${m[2]}`);
+      } catch {
+        // Outside a Next request context (scripts, tests).
+      }
+    }
+  }
   if (slot.startsWith("drill__")) {
     invalidateContentCache("drills-content");
   }

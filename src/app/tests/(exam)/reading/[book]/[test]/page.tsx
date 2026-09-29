@@ -1,21 +1,23 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
 
-import { getCambridgeTest } from "@/data/cambridge/queries";
-import { forClientExam } from "@/lib/exam-client";
-import { canAccessTestPack } from "@/lib/pro/server";
-import { ProExamGate } from "@/components/ProExamGate";
 import ExamLoading from "../../../loading";
+import { loadStaticExam } from "../../../static-exam";
 
 import { ReadingExamFromQuery } from "./exam-from-query";
 
-// Auth-aware freemium: paid packs call cookies() via canAccessTestPack.
-// Must be force-dynamic — with `revalidate` (ISR) Next 16 throws
-// DYNAMIC_SERVER_USAGE (500) when cookies() runs during static generation.
-// We intentionally do NOT pre-render every test at build time: that forces a
-// Firestore fetch per page (~600 pages), which is slow/flaky at build time and
-// blows past Next's 60s static-generation timeout, failing the Vercel build.
-export const dynamic = "force-dynamic";
+// Statically generated per book/test — see static-exam.ts. The Pro gate no
+// longer runs here: a free pack's page carries its content, a paid pack's page
+// carries none and `GatedExamContent` fetches it from `/api/exams/content`
+// behind the same server-side check. Never read cookies() in this page.
+//
+// ISR, paths at runtime: nothing is prerendered at build (a test read touches
+// Neon for image overrides, and CI builds have no database), each book/test is
+// rendered on its first visit and then served from cache, regenerated in the
+// background at most hourly.
+export const revalidate = 3600;
+export async function generateStaticParams() {
+  return [];
+}
 
 interface Props {
   params: Promise<{ book: string; test: string }>;
@@ -23,27 +25,19 @@ interface Props {
 
 export default async function ReadingExamPage({ params }: Props) {
   const { book, test } = await params;
-  const testNumber = Number(test);
-  if (!Number.isFinite(testNumber) || testNumber < 1) notFound();
-
-  // Gate first — locked packs never pay for a Firestore test fetch.
-  const access = await canAccessTestPack(book, testNumber);
-  if (!access.allowed) {
-    return (
-      <ProExamGate isFreeContent={false} skillLabel="Reading test">
-        {null}
-      </ProExamGate>
-    );
-  }
-
-  const data = await getCambridgeTest(book, testNumber);
-  if (!data || !Array.isArray(data.reading) || data.reading.length !== 3) notFound();
+  const { testNumber, isFree, initialTest } = await loadStaticExam(
+    book,
+    test,
+    (data) => Array.isArray(data.reading) && data.reading.length === 3,
+  );
 
   return (
     <Suspense fallback={<ExamLoading />}>
       <ReadingExamFromQuery
-        test={forClientExam(data)}
-        isFreeContent={access.isFree}
+        bookId={book}
+        testNumber={testNumber}
+        initialTest={initialTest}
+        isFreeContent={isFree}
       />
     </Suspense>
   );

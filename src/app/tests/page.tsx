@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { TestsClient } from "./tests-client";
+import TestsLoading from "./loading";
 import { getTestsHubItems, getMockTestItems } from "./build-hub-items";
 import { ogImages } from "@/lib/og";
 
@@ -18,9 +19,15 @@ export const metadata: Metadata = {
   },
 };
 
-// Dynamic render so the build doesn't need a live Firestore connection.
-// Hub items are dual-layer cached (process + Next Data Cache) for ~1h.
-export const dynamic = "force-dynamic";
+// Static. It was force-dynamic so the build would not need a live Firestore
+// connection; the hub now reads the generated catalog-index.json and nothing
+// per-user (Pro and "done" state are applied client-side), so every visitor
+// gets the same page and a visit costs no server render. The books change only
+// with a deploy, which rebuilds this page.
+//
+// `TestsClient` reads its tab/page from `useSearchParams`, which on a static
+// page renders on the client, so the Suspense fallback is the same skeleton
+// `loading.tsx` shows rather than nothing.
 
 export default async function TestsPage() {
   const [items, mockTests] = await Promise.all([
@@ -29,7 +36,7 @@ export default async function TestsPage() {
   ]);
 
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<TestsLoading />}>
       <TestsClient tests={items} mockTests={mockTests} />
     </Suspense>
   );

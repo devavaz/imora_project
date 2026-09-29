@@ -173,13 +173,20 @@ const nextConfig: NextConfig = {
     ],
   },
 
-  // Modern image formats — Next/Image will negotiate via Accept header.
   images: {
-    formats: ["image/avif", "image/webp"],
+    // WebP only. AVIF is ~20% smaller but far slower to encode, and each extra
+    // format is another billed transformation of every image.
+    formats: ["image/webp"],
     // Next 16 requires declared quality levels; most images use 75 (default),
     // a few logos use 100. Declaring them silences the build warning and bounds
     // the optimizer's output sizes.
     qualities: [75, 90, 100],
+    // Keep each resized image a week (the default is 4 hours) so Vercel
+    // transforms it about once instead of again every few hours — every image
+    // here is content that rarely changes. There is no way to purge this
+    // cache early, so a picture replaced at the *same* URL can show the old
+    // version for up to a week; upload a replacement under a new key.
+    minimumCacheTTL: 7 * 24 * 60 * 60,
     // Cambridge map/task images are served from the public Cloudflare R2 domain
     // (NEXT_PUBLIC_R2_PUBLIC_URL). Allow next/image to optimize them.
     // Wikimedia Commons hosts the public-domain/CC diagrams used by AI-generated

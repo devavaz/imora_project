@@ -2,16 +2,23 @@
 
 import { useSearchParams } from "next/navigation";
 import { ProExamGate } from "@/components/ProExamGate";
+import { GatedExamContent } from "@/components/exam/GatedExamContent";
 import { ReadingExam } from "../../reading-exam";
 import type { CambridgeTest } from "@/data/cambridge/types";
 
 // The page is statically generated per book/test; the optional ?part=N filter
 // is read here on the client so it never forces the route dynamic.
+// `initialTest` is set for free packs only; a paid pack's content is fetched
+// by `GatedExamContent` once `ProExamGate` lets the reader in.
 export function ReadingExamFromQuery({
-  test,
+  bookId,
+  testNumber,
+  initialTest,
   isFreeContent,
 }: {
-  test: CambridgeTest;
+  bookId: string;
+  testNumber: number;
+  initialTest: CambridgeTest | null;
   isFreeContent: boolean;
 }) {
   const sp = useSearchParams();
@@ -19,7 +26,14 @@ export function ReadingExamFromQuery({
   const restrictToPart = n === 1 || n === 2 || n === 3 ? (n as 1 | 2 | 3) : undefined;
   return (
     <ProExamGate isFreeContent={isFreeContent} skillLabel="Reading test">
-      <ReadingExam test={test} restrictToPart={restrictToPart} />
+      <GatedExamContent
+        bookId={bookId}
+        testNumber={testNumber}
+        initialTest={initialTest}
+        skillLabel="Reading test"
+      >
+        {(t) => <ReadingExam test={t} restrictToPart={restrictToPart} />}
+      </GatedExamContent>
     </ProExamGate>
   );
 }

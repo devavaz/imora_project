@@ -236,7 +236,7 @@ export async function withTransaction<T>(fn: (client: SqlClient) => Promise<T>):
     const client = await getPool().connect();
     try {
       // One round trip, not three: CLAUDE.md's own measurement is that a
-      // submit is ~20 sequential round trips and that is the latency budget.
+      // submit is a handful of sequential round trips and that is the latency budget.
       await client.query(
         `BEGIN;
          SET LOCAL statement_timeout = ${STATEMENT_TIMEOUT_MS};

@@ -105,6 +105,13 @@ CREATE INDEX IF NOT EXISTS documents_profiles_email_idx
 CREATE INDEX IF NOT EXISTS documents_profiles_tg_idx
   ON documents (collection, (data #> '{telegramRemindersEnabled}'));
 
+-- Daily expiry sweep (src/lib/db/sweep.ts): submit-dedupe markers by age.
+-- They live under every profile's aggregates subcollection, so no collection
+-- prefix can find them -- without this the sweep is a scan of the whole table.
+-- The predicate must stay byte-identical to the sweep's starts_with(...).
+CREATE INDEX IF NOT EXISTS documents_dedupe_updated_idx
+  ON documents (updated_at) WHERE starts_with(id, 'dedupe_');
+
 -- Covers referrals AND referral_codes (both filter on teacherUid).
 CREATE INDEX IF NOT EXISTS documents_teacher_uid_idx
   ON documents (collection, (data #> '{teacherUid}'));

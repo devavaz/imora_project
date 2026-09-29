@@ -10,16 +10,19 @@ Where functions run, the five failure modes only real traffic produces, caching,
 must name the same city.** They were split — Neon in Frankfurt, functions on
 Vercel's `iad1` default in Washington — and the cost of that is not one round
 trip, it is one *per query*: `writePracticeSession` (`src/lib/session-write.ts`)
-is a single transaction holding nine sequential `SELECT … FOR UPDATE` reads and
-nine writes, so a drill submit is ~19 round trips and an exam submit ~20. Across
-the Atlantic that is about two seconds of pure network per submission; in-region
-it is milliseconds.
+was a single transaction holding nine sequential `SELECT … FOR UPDATE` reads and
+nine writes — ~19 round trips for a drill submit. Across the Atlantic that is
+about two seconds of pure network per submission; in-region it is milliseconds.
+It is now five (BEGIN, the profile's create-and-lock, one locking read of every
+other row via `Tx.getAll`, one packed write, COMMIT), pinned by
+`src/lib/session-write.statements.test.ts`, but the rule stands: every
+statement in a transaction is one sequential trip.
 
 Frankfurt rather than somewhere nearer the readers, who are in Uzbekistan,
 because the two legs are not the same kind of cost. Browser → function is paid
 **once** per request (~70–110ms from Tashkent, which is where Central Asian
 transit lands: westward via Kazakhstan/Russia, or the Trans-Caspian route).
-Function → database is paid **~20×** on a submit. Co-locating is worth roughly
+Function → database is paid once per statement — **~20×** on a submit before it was packed, still several times now. Co-locating is worth roughly
 fifty times more than shaving the user-facing leg, and Frankfurt is the closest
 well-connected region Neon offers. Mumbai is nearer on a map and further on the
 wire — there is no significant fiber corridor north out of India, so the traffic
@@ -144,7 +147,7 @@ the one to ignore when comparing regions.
 1. **In-process Map** — zero-cost hits within a warm instance.
 2. **Next.js Data Cache** (`unstable_cache`) — shared across Vercel instances, survives cold starts.
 
-Default TTL: 5 min. Cambridge catalog: 1h prod. In `next dev` the Data Cache layer is skipped and the in-process TTL defaults to **2 minutes** (was 2s) so hot reloads don't burn Spark. After a re-seed, use `invalidateContentCache()` or wait for natural TTL expiry. Daily drill hub badges read `drills_meta/daily` — refresh with `npm run drills:rebuild-counts` after bulk drill seeds.
+Default TTL: 5 min. Cambridge catalog: 1h prod. Drill bodies (`getDrillById`, keys `drills:item:<docId>`) and the drill id index (`drills:id-index`): 30 min — an id the index does not know costs one uncached primary-key probe, so a made-up id neither scans nor grows the cache. In `next dev` the Data Cache layer is skipped and the in-process TTL defaults to **2 minutes** (was 2s) so hot reloads don't burn Spark. After a re-seed, use `invalidateContentCache()` or wait for natural TTL expiry. Daily drill hub badges read `drills_meta/daily` — refresh with `npm run drills:rebuild-counts` after bulk drill seeds.
 
 **Watch quota while developing.** Cambridge content comes off disk (and is file-traced into serverless via `outputFileTracingIncludes`). Product data goes to Neon (`DATABASE_URL`). The Firestore Admin path is only the Cambridge catalog fallback when local books are missing. For live content authoring use a short TTL; for UI work the 2-minute default is enough:
 

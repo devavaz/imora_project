@@ -47,6 +47,16 @@ describe("cached", () => {
     expect(calls).toBe(1);
   });
 
+  it("an invalidate, with or without a key, drops every entry", async () => {
+    // `/api/admin/invalidate-content` passes keys it knows about; drill bodies
+    // (`drills:item:*`) and the drill id index must go with them regardless.
+    let calls = 0;
+    const load = async () => ++calls;
+    await cached("drills:item:rd-a", load);
+    invalidateContentCache("cambridge:catalog");
+    expect(await cached("drills:item:rd-a", load)).toBe(2);
+  });
+
   it("keys are independent", async () => {
     const a = cached("a", async () => "A");
     const b = cached("b", async () => "B");
