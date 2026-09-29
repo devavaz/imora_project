@@ -107,11 +107,17 @@ export async function POST(req: Request) {
     if (existing.length + ids.length > MAX_COMPLETED_EPISODE_IDS) {
       // arrayUnion cannot drop the oldest, so past the cap the list is
       // rewritten: newest union, oldest overflow trimmed. The same trim
-      // `writePracticeSession` makes for completed drills.
-      const merged = [...new Set([...existing, ...ids])].slice(
-        -MAX_COMPLETED_EPISODE_IDS,
-      );
-      await ref.set({ ids: merged, updatedAt }, { merge: true });
+      // `writePracticeSession` makes for completed drills. Re-read under the
+      // row lock: this replaces the whole list, so a concurrent mark landing
+      // between the read above and this write would otherwise be erased.
+      await db.runTransaction(async (tx) => {
+        const locked = await tx.get(ref);
+        const current = (locked.exists ? (locked.data()?.ids as string[]) : []) ?? [];
+        const merged = [...new Set([...current, ...ids])].slice(
+          -MAX_COMPLETED_EPISODE_IDS,
+        );
+        tx.set(ref, { ids: merged, updatedAt }, { merge: true });
+      });
     } else {
       await ref.set(
         { ids: FieldValue.arrayUnion(...ids), updatedAt },

@@ -31,6 +31,9 @@ import {
 } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
+// Room for the Gemini call's own timeout (`GRADE_TIMEOUT_MS`), so a slow call
+// fails inside the route and its reserved grade is handed back.
+export const maxDuration = 60;
 
 // Per-instance memory cache (fast path; lost on cold start — durable layer below).
 const MEM_TTL_MS = 6 * 60 * 60 * 1000;
@@ -207,7 +210,7 @@ export async function POST(request: Request) {
     try {
       grade = await gradeWithGemini(input);
     } catch (e) {
-      await refundGradeQuota(user.uid, gradeModule, quota.period);
+      await refundGradeQuota(user.uid, gradeModule, quota.period, quota.key);
       throw e;
     }
     memSet(key, grade);

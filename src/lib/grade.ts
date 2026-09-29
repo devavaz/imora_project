@@ -70,6 +70,9 @@ export interface GradeInput {
   text: string;
 }
 
+/** Longest a grading call may run; `/api/grade` has `maxDuration = 60`. */
+export const GRADE_TIMEOUT_MS = 45_000;
+
 /** Default grading model — override with GEMINI_GRADE_MODEL. Prefer Flash-Lite class. */
 export function gradeModelId(): string {
   return (
@@ -265,7 +268,10 @@ export async function gradeWithGemini(input: GradeInput): Promise<GradeResult> {
         maxOutputTokens: 1000,
       },
     },
-    { key },
+    // Bounded so a hung call throws inside the route — which hands the
+    // reserved grade back — instead of being killed at the platform deadline
+    // with the grade already spent. Kept under the route's `maxDuration`.
+    { key, signal: AbortSignal.timeout(GRADE_TIMEOUT_MS) },
   );
 
   if (!res.ok) {

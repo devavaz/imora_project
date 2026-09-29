@@ -9,6 +9,7 @@ import {
   gradeModuleUsed,
   gradeModuleUsedMonth,
   gradePeriodForTier,
+  gradeQuotaKey,
   gradeTierLimit,
   gradeTierOf,
   nextGradeUsage,
@@ -256,5 +257,27 @@ describe("invite trials get a taste, not the allowance", () => {
     expect(gradeTierLimit("pro")).toBe(50);
     expect(gradeTierLimit("free")).toBe(0);
     expect(gradePeriodForTier("trial")).toBe("month");
+  });
+});
+
+describe("a trial's grades are for the whole trial, not per month", () => {
+  it("does not hand a trial a fresh five when the month turns over", () => {
+    const sep30 = new Date("2026-09-30T12:00:00Z");
+    const oct2 = new Date("2026-10-02T12:00:00Z");
+    expect(gradeQuotaKey("trial", sep30)).toBe(gradeQuotaKey("trial", oct2));
+
+    let usage: Parameters<typeof nextGradeUsageIn>[0] = null;
+    for (let i = 0; i < 5; i++) {
+      usage = { day: "", count: 0, ...(usage ?? {}), ...nextGradeUsageIn(usage, "month", gradeQuotaKey("trial", sep30)) };
+    }
+    const check = canGradeInPeriod(usage, gradeTierLimit("trial"), "month", gradeQuotaKey("trial", oct2));
+    expect(check.allowed).toBe(false);
+  });
+
+  it("starts Pro from zero after the trial, and keeps Pro on the calendar month", () => {
+    const now = new Date("2026-09-30T12:00:00Z");
+    expect(gradeQuotaKey("pro", now)).toBe(gradeMonthKey(now));
+    const spentTrial = { day: "", count: 0, ...nextGradeUsageIn(null, "month", gradeQuotaKey("trial", now)) };
+    expect(gradeModuleUsedMonth(spentTrial, "writing", gradeQuotaKey("pro", now))).toBe(0);
   });
 });

@@ -173,7 +173,7 @@ does not weaken those so much as delete the property they exist for — a 6-digi
 Telegram login code guessed at 10/min/instance falls N times faster with N
 instances, and nothing downstream notices.
 
-**Eleven scopes carry it**, pinned by `src/lib/rate-limit-shared.test.ts`, which
+**Twelve scopes carry it**, pinned by `src/lib/rate-limit-shared.test.ts`, which
 also fails if a scope is shared in one route and not another (two counts, so
 neither is the advertised limit). Every one is a once-or-twice-in-an-account's-
 life event, which is what makes the set affordable: the Upstash pipeline is four
@@ -192,7 +192,7 @@ locked transaction *before* the call, and `refundGradeQuota` hands the grade
 back if the call fails — so concurrent submits queue on the row instead of all
 passing against the same stale count.
 
-Without the `UPSTASH_*` pair those eleven degrade to per-instance — still
+Without the `UPSTASH_*` pair those twelve degrade to per-instance — still
 counted, never uncounted — and `register()` names them at boot
 (`src/instrumentation-node.ts`). That warning is deliberately narrow: it means the guessing,
 mail-sending and spend walls are soft, not that rate limiting is off.

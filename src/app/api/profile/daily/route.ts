@@ -280,7 +280,28 @@ export async function POST(request: Request) {
     const today = localDateString(tz);
 
     if (action === "login") {
-      const outcome = await advanceStreak(profileRef, data, tz, today);
+      // Unlocked pre-check keeps the common case (already counted, or not yet
+      // earned) at two plain reads. Anything to write is recomputed under the
+      // profile lock: the rescue's `freezeDelta` is an increment, so two tabs
+      // logging in at once — or a login racing a session submit, which advances
+      // the same streak in its own transaction — each spent the freezes again.
+      const precheck = await advanceStreak(profileRef, data, tz, today);
+      const outcome =
+        precheck.alreadyTracked || Object.keys(precheck.updates).length === 0
+          ? precheck
+          : await db.runTransaction(async (tx: Tx) => {
+              const snap = await tx.get(profileRef);
+              const locked = (snap.exists ? snap.data() : data) as StreakData;
+              const activitySnap = await tx.get(profileRef.collection("dailyActivity").doc(today));
+              const ps = activitySnap.exists ? activitySnap.data()?.problemsSolved || 0 : 0;
+              const next = computeStreakAdvance(locked, tz, today, ps >= STREAK_MIN_PROBLEMS);
+              if (!next.alreadyTracked && Object.keys(next.updates).length > 0) {
+                const updates: Record<string, unknown> = { ...next.updates };
+                if (next.freezeDelta) updates.streakFreezes = FieldValue.increment(next.freezeDelta);
+                tx.update(profileRef, updates);
+              }
+              return next;
+            });
       // Nothing to write when the day is already counted, or not yet earned
       // (fewer than the daily bar) — the streak advances when practice hits the
       // goal or the reward is claimed, not merely on page load.
@@ -293,10 +314,6 @@ export async function POST(request: Request) {
         });
       }
 
-      const updates: Record<string, unknown> = { ...outcome.updates };
-      if (outcome.freezeDelta) updates.streakFreezes = FieldValue.increment(outcome.freezeDelta);
-
-      await profileRef.update(updates);
       invalidateHomePayload(user.uid);
 
       return NextResponse.json({

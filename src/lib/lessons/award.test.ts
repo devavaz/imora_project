@@ -27,6 +27,11 @@ function makeRef(path: string) {
 
 const tx = {
   get: async (ref: { path: string }) => snapOf(ref.path),
+  claim: async (ref: { path: string }, data: object) => {
+    if (docs.has(ref.path)) return false;
+    docs.set(ref.path, applyDocumentUpdates(null, data as Record<string, unknown>, { merge: false }));
+    return true;
+  },
   set: (ref: { path: string }, data: object, opts?: { merge?: boolean }) => {
     const prev = opts?.merge ? (docs.get(ref.path) ?? null) : null;
     docs.set(

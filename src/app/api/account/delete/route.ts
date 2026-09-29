@@ -99,6 +99,13 @@ const UID_IN_BODY: ReadonlyArray<{ collection: string; field: string }> = [
   { collection: "referrals", field: "studentUid" },
   { collection: "referrals", field: "teacherUid" },
   { collection: "referral_codes", field: "teacherUid" },
+  // Public result cards at /s/<token> carry the sharer's first name and band
+  // and are readable by anyone holding the link — left behind, they keep
+  // publishing a deleted account's score under its name.
+  { collection: "shared_results", field: "ownerUid" },
+  // The account's own invite code. Its profile (which names the code) goes
+  // above; a code row left behind would keep minting trials for nobody.
+  { collection: "invite_codes", field: "ownerUid" },
 ];
 
 /**

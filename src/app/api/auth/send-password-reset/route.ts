@@ -29,6 +29,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
+  // The limit above is per IP, so a caller rotating addresses could still
+  // flood one inbox. This one is per recipient. It trips whether or not the
+  // account exists, so it reveals nothing the route does not already.
+  const perAddress = await checkRateLimit(`email:${email}`, {
+    limit: 5,
+    windowMs: 60 * 60 * 1000,
+    scope: "send-password-reset-to",
+    shared: true,
+  });
+  if (perAddress) return perAddress;
+
   const origin = appOrigin();
 
   try {

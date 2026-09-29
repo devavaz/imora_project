@@ -63,6 +63,9 @@ async function callTelegram(method: string, body: Record<string, unknown>) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    // Telegram re-delivers an update it got no answer to; a hung reply call
+    // must not hold this one past that.
+    signal: AbortSignal.timeout(10_000),
   });
 }
 

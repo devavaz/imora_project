@@ -1,5 +1,5 @@
 import { db, type Tx } from "@/lib/db";
-import { PLANS, isPlanId, type PlanId } from "@/lib/plans";
+import { PLANS, isPlanId, isProActive, type PlanId } from "@/lib/plans";
 import { markReferralConvertedToPro } from "@/lib/referrals/server";
 import { grantInviterReward } from "@/lib/invites/server";
 import { trackServerAsync } from "@/lib/analytics/server";
@@ -56,6 +56,11 @@ export async function activateSubscriptionInTx(
     );
     return null;
   }
+
+  // Lifetime (active Pro with no expiry) outranks every timed plan: writing an
+  // expiry here would turn it into one, and Pro would lapse when it ran out.
+  // Taking lifetime away is `deactivateSubscription`'s job, not a purchase's.
+  if (isProActive(existing) && !existing?.proExpiresAt) return null;
 
   const { durationDays } = PLANS[plan];
   const base =

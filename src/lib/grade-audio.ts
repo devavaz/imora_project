@@ -84,6 +84,7 @@ export async function speakingAudioSeconds(input: {
           { parts: [{ inlineData: { mimeType: input.mimeType, data: input.audioBase64 } }] },
         ],
       }),
+      signal: AbortSignal.timeout(10_000),
     },
   );
   if (!res.ok) {
@@ -151,7 +152,10 @@ Rules: comment <=30 words each; summary <=50 words; exactly 3 improvements, spec
         maxOutputTokens: 2000,
       },
     },
-    { key },
+    // Under the route's 60s `maxDuration` with the countTokens call in front:
+    // a timeout throws where the route can hand the grade back, a platform
+    // kill does not.
+    { key, signal: AbortSignal.timeout(40_000) },
   );
 
   if (!res.ok) {

@@ -35,6 +35,18 @@ function ArrowDown({ label }: { label?: string } = {}) {
   );
 }
 
+/** The printed-book arrow in the desertification layout. Module scope for the reason `ArrowDown` gives. */
+function BookArrowDown({ className = "" }: { className?: string }) {
+  return (
+    <div className={`flex h-14 items-start justify-center ${className}`} aria-hidden>
+      <svg className="h-14 w-5 overflow-visible" viewBox="0 0 20 56" fill="none">
+        <path d="M10 0 V42" stroke="currentColor" strokeWidth="3" />
+        <path d="M2 40 L10 54 L18 40 Z" fill="currentColor" />
+      </svg>
+    </div>
+  );
+}
+
 export function FlowChartBlock({
   group,
   answers,
@@ -452,15 +464,6 @@ export function FlowChartBlock({
       group.context.toLowerCase().includes("desertification");
 
     if (isDesertificationChart && parsedNodes.length >= 5) {
-      const BookArrowDown = ({ className = "" }: { className?: string }) => (
-        <div className={`flex h-14 items-start justify-center ${className}`} aria-hidden>
-          <svg className="h-14 w-5 overflow-visible" viewBox="0 0 20 56" fill="none">
-            <path d="M10 0 V42" stroke="currentColor" strokeWidth="3" />
-            <path d="M2 40 L10 54 L18 40 Z" fill="currentColor" />
-          </svg>
-        </div>
-      );
-
       const bookBox = (
         text: string,
         options?: { answer?: boolean; title?: boolean; className?: string },

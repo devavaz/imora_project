@@ -46,6 +46,8 @@ export async function sendTelegramMessage(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      // A hung call would hold a whole cron batch past the sweep's time budget.
+      signal: AbortSignal.timeout(10_000),
     });
     return res.ok;
   } catch (err) {

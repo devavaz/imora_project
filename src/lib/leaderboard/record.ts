@@ -114,6 +114,11 @@ export async function applyRankedXp(tx: Tx, input: RankedXpInput): Promise<Ranke
  */
 async function claimDivisionSlot(tx: Tx, seasonId: string, tier: string): Promise<string> {
   const cursorRef = db.collection(DIVISION_CURSOR_COLLECTION).doc(`${seasonId}__${tier}`);
+  // `FOR UPDATE` locks nothing while the cursor does not exist yet, so the
+  // first two learners of a tier's season both read "empty", both wrote
+  // `filled: 1`, and the division silently took one more than DIVISION_SIZE.
+  // Creating it through the unique key first gives every joiner a row to wait on.
+  await tx.claim(cursorRef, { season_id: seasonId, tier, index: 1, filled: 0 });
   const snap = await tx.get(cursorRef);
   const data = snap.exists ? snap.data() : null;
 

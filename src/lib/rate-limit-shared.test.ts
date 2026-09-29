@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
  */
 const SHARED_SCOPES: Record<string, string> = {
   "send-password-reset": "mails an address the caller typed",
+  "send-password-reset-to": "per recipient, so rotating IPs cannot flood one inbox",
   "send-verification": "mails an address the caller typed",
   "send-verification-anon": "unauthenticated flood wall on the same mailer",
   "auth.telegram.code": "the entire wall against guessing a 6-digit login code",

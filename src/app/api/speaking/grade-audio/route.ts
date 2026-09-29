@@ -170,7 +170,7 @@ export async function POST(request: Request) {
     try {
       result = await gradeSpeakingAudio({ taskType, prompt, audioBase64, mimeType });
     } catch (e) {
-      await refundGradeQuota(user.uid, "speaking", quota.period);
+      await refundGradeQuota(user.uid, "speaking", quota.period, quota.key);
       throw e;
     }
 
@@ -178,7 +178,7 @@ export async function POST(request: Request) {
     // and leave the budget alone.
     const words = result.transcript.trim().split(/\s+/).filter(Boolean);
     if (words.length < 5) {
-      await refundGradeQuota(user.uid, "speaking", quota.period);
+      await refundGradeQuota(user.uid, "speaking", quota.period, quota.key);
       return NextResponse.json(
         {
           error:

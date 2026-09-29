@@ -6,7 +6,7 @@ import { aiDailyLimit, aiDayKey, canAiToday, type AiUsageDoc } from "@/lib/ai-qu
 import {
   gradePeriodForTier,
   gradeTierOf,
-  gradePeriodKey,
+  gradeQuotaKey,
   gradeTierLimit,
   canGradeInPeriod,
   type GradeUsageDoc,
@@ -60,7 +60,7 @@ export async function GET(req: Request) {
     );
     const gradePeriod = gradePeriodForTier(gradeTier);
     const gradeLimit = gradeTierLimit(gradeTier);
-    const gradeKey = gradePeriodKey(gradePeriod);
+    const gradeKey = gradeQuotaKey(gradeTier);
     const gradeRaw = gradeUsageSnap.data() as GradeUsageDoc | undefined;
     const chatCheck = canAiToday(
       aiUsageSnap.data() as AiUsageDoc | undefined,

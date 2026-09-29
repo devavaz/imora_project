@@ -141,6 +141,20 @@ export function gradeMonthKey(now: Date = new Date()): string {
   return quotaClock(now).slice(0, 7);
 }
 
+/**
+ * The counter key a tier's grades are billed against. A trial's five are for
+ * the whole trial, not per calendar month: keyed by the month, a seven-day
+ * trial that ran over the 1st got a fresh five on the new month. An account
+ * gets one trial, so one fixed key covers it; when the trial turns into Pro
+ * the key becomes the month and the counter starts from zero.
+ */
+export const TRIAL_GRADE_KEY = "trial";
+
+export function gradeQuotaKey(tier: GradeTier | boolean, now: Date = new Date()): string {
+  if (asTier(tier) === "trial") return TRIAL_GRADE_KEY;
+  return gradePeriodKey(gradePeriodForTier(tier), now);
+}
+
 /** Period key for a tier's cadence. */
 export function gradePeriodKey(period: GradePeriod, now: Date = new Date()): string {
   return period === "day" ? gradeDayKey(now) : gradeMonthKey(now);

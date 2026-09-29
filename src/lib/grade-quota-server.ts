@@ -15,7 +15,7 @@ import { isFirestoreQuotaError, isFirestoreTransientError } from "@/lib/firestor
 import {
   canGradeInPeriod,
   gradePeriodForTier,
-  gradePeriodKey,
+  gradeQuotaKey,
   gradeTierLimit,
   nextGradeUsageIn,
   proGradeMonthlyLimit,
@@ -88,7 +88,7 @@ export async function reserveGradeQuota(
   tier: GradeTier,
   module: GradeModule,
 ): Promise<
-  | { ok: true; limit: number; period: GradePeriod; remaining: number }
+  | { ok: true; limit: number; period: GradePeriod; key: string; remaining: number }
   | { ok: false; response: NextResponse }
 > {
   const refusal = tierRefusal(tier, module);
@@ -96,7 +96,7 @@ export async function reserveGradeQuota(
 
   const period = gradePeriodForTier(tier);
   const limit = gradeTierLimit(tier);
-  const key = gradePeriodKey(period);
+  const key = gradeQuotaKey(tier);
   const ref = db.collection("grade_usage").doc(uid);
 
   try {
@@ -141,7 +141,7 @@ export async function reserveGradeQuota(
         ),
       };
     }
-    return { ok: true, limit, period, remaining: Math.max(0, limit - verdict.used) };
+    return { ok: true, limit, period, key, remaining: Math.max(0, limit - verdict.used) };
   } catch (e) {
     // Fail closed on any store error: a grade we cannot count is a grade we
     // do not give.
@@ -168,9 +168,11 @@ export async function reserveGradeQuota(
 export async function refundGradeQuota(
   uid: string,
   module: GradeModule,
+  // Both from the reservation: a key recomputed here would miss a grade
+  // reserved just before midnight on the 1st, and a trial's grade entirely.
   period: GradePeriod,
+  key: string,
 ): Promise<void> {
-  const key = gradePeriodKey(period);
   const ref = db.collection("grade_usage").doc(uid);
   try {
     await db.runTransaction(async (tx) => {

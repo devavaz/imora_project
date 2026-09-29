@@ -107,35 +107,46 @@ export async function POST(request: Request) {
     if (valid.length === 0) return apiBadRequest("No such items");
 
     const ref = planRef(user.uid);
-    const snap = await ref.get();
-    const items = readPlanItems(snap.data());
+    const profileRef = db.collection("profiles").doc(user.uid);
 
-    // The counts have to describe the map *after* this write, and the stats
-    // helper takes a map — so apply the change here and hand it the result,
-    // rather than writing first and paying a second read to count.
-    const updates: Record<string, unknown> = {};
-    for (const key of valid) {
-      updates[`items.${key}`] = done ? true : FieldValue.delete();
-      if (done) items[key] = true;
-      else delete items[key];
-    }
+    // Read, count and write under the plan row's lock. The ticks themselves
+    // are dotted merges and would survive a plain read, but the counts are
+    // computed from that read: two quick taps in flight together each counted
+    // a map missing the other's tick, and whichever landed last left
+    // `packages` and the reminder's `admissionOpenTasks` one short until the
+    // next tap. `claim` first so a reader's very first ticks lock a row too.
+    const { items, packages, open } = await db.runTransaction(async (tx) => {
+      await tx.claim(ref, {});
+      const snap = await tx.get(ref);
+      const items = readPlanItems(snap.data());
 
-    const { packages, open } = await computePlanStats(items);
-    const focus = parsePlanItemKey(valid[valid.length - 1])?.packageSlug ?? null;
+      // The counts have to describe the map *after* this write, and the stats
+      // helper takes a map — so apply the change here and hand it the result,
+      // rather than writing first and paying a second read to count.
+      const updates: Record<string, unknown> = {};
+      for (const key of valid) {
+        updates[`items.${key}`] = done ? true : FieldValue.delete();
+        if (done) items[key] = true;
+        else delete items[key];
+      }
 
-    updates.packages = packages;
-    updates.updatedAt = new Date().toISOString();
+      const { packages, open } = await computePlanStats(items);
+      const focus = parsePlanItemKey(valid[valid.length - 1])?.packageSlug ?? null;
 
-    await Promise.all([
-      ref.set(updates, { merge: true }),
+      updates.packages = packages;
+      updates.updatedAt = new Date().toISOString();
+
+      tx.set(ref, updates, { merge: true });
       // The two scalars the daily sweep reads straight off the profile page it
       // is already paging through. `focus` is the package just touched, which
       // is the one a nudge should name.
-      db.collection("profiles").doc(user.uid).set(
+      tx.set(
+        profileRef,
         { admissionOpenTasks: open, admissionFocusPackage: focus },
         { merge: true },
-      ),
-    ]);
+      );
+      return { items, packages, open };
+    });
 
     return NextResponse.json({ ok: true, items, packages, open } satisfies PlanResponse & {
       ok: true;
