@@ -55,6 +55,7 @@ import {
   Buildings,
   Bank,
   Handshake,
+  ListChecks,
   Compass,
   Headphones,
   MicrophoneStage,
@@ -67,7 +68,6 @@ import {
   Barbell,
   RocketLaunch,
   PencilSimpleLine,
-  Microphone,
   Brain,
   Briefcase,
   type Icon as PhIcon,
@@ -413,7 +413,8 @@ const FUTURE_GROUP: NavGroup = {
           match: (p) =>
             p.startsWith("/admission") &&
             !p.startsWith("/admission/strategy") &&
-            !p.startsWith("/admission/universities"),
+            !p.startsWith("/admission/universities") &&
+            !p.startsWith("/admission/applications"),
         },
         {
           href: "/admission/strategy",
@@ -430,6 +431,12 @@ const FUTURE_GROUP: NavGroup = {
           label: "Universities",
           icon: Bank,
           match: (p) => p.startsWith("/admission/universities"),
+        },
+        {
+          href: "/admission/applications",
+          label: "My Applications",
+          icon: ListChecks,
+          match: (p) => p.startsWith("/admission/applications"),
         },
       ],
     },
@@ -483,8 +490,7 @@ const IELTS_SECTIONS: NavSection[] = [
                   (p.startsWith("/drills") &&
                     !p.startsWith("/drills/listening") &&
                     !p.startsWith("/drills/dictation") &&
-                    !p.startsWith("/drills/writing") &&
-                    !p.startsWith("/drills/speaking")),
+                    !p.startsWith("/drills/writing")),
               },
               {
                 href: "/drills/listening",
@@ -502,13 +508,6 @@ const IELTS_SECTIONS: NavSection[] = [
                 badge: "soon",
                 match: (p) => p.startsWith("/drills/writing"),
               },
-              {
-                href: "/drills/speaking",
-                label: "Speaking Drills",
-                icon: Microphone,
-                badge: "soon",
-                match: (p) => p.startsWith("/drills/speaking"),
-              },
             ],
           },
         ],
@@ -525,10 +524,10 @@ const IELTS_SECTIONS: NavSection[] = [
     header: "Learn",
     items: [
       {
-        href: "/grammar",
-        label: "Grammar",
+        href: "/roadmap",
+        label: "Challenge",
         icon: Path,
-        match: (p) => p.startsWith("/grammar"),
+        match: (p) => p.startsWith("/roadmap"),
       },
       /* Lessons is the second group in this rail, taken for the same reason
          Drills was the first: it is a row that has to grow.
@@ -622,21 +621,19 @@ const IELTS_SECTIONS: NavSection[] = [
 ];
 
 /**
- * English is its own product, not IELTS with the exam bits hidden.
- * Nothing here points at an IELTS route: a learner on this track never lands
- * on a page that grades them out of 9. Routes stay under /general/*.
- *
- * Nav is this one room while the track is rebuilt. Other /general/* pages
- * still exist by URL; they are not destinations from the rail.
+ * English was meant to be its own product, with routes under /general/*.
+ * Its one live room, The Road, was retired for the Roadmap, so the rail's one
+ * destination is the Roadmap until the track has a live room of its own. The
+ * other /general/* pages still exist by URL; they are not destinations here.
  */
 const GENERAL_SECTIONS: NavSection[] = [
   {
     items: [
       {
-        href: "/general/grammar",
-        label: "The Road",
+        href: "/roadmap",
+        label: "Challenge",
         icon: Path,
-        match: (p) => p.startsWith("/general/grammar"),
+        match: (p) => p.startsWith("/roadmap"),
       },
     ],
   },
@@ -734,17 +731,17 @@ export const TRACKS: Track[] = [
   {
     /* Reached by URL and nothing else. It was already withdrawn from the
        switcher while the track is thin, and there is no switcher now — so what
-       this entry buys is that `/general/grammar` still renders its own rail
-       and its own bottom bar for a reader who has that URL. */
+       this entry buys is that the `/general/*` room pages still render their
+       own rail and bottom bar for a reader who has one of those URLs. */
     id: "general",
     sections: GENERAL_SECTIONS,
     sharedNav: false,
     mobileItems: [
       {
-        href: "/general/grammar",
-        label: "The Road",
+        href: "/roadmap",
+        label: "Challenge",
         icon: Path,
-        match: (p) => p.startsWith("/general/grammar"),
+        match: (p) => p.startsWith("/roadmap"),
       },
     ],
   },

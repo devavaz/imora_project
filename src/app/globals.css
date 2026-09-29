@@ -4,6 +4,16 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Icon-only rail. Navbar's edge toggle sets `data-rail="collapsed"` on <html>
+   (and an inline script in the root layout restores it before paint), so the
+   state is a document fact rather than React state: the body gutter, the
+   flyouts and every `.rail-escape` read `--rail` and follow without knowing. */
+@custom-variant rail-collapsed (&:where([data-rail="collapsed"] *));
+
+html[data-rail="collapsed"] {
+  --rail: var(--rail-collapsed);
+}
+
 :root {
   --theme-bg: #f7f8fa;
   --theme-fg: #1a1a2e;
@@ -37,6 +47,9 @@
    * coincidence. It briefly went to 216 to fit three segmented-control pills;
    * the switcher is a dropdown now and does not need them. */
   --rail: 200px;
+  /* Collapsed: the nav's 8px either side of a 48px row, which centres a 20px
+     glyph with room for the active fill around it. */
+  --rail-collapsed: 64px;
 
   /* ── Teal: the rail's own palette ────────────────────────────────────────
    * The rail used to be `bg-white/95` on a `#f7f8fa` body — 1.01:1, two points
@@ -414,7 +427,7 @@ body {
   }
 }
 
-/* Today's Plan and Daily Challenge — rows arrive under the hero in sequence,
+/* Today's Plan — rows arrive under the hero in sequence,
  * so the eye lands on the one thing you're meant to start before the rest of
  * the day settles in behind it. Delay is set per row inline. */
 @keyframes stagger-row-in {
@@ -658,42 +671,6 @@ body {
 .animate-combo-drop   { animation: combo-drop 2.4s ease-out forwards; }
 .animate-summary-in   { animation: summary-in 0.45s cubic-bezier(0.16,1,0.3,1) forwards; }
 .animate-count-up     { animation: count-up 0.4s ease-out forwards; }
-
-/* Testimonial marquee */
-.marquee-row {
-  display: flex;
-  width: 100%;
-  overflow: hidden;
-}
-
-.marquee-track {
-  display: flex;
-  gap: 20px;
-  width: max-content;
-  will-change: transform;
-}
-
-.marquee-track:hover {
-  animation-play-state: paused !important;
-}
-
-@keyframes marquee-left {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
-}
-
-@keyframes marquee-right {
-  0% { transform: translateX(-50%); }
-  100% { transform: translateX(0); }
-}
-
-.animate-marquee-left {
-  animation: marquee-left 40s linear infinite;
-}
-
-.animate-marquee-right {
-  animation: marquee-right 40s linear infinite;
-}
 
 /* ── Premium Animations ── */
 
@@ -1595,23 +1572,16 @@ body {
 }
 .marquee-strip { display: flex; width: max-content; animation: marqueeSlide 65s linear infinite; }
 .marquee-strip:hover { animation-play-state: paused; }
-/* The testimonial wall is two strips, and stopping only the one under the
-   cursor leaves the reader finishing a quote beside a second row still
-   sliding. One hover, both rows. */
-.tm-wall:hover .marquee-strip { animation-play-state: paused; }
 @keyframes marqueeSlide { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
 /* Stopping the animation would strand the row mid-scroll with no way to reach
-   the names past the fold, so hand the overflow back to the user instead.
-   `.tm-marquee` is the testimonial wall's two rows, which have the same
-   problem and more of it: a university past the fold is a logo, a testimonial
-   past the fold is a paragraph nobody can reach. */
+   the names past the fold, so hand the overflow back to the user instead. */
 @media (prefers-reduced-motion: reduce) {
   .marquee-strip { animation: none; }
   .university-marquee,
-  .tm-marquee { overflow-x: auto; scrollbar-width: none; }
+  .journey-marquee { overflow-x: auto; scrollbar-width: none; }
   .university-marquee::-webkit-scrollbar,
-  .tm-marquee::-webkit-scrollbar { display: none; }
+  .journey-marquee::-webkit-scrollbar { display: none; }
 }
 
 /* ── The screens filmstrip ────────────────────────────────────────────────
@@ -1715,6 +1685,64 @@ body {
 @keyframes circleGlow {
   0% { filter: drop-shadow(0 0 4px rgba(16, 185, 129, 0.3)); }
   100% { filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.75)); }
+}
+
+/* ── Hero accent word "world" — see landing/world-word.tsx ──
+   One 15s cycle starting at 1.2s, in step with the SMIL flight. The plane hits
+   at 11.33% (1.7s in); every keyframe below is placed relative to that. The
+   letters only change colour — nothing here moves them. */
+.world-letter {
+  animation: worldGlow 15s ease-out calc(1.2s + var(--gap) * 45ms) infinite;
+}
+@keyframes worldGlow {
+  0%, 11.33%, 19%, 100% { color: #fff; }
+  12.6% {
+    color: #fff1c2;
+    text-shadow: 0 0 16px rgba(255, 214, 120, 0.95), 0 0 46px rgba(255, 190, 80, 0.6);
+  }
+}
+.world-plane { filter: drop-shadow(0 3px 4px rgba(6, 46, 101, 0.35)); }
+.world-trail { filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.6)); }
+
+.world-burst { width: 0; height: 0; }
+.world-flash {
+  position: absolute;
+  left: -90px;
+  top: -90px;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 252, 235, 0.95) 0%, rgba(255, 224, 150, 0.55) 22%, rgba(185, 242, 74, 0.18) 45%, transparent 68%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: worldFlash 15s ease-out 1.2s infinite;
+}
+@keyframes worldFlash {
+  0%, 11.3% { opacity: 0; transform: scale(0.2); }
+  11.8% { opacity: 1; transform: scale(1); }
+  16%, 100% { opacity: 0; transform: scale(1.6); }
+}
+.world-spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  /* four-point star */
+  clip-path: polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%);
+  opacity: 0;
+  filter: drop-shadow(0 0 6px rgba(255, 230, 160, 0.95));
+  animation: worldSpark 15s cubic-bezier(0.1, 0.7, 0.3, 1) 1.2s infinite;
+}
+@keyframes worldSpark {
+  0%, 11.33% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  11.6% { opacity: 1; transform: translate(-50%, -50%) scale(1.3) rotate(0deg); }
+  15% { opacity: 1; transform: translate(calc(-50% + var(--dx) * 0.85), calc(-50% + var(--dy) * 0.85)) scale(1) rotate(90deg); }
+  19% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 14px)) scale(0.2) rotate(180deg); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world-letter { animation: none; }
+  .world-flight, .world-burst { display: none; }
 }
 
 /* ── Reading serif — essay/quote passages set like exam paper ── */
@@ -1839,7 +1867,12 @@ body {
   position: relative;
   overflow: hidden;
   background-color: #e9ebf0;
-  border-radius: inherit;
+}
+/* Layered so a `rounded-*` utility on the placeholder wins. Unlayered, this
+   beat every one of them — a circle, a pill and a card all loaded as the same
+   square — and only a bare `.skeleton` with no utility should inherit. */
+@layer components {
+  .skeleton { border-radius: inherit; }
 }
 .dark .skeleton { background-color: #232a36; }
 .skeleton::after {
@@ -2003,7 +2036,7 @@ body {
   mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent 100%);
 }
 
-/* ── The grammar lesson's revealed sections (app/grammar/stage.tsx) ──
+/* ── A lesson's revealed sections (courses' LessonShell) ──
    The read screen adds one section per Continue, and the reader has to be able
    to see *which* one. A 500ms fade cannot carry that on its own: it is over
    before the eye lands, and while the article is still shorter than its pane
@@ -2015,7 +2048,7 @@ body {
    colour changes, so revealing a section never nudges the text sideways.
 
    `scroll-margin-top` is the other half, read by the `block: "start"`
-   scrollIntoView in stage.tsx: the new section's top lands just below the top
+   scrollIntoView in the lesson shell: the new section's top lands just below the top
    of the pane, leaving a line or two of the previous one above it so the
    reader can see what this continues from. */
 .gp-beat {
@@ -2268,6 +2301,16 @@ body {
   transform: translateY(0);
 }
 
+/* "Everything under one login": the panel fading in on each switch, and the
+   hairline under the active row that fills while it is up. */
+@keyframes fg-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.imora-landing .fg-in { animation: fg-in 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes fg-dwell { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.imora-landing .fg-dwell { transform-origin: left; animation: fg-dwell linear both; }
+@media (prefers-reduced-motion: reduce) {
+  .imora-landing .fg-in, .imora-landing .fg-dwell { animation: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .imora-landing .pf-grow,
   .imora-landing .pf-grow-c,
@@ -2393,19 +2436,6 @@ body {
   .dial::-moz-range-thumb { transition: none; }
 }
 
-/* ─────────────────────────────────────────────────────────────
-   Excalidraw — planner "Canvas" tab. Scoped to .excalidraw-host
-   so none of this leaks into the rest of the app.
-   ───────────────────────────────────────────────────────────── */
-
-/* The library browser fetches shape packs from libraries.excalidraw.com.
-   A third-party panel inside a paid product is the wrong call, and there is
-   no UIOptions flag for it — hiding the trigger is the supported workaround. */
-.excalidraw-host .default-sidebar-trigger { display: none !important; }
-
-/* Excalidraw sizes itself to its parent; without this the editor collapses. */
-.excalidraw-host .excalidraw { height: 100%; width: 100%; }
-
 /* ── Indeterminate spinner (src/components/ui/spinner.tsx) ────────────────
    The arc rotates while its dash length breathes, so the head accelerates
    away from the tail — the reason this reads as motion where a plain
@@ -2472,82 +2502,6 @@ body {
 @media (min-width: 901px) {
   .rail-escape {
     margin-left: calc(var(--rail) * -1);
-  }
-}
-
-/* ── Testimonials: the highlighter ────────────────────────────────────────
-   One rule and its stagger, which is all that is left of this section's CSS.
-
-   `.tm-glow` went first: a soft green pool gave a single quote a centre of
-   gravity while it floated on flat white. `.tm-slide` went with the carousel
-   that needed it — it faded each incoming quote in, and there is no incoming
-   quote any more; all four voices are on the page at once (see the header of
-   testimonials.tsx for why). A mount fade on four cards that are simply
-   *there* would be a section performing on arrival.
-
-   `.tm-mark` is the highlighter, and it is painted as a *background width* —
-   one composited property, no reflow of the sentence it crosses, and it wraps
-   correctly across lines because of `box-decoration-break: clone`. It sits a
-   hair low (`background-position: 0 0.12em`) because a marker pulled across
-   paper never lands centred on the x-height, and a perfectly centred band
-   reads as a table cell instead.
-
-   The sweeps are armed by `.tm-live`, added once when the section is scrolled
-   to. Held until then on purpose: a highlighter that finished drawing before
-   you arrived is just a green background — the drawing is the gesture.
-   `forwards`, not `both`, so the delay holds at the undrawn state rather than
-   snapping backwards from a drawn one.
-
-   `--tm-i` is the card's place in its ROW, set inline by `VoiceCard`, and it
-   is what turns ten simultaneous sweeps into one gesture crossing the wall.
-   Per row rather than per card in `VOICES`, so the two rows draw together
-   instead of the second waiting out the first. 0.13s apart: close enough to
-   read as a single sweep travelling, far enough that no two are drawing the
-   same stroke at the same moment. The fallback `0` matters — anything
-   rendering a `.tm-mark` outside the wall draws on time rather than never.
-
-   The marquee duplicates each row for its wrap, so a clause and its copy carry
-   the same `--tm-i` and draw in step; whichever of the two is on screen when
-   the section arms shows the sweep, and the other is already drawn by the time
-   it comes round.
-
-   With JS off the sweeps never arm and the clauses simply render
-   unhighlighted in full-contrast ink, which is a fair trade for never
-   flashing a drawn highlight and undrawing it. Nothing else here depends on
-   JS: the cards are plain tinted blocks with no entrance state to get stuck
-   in. Reduced motion gets the highlight drawn, instantly, below. */
-.imora-landing .tm-mark {
-  /* 0.42, where this was 0.3 for as long as the quote sat on white. A
-     highlighter is a translucent ink and every point of that alpha was
-     spent against the ground under it; the wall put all four clauses on a
-     pale tint instead, and on the warmer of the two (`--green-tint`) a 30%
-     lime over a green tint is lime on lime — measured on the shipped page it
-     was a patch you had to be told was there. The mark has to survive both
-     grounds, so it is mixed for the ground it is actually on now. */
-  background-image: linear-gradient(
-    rgba(var(--green-rgb), 0.42),
-    rgba(var(--green-rgb), 0.42)
-  );
-  background-repeat: no-repeat;
-  background-position: 0 0.12em;
-  background-size: 0% 92%;
-  padding: 0 0.06em;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
-.imora-landing .tm-live .tm-mark {
-  animation: tmSweep 0.72s cubic-bezier(0.65, 0, 0.35, 1) forwards;
-  animation-delay: calc(0.22s + var(--tm-i, 0) * 0.13s);
-}
-@keyframes tmSweep {
-  from { background-size: 0% 92%; }
-  to { background-size: 100% 92%; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .imora-landing .tm-mark {
-    animation: none;
-    background-size: 100% 92%;
   }
 }
 

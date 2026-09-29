@@ -96,7 +96,9 @@ const EASY_BEGINNER = [
   "- High-frequency adult English, short sentences. Answer words a beginner can spell:",
   "  Monday, Thursday, kitchen, park, hall, swimming, 6.30, fifteen, cash.",
   "- Forbidden answer words: enrolment, refurbishment, questionnaire, laboratory.",
-  "- Labels/stems = the exact words spoken. Each completion answer spoken TWICE.",
+  "- Labels/stems = the exact words spoken. Each completion answer is heard TWO times IN TOTAL:",
+  "  stated once, then ONE short reaction from the other speaker (\"The fourteenth — got it.\").",
+  "  NEVER a third mention: no read-back + confirm chain (state → echo → \"Yes, the fourteenth\").",
   "- 0–1 obvious trap only (Tuesday? No — Thursday). gapAfterMs 600–800 after answers.",
   "- Do not pad to 5–6 minutes. That length is medium.",
 ].join("\n");

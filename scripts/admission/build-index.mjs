@@ -43,6 +43,7 @@ const entries = rows
       `    summary: ${JSON.stringify(r.summary)},`,
       `    minutes: ${r.minutes},`,
     ];
+    if (r.stage) lines.push(`    stage: ${JSON.stringify(r.stage)},`);
     // The JSON is structurally checked by `admission:validate`, not by tsc — a
     // block union cannot be inferred from a .json import, so the cast is the
     // seam and the validator is what makes it safe.

@@ -14,6 +14,7 @@ import ExaminerDrill, { type ExaminerSummary } from "./examiner-drill";
 import ReorderDrill, { type CohesionSummary } from "./reorder-drill";
 import { ProductiveBoard } from "./shell";
 import SprintDrill from "./sprint-drill";
+import { freeWritingTopicIds } from "@/lib/pro/writing";
 
 type Phase = "deck" | "overview" | "plan" | "cohesion" | "examiner" | "sprint";
 
@@ -58,9 +59,20 @@ type Phase = "deck" | "overview" | "plan" | "cohesion" | "examiner" | "sprint";
 export default function TaskTypePlayer({
   type,
   content,
+  isPro = true,
+  short = false,
 }: {
   type: TaskType;
   content: TaskTypeContent;
+  /** Decided on the server, which also empties the locked topics (`freeWritingContent`). */
+  isPro?: boolean;
+  /**
+   * The daily Challenge's cut of a Task 2 run: the deck, judging a weak answer
+   * against a strong one, and the introduction sprint — about seven minutes
+   * instead of fifteen. Planning and paragraph order are the rounds that
+   * dropped: both are still one page away, on the type's own drill page.
+   */
+  short?: boolean;
 }) {
   const [phase, setPhase] = useState<Phase>("deck");
   /**
@@ -113,8 +125,8 @@ export default function TaskTypePlayer({
           // Planning comes before every activity that produces prose, because
           // that is where it comes on test day — and after the deck, because
           // the deck is the warm-up that puts the type's moves in mind.
-          content.plan ? "plan" : null,
-          content.cohesion ? "cohesion" : null,
+          !short && content.plan ? "plan" : null,
+          !short && content.cohesion ? "cohesion" : null,
           content.examiner ? "examiner" : null,
           "sprint",
         ].filter(Boolean) as Phase[])
@@ -207,6 +219,7 @@ export default function TaskTypePlayer({
         key={run}
         kind={type}
         sets={topics}
+        access={{ isPro, freeIds: freeWritingTopicIds(content.rounds) }}
         session={(openingId) => {
           const rounds = dealOpening(content.rounds, openingId);
           const opener = rounds[0];

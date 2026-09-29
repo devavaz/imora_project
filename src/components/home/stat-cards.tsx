@@ -82,6 +82,20 @@ function Note({ children }: { children: React.ReactNode }) {
 
 /* ── XP ────────────────────────────────────────────────────────────────── */
 
+function getXpTone(pct: number): string {
+  if (pct >= 100) return "bg-primary";
+  if (pct >= 80) return "bg-emerald-500";
+  if (pct >= 50) return "bg-amber-500";
+  return "bg-orange-400";
+}
+
+function getXpTint(pct: number): string {
+  if (pct >= 100) return "text-primary";
+  if (pct >= 80) return "text-emerald-600";
+  if (pct >= 50) return "text-amber-600";
+  return "text-orange-500";
+}
+
 export function XpCard({
   xp,
   weeklyXp,
@@ -92,16 +106,19 @@ export function XpCard({
   weeklyXpGoal: number;
 }) {
   const pct = weeklyXpGoal > 0 ? Math.round((weeklyXp / weeklyXpGoal) * 100) : 0;
+  const barClass = getXpTone(pct);
+  const tintClass = getXpTint(pct);
+
   return (
     <>
       <Head
-        tint="text-amber-500"
+        tint={tintClass}
         wash="bg-gradient-to-br from-amber-50 to-transparent"
         value={xp.toLocaleString()}
         label="Total XP"
         aside={
           <div className="text-right">
-            <p className="text-[13px] font-black text-foreground">
+            <p className={`text-[13px] font-black ${tintClass}`}>
               {weeklyXp.toLocaleString()}
             </p>
             <p className="text-[10px] font-semibold uppercase tracking-wider text-muted">
@@ -111,9 +128,9 @@ export function XpCard({
         }
       />
       <div className="px-4 pb-3">
-        <Bar pct={pct} barClass="bg-amber-500" />
+        <Bar pct={Math.min(pct, 100)} barClass={barClass} />
         <p className="mt-1.5 text-[11px] font-medium text-muted">
-          {weeklyXp.toLocaleString()} / {weeklyXpGoal.toLocaleString()} XP weekly goal
+          {weeklyXp.toLocaleString()} / {weeklyXpGoal.toLocaleString()} XP {pct >= 100 ? "goal reached!" : "to goal"}
         </p>
       </div>
       <div className="border-t border-border/60 px-4 py-2">
@@ -212,8 +229,8 @@ export function LessonsCard({
         <Row label="Each one pays" value={`${XP_PER_LESSON} XP`} />
       </div>
       <Note>
-        Counts every lesson across courses, grammar and admission packages — each
-        one once, however many times you reopen it.
+        Counts every lesson across courses, the Roadmap and admission packages —
+        each one once, however many times you reopen it.
       </Note>
     </>
   );
@@ -238,6 +255,10 @@ export function StreakCard({
   freezes: number;
   days: { date: string; label: string; minutes: number }[];
 }) {
+  /* Consistency score: how many of the last 7 days were studied */
+  const studiedDays = days.filter((d) => d.minutes > 0).length;
+  const consistency = Math.round((studiedDays / days.length) * 100);
+
   return (
     <>
       <Head
@@ -251,6 +272,12 @@ export function StreakCard({
           </div>
         }
       />
+      <div className="px-4 pb-3">
+        <Bar pct={consistency} barClass="bg-orange-500" />
+        <p className="mt-1.5 text-[11px] font-medium text-muted">
+          {studiedDays}/{days.length} days studied this week
+        </p>
+      </div>
       <div className="flex items-end justify-between gap-1 px-4 pb-3.5">
         {days.map((d, i) => {
           const studied = d.minutes > 0;
@@ -259,7 +286,7 @@ export function StreakCard({
             <div key={d.date} className="flex flex-1 flex-col items-center gap-1.5">
               <span
                 title={studied ? `${d.minutes} min` : "No practice"}
-                className={`flex h-7 w-7 items-center justify-center rounded-lg ${
+                className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
                   studied
                     ? "bg-orange-500/12 text-orange-500"
                     : isToday

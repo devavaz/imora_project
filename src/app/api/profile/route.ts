@@ -151,7 +151,7 @@ export async function PATCH(request: Request) {
       else updates.targetBand = Math.round(n * 2) / 2;
     }
     // The device's IANA zone, reported by clients so every day-keyed readout
-    // (localDate, streak, daily challenge, which plan day is "today") rolls
+    // (localDate, streak, which plan day is "today") rolls
     // over on the reader's own midnight instead of the Asia/Tashkent default.
     // Refuse anything Intl does not recognise: a junk zone stored here would
     // throw inside every `localDateString` that reads it back.

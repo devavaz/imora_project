@@ -1,10 +1,9 @@
 /**
  * Progress fused to a card's top edge.
  *
- * The dashboard's two instruction cards — Today's Plan and Daily Challenge —
- * each used to carry a pill meter in the header *and* a written count beside
- * it, two readouts of one number within 40px of each other, plus (in the
- * challenge card) a third copy on a labelled bar in the body. The number moved
+ * Dashboard instruction cards used to carry a pill meter in the header *and*
+ * a written count beside it, two readouts of one number within 40px of each
+ * other. The number moved
  * to the card's own edge instead: clipped by the pane's corner radius, so it
  * reads as part of the card rather than a widget parked inside it, and it
  * leaves the header free to say the one thing a header should.

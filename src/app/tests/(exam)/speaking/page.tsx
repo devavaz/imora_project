@@ -1,32 +1,21 @@
 import { Suspense } from "react";
-import { SpeakingExam } from "./speaking-exam";
-import { canAccessTestPack } from "@/lib/pro/server";
-import { ProExamGate } from "@/components/ProExamGate";
 
-export const dynamic = "force-dynamic";
+import { LoadingPane } from "@/components/ui/spinner";
+import { getFreeTestPacks } from "@/lib/pro/server";
 
-export default async function SpeakingExamPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ book?: string; test?: string }>;
-}) {
-  const sp = await searchParams;
-  const book = sp.book;
-  const testNumber = Number(sp.test);
-  if (book && Number.isFinite(testNumber) && testNumber >= 1) {
-    const access = await canAccessTestPack(book, testNumber);
-    if (!access.allowed) {
-      return (
-        <ProExamGate isFreeContent={false} skillLabel="Speaking test">
-          {null}
-        </ProExamGate>
-      );
-    }
-  }
+import { SpeakingExamFromQuery } from "./speaking-from-query";
+
+// Static: the page used to be force-dynamic only to read `?book=&test=` and
+// run the Pro check on the server. It renders nothing pack-specific (cue
+// cards come from the shared bank), so the check moved to the client gate in
+// `SpeakingExamFromQuery`, fed the free-pack list that `/tests` already
+// publishes as Free/Pro badges. Never read cookies() or searchParams here.
+export default async function SpeakingExamPage() {
+  const freePacks = Array.from(await getFreeTestPacks());
 
   return (
-    <Suspense fallback={null}>
-      <SpeakingExam />
+    <Suspense fallback={<LoadingPane className="min-h-screen" />}>
+      <SpeakingExamFromQuery freePacks={freePacks} />
     </Suspense>
   );
 }

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import ProductivePlayer from "@/components/drills/productive/player";
 import { findKind, kindsFor } from "@/data/drills/productive/kinds";
+import { canUseProFeature } from "@/lib/pro/session";
 
 type Params = { kind: string };
 
@@ -23,6 +24,8 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 }
 
 export default async function WritingDrillPage({ params }: { params: Promise<Params> }) {
+  // Free readers see the paywall on the hub rather than a drill.
+  if (!(await canUseProFeature())) redirect("/drills/writing");
   const { kind } = await params;
   const def = findKind("writing", kind);
   if (!def || def.href) notFound();

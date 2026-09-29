@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { ArrowSquareOut, X } from "@phosphor-icons/react";
 
 /* `country-meta`, never `country-flags`: the flag set is 29 hand-drawn SVGs
@@ -74,6 +75,8 @@ const COPY = {
     en: "From our researched list — every figure is cited to the university's own page.",
   },
   whereAll: { uz: "Barcha universitetlar", en: "All universities" },
+  whereMore: { uz: "Yana koʻrsatish", en: "Show more" },
+  whereLess: { uz: "Kamroq koʻrsatish", en: "Show less" },
   whereEmpty: {
     uz: "Bu yoʻnalish boʻyicha tekshirilgan universitet hali yoʻq. Roʻyxat toʻldirilgani sari shu yerda paydo boʻladi.",
     en: "No researched university teaches this yet. They appear here as the list fills in.",
@@ -110,6 +113,11 @@ const COPY = {
   lockCta: { uz: "IT yoʻnalishini ochish", en: "Open an IT major" },
 } as const;
 
+/* A popular major matches most of the corpus, and a plate that lists every one
+   of them buries the AI section below it. Show a handful, grow on request. */
+const UNIS_FIRST = 5;
+const UNIS_STEP = 10;
+
 export function MajorPanel({
   major,
   lang,
@@ -129,6 +137,8 @@ export function MajorPanel({
   onSelectFreeSample: () => void;
 }) {
   const t = (k: keyof typeof COPY) => say(COPY[k], lang);
+  // The catalogue keys this panel by major id, so a new plate starts collapsed.
+  const [unisShown, setUnisShown] = useState(UNIS_FIRST);
   const cluster = clusterOf(major.cluster);
   const free = isMajorClusterFree(major.cluster);
   const { isPro, loading: proLoading } = usePro();
@@ -296,19 +306,36 @@ export function MajorPanel({
               {t("whereNote")}
             </p>
             <ul className="mt-2 space-y-1.5">
-              {universities.map((u) => (
+              {universities.slice(0, unisShown).map((u) => (
                 <UniRowItem key={u.id} uni={u} lang={lang} t={t} />
               ))}
             </ul>
-            {/* The list is the fuller reading — filters, alternatives to
-                IELTS, the citations behind each figure. This section is the
-                two lines of it that answer *this* plate. */}
-            <a
-              href="/admission/universities"
-              className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-            >
-              {t("whereAll")} →
-            </a>
+            <div className="mt-2.5 flex flex-wrap items-center gap-3">
+              {universities.length > UNIS_FIRST && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setUnisShown((n) =>
+                      n >= universities.length ? UNIS_FIRST : n + UNIS_STEP,
+                    )
+                  }
+                  className="inline-flex items-center rounded-md border border-border px-2.5 py-1 text-xs font-semibold text-foreground hover:bg-muted"
+                >
+                  {unisShown >= universities.length
+                    ? t("whereLess")
+                    : `${t("whereMore")} (${universities.length - unisShown})`}
+                </button>
+              )}
+              {/* The list is the fuller reading — filters, alternatives to
+                  IELTS, the citations behind each figure. This section is the
+                  two lines of it that answer *this* plate. */}
+              <a
+                href="/admission/universities"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+              >
+                {t("whereAll")} →
+              </a>
+            </div>
           </section>
         )}
 
@@ -576,7 +603,7 @@ function UniRowItem({
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] tabular-nums text-muted-foreground">
             <span className="font-semibold text-foreground">
-              {t("bandShort")} {uni.band.toFixed(1)}
+              {uni.band === null ? (uni.englishNote ?? "—") : `${t("bandShort")} ${uni.band.toFixed(1)}`}
             </span>
             <span>${uni.tuitionUsd.toLocaleString("en-US")} {t("perYear")}</span>
             <span>

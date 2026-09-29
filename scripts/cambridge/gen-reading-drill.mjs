@@ -140,6 +140,7 @@ function cleanPassage(rawText) {
     .replace(/==+\s*[^=]+\s*==+/g, "§BREAK§")  // section headers → break marker
     .replace(/\[[\d]+\]/g, "")                  // citation refs [1]
     .replace(/\([^)]{0,6}\)/g, "")              // short parentheticals like (2019)
+    .replace(/\s*\([^()]*\bsee (?:above|below)\)/gi, "") // "(see above)" points at a page the reader never sees
     .replace(/[ \t]+/g, " ")
     .split(/\n+/)
     .map(l => l.trim())
@@ -205,6 +206,21 @@ function parseJson(raw) {
   const s = t.indexOf("["), o = t.indexOf("{");
   const start = s === -1 ? o : o === -1 ? s : Math.min(s, o);
   if (start === -1) throw new Error("No JSON object found in agy response");
+  // agy sometimes follows the object with a sentence or a second fence; read
+  // to the bracket that closes the first one and ignore the rest.
+  let depth = 0, inString = false, escaped = false;
+  for (let i = start; i < t.length; i++) {
+    const c = t[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (c === "\\") escaped = true;
+      else if (c === '"') inString = false;
+    } else if (c === '"') inString = true;
+    else if (c === "{" || c === "[") depth++;
+    else if (c === "}" || c === "]") {
+      if (--depth === 0) return JSON.parse(t.slice(start, i + 1));
+    }
+  }
   return JSON.parse(t.slice(start));
 }
 

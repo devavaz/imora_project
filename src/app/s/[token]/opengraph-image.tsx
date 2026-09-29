@@ -38,6 +38,16 @@ export default async function Image({ params }: { params: Promise<{ token: strin
 
   return new ImageResponse(
     result ? shareCardElement(result) : shareCardFallbackElement(),
-    size,
+    {
+      ...size,
+      // Drawn once an hour per card, then served from Vercel's edge: a link
+      // pasted into a busy group chat is fetched by every client's preview
+      // bot, and each fetch was a Neon read plus a Satori render. An hour is
+      // also how long a revoked or deleted card's picture can outlive it here
+      // — chat apps keep their own copy of a preview for far longer anyway.
+      headers: {
+        "Cache-Control": "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400",
+      },
+    },
   );
 }

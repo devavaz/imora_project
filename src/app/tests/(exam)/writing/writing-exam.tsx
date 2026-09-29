@@ -598,8 +598,8 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
     }));
 
     // AI grading is switched off, so there is no measurement to file. A sample
-    // band written here would land in the reader's progress, their Daily
-    // Challenge and the leaderboard as if an examiner had produced it, and
+    // band written here would land in the reader's progress and the
+    // leaderboard as if an examiner had produced it, and
     // nothing downstream could tell it apart from a real one afterwards. The
     // report is still shown — it just does not count.
     if (valid.some((v) => v.mock)) {

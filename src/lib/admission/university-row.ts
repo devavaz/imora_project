@@ -79,6 +79,9 @@ export type UniProgram = {
   isced?: string;
 };
 
+/** One application round: its name as the university writes it, and its date. */
+export type DeadlineRound = { name: string; deadline: string };
+
 export type UniRow = {
   /** `<university>-ba` or `<university>-ma`; unique across the corpus. */
   id: string;
@@ -87,8 +90,16 @@ export type UniRow = {
   country: CountryCode;
   type: "public" | "private";
   level: DegreeLevel;
-  /** Published IELTS overall minimum for English-taught entry at this level. */
-  band: number;
+  /**
+   * Published IELTS overall minimum for English-taught entry at this level, or
+   * `null` when the university publishes no IELTS number at all — Italian
+   * universities in particular ask for "CEFR B2" or "adequate English". Such
+   * a row is not a gap: `englishNote` says what it asks, and every band
+   * filter treats it as open to any band (see `bandOf` / `clearsBand`).
+   */
+  band: number | null;
+  /** What the university asks instead of an IELTS number. Set only when `band` is null. */
+  englishNote?: string;
   /** English proof accepted *instead of* IELTS. Empty = IELTS or nothing. */
   altProof: string[];
   /**
@@ -118,6 +129,20 @@ export type UniRow = {
    * `lib/news-core.ts`.
    */
   deadline: string;
+  /**
+   * Every application round of the cycle the university last published —
+   * "Round 1", "Round 2", "Main" — oldest first, each cited under
+   * `deadline`. Absent on records researched before rounds were collected;
+   * `deadlineView` then treats `deadline` as the only round.
+   */
+  rounds?: DeadlineRound[];
+  /**
+   * Set only on rows handed to the Applications board (`withNextDeadline`):
+   * `deadline` there is next year's round carried forward from a closed
+   * cycle — our estimate, not the university's date — and every place the
+   * board prints it says "expected".
+   */
+  deadlineExpected?: boolean;
   intake: string;
   language: string;
   /** Percent, or null where the university publishes none. */
@@ -142,3 +167,22 @@ export type UniRow = {
   /** `YYYY-MM-DD` the record was last researched. */
   updated?: string;
 };
+
+/**
+ * Whether a student at `band` meets a row's English requirement.
+ *
+ * A row with no IELTS number (`band: null` — "CEFR B2", "adequate English")
+ * counts as open to any band. That is the honest reading of what such a
+ * university publishes: it names no IELTS bar, so there is no bar for the
+ * product to hold a student below, and filtering it out would hide exactly
+ * the low-requirement universities a Band 6 reader is looking for. The row
+ * still shows what the university does ask, via `entryLabel`.
+ */
+export function clearsBand(uni: { band: number | null }, band: number): boolean {
+  return uni.band === null || band >= uni.band;
+}
+
+/** "IELTS 6.5", or — with no IELTS number — what the university asks instead. */
+export function entryLabel(uni: { band: number | null; englishNote?: string }): string {
+  return uni.band === null ? (uni.englishNote ?? "No IELTS minimum") : `IELTS ${uni.band.toFixed(1)}`;
+}

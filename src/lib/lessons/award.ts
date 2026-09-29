@@ -5,8 +5,8 @@
  * paid anything, and it paid *less* than the rest of the app understood: XP and
  * a `completedLessons` counter, but no streak day, no ranked XP, and no home
  * cache invalidation — so finishing three lessons could leave the streak at
- * zero and the leaderboard blind. Admission package lessons, the `/grammar`
- * grammar nodes and The Road paid nothing at all.
+ * zero and the leaderboard blind. Admission package lessons and the old
+ * grammar road paid nothing at all.
  *
  * Everything a lesson is worth now lands in one transaction:
  *

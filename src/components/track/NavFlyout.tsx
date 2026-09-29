@@ -60,9 +60,12 @@ export default function NavFlyout({
   skill,
   openId,
   onOpenChange,
+  collapsed = false,
 }: {
   group: NavGroup;
   skill: string | null;
+  /** Icon-only rail: the row's label is hidden, so the panel names itself. */
+  collapsed?: boolean;
   /** Label of the currently open group, or null. Owned by the rail. */
   openId: string | null;
   onOpenChange: (id: string | null) => void;
@@ -223,6 +226,13 @@ export default function NavFlyout({
       className={`${NAV_PANEL_BRIDGE} z-[70]`}
     >
       <div className={NAV_PANEL}>
+        {/* The rail row normally says what opened this; collapsed, it is a
+            bare icon, so the group's name moves to the top of the panel. */}
+        {collapsed && (
+          <p className="px-2 pt-1.5 pb-1 text-[10px] font-black uppercase tracking-[0.14em] text-[var(--rail-dim)]">
+            {group.label}
+          </p>
+        )}
         {group.panel.map((section, sIdx) => (
           <div key={section.header ?? `panel-${sIdx}`}>
             {showHeaders && section.header && (
@@ -267,7 +277,7 @@ export default function NavFlyout({
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        className={`group flex w-full items-center gap-2 rounded-lg py-2 pl-2 pr-1 text-left text-[15px] font-semibold transition-all ${
+        className={`group flex w-full items-center gap-2 rounded-lg py-2 pl-2 pr-1 text-left text-[15px] font-semibold transition-all rail-collapsed:justify-center rail-collapsed:px-0 ${
           active || open
             ? "bg-[var(--rail-active-bg)] text-[var(--rail-active-fg)]"
             : "text-[var(--rail-fg)] hover:bg-[var(--rail-hover)] hover:text-white"
@@ -278,7 +288,7 @@ export default function NavFlyout({
           weight={active ? "fill" : "duotone"}
           className={active || open ? "text-[var(--rail-accent)]" : RAIL_ICON}
         />
-        <div className="flex min-w-0 flex-1 items-center gap-1">
+        <div className="flex min-w-0 flex-1 items-center gap-1 rail-collapsed:sr-only">
           <span className="truncate">{group.label}</span>
           {/* A collapsed group speaks for its children — see groupBadge. Only
               "new" surfaces here: "soon" on a closed row would advertise a
@@ -292,7 +302,7 @@ export default function NavFlyout({
         <CaretRight
           size={13}
           weight="bold"
-          className={`shrink-0 transition-transform ${open ? "translate-x-0.5" : ""} ${
+          className={`shrink-0 transition-transform rail-collapsed:hidden ${open ? "translate-x-0.5" : ""} ${
             active || open ? "text-[var(--rail-accent)]" : "text-[var(--rail-dim)]"
           }`}
         />

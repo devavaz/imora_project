@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp } from "@phosphor-icons/react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { levelFromXp } from "@/lib/levels";
-import { doodleFor } from "./face";
+import Avatar, { initialsOf, tintFor } from "./avatar";
 import SeasonClock, { type BoardWindow } from "./season-clock";
 
 /**
@@ -14,8 +14,10 @@ import SeasonClock, { type BoardWindow } from "./season-clock";
  * the current day streak. Either way the y-axis is √-scaled so the top
  * learner cannot flatten everyone else onto the axis.
  *
- * Dots are faces — see `face.ts`, shared with the standing strip so a learner
- * is never two different people on one screen.
+ * Dots are faces — see `avatar.tsx`, shared with the standing strip so a
+ * learner is never two different people on one screen. The top three wear
+ * medal rings, and are named in a row above the plot — the head of the race
+ * bunches up at the right edge, where labels on the dots would collide.
  *
  * Most learners are outside the top N, so the caller's own row arrives
  * appended and flagged `inField: false`. It is plotted like any other dot —
@@ -117,6 +119,13 @@ function streakTicks(max: number): number[] {
   return ticks;
 }
 
+/** Ring and badge colours for the podium; everyone else gets a hairline. */
+const MEDAL: Record<number, string> = {
+  1: "var(--color-gold)",
+  2: "#a3acb7",
+  3: "#bf8a5f",
+};
+
 /** A three-point crown sitting just above the leader's dot. */
 function crownPath(r: number): string {
   const b = -r - 4;
@@ -133,7 +142,7 @@ const springIn = { type: "spring", stiffness: 320, damping: 22 } as const;
  * to reuse the same value or the board jumps on arrival.
  */
 export const CHART_MIN_H =
-  "min-h-[min(calc(100dvh-330px),800px)] max-md:min-h-[min(calc(100dvh-406px),620px)]";
+  "min-h-[max(600px,min(calc(100dvh-250px),880px))] max-md:min-h-[max(520px,min(calc(100dvh-330px),700px))]";
 
 export default function FieldChart({ mode, rows, window: boardWindow, total }: FieldChartProps) {
   const copy = MODE_COPY[mode];
@@ -158,22 +167,13 @@ export default function FieldChart({ mode, rows, window: boardWindow, total }: F
 
   const scored = useMemo(() => rows.filter((r) => r.xp > 0), [rows]);
 
-  /* One doodle per learner, generated once — used whenever there is no photo
-     or the photo failed to load. */
-  const doodles = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const r of scored) {
-      m.set(r.uid, doodleFor(r.uid));
-    }
-    return m;
-  }, [scored]);
-
-  const faceFor = (row: FieldRow): string =>
-    row.photo && !broken.has(row.uid) ? row.photo : (doodles.get(row.uid) ?? "");
+  /** The photo when it has one that loads; initials are drawn otherwise. */
+  const photoFor = (row: FieldRow): string =>
+    row.photo && !broken.has(row.uid) ? row.photo : "";
 
   const width = box.w;
   const compact = width > 0 && width < 560;
-  const height = Math.max(300, box.h);
+  const height = Math.max(380, box.h);
   const M = compact
     ? { top: 26, right: 14, bottom: 28, left: 34 }
     : { top: 30, right: 30, bottom: 32, left: 44 };
@@ -213,10 +213,11 @@ export default function FieldChart({ mode, rows, window: boardWindow, total }: F
       };
     });
 
-    // Big scores paint last so the top of the board sits on top of the pile;
-    // your own dot paints last of all.
-    const drawOrder = [...points].sort((a, b) =>
-      a.row.isYou ? 1 : b.row.isYou ? -1 : a.row.xp - b.row.xp,
+    // Big scores paint last so the top of the board sits on top of the pile,
+    // the podium above that, and your own dot last of all.
+    const layer = (r: FieldRow) => (r.isYou ? 2 : r.rank <= 3 ? 1 : 0);
+    const drawOrder = [...points].sort(
+      (a, b) => layer(a.row) - layer(b.row) || a.row.xp - b.row.xp,
     );
 
     // Ticks are √-spaced (even on screen), then rounded to honest numbers.
@@ -267,6 +268,11 @@ export default function FieldChart({ mode, rows, window: boardWindow, total }: F
   }, [width, scored, compact, innerW, innerH, M.left, M.top, mode]);
 
   const activeUid = pinned ?? hover;
+  const leaders = scored.filter((r) => r.inField && r.rank <= 3).sort((a, b) => a.rank - b.rank);
+  /* On a crowded field your own dot is one face among sixty, so you lead the
+     row whenever the podium does not already name you. */
+  const youRow = scored.find((r) => r.isYou && !(r.inField && r.rank <= 3)) ?? null;
+  const chips = youRow ? [youRow, ...leaders] : leaders;
   const activePt = geometry?.points.find((p) => p.row.uid === activeUid) ?? null;
   const anchorPt =
     activePt ?? geometry?.points.find((p) => p.row.uid === anchorUid) ?? null;
@@ -305,11 +311,58 @@ export default function FieldChart({ mode, rows, window: boardWindow, total }: F
           <SeasonClock window={boardWindow} />
         </div>
 
+        {chips.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-2.5">
+            {chips.map((r) => (
+              <button
+                key={r.uid}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setAnchorUid(r.uid);
+                  setPinned((cur) => (cur === r.uid ? null : r.uid));
+                }}
+                className={cn(
+                  "flex items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-4 ring-1 transition-colors",
+                  r === youRow
+                    ? "bg-primary/10 ring-primary/40 hover:bg-primary/15 mr-2"
+                    : activeUid === r.uid
+                      ? "bg-surface ring-foreground/20"
+                      : "ring-border hover:bg-surface",
+                )}
+              >
+                <span className="relative">
+                  <Avatar id={r.uid} name={r.name} photo={photoFor(r)} size={34} />
+                  {MEDAL[r.rank] && r !== youRow && (
+                    <span
+                      className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-black text-white ring-2 ring-background"
+                      style={{ background: MEDAL[r.rank] }}
+                    >
+                      {r.rank}
+                    </span>
+                  )}
+                </span>
+                <span className="max-w-[10rem] truncate text-sm font-bold tracking-tight text-foreground">
+                  {r.isYou ? "You" : r.name}
+                </span>
+                {r === youRow && (
+                  <span className="text-[13px] font-black tabular-nums text-primary">
+                    #{r.rank.toLocaleString()}
+                  </span>
+                )}
+                <span className="text-[13px] font-bold tabular-nums text-muted">
+                  {fmtXp(r.xp)} XP
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+
         <div
           /* The svg is absolutely positioned so its size can never feed back
              into the flex measurement it is derived from. */
           ref={containerRef}
-          className="relative mt-4 min-h-[300px] flex-1"
+          className="relative mt-4 min-h-[380px] flex-1"
           onClick={() => setPinned(null)}
         >
           {geometry && (
@@ -458,42 +511,70 @@ export default function FieldChart({ mode, rows, window: boardWindow, total }: F
                         strokeWidth="2.5"
                       />
                     )}
-                    <circle r={p.r} fill="var(--color-surface)" />
-                    <image
-                      href={faceFor(p.row)}
-                      x={-p.r}
-                      y={-p.r}
-                      width={p.r * 2}
-                      height={p.r * 2}
-                      preserveAspectRatio="xMidYMid slice"
-                      clipPath={`url(#fc-clip-${i})`}
-                      onError={() =>
-                        setBroken((prev) => {
-                          if (prev.has(p.row.uid)) return prev;
-                          const next = new Set(prev);
-                          next.add(p.row.uid);
-                          return next;
-                        })
-                      }
-                    />
+                    {photoFor(p.row) ? (
+                      <>
+                        <circle r={p.r} fill="var(--color-surface)" />
+                        <image
+                          href={photoFor(p.row)}
+                          x={-p.r}
+                          y={-p.r}
+                          width={p.r * 2}
+                          height={p.r * 2}
+                          preserveAspectRatio="xMidYMid slice"
+                          clipPath={`url(#fc-clip-${i})`}
+                          onError={() =>
+                            setBroken((prev) => {
+                              if (prev.has(p.row.uid)) return prev;
+                              const next = new Set(prev);
+                              next.add(p.row.uid);
+                              return next;
+                            })
+                          }
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <circle r={p.r} className={tintFor(p.row.uid).bg} />
+                        <text
+                          dy="0.35em"
+                          textAnchor="middle"
+                          className={cn(
+                            "pointer-events-none select-none font-black",
+                            tintFor(p.row.uid).ink,
+                          )}
+                          style={{ fontSize: Math.max(8, p.r * 0.8), letterSpacing: "-0.02em" }}
+                        >
+                          {initialsOf(p.row.name)}
+                        </text>
+                      </>
+                    )}
                     <circle
                       r={p.r}
                       fill="none"
                       stroke={
-                        p.row.rank === 1
-                          ? "var(--color-gold)"
-                          : p.row.isYou
-                            ? "var(--color-primary)"
-                            : "rgb(0 0 0 / 0.1)"
+                        MEDAL[p.row.rank] ??
+                        (p.row.isYou ? "var(--color-primary)" : "var(--color-border)")
                       }
-                      strokeWidth={p.row.rank === 1 || p.row.isYou ? 2 : 1}
+                      strokeWidth={MEDAL[p.row.rank] || p.row.isYou ? 2.5 : 1.5}
                     />
+                    {MEDAL[p.row.rank] && (
+                      <g transform={`translate(${p.r * 0.72} ${p.r * 0.72})`}>
+                        <circle r={7} fill={MEDAL[p.row.rank]} stroke="var(--color-background)" strokeWidth="1.5" />
+                        <text
+                          dy="0.35em"
+                          textAnchor="middle"
+                          className="pointer-events-none select-none fill-white text-[9px] font-black"
+                        >
+                          {p.row.rank}
+                        </text>
+                      </g>
+                    )}
                     {p.row.isYou && (
                       <text
                         y={p.r + 14}
                         textAnchor="middle"
                         paintOrder="stroke"
-                        stroke="#fff"
+                        stroke="var(--color-background)"
                         strokeWidth="3"
                         className="pointer-events-none select-none fill-primary text-[9px] font-black uppercase tracking-[0.14em]"
                       >
@@ -530,11 +611,11 @@ export default function FieldChart({ mode, rows, window: boardWindow, total }: F
                     transition={{ type: "spring", stiffness: 480, damping: 32 }}
                   >
                     <div className="flex items-center gap-2.5">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- avatar is a data URI or a tiny auth photo; next/image adds nothing here */}
-                      <img
-                        src={faceFor(activePt.row)}
-                        alt=""
-                        className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-black/[0.06]"
+                      <Avatar
+                        id={activePt.row.uid}
+                        name={activePt.row.name}
+                        photo={photoFor(activePt.row)}
+                        size={32}
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-bold tracking-tight text-foreground">

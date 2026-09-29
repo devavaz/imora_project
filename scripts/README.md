@@ -90,6 +90,11 @@ constant moves.
 → `admission:validate` → `admission:numbers`. `admission:build` runs index +
 validate over all 24 packages. `plan.mjs` and `lesson-check.mjs` are internals.
 
+`admission:plain -- <pkg>` rewrites a package's lessons for plain reading via agy
+(dry run into `.tmp/admission-plain/`, then `--write`). Facts come only from the
+verified lesson as it was; each lesson needs a `plain: {form, owns}` entry in its
+plan so no two lessons share a structure. Italy was the first package done.
+
 The **universities corpus** lives in the same folder and is a separate pipeline
 on a separate CLI (opencode, `websearch` + `webfetch`): `uni:discover` →
 `uni:research` → `uni:index` → `uni:validate`, with `uni:build` running the
@@ -103,6 +108,18 @@ the page the new date was read on, and deletes the row. Run it before a
 research pass so `content/` is the whole truth again. `uni:validate
 --fail-stale` promotes an expired deadline from a warning to a failure and is
 what the nightly `content-freshness` workflow runs.
+
+
+**Motivation-letter course** (`admission/essay/`, the Motivation letter tab of
+`/admission/applications`): `admission:essay-research` sends eight topic
+questions to the Parallel Task API (`ESSAY_PROCESSOR=pro` for a deeper pass,
+`-- --only=craft,mistakes` for some) and writes one dossier per topic to
+`admission/briefs/essay/dossier/`. `admission:essay-verify` then opens every URL
+in them and writes `_verified.json`. The nine lessons in
+`src/data/admission/essay/` are authored from that dossier, and
+`essay-lessons.test.ts` fails any lesson that cites a URL that did not come back
+ok. Re-run both when a limit or policy needs refreshing; the dossier's `facts`
+carry the year each one applies to.
 
 ## kasb/ — career map
 
@@ -175,6 +192,14 @@ npm run tts:shadowing                            # anything not rendered yet
 npm run tts:shadowing -- --force --only=sh-1     # re-render one
 npm run tts:shadowing -- --dry-run --speed=0.7   # try a pace, upload nothing
 ```
+
+`tts:examiner` (`gen-examiner.ts`) renders the other side of the desk: every
+line the examiner says in the examiner room (`EXAMINER_LINES`), in a different
+Fish voice from the model answers so she never sounds like she is answering
+herself. Clips are keyed by the line's text, so **re-run it after editing a
+room lead-in or question** — `examiner-room.test.ts` fails on any line with no
+clip. Output is `src/data/drills/productive/examiner-audio.json`; MP3s go to R2
+under `drills/speaking/examiner/`. Both renders share `lib/fish-render.mjs`.
 
 `studio-generate.mjs` has no npm script on purpose: it is the admin TTS studio
 renderer, spawned by the **ImoraAdmin** app (`src/lib/tts-regen-jobs.ts`) to
@@ -304,12 +329,16 @@ from — and the corpus once drew the same eight-box snake six times.
 ## admin/ — people
 
 `set-admin` (grant/revoke the `admin` claim), `partner:create` (teacher referral
-partner + code), `admin:send-verify` (resend a verification email).
+partner + code), `admin:send-verify` (resend a verification email),
+`admin:seed-demo` (the 44-day-streak showcase account for screenshots; re-run to
+keep the streak on today, `--dry` to preview), `admin:seed-demo-league` (50
+invented learners on the leaderboard for a pre-launch demo; re-run to move them
+onto today, **`--remove` before launch**).
 
 ## media/ — bytes
 
 `r2:upload` (Cambridge assets → R2), `r2:migrate-overrides` (Firebase Storage →
-R2), `excalidraw:assets` (vendor the editor's fonts), `media:compress-images`.
+R2), `media:compress-images`.
 `upload-cambridge-audio.mjs`, `upload-gold-audio.mjs`, `upload-zim1-to-r2.mjs`
 and `import-cambridge-audio.mjs` are per-book audio imports, run by hand.
 

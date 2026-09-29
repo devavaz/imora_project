@@ -2,7 +2,7 @@ import "server-only";
 
 import { db } from "@/lib/db";
 import { sql } from "@/lib/db/client";
-import type { PlanTask, TaskMap } from "@/lib/planner/plan";
+import { uniqueTaskIds, type PlanTask, type TaskMap } from "@/lib/planner/plan";
 import {
   hasMatchableEvidence,
   tasksCompletedBy,
@@ -49,7 +49,7 @@ export async function autoCompletePlanTasks(
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) return [];
-    const raw = ((snap.data() as { tasks?: TaskMap }).tasks ?? {}) as TaskMap;
+    const raw = uniqueTaskIds(((snap.data() as { tasks?: TaskMap }).tasks ?? {}) as TaskMap);
     const marked = new Set(tasksCompletedBy(raw[day], evidence));
     if (marked.size === 0) return [];
 

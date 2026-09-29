@@ -148,8 +148,15 @@ function num(value, name, { min, max, integer = false }) {
   return value;
 }
 
+/* The limit applies to the STORED form, which is what the next validate run
+   reads. `new URL` percent-encodes non-ASCII paths — a Korean PDF name
+   triples in length — so a 390-character link passed here, was written back
+   at 415, and the same validator then rejected its own output. 1000 still
+   refuses a pasted blob; it does not refuse a real university's file link. */
+const URL_MAX = 1000;
+
 function url(value, name, { host } = {}) {
-  const raw = str(value, name, { max: 400 });
+  const raw = str(value, name, { max: URL_MAX });
   let parsed;
   try {
     parsed = new URL(raw);
@@ -160,7 +167,9 @@ function url(value, name, { host } = {}) {
   if (host && !sameSite(parsed.hostname, host)) {
     fail(`${name} must be on ${host} (got ${parsed.hostname})`);
   }
-  return parsed.toString();
+  const out = parsed.toString();
+  if (out.length > URL_MAX) fail(`${name} is longer than ${URL_MAX} characters once encoded`);
+  return out;
 }
 
 /** `www.tum.de` and `tum.de` are the same site; `tum.de.agency.uz` is not. */
@@ -185,9 +194,9 @@ export function validateRecord(value, { domain, requireSources = true } = {}) {
   const r = value;
 
   const known = new Set([
-    "id", "name", "city", "country", "type", "level", "band", "altProof",
-    "tuition", "scholarship", "livingUsd", "deadline", "intake", "language", "acceptance",
-    "programs", "packageSlug", "website", "sources", "updated",
+    "id", "name", "city", "country", "type", "level", "band", "englishNote", "altProof",
+    "tuition", "scholarship", "livingUsd", "deadline", "rounds", "intake", "language",
+    "acceptance", "programs", "packageSlug", "website", "sources", "updated",
   ]);
   for (const key of Object.keys(r)) {
     if (!known.has(key)) fail(`unknown field "${key}"`);
@@ -200,7 +209,12 @@ export function validateRecord(value, { domain, requireSources = true } = {}) {
     country: str(r.country, "country", { max: 2 }).toLowerCase(),
     type: str(r.type, "type", { max: 10 }),
     level: str(r.level, "level", { max: 10 }),
-    band: num(r.band, "band", { min: 4, max: 9 }),
+    /* null when the university publishes no IELTS number at all — "CEFR B2",
+       "adequate English" — and then `englishNote` says what it does ask. Such
+       a row still cites the page for "band": the claim is "this is what they
+       require", and that claim needs a source like any figure. */
+    band: r.band == null ? null : num(r.band, "band", { min: 4, max: 9 }),
+    englishNote: r.englishNote == null ? null : str(r.englishNote, "englishNote", { max: 80 }),
     altProof: strArray(r.altProof ?? [], "altProof"),
     tuition: null,
     scholarship: null,
@@ -224,16 +238,40 @@ export function validateRecord(value, { domain, requireSources = true } = {}) {
   else if (split.level !== out.level) fail(`id "${out.id}" does not match level "${out.level}"`);
   if (!COUNTRY_CODES.includes(out.country)) fail(`country "${out.country}" is not a supported code`);
   if (out.type !== "public" && out.type !== "private") fail('type must be "public" or "private"');
-  if (out.band * 2 !== Math.round(out.band * 2)) fail("band must be a whole or half point");
+  if (out.band != null && out.band * 2 !== Math.round(out.band * 2)) {
+    fail("band must be a whole or half point");
+  }
+  if (out.band == null && !out.englishNote) fail("band is null, so englishNote must say what is required");
+  if (out.band != null) out.englishNote = null;
   if (!ISO_DATE.test(out.deadline)) fail("deadline must be YYYY-MM-DD");
+  /* Every round of the published cycle — optional, because records researched
+     before rounds were collected carry only `deadline`. When present,
+     `deadline` must be one of them: two date fields that disagree would put
+     one date in the column and another in the round list. */
+  if (r.rounds != null) {
+    if (!Array.isArray(r.rounds) || r.rounds.length === 0) fail("rounds must be a non-empty array");
+    out.rounds = r.rounds.map((round, i) => {
+      if (typeof round !== "object" || round === null) fail(`rounds[${i}] must be an object`);
+      const name = str(round.name, `rounds[${i}].name`, { max: 80 });
+      const deadline = str(round.deadline, `rounds[${i}].deadline`, { max: 10 });
+      if (!ISO_DATE.test(deadline)) fail(`rounds[${i}].deadline must be YYYY-MM-DD`);
+      return { name, deadline };
+    });
+    out.rounds.sort((a, b) => a.deadline.localeCompare(b.deadline));
+    if (!out.rounds.some((round) => round.deadline === out.deadline)) {
+      fail(`deadline ${out.deadline} is not one of the rounds`);
+    }
+  }
   if (out.programs.length < 2) fail("programs needs at least 2 entries");
 
   /* A deadline in the past is the single most common bad answer: the model
      finds an archived intake page and reports it as current. */
+  /* The window reaches back a year because a closed cycle is now a valid
+     answer — the page rolls its first round forward and labels it expected. */
   const year = Number(out.deadline.slice(0, 4));
   const thisYear = new Date().getUTCFullYear();
-  if (year < thisYear || year > thisYear + 3) {
-    fail(`deadline ${out.deadline} is outside ${thisYear}–${thisYear + 3} — find the next intake`);
+  if (year < thisYear - 1 || year > thisYear + 3) {
+    fail(`deadline ${out.deadline} is outside ${thisYear - 1}–${thisYear + 3} — find the latest intake`);
   }
 
   if (typeof r.tuition !== "object" || r.tuition === null) fail("tuition must be an object");
@@ -309,11 +347,13 @@ export function toIndexRow(record) {
     type: record.type,
     level: record.level,
     band: record.band,
+    ...(record.englishNote ? { englishNote: record.englishNote } : {}),
     altProof: record.altProof,
     tuition: record.tuition,
     scholarship: record.scholarship,
     livingUsd: record.livingUsd,
     deadline: record.deadline,
+    ...(record.rounds ? { rounds: record.rounds } : {}),
     intake: record.intake,
     language: record.language,
     acceptance: record.acceptance,

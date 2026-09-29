@@ -3,6 +3,12 @@
 //
 //   node scripts/admission/uni-discover.mjs <country-code> [--limit=12] [--dry-run]
 //   node scripts/admission/uni-discover.mjs de --limit=15
+//   node scripts/admission/uni-discover.mjs kr --low-band   # IELTS 5.5 or below only
+//
+// `--low-band` asks only for universities whose published IELTS minimum is 5.5
+// or lower, and tags what it adds `lowBand: true` — the research priority the
+// Band-6 half of the list is built from (see UNIVERSITIES.md). The band that
+// prints is still whatever research finds; the flag is a reason to look.
 //
 // Writes into `scripts/admission/uni-targets.json`. Discovery is deliberately
 // a **separate step from research**, and the split is the point: a list of
@@ -12,9 +18,18 @@
 // domain stays fixed.
 //
 // What discovery must NOT do is invent the numbers. It answers one question —
-// "which universities in this country teach bachelor's degrees in English to
-// international students, and what is their official domain" — and nothing on
-// this screen is sourced from it.
+// "which universities in this country teach degrees in English to
+// international students, accept IELTS, and what is their official domain" —
+// and nothing on this screen is sourced from it.
+//
+// **Only universities that accept IELTS are added.** This list exists for
+// IELTS candidates, and researching a university first to learn it takes only
+// TOEFL (most Turkish undergraduate entry, for one) is a paid hour spent on a
+// row nobody here can use. So each find must come with a page on the
+// university's own domain that states an IELTS minimum, and that page is
+// fetched and read before the university is written: no page, a page that
+// never says "IELTS", or one that says IELTS is not accepted — dropped. The
+// page is kept on the target as `ieltsUrl` for research to start from.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -32,8 +47,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TARGETS = path.join(HERE, "uni-targets.json");
 
 const args = parseArgs(process.argv.slice(2));
-const country = (args.rest[0] || "").toLowerCase();
+const country = (args.rest.find((a) => !a.startsWith("--")) || "").toLowerCase();
 const limit = args.limit || 12;
+const lowBand = args.rest.includes("--low-band");
 
 if (!COUNTRY_CODES.includes(country)) {
   console.error(
@@ -49,27 +65,48 @@ const store = readJson(TARGETS, { targets: [] });
 const existing = new Map(store.targets.map((t) => [t.id, t]));
 const domains = new Set(store.targets.map((t) => t.domain));
 
-const prompt = `Use web search to list up to ${limit} universities in the country with ISO code "${country}"
-that teach BACHELOR'S degrees in ENGLISH and admit international students from outside the EU.
+/* Worded as a criterion, not as a verification chore: asked to "check each
+   page before listing it", the pro tier returned an empty list for Korea; asked
+   plainly, core returned five that all publish 5.5. Research re-reads the
+   page and cites the band either way, so discovery only has to aim well. */
+const lowBandAsk = lowBand
+  ? `
+ONLY universities whose own admissions page accepts IELTS Academic 5.5 (or lower) as the
+minimum English proof for English-taught bachelor's or master's entry. Return as many as you
+can find that meet it.
+`
+  : "";
 
+const prompt = `Use web search to list up to ${limit} universities in the country with ISO code "${country}"
+that teach BACHELOR'S degrees in ENGLISH, admit international students from outside the EU,
+and ACCEPT IELTS Academic as proof of English, with a minimum score stated on their own website.
+Leave out any university that accepts only TOEFL, Duolingo, PTE or its own English test.
+${lowBandAsk}
 Prefer institutions an Uzbek school leaver could realistically enter and afford: public
 universities, well-known private universities, and technical universities. Exclude language
 schools, foundation-year providers, agency "study centres", and campuses that only teach
 master's degrees.
 
-For each one give its name in English, the city, and its OFFICIAL domain — the university's own
-website, not a portal, ranking site or agency page. Verify the domain by searching for the
-university's own admissions page.
+For each one give its name in English, the city, its OFFICIAL domain — the university's own
+website, not a portal, ranking site or agency page — the minimum IELTS Academic overall score,
+and the URL of the page ON THAT DOMAIN where the score is stated.
 
 Answer with ONLY this JSON, no commentary:
 
-{"universities":[{"id":"short-lowercase-slug","name":"…","city":"…","domain":"example.edu"}]}
+{"universities":[{"id":"short-lowercase-slug","name":"…","city":"…","domain":"example.edu","ieltsBand":6,"ieltsUrl":"https://example.edu/admissions/english"}]}
 
 The id is a short slug a human would recognise ("tum", "sapienza", "kaist"), lowercase letters,
 digits and hyphens only.`;
 
-const answer = runResearchJson(prompt, {
+/* Every university already on the list, so the answer is spent on new ones. */
+const known = store.targets.filter((t) => t.country === country).map((t) => t.name);
+const exclude = known.length
+  ? `\n\nAlready on the list — do NOT include these again:\n${known.map((n) => `- ${n}`).join("\n")}`
+  : "";
+
+const answer = runResearchJson(prompt + exclude, {
   timeoutMs: 600_000,
+  parallelSchema: "discover",
   validate: (value) => {
     if (!value || !Array.isArray(value.universities)) throw new Error("expected {universities:[…]}");
     return value.universities.map((u, i) => {
@@ -80,17 +117,80 @@ const answer = runResearchJson(prompt, {
       if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`universities[${i}].id "${u.id}" is not a slug`);
       if (!name || !city) throw new Error(`universities[${i}] is missing name or city`);
       if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) throw new Error(`universities[${i}].domain "${u.domain}" is not a domain`);
-      return { id, name, city, country, domain, packageSlug: packageSlugFor(country) ?? undefined };
+      let ieltsUrl = null;
+      try {
+        const parsed = new URL(String(u.ieltsUrl ?? ""));
+        if (/^https?:$/.test(parsed.protocol) && sameSite(parsed.hostname, domain)) ieltsUrl = parsed.toString();
+      } catch {
+        /* not a URL — the find is dropped below, not the whole answer */
+      }
+      return {
+        id,
+        name,
+        city,
+        country,
+        domain,
+        ieltsUrl,
+        packageSlug: packageSlugFor(country) ?? undefined,
+        ...(lowBand ? { lowBand: true } : {}),
+      };
     });
   },
 });
 
+/* Read the page the model says states the IELTS minimum. The check is on
+   words, not the number: research re-reads the page and cites the band. It
+   only has to prove the university takes IELTS at all. */
+async function ieltsEvidence(url) {
+  if (!url) return "no IELTS page on the university's own domain";
+  let html;
+  try {
+    const res = await fetch(url, {
+      redirect: "follow",
+      signal: AbortSignal.timeout(45_000),
+      /* A plain browser's headers: Dong-A's admissions CMS answers 400 to
+         anything that does not ask for text/html, and several fee pages 403
+         an unfamiliar user agent. */
+      headers: {
+        "user-agent":
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36",
+        accept: "text/html,application/xhtml+xml",
+        "accept-language": "en",
+      },
+    });
+    if (!res.ok) return `IELTS page answered ${res.status}`;
+    html = await res.text();
+  } catch (err) {
+    return `IELTS page did not load (${err.name})`;
+  }
+  const text = html
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ");
+  const mentions = text.match(/.{0,80}IELTS.{0,80}/gi) || [];
+  if (mentions.length === 0) return "IELTS page never mentions IELTS";
+  /* The refusal has to be about IELTS itself: Saxion states "6.0 IELTS
+     Academic" and then "we do not accept the MyBest" edition — a window match
+     on "do not accept" dropped a university that takes IELTS. */
+  const refused =
+    /IELTS[^.]{0,60}\b(not|no longer)\b[^.]{0,20}(accept|recogni[sz])|(not|no longer)\s+(be\s+)?(accept|recogni[sz])\w*\s+(the\s+)?IELTS(?!\s+(Indicator|One Skill|Online))/i;
+  if (mentions.every((m) => refused.test(m))) return `IELTS page says it is not accepted: "${mentions[0].trim()}"`;
+  return null;
+}
+
 const added = [];
 const skipped = [];
+const dropped = [];
 for (const found of answer) {
   const clash = existing.has(found.id) || [...domains].some((d) => sameSite(found.domain, d));
   if (clash) {
     skipped.push(found.id);
+    continue;
+  }
+  const problem = await ieltsEvidence(found.ieltsUrl);
+  if (problem) {
+    dropped.push(`${found.id} — ${problem}`);
     continue;
   }
   added.push(found);
@@ -101,11 +201,17 @@ for (const found of answer) {
 console.log(`discover ${country} — model ${researchModel()}`);
 for (const t of added) console.log(`+ ${t.id.padEnd(16)} ${t.name} (${t.domain})`);
 if (skipped.length) console.log(`· already listed: ${skipped.join(", ")}`);
+for (const d of dropped) console.log(`✗ ${d}`);
 
 if (args.dryRun) {
   console.log(`\ndry run — ${added.length} target(s) not written`);
 } else if (added.length > 0) {
-  const targets = [...store.targets, ...added].sort(
+  /* Re-read just before writing: a discovery run takes minutes, and two run
+     side by side (Italy and Korea) each wrote back the list as it was when
+     they STARTED — the second write silently dropped the first one's find. */
+  const latest = readJson(TARGETS, { targets: [] }).targets;
+  const fresh = added.filter((t) => !latest.some((l) => l.id === t.id));
+  const targets = [...latest, ...fresh].sort(
     (a, b) => a.country.localeCompare(b.country) || a.id.localeCompare(b.id),
   );
   writeJson(TARGETS, { targets });

@@ -4,20 +4,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Bookmark,
-  BookmarkSimple,
   Check,
   List,
   ArrowCounterClockwise,
   Sparkle,
-  SpeakerHigh,
   Lightning,
 } from "@phosphor-icons/react";
 
 import { ProPaywall } from "@/components/ProPaywall";
 import { usePro } from "@/hooks/usePro";
 import { useSavedWords } from "@/hooks/useSavedWords";
-import { speakWord, useVocabProgress } from "@/hooks/useVocabProgress";
+import { useVocabProgress } from "@/hooks/useVocabProgress";
+import { WordBack as BackFace, WordFront as FrontFace } from "@/components/vocab/word-card";
 import { canAccess, isFreeVocabDeck } from "@/lib/pro/access";
 import { cn } from "@/lib/utils";
 import { MY_WORDS_DECK_ID } from "@/lib/vocab/saved";
@@ -727,111 +725,6 @@ function PracticeButton({
       <Lightning className="h-4 w-4" />
       Practise {count} more
     </button>
-  );
-}
-
-/* ──────────────────────────────── card ─────────────────────────────────── */
-
-function FrontFace({ word }: { word: Word }) {
-  return (
-    <div className="flex-1 flex flex-col items-center justify-center text-center gap-3">
-      <div className="flex items-center gap-2.5">
-        <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
-          {word.word}
-        </h2>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            speakWord(word.word);
-          }}
-          className="inline-flex items-center justify-center h-8 w-8 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
-          aria-label="Play pronunciation"
-        >
-          <SpeakerHigh className="h-4.5 w-4.5" />
-        </button>
-      </div>
-      <div className="flex items-center gap-2 text-sm text-muted-foreground/70">
-        <span className="font-mono">{word.ipa}</span>
-        <span className="italic">{word.pos}</span>
-      </div>
-    </div>
-  );
-}
-
-function BackFace({
-  word,
-  accent,
-  saved,
-  onToggleSave,
-}: {
-  word: Word;
-  accent: string;
-  saved: boolean;
-  onToggleSave: () => void;
-}) {
-  return (
-    <div className="flex-1 flex flex-col gap-4">
-      <div className="flex items-center gap-2 flex-wrap">
-        <h3 className="text-lg font-semibold tracking-tight text-foreground">{word.word}</h3>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            speakWord(word.word);
-          }}
-          className="inline-flex items-center justify-center h-7 w-7 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
-          aria-label="Play pronunciation"
-        >
-          <SpeakerHigh className="h-4 w-4" />
-        </button>
-        <span className="text-[11px] text-muted-foreground/60 font-mono">{word.ipa}</span>
-        <span className="text-[11px] italic text-muted-foreground/55">{word.pos}</span>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70 rounded-full bg-secondary/60 px-2 py-0.5">
-          {word.band}
-        </span>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleSave();
-          }}
-          className={cn(
-            "ml-auto inline-flex items-center justify-center h-7 w-7 rounded-full transition-colors",
-            saved
-              ? "text-primary bg-primary/10"
-              : "text-muted-foreground hover:text-primary hover:bg-primary/10",
-          )}
-          aria-label={saved ? "Remove from My words" : "Save to My words"}
-        >
-          {saved ? (
-            <BookmarkSimple className="h-4 w-4" />
-          ) : (
-            <Bookmark className="h-4 w-4" />
-          )}
-        </button>
-      </div>
-
-      <p className="text-base text-foreground/90 leading-snug">{word.definition}</p>
-
-      <p
-        className="text-sm text-muted-foreground leading-relaxed border-l-2 pl-3"
-        style={{ borderColor: accent }}
-      >
-        {word.example}
-      </p>
-
-      <div className="flex items-center gap-1.5 flex-wrap mt-auto pt-2">
-        {word.collocations.map((c) => (
-          <span
-            key={c}
-            className="text-[11px] font-medium text-foreground/70 bg-secondary/50 rounded-full px-2.5 py-1"
-          >
-            {c}
-          </span>
-        ))}
-      </div>
-    </div>
   );
 }
 

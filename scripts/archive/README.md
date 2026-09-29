@@ -15,11 +15,11 @@ nowhere else — there is no second archive under a domain folder.
 | `bbc/` | The one-time split of a single `episodes.json` into `content/podcast/episodes/<id>.json`, plus a demo-page builder. |
 | `cambridge/` | Per-book import and repair passes: `rebuild-c10`, `build-exam-essentials-1`, the Trainer structurer and answer writer, the Road-to-IELTS transcript injector, a page-image extractor, and `extract-reading-from-pdf.py` — the pymupdf column-aware passage extractor that `npm run cambridge:ocr` replaced. `per-book-fixers/` is the Python half — verbatim-text and layout repairs whose edits are already committed to `src/data/cambridge/books`. Superseded by `scripts/cambridge/cli.mjs` and the OCR pipeline. |
 | `courses/` | `fold-exam-tail.mjs` — folded a trailing exam section into the lesson bodies once. |
-| `db/` | `seed-firestore.mjs` (the product store moved to Neon; nothing reads the Firestore copies) and `write-planner-canvas.mjs`, which seeded the owner's demo planner canvas for marketing screenshots. |
+| `db/` | `seed-firestore.mjs` (the product store moved to Neon; nothing reads the Firestore copies). |
 | `debug/` | Throwaway Firestore probes and a Playwright screenshot helper. `aq-shot.tmp.mjs` imports `playwright`, which is no longer a dependency — install it before running that one. |
 | `drills/reading-drills/` | The 2025 Wikipedia → reading-drill batch that produced the first reading-drill corpus. Superseded by `scripts/cambridge/gen-reading-drill.mjs`. |
 | `kasb/` | `count-jobs.ts` / `dump-all-jobs.ts`, two corpus probes. `dossier-tuning/` is the word-count and formatting experiment run against one career-map brief (`kasb/briefs/robotika/rob-bosh.md`) while the dossier length bands were being tuned — the rules that came out of it live in `scripts/kasb/bands.mjs`. |
-| `tts/` | One-off batch passes over the drill corpus: `backfill-ring`, `batch-rewrite-beginner`, `batch-s1-note-fish`. |
+| `tts/` | One-off batch passes over the drill corpus: `backfill-ring`, `batch-rewrite-beginner`, `batch-s1-note-fish`, `fix-details` (2026-09-26 detail pass: triple echoes, repeated answers) and `fix-spell-echo` (phone/postcode dictation pattern). Both read the pre-move `src/data/tts/scripts`. |
 | `vocab/` | `vocab-pools-to-json.mjs` (the move to `content/vocabulary/decks/`) and `check-ipa.mjs`, a one-time IPA audit. |
 
 **Adding to the archive.** A script belongs here the moment it has run and its

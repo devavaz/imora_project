@@ -23,8 +23,7 @@
  *    produce this, which is why it has to be checked rather than hoped for.
  *
  * 3. **One error class per chapter, unique across the book.** The unit that
- *    makes feedback compound (see `src/lib/grammar/tags.ts` for the pattern
- *    that already works). Two chapters on one error class means the book has
+ *    makes feedback compound. Two chapters on one error class means the book has
  *    lost track of what it is teaching.
  *
  * 4. **Every citation resolves**, and every quoted span is **verbatim** in the

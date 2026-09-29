@@ -14,11 +14,11 @@ This is a practice app. **Easy** is for IELTS **beginners**. **Medium** is a rea
 
 | Tag | Do | Don't |
 |---|---|---|
-| **easy** | ~3 min S1 booking; 4–5 Q; everyday words; answers twice; 0–1 obvious trap | Full-length authentic paper; S3/S4; maps/matching/flow; *enrolment / refurbishment* |
+| **easy** | ~3 min S1 booking; 4–5 Q; everyday words; answers heard 2× in total; 0–1 obvious trap | Full-length authentic paper; S3/S4; maps/matching/flow; *enrolment / refurbishment* |
 | **medium** | Real Cambridge **shape**, drill length — under 6 min (560–740 words); paraphrase; 2–4 traps | Baby-talk; burying answers; mock-exam length |
 | **hard** | Only if the user asks | Default |
 
-Published drills are not rewritten. Brand-new easy scripts must follow the beginner row.
+Rewrites (`rewrite.mjs --quality`) keep a drill's id, topic, difficulty and length, and must pass `validate.mjs --strict`. Brand-new easy scripts must follow the beginner row.
 
 A beginner who listened carefully should score. Medium is where exam craft lives.
 
@@ -670,8 +670,9 @@ Typical for S1 (factual enquiries) or S2 (factual tour/talk). Rarely used in S3/
   "turns": [
     {
       "speaker": "Narrator",
-      "text": "Imora note completion practice. You will hear a conversation between a man and a coordinator at the Wayside Camera Club. The man wants to join the club. First, you have some time to look at questions one to five.",
-      "gapAfterMs": 900
+      "text": "Get9 note completion practice. You will hear a conversation between a man and a coordinator at the Wayside Camera Club. The man wants to join the club. First, you have some time to look at questions one to five.",
+      "gapAfterMs": 4000,
+      "sfxAfter": "phone_ring"
     },
     { "speaker": "Coordinator", "text": "Good afternoon, Wayside Camera Club." },
     { "speaker": "Caller", "text": "Oh hello — I saw your leaflet and I'm keen to join." }
@@ -709,8 +710,8 @@ Typical for S1 (factual enquiries) or S2 (factual tour/talk). Rarely used in S3/
   "id": "s4-history-of-pockets",
   "title": "Lecture: The History of Pockets",
   "section": 4,
-  "difficulty": "hard",
-  "context": "Section 4 — a university lecture on the history of pockets in clothing",
+  "difficulty": "medium",
+  "context": "Pockets",
   "speakers": [
     { "name": "Narrator", "gender": "M", "role": "exam narrator" },
     { "name": "Lecturer", "gender": "F", "role": "university lecturer" }
@@ -719,42 +720,34 @@ Typical for S1 (factual enquiries) or S2 (factual tour/talk). Rarely used in S3/
   "turns": [
     {
       "speaker": "Narrator",
-      "text": "Imora note completion practice. You will hear part of a university lecture on the history of pockets. First, you have some time to look at questions one to ten.",
-      "gapAfterMs": 900
+      "text": "Get9 note completion practice. You will hear part of a university lecture on the history of pockets. First, you have some time to look at questions one to six.",
+      "gapAfterMs": 4000
     },
     { "speaker": "Lecturer", "text": "Good morning." }
   ],
   "drill": {
     "group": {
-      "range": [1, 10],
+      "range": [1, 6],
       "type": "note_completion",
       "instructions": "Complete the notes below.\nWrite ONE WORD ONLY for each answer.",
       "wordLimit": "ONE WORD ONLY",
-      "context": "Pockets\n\nOrigins:\n• First pockets: separate 1_____ tied under clothing\n• Appeared in: 2_____ century\n• Women's pockets: sewn 3_____ around 1800\n\nMaterial changes:\n• 18th century: 4_____ became dominant material\n• Industrial revolution → mass 5_____\n\nDesign:\n• Men's suits: 6_____ pockets first added\n• Jeans: rivets added to prevent 7_____\n• Women's fashion: pockets often made 8_____ deliberately\n\nModern use:\n• Phone era → demand for 9_____ pockets\n• Average pocket: too small for a 10_____",
+      "context": "Pockets\n\nOrigins:\n• First pockets: separate 1_____ tied under clothing\n• Women's pockets: sewn 2_____ around 1800\n\nMaterial changes:\n• Industrial revolution → mass 3_____\n\nDesign:\n• Men's suits: 4_____ pockets first added\n• Jeans: rivets added to prevent 5_____\n\nModern use:\n• Average pocket: too small for a 6_____",
       "items": [
         { "number": 1, "prompt": "Type of first pocket" },
-        { "number": 2, "prompt": "Century pockets appeared" },
-        { "number": 3, "prompt": "How women's pockets were attached" },
-        { "number": 4, "prompt": "Dominant material from 18th century" },
-        { "number": 5, "prompt": "Industrial revolution effect" },
-        { "number": 6, "prompt": "First suit pocket position" },
-        { "number": 7, "prompt": "Problem rivets solved" },
-        { "number": 8, "prompt": "How women's fashion pockets were made" },
-        { "number": 9, "prompt": "Modern pocket demand" },
-        { "number": 10, "prompt": "Item too large for average pocket" }
+        { "number": 2, "prompt": "How women's pockets were attached" },
+        { "number": 3, "prompt": "Industrial revolution effect" },
+        { "number": 4, "prompt": "First suit pocket position" },
+        { "number": 5, "prompt": "Problem rivets solved" },
+        { "number": 6, "prompt": "Item too large for average pocket" }
       ]
     },
     "answers": {
       "1": "pouches",
-      "2": ["17th", "seventeenth"],
-      "3": "inside",
-      "4": "cotton",
-      "5": "production",
-      "6": "chest",
-      "7": "tearing",
-      "8": "smaller",
-      "9": "deeper",
-      "10": "phone"
+      "2": "inside",
+      "3": "production",
+      "4": "chest",
+      "5": "tearing",
+      "6": "phone"
     }
   }
 }
@@ -792,6 +785,10 @@ scripts use `speakers`.
 ---
 
 ## Length & shape
+
+**Owner rule (2026-09-26): every drill plays at least 3:00 and at most 6:00.**
+A drill shorter than three minutes is too thin to practise with — lengthen it
+with conversation and detail, never with repeated answers or extra questions.
 
 **easy (beginner S1):**
 - **4–5 questions** (range [1, 4] or [1, 5]; “Which TWO” stays 2).
@@ -848,13 +845,15 @@ read as generated — not a second mention that helps a learner catch the word.
 
 | difficulty | aim for | allowed | ERROR at |
 |---|---|---|---|
-| **easy** | **2** — state, then one echo | up to 3 | 5+ |
-| **medium** | **1** | up to 2 | 4+ |
+| **easy** | **2** — state, then one echo | up to 3 | 4+ |
+| **medium** | **1** | up to 2 | 3+ |
 | **hard** | **1** (exam-real) | up to 2 | 3+ |
 
-- Aim for the target; the allowance is headroom, not a licence to echo everything.
-  A drill that repeats *every* answer twice gets a warning even if no single
-  answer trips the ceiling.
+- Aim for the target; the allowance is headroom for incidental mentions, not a
+  licence to echo everything. The script-level average must stay within +0.4 of
+  the target (easy ≤ 2.4, medium/hard ≤ 1.4) — ERROR on new scripts.
+- Never chain state → echo → confirm (*"the fourteenth" / "I'll write down the
+  fourteenth" / "Yes, the fourteenth"*). That is three mentions.
 - The echo on `easy` is a short natural confirm (*"Thursday — got it."*), never a
   full restatement of the sentence.
 - Numbers dictated digit-by-digit (phones, postcodes, refs) follow their own
@@ -978,6 +977,24 @@ This is the real Cambridge S1 pattern. Do **not** have both speakers read the wh
   mention — do not add a third. (500, not 400: the moment a turn carries
   comma-separated digits the validator requires 500+, whatever the digits are for.)
 - On `medium` / `hard`, state the number once and move on.
+
+**Delivery hints — optional `tone` (rendered as a Fish S2 tag):**
+
+A speaking turn may carry `"tone"` — one of *uncertain, hesitant, surprised,
+curious, apologetic, relieved, amused, thoughtful, warm, friendly, worried,
+confident, calm, polite, doubtful, confused, disappointed, sighing, chuckling,
+soft, emphasis*. The renderer prepends it as `[uncertain]` for Fish only; the
+transcript never shows it.
+
+```json
+{ "speaker": "Caller", "text": "Oh — is it not the Tuesday? Sorry, I'd written Tuesday.", "tone": "surprised" }
+```
+
+- At most one turn in five. Use it where a real voice audibly changes: a
+  self-correction, a surprise, an apology, a joke. Never on the Narrator.
+- Never write `[tags]` inside `text` — the text is shown to students verbatim.
+- Printed codes (`ME14 8RX`, `BK4492`) are fine in `text`: Fish receives them
+  spelled letter-by-letter automatically.
 
 **General pacing rules for realism:**
 - Use `"gapAfterMs": 500–700` after any turn where the listener is clearly writing
@@ -1117,8 +1134,8 @@ Real IELTS Section 3 is academic discussion — **new S3 drills are medium**, no
 - Completion: every answer spoken **verbatim** in a non-Narrator turn; obeys word limit.
 - **How many times the answer is spoken:** aim for `easy` **2** (state + one short
   echo) · `medium` and `hard` **1**. Headroom before it errors: easy 3, medium 2,
-  hard 2. Four or five mentions is an ERROR at every level. Digit-by-digit codes
-  follow the dictation pattern instead.
+  hard 2 (ERROR at easy 4+, medium/hard 3+). The script-wide average must stay
+  within +0.4 of the target. Digit-by-digit codes follow the dictation pattern instead.
 - Use arrays for variants: `["7.30", "7:30"]`, `["50", "fifty"]`, `["Thursday", "Thursdays"]`.
 - `multiple_choice` answers: a single letter (`"A"`, `"B"`, `"C"`).
 - `multiple_choice_multi` answers: one letter per slot; two slots together select the pair.
@@ -1146,7 +1163,7 @@ drills; the validator enforces beginner limits only on **brand-new** easy script
 | Imora level | Who it is for | Register / lexis | How answers land |
 |---|---|---|---|
 | **easy** | **IELTS beginner** | Everyday adult English. Answer words: *Monday, kitchen, park, hall, swimming, 6.30, fifteen, cash*. Avoid *enrolment, refurbishment, questionnaire, laboratory*. | Exact words from the audio, spoken **twice**; 0–1 obvious trap |
-| **medium** | Students ready for a real paper | Authentic IELTS S1–S3 (*membership, deposit, exhibition, campus*). Paraphrase OK. | Grounded distractors; answer spoken **once** (twice is fine) |
+| **medium** | Students ready for a real paper | Authentic IELTS S1–S3 (*membership, deposit, exhibition, campus*). Paraphrase OK. | Grounded distractors; answer spoken **once** (a short echo on at most two answers) |
 | **hard** | Stretch | Denser academic turns — **only if user asks** | Answer **once**; buried cues, multi-hop |
 
 **What “easy” is (beginner):**
@@ -1197,7 +1214,7 @@ Prefer note / table / sentence / MC / short_answer for easy. Other types → **m
 | Type | Easy (beginner) | Medium | Hard |
 |---|---|---|---|
 | `note_completion` / `form_completion` | Label = speech; answer twice; everyday words (*Thursday, kitchen, 18*) | Mild paraphrase; answer once OK | Dense lexis; word-limit trap |
-| `table_completion` | Headers = speech; wrong value dismissed; answers twice | Moderate inference | Multiple plausible slots |
+| `table_completion` | Headers = speech; wrong value dismissed; easy 2× total, medium 1× | Moderate inference | Multiple plausible slots |
 | `sentence_completion` | Gap = exact word heard | Small inference | Nominalisation |
 | `multiple_choice` | Correct = audio wording; 1 reject; 1 absent; 4–8 words | Full grounded distractors; paraphrase key | All options debated |
 | `short_answer` | Short answer repeated | Mild paraphrase | Dense + limit trap |
@@ -1223,13 +1240,13 @@ Do not pick hard to “balance the set.” Do not lengthen easy to match medium.
 
 ## IELTS audio structure — follow this exactly
 
-Despite the Imora branding opener, every drill must follow the structural conventions of a real Cambridge IELTS recording. The narrator's tone is always **formal, measured, and unhurried** — no warmth, no hedging, no conversational filler.
+Despite the Get9 branding opener, every drill must follow the structural conventions of a real Cambridge IELTS recording. The narrator's tone is always **formal, measured, and unhurried** — no warmth, no hedging, no conversational filler.
 
 ### Turn sequence
 
 **Opening (narrator):**
 ```
-"Imora [type label] practice. You will hear [brief scene description]. [One sentence of setup if needed.] First, you have some time to look at questions one to [N]."
+"Get9 [type label] practice. You will hear [brief scene description]. [One sentence of setup if needed.] First, you have some time to look at questions one to [N]."
 ```
 Add `"gapAfterMs": 4000` — this is the preparation pause where the student reads the questions. Real IELTS gives 30–45 seconds; we compress to 4 s for a drill.
 
@@ -1257,7 +1274,7 @@ Add `"gapAfterMs": 800`.
 
 ### Example full S1 narrator sequence
 ```json
-{ "speaker": "Narrator", "text": "Imora note completion and table completion practice. You will hear a phone call between a man and a coordinator at the Wayside Camera Club. First, you have some time to look at questions one to five.", "gapAfterMs": 4000, "sfxAfter": "phone_ring" },
+{ "speaker": "Narrator", "text": "Get9 note completion and table completion practice. You will hear a phone call between a man and a coordinator at the Wayside Camera Club. First, you have some time to look at questions one to five.", "gapAfterMs": 4000, "sfxAfter": "phone_ring" },
 ... (group 1 dialogue) ...
 { "speaker": "Narrator", "text": "Now look at questions six to ten.", "gapAfterMs": 2500 },
 ... (group 2 dialogue) ...
@@ -1276,7 +1293,7 @@ Add `"gapAfterMs": 800`.
 
 **Never say "Section one / two / three / four" in the narrator's opening turn.**
 
-The narrator must open with **"Imora [type label] practice."** where `[type label]` is the human-readable name of the question type(s) in the drill:
+The narrator must open with **"Get9 [type label] practice."** where `[type label]` is the human-readable name of the question type(s) in the drill:
 
 | JSON type | Spoken label |
 |---|---|
@@ -1291,25 +1308,25 @@ The narrator must open with **"Imora [type label] practice."** where `[type labe
 | `flow_chart_completion` | flow chart completion |
 
 For **single-group drills**: use that group's type label.
-For **multi-group drills**: name both types — "Imora note completion and table completion practice."
+For **multi-group drills**: name both types — "Get9 note completion and table completion practice."
 
 After the branding line, continue with the usual description ("You will hear…") and look-at instruction.
 
 **Examples:**
 ```
-"Imora note completion practice. You will hear a phone call about joining a camera club. First, you have some time to look at questions one to five."
+"Get9 note completion practice. You will hear a phone call about joining a camera club. First, you have some time to look at questions one to five."
 
-"Imora note completion and table completion practice. You will hear a conversation between a man and a coordinator at the Wayside Camera Club. First, you have some time to look at questions one to five."
+"Get9 note completion and table completion practice. You will hear a conversation between a man and a coordinator at the Wayside Camera Club. First, you have some time to look at questions one to five."
 
-"Imora multiple choice practice. You will hear two students discussing their research project. First, you have some time to look at questions one to six."
+"Get9 multiple choice practice. You will hear two students discussing their research project. First, you have some time to look at questions one to six."
 
-"Imora matching features practice. You will hear part of a talk about a community orchard. First, you have some time to look at questions one to six."
+"Get9 matching features practice. You will hear part of a talk about a community orchard. First, you have some time to look at questions one to six."
 ```
 
 **Wrong:**
 ```
 "Section one. You will hear a conversation…"   ← never do this
-"Imora question type practice. …"               ← too generic, never do this
+"Get9 question type practice. …"               ← too generic, never do this
 ```
 
 The word "Section" must not appear in any Narrator turn.
@@ -1320,7 +1337,7 @@ The word "Section" must not appear in any Narrator turn.
 
 **Structure:**
 1. Section profile: correct speaker count, register, and group structure.
-2. S1: uses `groups` array; two groups with different types.
+2. One `group` (singular) per script — never `groups` (build crash). A two-part S1 is two scripts sharing one audio.
 3. S4: `wordLimit` = `”ONE WORD ONLY”` — never `ONE WORD AND/OR A NUMBER`.
 4. S3: at least 2 groups of different types.
 5. Context titles: short and document-like (not a full sentence).
@@ -1356,9 +1373,9 @@ The word "Section" must not appear in any Narrator turn.
       something nobody would say.
 13. easy: 0–1 trap, 320–420 words, ~3 min (ceiling 4:00). medium: 2–4 traps, 560–740 words, 4:30–5:45 (**ceiling 6:00**).
 14. `speakers`: every turn's speaker declared, Narrator distinct from the dialogue, S3 mixes genders. Do NOT emit `voices` or any voice id — audio is assigned later.
-15. Only the Narrator intro has `gapAfterMs: 900`.
+15. Narrator intro `gapAfterMs: 4000` (+ `sfxAfter: "phone_ring"` for phone calls); no other turn needs a gap that long.
 16. Letter spelling is optional (uncommon names only): comma-space letters, **once**, then spoken-name echo only — **never** re-spell the letter chain on the confirm turn (validator ERROR).
-17. Digit-by-digit number turns: comma-space digits, `gapAfterMs: 500`, and read-back confirmation is encouraged.
+17. Digit-by-digit number turns: comma-space digits, `gapAfterMs: 500`, ONE full dictation, then the last 4–5 digits only — never a full read-back.
 18. Opening narrator turn has `gapAfterMs: 4000` (prep pause).
 19. Multi-group drills have a “Now look at questions X to Y.” narrator turn with `gapAfterMs: 2500` between groups.
 20. Final narrator turn is “That is the end of this practice drill.” with `gapAfterMs: 800`.

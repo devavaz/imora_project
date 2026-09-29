@@ -2,9 +2,9 @@
  * Leitner scheduling, with nothing in it that knows what is being scheduled.
  *
  * This is the half of `lib/vocab/srs.ts` that never touched a word: boxes,
- * intervals, and what a rating does to them. It was extracted so `/grammar`
- * could schedule *exercises* on the same maths the vocabulary review has been
- * using — the alternative on the table was renaming that module's key from
+ * intervals, and what a rating does to them. It was extracted so the grammar
+ * road (since retired) could schedule *exercises* on the same maths the
+ * vocabulary review has been using — the alternative on the table was renaming that module's key from
  * `word` to something neutral, which is wrong: vocabulary progress really is
  * keyed by headword (94 words sit in more than one deck, and
  * `migrateProgressKeys` exists to collapse the legacy `deckId:word` form).
@@ -17,7 +17,7 @@
  * it came out of, and the rule is what keeps a schedule testable.
  */
 
-/** What the learner (or the grader, for `/grammar`) said about a recall. */
+/** What the learner said about a recall. */
 export type SrsRating = "again" | "hard" | "good" | "easy";
 
 /** How far along an item is. Derived from the box — never stored independently. */

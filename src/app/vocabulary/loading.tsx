@@ -29,7 +29,11 @@ export default function VocabularyLoading() {
         <div className="mb-3 flex items-center gap-2.5 border-b border-border/60 pb-2.5">
           <Bar className="h-4 w-4 shrink-0" />
           <Bar className="h-4 w-36" />
-          <Bar className="ml-auto h-3 w-20" />
+          <div className="flex-1">
+            <Bar className="h-3 w-20" />
+          </div>
+          {/* The bordered pill that opens the focus picker */}
+          <Bar className="h-[26px] w-24 shrink-0 rounded-full" />
         </div>
 
         {/* Practice board — six tiles, glyph over a four-line text block */}

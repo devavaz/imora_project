@@ -1,7 +1,7 @@
 /**
  * Calendar-day helpers in a real IANA timezone (default Asia/Tashkent).
- * Prefer this over `toISOString().split("T")[0]` (UTC) for streaks, daily
- * challenges, and dailyActivity docs so midnight behaves correctly for UZ users.
+ * Prefer this over `toISOString().split("T")[0]` (UTC) for streaks, plan
+ * days, and dailyActivity docs so midnight behaves correctly for UZ users.
  */
 
 export const DEFAULT_TZ = "Asia/Tashkent";

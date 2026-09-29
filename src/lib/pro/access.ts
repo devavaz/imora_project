@@ -7,12 +7,15 @@
  *  - Vocabulary: Essential deck + My words
  *  - Courses: 1 course per skill (listening / reading / writing / speaking)
  *  - Podcast: 1 episode per BBC show
- *  - Grammar path: 1 lesson (The Road) / 1 lesson per level (/grammar)
  *  - Career map: 1 field — its map, its job panels and its job pages
  *  - Majors map: 1 cluster — its major readings
  *  - Vocabulary games: Match; the other four are Pro
- *  - Planner: the structured plan is free, the Excalidraw canvas is Pro
+ *  - Planner: free
  *  - Admission Center: 6-month Pro / lifetime only (2 free foundation lessons)
+ *  - Writing drills: first topic of each question type + first marked sample
+ *    of each type (`lib/pro/writing.ts`)
+ *  - Roadmap (the daily Challenge, Speaking room included), Universities list: Pro only, no sample — a blurred preview
+ *    behind the paywall (`canUseProFeature`, `ProPreviewLock`)
  *
  * Pro users (`isProActive`) bypass every catalog limit. Admission still
  * requires a 6-month or lifetime plan.
@@ -38,7 +41,6 @@ export const FREE_DRILLS_PER_TYPE = 1;
 export const FREE_VOCAB_CARDS = 1;
 export const FREE_COURSES_PER_SKILL = 1;
 export const FREE_PODCASTS_PER_SHOW = 1;
-export const FREE_GRAMMAR_LESSONS = 1;
 export const FREE_ADMISSION_LESSONS = 2;
 export const FREE_ADMISSION_PACKAGE_SLUG = "foundation";
 
@@ -188,13 +190,6 @@ export function isFreePodcastId(
   return freeIds.has(episodeId);
 }
 
-export function isFreeGrammarLesson(
-  index: number,
-  limit: number = FREE_GRAMMAR_LESSONS,
-): boolean {
-  return isFreeByIndex(index, limit);
-}
-
 /**
  * Admission Center: 6-month and lifetime only.
  * Active Pro with no `proPlan` is treated as lifetime (legacy profiles).
@@ -273,20 +268,18 @@ export function profileIsPro(
 
 
 
-/* ─────────────────────── Career map, grammar road, canvas, games ───────────
- * The four surfaces that shipped ungated. Each keeps the same shape as the
- * rules above — a *free taste* selected from a stable order, never a hard
- * wall — because all four are also acquisition surfaces: `/job` and
- * `/grammar` are in the sitemap, and a reader who cannot see one lesson or
- * one field has no reason to believe the rest is worth paying for.
+/* ─────────────────────── Career map, games ────────────────────────────────
+ * The surfaces that shipped ungated. Each keeps the same shape as the rules
+ * above — a *free taste* selected from a stable order, never a hard wall —
+ * because they are also acquisition surfaces: `/job` is in the sitemap, and a
+ * reader who cannot see one field has no reason to believe the rest is worth
+ * paying for.
  */
 
 /** Fields whose maps and job readings are open to everyone. */
 export const FREE_KASB_FIELDS = 1;
 /** Major clusters whose readings are open to everyone. */
 export const FREE_MAJOR_CLUSTERS = 1;
-/** Lessons of each level's road that are open before the paywall. */
-export const FREE_GRAMMAR_NODES = 1;
 
 /**
  * The first N fields of the hub's own order are free — map, job panels and
@@ -308,44 +301,6 @@ export function isFreeKasbField(
 }
 
 /**
- * The free nodes of one level's road: its preface plus the first `limit`
- * lessons of the reader's own work.
- *
- * Selected **per level**, not from the head of `NODES`, because level is a
- * device-local choice and the three roads start in different places — an
- * Advanced reader whose free sample was three Beginner foundation lessons
- * would be shown nothing they came for. Checkpoints are never counted and
- * never locked: one deals only from lessons the reader has finished, so a
- * free account's checkpoint is empty by construction.
- */
-export function selectFreeGrammarNodes(
-  road: ReadonlyArray<{ id: string; chapter: string; kind?: string }>,
-  startIndex: number,
-  limit: number = FREE_GRAMMAR_NODES,
-): Set<string> {
-  const free = new Set<string>();
-  for (const node of road) {
-    if (node.chapter === "start") free.add(node.id);
-  }
-  let taken = 0;
-  for (let i = Math.max(0, startIndex); i < road.length && taken < limit; i++) {
-    const node = road[i];
-    if (node.kind === "checkpoint" || node.chapter === "start") continue;
-    free.add(node.id);
-    taken++;
-  }
-  return free;
-}
-
-export function isFreeGrammarNode(
-  freeIds: ReadonlySet<string>,
-  nodeId: string,
-  kind?: string,
-): boolean {
-  return kind === "checkpoint" || freeIds.has(nodeId);
-}
-
-/**
  * Vocabulary games. The deck gate above decides *which words* a round may
  * deal; this decides *which rooms* are open at all.
  *
@@ -361,12 +316,3 @@ export function isFreeVocabGame(game: string): boolean {
   return FREE_VOCAB_GAME_IDS.has(game);
 }
 
-/**
- * The planner's Excalidraw canvas is Pro; the structured plan beside it is
- * not, and must stay that way — `lib/home-data.ts` and the Telegram daily
- * reminder both read `study_plans`, so locking the plan would silently take
- * the dashboard and the reminder away from every free account.
- */
-export function canUsePlannerCanvas(isPro: boolean): boolean {
-  return isPro;
-}

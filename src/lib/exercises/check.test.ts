@@ -619,9 +619,9 @@ describe("the ladder — with the two new rungs on it", () => {
     // The cap used to be five, which made "not every rung" a side effect of
     // length rather than a decision. At eight a node with real sub-cases can
     // climb all seven if that is what it needs — what keeps the ladder a range
-    // rather than a checklist is now the corpus variety guard in
-    // `data/curriculum/exercises.test.ts`, which is where it belongs: one set
-    // using every rung is fine, every set using every rung is the monotony.
+    // rather than a checklist is a corpus-level decision, not a per-set one:
+    // one set using every rung is fine, every set using every rung is the
+    // monotony.
     expect(validateSet([CARD, CHOICE, VERDICT, GAP, MATCH, HUNT, BUILD])).toBeNull();
     expect(validateSet([CARD, CHOICE, VERDICT, GAP, MATCH, HUNT, BUILD, BUILD, BUILD]))
       .toMatch(/more than 8/);

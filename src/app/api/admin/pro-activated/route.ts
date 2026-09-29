@@ -1,5 +1,5 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { sameSecret } from "@/lib/same-secret";
 import { getUser } from "@/lib/auth-server";
 import { isAdminUser } from "@/lib/admin";
 import { isAdminGrantPlan, onProActivated } from "@/lib/payments";
@@ -40,18 +40,6 @@ export const dynamic = "force-dynamic";
  *
  * Body: { uid, plan, source?, amountSom? }
  */
-function sameSecret(a: string, b: string): boolean {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  // `timingSafeEqual` throws on a length mismatch, which is itself the leak it
-  // exists to prevent — so compare lengths without branching on the result.
-  if (left.length !== right.length) {
-    timingSafeEqual(left, left);
-    return false;
-  }
-  return timingSafeEqual(left, right);
-}
-
 function bearerOk(req: NextRequest): boolean {
   const auth = req.headers.get("authorization") ?? "";
   const m = /^Bearer\s+(.+)$/i.exec(auth);

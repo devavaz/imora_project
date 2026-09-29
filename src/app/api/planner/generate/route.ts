@@ -26,6 +26,8 @@ import {
   type WeakType,
 } from "@/lib/planner/plan";
 import { loadPlanContentCatalog } from "@/lib/planner/content";
+import { PlanLibrary } from "@/lib/planner/library";
+import { buildWeek, normalizeWeekSetup, weekSummary } from "@/lib/planner/week";
 import { invalidateHomePayload } from "@/lib/home-data";
 import { computePracticeAccuracy, computeSkillStats } from "@/lib/skill-stats";
 import { localDateString, profileTimeZone } from "@/lib/local-day";
@@ -267,6 +269,9 @@ export async function POST(req: Request) {
       dailyMinutes?: number;
       /** Default true: keep finished and hand-added tasks. */
       preserve?: boolean;
+      /** "week": seven days from the reader's own counts — see `lib/planner/week.ts`. */
+      mode?: string;
+      week?: unknown;
     };
 
     const [profileSnap, planSnap] = await Promise.all([
@@ -296,6 +301,62 @@ export async function POST(req: Request) {
       typeof body.startDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.startDate)
         ? body.startDate
         : localDateString(profileTimeZone(profile));
+
+    if (body.mode === "week") {
+      const week = normalizeWeekSetup(body.week);
+      const lib = new PlanLibrary({
+        catalog,
+        weakTypes: signals.weakTypes,
+        criteria: signals.criteria,
+        completed,
+        seed: user.uid,
+      });
+      const fresh = buildWeek(week, lib, startDate);
+      const previous = planSnap.exists
+        ? ((planSnap.data() as { tasks?: TaskMap }).tasks ?? {})
+        : {};
+      // Ticked and hand-added tasks survive; so does every day behind today.
+      // Anything else still sitting on an old multi-week plan goes — the
+      // reader asked for one week, not one week on top of twelve.
+      const tasks = mergePlans(previous, fresh, startDate);
+      const previousConfig = planSnap.exists
+        ? ((planSnap.data() as { config?: PlanConfig | null }).config ?? null)
+        : null;
+      const config: PlanConfig = {
+        targetBand,
+        examDate,
+        includeWeekends: true,
+        studyWeekdays: [1, 2, 3, 4, 5, 6, 7],
+        intensity: previousConfig?.intensity ?? "standard",
+        startDate,
+        weeks: 1,
+        dailyMinutes: weekSummary(week).minutesPerPracticeDay,
+        version: 4,
+        week,
+      };
+      const path = { headline: "Your week is planned", target: targetBand };
+      const now = new Date().toISOString();
+      await db.collection("study_plans").doc(user.uid).set(
+        {
+          config,
+          tasks,
+          weakSkills: signals.weakSkills,
+          path,
+          generated_at: now,
+          updated_at: now,
+        },
+        { merge: true },
+      );
+      invalidateHomePayload(user.uid);
+      return NextResponse.json({
+        config,
+        tasks,
+        weakSkills: signals.weakSkills,
+        path,
+        profile: { targetBand, examDate },
+      });
+    }
+
     const weeks = weeksUntilExam(startDate, examDate);
     const intensity: PlanConfig["intensity"] =
       body.intensity === "light" || body.intensity === "standard" || body.intensity === "intense"

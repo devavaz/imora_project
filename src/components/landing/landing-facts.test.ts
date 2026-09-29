@@ -15,6 +15,7 @@ import { MAJORS } from "@/data/majors/majors";
 import { getUniversityStats } from "@/lib/content/universities";
 import { CARD_COUNT } from "@/lib/kasb/quiz-core";
 import { EARLY_EXIT_AFTER } from "@/data/kasb/quiz";
+import { ROADMAP_STEPS } from "@/lib/roadmap/types";
 
 /**
  * The landing page prints counts.
@@ -51,14 +52,14 @@ const GRID = read("src/components/landing/feature-grid.tsx");
    data rather than typing them. If a comparison comes back to a marketing
    surface, it goes back into `ALL` in the same commit. */
 const PAGE = read("src/app/page.tsx");
-/* The habit block and the visible FAQ, both added to the page after the
-   feature grid. `habit.tsx` prints the XP rates and the streak mechanics;
-   `landing-faq.ts` is where the FAQ answers moved to when they stopped being
+/* The visible FAQ, added to the page after the feature grid. (The habit
+   block that used to sit beside it folded into `feature-grid.tsx`, which is
+   already in `ALL`, and that file now prints the XP rates and the streak
+   rules.) `landing-faq.ts` is where the FAQ answers moved to when they stopped being
    a literal inside `page.tsx` (they were marked up there and shown nowhere),
-   and it carries the destination and field counts with them. Neither would be
+   and it carries the destination and field counts with them. It would not be
    scanned by the guards below if it were left out of `ALL`, which is the
    whole failure this list exists to prevent. */
-const HABIT = read("src/components/landing/habit.tsx");
 const FAQ = read("src/data/landing-faq.ts");
 /* The footer runs site-wide and quotes the same two counts. */
 const FOOTER = read("src/components/Footer.tsx");
@@ -90,7 +91,7 @@ const PILLARS_SRC = PILLARS;
  * vocabulary corpus, the podcast library, the XP rates — so it joins `ALL`
  * and gets its own assertions below, each against the data it describes.
  */
-const ALL = [LANDING, PILLARS, GRID, PAGE, FOOTER, HABIT, FAQ, SCREENS].join("\n");
+const ALL = [LANDING, PILLARS, GRID, PAGE, FOOTER, FAQ, SCREENS].join("\n");
 
 /**
  * Spelled-out counts, normalised to digits before comparison.
@@ -370,9 +371,10 @@ describe("the feature inventory comment", () => {
   });
 });
 
-describe("the habit block", () => {
+describe("the streak and XP area of the feature list", () => {
   /*
-    Every line under a cell in `habit.tsx` states a mechanic in the terms the
+    The habit area's sketch in `feature-grid.tsx` (it was its own section,
+    `habit.tsx`, until it folded into the list) states each mechanic in the terms the
     code implements, which is the only reason to print one — a mechanic stated
     as a feeling is marketing, the same mechanic stated as a rule is a promise
     a reader can hold us to. A rule that has quietly drifted from the code is
@@ -380,19 +382,19 @@ describe("the habit block", () => {
   */
   it("states the streak rule the code actually enforces", () => {
     expect(STREAK_MIN_PROBLEMS).toBe(1);
-    expect(HABIT).toContain("One problem a day");
+    expect(GRID).toContain("One problem a day");
   });
 
   it("does not promise a freeze bank deeper than the one that exists", () => {
     expect(MAX_FREEZE_RESCUE_DAYS).toBe(2);
-    expect(HABIT).toContain("a freeze bridges up to two");
+    expect(GRID).toContain("a freeze bridges up to two");
   });
 
   /* The XP rates it prints are covered by the XP test above, which scans
      `ALL` — this block quotes the same pinned string on purpose rather than
      paraphrasing it into a second wording nobody would think to check. */
   it("quotes the XP rates in the pinned wording", () => {
-    expect(HABIT).toContain(`Exam ${XP_PER_CORRECT_SERVER} XP a correct answer`);
+    expect(GRID).toContain(`Exam ${XP_PER_CORRECT_SERVER} XP a correct answer`);
   });
 });
 
@@ -533,33 +535,19 @@ describe("the Writing library's size", () => {
 describe("the feature grid", () => {
   const cards = [
     ...GRID.slice(GRID.indexOf("}[] = ["), GRID.indexOf("Adds `pillars-live`")).matchAll(
-      /\n\s+title: "([^"]+)",\n\s+body: "([^"]+)",\n\s+artSrc: "([^"]+)",/g,
+      /\n\s+title: "([^"]+)",\n\s+body: "([^"]+)",/g,
     ),
-  ].map((m) => ({ title: m[1], body: m[2], art: m[3] }));
+  ].map((m) => ({ title: m[1], body: m[2] }));
 
-  it("is six cards, each with an art slot of its own", () => {
+  it("is twelve areas, each with a title of its own", () => {
     /*
-      The `artSrc` path is the card's identity — it is the React `key`, and it is
-      the whole contract with `public/landing/features/`. Two cards sharing a
-      path would render one image twice and drop a key warning; a card with no
-      entry in that README is art nobody will know to draw.
-
-      Matched on the **stem**, not the filename. The README briefs the master a
-      person draws (`01-exams.png`, down to the `magick` line that sizes it);
-      the card renders the `.webp` that `scripts/media/build-landing-art.mjs`
-      builds from it. Those are the same slot in two formats, and pinning the
-      extension here would have the brief go stale the day the delivered format
-      changes — which is exactly what it did.
+      The title is each area's identity — it is the React `key` and the tab's
+      name. The areas used to carry an `artSrc` into `public/landing/features/`
+      too; the clay objects left the section when it became a list, so the
+      title is the one thing left to keep unique.
     */
-    expect(cards).toHaveLength(6);
-    expect(new Set(cards.map((c) => c.art)).size).toBe(6);
-    const readme = read("public/landing/features/README.md");
-    for (const c of cards) {
-      const stem = c.art.replace("/landing/features/", "").replace(/\.[a-z0-9]+$/, "");
-      expect(`${stem}: ${readme.includes(stem) ? "briefed" : "NOT IN THE README"}`).toBe(
-        `${stem}: briefed`,
-      );
-    }
+    expect(cards).toHaveLength(12);
+    expect(new Set(cards.map((c) => c.title)).size).toBe(12);
   });
 
   it("prints no count on a card — the stages illustrate, Pillars counts", () => {
@@ -577,26 +565,16 @@ describe("the feature grid", () => {
     }
   });
 
-  it("walks the grammar road through real nodes, in road order", () => {
+  it("walks a Roadmap unit through its real steps, in step order", () => {
     /*
-      The stepper stage names lessons. Invented names would still render, so
-      each title is checked against `nodes.ts`, and their order against the
-      order the file declares them in — a road drawn out of order teaches the
-      reader a sequence the product does not have.
+      The stepper stage names a unit's steps. Invented names would still
+      render, so the stage must list exactly `ROADMAP_STEPS`, in the order a
+      reader meets them — a road drawn out of order teaches the reader a
+      sequence the product does not have.
     */
-    const nodes = read("src/app/grammar/nodes.ts");
-    const declared = [...nodes.matchAll(/\n\s+title: "([^"]+)",/g)].map((m) => m[1]);
-    const stage = GRID.slice(GRID.indexOf("function GrammarStage"), GRID.indexOf("function AdmissionStage"));
+    const stage = GRID.slice(GRID.indexOf("function RoadmapStage"), GRID.indexOf("function AdmissionStage"));
     const steps = [...stage.matchAll(/\{ title: "([^"]+)", done: (?:true|false) \}/g)].map((m) => m[1]);
-    expect(steps.length).toBeGreaterThanOrEqual(5);
-    let last = -1;
-    for (const t of steps) {
-      const at = declared.indexOf(t, last + 1);
-      expect(`${t}: ${at > last ? "on the road, in order" : "NOT FOUND after the previous step"}`).toBe(
-        `${t}: on the road, in order`,
-      );
-      last = at;
-    }
+    expect(steps).toEqual(ROADMAP_STEPS.map((s) => s.title));
   });
 
   it("names three real IT jobs the career map actually links", () => {
@@ -729,7 +707,7 @@ describe("the grid does not restate Pillars", () => {
   it("reads Pillars' five captions, so the reservations below can't pass vacuously", () => {
     const p = pillarsCopy();
     expect(p.length).toBeGreaterThan(200);
-    expect(p).toContain("From the first mock to the first job");
+    expect(p).toContain("You won&rsquo;t walk this road alone");
   });
 
   /**
@@ -860,7 +838,7 @@ describe("the grid does not restate Pillars", () => {
     // again the day it is either written or removed. The number is here to
     // catch a title moving back into JSX, not to freeze the card count.
     expect(pillarTitles).toHaveLength(5);
-    expect(gridTitles).toHaveLength(6);
+    expect(gridTitles).toHaveLength(12);
 
     const taken = new Set(pillarTitles.map(shape));
     for (const t of gridTitles) {

@@ -153,28 +153,32 @@ export function CdExamNav({
       className="relative z-20 flex h-[53.5px] shrink-0 bg-white max-md:h-auto max-md:flex-col max-md:pb-[env(safe-area-inset-bottom)]"
       style={{ fontFamily: CD_FONT }}
     >
-      {/* Prev / next — parked above the rail on desktop; sit in the footer on phones. */}
-      <div
-        className="absolute flex max-md:static max-md:order-2 max-md:justify-end max-md:px-3 max-md:py-2"
-        style={{ right: 32, bottom: 91, gap: 4 }}
-      >
-        <NavArrow
-          label="Previous question"
-          onClick={onPrev}
-          disabled={prevDisabled}
-          tone="secondary"
+      {/* Prev / next — parked above the rail on desktop; sit in the footer on phones.
+          Writing's answer box fills the pane down to the rail, so there the
+          floating pair would cover the word count; it sits in the rail instead. */}
+      {!hideNumbers && (
+        <div
+          className="absolute flex max-md:static max-md:order-2 max-md:justify-end max-md:px-3 max-md:py-2"
+          style={{ right: 32, bottom: 91, gap: 4 }}
         >
-          <ArrowLeft size={26} />
-        </NavArrow>
-        <NavArrow
-          label="Next question"
-          onClick={onNext}
-          disabled={nextDisabled}
-          tone="primary"
-        >
-          <ArrowRight size={26} />
-        </NavArrow>
-      </div>
+          <NavArrow
+            label="Previous question"
+            onClick={onPrev}
+            disabled={prevDisabled}
+            tone="secondary"
+          >
+            <ArrowLeft size={26} />
+          </NavArrow>
+          <NavArrow
+            label="Next question"
+            onClick={onNext}
+            disabled={nextDisabled}
+            tone="primary"
+          >
+            <ArrowRight size={26} />
+          </NavArrow>
+        </div>
+      )}
 
       <div
         className="flex min-w-0 flex-1 items-end justify-between overflow-x-auto"
@@ -300,6 +304,29 @@ export function CdExamNav({
         })}
       </div>
 
+      {hideNumbers && (
+        <div className="flex shrink-0 items-center gap-1 pr-3 max-md:justify-end max-md:px-3 max-md:py-2">
+          <NavArrow
+            label="Previous part"
+            onClick={onPrev}
+            disabled={prevDisabled}
+            tone="secondary"
+            size={40}
+          >
+            <ArrowLeft size={20} />
+          </NavArrow>
+          <NavArrow
+            label="Next part"
+            onClick={onNext}
+            disabled={nextDisabled}
+            tone="primary"
+            size={40}
+          >
+            <ArrowRight size={20} />
+          </NavArrow>
+        </div>
+      )}
+
       {/* The action block, flush to the right and bottom edges. Icon only, as in
           the player — the ring around the glyph is the one addition, so it
           reads as a control rather than as a black corner of the chrome. The
@@ -360,12 +387,14 @@ function NavArrow({
   onClick,
   disabled,
   tone,
+  size = 55,
   children,
 }: {
   label: string;
   onClick: () => void;
   disabled?: boolean;
   tone: "primary" | "secondary";
+  size?: number;
   children: React.ReactNode;
 }) {
   const bg =
@@ -384,7 +413,7 @@ function NavArrow({
       title={label}
       aria-label={label}
       className="inline-flex items-center justify-center text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#568dc1] focus-visible:ring-offset-2 disabled:cursor-not-allowed"
-      style={{ width: 55, height: 55, borderRadius: 6, background: bg }}
+      style={{ width: size, height: size, borderRadius: 6, background: bg }}
     >
       {children}
     </button>

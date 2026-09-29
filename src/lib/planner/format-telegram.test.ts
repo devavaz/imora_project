@@ -20,9 +20,8 @@ describe("escapeHtml", () => {
 });
 
 describe("formatDailyPlanMessage", () => {
-  it("returns null when both plan and challenges are empty", () => {
+  it("returns null when there is no plan", () => {
     expect(formatDailyPlanMessage([])).toBeNull();
-    expect(formatDailyPlanMessage([], { challenges: [] })).toBeNull();
   });
 
   it("renders plan tasks with absolute deep links", () => {
@@ -65,39 +64,6 @@ describe("formatDailyPlanMessage", () => {
     expect(msg).toContain(">Reading<");
   });
 
-  it("renders daily challenges even without plan tasks", () => {
-    const msg = formatDailyPlanMessage([], {
-      challenges: [
-        {
-          title: "Reading: True/False/Not Given",
-          href: "/drills/true-false-not-given?source=daily",
-          desc: "A fresh Daily reading drill",
-          category: "reading",
-        },
-      ],
-    })!;
-    // With no plan, the challenges ARE today — they do not read as an extra.
-    expect(msg).toContain("<b>Today</b>");
-    expect(msg).not.toContain("Also today");
-    expect(msg).toContain("True/False/Not Given");
-    expect(msg).toContain("href=");
-  });
-
-  it("renders both study plan and challenges", () => {
-    const msg = formatDailyPlanMessage([task()], {
-      challenges: [
-        {
-          title: "Listening: Map labelling",
-          href: "/drills/map-labeling?skill=listening",
-          category: "listening",
-        },
-      ],
-    })!;
-    expect(msg).toContain("<b>Today</b>");
-    expect(msg).toContain("<b>Also today</b>");
-    expect(msg).toContain("Map labelling");
-  });
-
   it("shows exam countdown and target band when provided", () => {
     const msg = formatDailyPlanMessage([task()], { daysToExam: 12, targetBand: 7.5 })!;
     expect(msg).toContain("12 days to exam");
@@ -111,7 +77,6 @@ describe("formatDailyPlanMessage", () => {
   it("puts every item on one tappable line and no fake indentation", () => {
     const msg = formatDailyPlanMessage([task({ reason: "Your weakest type" })], {
       name: "Ali",
-      challenges: [{ title: "Map labelling", href: "/drills/map-labeling", category: "listening" }],
     })!;
     // Leading spaces render inconsistently across Telegram clients; the link
     // and italic contrast is what separates a reason from a task.
@@ -132,27 +97,5 @@ describe("formatDailyPlanMessage", () => {
     const msg = formatDailyPlanMessage([task({ title: "A & B <script>" })], {})!;
     expect(msg).toContain("A &amp; B &lt;script&gt;");
     expect(msg).not.toContain("<script>");
-  });
-
-  it("puts the coach note first, escaped, with the drill it points at", () => {
-    const msg = formatDailyPlanMessage([task()], {
-      name: "Ali",
-      coach: {
-        text: "Your Matching Headings accuracy is 42% over 19 questions. Read first & last lines.",
-        href: "/drills/matching-headings",
-        hrefLabel: "Matching Headings drill",
-      },
-    })!;
-    expect(msg.indexOf("Your coach")).toBeLessThan(msg.indexOf("<b>Today</b>"));
-    expect(msg).toContain("Read first &amp; last lines.");
-    expect(msg).toContain(
-      '<a href="https://imora.uz/drills/matching-headings">Matching Headings drill</a>',
-    );
-  });
-
-  it("sends a coach note even on a day with no plan and no challenges", () => {
-    const msg = formatDailyPlanMessage([], { coach: { text: "Your Task Response average is band 5.5." } });
-    expect(msg).toContain("Your Task Response average is band 5.5.");
-    expect(formatDailyPlanMessage([], { coach: { text: "   " } })).toBeNull();
   });
 });

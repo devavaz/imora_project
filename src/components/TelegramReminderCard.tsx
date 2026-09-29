@@ -211,7 +211,7 @@ export default function TelegramReminderCard({ enabled }: { enabled: boolean }) 
       ) : (
         <div className="space-y-3">
           <p className="text-xs leading-relaxed text-muted">
-            A morning message with today&apos;s study-plan tasks and daily challenges — with one-tap
+            A morning message with today&apos;s study-plan tasks — with one-tap
             links straight to each drill and test.
           </p>
           <button

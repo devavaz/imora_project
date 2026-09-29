@@ -20,7 +20,8 @@ import {
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
-import { ATTEMPTS_PAGE_SIZE, type AttemptModule } from "@/lib/progress/constants";
+import { ATTEMPT_MODULES, ATTEMPTS_PAGE_SIZE, type AttemptModule } from "@/lib/progress/constants";
+import { useUrlParam } from "@/hooks/useUrlParam";
 import type { Attempt, AttemptCounts, AttemptsPage } from "@/lib/progress/attempts";
 
 const EMPTY_PAGE: AttemptsPage = {
@@ -140,7 +141,12 @@ export default function AttemptsList({
   initialCounts: AttemptCounts | null;
 }) {
   const { user, loading: authLoading, sessionSyncing } = useAuth();
-  const [tab, setTab] = useState<AttemptModule>(initialModule);
+  /* The tab is in the address (`?module=writing`), so opening an attempt and
+     coming back lands on the same skill. See `useUrlParam`. */
+  const [moduleParam, setModuleParam] = useUrlParam("module", initialModule);
+  const tab: AttemptModule = (ATTEMPT_MODULES as readonly string[]).includes(moduleParam)
+    ? (moduleParam as AttemptModule)
+    : initialModule;
   const [nav, setNav] = useState<Nav>(FIRST_PAGE);
 
   // The server already rendered this exact query, so seed it rather than
@@ -206,7 +212,7 @@ export default function AttemptsList({
   const busy = sessionSyncing || authLoading ? !data : isPending || isPlaceholderData;
 
   function switchTab(key: AttemptModule) {
-    setTab(key);
+    setModuleParam(key);
     setNav(FIRST_PAGE);
   }
 

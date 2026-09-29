@@ -145,11 +145,18 @@ export function todayIso(now: Date = new Date()): string {
  * it. One cited for several figures keeps the rest.
  */
 export function applyDeadlineOverride<
-  R extends { deadline: string; sources?: { fields: string[]; title: string; url: string; checked: string }[] },
+  R extends {
+    deadline: string;
+    rounds?: { name: string; deadline: string }[];
+    sources?: { fields: string[]; title: string; url: string; checked: string }[];
+  },
 >(row: R, override: { deadline: string; sourceUrl: string; checked: string }): R {
   if (override.deadline === row.deadline) return row;
+  /* The researched rounds came off the page this edit replaces as a citation,
+     so they go with it; the hand-set date becomes the only round. */
+  const { rounds: _rounds, ...rest } = row;
   return {
-    ...row,
+    ...(rest as R),
     deadline: override.deadline,
     sources: [
       ...(row.sources ?? [])
@@ -170,13 +177,89 @@ export function isPastDeadline(deadline: string, today: string = todayIso()): bo
   return deadline < today;
 }
 
+type DeadlineRow = { deadline: string; rounds?: { name: string; deadline: string }[] };
+
+/**
+ * What the page says about a row's deadline on a given day.
+ *
+ * `open`   — a round is still ahead; `date` is the nearest one.
+ * `passed` — every round of the published cycle is behind us. `passed` is the
+ *            last date that went, and `next` is the cycle's FIRST round carried
+ *            forward to the next year it has not happened in yet.
+ *
+ * Why an expired row now names a date at all: "passed" on its own reads as
+ * "you missed it", and for a university with one intake a year that is almost
+ * never true — the same round comes back twelve months later. Admission
+ * calendars repeat, so the carried-forward date is a fair estimate. It is
+ * labelled "expected" wherever it prints, because it is ours rather than the
+ * university's, and the Sources list still cites the page it came from.
+ */
+export type DeadlineView =
+  | { state: "open"; date: string; round: string | null; rounds: { name: string; deadline: string }[] }
+  | { state: "passed"; passed: string; next: string; rounds: { name: string; deadline: string }[] };
+
+/** The same day and month in the first year it is not behind `today`. 29 Feb → 28 Feb. */
+export function rollForward(date: string, today: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  for (let year = y; ; year += 1) {
+    const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    const day = m === 2 && d === 29 && !leap ? 28 : d;
+    const iso = `${year}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    if (iso >= today) return iso;
+  }
+}
+
+export function deadlineView(row: DeadlineRow, today: string = todayIso()): DeadlineView {
+  const rounds = (row.rounds?.length ? [...row.rounds] : [{ name: "", deadline: row.deadline }]).sort(
+    (a, b) => a.deadline.localeCompare(b.deadline),
+  );
+  const upcoming = rounds.find((r) => !isPastDeadline(r.deadline, today));
+  if (upcoming) {
+    return { state: "open", date: upcoming.deadline, round: upcoming.name || null, rounds };
+  }
+  return {
+    state: "passed",
+    passed: rounds[rounds.length - 1].deadline,
+    next: rollForward(rounds[0].deadline, today),
+    rounds,
+  };
+}
+
+/**
+ * A row with `deadline` set to the date a student can still apply by: the
+ * nearest open round, or — once the whole cycle has closed — next year's
+ * expected first round, flagged `deadlineExpected`.
+ *
+ * For the Applications board, which counts a checklist back from `deadline`
+ * and draws it on a timeline. A university whose cycle has closed used to be
+ * unaddable there; with this it goes on the list for next year's round, and
+ * every date the board derives is honest about being derived from an estimate.
+ */
+export function withNextDeadline<R extends DeadlineRow>(
+  row: R,
+  today: string = todayIso(),
+): R & { deadlineExpected?: boolean } {
+  const view = deadlineView(row, today);
+  if (view.state === "open") {
+    return view.date === row.deadline ? row : { ...row, deadline: view.date };
+  }
+  return { ...row, deadline: view.next, deadlineExpected: true };
+}
+
+/** The date a row sorts by: its next open round, or its expected next-cycle one. */
+function sortDate(view: DeadlineView): string {
+  return view.state === "open" ? view.date : view.next;
+}
+
 /**
  * "Deadline: soonest", with expired rows at the bottom.
  *
  * Soonest means *the next one a reader can still apply to*. A deadline that
  * has gone is not soon, it is over — and ordering it by its own date put the
  * four most useless rows in the corpus at the very top of the one view that
- * exists to answer "what can I still catch?".
+ * exists to answer "what can I still catch?". Expired rows still sort among
+ * themselves by their expected next-cycle date, so the one that comes round
+ * first is the first one under the line.
  *
  * Extracted from the component because a sort is chosen in client state and
  * cannot be selected in static markup, so this is the only place the rule can
@@ -184,11 +267,13 @@ export function isPastDeadline(deadline: string, today: string = todayIso()): bo
  * no timezone.
  */
 export function compareByDeadline(
-  a: { deadline: string; name: string },
-  b: { deadline: string; name: string },
+  a: DeadlineRow & { name: string },
+  b: DeadlineRow & { name: string },
   today: string,
 ): number {
-  const ap = isPastDeadline(a.deadline, today) ? 1 : 0;
-  const bp = isPastDeadline(b.deadline, today) ? 1 : 0;
-  return ap - bp || a.deadline.localeCompare(b.deadline) || a.name.localeCompare(b.name);
+  const av = deadlineView(a, today);
+  const bv = deadlineView(b, today);
+  const ap = av.state === "passed" ? 1 : 0;
+  const bp = bv.state === "passed" ? 1 : 0;
+  return ap - bp || sortDate(av).localeCompare(sortDate(bv)) || a.name.localeCompare(b.name);
 }

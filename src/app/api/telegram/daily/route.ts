@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { DateTime } from "luxon";
 import { db } from "@/lib/db";
+import { sameSecret } from "@/lib/same-secret";
 import { sendTodaysPlan, DEFAULT_HOUR, DEFAULT_TZ } from "@/lib/telegram/daily";
 import { admissionNudgeDue } from "@/lib/telegram/admission-format";
 import { sendAdmissionPlan } from "@/lib/telegram/admission";
+import { loadDueReminderPage, type ReminderRow } from "@/lib/telegram/due-profiles";
+import { sweepExpired } from "@/lib/db/sweep";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -23,18 +26,26 @@ export const maxDuration = 60;
  * is sent with bounded concurrency. If the time budget runs out mid-sweep the
  * response carries `{ done: false, cursor }` — re-invoke with `?cursor=<id>`
  * to continue where it left off (the per-day stamp makes overlap harmless).
+ *
+ * Each page holds only readers due about now (`loadDueReminderPage` computes
+ * the local hour in SQL and projects four fields), not every enabled profile.
+ * Once a day, at `SWEEP_UTC_HOUR`, the same wake also deletes expired rows
+ * (`sweepExpired`), so housekeeping never costs a compute wake of its own.
  */
 function authorized(req: Request): boolean {
   const secret = process.env.CRON_SECRET;
   if (!secret) return false; // fail closed — no secret configured, no sending
   const auth = req.headers.get("authorization");
-  return auth === `Bearer ${secret}`;
+  return auth !== null && sameSecret(auth, `Bearer ${secret}`);
 }
 
 const PAGE_SIZE = 200;
 const CONCURRENCY = 10;
 // Leave headroom under maxDuration for the in-flight batch + response.
 const TIME_BUDGET_MS = 45_000;
+// 22:00 UTC is 03:00 in Tashkent — the quietest hour for most readers.
+const SWEEP_UTC_HOUR = 22;
+const SWEEP_BUDGET_MS = 10_000;
 
 async function run(req: Request) {
   if (!authorized(req)) {
@@ -102,28 +113,50 @@ async function run(req: Request) {
     return res.sent;
   };
 
-  pages: while (true) {
+  // The due-only query is the normal path. Should it ever fail (a Postgres
+  // that rejects it), fall back to the full scan it replaced rather than skip
+  // an hour of reminders: the gate below gives the same answer on both.
+  let legacyScan = false;
+  const loadPage = async (): Promise<ReminderRow[]> => {
+    if (!legacyScan) {
+      try {
+        return await loadDueReminderPage({
+          cursor,
+          limit: PAGE_SIZE,
+          anyHour: forceHour,
+          defaultTz: DEFAULT_TZ,
+          defaultHour: DEFAULT_HOUR,
+        });
+      } catch (e) {
+        console.error("[telegram/daily] due query failed, full scan", e);
+        legacyScan = true;
+      }
+    }
     let query = db
       .collection("profiles")
       .where("telegramRemindersEnabled", "==", true)
       .orderBy("__name__")
       .limit(PAGE_SIZE);
     if (cursor) query = query.startAfter(cursor);
-
     const snap = await query.get();
-    if (snap.empty) break;
+    return snap.docs.map((d) => ({ id: d.id, data: d.data() }));
+  };
+
+  pages: while (true) {
+    const rows = await loadPage();
+    if (rows.length === 0) break;
     // Where the *next* page starts, once this page is fully sent. Held back
     // from `cursor` until then: `cursor` is the resume point handed to the
     // caller, and advancing it to the end of the page before sending meant a
     // budget break mid-page resumed *past* everyone still unsent — up to 199
     // readers silently losing that day's reminder, since nothing stamped them
     // either. `cursor` now only ever names someone already dealt with.
-    const pageEnd = snap.docs[snap.docs.length - 1].id;
+    const pageEnd = rows[rows.length - 1].id;
 
     // Gate to users who are due right now, before spending any send time.
     const due: { uid: string; localDate: string }[] = [];
-    for (const doc of snap.docs) {
-      const p = doc.data() as Record<string, unknown>;
+    for (const doc of rows) {
+      const p = doc.data;
       if (!p.telegramChatId) continue;
       considered++;
 
@@ -168,16 +201,29 @@ async function run(req: Request) {
     }
 
     cursor = pageEnd;
-    if (snap.docs.length < PAGE_SIZE) break;
+    if (rows.length < PAGE_SIZE) break;
     if (Date.now() - startedAt > TIME_BUDGET_MS) {
       done = false;
       break;
     }
   }
 
+  // Only after a finished sweep, so housekeeping never eats reminder time.
+  // A second run in the same hour just finds nothing left to delete.
+  let swept: Record<string, number> | undefined;
+  if (done && new Date().getUTCHours() === SWEEP_UTC_HOUR) {
+    try {
+      swept = await sweepExpired({
+        deadline: Math.min(Date.now() + SWEEP_BUDGET_MS, startedAt + TIME_BUDGET_MS),
+      });
+    } catch (e) {
+      errors.push(`sweep: ${(e as Error)?.message ?? e}`);
+    }
+  }
+
   return NextResponse.json(
     done
-      ? { ok: true, considered, sent, errors, done }
+      ? { ok: true, considered, sent, errors, done, ...(swept ? { swept } : {}) }
       : { ok: true, considered, sent, errors, done, cursor },
   );
 }

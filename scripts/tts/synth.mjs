@@ -1,6 +1,6 @@
 /**
  * TTS → IELTS listening audio. Supports four providers:
- *   - gemini      (default) — Gemini 2.5 TTS, accent forced via a style prompt
+ *   - gemini      (default) — Gemini 3.8 Flash TTS, British delivery metadata
  *   - fish                  — Fish Audio (s2.1-pro-free / s2.1-pro), British library voices
  *   - elevenlabs            — ElevenLabs, accent carried by British voices
  *   - polly                 — Amazon Polly Neural British voices
@@ -23,16 +23,18 @@
  *   node scripts/tts/synth.mjs --script=<id> --provider=polly      # amazon polly
  *   GEMINI_TTS_MODEL=gemini-2.5-pro-preview-tts node scripts/tts/synth.mjs --script=<id>
  *   FISH_TTS_MODEL=s2.1-pro-free FISH_API_KEY=… node scripts/tts/synth.mjs --script=<id> --provider=fish --wire
+ *   node scripts/tts/synth.mjs --script=<id> --provider=fish --narrator=gemini  # fixed Gemini announcer
  */
 
 import { readFileSync, mkdirSync, writeFileSync, existsSync, copyFileSync, rmSync } from "node:fs";
 import { resolve, join } from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { PollyClient, SynthesizeSpeechCommand } from "@aws-sdk/client-polly";
 import { withLock } from "./lock.mjs";
 import { loadEpisodes, replaceAllEpisodes } from "../lib/tts-episodes.mjs";
 import { sfxClip, roomToneMix, SFX_CUES } from "./sfx.mjs";
+import { geminiNarratorWav, NARRATOR_VOICE } from "./gemini-narrator.mjs";
 
 const SHELL_ENV_KEYS = new Set(Object.keys(process.env));
 function loadEnv(file, { override = false } = {}) {
@@ -65,6 +67,13 @@ if (!["gemini", "fish", "elevenlabs", "polly"].includes(PROVIDER)) {
 // branding as the Kokoro path. Without --wire, legacy self-upload behaviour
 // (key tts/<id>.mp3) is preserved.
 const WIRE = process.argv.includes("--wire");
+// --local: render and stitch only — no upload, no episode write. For listening tests.
+const LOCAL_ONLY = process.argv.includes("--local");
+// --narrator=gemini: every Narrator turn is the one fixed Gemini announcer
+// (gemini-narrator.mjs); the speakers stay on --provider. A failed narrator
+// render must fail the job so a Fish-only recording is never published as a
+// Fish + Gemini render.
+const NARRATOR = String(arg("narrator", process.env.TTS_NARRATOR || "")).toLowerCase();
 
 // Gemini's prebuilt voices (accent-flexible — the British accent comes from the
 // per-turn style prompt). Scripts may name these directly or use a legacy alias.
@@ -366,21 +375,24 @@ if (!existsSync(scriptPath)) { console.error(`✗ No script at ${scriptPath}`); 
 const script = JSON.parse(readFileSync(scriptPath, "utf8"));
 if (!script.voices) script.voices = castFromSpeakers(script.speakers);
 
-// ── delivery rate by difficulty ─────────────────────────────────────────────
-// "easy" drills are Band 5–6 material, so they are spoken a touch slower to give
-// the listener time to locate the answer. This uses each provider's own rate
+// ── delivery rate ───────────────────────────────────────────────────────────
+// Every script renders at the voice's natural pace, whatever its difficulty —
+// slowing down is the listener's choice, via the player's speed control. A
+// one-off run can still pass TTS_SPEED=0.95; it uses each provider's own rate
 // control (Fish prosody, Polly SSML, ElevenLabs voice speed, a Gemini pace
 // prompt) — never a post-hoc ffmpeg time-stretch — so fidelity is untouched.
-// Override per run with TTS_SPEED=0.95, or move the easy default with
-// TTS_EASY_SPEED=0.90.
-const DIFFICULTY = String(script.difficulty || "medium").toLowerCase();
-const EASY_SPEED = Number(process.env.TTS_EASY_SPEED || 0.92);
-const SPEED = Number(process.env.TTS_SPEED || (DIFFICULTY === "easy" ? EASY_SPEED : 1));
+const SPEED = Number(process.env.TTS_SPEED || 1);
 if (!Number.isFinite(SPEED) || SPEED < 0.7 || SPEED > 1.2) {
   console.error(`✗ speed ${SPEED} out of range (0.7–1.2)`);
   process.exit(1);
 }
-if (SPEED !== 1) console.log(`▸ ${DIFFICULTY} script → speaking at ${Math.round(SPEED * 100)}% rate`);
+if (SPEED !== 1) console.log(`▸ speaking at ${Math.round(SPEED * 100)}% rate`);
+
+// Studio jobs skip the general validator, so protect the spoken product opener
+// here as well. The narrator clip is the first clip in the final MP3.
+if (script.turns?.[0]?.speaker !== "Narrator" || !/^Get9\b/i.test(script.turns[0].text.trim())) {
+  throw new Error(`Script ${scriptId} must start with a Narrator line saying Get9`);
+}
 
 // ── gate on the validator (warnings are fine; ERRORs abort) ─────────────────
 if (!process.argv.includes("--skip-validate")) {
@@ -401,13 +413,14 @@ const tmp = `/tmp/tts/${scriptId}/${PROVIDER}`; mkdirSync(tmp, { recursive: true
 // Resume reuses cached turn wavs — drop them when the speed changed, or a
 // re-render at a new rate would silently stitch old-rate audio back in.
 const speedMarker = join(tmp, ".speed");
+const renderVersion = `${SPEED}|${PROVIDER === "gemini" ? (process.env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts") : PROVIDER}|3.8-raw-wav-v2|fish-wav-qg-trim-natural-pace-v8`;
 const cachedSpeed = existsSync(speedMarker) ? readFileSync(speedMarker, "utf8").trim() : null;
-if (cachedSpeed !== null && cachedSpeed !== String(SPEED)) {
-  console.log(`▸ speed changed ${cachedSpeed} → ${SPEED}; clearing cached turns`);
+if (cachedSpeed !== null && cachedSpeed !== renderVersion) {
+  console.log("▸ render settings changed; clearing cached turns");
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(tmp, { recursive: true });
 }
-writeFileSync(speedMarker, String(SPEED));
+writeFileSync(speedMarker, renderVersion);
 
 // ── resolve voices per provider ─────────────────────────────────────────────
 let GEMINI_KEYS = [], geminiKeyIdx = 0, geminiRotateStreak = 0, GEMINI_MODEL;
@@ -432,7 +445,7 @@ if (PROVIDER === "gemini") {
   const multi = (process.env.GEMINI_API_KEYS || "").split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
   const single = process.env.GEMINI_API_KEY ? [process.env.GEMINI_API_KEY] : [];
   GEMINI_KEYS = [...new Set(multi.length ? multi : single)];
-  GEMINI_MODEL = process.env.GEMINI_TTS_MODEL || "gemini-2.5-flash-preview-tts";
+  GEMINI_MODEL = process.env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts";
   if (!GEMINI_KEYS.length) { console.error("✗ GEMINI_API_KEY or GEMINI_API_KEYS not set in .env"); process.exit(1); }
   console.log(`Gemini TTS model=${GEMINI_MODEL} · keys=${GEMINI_KEYS.length}`);
   if (process.env.TTS_FIXED_CAST === "1") {
@@ -509,7 +522,31 @@ function ssmlRate(text, speed) {
 }
 
 // ── one turn → audio buffer (kind: "pcm"+rate for gemini, "mp3" for el/polly) ─
-async function ttsTurn(text, ref, style) {
+// ── Fish spoken form ────────────────────────────────────────────────────────
+// The transcript keeps the printed form (ME14 8RX, BK4492); Fish gets the form a
+// person would say. Measured with whisper: Fish reads "ME14" as the word "me" +
+// fourteen, so a student never hears the letters the answer needs.
+const FISH_TONES = new Set([
+  "happy", "calm", "confident", "surprised", "curious", "uncertain", "doubtful", "confused",
+  "hesitant", "relieved", "apologetic", "worried", "amused", "thoughtful", "warm", "friendly",
+  "excited", "disappointed", "sighing", "chuckling", "soft", "emphasis", "hurried", "polite",
+]);
+const spellLetters = (s) => s.split("").map((c) => (/[A-Z]/.test(c) ? `${c},` : c)).join(" ").replace(/\s+/g, " ");
+export function fishSpokenText(text, tone) {
+  let t = String(text)
+    // Full UK postcode: ME14 8RX → "M, E, 14, 8, R, X"
+    .replace(/\b([A-Z]{1,2})(\d[A-Z\d]?) ?(\d)([A-Z]{2})\b/g,
+      (_, a, d, n, b) => `${spellLetters(a)} ${d.replace(/([A-Z])/, ", $1")}, ${n}, ${spellLetters(b)}`.replace(/,(\s*,)+/g, ",").replace(/,\s*$/, ""))
+    // Inward half on its own ("The second half — 8RX?")
+    .replace(/\b(\d)([A-Z]{2})\b/g, (_, n, b) => `${n}, ${spellLetters(b).replace(/,\s*$/, "")}`)
+    // Letter+digit refs: BK4492 → "B, K, 4492"
+    .replace(/\b([A-Z]{2,3})(\d{2,})\b/g, (_, a, d) => `${spellLetters(a)} ${d}`);
+  const tag = String(tone || "").trim().toLowerCase();
+  if (tag && FISH_TONES.has(tag)) t = `[${tag}] ${t}`;
+  return t;
+}
+
+async function ttsTurn(text, ref, style, tone) {
   if (PROVIDER === "polly") {
     let last = "";
     for (let attempt = 1; attempt <= 4; attempt++) {
@@ -556,15 +593,18 @@ async function ttsTurn(text, ref, style) {
   }
   if (PROVIDER === "fish") {
     // Accent comes from the British library voice; keep delivery measured for IELTS.
+    // WAV, not MP3: every turn is decoded, normalised and re-encoded into the
+    // final MP3, so an MP3 here meant two lossy passes. quality-guard is Fish's
+    // server-side reliability check (free on every tier).
     const body = {
-      text,
+      text: fishSpokenText(text, tone),
       reference_id: ref.id,
-      format: "mp3",
-      mp3_bitrate: 128,
+      format: "wav",
+      features: ["quality-guard"],
       normalize: true,
       temperature: 0.55,
       top_p: 0.7,
-      prosody: { speed: Number((0.95 * SPEED).toFixed(2)), volume: 0, normalize_loudness: true },
+      prosody: { speed: Number(SPEED.toFixed(2)), volume: 0, normalize_loudness: true },
     };
     let last = "";
     const MAX = 6;
@@ -580,7 +620,7 @@ async function ttsTurn(text, ref, style) {
           },
           body: JSON.stringify(body),
         });
-        if (r.ok) return { buf: Buffer.from(await r.arrayBuffer()), kind: "mp3" };
+        if (r.ok) return { buf: Buffer.from(await r.arrayBuffer()), kind: "wav" };
         last = `${r.status}: ${(await r.text()).slice(0, 200)}`;
         if (![429, 500, 503].includes(r.status)) break;
         waitMs = r.status === 429 ? 8000 * attempt : 1500 * attempt;
@@ -599,17 +639,20 @@ async function ttsTurn(text, ref, style) {
     }
     throw new Error(last);
   }
-  // gemini — leading instruction steers accent + delivery (not spoken aloud)
-  const speakVariants = geminiSpeakVariants(text);
+  // Gemini 3.8 treats text as the verbatim transcript. Keep legacy prompt
+  // variants only when an older model is explicitly selected.
+  const is38 = GEMINI_MODEL.startsWith("gemini-3.8-");
+  const speakVariants = is38 ? [text] : geminiSpeakVariants(text);
   let last = "";
   // attempts × key rotations — when one key's daily/minute quota is exhausted, try the next.
   const maxAttempts = 8 * Math.max(1, GEMINI_KEYS.length);
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const speak = speakVariants[(attempt - 1) % speakVariants.length];
-    const wraps = geminiPromptVariants(speak, style);
+    const wraps = is38 ? [speak] : geminiPromptVariants(speak, style);
     const prompt = wraps[Math.floor((attempt - 1) / speakVariants.length) % wraps.length];
+    const pace = SPEED < 1 ? "slightly slower, with natural pauses" : "at a clear, measured exam pace";
     const body = {
-      contents: [{ parts: [{ text: prompt }] }],
+      contents: [{ parts: [{ text: prompt, ...(is38 ? { speech_metadata: { style: `Natural British English (en-GB) pronunciation; ${style}; ${pace}. Keep the recording conversational and intelligible.` } } : {}) }] }],
       generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: ref } } } },
     };
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${geminiKey()}`;
@@ -619,8 +662,13 @@ async function ttsTurn(text, ref, style) {
       const audio = extractGeminiAudio(j);
       if (audio) {
         geminiRotateStreak = 0; // success — reset exhaustion streak
-        const rate = (audio.mimeType || audio.mime_type || "audio/L16;rate=24000").match(/rate=(\d+)/)?.[1] || "24000";
-        return { buf: Buffer.from(audio.data, "base64"), kind: "pcm", rate };
+        const buf = Buffer.from(audio.data, "base64");
+        const mime = audio.mimeType || audio.mime_type || "";
+        if (/audio\/wav/i.test(mime) || buf.toString("ascii", 0, 4) === "RIFF") {
+          return { buf, kind: "wav" };
+        }
+        const rate = mime.match(/rate=(\d+)/)?.[1] || "24000";
+        return { buf, kind: "pcm", rate };
       }
       // 200 but no audio (finishReason OTHER) — flake / soft rate-limit, especially
       // on phone numbers and digit dictation. Same request often works after a pause
@@ -661,6 +709,19 @@ async function ttsTurn(text, ref, style) {
   throw new Error(last);
 }
 
+// ── Gemini announcer first, before any turn is stitched ────────────────────
+const narratorWavs = new Map();
+if (NARRATOR === "gemini") {
+  for (let i = 0; i < script.turns.length; i++) {
+    if (script.turns[i].speaker !== "Narrator") continue;
+    narratorWavs.set(i, await geminiNarratorWav(script.turns[i].text));
+  }
+  if (!narratorWavs.size) throw new Error("Gemini narrator requested, but the script has no Narrator turns");
+  console.log(`▸ narrator: Gemini ${NARRATOR_VOICE} (${narratorWavs.size} line(s))`);
+}
+// studio-generate reads this to record which announcer the render has.
+writeFileSync(join(tmp, ".narrator"), narratorWavs.size ? "gemini" : PROVIDER);
+
 // ── synth each turn → loudnorm wav (44.1k mono for a clean concat) ───────────
 // Resume: reuse existing loudnorm wavs in /tmp/tts/<id>/ (survives mid-run quota hits).
 const parts = [];
@@ -674,6 +735,13 @@ for (let i = 0; i < script.turns.length; i++) {
   const gapAfterMs = turn.gapAfterMs ?? (turn.speaker === "Narrator" ? 700 : 350);
   const sfxAfter = typeof turn.sfxAfter === "string" ? turn.sfxAfter : null;
 
+  const narratorWav = narratorWavs.get(i);
+  if (narratorWav) {
+    parts.push({ wav: narratorWav, gapAfterMs, sfxAfter });
+    console.log(`  ✓ ${i + 1}/${script.turns.length}  Narrator (Gemini ${NARRATOR_VOICE}): "${turn.text.slice(0, 48)}…"`);
+    continue;
+  }
+
   if (existsSync(wav) && readFileSync(wav).length > 1000) {
     parts.push({ wav, gapAfterMs, sfxAfter });
     console.log(`  ↩ ${i + 1}/${script.turns.length}  ${turn.speaker} (${label}): resume existing wav`);
@@ -681,11 +749,39 @@ for (let i = 0; i < script.turns.length; i++) {
   }
 
   console.log(`  → ${i + 1}/${script.turns.length}  ${turn.speaker} (${label}): calling ${PROVIDER}…`);
-  const out = await ttsTurn(turn.text, ref, styleFor(turn.speaker));
-  const inFile = join(tmp, `${String(i).padStart(3, "0")}.${out.kind}`);
+  const out = await ttsTurn(turn.text, ref, styleFor(turn.speaker), turn.tone);
+  // Gemini 3.8 may return WAV. Keep the API payload separate from the
+  // normalised WAV: ffmpeg refuses to read and overwrite the same path.
+  const inFile = join(tmp, `${String(i).padStart(3, "0")}.raw.${out.kind}`);
   writeFileSync(inFile, out.buf);
   const inArgs = out.kind === "pcm" ? ["-f", "s16le", "-ar", out.rate, "-ac", "1", "-i", inFile] : ["-i", inFile];
-  execFileSync("ffmpeg", ["-y", ...inArgs, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "44100", "-ac", "1", wav], { stdio: "ignore" });
+  // Fish pads every clip with 120–250 ms of silence at each end, which silently
+  // lengthened every scripted gap. Trim it (keeping ~40 ms of air) for Fish.
+  const trim = PROVIDER === "fish"
+    ? "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.04,areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.06,areverse,"
+    : "";
+  // Two-pass loudnorm: measure, then apply one constant gain (linear=true).
+  // Single-pass undershoots on short clips — measured on a Fish render, the
+  // 1–2 s replies ("The fourteenth — got it.", i.e. the answer echoes) landed
+  // 2–3 dB under the turns around them.
+  const LN = "loudnorm=I=-16:TP=-1.5:LRA=11";
+  let lnFilter = LN;
+  try {
+    const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", ...inArgs, "-af", `${trim}${LN}:print_format=json`, "-f", "null", "-"], { encoding: "utf8" });
+    // ffmpeg prints a status line after the JSON block — cut the block out.
+    const err = String(r.stderr);
+    const from = err.lastIndexOf("{");
+    const m = JSON.parse(err.slice(from, err.indexOf("}", from) + 1));
+    // loudnorm's linear mode stops short when the gain would breach true peak,
+    // which is exactly the short, punchy clip. Apply the full gain and let a
+    // limiter catch the peaks (0.79 ≈ -2 dBFS, headroom for the room tone + MP3 encode) instead.
+    const inI = Number(m.input_i);
+    if (Number.isFinite(inI) && inI > -70) {
+      const gain = Math.max(-12, Math.min(10, -16 - inI));
+      lnFilter = `volume=${gain.toFixed(2)}dB,alimiter=limit=0.79:level=false:attack=3:release=40`;
+    }
+  } catch {}
+  execFileSync("ffmpeg", ["-y", ...inArgs, "-af", `${trim}${lnFilter}`, "-ar", "44100", "-ac", "1", wav], { stdio: "ignore" });
   parts.push({ wav, gapAfterMs, sfxAfter });
   console.log(`  ✓ ${i + 1}/${script.turns.length}  ${turn.speaker} (${label}): "${turn.text.slice(0, 48)}…"`);
   // gentle inter-turn spacing (Gemini / Fish free-tier rate caps); EL/Polly need none
@@ -758,6 +854,11 @@ function patchManifest(mutate) {
     mutate(manifest);
     replaceAllEpisodes(manifest);
   });
+}
+
+if (LOCAL_ONLY) {
+  console.log(`(local) Render kept at ${finalMp3} — nothing uploaded, no episode written.`);
+  process.exit(0);
 }
 
 if (WIRE) {

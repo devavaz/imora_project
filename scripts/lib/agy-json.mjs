@@ -76,7 +76,71 @@ function tryParse(raw) {
  * `codex exec` runs read-only (`--sandbox read-only`) from an empty scratch
  * directory: it can answer, it cannot touch the repo.
  */
-const ENGINE = process.env.AI_CLI === "codex" ? "codex" : "agy";
+/**
+ * `AI_CLI=opencode` asks opencode (`OPENCODE_MODEL`, default a free zen model),
+ * from an empty scratch directory for the same reason. With `AI_FALLBACK=opencode`
+ * a codex usage cap switches the rest of the run to opencode rather than
+ * ending it. Off by default: opencode writes far slower, and the user would
+ * rather a capped run stop and resume from cache once codex is back.
+ */
+let ENGINE = ["codex", "opencode", "self"].includes(process.env.AI_CLI) ? process.env.AI_CLI : "agy";
+const FALLBACK = ENGINE === "codex" && process.env.AI_FALLBACK === "opencode" ? "opencode" : null;
+const OPENCODE_MODEL = process.env.OPENCODE_MODEL || "opencode/big-pickle";
+
+/** The assistant text of `opencode run --format json`, keyed by part id, last write wins. */
+function opencodeText(raw) {
+  const parts = new Map();
+  let anon = 0;
+  for (const line of raw.split("\n")) {
+    if (!line.trim().startsWith("{")) continue;
+    let ev;
+    try {
+      ev = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    for (const c of [ev.part, ev.properties?.part, ev]) {
+      if (c && typeof c === "object" && c.type === "text" && typeof c.text === "string") {
+        parts.set(c.id ?? `anon-${(anon += 1)}`, c.text);
+        break;
+      }
+    }
+  }
+  return [...parts.values()].join("").trim();
+}
+
+function runOpencode(prompt, { timeoutMs }) {
+  const dir = mkdtempSync(join(tmpdir(), "opencode-json-"));
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      process.env.OPENCODE_BIN || "opencode",
+      ["run", "--format", "json", "--model", OPENCODE_MODEL, "--dir", dir, prompt],
+      { cwd: dir, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let out = "";
+    let err = "";
+    let done = false;
+    const finish = (fn) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      child.kill("SIGKILL");
+      rmSync(dir, { recursive: true, force: true });
+      fn();
+    };
+    const timer = setTimeout(() => finish(() => reject(new Error("opencode timed out"))), timeoutMs);
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (err += d));
+    child.on("close", (code) => {
+      const text = opencodeText(out) || out;
+      const parsed = tryParse(text);
+      if (parsed !== undefined) finish(() => resolve(parsed));
+      else if (/usage limit|rate limit|429 Too Many Requests|quota exceeded/i.test(err.slice(-4000)))
+        finish(() => reject(new QuotaError("opencode usage cap reached")));
+      else finish(() => reject(new Error(`opencode exit ${code}: ${(err || text).slice(-300)}`)));
+    });
+  });
+}
 
 function runCodex(prompt, { timeoutMs }) {
   const dir = mkdtempSync(join(tmpdir(), "codex-json-"));
@@ -104,7 +168,10 @@ function runCodex(prompt, { timeoutMs }) {
       const out = existsSync(outFile) ? readFileSync(outFile, "utf8") : "";
       const parsed = tryParse(out);
       if (parsed !== undefined) finish(() => resolve(parsed));
-      else if (/usage limit|rate limit|429|quota/i.test(err))
+      // Only codex's own cap message: stderr also echoes the prompt, and a
+      // prompt about admissions says "quota" and "429" often enough to trip a
+      // looser test (it switched a healthy run to opencode once).
+      else if (/hit your usage limit|usage_limit_reached|rate_limit_exceeded|429 Too Many Requests/i.test(err.slice(-4000)))
         finish(() => reject(new QuotaError("codex usage cap reached")));
       else finish(() => reject(new Error(`codex exit ${code}: ${(err || out).slice(-300)}`)));
     });
@@ -112,8 +179,16 @@ function runCodex(prompt, { timeoutMs }) {
   });
 }
 
-function runOnce(prompt, opts) {
-  return ENGINE === "codex" ? runCodex(prompt, opts) : runAgy(prompt, opts);
+async function runOnce(prompt, opts) {
+  const run = { codex: runCodex, opencode: runOpencode }[ENGINE] ?? runAgy;
+  try {
+    return await run(prompt, opts);
+  } catch (e) {
+    if (!(e instanceof QuotaError) || !FALLBACK || ENGINE === FALLBACK) throw e;
+    if (ENGINE !== FALLBACK) console.error(`\n! ${e.message} — switching to ${FALLBACK} (${OPENCODE_MODEL})`);
+    ENGINE = FALLBACK;
+    return runOnce(prompt, opts);
+  }
 }
 
 function runAgy(prompt, { timeoutMs, settleMs }) {
@@ -163,6 +238,36 @@ function runAgy(prompt, { timeoutMs, settleMs }) {
 }
 
 /**
+ * `AI_CLI=self` — the agent running the script IS the model (a Claude Code
+ * cloud session, paid from its own credit rather than a CLI's account). No CLI
+ * is called: an unanswered prompt is written to
+ * `.tmp/ai-inbox/<task>/<hash>.prompt.txt` and the call fails with
+ * PendingAnswer. The agent writes its JSON answer beside it as `<hash>.json`
+ * and re-runs the script; the answer then goes through the caller's same
+ * `validate` as a CLI's would. A rejected answer is left in place with the
+ * reason in `<hash>.rejected.txt`, to be fixed and re-run.
+ */
+export class PendingAnswer extends Error {}
+const INBOX = join(ROOT, ".tmp/ai-inbox");
+
+function askSelf(task, hash, prompt, validate) {
+  const base = join(INBOX, task, hash);
+  mkdirSync(dirname(base), { recursive: true });
+  if (!existsSync(`${base}.json`)) {
+    writeFileSync(`${base}.prompt.txt`, prompt);
+    throw new PendingAnswer(`answer needed: write ${base.slice(ROOT.length + 1)}.json (prompt: .prompt.txt)`);
+  }
+  const reply = parseJsonReply(readFileSync(`${base}.json`, "utf8"));
+  const problem = validate?.(reply);
+  if (problem) {
+    writeFileSync(`${base}.rejected.txt`, problem + "\n");
+    throw new Error(`bad reply shape: ${problem} — fix ${base.slice(ROOT.length + 1)}.json`);
+  }
+  rmSync(`${base}.rejected.txt`, { force: true });
+  return reply;
+}
+
+/**
  * Ask one prompt, from cache when it has been asked before.
  * @returns {Promise<any>} the parsed JSON reply
  */
@@ -171,12 +276,23 @@ export async function askJson(task, prompt, opts = {}) {
   const hash = createHash("sha256").update(prompt).digest("hex").slice(0, 20);
   const file = join(ROOT, ".tmp/agy-cache", task, `${hash}.json`);
   if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
+  if (ENGINE === "self") {
+    const reply = askSelf(task, hash, prompt, validate);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(reply, null, 2));
+    return reply;
+  }
 
-  if (capped) throw new QuotaError("agy usage cap reached earlier in this run");
+  if (capped) throw new QuotaError(`${ENGINE} usage cap reached earlier in this run`);
   let lastErr;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const reply = await runOnce(prompt, { timeoutMs, settleMs });
+      // A retry says why the last answer was thrown out; asked blind, a model
+      // repeats the same too-short or invented answer three times over.
+      const ask = lastErr?.message?.startsWith("bad reply shape")
+        ? `${prompt}\n\nYOUR PREVIOUS ANSWER WAS REJECTED: ${lastErr.message.slice(17)}\nFix exactly that and reply again.`
+        : prompt;
+      const reply = await runOnce(ask, { timeoutMs, settleMs });
       // A reply that parses but fails the caller's shape check is retried
       // rather than cached — caching it would make the bad answer permanent.
       if (validate) {

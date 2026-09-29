@@ -61,8 +61,11 @@ const SQL_NOW_ISO = `to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.
  * current `data`), or return null when the payload needs the JS path.
  *
  * Covers what nearly every merge write in the product is made of: plain
- * top-level values, `increment`, and `serverTimestamp`. Dotted paths,
- * `arrayUnion` and `delete` use a locked transaction in `applyDocumentUpdates`.
+ * top-level values, `increment`, `serverTimestamp` and top-level `delete`
+ * (jsonb `-`, which drops the key exactly as the JS path does). Dotted paths
+ * and `arrayUnion` use a locked read-patch-write in `applyDocumentUpdates` —
+ * arrayUnion's dedupe is `JSON.stringify` equality there, which jsonb
+ * equality does not reproduce for objects, so it is not compiled.
  *
  * Why: a merge that reads the document, patches it in JS and upserts the whole
  * thing is two round trips and a lost-update race — a concurrent `xp`
@@ -85,7 +88,7 @@ export function buildMergeSql(
     if (key.includes(".")) return null;
     if (!/^[A-Za-z0-9_]+$/.test(key)) return null;
     if (isFieldValue(raw)) {
-      if (raw._fv === "arrayUnion" || raw._fv === "delete") return null;
+      if (raw._fv === "arrayUnion") return null;
       ops.push([key, raw]);
     } else if (raw !== undefined) {
       // `undefined` is dropped by JSON.stringify on the JS path too, so the
@@ -101,6 +104,9 @@ export function buildMergeSql(
       params.push(op.n);
       const current = `CASE WHEN jsonb_typeof(${base} #> ${path}) = 'number' THEN (${base} #>> ${path})::numeric ELSE 0 END`;
       expr = `jsonb_set(${expr}, ${path}, to_jsonb(${current} + $${params.length}::numeric))`;
+    } else if (op._fv === "delete") {
+      // `key` passed the identifier check above, so it is safe as a literal.
+      expr = `(${expr}) - '${key}'::text`;
     } else {
       expr = `jsonb_set(${expr}, ${path}, to_jsonb(${SQL_NOW_ISO}))`;
     }
@@ -356,7 +362,57 @@ export type Tx = {
    * is what the rest of the transaction branches on.
    */
   claim: (ref: DocRef, data: object) => Promise<boolean>;
+  /**
+   * `get` for several documents in **one** `SELECT … FOR UPDATE`, instead of
+   * one round trip each. Rows are locked in the order `refs` are given (the
+   * statement sorts by input position before locking), so a caller keeps the
+   * same lock order its sequential `get`s had. Already-read refs come from the
+   * cache and are not re-queried; missing documents are cached as missing and,
+   * as with `get`, lock nothing.
+   *
+   * Optional so hand-written test fakes keep satisfying `Tx`; call it through
+   * `txGetAll`, which falls back to sequential `get`s.
+   */
+  getAll?: (refs: DocRef[]) => Promise<DocSnap[]>;
+  /**
+   * `claim(ref, seed)` followed by `get(ref)` in one statement: create the
+   * document from `seed` if it is absent, lock it either way, and return what
+   * is there now. Built on `INSERT … ON CONFLICT DO UPDATE SET data =
+   * documents.data RETURNING data` — the same statement `patchWithLock` uses —
+   * which locks the existing row and returns its latest committed version,
+   * so a concurrent creator is waited on rather than missed. The price is a
+   * no-op row version for an existing document; use it where the transaction
+   * writes that document anyway. Unlike `claim` it does not report who
+   * created the row.
+   *
+   * Optional for the same reason as `getAll`; call it through `txGetOrCreate`.
+   */
+  getOrCreate?: (ref: DocRef, seed: object) => Promise<DocSnap>;
 };
+
+/** `tx.getAll` when the transaction has it, sequential `tx.get`s otherwise. */
+export async function txGetAll(tx: Tx, refs: DocRef[]): Promise<DocSnap[]> {
+  if (tx.getAll) return tx.getAll(refs);
+  const snaps: DocSnap[] = [];
+  for (const ref of refs) snaps.push(await tx.get(ref));
+  return snaps;
+}
+
+/** `tx.getOrCreate` when the transaction has it, `claim` then `get` otherwise. */
+export async function txGetOrCreate(tx: Tx, ref: DocRef, seed: object): Promise<DocSnap> {
+  if (tx.getOrCreate) return tx.getOrCreate(ref, seed);
+  await tx.claim(ref, seed);
+  return tx.get(ref);
+}
+
+/**
+ * How many buffered writes may share one statement. A submit is ~8; the cap
+ * only keeps a large `WriteBatch` from becoming one enormous statement.
+ */
+const MAX_WRITES_PER_STATEMENT = 50;
+
+/** One buffered write compiled to a single SQL statement (no RETURNING). */
+type CompiledWrite = { sql: string; ref: DocRef; mustExist: boolean };
 
 class StoreExec {
   constructor(
@@ -373,43 +429,152 @@ class StoreExec {
   }
 
   async set(ref: DocRef, data: DocData, merge: boolean): Promise<void> {
-    if (!merge) {
-      const next = applyDocumentUpdates(null, data, { merge: false });
-      await this.upsert(ref, next);
-      return;
-    }
-    // One statement: insert the JS-computed document when the row is new,
-    // otherwise merge in SQL against the row as it is *now* (see buildMergeSql).
-    const params: unknown[] = [ref.col, ref.id];
-    const mergeExpr = buildMergeSql("documents.data", data, params);
-    if (mergeExpr) {
-      const fresh = applyDocumentUpdates(null, data, { merge: true });
-      params.push(JSON.stringify(fresh));
-      await this.client.query(
-        `INSERT INTO documents (collection, id, data, updated_at)
-         VALUES ($1, $2, $${params.length}::jsonb, now())
-         ON CONFLICT (collection, id)
-         DO UPDATE SET data = ${mergeExpr}, updated_at = now()`,
-        params,
-      );
-      return;
-    }
-    await this.patchWithLock(ref, data, false);
+    await this.flush([{ kind: "set", ref, data, merge }]);
   }
 
   async update(ref: DocRef, data: DocData): Promise<void> {
-    const params: unknown[] = [ref.col, ref.id];
-    const mergeExpr = buildMergeSql("documents.data", data, params);
+    await this.flush([{ kind: "update", ref, data }]);
+  }
+
+  /**
+   * Compile one write into a single statement over the shared `params`, or
+   * return null when it needs `patchWithLock` (a dotted path or `arrayUnion`
+   * on a row this transaction does not hold).
+   *
+   * `locked` is the document as this transaction read it under its row lock,
+   * when it did and has not written it since. Nobody else can change a row
+   * we hold, so a patch the SQL merge cannot express is applied to that copy
+   * in JS and upserted — exactly what `patchWithLock` would do after its own
+   * locking re-read, minus the re-read. A row read as *missing* holds no lock
+   * and is never passed here.
+   */
+  private compileWrite(op: WriteOp, params: unknown[], locked?: DocData): CompiledWrite | null {
+    const { ref } = op;
+    const mark = params.length;
+    params.push(ref.col, ref.id);
+    const col = `$${mark + 1}`;
+    const id = `$${mark + 2}`;
+    const upsert = (doc: DocData): CompiledWrite => {
+      params.push(JSON.stringify(doc));
+      return {
+        ref,
+        mustExist: false,
+        sql: `INSERT INTO documents (collection, id, data, updated_at)
+       VALUES (${col}, ${id}, $${params.length}::jsonb, now())
+       ON CONFLICT (collection, id)
+       DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
+      };
+    };
+
+    if (op.kind === "delete") {
+      return { ref, mustExist: false, sql: `DELETE FROM documents WHERE collection = ${col} AND id = ${id}` };
+    }
+    if (op.kind === "set" && !op.merge) {
+      return upsert(applyDocumentUpdates(null, op.data, { merge: false }));
+    }
+
+    const mergeExpr = buildMergeSql("documents.data", op.data, params);
+    if (mergeExpr && op.kind === "update") {
+      return {
+        ref,
+        mustExist: true,
+        sql: `UPDATE documents SET data = ${mergeExpr}, updated_at = now()
+         WHERE collection = ${col} AND id = ${id}`,
+      };
+    }
     if (mergeExpr) {
+      // One statement: insert the JS-computed document when the row is new,
+      // otherwise merge in SQL against the row as it is *now* (see buildMergeSql).
+      const fresh = applyDocumentUpdates(null, op.data, { merge: true });
+      params.push(JSON.stringify(fresh));
+      return {
+        ref,
+        mustExist: false,
+        sql: `INSERT INTO documents (collection, id, data, updated_at)
+         VALUES (${col}, ${id}, $${params.length}::jsonb, now())
+         ON CONFLICT (collection, id)
+         DO UPDATE SET data = ${mergeExpr}, updated_at = now()`,
+      };
+    }
+    if (locked !== undefined) {
+      return upsert(applyDocumentUpdates(locked, op.data, { merge: true }));
+    }
+    params.length = mark;
+    return null;
+  }
+
+  /**
+   * Run compiled writes: alone as the plain statement, or several as one
+   * statement of data-modifying CTEs — one round trip instead of one each.
+   * The caller guarantees no two touch the same row (Postgres does not define
+   * which of two modifications of one row in one statement wins). The final
+   * SELECT reads every CTE in order, which both runs them in the order they
+   * were queued and reports which `update`s matched no row.
+   */
+  private async runWrites(writes: CompiledWrite[], params: unknown[]): Promise<void> {
+    if (writes.length === 0) return;
+    if (writes.length === 1) {
+      const [w] = writes;
       const rows = await this.client.query<{ id: string }>(
-        `UPDATE documents SET data = ${mergeExpr}, updated_at = now()
-         WHERE collection = $1 AND id = $2 RETURNING id`,
+        w!.mustExist ? `${w!.sql} RETURNING id` : w!.sql,
         params,
       );
-      if (rows.length === 0) throw new Error(`No document to update: ${ref.path}`);
+      if (w!.mustExist && rows.length === 0) throw new Error(`No document to update: ${w!.ref.path}`);
       return;
     }
-    await this.patchWithLock(ref, data, true);
+    const ctes = writes.map((w, i) => `w${i} AS (${w.sql} RETURNING 1)`).join(",\n");
+    const counts = writes.map((_, i) => `(SELECT count(*) FROM w${i})::int AS w${i}`).join(", ");
+    const rows = await this.client.query<Record<string, number>>(
+      `WITH ${ctes}\nSELECT ${counts}`,
+      params,
+    );
+    writes.forEach((w, i) => {
+      if (w.mustExist && Number(rows[0]?.[`w${i}`] ?? 0) === 0) {
+        throw new Error(`No document to update: ${w.ref.path}`);
+      }
+    });
+  }
+
+  /**
+   * Apply buffered writes in order, packing consecutive ones into as few
+   * statements as possible. A write that cannot be compiled (see
+   * `compileWrite`) goes through `patchWithLock` on its own, after
+   * everything queued before it, so ordering is exactly the sequential one.
+   *
+   * `locked` is the transaction's read cache (row-locked documents) — see
+   * `compileWrite`. Only the first write to a path may use it: after that the
+   * cached copy no longer describes the row.
+   */
+  private async flush(ops: WriteOp[], locked?: Map<string, DocData | undefined>): Promise<void> {
+    let params: unknown[] = [];
+    let pending: CompiledWrite[] = [];
+    const pendingPaths = new Set<string>();
+    const written = new Set<string>();
+    const drain = async () => {
+      const batch = pending;
+      const batchParams = params;
+      pending = [];
+      params = [];
+      pendingPaths.clear();
+      await this.runWrites(batch, batchParams);
+    };
+
+    for (const op of ops) {
+      const path = op.ref.path;
+      if (pendingPaths.has(path) || pending.length >= MAX_WRITES_PER_STATEMENT) await drain();
+      const base = locked && !written.has(path) ? locked.get(path) : undefined;
+      const compiled = this.compileWrite(op, params, base);
+      written.add(path);
+      if (compiled) {
+        pending.push(compiled);
+        pendingPaths.add(path);
+        continue;
+      }
+      await drain();
+      if (op.kind === "delete") throw new Error("unreachable: deletes always compile");
+      await this.patchWithLock(op.ref, op.data, op.kind === "update");
+    }
+    await drain();
   }
 
   private async patchWithLock(ref: DocRef, data: DocData, mustExist: boolean): Promise<void> {
@@ -441,10 +606,7 @@ class StoreExec {
   }
 
   async delete(ref: DocRef): Promise<void> {
-    await this.client.query(`DELETE FROM documents WHERE collection = $1 AND id = $2`, [
-      ref.col,
-      ref.id,
-    ]);
+    await this.flush([{ kind: "delete", ref }]);
   }
 
   async upsert(ref: DocRef, data: DocData): Promise<void> {
@@ -460,12 +622,7 @@ class StoreExec {
   async commit(ops: WriteOp[]): Promise<void> {
     if (ops.length === 0) return;
     await withTransaction(async (tx) => {
-      const exec = new StoreExec(tx, true);
-      for (const op of ops) {
-        if (op.kind === "set") await exec.set(op.ref, op.data, op.merge);
-        else if (op.kind === "update") await exec.update(op.ref, op.data);
-        else await exec.delete(op.ref);
-      }
+      await new StoreExec(tx, true).flush(ops);
     });
   }
 
@@ -489,6 +646,46 @@ class StoreExec {
 
       const tx: Tx = {
         get: load,
+        async getAll(refs) {
+          const todo: DocRef[] = [];
+          const queued = new Set<string>();
+          for (const ref of refs) {
+            if (cache.has(ref.path) || queued.has(ref.path)) continue;
+            queued.add(ref.path);
+            todo.push(ref);
+          }
+          if (todo.length === 1) {
+            await load(todo[0]!);
+          } else if (todo.length > 1) {
+            // ORDER BY the input position, then lock: LockRows sits above the
+            // sort, so rows are locked in the caller's order.
+            const rows = await sqlTx.query<{ collection: string; id: string; data: DocData }>(
+              `SELECT d.collection, d.id, d.data
+               FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS k(collection, id, ord)
+               JOIN documents d ON d.collection = k.collection AND d.id = k.id
+               ORDER BY k.ord
+               FOR UPDATE OF d`,
+              [todo.map((r) => r.col), todo.map((r) => r.id)],
+            );
+            for (const ref of todo) cache.set(ref.path, undefined);
+            for (const row of rows) cache.set(`${row.collection}/${row.id}`, row.data);
+          }
+          return refs.map((ref) => new DocSnap(ref, cache.get(ref.path)));
+        },
+        async getOrCreate(ref, seed) {
+          // Already held (read as existing, or inserted by our own claim).
+          if (cache.get(ref.path) !== undefined) return new DocSnap(ref, cache.get(ref.path));
+          const next = applyDocumentUpdates(null, seed as DocData, { merge: false });
+          const rows = await sqlTx.query<{ data: DocData }>(
+            `INSERT INTO documents (collection, id, data, updated_at)
+             VALUES ($1, $2, $3::jsonb, now())
+             ON CONFLICT (collection, id)
+             DO UPDATE SET data = documents.data RETURNING data`,
+            [ref.col, ref.id, JSON.stringify(next)],
+          );
+          cache.set(ref.path, rows[0]?.data ?? next);
+          return new DocSnap(ref, cache.get(ref.path));
+        },
         async claim(ref, data) {
           const next = applyDocumentUpdates(null, data as DocData, { merge: false });
           const rows = await sqlTx.query<{ id: string }>(
@@ -519,14 +716,11 @@ class StoreExec {
 
       const result = await fn(tx);
 
-      for (const op of writes) {
-        // Use the same atomic write paths as standalone/batch operations.
-        // In particular, a cached missing read holds no row lock and must
-        // never be merged in JS and upserted over a concurrent creator.
-        if (op.kind === "delete") await exec.delete(op.ref);
-        else if (op.kind === "update") await exec.update(op.ref, op.data);
-        else await exec.set(op.ref, op.data, op.merge);
-      }
+      // Same atomic write paths as standalone/batch operations, packed into
+      // as few statements as possible. A cached *missing* read holds no row
+      // lock, so it is never merged in JS and upserted over a concurrent
+      // creator — only rows this transaction holds are (see compileWrite).
+      await exec.flush(writes, cache);
 
       return result;
     });

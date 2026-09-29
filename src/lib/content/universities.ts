@@ -120,7 +120,9 @@ const row = obj({
   country: countryCode,
   type: oneOf(["public", "private"] as const),
   level: oneOf(["bachelor", "master"] as const),
-  band,
+  /* null when the university publishes no IELTS number — see `englishNote`. */
+  band: (v: unknown, p: string) => (v == null ? null : band(v, p)),
+  englishNote: opt(str),
   altProof: arr(nonEmpty),
   tuition: obj({ usd: num, local: nonEmpty }),
   scholarship: (v: unknown, p: string) =>
@@ -129,6 +131,7 @@ const row = obj({
       : obj({ name: nonEmpty, usd: num, local: nonEmpty, coveragePercent: percent })(v, p),
   livingUsd: num,
   deadline: isoDate,
+  rounds: opt(arr(obj({ name: nonEmpty, deadline: isoDate }))),
   intake: nonEmpty,
   language: nonEmpty,
   acceptance: (v: unknown, p: string) => (v === null ? null : num(v, p)),

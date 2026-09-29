@@ -1,13 +1,8 @@
-"use client";
-
-import { useMemo } from "react";
-
 import Navbar from "@/components/Navbar";
 import { PageHeader, PageShell } from "@/components/PageShell";
 import { ADMISSION_PACKAGES } from "@/data/admission/packages";
-import { usePro } from "@/hooks/usePro";
 import { AdmissionTabs } from "./admission-tabs";
-import { DestinationCard } from "./destination-card";
+import { DestinationGrid, type DestinationRow } from "./destination-card";
 
 /**
  * **The packages, and nothing else.** 1-on-1 Strategy used to be a second pane
@@ -23,7 +18,7 @@ import { DestinationCard } from "./destination-card";
  * up on the picture and print columns.
  *
  * `DestinationCard` is the third answer rather than a return to the first: the
- * picture is now the country itself (a drawn landmark, `destination-art.tsx`),
+ * picture is now the country itself (a painted landmark, `destination-art.tsx`),
  * and the three numbers a list was good at survive inside the card as a strip
  * with the same three labels in the same three places. A grid loses nothing it
  * had except adjacency — the columns simply sit further apart.
@@ -34,7 +29,7 @@ import { DestinationCard } from "./destination-card";
  * that it is not a destination. It is the first card instead: a reader looking
  * for where to start should find that in the thing they are reading rather
  * than in a separate object above it. It has no country, so it gets the
- * compass scene and its own three labels (`Bepul / Darslar / Format`), which
+ * passport-and-compass scene and its own three labels (`Bepul / Darslar / Format`), which
  * is legible without being comparable — and that is true of it.
  *
  * ## No band question, and no verdict
@@ -66,19 +61,16 @@ import { DestinationCard } from "./destination-card";
  * every wider size. See that file; it cannot go entirely.
  */
 export default function AdmissionPage() {
-  const { hasAdmission } = usePro();
-
   /* Primer first, then the destinations in catalogue order. Split on "has a
      country" rather than on a slug: the primer is *defined* as the package
      that is not about a single destination (see `AdmissionPackage.country`),
-     so a second one would sort itself without anybody editing a list here. */
-  const rows = useMemo(
-    () => [
-      ...ADMISSION_PACKAGES.filter((pkg) => !pkg.country),
-      ...ADMISSION_PACKAGES.filter((pkg) => pkg.country),
-    ],
-    [],
-  );
+     so a second one would sort itself without anybody editing a list here.
+     A server component, so the catalogue — every package's lesson list —
+     never reaches the browser; the grid gets the three fields a card draws. */
+  const rows: DestinationRow[] = [
+    ...ADMISSION_PACKAGES.filter((pkg) => !pkg.country),
+    ...ADMISSION_PACKAGES.filter((pkg) => pkg.country),
+  ].map(({ slug, title, country }) => ({ slug, title, country }));
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -91,20 +83,7 @@ export default function AdmissionPage() {
 
         <AdmissionTabs />
 
-        <div className="grid grid-cols-2 gap-x-4 gap-y-7 pt-1 sm:gap-x-5 sm:gap-y-8 md:grid-cols-4 lg:grid-cols-5">
-          {rows.map((pkg, i) => (
-            <DestinationCard
-              key={pkg.slug}
-              pkg={pkg}
-              locked={!hasAdmission}
-              /* The first row only. The grid is five across at its widest, so
-                 five is what can be above the fold; everything after it stays
-                 lazy, which is what keeps thirty plates from decoding at once
-                 on the phone least able to afford it. */
-              eager={i < 5}
-            />
-          ))}
-        </div>
+        <DestinationGrid rows={rows} />
       </PageShell>
     </div>
   );

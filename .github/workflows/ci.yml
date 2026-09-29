@@ -5,6 +5,16 @@ on:
     branches: [master]
   pull_request:
 
+# The job only reads the repo; a compromised dependency running in `npm ci`
+# gets a token that cannot push.
+permissions:
+  contents: read
+
+# A new push to the same branch makes the older run's answer irrelevant.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify:
     runs-on: ubuntu-latest

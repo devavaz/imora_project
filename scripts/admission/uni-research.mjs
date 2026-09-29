@@ -107,13 +107,21 @@ Find, specifically, for INTERNATIONAL students on ENGLISH-TAUGHT ${degree.toUppe
 
 1. The IELTS Academic overall minimum for admission to ${degree} study. If several programmes
    differ, use the most common minimum for English-taught ${degree} entry and note nothing else.
+   If the university publishes NO IELTS number — only a CEFR level ("B2"), "adequate knowledge
+   of English", an interview, or a list of accepted tests without scores — set "band" to null
+   and put what it DOES say in "englishNote", in at most 80 characters, in its own terms:
+   "CEFR B2 required", "Adequate English; checked at interview". Cite that page for "band".
+   Never convert a CEFR level into an IELTS number yourself.
 2. Any English test accepted INSTEAD of IELTS (TOEFL iBT, Duolingo, PTE, Cambridge, the
    university's own test). Name the test and its score threshold, e.g. "TOEFL iBT 88".
 3. Annual tuition for a non-EU / international ${level === "master" ? "master's" : "undergraduate"} student, in the currency the university
    bills (tuition.local, e.g. "€3,900", "¥24,000", "RM 29,000"), AND the same figure converted
    to US dollars (tuition.usd, a plain number). Include compulsory annual fees a student cannot
    avoid. If tuition is free and only a semester contribution is charged, say so in
-   tuition.local ("€172 semester fee") and put the annual total in tuition.usd.
+   tuition.local ("€172 semester fee") and put the annual total in tuition.usd. If the page
+   states the main fee but not every small compulsory charge (a regional tax, a stamp duty),
+   give the stated fee prefixed "from" ("from €500/year") and its USD value — that is a
+   usable answer, not a reason to answer "unavailable".
 4. The strongest university-funded scholarship or automatic tuition discount generally open
    to new international ${degree} applicants. Return its official name, maximum annual award
    in the university's billing currency (scholarship.local), the same amount in USD
@@ -123,16 +131,24 @@ Find, specifically, for INTERNATIONAL students on ENGLISH-TAUGHT ${degree.toUppe
    then round to the nearest whole percent. If the university
    publishes no generally available award, return null. Do not substitute a government
    scholarship, loan, work-study, or award restricted to one nationality or subject.
-5. The NEXT application deadline for international ${degree} entry, as YYYY-MM-DD, and the
-   month studies start (intake). Master's cycles frequently close months before or after the
-   bachelor's one — read the deadline page for this level, not the university's headline date.
+5. EVERY application round for international ${degree} entry, as "rounds" — oldest first,
+   each { "name": "<the round as the university names it>", "deadline": "YYYY-MM-DD" }:
+   early / priority / Round 1 / Round 2 / late, whatever the university publishes. One
+   deadline only → one round named "Main". Take the rounds of the NEXT intake if its dates
+   are published; if they are not published yet, take the rounds of the most recent intake
+   the university DID publish on its own site, even though they have passed. Never roll a
+   date forward or estimate one — the product works out next year's expected date itself
+   and labels it as an estimate. "deadline" is then the earliest round that has not passed
+   (today is ${today()}), or the last round if every one has. Also the month studies start
+   (intake). Master's cycles frequently close months before or after the bachelor's one —
+   read the deadline page for this level, not the university's headline date.
 6. Language(s) of instruction on those programmes.
 7. Typical monthly student living cost in that city in USD — the university's own estimate if
    it publishes one. If it publishes none, use the monthly living amount a student must prove
    for the visa or residence permit (the "proof of funds" / subsistence figure on the
    university's or the immigration authority's page, divided by 12 if annual) — that is the
    state's own estimate of living cost, and is acceptable here. This field is never a reason
-   to answer "unavailable"; only band, tuition and deadline are.
+   to answer "unavailable"; only tuition and deadline are.
 8. The acceptance rate as a percentage IF the university publishes one. Most do not: return
    null rather than a number you found on a ranking site.
 9. Three to five English-taught ${degree} subjects it is known for. Each is
@@ -171,11 +187,16 @@ fence, no commentary:
   "type": "public" | "private",
   "level": "${level}",
   "band": 6.5,
+  "englishNote": null,
   "altProof": ["TOEFL iBT 88", "Duolingo 120"],
   "tuition": { "usd": 4200, "local": "€3,900" },
   "scholarship": { "name": "International Excellence Scholarship", "usd": 2100, "local": "€2,000 / year", "coveragePercent": 50 },
   "livingUsd": 560,
   "deadline": "2027-05-31",
+  "rounds": [
+    { "name": "Round 1", "deadline": "2027-01-15" },
+    { "name": "Round 2", "deadline": "2027-05-31" }
+  ],
   "intake": "September",
   "language": "English",
   "acceptance": null,
@@ -215,13 +236,14 @@ Rules the answer is checked against, so read them before you write:
   "scholarship" in its fields. Never infer an award from a country-level scheme.
 - "scholarship.coveragePercent" is a whole number from 1 to 100 and describes the maximum
   share of the annual tuition above that this award covers.
-- "deadline" must be a future date. If the next cycle's date is not published yet, take the
-  most recent deadline the university itself published for ${degree} entry (the current or
-  just-closed intake, on its own site) and give the same day and month in the next cycle. A
-  university's annual cycle repeats; a date rolled forward from its own page is an estimate the
-  reader can check, and it is cited to the page that states it. Only answer "unavailable" for
-  the deadline if the university publishes no deadline at all for this level.
-- "band" is a whole or half point between 4 and 9.
+- "deadline" and every "rounds[].deadline" come from the university's own deadline page for
+  ${degree} entry, and that page is cited with "deadline" in its fields. "deadline" is one of
+  the round dates. Rounds of a cycle that has closed are fine if they are the latest the
+  university has published; rounds more than a year old are an archived page — look again.
+  Only answer "unavailable" for the deadline if the university publishes no deadline at all
+  for this level.
+- "band" is a whole or half point between 4 and 9, or null with "englishNote" saying what the
+  university asks instead. A missing IELTS number is NEVER a reason to answer "unavailable".
 - every "programs[].isced" is one of the codes listed above, or the field is absent.
 - "id" is exactly "${id}" and "level" is exactly "${level}".
 - "checked" is today's date, ${today()}, on every source.
@@ -229,6 +251,13 @@ Rules the answer is checked against, so read them before you write:
 - Never invent a figure to fill a field. If after reading the official pages a number is
   genuinely not published, answer with {"unavailable": "<field>: <what you looked at>"} instead
   of the record — an honest gap is a usable result, a plausible invention is not.`;
+}
+
+/** Today minus one year, `YYYY-MM-DD`. */
+function yearAgo() {
+  const d = new Date();
+  d.setUTCFullYear(d.getUTCFullYear() - 1);
+  return d.toISOString().slice(0, 10);
 }
 
 function recordId(target, level) {
@@ -314,14 +343,13 @@ for (const [i, job] of queue.entries()) {
            file for the level it claims. */
         if (parsed.id !== id) throw new Error(`id must be "${id}", not "${parsed.id}"`);
         if (parsed.level !== level) throw new Error(`level must be "${level}"`);
-        /* The schema's year-window check is for the corpus, where a deadline
-           that has since passed is stale, not wrong. At research time it is
-           wrong: the model has read an archived intake page. Ask again for
-           the next one, naming today's date so it cannot mistake the year. */
-        if (parsed.deadline < today()) {
+        /* A closed cycle is allowed now — the page carries its first round
+           forward a year and labels it expected — but only the latest one.
+           Rounds older than a year are an archived intake page. */
+        if (parsed.deadline < yearAgo()) {
           throw new Error(
-            `deadline ${parsed.deadline} has already passed (today is ${today()}) — ` +
-              `find the NEXT application deadline for ${LEVELS[level].label} entry`,
+            `deadline ${parsed.deadline} is more than a year old (today is ${today()}) — ` +
+              `that is an archived page; find the latest ${LEVELS[level].label} rounds`,
           );
         }
         return parsed;
@@ -337,7 +365,7 @@ for (const [i, job] of queue.entries()) {
     stats.written += 1;
     breaker.ok();
     console.log(
-      `✓ ${label} — IELTS ${record.band}, ${record.tuition.local}, ${record.deadline}` +
+      `✓ ${label} — ${record.band == null ? record.englishNote : `IELTS ${record.band}`}, ${record.tuition.local}, ${record.deadline}` +
         ` (${record.sources.length} sources, ${Math.round((Date.now() - started) / 1000)}s)`,
     );
   } catch (err) {

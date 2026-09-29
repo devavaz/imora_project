@@ -393,6 +393,7 @@ export function QuizClient() {
     >
       {phase === "brief" && (
         <BriefLayout
+          scene="/quiz/quiz-bg"
           eyebrow={t("eyebrow")}
           eyebrowClass="text-primary"
           title={t("title")}
@@ -419,7 +420,6 @@ export function QuizClient() {
               <button type="button" className={ACTION} onClick={restart}>
                 {t("start")} <ArrowRight size={16} weight="bold" />
               </button>
-              <span className="text-xs text-muted">{t("minutes")}</span>
             </div>
           }
           tip={t("tip")}

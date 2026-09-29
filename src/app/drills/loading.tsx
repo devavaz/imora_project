@@ -1,5 +1,6 @@
 import Navbar from "@/components/Navbar";
 import { PAGE_SHELL_CLASS } from "@/components/PageShell";
+import { Card, CardContent } from "@/components/ui/card";
 
 function Bar({ className }: { className?: string }) {
   return <div className={`skeleton rounded ${className ?? ""}`} />;
@@ -9,11 +10,12 @@ function Bar({ className }: { className?: string }) {
  * Mirrors the reading/listening hubs (`drills-client.tsx`), the two routes
  * under `/drills` that actually fetch — header, the level filter, the
  * "Choose a question type" heading, then the card grid. The writing and
- * speaking hubs share this fallback and differ only in the control row;
- * they render from static data, so it is barely on screen there.
+ * speaking hubs share this fallback; they render from static data, so it is
+ * barely on screen there.
  *
- * Keep in sync with the hub: this drew a Cambridge/Daily tab row and an
- * explainer card for a release after both had been taken off the page.
+ * Keep in sync with the hub: this drew a Cambridge/Daily tab row, an
+ * explainer card and a level filter for releases after each had been taken
+ * off the page.
  */
 export default function DrillsLoading() {
   return (
@@ -27,40 +29,35 @@ export default function DrillsLoading() {
           <Bar className="h-3 w-80 max-w-full" />
         </div>
 
-        {/* Level filter (Reading only, but reserve the slot) */}
-        <div className="flex items-center gap-3">
-          <Bar className="h-3 w-10" />
-          <Bar className="h-7 w-24 rounded-lg" />
-        </div>
+        {/* Section heading + card grid, grouped the way the hub groups them */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <Bar className="h-5 w-44" />
+            <Bar className="h-3 w-12" />
+          </div>
 
-        {/* Section heading */}
-        <div className="flex items-center justify-between pt-1">
-          <Bar className="h-4 w-44" />
-          <Bar className="h-3 w-12" />
-        </div>
-
-        {/* Drill type card grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Array.from({ length: 9 }).map((_, i) => (
-            <div
-              key={i}
-              className="border border-border rounded-lg bg-card min-h-[172px] flex flex-col justify-between overflow-hidden"
-            >
-              {/* The type archetype's banner (`question-type-art.tsx`). */}
-              <div className="h-[88px] border-b border-border/40 bg-secondary/20" />
-              <div className="p-4 space-y-3 flex-1">
-                <div className="space-y-1.5">
-                  <Bar className="h-4 w-3/4" />
-                  <Bar className="h-3 w-full" />
-                  <Bar className="h-3 w-5/6" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {Array.from({ length: 9 }).map((_, i) => (
+              <Card
+                key={i}
+                className="min-h-[172px] justify-between hover:shadow-sm hover:ring-foreground/10"
+              >
+                {/* The type archetype's banner (`preview-banner.tsx`). */}
+                <div className="h-[88px] border-b border-border/40 bg-gradient-to-b from-surface/70 to-card" />
+                <CardContent className="flex flex-1 flex-col gap-3 pb-3 pt-3">
+                  <div className="space-y-1.5">
+                    <Bar className="h-4 w-3/4" />
+                    <Bar className="h-3 w-full" />
+                    <Bar className="h-3 w-5/6" />
+                  </div>
+                </CardContent>
+                <div className="flex items-center justify-between border-t border-border/30 bg-secondary/25 px-4 py-2.5">
+                  <Bar className="h-3 w-20" />
+                  <Bar className="h-3 w-16" />
                 </div>
-              </div>
-              <div className="py-2.5 px-4 flex items-center justify-between bg-secondary/25 border-t border-border/30">
-                <Bar className="h-3 w-20" />
-                <Bar className="h-3 w-16" />
-              </div>
-            </div>
-          ))}
+              </Card>
+            ))}
+          </div>
         </div>
       </div>
     </div>

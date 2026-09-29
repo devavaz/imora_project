@@ -64,7 +64,7 @@ for (const file of files) {
    corpus nobody reviews. */
 rows.sort(
   (a, b) =>
-    a.band - b.band || a.name.localeCompare(b.name) || a.level.localeCompare(b.level),
+    (a.band ?? 99) - (b.band ?? 99) || a.name.localeCompare(b.name) || a.level.localeCompare(b.level),
 );
 
 for (const line of rejected) console.warn(`✗ ${line}`);

@@ -10,11 +10,47 @@
       "lowBand": true
     },
     {
+      "id": "aud",
+      "name": "American University in Dubai",
+      "city": "Dubai",
+      "country": "ae",
+      "domain": "aud.edu",
+      "ieltsUrl": "https://www.aud.edu/admissions/undergraduate/undergraduate-admissions",
+      "packageSlug": "uae"
+    },
+    {
+      "id": "emirates-aviation-university",
+      "name": "Emirates Aviation University",
+      "city": "Dubai",
+      "country": "ae",
+      "domain": "eau.ac.ae",
+      "ieltsUrl": "https://www.eau.ac.ae/admissions/",
+      "packageSlug": "uae"
+    },
+    {
+      "id": "heriot-watt-dubai",
+      "name": "Heriot-Watt University Dubai",
+      "city": "Dubai",
+      "country": "ae",
+      "domain": "hw.ac.uk",
+      "ieltsUrl": "https://www.hw.ac.uk/dubai/study/apply/english-language-requirements",
+      "packageSlug": "uae"
+    },
+    {
       "id": "khalifa",
       "name": "Khalifa University",
       "city": "Abu Dhabi",
       "country": "ae",
       "domain": "ku.ac.ae",
+      "packageSlug": "uae"
+    },
+    {
+      "id": "rit-dubai",
+      "name": "Rochester Institute of Technology Dubai",
+      "city": "Dubai",
+      "country": "ae",
+      "domain": "rit.edu",
+      "ieltsUrl": "https://www.rit.edu/dubai/undergraduate-admissions",
       "packageSlug": "uae"
     },
     {
@@ -155,12 +191,30 @@
       "packageSlug": "austria"
     },
     {
+      "id": "webster-vienna",
+      "name": "Webster Vienna Private University",
+      "city": "Vienna",
+      "country": "at",
+      "domain": "webster.ac.at",
+      "ieltsUrl": "https://www.webster.ac.at/admissions/index.php",
+      "packageSlug": "austria"
+    },
+    {
       "id": "wu",
       "name": "Vienna University of Economics and Business",
       "city": "Vienna",
       "country": "at",
       "domain": "wu.ac.at",
       "packageSlug": "austria"
+    },
+    {
+      "id": "adelaide-university",
+      "name": "Adelaide University",
+      "city": "Adelaide",
+      "country": "au",
+      "domain": "adelaide.edu.au",
+      "ieltsUrl": "http://adelaide.edu.au/study/degrees/bachelor-of-architectural-design/int",
+      "packageSlug": "australia"
     },
     {
       "id": "cdu",
@@ -187,6 +241,15 @@
       "packageSlug": "australia"
     },
     {
+      "id": "curtin",
+      "name": "Curtin University",
+      "city": "Perth",
+      "country": "au",
+      "domain": "curtin.edu.au",
+      "ieltsUrl": "https://www.curtin.edu.au/study/applying/english-language-requirements/accepted-english-qualifications",
+      "packageSlug": "australia"
+    },
+    {
       "id": "federation",
       "name": "Federation University Australia",
       "city": "Ballarat",
@@ -195,11 +258,38 @@
       "packageSlug": "australia"
     },
     {
+      "id": "flinders",
+      "name": "Flinders University",
+      "city": "Adelaide",
+      "country": "au",
+      "domain": "flinders.edu.au",
+      "ieltsUrl": "https://www.flinders.edu.au/international/apply/entry-requirements/english-language-requirements",
+      "packageSlug": "australia"
+    },
+    {
+      "id": "rmit",
+      "name": "RMIT University",
+      "city": "Melbourne",
+      "country": "au",
+      "domain": "rmit.edu.au",
+      "ieltsUrl": "https://www.rmit.edu.au/study-with-us/international-students/apply-to-rmit-international-students/entry-requirements/english-requirements/english-language-proficiency-tests",
+      "packageSlug": "australia"
+    },
+    {
       "id": "swinburne",
       "name": "Swinburne University of Technology",
       "city": "Melbourne",
       "country": "au",
       "domain": "swinburne.edu.au",
+      "packageSlug": "australia"
+    },
+    {
+      "id": "sydney",
+      "name": "The University of Sydney",
+      "city": "Sydney",
+      "country": "au",
+      "domain": "sydney.edu.au",
+      "ieltsUrl": "https://www.sydney.edu.au/study/applying/how-to-apply/international-students/english-language-requirements.html",
       "packageSlug": "australia"
     },
     {
@@ -227,11 +317,29 @@
       "packageSlug": "australia"
     },
     {
+      "id": "unsw",
+      "name": "UNSW Sydney",
+      "city": "Sydney",
+      "country": "au",
+      "domain": "unsw.edu.au",
+      "ieltsUrl": "https://www.unsw.edu.au/study/how-to-apply/english-language-requirements",
+      "packageSlug": "australia"
+    },
+    {
       "id": "uow",
       "name": "University of Wollongong",
       "city": "Wollongong",
       "country": "au",
       "domain": "uow.edu.au",
+      "packageSlug": "australia"
+    },
+    {
+      "id": "uq",
+      "name": "The University of Queensland",
+      "city": "Brisbane",
+      "country": "au",
+      "domain": "uq.edu.au",
+      "ieltsUrl": "https://study.uq.edu.au/admissions/english-language-requirements",
       "packageSlug": "australia"
     },
     {
@@ -379,11 +487,36 @@
       "packageSlug": "canada"
     },
     {
+      "id": "brock-university",
+      "name": "Brock University",
+      "city": "St. Catharines",
+      "country": "ca",
+      "domain": "brocku.ca"
+    },
+    {
       "id": "cbu",
       "name": "Cape Breton University",
       "city": "Sydney",
       "country": "ca",
       "domain": "cbu.ca",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "dalhousie",
+      "name": "Dalhousie University",
+      "city": "Halifax",
+      "country": "ca",
+      "domain": "dal.ca",
+      "ieltsUrl": "https://www.dal.ca/admissions/how-to-apply/undergraduate-admissions/international-applicants/english-language-requirements.html",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "mcgill",
+      "name": "McGill University",
+      "city": "Montreal",
+      "country": "ca",
+      "domain": "mcgill.ca",
+      "ieltsUrl": "https://www.mcgill.ca/undergraduate-admissions/apply/english-proficiency",
       "packageSlug": "canada"
     },
     {
@@ -395,11 +528,56 @@
       "packageSlug": "canada"
     },
     {
+      "id": "sfu",
+      "name": "Simon Fraser University",
+      "city": "Burnaby",
+      "country": "ca",
+      "domain": "sfu.ca",
+      "ieltsUrl": "https://www.sfu.ca/students/admission/admission-requirements/english-language-requirement.html",
+      "packageSlug": "canada"
+    },
+    {
       "id": "smu",
       "name": "Saint Mary's University",
       "city": "Halifax",
       "country": "ca",
       "domain": "smu.ca",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "u-of-toronto",
+      "name": "University of Toronto",
+      "city": "Toronto",
+      "country": "ca",
+      "domain": "utoronto.ca",
+      "ieltsUrl": "https://future.utoronto.ca/english-language-requirements",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "ualberta",
+      "name": "University of Alberta",
+      "city": "Edmonton",
+      "country": "ca",
+      "domain": "ualberta.ca",
+      "ieltsUrl": "https://www.ualberta.ca/en/admissions/how-to-apply/admission-requirements/language-requirements/index.html",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "ubc",
+      "name": "University of British Columbia",
+      "city": "Vancouver",
+      "country": "ca",
+      "domain": "ubc.ca",
+      "ieltsUrl": "https://you.ubc.ca/applying-ubc/requirements/english-language-competency",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "ucalgary",
+      "name": "University of Calgary",
+      "city": "Calgary",
+      "country": "ca",
+      "domain": "ucalgary.ca",
+      "ieltsUrl": "https://www.ucalgary.ca/future-students/undergraduate/admissions/how-to-apply/english-language-requirements",
       "packageSlug": "canada"
     },
     {
@@ -416,6 +594,15 @@
       "city": "Fredericton",
       "country": "ca",
       "domain": "unb.ca",
+      "packageSlug": "canada"
+    },
+    {
+      "id": "uottawa",
+      "name": "University of Ottawa",
+      "city": "Ottawa",
+      "country": "ca",
+      "domain": "uottawa.ca",
+      "ieltsUrl": "https://www.uottawa.ca/study/undergraduate-studies/language-requirements",
       "packageSlug": "canada"
     },
     {
@@ -443,6 +630,15 @@
       "packageSlug": "canada"
     },
     {
+      "id": "uwaterloo",
+      "name": "University of Waterloo",
+      "city": "Waterloo",
+      "country": "ca",
+      "domain": "uwaterloo.ca",
+      "ieltsUrl": "https://uwaterloo.ca/future-students/admissions/english-language-requirements",
+      "packageSlug": "canada"
+    },
+    {
       "id": "uwinnipeg",
       "name": "University of Winnipeg",
       "city": "Winnipeg",
@@ -451,11 +647,38 @@
       "packageSlug": "canada"
     },
     {
+      "id": "york",
+      "name": "York University",
+      "city": "Toronto",
+      "country": "ca",
+      "domain": "yorku.ca",
+      "ieltsUrl": "https://futurestudents.yorku.ca/requirements/language-tests",
+      "packageSlug": "canada"
+    },
+    {
       "id": "bfh",
       "name": "Bern University of Applied Sciences",
       "city": "Bern",
       "country": "ch",
       "domain": "bfh.ch",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "bhms",
+      "name": "Business & Hotel Management School",
+      "city": "Lucerne",
+      "country": "ch",
+      "domain": "bhms.ch",
+      "ieltsUrl": "https://www.bhms.ch/ba-in-hotel-hospitality-management",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "culinary-arts-academy-switzerland",
+      "name": "Culinary Arts Academy Switzerland",
+      "city": "Le Bouveret",
+      "country": "ch",
+      "domain": "culinaryartsswitzerland.com",
+      "ieltsUrl": "https://www.culinaryartsswitzerland.com/en/program/bachelor-degree-in-culinary-arts/",
       "packageSlug": "switzerland"
     },
     {
@@ -507,6 +730,15 @@
       "packageSlug": "switzerland"
     },
     {
+      "id": "glion",
+      "name": "Glion Institute of Higher Education",
+      "city": "Montreux (Glion campus)",
+      "country": "ch",
+      "domain": "glion.edu",
+      "ieltsUrl": "https://www.glion.edu/apply-to-glion/application-process/admission-requirements",
+      "packageSlug": "switzerland"
+    },
+    {
       "id": "gsd",
       "name": "Geneva School of Diplomacy and International Relations",
       "city": "Geneva",
@@ -531,11 +763,29 @@
       "packageSlug": "switzerland"
     },
     {
+      "id": "imi-switzerland",
+      "name": "International Management Institute Switzerland",
+      "city": "Kastanienbaum (Lucerne)",
+      "country": "ch",
+      "domain": "imi-luzern.com",
+      "ieltsUrl": "https://imi-luzern.com/undergraduate-programmes/",
+      "packageSlug": "switzerland"
+    },
+    {
       "id": "sbs",
       "name": "SBS Swiss Business School",
       "city": "Zurich",
       "country": "ch",
       "domain": "sbs.edu",
+      "packageSlug": "switzerland"
+    },
+    {
+      "id": "shms",
+      "name": "Swiss Hotel Management School",
+      "city": "Caux and Leysin",
+      "country": "ch",
+      "domain": "shms.com",
+      "ieltsUrl": "https://www.shms.com/en/event-management-courses/bachelor-of-arts",
       "packageSlug": "switzerland"
     },
     {
@@ -563,12 +813,39 @@
       "packageSlug": "switzerland"
     },
     {
+      "id": "webster-geneva",
+      "name": "Webster University Geneva Campus",
+      "city": "Geneva",
+      "country": "ch",
+      "domain": "webster.edu",
+      "ieltsUrl": "https://www.webster.edu/admissions/international/international-admission-process.php",
+      "packageSlug": "switzerland"
+    },
+    {
       "id": "zhaw",
       "name": "Zurich University of Applied Sciences",
       "city": "Winterthur",
       "country": "ch",
       "domain": "zhaw.ch",
       "packageSlug": "switzerland"
+    },
+    {
+      "id": "cuhk-shenzhen",
+      "name": "The Chinese University of Hong Kong, Shenzhen",
+      "city": "Shenzhen",
+      "country": "cn",
+      "domain": "cuhk.edu.cn",
+      "ieltsUrl": "https://intladmissions.cuhk.edu.cn/en/page/351",
+      "packageSlug": "china"
+    },
+    {
+      "id": "cup-beijing",
+      "name": "China University of Petroleum (Beijing)",
+      "city": "Beijing",
+      "country": "cn",
+      "domain": "cup.edu.cn",
+      "ieltsUrl": "https://www.cup.edu.cn/overseas/Admission/UP2/54ab5d4b8d334aa895da43a3b2bf428a.htm",
+      "packageSlug": "china"
     },
     {
       "id": "hit",
@@ -586,6 +863,33 @@
       "domain": "nju.edu.cn",
       "packageSlug": "china",
       "lowBand": true
+    },
+    {
+      "id": "nottingham-ningbo",
+      "name": "University of Nottingham Ningbo China",
+      "city": "Ningbo",
+      "country": "cn",
+      "domain": "nottingham.edu.cn",
+      "ieltsUrl": "https://www.nottingham.edu.cn/en/study-with-us/undergraduate/entry-requirements/index.aspx",
+      "packageSlug": "china"
+    },
+    {
+      "id": "sufe",
+      "name": "Shanghai University of Finance and Economics",
+      "city": "Shanghai",
+      "country": "cn",
+      "domain": "sufe.edu.cn",
+      "ieltsUrl": "https://intlstu.sufe.edu.cn/2d/db/c12486a208347/page.htm",
+      "packageSlug": "china"
+    },
+    {
+      "id": "tianjin-university",
+      "name": "Tianjin University",
+      "city": "Tianjin",
+      "country": "cn",
+      "domain": "tju.edu.cn",
+      "ieltsUrl": "http://en.tju.edu.cn/info/1010/4807.htm",
+      "packageSlug": "china"
     },
     {
       "id": "tsinghua",
@@ -636,6 +940,24 @@
       "domain": "muni.cz",
       "packageSlug": "czechia",
       "lowBand": true
+    },
+    {
+      "id": "uct-prague",
+      "name": "University of Chemistry and Technology, Prague",
+      "city": "Prague",
+      "country": "cz",
+      "domain": "vscht.cz",
+      "ieltsUrl": "https://study.vscht.cz/admission-proceedings",
+      "packageSlug": "czechia"
+    },
+    {
+      "id": "unyp",
+      "name": "University of New York in Prague",
+      "city": "Prague",
+      "country": "cz",
+      "domain": "unyp.cz",
+      "ieltsUrl": "https://www.unyp.cz/admissions-requirements",
+      "packageSlug": "czechia"
     },
     {
       "id": "vsb",
@@ -705,6 +1027,15 @@
       "packageSlug": "germany"
     },
     {
+      "id": "heilbronn",
+      "name": "Heilbronn University of Applied Sciences",
+      "city": "Heilbronn",
+      "country": "de",
+      "domain": "hs-heilbronn.de",
+      "ieltsUrl": "https://www.hs-heilbronn.de/en/admission-requirements-b-a-international-business-ib-e-507d1d798b7dde7e",
+      "packageSlug": "germany"
+    },
+    {
       "id": "hs-fresenius",
       "name": "Hochschule Fresenius – University of Applied Sciences",
       "city": "Cologne",
@@ -735,6 +1066,24 @@
       "city": "Lüneburg",
       "country": "de",
       "domain": "leuphana.de",
+      "packageSlug": "germany"
+    },
+    {
+      "id": "macromedia",
+      "name": "Macromedia University",
+      "city": "Berlin",
+      "country": "de",
+      "domain": "macromedia-fachhochschule.de",
+      "ieltsUrl": "https://www.macromedia-fachhochschule.de/en/bachelor/media-communication-design/admission-fees",
+      "packageSlug": "germany"
+    },
+    {
+      "id": "munich-business-school",
+      "name": "Munich Business School",
+      "city": "Munich",
+      "country": "de",
+      "domain": "munich-business-school.de",
+      "ieltsUrl": "https://www.munich-business-school.de/en/bachelor/bachelor-international-business",
       "packageSlug": "germany"
     },
     {
@@ -786,6 +1135,15 @@
       "packageSlug": "denmark"
     },
     {
+      "id": "baaa",
+      "name": "Business Academy Aarhus",
+      "city": "Aarhus",
+      "country": "dk",
+      "domain": "baaa.dk",
+      "ieltsUrl": "https://www.baaa.dk/programmes/guidelines-on-how-to-apply/apply-for-an-ap-degree-programme/admission-requirements",
+      "packageSlug": "denmark"
+    },
+    {
       "id": "cbs",
       "name": "Copenhagen Business School",
       "city": "Frederiksberg",
@@ -799,6 +1157,15 @@
       "city": "Kongens Lyngby",
       "country": "dk",
       "domain": "dtu.dk",
+      "packageSlug": "denmark"
+    },
+    {
+      "id": "iba",
+      "name": "International Business Academy",
+      "city": "Kolding",
+      "country": "dk",
+      "domain": "iba.dk",
+      "ieltsUrl": "https://iba.dk/international/bachelor/bsc-in-international-business-management",
       "packageSlug": "denmark"
     },
     {
@@ -856,6 +1223,15 @@
       "country": "dk",
       "domain": "via.dk",
       "packageSlug": "denmark"
+    },
+    {
+      "id": "ie-university",
+      "name": "IE University",
+      "city": "Madrid and Segovia",
+      "country": "es",
+      "domain": "ie.edu",
+      "ieltsUrl": "https://www.ie.edu/university/admission/access-to-university/freshmen-students/",
+      "packageSlug": "spain"
     },
     {
       "id": "uab",
@@ -955,6 +1331,33 @@
       "lowBand": true
     },
     {
+      "id": "helsinki",
+      "name": "University of Helsinki",
+      "city": "Helsinki",
+      "country": "fi",
+      "domain": "helsinki.fi",
+      "ieltsUrl": "https://www.helsinki.fi/en/admissions-and-education/apply-bachelors-and-masters-programmes/apply-bachelors-programmes/proving-your-english-language-skills",
+      "packageSlug": "finland"
+    },
+    {
+      "id": "jamk",
+      "name": "Jamk University of Applied Sciences",
+      "city": "Jyväskylä",
+      "country": "fi",
+      "domain": "jamk.fi",
+      "ieltsUrl": "https://www.jamk.fi/en/apply-to-jamk/how-to-apply/joint-application-for-bachelors-degrees",
+      "packageSlug": "finland"
+    },
+    {
+      "id": "laurea",
+      "name": "Laurea University of Applied Sciences",
+      "city": "Vantaa",
+      "country": "fi",
+      "domain": "laurea.fi",
+      "ieltsUrl": "https://www.laurea.fi/en/education/education-export-programmes/applying-information-for-applicants/international-separate-application-selection-criteria",
+      "packageSlug": "finland"
+    },
+    {
       "id": "lut",
       "name": "LUT University",
       "city": "Lappeenranta",
@@ -970,6 +1373,15 @@
       "domain": "metropolia.fi",
       "packageSlug": "finland",
       "lowBand": true
+    },
+    {
+      "id": "oamk",
+      "name": "Oulu University of Applied Sciences",
+      "city": "Oulu",
+      "country": "fi",
+      "domain": "oamk.fi",
+      "ieltsUrl": "https://oamk.fi/en/language-skill-requirements/",
+      "packageSlug": "finland"
     },
     {
       "id": "oulu",
@@ -1044,6 +1456,15 @@
       "packageSlug": "france"
     },
     {
+      "id": "psb-paris",
+      "name": "Paris School of Business",
+      "city": "Paris",
+      "country": "fr",
+      "domain": "psbedu.paris",
+      "ieltsUrl": "https://www.psbedu.paris/en/admission/bachelor",
+      "packageSlug": "france"
+    },
+    {
       "id": "psl",
       "name": "Paris Sciences et Lettres University",
       "city": "Paris",
@@ -1076,6 +1497,15 @@
       "packageSlug": "france"
     },
     {
+      "id": "aru",
+      "name": "Anglia Ruskin University",
+      "city": "Cambridge",
+      "country": "gb",
+      "domain": "aru.ac.uk",
+      "ieltsUrl": "https://www.aru.ac.uk/international/entry-requirements",
+      "packageSlug": "united-kingdom"
+    },
+    {
       "id": "bedfordshire",
       "name": "University of Bedfordshire",
       "city": "Luton",
@@ -1083,6 +1513,15 @@
       "domain": "beds.ac.uk",
       "packageSlug": "united-kingdom",
       "lowBand": true
+    },
+    {
+      "id": "birmingham",
+      "name": "University of Birmingham",
+      "city": "Birmingham",
+      "country": "gb",
+      "domain": "birmingham.ac.uk",
+      "ieltsUrl": "https://www.birmingham.ac.uk/study/undergraduate/apply/entry-requirements/international-entry-requirements",
+      "packageSlug": "united-kingdom"
     },
     {
       "id": "coventry",
@@ -1144,11 +1583,56 @@
       "lowBand": true
     },
     {
+      "id": "nottingham",
+      "name": "The University of Nottingham",
+      "city": "Nottingham",
+      "country": "gb",
+      "domain": "nottingham.ac.uk",
+      "ieltsUrl": "https://www.nottingham.ac.uk/qualitymanual/admissions/pol-min-english-entry-requirements.aspx",
+      "packageSlug": "united-kingdom"
+    },
+    {
+      "id": "oxford-brookes",
+      "name": "Oxford Brookes University",
+      "city": "Oxford",
+      "country": "gb",
+      "domain": "brookes.ac.uk",
+      "ieltsUrl": "https://www.brookes.ac.uk/study/international-students/applying-to-arriving/how-to-apply/english-language-requirements",
+      "packageSlug": "united-kingdom"
+    },
+    {
+      "id": "portsmouth",
+      "name": "University of Portsmouth",
+      "city": "Portsmouth",
+      "country": "gb",
+      "domain": "port.ac.uk",
+      "ieltsUrl": "https://www.port.ac.uk/study/international-students/english-language-requirements",
+      "packageSlug": "united-kingdom"
+    },
+    {
+      "id": "qmul",
+      "name": "Queen Mary University of London",
+      "city": "London",
+      "country": "gb",
+      "domain": "qmul.ac.uk",
+      "ieltsUrl": "https://www.qmul.ac.uk/international-students/englishlanguagerequirements/undergraduate-and-postgraduate-programmes/",
+      "packageSlug": "united-kingdom"
+    },
+    {
       "id": "sheffield",
       "name": "University of Sheffield",
       "city": "Sheffield",
       "country": "gb",
       "domain": "sheffield.ac.uk",
+      "packageSlug": "united-kingdom"
+    },
+    {
+      "id": "sussex",
+      "name": "University of Sussex",
+      "city": "Brighton",
+      "country": "gb",
+      "domain": "sussex.ac.uk",
+      "ieltsUrl": "https://www.sussex.ac.uk/study/undergraduate/apply/international-qualifications/english-language-requirements",
       "packageSlug": "united-kingdom"
     },
     {
@@ -1159,6 +1643,34 @@
       "domain": "tees.ac.uk",
       "packageSlug": "united-kingdom",
       "lowBand": true
+    },
+    {
+      "id": "uel",
+      "name": "University of East London",
+      "city": "London",
+      "country": "gb",
+      "domain": "uel.ac.uk",
+      "ieltsUrl": "https://www.uel.ac.uk/regions/english-language-requirements",
+      "packageSlug": "united-kingdom",
+      "lowBand": true
+    },
+    {
+      "id": "warwick",
+      "name": "The University of Warwick",
+      "city": "Coventry",
+      "country": "gb",
+      "domain": "warwick.ac.uk",
+      "ieltsUrl": "https://warwick.ac.uk/study/undergraduate/applying/english-language-requirements",
+      "packageSlug": "united-kingdom"
+    },
+    {
+      "id": "chu-hai-college",
+      "name": "Hong Kong Chu Hai College",
+      "city": "Tuen Mun",
+      "country": "hk",
+      "domain": "chuhai.edu.hk",
+      "ieltsUrl": "https://www.chuhai.edu.hk/en/overseas-candidates",
+      "packageSlug": "hong-kong"
     },
     {
       "id": "cityu",
@@ -1249,11 +1761,29 @@
       "packageSlug": "hungary"
     },
     {
+      "id": "corvinus",
+      "name": "Corvinus University of Budapest",
+      "city": "Budapest",
+      "country": "hu",
+      "domain": "uni-corvinus.hu",
+      "ieltsUrl": "https://www.uni-corvinus.hu/post/landing-page/application/admissions-requirements?lang=en",
+      "packageSlug": "hungary"
+    },
+    {
       "id": "debrecen",
       "name": "University of Debrecen",
       "city": "Debrecen",
       "country": "hu",
       "domain": "unideb.hu",
+      "packageSlug": "hungary"
+    },
+    {
+      "id": "dunaujvaros",
+      "name": "University of Dunaújváros",
+      "city": "Dunaújváros",
+      "country": "hu",
+      "domain": "uniduna.hu",
+      "ieltsUrl": "https://www.uniduna.hu/en/62-university/199-information-for-international-students",
       "packageSlug": "hungary"
     },
     {
@@ -1292,11 +1822,29 @@
       "packageSlug": "hungary"
     },
     {
+      "id": "atu",
+      "name": "Atlantic Technological University",
+      "city": "Galway",
+      "country": "ie",
+      "domain": "atu.ie",
+      "ieltsUrl": "https://www.atu.ie/study/global/language-requirements",
+      "packageSlug": "ireland"
+    },
+    {
       "id": "dcu",
       "name": "Dublin City University",
       "city": "Dublin",
       "country": "ie",
       "domain": "dcu.ie",
+      "packageSlug": "ireland"
+    },
+    {
+      "id": "iadt",
+      "name": "Institute of Art, Design and Technology",
+      "city": "Dún Laoghaire",
+      "country": "ie",
+      "domain": "iadt.ie",
+      "ieltsUrl": "https://iadt.ie/study/international-students/",
       "packageSlug": "ireland"
     },
     {
@@ -1314,6 +1862,24 @@
       "city": "Cork",
       "country": "ie",
       "domain": "mtu.ie",
+      "packageSlug": "ireland"
+    },
+    {
+      "id": "nci",
+      "name": "National College of Ireland",
+      "city": "Dublin",
+      "country": "ie",
+      "domain": "ncirl.ie",
+      "ieltsUrl": "https://www.ncirl.ie/English-Language-Requirements-International",
+      "packageSlug": "ireland"
+    },
+    {
+      "id": "rcsi",
+      "name": "RCSI University of Medicine and Health Sciences",
+      "city": "Dublin",
+      "country": "ie",
+      "domain": "rcsi.com",
+      "ieltsUrl": "https://www.rcsi.com/dublin/undergraduate/medicine/entry-requirements",
       "packageSlug": "ireland"
     },
     {
@@ -1340,6 +1906,15 @@
       "domain": "tudublin.ie",
       "packageSlug": "ireland",
       "lowBand": true
+    },
+    {
+      "id": "tus",
+      "name": "Technological University of the Shannon",
+      "city": "Athlone",
+      "country": "ie",
+      "domain": "tus.ie",
+      "ieltsUrl": "https://tus.ie/global/international-admissions/entry-requirements/english-language-requirements/",
+      "packageSlug": "ireland"
     },
     {
       "id": "ucc",
@@ -1375,6 +1950,15 @@
       "packageSlug": "ireland"
     },
     {
+      "id": "bocconi",
+      "name": "Bocconi University",
+      "city": "Milan",
+      "country": "it",
+      "domain": "unibocconi.it",
+      "ieltsUrl": "https://www.unibocconi.it/en/applying-bocconi/bachelor-and-law-programs/application-and-admissions/english-certificates-accepted-enrollment",
+      "packageSlug": "italy"
+    },
+    {
       "id": "bologna",
       "name": "University of Bologna",
       "city": "Bologna",
@@ -1383,11 +1967,38 @@
       "packageSlug": "italy"
     },
     {
+      "id": "ca-foscari",
+      "name": "Ca' Foscari University of Venice",
+      "city": "Venice",
+      "country": "it",
+      "domain": "unive.it",
+      "ieltsUrl": "https://www.unive.it/pag/40609",
+      "packageSlug": "italy"
+    },
+    {
+      "id": "cattolica",
+      "name": "Catholic University of the Sacred Heart",
+      "city": "Milan",
+      "country": "it",
+      "domain": "unicatt.it",
+      "ieltsUrl": "https://international.unicatt.it/ucscinternational-undergraduate-programmes-english-language-proficiency-requirement-undergraduate-degree-programmes",
+      "packageSlug": "italy"
+    },
+    {
       "id": "padova",
       "name": "University of Padua",
       "city": "Padua",
       "country": "it",
       "domain": "unipd.it",
+      "packageSlug": "italy"
+    },
+    {
+      "id": "parma",
+      "name": "University of Parma",
+      "city": "Parma",
+      "country": "it",
+      "domain": "unipr.it",
+      "ieltsUrl": "https://corsi.unipr.it/en/cdl-globals/enrolment-procedures-and-deadlines",
       "packageSlug": "italy"
     },
     {
@@ -1414,6 +2025,24 @@
       "country": "it",
       "domain": "uniroma1.it",
       "packageSlug": "italy"
+    },
+    {
+      "id": "siena",
+      "name": "University of Siena",
+      "city": "Siena",
+      "country": "it",
+      "domain": "unisi.it",
+      "packageSlug": "italy",
+      "lowBand": true
+    },
+    {
+      "id": "unibg",
+      "name": "University of Bergamo",
+      "city": "Bergamo",
+      "country": "it",
+      "domain": "unibg.it",
+      "packageSlug": "italy",
+      "lowBand": true
     },
     {
       "id": "unipi",
@@ -1443,11 +2072,65 @@
       "lowBand": true
     },
     {
+      "id": "doshisha-university",
+      "name": "Doshisha University",
+      "city": "Kyoto",
+      "country": "jp",
+      "domain": "doshisha.ac.jp",
+      "ieltsUrl": "https://ila.doshisha.ac.jp/ila/en/admissions/requirements.html",
+      "packageSlug": "japan"
+    },
+    {
+      "id": "hiroshima-university",
+      "name": "Hiroshima University",
+      "city": "Higashihiroshima",
+      "country": "jp",
+      "domain": "hiroshima-u.ac.jp",
+      "ieltsUrl": "https://www.hiroshima-u.ac.jp/en/igs/admissions_2027",
+      "packageSlug": "japan"
+    },
+    {
+      "id": "icu",
+      "name": "International Christian University",
+      "city": "Tokyo",
+      "country": "jp",
+      "domain": "icu.ac.jp",
+      "ieltsUrl": "https://www.icu.ac.jp/en/admissions/undergraduate/engdoc",
+      "packageSlug": "japan"
+    },
+    {
+      "id": "kuas",
+      "name": "Kyoto University of Advanced Science",
+      "city": "Kyoto",
+      "country": "jp",
+      "domain": "kuas.ac.jp",
+      "ieltsUrl": "https://www.kuas.ac.jp/en/admission/ug-eligibility",
+      "packageSlug": "japan"
+    },
+    {
       "id": "kyushu",
       "name": "Kyushu University",
       "city": "Fukuoka",
       "country": "jp",
       "domain": "kyushu-u.ac.jp",
+      "packageSlug": "japan"
+    },
+    {
+      "id": "ritsumeikan-university",
+      "name": "Ritsumeikan University",
+      "city": "Kyoto",
+      "country": "jp",
+      "domain": "ritsumei.ac.jp",
+      "ieltsUrl": "https://en.ritsumei.ac.jp/e-ug/apply/howto.html/?version=English",
+      "packageSlug": "japan"
+    },
+    {
+      "id": "temple-japan",
+      "name": "Temple University, Japan Campus",
+      "city": "Tokyo",
+      "country": "jp",
+      "domain": "tuj.ac.jp",
+      "ieltsUrl": "https://www.tuj.ac.jp/ug/admissions/how-to-apply/eligibility-requirements",
       "packageSlug": "japan"
     },
     {
@@ -1476,6 +2159,64 @@
       "packageSlug": "japan"
     },
     {
+      "id": "ajou",
+      "name": "Ajou University",
+      "city": "Suwon",
+      "country": "kr",
+      "domain": "ajou.ac.kr",
+      "packageSlug": "south-korea"
+    },
+    {
+      "id": "chung-ang",
+      "name": "Chung-Ang University",
+      "city": "Seoul",
+      "country": "kr",
+      "domain": "cau.ac.kr",
+      "packageSlug": "south-korea"
+    },
+    {
+      "id": "cnu",
+      "name": "Chungnam National University",
+      "city": "Daejeon",
+      "country": "kr",
+      "domain": "cnu.ac.kr",
+      "packageSlug": "south-korea"
+    },
+    {
+      "id": "donga",
+      "name": "Dong-A University",
+      "city": "Busan",
+      "country": "kr",
+      "domain": "donga.ac.kr",
+      "packageSlug": "south-korea",
+      "lowBand": true
+    },
+    {
+      "id": "dongguk",
+      "name": "Dongguk University",
+      "city": "Seoul",
+      "country": "kr",
+      "domain": "dongguk.edu",
+      "packageSlug": "south-korea"
+    },
+    {
+      "id": "dongseo",
+      "name": "Dongseo University",
+      "city": "Busan",
+      "country": "kr",
+      "domain": "dongseo.ac.kr",
+      "packageSlug": "south-korea",
+      "lowBand": true
+    },
+    {
+      "id": "ewha",
+      "name": "Ewha Womans University",
+      "city": "Seoul",
+      "country": "kr",
+      "domain": "ewha.ac.kr",
+      "packageSlug": "south-korea"
+    },
+    {
       "id": "gist",
       "name": "Gwangju Institute of Science and Technology",
       "city": "Gwangju",
@@ -1484,11 +2225,45 @@
       "packageSlug": "south-korea"
     },
     {
+      "id": "handong-global-university",
+      "name": "Handong Global University",
+      "city": "Pohang",
+      "country": "kr",
+      "domain": "handong.edu"
+    },
+    {
+      "id": "hannam",
+      "name": "Hannam University",
+      "city": "Daejeon",
+      "country": "kr",
+      "domain": "hannam.ac.kr",
+      "packageSlug": "south-korea",
+      "lowBand": true
+    },
+    {
       "id": "hanyang",
       "name": "Hanyang University",
       "city": "Seoul",
       "country": "kr",
       "domain": "hanyang.ac.kr",
+      "packageSlug": "south-korea",
+      "lowBand": true
+    },
+    {
+      "id": "hufs",
+      "name": "Hankuk University of Foreign Studies",
+      "city": "Seoul",
+      "country": "kr",
+      "domain": "hufs.ac.kr",
+      "packageSlug": "south-korea",
+      "lowBand": true
+    },
+    {
+      "id": "incheon-national",
+      "name": "Incheon National University",
+      "city": "Incheon",
+      "country": "kr",
+      "domain": "inu.ac.kr",
       "packageSlug": "south-korea",
       "lowBand": true
     },
@@ -1502,12 +2277,29 @@
       "lowBand": true
     },
     {
+      "id": "jnu",
+      "name": "Chonnam National University",
+      "city": "Gwangju",
+      "country": "kr",
+      "domain": "jnu.ac.kr",
+      "packageSlug": "south-korea"
+    },
+    {
       "id": "kaist",
       "name": "KAIST",
       "city": "Daejeon",
       "country": "kr",
       "domain": "kaist.ac.kr",
       "packageSlug": "south-korea"
+    },
+    {
+      "id": "keimyung",
+      "name": "Keimyung University",
+      "city": "Daegu",
+      "country": "kr",
+      "domain": "kmu.ac.kr",
+      "packageSlug": "south-korea",
+      "lowBand": true
     },
     {
       "id": "khu",
@@ -1517,6 +2309,73 @@
       "domain": "khu.ac.kr",
       "packageSlug": "south-korea",
       "lowBand": true
+    },
+    {
+      "id": "knu",
+      "name": "Kyungpook National University",
+      "city": "Daegu",
+      "country": "kr",
+      "domain": "knu.ac.kr",
+      "packageSlug": "south-korea"
+    },
+    {
+      "id": "konkuk",
+      "name": "Konkuk University",
+      "city": "Seoul",
+      "country": "kr",
+      "domain": "konkuk.ac.kr",
+      "packageSlug": "south-korea"
+    },
+    {
+      "id": "kookmin",
+      "name": "Kookmin University",
+      "city": "Seoul",
+      "country": "kr",
+      "domain": "kookmin.ac.kr",
+      "packageSlug": "south-korea",
+      "lowBand": true
+    },
+    {
+      "id": "korea-univ",
+      "name": "Korea University",
+      "city": "Seoul",
+      "country": "kr",
+      "domain": "korea.ac.kr",
+      "packageSlug": "south-korea"
+    },
+    {
+      "id": "kyungdong",
+      "name": "Kyungdong University",
+      "city": "Goseong",
+      "country": "kr",
+      "domain": "kduniv.ac.kr",
+      "packageSlug": "south-korea",
+      "lowBand": true
+    },
+    {
+      "id": "kyungsung",
+      "name": "Kyungsung University",
+      "city": "Busan",
+      "country": "kr",
+      "domain": "ks.ac.kr",
+      "packageSlug": "south-korea",
+      "lowBand": true
+    },
+    {
+      "id": "postech",
+      "name": "Pohang University of Science and Technology (POSTECH)",
+      "city": "Pohang",
+      "country": "kr",
+      "domain": "postech.ac.kr",
+      "packageSlug": "south-korea"
+    },
+    {
+      "id": "pusan",
+      "name": "Pusan National University",
+      "city": "Busan",
+      "country": "kr",
+      "domain": "pusan.ac.kr",
+      "packageSlug": "south-korea"
     },
     {
       "id": "sejong",
@@ -1544,11 +2403,44 @@
       "packageSlug": "south-korea"
     },
     {
+      "id": "snu",
+      "name": "Seoul National University",
+      "city": "Seoul",
+      "country": "kr",
+      "domain": "snu.ac.kr",
+      "packageSlug": "south-korea"
+    },
+    {
+      "id": "sogang",
+      "name": "Sogang University",
+      "city": "Seoul",
+      "country": "kr",
+      "domain": "sogang.ac.kr",
+      "packageSlug": "south-korea"
+    },
+    {
+      "id": "sun-moon",
+      "name": "Sun Moon University",
+      "city": "Asan",
+      "country": "kr",
+      "domain": "sunmoon.ac.kr",
+      "packageSlug": "south-korea",
+      "lowBand": true
+    },
+    {
       "id": "unist",
       "name": "Ulsan National Institute of Science and Technology",
       "city": "Ulsan",
       "country": "kr",
       "domain": "unist.ac.kr",
+      "packageSlug": "south-korea"
+    },
+    {
+      "id": "uos",
+      "name": "University of Seoul",
+      "city": "Seoul",
+      "country": "kr",
+      "domain": "uos.ac.kr",
       "packageSlug": "south-korea"
     },
     {
@@ -1568,6 +2460,15 @@
       "packageSlug": "south-korea"
     },
     {
+      "id": "ism",
+      "name": "ISM University of Management and Economics",
+      "city": "Vilnius",
+      "country": "lt",
+      "domain": "ism.lt",
+      "ieltsUrl": "https://www.ism.lt/en/admission",
+      "packageSlug": "lithuania"
+    },
+    {
       "id": "ktu",
       "name": "Kaunas University of Technology",
       "city": "Kaunas",
@@ -1575,6 +2476,42 @@
       "domain": "ktu.edu",
       "packageSlug": "lithuania",
       "lowBand": true
+    },
+    {
+      "id": "lcc",
+      "name": "LCC International University",
+      "city": "Klaipėda",
+      "country": "lt",
+      "domain": "lcc.lt",
+      "ieltsUrl": "https://www.lcc.lt/admissions/",
+      "packageSlug": "lithuania"
+    },
+    {
+      "id": "lsmu",
+      "name": "Lithuanian University of Health Sciences",
+      "city": "Kaunas",
+      "country": "lt",
+      "domain": "lsmu.lt",
+      "ieltsUrl": "https://lsmu.lt/en/admission/undergraduate-studies/",
+      "packageSlug": "lithuania"
+    },
+    {
+      "id": "lsu",
+      "name": "Lithuanian Sports University",
+      "city": "Kaunas",
+      "country": "lt",
+      "domain": "lsu.lt",
+      "ieltsUrl": "https://www.lsu.lt/en/admission/admission-degree-students/general-admission-requirements",
+      "packageSlug": "lithuania"
+    },
+    {
+      "id": "mruni",
+      "name": "Mykolas Romeris University",
+      "city": "Vilnius",
+      "country": "lt",
+      "domain": "mruni.eu",
+      "ieltsUrl": "https://www.mruni.eu/en/admission_procedure",
+      "packageSlug": "lithuania"
     },
     {
       "id": "vdu",
@@ -1612,6 +2549,15 @@
       "packageSlug": "latvia"
     },
     {
+      "id": "eka",
+      "name": "EKA University of Applied Sciences",
+      "city": "Riga",
+      "country": "lv",
+      "domain": "augstskola.lv",
+      "ieltsUrl": "https://www.augstskola.lv/?parent=113&lng=eng",
+      "packageSlug": "latvia"
+    },
+    {
       "id": "lbtu",
       "name": "Latvia University of Life Sciences and Technologies",
       "city": "Jelgava",
@@ -1625,6 +2571,15 @@
       "city": "Riga",
       "country": "lv",
       "domain": "lu.lv",
+      "packageSlug": "latvia"
+    },
+    {
+      "id": "rgsl",
+      "name": "Riga Graduate School of Law",
+      "city": "Riga",
+      "country": "lv",
+      "domain": "rgsl.edu.lv",
+      "ieltsUrl": "https://www.rgsl.edu.lv/study/applying",
       "packageSlug": "latvia"
     },
     {
@@ -1694,6 +2649,15 @@
       "lowBand": true
     },
     {
+      "id": "curtin-malaysia",
+      "name": "Curtin University Malaysia",
+      "city": "Miri",
+      "country": "my",
+      "domain": "curtin.edu.my",
+      "ieltsUrl": "https://curtin.edu.my/study/admission-requirements/english-language-entry-requirements",
+      "packageSlug": "malaysia"
+    },
+    {
       "id": "sunway",
       "name": "Sunway University",
       "city": "Subang Jaya",
@@ -1701,6 +2665,15 @@
       "domain": "sunwayuniversity.edu.my",
       "packageSlug": "malaysia",
       "lowBand": true
+    },
+    {
+      "id": "swinburne-sarawak",
+      "name": "Swinburne University of Technology Sarawak Campus",
+      "city": "Kuching",
+      "country": "my",
+      "domain": "swinburne.edu.my",
+      "ieltsUrl": "https://www.swinburne.edu.my/study/admission/english-language-requirement",
+      "packageSlug": "malaysia"
     },
     {
       "id": "taylors",
@@ -1725,6 +2698,15 @@
       "city": "Kuala Lumpur",
       "country": "my",
       "domain": "um.edu.my",
+      "packageSlug": "malaysia"
+    },
+    {
+      "id": "unikl",
+      "name": "Universiti Kuala Lumpur",
+      "city": "Kuala Lumpur",
+      "country": "my",
+      "domain": "unikl.edu.my",
+      "ieltsUrl": "https://www.unikl.edu.my/entry-requirement-international-student-2",
       "packageSlug": "malaysia"
     },
     {
@@ -1755,6 +2737,24 @@
       "lowBand": true
     },
     {
+      "id": "utp",
+      "name": "Universiti Teknologi PETRONAS",
+      "city": "Seri Iskandar",
+      "country": "my",
+      "domain": "utp.edu.my",
+      "ieltsUrl": "https://www.utp.edu.my/Pages/Admission/Undergraduate/International/Entry-Requirement.aspx",
+      "packageSlug": "malaysia"
+    },
+    {
+      "id": "eur",
+      "name": "Erasmus University Rotterdam",
+      "city": "Rotterdam",
+      "country": "nl",
+      "domain": "eur.nl",
+      "ieltsUrl": "https://www.eur.nl/en/euc/application-admissions/admission-requirements",
+      "packageSlug": "netherlands"
+    },
+    {
       "id": "fontys",
       "name": "Fontys University of Applied Sciences",
       "city": "Eindhoven",
@@ -1769,6 +2769,15 @@
       "city": "Groningen",
       "country": "nl",
       "domain": "rug.nl",
+      "packageSlug": "netherlands"
+    },
+    {
+      "id": "han",
+      "name": "HAN University of Applied Sciences",
+      "city": "Arnhem",
+      "country": "nl",
+      "domain": "hanuniversity.com",
+      "ieltsUrl": "https://www.hanuniversity.com/en/study-and-living/admissions/admissions-requirements/",
       "packageSlug": "netherlands"
     },
     {
@@ -1797,6 +2806,15 @@
       "packageSlug": "netherlands"
     },
     {
+      "id": "rotterdam-uas",
+      "name": "Rotterdam University of Applied Sciences",
+      "city": "Rotterdam",
+      "country": "nl",
+      "domain": "rotterdamuas.com",
+      "ieltsUrl": "https://www.rotterdamuas.com/programmes/bachelor/international-business/admission-requirements",
+      "packageSlug": "netherlands"
+    },
+    {
       "id": "tilburg",
       "name": "Tilburg University",
       "city": "Tilburg",
@@ -1813,11 +2831,38 @@
       "packageSlug": "netherlands"
     },
     {
+      "id": "tue",
+      "name": "Eindhoven University of Technology",
+      "city": "Eindhoven",
+      "country": "nl",
+      "domain": "tue.nl",
+      "ieltsUrl": "https://www.tue.nl/en/education/become-a-tue-student/admission-and-enrollment/language-proficiency-requirements",
+      "packageSlug": "netherlands"
+    },
+    {
       "id": "twente",
       "name": "University of Twente",
       "city": "Enschede",
       "country": "nl",
       "domain": "utwente.nl",
+      "packageSlug": "netherlands"
+    },
+    {
+      "id": "utrecht-university",
+      "name": "Utrecht University",
+      "city": "Utrecht",
+      "country": "nl",
+      "domain": "uu.nl",
+      "ieltsUrl": "https://www.uu.nl/en/organisation/university-college-utrecht/how-to-apply/degree-students/entry-requirements",
+      "packageSlug": "netherlands"
+    },
+    {
+      "id": "vu-amsterdam",
+      "name": "Vrije Universiteit Amsterdam",
+      "city": "Amsterdam",
+      "country": "nl",
+      "domain": "vu.nl",
+      "ieltsUrl": "https://vu.nl/en/education/more-about/meeting-language-proficiency-requirements",
       "packageSlug": "netherlands"
     },
     {
@@ -2022,6 +3067,24 @@
       "packageSlug": "poland"
     },
     {
+      "id": "university-of-gdansk",
+      "name": "University of Gdańsk",
+      "city": "Gdańsk",
+      "country": "pl",
+      "domain": "ug.edu.pl",
+      "ieltsUrl": "https://en.ug.edu.pl/incoming-students/candidates/bachelors-and-masters-courses/language-skills/english-language-certificates",
+      "packageSlug": "poland"
+    },
+    {
+      "id": "university-of-wroclaw",
+      "name": "University of Wrocław",
+      "city": "Wrocław",
+      "country": "pl",
+      "domain": "uni.wroc.pl",
+      "ieltsUrl": "https://international.uni.wroc.pl/en/admission-full-degree-studies/english-language-requirements",
+      "packageSlug": "poland"
+    },
+    {
       "id": "uw",
       "name": "University of Warsaw",
       "city": "Warsaw",
@@ -2160,6 +3223,15 @@
       "packageSlug": "sweden"
     },
     {
+      "id": "dalarna-university",
+      "name": "Dalarna University",
+      "city": "Borlänge",
+      "country": "se",
+      "domain": "du.se",
+      "ieltsUrl": "https://www.du.se/en/study-at-du/programmes-courses-and-course-packages/programmes/international-tourism-management/",
+      "packageSlug": "sweden"
+    },
+    {
       "id": "gothenburg",
       "name": "University of Gothenburg",
       "city": "Gothenburg",
@@ -2288,6 +3360,15 @@
       "packageSlug": "singapore"
     },
     {
+      "id": "sp-jain",
+      "name": "S P Jain School of Global Management",
+      "city": "Singapore",
+      "country": "sg",
+      "domain": "spjain.org",
+      "ieltsUrl": "https://www.spjain.org/programs/undergraduate/bba/admissions",
+      "packageSlug": "singapore"
+    },
+    {
       "id": "suss",
       "name": "Singapore University of Social Sciences",
       "city": "Singapore",
@@ -2328,6 +3409,15 @@
       "domain": "bau.edu.tr",
       "packageSlug": "turkiye",
       "lowBand": true
+    },
+    {
+      "id": "bilkent",
+      "name": "Bilkent University",
+      "city": "Ankara",
+      "country": "tr",
+      "domain": "bilkent.edu.tr",
+      "ieltsUrl": "https://w3.bilkent.edu.tr/international/english-language-proficiency",
+      "packageSlug": "turkiye"
     },
     {
       "id": "bogazici",
@@ -2372,6 +3462,15 @@
       "lowBand": true
     },
     {
+      "id": "asia-university",
+      "name": "Asia University",
+      "city": "Taichung",
+      "country": "tw",
+      "domain": "asia.edu.tw",
+      "ieltsUrl": "https://ciae.asia.edu.tw/en/APPLICATION01/DEGREESTUDENT/ENGLISHTAUGHT",
+      "packageSlug": "taiwan"
+    },
+    {
       "id": "fcu",
       "name": "Feng Chia University",
       "city": "Taichung",
@@ -2380,11 +3479,38 @@
       "packageSlug": "taiwan"
     },
     {
+      "id": "i-shou",
+      "name": "I-Shou University",
+      "city": "Kaohsiung",
+      "country": "tw",
+      "domain": "isu.edu.tw",
+      "ieltsUrl": "https://international.isu.edu.tw/how-to-apply/",
+      "packageSlug": "taiwan"
+    },
+    {
+      "id": "ming-chuan",
+      "name": "Ming Chuan University",
+      "city": "Taoyuan",
+      "country": "tw",
+      "domain": "mcu.edu.tw",
+      "ieltsUrl": "https://iee.mcu.edu.tw/en/international-application-0/",
+      "packageSlug": "taiwan"
+    },
+    {
       "id": "nccu",
       "name": "National Chengchi University",
       "city": "Taipei",
       "country": "tw",
       "domain": "nccu.edu.tw",
+      "packageSlug": "taiwan"
+    },
+    {
+      "id": "nchu",
+      "name": "National Chung Hsing University",
+      "city": "Taichung",
+      "country": "tw",
+      "domain": "nchu.edu.tw",
+      "ieltsUrl": "https://www.oia.nchu.edu.tw/index.php/3-apply-to-nchu-en/3-1-degree-programs-en/3-1-2-international-students-en/3-1-2-6-required-documents-en",
       "packageSlug": "taiwan"
     },
     {
@@ -2462,12 +3588,62 @@
       "packageSlug": "taiwan"
     },
     {
+      "id": "alabama-state",
+      "name": "Alabama State University",
+      "city": "Montgomery",
+      "country": "us",
+      "domain": "alasu.edu",
+      "ieltsUrl": "https://www.alasu.edu/admissions/international-students.php",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
+      "id": "arkansas-state",
+      "name": "Arkansas State University",
+      "city": "Jonesboro",
+      "country": "us",
+      "domain": "astate.edu",
+      "ieltsUrl": "https://www.astate.edu/admissions-and-aid/international-student-admission/undergraduate-students.html",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
+      "id": "arkansas-tech",
+      "name": "Arkansas Tech University",
+      "city": "Russellville",
+      "country": "us",
+      "domain": "atu.edu",
+      "ieltsUrl": "https://www.atu.edu/imsso/EnglishProficiencyRequirements.php",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
       "id": "asu",
       "name": "Arizona State University",
       "city": "Tempe",
       "country": "us",
       "domain": "asu.edu",
       "packageSlug": "united-states"
+    },
+    {
+      "id": "cal-state-la",
+      "name": "California State University, Los Angeles",
+      "city": "Los Angeles",
+      "country": "us",
+      "domain": "calstatela.edu",
+      "ieltsUrl": "https://www.calstatela.edu/admissions/english-language-proficiency",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
+      "id": "csuf",
+      "name": "California State University, Fullerton",
+      "city": "Fullerton",
+      "country": "us",
+      "domain": "fullerton.edu",
+      "ieltsUrl": "https://international.fullerton.edu/prospective-students/admissions-requirements/undergraduate-admission-requirements/undergraduate-first-time-freshman-admission-requirements.html",
+      "packageSlug": "united-states",
+      "lowBand": true
     },
     {
       "id": "iastate",
@@ -2478,12 +3654,157 @@
       "packageSlug": "united-states"
     },
     {
+      "id": "iu-indianapolis",
+      "name": "Indiana University Indianapolis",
+      "city": "Indianapolis",
+      "country": "us",
+      "domain": "iu.edu",
+      "ieltsUrl": "https://international.indianapolis.iu.edu/admissions/how-apply/transfer/english.html",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
+      "id": "jacksonville-state",
+      "name": "Jacksonville State University",
+      "city": "Jacksonville",
+      "country": "us",
+      "domain": "jsu.edu",
+      "ieltsUrl": "https://www.jsu.edu/admissions/international-admissions/english-proficiency.html",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
+      "id": "louisiana-tech",
+      "name": "Louisiana Tech University",
+      "city": "Ruston",
+      "country": "us",
+      "domain": "latech.edu",
+      "ieltsUrl": "https://www.latech.edu/student-life/international-affairs/undergaduate-admissions.php",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "missouri-state",
+      "name": "Missouri State University",
+      "city": "Springfield",
+      "country": "us",
+      "domain": "missouristate.edu",
+      "ieltsUrl": "https://international.missouristate.edu/services/english-proficiency.htm",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
+      "id": "missouri-western",
+      "name": "Missouri Western State University",
+      "city": "St. Joseph",
+      "country": "us",
+      "domain": "missouriwestern.edu",
+      "ieltsUrl": "https://catalog.missouriwestern.edu/undergraduate/university-information/admission/international-student",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
       "id": "mnsu",
       "name": "Minnesota State University, Mankato",
       "city": "Mankato",
       "country": "us",
       "domain": "mnsu.edu",
       "packageSlug": "united-states"
+    },
+    {
+      "id": "murray-state",
+      "name": "Murray State University",
+      "city": "Murray",
+      "country": "us",
+      "domain": "murraystate.edu",
+      "ieltsUrl": "https://www.murraystate.edu/admissions/international/Admissions/index.aspx",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
+      "id": "nmsu",
+      "name": "New Mexico State University",
+      "city": "Las Cruces",
+      "country": "us",
+      "domain": "nmsu.edu",
+      "ieltsUrl": "https://admissions.nmsu.edu/how-to-apply/international/index.html",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "north-alabama",
+      "name": "University of North Alabama",
+      "city": "Florence",
+      "country": "us",
+      "domain": "una.edu",
+      "ieltsUrl": "https://www.una.edu/international/admissions/undergraduate.html",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
+      "id": "ole-miss",
+      "name": "University of Mississippi",
+      "city": "Oxford",
+      "country": "us",
+      "domain": "olemiss.edu",
+      "ieltsUrl": "https://olemiss.edu/admissions/undergraduate-admissions/application-process/international-students",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
+      "id": "ou",
+      "name": "The University of Oklahoma",
+      "city": "Norman",
+      "country": "us",
+      "domain": "ou.edu",
+      "ieltsUrl": "https://www.ou.edu/admissions/apply/international/english-proficiency-requirements",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "penn-state",
+      "name": "The Pennsylvania State University",
+      "city": "University Park",
+      "country": "us",
+      "domain": "psu.edu",
+      "ieltsUrl": "https://www.psu.edu/resources/international-students/admission-requirements",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "semo",
+      "name": "Southeast Missouri State University",
+      "city": "Cape Girardeau",
+      "country": "us",
+      "domain": "semo.edu",
+      "ieltsUrl": "https://semo.edu/international/admissions/policies",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
+      "id": "southern-arkansas",
+      "name": "Southern Arkansas University",
+      "city": "Magnolia",
+      "country": "us",
+      "domain": "saumag.edu",
+      "ieltsUrl": "https://www.saumag.edu/international/admissions/undergraduate/",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
+      "id": "tamiu",
+      "name": "Texas A&M International University",
+      "city": "Laredo",
+      "country": "us",
+      "domain": "tamiu.edu",
+      "ieltsUrl": "https://www.tamiu.edu/prospect/international-admissions.shtml",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "troy",
+      "name": "Troy University",
+      "city": "Troy",
+      "country": "us",
+      "domain": "troy.edu",
+      "ieltsUrl": "https://www.troy.edu/applications-admissions/admissions-process-requirements/international-student/index.html",
+      "packageSlug": "united-states",
+      "lowBand": true
     },
     {
       "id": "ua",
@@ -2494,11 +3815,40 @@
       "packageSlug": "united-states"
     },
     {
+      "id": "uah",
+      "name": "The University of Alabama in Huntsville",
+      "city": "Huntsville",
+      "country": "us",
+      "domain": "uah.edu",
+      "ieltsUrl": "https://www.uah.edu/admissions/undergraduate/apply-for-admission/international",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
       "id": "ucf",
       "name": "University of Central Florida",
       "city": "Orlando",
       "country": "us",
       "domain": "ucf.edu",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "ucmo",
+      "name": "University of Central Missouri",
+      "city": "Warrensburg",
+      "country": "us",
+      "domain": "ucmo.edu",
+      "ieltsUrl": "https://www.ucmo.edu/future-students/admissions/international-admissions/international-prospective-students/prospective-undergraduate-international/",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
+      "id": "udel",
+      "name": "University of Delaware",
+      "city": "Newark",
+      "country": "us",
+      "domain": "udel.edu",
+      "ieltsUrl": "https://www.udel.edu/apply/undergraduate-admissions/apply-to-ud/international-admissions",
       "packageSlug": "united-states"
     },
     {
@@ -2510,11 +3860,39 @@
       "packageSlug": "united-states"
     },
     {
+      "id": "uh-hilo",
+      "name": "University of Hawaiʻi at Hilo",
+      "city": "Hilo",
+      "country": "us",
+      "domain": "hilo.hawaii.edu",
+      "ieltsUrl": "https://hilo.hawaii.edu/admissions/international_instructions.php",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
+      "id": "und",
+      "name": "University of North Dakota",
+      "city": "Grand Forks",
+      "country": "us",
+      "domain": "und.edu",
+      "ieltsUrl": "https://und.edu/admissions/international/requirements-application.html",
+      "packageSlug": "united-states"
+    },
+    {
       "id": "unl",
       "name": "University of Nebraska-Lincoln",
       "city": "Lincoln",
       "country": "us",
       "domain": "unl.edu",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "unr",
+      "name": "University of Nevada, Reno",
+      "city": "Reno",
+      "country": "us",
+      "domain": "unr.edu",
+      "ieltsUrl": "https://www.unr.edu/admissions/international/undergraduate",
       "packageSlug": "united-states"
     },
     {
@@ -2526,12 +3904,41 @@
       "packageSlug": "united-states"
     },
     {
+      "id": "usu",
+      "name": "Utah State University",
+      "city": "Logan",
+      "country": "us",
+      "domain": "usu.edu",
+      "ieltsUrl": "https://www.usu.edu/admissions/international/english",
+      "packageSlug": "united-states"
+    },
+    {
+      "id": "ut-martin",
+      "name": "University of Tennessee at Martin",
+      "city": "Martin",
+      "country": "us",
+      "domain": "utm.edu",
+      "ieltsUrl": "https://www.utm.edu/admissions-and-aid/international-admission/",
+      "packageSlug": "united-states",
+      "lowBand": true
+    },
+    {
       "id": "uta",
       "name": "University of Texas at Arlington",
       "city": "Arlington",
       "country": "us",
       "domain": "uta.edu",
       "packageSlug": "united-states"
+    },
+    {
+      "id": "uwa",
+      "name": "University of West Alabama",
+      "city": "Livingston",
+      "country": "us",
+      "domain": "uwa.edu",
+      "ieltsUrl": "https://www.uwa.edu/admissions/international-students/english-proficiency-evaluation",
+      "packageSlug": "united-states",
+      "lowBand": true
     },
     {
       "id": "wichita",

@@ -1,4 +1,4 @@
-// Pure formatter: study-plan tasks + daily challenges → Telegram HTML.
+// Pure formatter: study-plan tasks → Telegram HTML.
 //
 // Kept dependency-free (no server/firebase imports) so it's unit-testable.
 // Bot webhook (/today) and the daily cron both use this.
@@ -13,13 +13,6 @@ const TYPE_EMOJI: Record<TaskType, string> = {
   writing: "✍️",
   speaking: "🗣️",
   vocab: "🔤",
-};
-
-const CHALLENGE_EMOJI: Record<string, string> = {
-  reading: "📖",
-  listening: "🎧",
-  writing: "✍️",
-  speaking: "🗣️",
 };
 
 /** Escape the five characters Telegram's HTML parse_mode treats specially. */
@@ -43,24 +36,12 @@ function absolute(href: string): string {
   return escapeHtml(full);
 }
 
-export interface TelegramChallengeLine {
-  title: string;
-  href: string;
-  /** Short tip, e.g. "Your weak type" */
-  desc?: string;
-  category?: string;
-}
-
 export interface DailyMessageOptions {
   name?: string;
   dateLabel?: string;
   daysToExam?: number | null;
   targetBand?: number | null;
   pathHeadline?: string | null;
-  /** Home daily challenges (optional). */
-  challenges?: TelegramChallengeLine[];
-  /** Today's coach note (`lib/ai/coach.ts`), with the drill it points at. */
-  coach?: { text: string; href?: string | null; hrefLabel?: string | null } | null;
 }
 
 /**
@@ -103,7 +84,7 @@ function itemLine(opts: {
 
 /**
  * Build the HTML morning message. Returns `null` only when there are no plan
- * tasks, no challenges and no coach note (caller may send a rest-day note).
+ * tasks (caller may send a rest-day note).
  *
  * Shape is deliberately flat. This is read on a phone, half-awake, and its only
  * job is to get one thing tapped — so the layout leans on what Telegram renders
@@ -124,9 +105,7 @@ export function formatDailyPlanMessage(
   opts: DailyMessageOptions = {},
 ): string | null {
   const planTasks = tasks ?? [];
-  const challenges = opts.challenges ?? [];
-  const coach = opts.coach?.text?.trim() ? opts.coach : null;
-  if (planTasks.length === 0 && challenges.length === 0 && !coach) return null;
+  if (planTasks.length === 0) return null;
 
   const lines: string[] = [];
 
@@ -144,17 +123,6 @@ export function formatDailyPlanMessage(
     );
   }
   if (meta.length) lines.push(`<i>${meta.join(" · ")}</i>`);
-
-  // The coach note goes first: it is the one part written for this reader
-  // from their own numbers, and it ends on the drill it wants tapped.
-  if (coach) {
-    lines.push("");
-    lines.push("🎙️ <b>Your coach</b>");
-    lines.push(escapeHtml(coach.text.trim()));
-    if (coach.href && coach.hrefLabel) {
-      lines.push(`▶️ <a href="${absolute(coach.href)}">${escapeHtml(coach.hrefLabel)}</a>`);
-    }
-  }
 
   if (planTasks.length > 0) {
     // "1 task · 30m" above a single line that already reads "· 30m" is the
@@ -178,22 +146,6 @@ export function formatDailyPlanMessage(
         }),
       );
       if (t.reason) lines.push(`<i>${escapeHtml(t.reason)}</i>`);
-    }
-  }
-
-  if (challenges.length > 0) {
-    lines.push("");
-    lines.push(planTasks.length > 0 ? "⚡ <b>Also today</b>" : "📋 <b>Today</b>");
-    for (const c of challenges) {
-      lines.push(
-        itemLine({
-          emoji: CHALLENGE_EMOJI[c.category ?? ""] ?? "•",
-          title: c.title,
-          href: c.href,
-          kind: c.category,
-        }),
-      );
-      if (c.desc) lines.push(`<i>${escapeHtml(c.desc)}</i>`);
     }
   }
 

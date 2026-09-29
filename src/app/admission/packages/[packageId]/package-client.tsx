@@ -5,10 +5,29 @@ import { useParams, usePathname } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { PageShell, PAGE_DESCRIPTION_CLASS, PAGE_TITLE_CLASS } from "@/components/PageShell";
 import { FreeBadge, ProBadge } from "@/components/ProPaywall";
-import { ArrowLeft, CaretRight, CheckCircle, Clock, Lock, Play } from "@phosphor-icons/react";
-import { findAdmissionPackage, isLessonPublished, packageAccent } from "@/data/admission/packages";
+import {
+  AirplaneLanding,
+  ArrowLeft,
+  CaretRight,
+  CheckCircle,
+  Coins,
+  Compass,
+  Lock,
+  PaperPlaneTilt,
+  Play,
+  type Icon as PhosphorIcon,
+} from "@phosphor-icons/react";
+import {
+  ADMISSION_STAGES,
+  findAdmissionPackage,
+  isLessonPublished,
+  packageAccent,
+  type AdmissionStage,
+} from "@/data/admission/packages";
+import { PackageGlance } from "@/components/admission/PackageGlance";
+import { PaintedHero } from "@/components/admission/painted-hero";
 import { FlagChip } from "@/components/admission/country-flags";
-import CourseSources, { LessonSourceCount } from "@/components/lesson/CourseSources";
+import CourseSources from "@/components/lesson/CourseSources";
 import { buildBibliography } from "@/lib/courses/bibliography";
 import type { LessonSource } from "@/data/courses/sources";
 import { useAdmissionProgress } from "@/lib/admission/lesson-notes";
@@ -18,15 +37,26 @@ import { usePro } from "@/hooks/usePro";
 import { isFreeAdmissionLesson } from "@/lib/pro/access";
 import { pricingHref } from "@/lib/pro/return-path";
 
+/** One picture per stage of the application year, drawn on the lesson rail. */
+const STAGE_ICONS: Record<AdmissionStage, PhosphorIcon> = {
+  choose: Compass,
+  fund: Coins,
+  apply: PaperPlaneTilt,
+  arrive: AirplaneLanding,
+};
+
 function pick(v: string | string[] | undefined): string {
   return Array.isArray(v) ? v[0] ?? "" : v ?? "";
 }
 
 export function PackageClient({
   sources,
+  banner = null,
 }: {
   /** This package's citations, keyed by lesson slug. Server-supplied. */
   sources: Record<string, LessonSource[]>;
+  /** Painted banner path (no extension) for `PaintedHero`, or null for the plain header. */
+  banner?: string | null;
 }) {
   const params = useParams();
   const pathname = usePathname();
@@ -73,6 +103,8 @@ export function PackageClient({
     published.map((l) => l.slug),
     sources,
   );
+  /** A package whose lessons carry stages reads as a year, not a syllabus. */
+  const staged = lessons.some((l) => l.stage);
   const packageLocked = !hasAdmission;
   const unlockHref = pricingHref(pathname || `/admission/packages/${pkg.slug}`);
   /** First unfinished lesson the account can actually open. */
@@ -94,41 +126,100 @@ export function PackageClient({
           <ArrowLeft size={13} weight="bold" /> Admission
         </Link>
 
-        {/* Header */}
-        <div className="flex items-start gap-3.5">
-          {country ? (
-            /* Same chip, same tilt as the card it was opened from — the flag
-               is what the reader clicked, so it has to still be here. */
-            <FlagChip code={country} className="mt-1 h-[30px] w-[45px] shrink-0 rotate-[3.5deg]" />
-          ) : (
-            <span
-              className="flex size-11 shrink-0 items-center justify-center rounded-xl"
-              style={{ backgroundColor: `color-mix(in oklab, ${accent} 14%, transparent)`, color: accent }}
-            >
-              <Icon size={21} strokeWidth={2.25} />
-            </span>
-          )}
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
-              {packageLocked ? <ProBadge /> : null}
+        {/* Header. With a banner, the country is painted behind the title,
+            the same frame as the universities page; without one, the flag and
+            title sit on the page. The flag chip is kept in both — it is what
+            the reader clicked on the card, so it has to still be here. */}
+        {banner ? (
+          <PaintedHero
+            src={banner}
+            /* A floor, not a height: a long Uzbek name ("Saudiya Arabistonida
+               o'qish") wraps to two lines on a phone and the tagline to three,
+               and a fixed 200px would clip them. As a flex row the text column
+               is centred in whatever height that leaves. */
+            className="flex min-h-[200px] items-center sm:min-h-[240px]"
+            contentClassName="py-7 sm:max-w-xl"
+            actions={
+              packageLocked ? (
+                <ProBadge className="bg-white/90 text-amber-700 shadow-sm backdrop-blur-sm" />
+              ) : null
+            }
+            title={
+              <>
+                {country ? (
+                  <FlagChip
+                    code={country}
+                    className="mb-2.5 block h-[24px] w-[36px] rotate-[3.5deg] sm:h-[28px] sm:w-[42px]"
+                  />
+                ) : null}
+                {title}
+              </>
+            }
+          >
+            {/* The glance's main line — what decides this country — is the
+                banner's text when there is one; the tagline is the fallback. */}
+            <p className="mt-2 text-[14px] leading-snug text-white/95 [text-shadow:0_1px_8px_rgba(0,0,0,0.35)] sm:text-[15px]">
+              {pkg.glance?.spine ?? tagline}
+            </p>
+          </PaintedHero>
+        ) : (
+          <div className="flex items-start gap-3.5">
+            {country ? (
+              <FlagChip code={country} className="mt-1 h-[30px] w-[45px] shrink-0 rotate-[3.5deg]" />
+            ) : (
+              <span
+                className="flex size-11 shrink-0 items-center justify-center rounded-xl"
+                style={{ backgroundColor: `color-mix(in oklab, ${accent} 14%, transparent)`, color: accent }}
+              >
+                <Icon size={21} strokeWidth={2.25} />
+              </span>
+            )}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
+                {packageLocked ? <ProBadge /> : null}
+              </div>
+              <p className={PAGE_DESCRIPTION_CLASS}>{tagline}</p>
             </div>
-            <p className={PAGE_DESCRIPTION_CLASS}>{tagline}</p>
           </div>
-        </div>
+        )}
 
-        {/* Counted coverage, opening onto the registers themselves. A package
-            whose citation file is not written yet renders nothing here. */}
-        <CourseSources
-          lessons={published.map((l) => ({ slug: l.slug, title: l.title }))}
-          bibliography={bibliography}
-          coursePath={`/admission/packages/${pkg.slug}`}
-          variant="official"
-        />
+        {/* Counted coverage, opening onto the registers themselves. It is the
+            glance card's last row when there is a card, and a strip of its own
+            when there is not. A package whose citation file is not written yet
+            renders nothing here. */}
+        {pkg.glance ? (
+          <PackageGlance
+            glance={pkg.glance}
+            accent={accent}
+            showSpine={!banner}
+            footer={
+              bibliography.entries.length > 0 ? (
+                <CourseSources
+                  lessons={published.map((l) => ({ slug: l.slug, title: l.title }))}
+                  bibliography={bibliography}
+                  coursePath={`/admission/packages/${pkg.slug}`}
+                  variant="official"
+                  lang="uz"
+                />
+              ) : null
+            }
+          />
+        ) : (
+          <CourseSources
+            lessons={published.map((l) => ({ slug: l.slug, title: l.title }))}
+            bibliography={bibliography}
+            coursePath={`/admission/packages/${pkg.slug}`}
+            variant="official"
+            lang="uz"
+          />
+        )}
 
         {/* Section heading */}
         <div className="flex items-center justify-between pt-1">
-          <h2 className="text-base font-semibold tracking-tight text-foreground">Curriculum</h2>
+          <h2 className="text-base font-semibold tracking-tight text-foreground">
+            {staged ? "Your application year" : "Curriculum"}
+          </h2>
           <span
             className="rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider"
             style={{ backgroundColor: `color-mix(in oklab, ${accent} 12%, transparent)`, color: accent }}
@@ -210,20 +301,34 @@ export function PackageClient({
                     )}
                   </div>
 
-                  <span className="flex shrink-0 items-center gap-1.5 self-start max-sm:hidden">
-                    {/* How many registers stand behind this one lesson. They
-                        are named in the strip above, where each one also says
-                        which lessons it backs. */}
-                    <LessonSourceCount count={sources[lesson.slug]?.length ?? 0} />
-                    <span className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground">
-                      <Clock size={10} weight="duotone" />
-                      {lesson.minutes}m
-                    </span>
-                  </span>
                 </>
               );
 
-              return href ? (
+              // A stage label opens each run of lessons that share a stage,
+              // drawn on the same line the lesson nodes hang from.
+              const stage = lesson.stage && lesson.stage !== lessons[i - 1]?.stage ? ADMISSION_STAGES[lesson.stage] : null;
+              const StageIcon = lesson.stage ? STAGE_ICONS[lesson.stage] : null;
+              const stageLabel = stage && StageIcon ? (
+                <div key={`stage-${lesson.slug}`} className="relative flex items-center gap-3.5 px-2 pb-1.5 pt-6 first:pt-1">
+                  <span className="flex w-10 shrink-0 justify-center">
+                    {/* Mixed with the page colour, not with transparent, so the
+                        rail stops at the badge instead of showing through it. */}
+                    <span
+                      aria-hidden
+                      className="relative z-10 flex size-9 items-center justify-center rounded-full"
+                      style={{ backgroundColor: `color-mix(in oklab, ${accent} 14%, var(--background))`, color: accent }}
+                    >
+                      <StageIcon size={17} weight="duotone" />
+                    </span>
+                  </span>
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                    <h3 className="text-[15px] font-semibold tracking-tight text-foreground">{stage.name}</h3>
+                    <span className="text-xs text-muted-foreground">{stage.when}</span>
+                  </div>
+                </div>
+              ) : null;
+
+              const row = href ? (
                 <Link
                   key={lesson.slug}
                   href={href}
@@ -236,6 +341,7 @@ export function PackageClient({
                   {inner}
                 </div>
               );
+              return stageLabel ? [stageLabel, row] : row;
             })}
           </div>
         </div>

@@ -17,7 +17,6 @@ import {
   CheckCircle,
   ShieldCheck,
   CaretDown,
-  ArrowRight,
   GraduationCap,
   Lightning,
   BookOpen,
@@ -25,6 +24,20 @@ import {
   Sparkle,
   Clock,
   CreditCard,
+  Exam,
+  Cards,
+  Path,
+  Briefcase,
+  PenNib,
+  Microphone,
+  Headphones,
+  CalendarCheck,
+  Trophy,
+  MapTrifold,
+  Globe,
+  ChatsCircle,
+  FileText,
+  TrendDown,
   type Icon,
 } from "@phosphor-icons/react";
 import { PaymentModal } from "./payment-modal";
@@ -41,32 +54,60 @@ import {
 } from "./referral-code-box";
 import { PLANS } from "@/lib/plans";
 import { readReturnPath } from "@/lib/pro/return-path";
+import { useAuth } from "@/context/AuthContext";
+import { usePro } from "@/hooks/usePro";
 import { cn } from "@/lib/utils";
 
-const RECOMMENDED: ModalPlan = "6month";
+/* ─── The three cards ─────────────────────────────────────────────────────
+   Free, Pro and Pro for six months, side by side, each carrying its own
+   price, its own button and its own list. One Pro plan still comes in three
+   lengths, but only the six-month one buys something the others do not — the
+   Admission Center — so it is the only length that earns a card of its own.
+   1 and 3 months are the same product at two prices, and they share a card
+   with a switch on it rather than splitting the row into four.
 
-/* ─── Plan lengths ────────────────────────────────────────────────────────
-   One Pro plan, three lengths, each a one-time payment (no auto-renew).
+   Each list says only what that card adds over the one to its left: Free is
+   the real limits, Pro is those limits lifted, six months is "everything in
+   Pro and" the admission work. The full row-by-row diff lives in the table
+   further down. Every figure here is one of the counted figures from that
+   table (see the note on COMPARE) — change them together. */
 
-   **All three prices are on screen at once**, which reverses an earlier call
-   here (pills carrying the length only, the price living in a single card).
-   The argument for one number at a time was focus; what it actually cost was
-   the comparison. The ladder — 59 000 / 49 667 / 41 500 a month — *is* the
-   sales argument for the long plan, and it only exists when the three are
-   read side by side. Hiding two thirds of it behind a click meant the page
-   asked the reader to remember numbers instead of showing them.
+type Feature = { icon: Icon; text: string };
 
-   Each card therefore carries exactly one *kind* of number twice: the price
-   paid, and that price per month. The length is what differs; `subtitle` is
-   what the length buys, and it is the only line that is not identical across
-   the three. */
+const FREE_FEATURES: Feature[] = [
+  { icon: Exam, text: "1 mock test pack per category" },
+  { icon: Target, text: "1 drill per question type" },
+  { icon: BookOpen, text: "1 course per skill" },
+  { icon: Cards, text: "Essential vocabulary deck" },
+  { icon: Path, text: "IELTS Challenge" },
+  { icon: Briefcase, text: "Job Map — 800+ careers" },
+];
 
-type Duration = { id: ModalPlan; name: string; subtitle: string };
+const PRO_FEATURES: Feature[] = [
+  { icon: Exam, text: "All 200+ mock test packs" },
+  { icon: Target, text: "2,700+ drills across all 16 types" },
+  { icon: PenNib, text: "AI Writing marking, 50 essays a month" },
+  { icon: Microphone, text: "Speaking gym with AI examiner notes" },
+  { icon: BookOpen, text: "23 courses, 360+ lessons" },
+  { icon: Cards, text: "21 Band 7 decks + 5 games" },
+  { icon: Headphones, text: "The full podcast library" },
+  { icon: CalendarCheck, text: "Study plan, band tracker & reminders" },
+  { icon: Trophy, text: "Streaks, XP & the leaderboard" },
+];
 
-const DURATIONS: Duration[] = [
-  { id: "1month", name: "1 month", subtitle: "Full Pro access" },
-  { id: "3month", name: "3 months", subtitle: "Full Pro access" },
-  { id: "6month", name: "6 months", subtitle: "Full Pro + Admission Center" },
+const ADMISSION_FEATURES: Feature[] = [
+  { icon: GraduationCap, text: "The Admission Center" },
+  { icon: MapTrifold, text: "Admission roadmap from band to offer letter" },
+  { icon: Globe, text: "30 package courses: Foundation + 29 countries" },
+  { icon: ChatsCircle, text: "1-on-1 call with an admission consultant" },
+  { icon: FileText, text: "Shortlist, SOP & visa document guidance" },
+];
+
+type ProLength = "1month" | "3month";
+
+const PRO_LENGTHS: { id: ProLength; label: string }[] = [
+  { id: "1month", label: "1 month" },
+  { id: "3month", label: "3 months" },
 ];
 
 /* ─── Free vs Pro ────────────────────────────────────────────────────────────
@@ -78,18 +119,18 @@ const DURATIONS: Duration[] = [
 
    Every figure is a shipped surface with its real number, counted from the
    data rather than rounded up: 206 test files under data/cambridge/books, 23
-   public courses / 362 lessons in courses/curriculum.json, 43 nodes in
-   grammar/nodes.ts, 21 decks beyond the free Essential one in
+   public courses / 362 lessons in courses/curriculum.json, 21 decks beyond
+   the free Essential one in
    vocabulary/data.ts plus the five games in VOCAB_GAME_PATHS, 24 admission
    packages, 55 fields in kasb/fields.ts. Re-count before editing a figure
    here — a number nobody can verify on the page it promises is worse than no
    number.
 
    The Free cells state the real shipped limits (access.ts: 1 pack per
-   category, 1 drill per type, 1 course per skill, 1 grammar lesson, the
-   Essential deck, 1 podcast per show; grade-quota.ts: AI marking is Pro-only).
-   The Job Map is genuinely ungated, so it reads ✓/✓ — which is worth a row
-   precisely because it is the one large thing that is not being sold.
+   category, 1 drill per type, 1 course per skill, the Essential deck,
+   1 podcast per show; grade-quota.ts: AI marking is Pro-only). The Job Map
+   and the Roadmap are genuinely ungated, so they read ✓/✓ — which is worth a
+   row precisely because they are the large things that are not being sold.
 
    The AI tutor is not here on purpose: /ai still ships the "coming soon"
    greeting. Nothing goes in the Pro column before it answers. */
@@ -130,9 +171,9 @@ const COMPARE: CompareGroup[] = [
     icon: BookOpen,
     rows: [
       {
-        label: "Grammar roadmap with tap-through exercises",
-        free: "1 lesson",
-        pro: "All 43 lessons",
+        label: "IELTS Challenge — words, pronunciation, dictation, shadowing",
+        free: true,
+        pro: true,
       },
       {
         label: "Skill courses — listening → speaking",
@@ -188,15 +229,6 @@ const COMPARE: CompareGroup[] = [
     ],
   },
 ];
-
-/* ─── Admission, the 6-month exclusive ───────────────────────────────────── */
-
-const ADMISSION_POINTS = [
-  "Admission roadmap from band to offer letter",
-  "30 package courses: Foundation + 29 countries",
-  "1-on-1 strategy call with an admission consultant",
-  "University shortlist, SOP & visa document guidance",
-] as const;
 
 const FAQ_ITEMS = [
   {
@@ -325,12 +357,107 @@ function CompareCell({ value, pro }: { value: Cell; pro: boolean }) {
   );
 }
 
+type Metrics = ReturnType<typeof calculatePlanMetrics>;
+
+/** A card's feature list — one icon, one line, nothing under it. */
+function FeatureList({
+  items,
+  dark = false,
+}: {
+  items: Feature[];
+  dark?: boolean;
+}) {
+  return (
+    <ul className="space-y-3">
+      {items.map(({ icon: RowIcon, text }) => (
+        <li key={text} className="flex items-start gap-3">
+          <RowIcon
+            size={18}
+            weight="duotone"
+            className={cn(
+              "mt-px shrink-0",
+              dark ? "text-[var(--rail-accent)]" : "text-primary",
+            )}
+            aria-hidden
+          />
+          <span
+            className={cn(
+              "text-[13.5px] leading-snug",
+              dark ? "text-white/90" : "text-foreground/85",
+            )}
+          >
+            {text}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * The big number. What is paid, set large; the length it buys set small
+ * beside it; and one line under it with the struck list price and the
+ * per-month figure — the two numbers that make the ladder readable.
+ */
+function PlanPrice({
+  m,
+  dark = false,
+}: {
+  m: Metrics;
+  dark?: boolean;
+}) {
+  return (
+    <div>
+      <p className="flex items-end gap-2">
+        <span className="text-[2.6rem] font-black leading-[0.95] tracking-tight tabular-nums">
+          {m.formattedPrice}
+        </span>
+        <span
+          className={cn(
+            "pb-1 text-[11.5px] font-semibold leading-tight",
+            dark ? "text-[var(--rail-fg)]" : "text-muted-foreground",
+          )}
+        >
+          so&apos;m
+          <br />
+          for {m.months} month{m.months > 1 ? "s" : ""}
+        </span>
+      </p>
+      <p className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-semibold tabular-nums">
+        <span
+          className={cn(
+            "line-through",
+            dark ? "text-[var(--rail-dim)]" : "text-muted-foreground",
+          )}
+        >
+          {m.formattedListPrice}
+        </span>
+        <span
+          className={cn(
+            "rounded-full px-1.5 py-[1px] text-[10px] font-black",
+            dark
+              ? "bg-white/12 text-white"
+              : "border border-coral/30 bg-coral/10 text-coral",
+          )}
+        >
+          −{m.offListPct}%
+        </span>
+        <span className={dark ? "text-[var(--rail-fg)]" : "text-muted-foreground"}>
+          · {m.formattedMonthly} / month
+        </span>
+      </p>
+    </div>
+  );
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 function PricingContent() {
   const router = useRouter();
+  const { user } = useAuth();
+  const { isPro, loading: proLoading } = usePro();
   const [modal, setModal] = useState<ModalPlan | null>(null);
-  const [selected, setSelected] = useState<ModalPlan>(RECOMMENDED);
+  const [proLength, setProLength] = useState<ProLength>("1month");
   const [referral, setReferral] = useState<AppliedReferral | null>(null);
   const searchParams = useSearchParams();
   const paid = searchParams.get("paid") === "1";
@@ -360,17 +487,14 @@ function PricingContent() {
   };
 
   const { pct: discountPct } = planDiscount(referral?.discountPct);
-  const planMetrics = useMemo(
-    () =>
-      Object.fromEntries(
-        DURATIONS.map((p) => [p.id, calculatePlanMetrics(p.id, discountPct)]),
-      ) as Record<ModalPlan, ReturnType<typeof calculatePlanMetrics>>,
+  const pro = useMemo(
+    () => calculatePlanMetrics(proLength, discountPct),
+    [proLength, discountPct],
+  );
+  const six = useMemo(
+    () => calculatePlanMetrics("6month", discountPct),
     [discountPct],
   );
-
-  const chosen = planMetrics[selected];
-  const sixMonth = planMetrics["6month"];
-  const admissionSelected = selected === "6month";
 
   // "Access until" is a today-relative date: rendering it on the server would
   // hydrate against a different clock (and a different calendar day in
@@ -380,18 +504,13 @@ function PricingContent() {
     () => true,
     () => false,
   );
-  const expiry = mounted ? accessUntil(PLANS[selected].durationDays) : null;
+  const until = (plan: ModalPlan) =>
+    mounted ? `Access until ${accessUntil(PLANS[plan].durationDays)}` : null;
 
-  const buy = (
-    <button
-      type="button"
-      onClick={() => setModal(selected)}
-      className="btn-solid inline-flex w-full items-center justify-center gap-2 px-7 text-[15px] font-bold sm:w-auto"
-    >
-      Get Pro · {chosen.formattedPrice} so&apos;m
-      <ArrowRight size={16} weight="bold" />
-    </button>
-  );
+  // The Free card's button says where the reader stands. Signed in without
+  // Pro, Free *is* their plan, and a button offering it back to them would
+  // be a button that does nothing.
+  const onFree = !!user && !proLoading && !isPro;
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
@@ -404,7 +523,7 @@ function PricingContent() {
         />
       )}
 
-      <main className="relative mx-auto w-full max-w-5xl px-4 pb-20 pt-3 md:px-6 md:pt-5">
+      <main className="relative mx-auto w-full max-w-6xl px-4 pb-20 pt-3 md:px-6 md:pt-5">
         {/* Soft brand wash */}
         <div
           aria-hidden
@@ -442,161 +561,209 @@ function PricingContent() {
         )}
 
         {/* ── Hero ────────────────────────────────────────────────────────── */}
-        <header className="mb-7 text-center">
+        <header className="mb-8 text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/[0.08] px-3 py-1 text-[11px] font-black uppercase tracking-[0.1em] text-primary">
             <Lightning size={12} weight="fill" />
             {LAUNCH_OFF_PCT}% off · launch price
           </span>
-          <h1 className="mt-3.5 text-balance text-[1.85rem] font-black leading-[1.12] tracking-tight sm:text-[2.4rem]">
-            Everything unlocked,{" "}
-            <span className="text-primary">at half the price.</span>
+          <h1 className="mt-3.5 text-balance text-[1.9rem] font-black leading-[1.1] tracking-tight sm:text-[2.5rem]">
+            Upgrade your plan
           </h1>
-          <p className="mx-auto mt-2.5 max-w-md text-pretty text-[14.5px] leading-relaxed text-muted-foreground">
-            One Pro plan, the whole library. The only choice left is how long
-            you train.
-          </p>
         </header>
 
-        {/* ── The ladder ──────────────────────────────────────────────────── */}
-        <fieldset>
-          <legend className="sr-only">Choose plan length</legend>
+        {/* ── The three cards ─────────────────────────────────────────────── */}
+        <div className="grid items-stretch gap-4 lg:grid-cols-3">
+          {/* Free */}
+          <article className="flex flex-col rounded-3xl border border-border/80 bg-white p-6 sm:p-7">
+            <h2 className="text-[1.5rem] font-black tracking-tight">Free</h2>
+            <p className="mt-4 flex items-end gap-2">
+              <span className="text-[2.6rem] font-black leading-[0.95] tracking-tight tabular-nums">
+                0
+              </span>
+              <span className="pb-1 text-[11.5px] font-semibold leading-tight text-muted-foreground">
+                so&apos;m
+                <br />
+                forever
+              </span>
+            </p>
+            <p className="mt-2.5 text-[12px] font-semibold text-muted-foreground">
+              No card needed
+            </p>
+            <p className="mt-5 text-[15px] font-bold">
+              Try the real exam, free
+            </p>
 
-          <div className="grid gap-3 pt-3 sm:grid-cols-3">
-            {DURATIONS.map((d) => {
-              const m = planMetrics[d.id];
-              const isSel = d.id === selected;
-              const isBest = d.id === RECOMMENDED;
-              return (
-                <label
-                  key={d.id}
-                  className={cn(
-                    "relative flex cursor-pointer flex-col rounded-2xl border-2 bg-white p-4 transition-all sm:p-5",
-                    isSel
-                      ? "border-primary bg-primary/[0.035] shadow-[0_14px_34px_-22px_rgba(109,184,2,0.75)]"
-                      : "border-border/80 hover:border-primary/35",
-                  )}
+            <div className="mt-5">
+              {onFree ? (
+                <button
+                  type="button"
+                  disabled
+                  className="btn-ghost w-full px-5 text-[14px] font-bold"
                 >
-                  <input
-                    type="radio"
-                    name="plan-length"
-                    value={d.id}
-                    checked={isSel}
-                    onChange={() => setSelected(d.id)}
-                    className="sr-only"
-                  />
+                  Your current plan
+                </button>
+              ) : (
+                <Link
+                  href={user ? "/home" : "/login"}
+                  className="btn-ghost flex w-full items-center justify-center px-5 text-[14px] font-bold"
+                >
+                  {user ? "Go to your dashboard" : "Start free"}
+                </Link>
+              )}
+            </div>
 
-                  {isBest && (
-                    <span className="absolute -top-2.5 left-4 rounded-full bg-primary px-2.5 py-1 text-[9.5px] font-black uppercase tracking-[0.1em] text-white shadow-[0_4px_12px_-4px_rgba(109,184,2,0.8)] sm:left-5">
-                      Best value
-                    </span>
-                  )}
+            <div className="mt-6">
+              <FeatureList items={FREE_FEATURES} />
+            </div>
+          </article>
 
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-[15px] font-black leading-tight">
-                        {d.name}
-                      </p>
-                      <p
-                        className={cn(
-                          "mt-0.5 text-[11.5px] font-semibold leading-snug",
-                          isBest ? "text-primary" : "text-muted-foreground",
-                        )}
-                      >
-                        {d.subtitle}
-                      </p>
-                    </div>
-                    <span
+          {/* Pro — 1 or 3 months, one card with a switch */}
+          <article className="flex flex-col rounded-3xl border border-border/80 bg-white p-6 sm:p-7">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-[1.5rem] font-black tracking-tight">Pro</h2>
+              <div
+                role="radiogroup"
+                aria-label="Pro plan length"
+                className="flex rounded-full bg-secondary/70 p-1"
+              >
+                {PRO_LENGTHS.map((l) => {
+                  const on = l.id === proLength;
+                  return (
+                    <button
+                      key={l.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setProLength(l.id)}
                       className={cn(
-                        "mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-                        isSel
-                          ? "border-primary bg-primary"
-                          : "border-border bg-white",
+                        "cursor-pointer rounded-full px-3 py-1 text-[12px] font-bold transition-all",
+                        on
+                          ? "bg-white text-foreground shadow-[0_1px_3px_rgba(12,23,17,0.14)]"
+                          : "text-muted-foreground hover:text-foreground",
                       )}
-                      aria-hidden
                     >
-                      {isSel && (
-                        <Check size={10} weight="bold" className="text-white" />
-                      )}
-                    </span>
-                  </div>
+                      {l.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-                  <p className="mt-4 flex items-baseline gap-1.5">
-                    <span className="text-[1.75rem] font-black leading-none tabular-nums">
-                      {m.formattedPrice}
-                    </span>
-                    <span className="text-[12px] font-semibold text-muted-foreground">
-                      so&apos;m
-                    </span>
-                  </p>
+            <div className="mt-4">
+              <PlanPrice m={pro} />
+            </div>
+            <p className="mt-5 text-[15px] font-bold">
+              Every mock, drill and course
+            </p>
 
-                  <p className="mt-1.5 flex items-center gap-2">
-                    <span className="text-[12.5px] font-semibold tabular-nums text-muted-foreground line-through">
-                      {m.formattedListPrice}
-                    </span>
-                    <span className="rounded-full border border-coral/30 bg-coral/10 px-1.5 py-[1px] text-[10px] font-black tabular-nums text-coral">
-                      −{m.offListPct}%
-                    </span>
-                  </p>
+            <div className="mt-5">
+              <button
+                type="button"
+                onClick={() => setModal(proLength)}
+                className="btn-solid w-full px-5 text-[14.5px] font-bold"
+              >
+                Get Pro · {pro.months} month{pro.months > 1 ? "s" : ""}
+              </button>
+            </div>
 
-                  <p className="mt-4 border-t border-border/70 pt-3 text-[12px] font-semibold tabular-nums text-muted-foreground">
-                    {m.formattedMonthly} so&apos;m
-                    <span className="font-medium"> / month</span>
-                  </p>
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
+            <p className="mt-6 mb-3.5 text-[13px] font-black">
+              Everything in Free, unlocked:
+            </p>
+            <FeatureList items={PRO_FEATURES} />
 
-        {/* ── Checkout ────────────────────────────────────────────────────── */}
-        <section className="mt-3 rounded-3xl border border-border/80 bg-white p-5 sm:p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[15.5px] font-black tracking-tight">
-                  Imora Pro · {chosen.months} month
-                  {chosen.months > 1 ? "s" : ""}
-                </p>
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-black tabular-nums text-primary">
-                  Save {chosen.formattedListSavings} so&apos;m
+            <p className="mt-auto pt-6 text-[11.5px] text-muted-foreground">
+              {until(proLength) ?? "One-time payment"} · no auto-renew
+            </p>
+          </article>
+
+          {/* Pro, 6 months — the one surface on the page in the rail's
+              teal. It is spent here and nowhere else because this is the one
+              length that buys something the others do not. Text tones are
+              the rail's derived set (--rail-fg 5.2:1, --rail-dim 4.6:1);
+              --rail-accent is graphic-only on this ground, so it colours
+              icons and never body copy. */}
+          <article className="relative flex flex-col overflow-hidden rounded-3xl bg-[var(--rail-bg)] p-6 text-white shadow-[0_24px_60px_-30px_rgba(31,85,96,0.9)] ring-1 ring-[var(--rail-accent)]/40 sm:p-7">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -right-28 -top-28 h-80 w-80 rounded-full"
+              style={{
+                background:
+                  "radial-gradient(circle, rgba(142,209,31,0.2), transparent 68%)",
+              }}
+            />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -bottom-32 -left-24 h-72 w-72 rounded-full"
+              style={{
+                background:
+                  "radial-gradient(circle, rgba(160,196,235,0.12), transparent 70%)",
+              }}
+            />
+
+            <div className="relative flex flex-1 flex-col">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-[1.5rem] font-black tracking-tight">
+                  Pro · 6 months
+                </h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--rail-accent)] px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.1em] text-[var(--rail-bg)]">
+                  <Sparkle size={11} weight="fill" />
+                  Best value
                 </span>
               </div>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-                {expiry ? (
-                  <>
-                    Access until{" "}
-                    <span className="font-semibold text-foreground">
-                      {expiry}
-                    </span>
-                    {" · "}
-                  </>
-                ) : null}
-                pay once, no auto-renew, no card stored.
+
+              <div className="mt-4">
+                <PlanPrice m={six} dark />
+              </div>
+              <p className="mt-5 text-[15px] font-bold">
+                From band score to offer letter
+              </p>
+
+              <div className="mt-5">
+                <button
+                  type="button"
+                  onClick={() => setModal("6month")}
+                  className="btn-solid w-full px-5 text-[14.5px] font-bold"
+                >
+                  Get 6 months
+                </button>
+              </div>
+
+              <p className="mt-6 mb-3.5 text-[13px] font-black">
+                Everything in Pro and:
+              </p>
+              <FeatureList
+                dark
+                items={[
+                  ...ADMISSION_FEATURES,
+                  {
+                    icon: TrendDown,
+                    text: `The lowest price — ${six.formattedMonthly} so'm a month`,
+                  },
+                ]}
+              />
+
+              <p className="mt-auto pt-6 text-[11.5px] text-[var(--rail-fg)]">
+                {until("6month") ?? "One-time payment"} · no auto-renew
               </p>
             </div>
-            <div className="shrink-0">{buy}</div>
-          </div>
+          </article>
+        </div>
 
-          <ul className="mt-5 grid gap-2.5 border-t border-border/60 pt-4 sm:grid-cols-3">
-            {GUARANTEES.map(({ icon: RowIcon, label }) => (
-              <li
-                key={label}
-                className="flex items-center gap-2 text-[12.5px] text-muted-foreground"
-              >
-                <RowIcon
-                  size={15}
-                  weight="fill"
-                  className="shrink-0 text-primary"
-                />
-                {label}
-              </li>
-            ))}
-          </ul>
-        </section>
+        {/* ── Reassurance, and the code folded away ───────────────────────── */}
+        <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+          {GUARANTEES.map(({ icon: RowIcon, label }) => (
+            <li
+              key={label}
+              className="flex items-center gap-2 text-[12.5px] text-muted-foreground"
+            >
+              <RowIcon size={15} weight="fill" className="shrink-0 text-primary" />
+              {label}
+            </li>
+          ))}
+        </ul>
 
-        {/* ── Teacher code, folded away ───────────────────────────────────── */}
         {codeOpen ? (
-          <div className="mx-auto mt-4 max-w-xl">
+          <div className="mx-auto mt-5 max-w-xl">
             <ReferralCodeBox
               initialCode={refParam}
               value={referral}
@@ -613,87 +780,12 @@ function PricingContent() {
           </button>
         )}
 
-        {/* ── Admission Center ─────────────────────────────────────────────
-            The page's one dark surface, and it is the rail's own teal rather
-            than a new colour — the chrome already owns that ground, so the
-            band reads as part of the product instead of as a second brand.
-            It is spent here and nowhere else because this is the one thing a
-            length actually buys; emphasis that appears twice stops being
-            emphasis. Text tones are the rail's derived set (--rail-fg 5.2:1,
-            --rail-dim 4.6:1) and --rail-accent is graphic-only at 4.43:1 on
-            this ground — do not set body copy in it. */}
-        <section className="relative mt-12 overflow-hidden rounded-3xl bg-[var(--rail-bg)] p-6 text-white sm:p-8">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full"
-            style={{
-              background:
-                "radial-gradient(circle, rgba(142,209,31,0.16), transparent 68%)",
-            }}
-          />
-
-          <div className="relative grid gap-7 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-12">
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] text-[var(--rail-accent)]">
-                <GraduationCap size={12} weight="fill" />
-                6-month plan only
-              </span>
-
-              <h2 className="mt-3.5 text-balance text-[1.5rem] font-black leading-tight tracking-tight sm:text-[1.8rem]">
-                The Admission Center
-              </h2>
-              <p className="mt-2.5 max-w-sm text-pretty text-[13.5px] leading-relaxed text-[var(--rail-fg)]">
-                The band is half the work. This is the other half — the roadmap,
-                the shortlist and the paperwork that turn a score into an offer
-                letter.
-              </p>
-
-              {admissionSelected ? (
-                <p className="mt-5 inline-flex items-center gap-2 rounded-xl border border-[var(--rail-accent)]/35 bg-[var(--rail-accent)]/10 px-3.5 py-2.5 text-[13px] font-bold text-white">
-                  <CheckCircle
-                    size={16}
-                    weight="fill"
-                    className="text-[var(--rail-accent)]"
-                  />
-                  Included in the plan you picked
-                </p>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setSelected("6month")}
-                  className="mt-5 inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-[13px] font-black text-[var(--rail-bg)] transition-colors hover:bg-white/90"
-                >
-                  Switch to 6 months — {sixMonth.formattedPrice} so&apos;m
-                  <ArrowRight size={14} weight="bold" />
-                </button>
-              )}
-            </div>
-
-            <ul className="grid gap-x-6 gap-y-3.5 self-center sm:grid-cols-2">
-              {ADMISSION_POINTS.map((text) => (
-                <li key={text} className="flex items-start gap-2.5">
-                  <Check
-                    size={13}
-                    weight="bold"
-                    className="mt-[3px] shrink-0 text-[var(--rail-accent)]"
-                  />
-                  <span className="text-[12.5px] font-semibold leading-snug text-[var(--rail-fg)]">
-                    {text}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
         {/* ── Free vs Pro ─────────────────────────────────────────────────── */}
-        <section className="mt-12">
+        <section className="mx-auto mt-16 max-w-5xl">
           <SectionHead
             eyebrow="Free vs Pro"
             title="Line by line, what changes"
-            sub="Free is a real product, not a trailer — the exam interface and the whole Job Map are ungated. Pro is the same app with the limits taken off."
           />
-
           <div className="overflow-hidden rounded-3xl border border-border/80 bg-white">
             {/* Column heads — the labels the mobile rows carry inline */}
             <div className="hidden grid-cols-[minmax(0,1fr)_178px_minmax(0,0.95fr)] border-b border-border/70 bg-secondary/30 md:grid">
@@ -764,7 +856,7 @@ function PricingContent() {
         </section>
 
         {/* ── FAQ ─────────────────────────────────────────────────────────── */}
-        <section id="faq" className="mt-12">
+        <section id="faq" className="mt-16">
           <SectionHead eyebrow="Before you pay" title="The short answers" />
 
           <div className="mx-auto max-w-2xl space-y-2">
@@ -789,21 +881,7 @@ function PricingContent() {
           </div>
         </section>
 
-        {/* ── Close ───────────────────────────────────────────────────────── */}
-        <section className="mt-12 rounded-3xl border border-primary/20 bg-primary/[0.055] px-6 py-8 text-center">
-          <h2 className="text-balance text-[1.35rem] font-black tracking-tight sm:text-[1.6rem]">
-            {chosen.months} month{chosen.months > 1 ? "s" : ""} of everything,
-            for {chosen.formattedPrice} so&apos;m.
-          </h2>
-          <p className="mx-auto mt-2 max-w-sm text-pretty text-[13.5px] leading-relaxed text-muted-foreground">
-            {expiry
-              ? `Paid once today, yours until ${expiry}.`
-              : "Paid once today, no auto-renew."}
-          </p>
-          <div className="mt-5 flex justify-center">{buy}</div>
-        </section>
-
-        <p className="mt-10 text-center text-xs text-muted-foreground">
+        <p className="mt-12 text-center text-xs text-muted-foreground">
           Teacher or academy?{" "}
           <Link
             href="/partners"

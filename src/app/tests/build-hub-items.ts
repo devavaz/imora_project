@@ -116,134 +116,141 @@ function buildTestItems(
   }
 
   const hasListening = (data.listening ?? []).some((s) => s.audioUrl);
-  if (!hasListening) return items;
-
-  const listeningContext = data.listening?.[0]?.context ?? "";
-  items.push(
-    withMeta({
-      id: idFor("listening", "full"),
-      title: baseTitle,
-      type: "Listening",
-      category: cat,
-      part: "Full Test",
-      difficulty: "Medium",
-      bandRange: "Band 5.0 – 9.0",
-      isPremium,
-      duration: 40,
-      aiTag: "Official Cambridge audio",
-      description: listeningContext
-        ? `Section 1: ${truncate(listeningContext, 110)}`
-        : "4 sections, 40 questions.",
-      href: hrefFull("listening"),
-      sessionKey: keyFor("listening", "full"),
-    }),
-  );
-  (data.listening ?? []).forEach((section, idx) => {
-    const n = idx + 1;
-    const lqr = section.questionRange ?? (() => {
-      const ids = questionNumbers(section.groups ?? []);
-      return ids.length ? [ids[0], ids[ids.length - 1]] : [(n - 1) * 10 + 1, n * 10];
-    })();
-    const [from, to] = lqr;
+  if (hasListening) {
+    const listeningContext = data.listening?.[0]?.context ?? "";
     items.push(
       withMeta({
-        id: idFor("listening", `part-${n}`),
-        title: `${baseTitle} · Section ${n}`,
+        id: idFor("listening", "full"),
+        title: baseTitle,
         type: "Listening",
         category: cat,
-        part: `Part ${n}` as TestItem["part"],
-        difficulty: n >= 3 ? "Hard" : "Medium",
+        part: "Full Test",
+        difficulty: "Medium",
         bandRange: "Band 5.0 – 9.0",
         isPremium,
-        duration: 10,
-        aiTag: `Section ${n} only`,
-        description: `${truncate(section.context || `Section ${n}`, 90)} · Q${from}–${to}.`,
-        href: hrefPart("listening", n),
-        sessionKey: keyFor("listening", `section-${n}`),
+        duration: 40,
+        aiTag: "Official Cambridge audio",
+        description: listeningContext
+          ? `Section 1: ${truncate(listeningContext, 110)}`
+          : "4 sections, 40 questions.",
+        href: hrefFull("listening"),
+        sessionKey: keyFor("listening", "full"),
       }),
     );
-  });
-
-  items.push(
-    withMeta({
-      id: idFor("writing", "full"),
-      title: baseTitle,
-      type: "Writing",
-      category: cat,
-      part: "Full Test",
-      difficulty: "Hard",
-      bandRange: "Band 5.0 – 9.0",
-      isPremium,
-      duration: 60,
-      aiTag: "Two writing tasks",
-      description: "Task 1 (150 words) + Task 2 (250 words). 60 minutes.",
-      href: hrefFull("writing"),
-      sessionKey: keyFor("writing", "full"),
-    }),
-  );
-  (Array.isArray(data.writing) ? data.writing : Object.values(data.writing ?? {})).forEach(
-    (rawTask, idx) => {
-      const task = rawTask as { prompt?: string; instruction?: string };
+    (data.listening ?? []).forEach((section, idx) => {
       const n = idx + 1;
+      const lqr = section.questionRange ?? (() => {
+        const ids = questionNumbers(section.groups ?? []);
+        return ids.length ? [ids[0], ids[ids.length - 1]] : [(n - 1) * 10 + 1, n * 10];
+      })();
+      const [from, to] = lqr;
       items.push(
         withMeta({
-          id: idFor("writing", `part-${n}`),
-          title: `${baseTitle} · Task ${n}`,
-          type: "Writing",
+          id: idFor("listening", `part-${n}`),
+          title: `${baseTitle} · Section ${n}`,
+          type: "Listening",
           category: cat,
           part: `Part ${n}` as TestItem["part"],
-          difficulty: n === 2 ? "Hard" : "Medium",
+          difficulty: n >= 3 ? "Hard" : "Medium",
           bandRange: "Band 5.0 – 9.0",
           isPremium,
-          duration: n === 1 ? 20 : 40,
-          aiTag: `Task ${n} only`,
-          description: truncate(task.prompt ?? task.instruction ?? `Task ${n}`, 110),
-          href: hrefPart("writing", n),
-          sessionKey: keyFor("writing", `academic-task-${n}`),
+          duration: 10,
+          aiTag: `Section ${n} only`,
+          description: `${truncate(section.context || `Section ${n}`, 90)} · Q${from}–${to}.`,
+          href: hrefPart("listening", n),
+          sessionKey: keyFor("listening", `section-${n}`),
         }),
       );
-    },
-  );
+    });
+  }
 
-  items.push(
-    withMeta({
-      id: idFor("speaking", "full"),
-      title: baseTitle,
-      type: "Speaking",
-      category: cat,
-      part: "Full Test",
-      difficulty: "Medium",
-      bandRange: "Band 5.0 – 9.0",
-      isPremium,
-      duration: 15,
-      aiTag: "Three speaking parts",
-      description: "Parts 1, 2, 3 — interviewer-led discussion. ~15 minutes.",
-      href: hrefFull("speaking"),
-      sessionKey: keyFor("speaking", "full"),
-    }),
-  );
-  (data.speaking ?? []).forEach((part, idx) => {
-    const n = idx + 1;
-    const summary =
-      part.cueCard?.split("\n")[0] ?? part.questions?.[0] ?? part.topic;
+  const writingTasks = Array.isArray(data.writing)
+    ? data.writing
+    : Object.values(data.writing ?? {});
+  if (writingTasks.length > 0) {
     items.push(
       withMeta({
-        id: idFor("speaking", `part-${n}`),
-        title: `${baseTitle} · Part ${n}`,
-        type: "Speaking",
+        id: idFor("writing", "full"),
+        title: baseTitle,
+        type: "Writing",
         category: cat,
-        part: `Part ${n}` as TestItem["part"],
-        difficulty: n === 3 ? "Hard" : "Medium",
+        part: "Full Test",
+        difficulty: "Hard",
         bandRange: "Band 5.0 – 9.0",
         isPremium,
-        duration: n === 1 ? 5 : n === 2 ? 4 : 6,
-        aiTag: `Part ${n} — ${part.topic}`,
-        description: truncate(summary ?? `Part ${n}`, 110),
-        href: hrefPart("speaking", n),
-        sessionKey: keyFor("speaking", `part-${n}`),
+        duration: 60,
+        aiTag: "Two writing tasks",
+        description: "Task 1 (150 words) + Task 2 (250 words). 60 minutes.",
+        href: hrefFull("writing"),
+        sessionKey: keyFor("writing", "full"),
       }),
     );
-  });
+    writingTasks.forEach(
+      (rawTask, idx) => {
+        const task = rawTask as { prompt?: string; instruction?: string };
+        const n = idx + 1;
+        items.push(
+          withMeta({
+            id: idFor("writing", `part-${n}`),
+            title: `${baseTitle} · Task ${n}`,
+            type: "Writing",
+            category: cat,
+            part: `Part ${n}` as TestItem["part"],
+            difficulty: n === 2 ? "Hard" : "Medium",
+            bandRange: "Band 5.0 – 9.0",
+            isPremium,
+            duration: n === 1 ? 20 : 40,
+            aiTag: `Task ${n} only`,
+            description: truncate(task.prompt ?? task.instruction ?? `Task ${n}`, 110),
+            href: hrefPart("writing", n),
+            sessionKey: keyFor("writing", `academic-task-${n}`),
+          }),
+        );
+      },
+    );
+  }
+
+  if ((data.speaking ?? []).length > 0) {
+    items.push(
+      withMeta({
+        id: idFor("speaking", "full"),
+        title: baseTitle,
+        type: "Speaking",
+        category: cat,
+        part: "Full Test",
+        difficulty: "Medium",
+        bandRange: "Band 5.0 – 9.0",
+        isPremium,
+        duration: 15,
+        aiTag: "Three speaking parts",
+        description: "Parts 1, 2, 3 — interviewer-led discussion. ~15 minutes.",
+        href: hrefFull("speaking"),
+        sessionKey: keyFor("speaking", "full"),
+      }),
+    );
+    (data.speaking ?? []).forEach((part, idx) => {
+      const n = idx + 1;
+      const summary =
+        part.cueCard?.split("\n")[0] ?? part.questions?.[0] ?? part.topic;
+      items.push(
+        withMeta({
+          id: idFor("speaking", `part-${n}`),
+          title: `${baseTitle} · Part ${n}`,
+          type: "Speaking",
+          category: cat,
+          part: `Part ${n}` as TestItem["part"],
+          difficulty: n === 3 ? "Hard" : "Medium",
+          bandRange: "Band 5.0 – 9.0",
+          isPremium,
+          duration: n === 1 ? 5 : n === 2 ? 4 : 6,
+          aiTag: `Part ${n} — ${part.topic}`,
+          description: truncate(summary ?? `Part ${n}`, 110),
+          href: hrefPart("speaking", n),
+          sessionKey: keyFor("speaking", `part-${n}`),
+        }),
+      );
+    });
+  }
 
   return items;
 }

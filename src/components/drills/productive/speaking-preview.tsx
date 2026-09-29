@@ -265,7 +265,32 @@ function FullTakeArt() {
   );
 }
 
+/**
+ * Examiner room: two voices taking turns.
+ *
+ * The examiner's short question on the upper line, the reader's long answer
+ * below it and after it — a conversation drawn as two tracks rather than one.
+ * Green is the reader, because the reader's answer is the point.
+ */
+function RoomArt() {
+  return (
+    <Art>
+      <Wave heights={[8, 16, 22, 14, 9]} x={20} pitch={7} width={4} fill={MID_TONE} mid={24} />
+      <Wave
+        heights={[10, 20, 30, 24, 16, 26, 34, 28, 18, 12, 22, 30, 20, 11]}
+        x={70}
+        pitch={7.4}
+        width={4}
+        fill={ACCENT}
+        mid={50}
+      />
+      <Wave heights={[7, 14, 10]} x={176} pitch={7} width={4} fill={MID_TONE} mid={24} />
+    </Art>
+  );
+}
+
 const ART: Record<string, () => React.ReactElement> = {
+  "examiner-room": RoomArt,
   "rapid-fire": RapidFireArt,
   "cue-card": CueCardArt,
   shadowing: ShadowingArt,

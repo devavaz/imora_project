@@ -16,7 +16,7 @@ vi.mock("@/lib/session-client", () => ({
   fetchWithSessionRetry: (...args: unknown[]) => fetchWithSessionRetry(...args),
 }));
 
-import { POLL_MS, usePlanSync } from "./plan-sync";
+import { IDLE_MS, POLL_MS, usePlanSync } from "./plan-sync";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -109,6 +109,21 @@ describe("usePlanSync polling", () => {
     // Still v2: the poll re-baselined and does not refetch its own answer.
     expect(invalidate).toHaveBeenCalledTimes(2);
     expect(fetchWithSessionRetry).toHaveBeenCalledTimes(2);
+  });
+
+  it("a visible tab nobody touches stops asking, and input resumes it", async () => {
+    versionAnswer("v1");
+    root = mount(new QueryClient());
+    await tick(IDLE_MS + POLL_MS * 3);
+    const whileIdle = fetchWithSessionRetry.mock.calls.length;
+    expect(whileIdle).toBeLessThanOrEqual(Math.ceil(IDLE_MS / POLL_MS));
+    await tick(POLL_MS * 10);
+    expect(fetchWithSessionRetry).toHaveBeenCalledTimes(whileIdle);
+    act(() => {
+      window.dispatchEvent(new Event("pointerdown"));
+    });
+    await tick();
+    expect(fetchWithSessionRetry).toHaveBeenCalledTimes(whileIdle + 1);
   });
 
   it("unmounting stops the clock", async () => {

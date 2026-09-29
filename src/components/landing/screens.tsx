@@ -81,8 +81,8 @@ import Link from "next/link";
  * has no missing-file behaviour of its own — see `StageObject` in
  * feature-grid.tsx, which catches it the same two ways).
  *
- * Until then each frame carries a small "Preview" chip, the same honesty the
- * `PLACEHOLDER` flag buys `testimonials.tsx`. It renders only while the
+ * Until then each frame carries a small "Preview" chip, so a skeleton is never
+ * passed off as a real capture. It renders only while the
  * skeleton is showing, so setting `src` retires it without anyone
  * remembering to.
  *
@@ -157,7 +157,7 @@ type Shot = {
  * Which six is an argument rather than a sample. **Four of them are screens
  * the feature grid below does not draw** — the dashboard, the plan, the major
  * map and the word review — because that grid already stages the exam player,
- * the drills, the marking, the grammar road, the admission centre and the
+ * the drills, the marking, the roadmap, the admission centre and the
  * career map, and a page depicting the same six areas twice in two sections
  * makes both weaker. The two that do overlap are here on purpose: the exam
  * player is the surface a candidate spends every session on and the one no

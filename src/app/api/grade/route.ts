@@ -17,7 +17,6 @@ import {
 import { type GradeModule } from "@/lib/grade-quota";
 import { gradeWithGemini, type GradeResult } from "@/lib/grade";
 import { gradeMock, gradeMockEnabled } from "@/lib/grade-mock";
-import { flagGrammarNodes } from "@/lib/grammar/flag-server";
 import { runAfterResponse } from "@/lib/after-response";
 import { countWords, gradeWordCeiling } from "@/lib/ielts-rubric";
 import { recordGradedBand } from "@/lib/grade-band-receipt";
@@ -137,8 +136,7 @@ export async function POST(request: Request) {
     });
 
     // 0) The AI is switched off (`GRADE_MOCK`). Answer with the stand-in
-    //    examiner and stop here — before the caches, the quota and the
-    //    grammar deck. A mock grade is a shape for the report to draw, not a
+    //    examiner and stop here — before the caches and the quota. A mock grade is a shape for the report to draw, not a
     //    result: cached, it would be served to the real grader's next caller
     //    under this essay's hash, and counted, it would bill a call nobody
     //    made. `mock: true` rides along so the panel can say so.
@@ -221,15 +219,6 @@ export async function POST(request: Request) {
     // essay paying Gemini all over again, and an unanchored one raced the
     // function freeze — the cache miss it caused is invisible except on the bill.
     runAfterResponse("grade cache write", () => durableSet(key, grade));
-    // Seed the grammar review deck with what the examiner actually saw. Fresh
-    // grades only: a cache hit means this reader already had the essay graded
-    // and was flagged then. Fire-and-forget — the grade must not wait on it,
-    // and `flagGrammarNodes` swallows its own failures.
-    if (grade.grammarTags?.length) {
-      runAfterResponse("grammar node flagging", () =>
-        flagGrammarNodes(user.uid, grade.grammarTags!),
-      );
-    }
     const remaining = quota.remaining;
 
     return NextResponse.json({

@@ -18,12 +18,33 @@ get9admin test editor ────────────┴→ src/data/cambri
                     src/data/cambridge/queries.ts
                         (server only, TTL-cached)
                                           ↓
-                          page.tsx (server component, force-dynamic)
+                          page.tsx (server component, static per book/test)
                                           ↓
                                  exam client component
 ```
 
-Exam pages are `export const dynamic = "force-dynamic"` (Next 16 + `cookies()` for Pro gating cannot be statically generated). Do not add `generateStaticParams` + `revalidate` back.
+Exam pages (`/tests/{reading,listening,writing,mock}/[book]/[test]`) are
+**ISR, one cached page per book/test**: `generateStaticParams` returns `[]`
+(a test read touches Neon for image overrides, and CI builds have no
+database), so each page renders on its first visit and is then served from
+cache, regenerated at most hourly (`revalidate = 3600`); an image-override
+upload revalidates that test's four pages (`invalidateForSlot`). The shared
+loader is `src/app/tests/(exam)/static-exam.ts`. `/tests/speaking` and the
+`/tests` hub are static too. None of them may call `cookies()`, `getUser()` or read
+`searchParams` on the server — in Next 16 that makes a prerendered route 500
+with `DYNAMIC_SERVER_USAGE`, which is why they were once `force-dynamic` and
+paid for a server render on every visit. The Pro gate moved instead:
+
+- A **free** pack's page carries its answer-stripped content.
+- A **paid** pack's page carries **no** content. `GatedExamContent`
+  (`src/components/exam/`) fetches it from `GET /api/exams/content`, which runs
+  the same `canAccessTestPack` check and returns `forClientExam(test)` with
+  `Cache-Control: private, no-store`. Paid material never enters the static
+  HTML or RSC payload.
+- `?part=N` is read on the client (`exam-from-query.tsx`), so it never forces
+  the route dynamic.
+
+The books change only with a deploy, which starts every page afresh.
 
 Fix content in the JSON; there is nothing to seed. Every query — catalog, book
 index and single test — serves local JSON, so `/tests`, the exam pages and
@@ -127,7 +148,7 @@ group on screen. Two consequences when adding props:
 
 There are two exam contexts, each with its own shell:
 
-1. **Full test** (`src/app/tests/(exam)/listening/listening-exam.tsx` and `reading-exam.tsx`) — 40 questions, timer, section navigation, submit + results dialog. Pages at `/tests/listening/<book>/<test>` and `/tests/reading/<book>/<test>`. Routes are **force-dynamic** (Pro gate reads the session cookie). Exam answer keys and listening transcripts are **stripped from page payloads** and returned only by `POST /api/exams/submit` (server-side scoring).
+1. **Full test** (`src/app/tests/(exam)/listening/listening-exam.tsx` and `reading-exam.tsx`) — 40 questions, timer, section navigation, submit + results dialog. Pages at `/tests/listening/<book>/<test>` and `/tests/reading/<book>/<test>`. Routes are **static per book/test**; a paid pack's content comes from `GET /api/exams/content` behind the Pro gate (see above). Exam answer keys and listening transcripts are **stripped from page payloads** and returned only by `POST /api/exams/submit` (server-side scoring).
 
 2. **Drills** (`src/app/drills/[type]/`) — one question group at a time, orchestrated by `DrillTypeShell`. Two tiers:
    - **Tier 1**: sliced on-the-fly from the Cambridge catalog (local JSON, Firestore fallback — no `drills` doc, id derived from source coords).

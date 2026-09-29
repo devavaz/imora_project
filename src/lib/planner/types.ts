@@ -22,7 +22,7 @@ export type Difficulty = "easy" | "medium" | "hard";
  * lesson never appeared in a plan at all. These six are the real rungs, and
  * the mix across them is what changes with the phase:
  *
- *   study    a lesson — the grammar road or a course lesson. Learn the rule.
+ *   study    a lesson — a Roadmap step or a course lesson. Learn the thing.
  *   drill    one question type, one group, instant key. Apply it.
  *   section  one real passage / section / task, timed. Apply it under pressure.
  *   paper    the whole paper, exam conditions. The rehearsal.
@@ -62,6 +62,13 @@ export interface PlanTask {
    * `mergePlans`. Hand-added tasks carry it; generated ones never do.
    */
   custom?: boolean;
+  /**
+   * When on its day the task is planned to start, local `HH:mm`. Set from the
+   * week's start time when the week is built, and moved by dragging it on the
+   * day planner's timeline. Absent means "some time that day" — it waits in
+   * the timeline's Up next list rather than being given a time nobody chose.
+   */
+  at?: string;
 }
 
 export interface PlanConfig {
@@ -86,6 +93,39 @@ export interface PlanConfig {
    */
   studyWeekdays?: number[];
   version?: number;
+  /**
+   * The answers to "Plan my week", when the plan was built from them. Stored
+   * so the dialog reopens holding what the reader last chose.
+   */
+  week?: WeekSetup;
+}
+
+/**
+ * What a reader asks for when they plan a week: four answers, not a strategy.
+ *
+ * The week is always seven days, the first five for practice and the last two
+ * for a full mock each. The reader only says how many Listening and Reading
+ * drills they want, and which Listening sections and Reading passages to
+ * practise on their own — "Section 4 and Passage 3" is how a student names
+ * what they find hard.
+ */
+export interface WeekSetup {
+  /** Listening drills on each practice day. */
+  listeningDrills: number;
+  /** Reading drills on each practice day. */
+  readingDrills: number;
+  /** Listening sections (1–4) to practise one at a time, timed. */
+  listeningSections: number[];
+  /** Reading passages (1–3) to practise one at a time, timed. */
+  readingPassages: number[];
+  /** Ten minutes of vocabulary every day. */
+  vocab: boolean;
+  /**
+   * When the reader sits down to study, local `HH:mm`. Each day's tasks are
+   * laid end to end from here, so the day planner's timeline has real times
+   * to draw instead of a list.
+   */
+  startTime: string;
 }
 
 export type TaskMap = Record<string, PlanTask[]>;
@@ -133,19 +173,21 @@ export interface PlanCatalogDrill {
   section?: number;
 }
 
-/** One lesson: a grammar-road node or a course lesson. */
+/** One lesson: a Roadmap step or a course lesson. */
 export interface PlanCatalogLesson {
   /** `profiles.courseProgress` key — how "already read" is known. */
   key: string;
   href: string;
   title: string;
   minutes: number;
-  /** The skill it serves. Grammar nodes serve writing first, speaking second. */
+  /** The skill it serves. */
   skill: Skill;
   /** Position in its own sequence, so "the next one" is answerable. */
   order: number;
-  /** `grammar` nodes are the road; `course` lessons are the shelf. */
-  family: "grammar" | "course";
+  /** `roadmap` steps are the road; `course` lessons are the shelf. */
+  family: "roadmap" | "course";
+  /** The IELTS criterion this lesson moves, when it moves one in particular. */
+  criterion?: string;
 }
 
 /**

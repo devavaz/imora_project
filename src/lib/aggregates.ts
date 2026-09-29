@@ -5,7 +5,7 @@
  *
  * It holds the same fields the dashboard already derives from, in the same
  * newest-first order, so the computed output (skill bands, last-N accuracy,
- * weekly/daily stats, today's challenge filter) is byte-for-byte identical to
+ * weekly/daily stats) is byte-for-byte identical to
  * the old query path — just far cheaper and faster.
  *
  * Maintained on write in POST /api/sessions; backfilled lazily by /api/home the

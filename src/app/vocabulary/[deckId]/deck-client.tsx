@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { useSavedWords } from "@/hooks/useSavedWords";
 import { speakWord, useVocabProgress } from "@/hooks/useVocabProgress";
 import { canAccess, isFreeVocabDeck } from "@/lib/pro/access";
+import { useUrlParam } from "@/hooks/useUrlParam";
 import { cn } from "@/lib/utils";
 import { MY_WORDS_DECK_ID } from "@/lib/vocab/saved";
 import { mergeWordProgress, type VocabWordState } from "@/lib/vocab/srs";
@@ -82,6 +83,7 @@ const STATE_STYLE: Record<VocabWordState, { label: string; cls: string }> = {
 };
 
 type FilterId = "all" | "due" | "learning" | "mastered" | "new";
+const FILTER_IDS: readonly FilterId[] = ["all", "due", "learning", "mastered", "new"];
 
 export function DeckClient({ deckId }: { deckId: string }) {
   const deck = getDeck(deckId)!;
@@ -107,9 +109,13 @@ export function DeckClient({ deckId }: { deckId: string }) {
     return mergeWordProgress(base, entries);
   }, [deckId, entries, isMine, asFlashcards, corpus]);
 
-  const [filter, setFilter] = useState<FilterId>("all");
-  const [query, setQuery] = useState("");
-  const [progressOnly, setProgressOnly] = useState(false);
+  /* All three live in the address (`?filter=due&q=…&progress=1`) so a review
+     session, or any other page, and the way back lands on the same view. */
+  const [filterParam, setFilter] = useUrlParam("filter", "all");
+  const filter: FilterId = FILTER_IDS.includes(filterParam as FilterId) ? (filterParam as FilterId) : "all";
+  const [query, setQuery] = useUrlParam("q", "");
+  const [progressParam, setProgressParam] = useUrlParam("progress", "");
+  const progressOnly = progressParam === "1";
 
   const mastered = words.filter((w) => w.state === "mastered").length;
   const learning = words.filter((w) => w.state === "learning").length;
@@ -266,7 +272,7 @@ export function DeckClient({ deckId }: { deckId: string }) {
             <div className="flex items-center gap-2 ml-auto">
             <button
               type="button"
-              onClick={() => setProgressOnly((p) => !p)}
+              onClick={() => setProgressParam(progressOnly ? "" : "1")}
               aria-pressed={progressOnly}
               title="Show each word's progress only"
               className={cn(

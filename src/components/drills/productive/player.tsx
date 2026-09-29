@@ -8,8 +8,10 @@ import {
   SHADOWING,
   WORD_STRESS,
 } from "@/data/drills/productive/content";
+import { ROOM_TURNS } from "@/data/drills/productive/examiner-room";
 import type { ProductiveKind } from "@/data/drills/productive/kinds";
 import CueCardDrill from "./cue-card-drill";
+import ExaminerRoom from "./examiner-room";
 import ExtendDrill from "./extend-drill";
 import RapidFireDrill from "./rapid-fire-drill";
 import ShadowingDrill from "./shadowing-drill";
@@ -24,12 +26,18 @@ import StressDrill from "./stress-drill";
  * switch is Speaking-only until a writing kind exists that isn't part of a
  * type's own session.
  */
-export default function ProductivePlayer({ kind }: { kind: ProductiveKind }) {
-  return <ProductiveBoard kind={kind}>{body(kind)}</ProductiveBoard>;
+export default function ProductivePlayer({ kind, isPro = true }: { kind: ProductiveKind; isPro?: boolean }) {
+  return (
+    <ProductiveBoard kind={kind} bare={kind.slug === "examiner-room"}>
+      {body(kind, isPro)}
+    </ProductiveBoard>
+  );
 }
 
-function body(kind: ProductiveKind) {
+function body(kind: ProductiveKind, isPro: boolean) {
   switch (`${kind.skill}/${kind.slug}`) {
+    case "speaking/examiner-room":
+      return <ExaminerRoom kind={kind} turns={ROOM_TURNS} isPro={isPro} />;
     case "speaking/rapid-fire":
       return <RapidFireDrill kind={kind} questions={RAPID_FIRE} />;
     case "speaking/cue-card":

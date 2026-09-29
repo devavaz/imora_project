@@ -4,9 +4,8 @@ import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { apiBadRequest, apiError, apiUnauthorized } from "@/lib/api-error";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
-import { isFreeAdmissionLesson, isFreeGrammarLesson } from "@/lib/pro/access";
-import { canAccessAdmission, getSessionIsPro } from "@/lib/pro/session";
-import { isGrammarNodeFree } from "@/lib/pro/grammar-road";
+import { isFreeAdmissionLesson } from "@/lib/pro/access";
+import { canAccessAdmission } from "@/lib/pro/session";
 import { awardLessonCompletion } from "@/lib/lessons/award";
 import { autoCompletePlanTasks } from "@/lib/planner/auto-complete.server";
 import { XP_PER_LESSON } from "@/lib/curriculum-core";
@@ -22,8 +21,8 @@ import {
 export const dynamic = "force-dynamic";
 
 /**
- * Completion + XP for every lesson surface: courses, admission packages,
- * the `/grammar` curriculum nodes and The Road.
+ * Completion + XP for every lesson surface: courses, admission packages and
+ * the steps of a Roadmap unit.
  *
  * One endpoint because there is one completion map and one payout rule (see
  * `lib/lessons/award`). `/api/courses/lesson-progress` still exists and writes
@@ -60,17 +59,8 @@ async function canOpen(lesson: ResolvedLesson): Promise<boolean> {
     const { allowed } = await canAccessAdmission();
     return allowed;
   }
-  if (lesson.kind === "grammar") {
-    if (isFreeGrammarLesson(lesson.index)) return true;
-    return getSessionIsPro();
-  }
-  if (lesson.kind === "curriculum") {
-    // The kind matters: checkpoints are free to everyone, and dropping the
-    // argument answered "not free" for every one of them.
-    if (isGrammarNodeFree(lesson.nodeId ?? "", lesson.nodeKind)) return true;
-    return getSessionIsPro();
-  }
-  // Course lessons keep their historical behaviour (the page gates them).
+  // Course lessons keep their historical behaviour (the page gates them), and
+  // the Roadmap is open to everyone.
   return true;
 }
 

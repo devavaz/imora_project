@@ -57,10 +57,6 @@ const COPY = {
     en: "The questions are chosen from your answers as you go, so it stays short. No sign-up.",
   },
   start: { uz: "Boshlash", en: "Start" },
-  tip: {
-    uz: "Toʻgʻri javob yoʻq — faqat sen bor.",
-    en: "There are no right answers here, only yours.",
-  },
   back: { uz: "Ortga", en: "Back" },
   finish: { uz: "Shu yerda tugatish", en: "Finish here" },
   seeded: {
@@ -273,6 +269,7 @@ export function MajorsQuizClient({
         badge={<LangSwitch lang={lang} />}
       >
         <BriefLayout
+          scene="/quiz/quiz-bg"
           eyebrow={t("eyebrow")}
           eyebrowClass="text-primary"
           title={t("title")}
@@ -289,8 +286,6 @@ export function MajorsQuizClient({
               {t("start")}
             </button>
           }
-          tip={t("tip")}
-          tipClass="text-muted"
         />
       </BoardShell>
     );

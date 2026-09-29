@@ -15,9 +15,9 @@
  * bill idle time per reader to move one boolean — more than the poll it
  * replaces. `GET /api/planner/version` is the cheap half of the same idea:
  * each check is one indexed row and a ~40-byte body, cheap enough that a
- * visible tab asks on a short interval as well as on focus — which is how a
- * tick made on the phone lands on an already-open laptop in seconds, while a
- * hidden tab asks nothing at all.
+ * visible tab in use asks once a minute as well as on focus — which is how a
+ * tick made on the phone lands on an already-open laptop, while a hidden or
+ * untouched tab asks nothing at all.
  *
  * The plan lives in two caches — `["home", uid]` embeds it (that is what the
  * dashboard renders from) and `["planner"]` holds the standalone copy the
@@ -44,11 +44,17 @@ export { applyTaskDone, homeQueryKey, PLANNER_KEY } from "@/lib/planner/plan-cac
  *  them repeatedly. One check per gap is plenty for a checkbox. */
 const CHECK_GAP_MS = 5_000;
 
-/** How often a *visible* tab asks on its own. Twenty seconds is enough for a
- *  tick from the phone to land on an already-open laptop, and spends ~3
- *  requests a minute against `planner.version`'s 120/min limit; a hidden tab
- *  spends nothing. */
-export const POLL_MS = 20_000;
+/** How often a *visible*, in-use tab asks on its own. A minute is soon enough
+ *  for a tick from the phone to land on an open laptop; a hidden tab spends
+ *  nothing. Every check is a database read, and Neon bills by the hours its
+ *  compute is awake — it sleeps after ~5 idle minutes, so any interval shorter
+ *  than that, left running, keeps it awake for good. */
+export const POLL_MS = 60_000;
+
+/** A visible tab nobody has touched for this long stops polling: a dashboard
+ *  left open overnight would otherwise keep the database awake until morning.
+ *  Focus and visibility still check at once, and any input resumes the poll. */
+export const IDLE_MS = 5 * 60_000;
 
 /**
  * Tick a task: cache first, PATCH second, revert on failure.
@@ -158,10 +164,24 @@ export function usePlanSync({
     document.addEventListener("visibilitychange", check);
     // The poll is just a third caller of the same guarded check: hidden tabs
     // are refused by its first line, and the gap keeps it from doubling focus.
-    const interval = window.setInterval(check, POLL_MS);
+    let lastInput = Date.now();
+    const markInput = () => {
+      lastInput = Date.now();
+    };
+    const poll = () => {
+      if (Date.now() - lastInput > IDLE_MS) return;
+      check();
+    };
+    const INPUT_EVENTS = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+    for (const e of INPUT_EVENTS) window.addEventListener(e, markInput, { passive: true });
+    // Coming back to a tab is input too, so the poll picks up again after focus.
+    window.addEventListener("focus", markInput);
+    const interval = window.setInterval(poll, POLL_MS);
     return () => {
       window.removeEventListener("focus", check);
       document.removeEventListener("visibilitychange", check);
+      for (const e of INPUT_EVENTS) window.removeEventListener(e, markInput);
+      window.removeEventListener("focus", markInput);
       window.clearInterval(interval);
     };
   }, [enabled, uid, queryClient]);

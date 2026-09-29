@@ -1,18 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   ArrowCounterClockwise,
   CheckCircle,
   Crosshair,
+  Info,
   Lightning,
   Sparkle,
   Warning,
   Wrench,
+  X,
 } from "@phosphor-icons/react";
+import { Dialog } from "@base-ui/react/dialog";
 
 import Navbar from "@/components/Navbar";
 import { recordPracticeSession } from "@/lib/activity/record";
@@ -71,16 +74,40 @@ export const GHOST =
  * point of the split. A second copy of this markup under `/job` would be one
  * board that drifts from the other the first time either is touched.
  */
+/**
+ * A drill played inside another surface — the daily Challenge's Writing step.
+ *
+ * Given, the board draws no page around itself (no app rail, no bars: the host
+ * owns the screen), its back arrow `leave`s instead of linking to the drills
+ * hub, a drill tells the host when its run `start`s (the Challenge goes full
+ * screen then), and the receipt tells it the run `finished` and offers the
+ * way back. One provider rather than a prop on every drill: a run is several
+ * drills in a row (`task-player.tsx`), and whichever of them ends it draws the
+ * receipt.
+ */
+export const EmbeddedRun = createContext<{
+  leave: () => void;
+  start: () => void;
+  finished: () => void;
+  /** The receipt's way out, e.g. "Back to today". */
+  backLabel: string;
+} | null>(null);
+
 export function BoardShell({
   back,
   backLabel,
-  dot,
-  title,
-  subtitle,
   badge,
   srTitle,
+  bare,
   children,
 }: {
+  /**
+   * No app chrome: no sidebar, no top or bottom bar, the board edge to edge.
+   * For a drill that is a room rather than a rep — the examiner room is a
+   * video call, and a call app does not share the screen with a menu. The
+   * back arrow is the way out, the way the exam shells' is.
+   */
+  bare?: boolean;
   /** Where the back arrow goes. */
   back: string;
   backLabel: string;
@@ -93,10 +120,45 @@ export function BoardShell({
   srTitle: string;
   children: ReactNode;
 }) {
+  const embedded = useContext(EmbeddedRun);
+  if (embedded) {
+    return (
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card sm:rounded-2xl sm:border sm:border-border sm:shadow-sm">
+        <h2 className="sr-only">{srTitle}</h2>
+        <header className="flex shrink-0 items-center gap-3 border-b border-border/60 px-4 py-2.5">
+          <button
+            type="button"
+            onClick={embedded.leave}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-secondary/60 hover:text-foreground"
+            aria-label={embedded.backLabel}
+          >
+            <ArrowLeft size={18} weight="bold" />
+          </button>
+          <span className="ml-auto" />
+          {badge}
+        </header>
+        {children}
+      </section>
+    );
+  }
   return (
-    <div className="min-h-screen bg-background text-foreground min-[1120px]:h-dvh min-[1120px]:max-h-dvh min-[1120px]:overflow-hidden">
-      <Navbar />
-      <main className="flex h-full min-h-0 w-full flex-col px-3 pt-3 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] min-[1120px]:p-3">
+    <div
+      className={cn(
+        "min-h-screen bg-background text-foreground",
+        bare
+          ? "rail-escape flex h-dvh max-h-dvh w-screen flex-col overflow-hidden"
+          : "min-[1120px]:h-dvh min-[1120px]:max-h-dvh min-[1120px]:overflow-hidden",
+      )}
+    >
+      {!bare && <Navbar />}
+      <main
+        className={cn(
+          "flex h-full min-h-0 w-full flex-col",
+          bare
+            ? "p-0 pb-[env(safe-area-inset-bottom)] sm:p-3"
+            : "px-3 pt-3 pb-[calc(env(safe-area-inset-bottom)+5.75rem)] min-[1120px]:p-3",
+        )}
+      >
         <h1 className="sr-only">{srTitle}</h1>
         {/* `bg-card`, not `bg-surface`. The surface token is #f7f7fb against a
             #f7f8fa page — a one-point difference, so the board did not read as
@@ -104,7 +166,14 @@ export function BoardShell({
             other card in the app (the drill hub's type cards, a lesson pane) is
             white on that grey, and the tints inside here — the verdict band,
             the stat chips, the visual strip — are all mixed against white. */}
-        <section className="flex min-h-[calc(100dvh-7rem)] flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm min-[1120px]:min-h-0">
+        <section
+          className={cn(
+            "flex flex-1 flex-col overflow-hidden border-border bg-card",
+            bare
+              ? "min-h-0 sm:rounded-2xl sm:border sm:shadow-sm"
+              : "min-h-[calc(100dvh-7rem)] rounded-2xl border shadow-sm min-[1120px]:min-h-0",
+          )}
+        >
           <header className="flex shrink-0 items-center gap-3 border-b border-border/60 px-4 py-2.5">
             <Link
               href={back}
@@ -113,9 +182,6 @@ export function BoardShell({
             >
               <ArrowLeft size={18} weight="bold" />
             </Link>
-            <span className={cn("h-2.5 w-2.5 rounded-full", dot)} aria-hidden />
-            <span className="text-sm font-semibold tracking-tight">{title}</span>
-            {subtitle && <span className="hidden text-xs text-muted sm:inline">· {subtitle}</span>}
             <span className="ml-auto" />
             {badge}
           </header>
@@ -128,9 +194,12 @@ export function BoardShell({
 
 export function ProductiveBoard({
   kind,
+  bare,
   children,
 }: {
   kind: ProductiveKind;
+  /** See `BoardShell`. */
+  bare?: boolean;
   children: ReactNode;
 }) {
   const tone = SKILL_TONE[kind.skill];
@@ -143,6 +212,7 @@ export function ProductiveBoard({
       subtitle={kind.criterion}
       badge={<GradeBadge grade={kind.grade} />}
       srTitle={`${tone.label} drill: ${kind.label}`}
+      bare={bare}
     >
       {children}
     </BoardShell>
@@ -308,6 +378,13 @@ export function Brief({
  * its blurb and its first card already say what the drill briefs need the rows
  * to explain. With none passed the list is not rendered at all, rather than
  * left as an empty `<ul>` taking a gap in the column.
+ *
+ * `scene` sets the brief on a painted card, the same recipe as the admission
+ * banners: the picture at full colour, shaded on the side the white type sits. The two direction quizzes (`/job/test`, `/majors/test`) use
+ * it: their brief is a start screen a student opens on purpose, and a white
+ * board with three lines in the middle read as unfinished. The drills do not
+ * pass it — a drill brief is a rep, not a door. It is a path without the
+ * extension, to a pair `<name>.{avif,webp}` at 1536 wide and `<name>-768`.
  */
 export function BriefLayout({
   eyebrow,
@@ -320,6 +397,7 @@ export function BriefLayout({
   action,
   tip,
   tipClass,
+  scene,
 }: {
   eyebrow?: string;
   eyebrowClass?: string;
@@ -332,7 +410,78 @@ export function BriefLayout({
   action: ReactNode;
   tip?: string;
   tipClass?: string;
+  scene?: string;
 }) {
+  if (scene) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-3 py-4 sm:px-6 sm:py-8">
+          <div className="relative isolate flex min-h-[380px] flex-col justify-end overflow-hidden rounded-[24px] shadow-[0_20px_50px_-24px_rgba(26,26,46,0.55)] sm:min-h-[400px]">
+            <picture>
+              <source
+                type="image/avif"
+                srcSet={`${scene}-768.avif 768w, ${scene}.avif 1536w`}
+                sizes="(min-width: 768px) 768px, 100vw"
+              />
+              <img
+                src={`${scene}.webp`}
+                srcSet={`${scene}-768.webp 768w, ${scene}.webp 1536w`}
+                sizes="(min-width: 768px) 768px, 100vw"
+                alt=""
+                fetchPriority="high"
+                decoding="async"
+                className="absolute inset-0 -z-20 h-full w-full object-cover object-[60%_45%] duration-[1400ms] ease-out animate-in fade-in zoom-in-105 motion-reduce:animate-none"
+              />
+            </picture>
+            {/* The type sits in the bottom-left corner, over the terrace and
+                the town, so the shade rises from the foot and leans left; the
+                sky and the right-hand buildings stay at full colour. A deep
+                slate rather than black, and light: the picture is the point,
+                and the text shadow does the rest of the work. */}
+            <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-slate-900/55 via-slate-900/15 to-transparent" />
+            <span aria-hidden className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-slate-900/20 via-transparent to-transparent sm:block" />
+
+            <div className="flex max-w-lg flex-col gap-4 p-6 text-white sm:p-8 [&_.text-muted]:!text-white/85">
+              <div className="space-y-2">
+                <h2 className="text-[28px] font-semibold leading-[1.1] tracking-tight [text-shadow:0_2px_18px_rgba(15,23,42,0.55)] sm:text-[34px]">
+                  {title}
+                </h2>
+                {blurb && <p className="max-w-md text-[14px] leading-snug text-white/95 [text-shadow:0_1px_10px_rgba(15,23,42,0.6)] sm:text-[15px]">{blurb}</p>}
+              </div>
+
+              {extra}
+
+              <div className="flex flex-wrap items-center gap-3">
+                {action}
+                {rows && foldRows ? (
+                  <Dialog.Root>
+                    <Dialog.Trigger className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-[13px] font-semibold text-white ring-1 ring-white/30 backdrop-blur-md transition-colors hover:bg-white/25">
+                      <Info size={15} weight="bold" />
+                      {foldRows}
+                    </Dialog.Trigger>
+                    <Dialog.Portal>
+                      <Dialog.Backdrop className="fixed inset-0 z-[100] bg-black/45 backdrop-blur-md duration-300 animate-in fade-in" />
+                      <Dialog.Popup className="fixed left-1/2 top-1/2 z-[110] max-h-[85vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl bg-background p-6 shadow-2xl outline-none duration-300 animate-in fade-in zoom-in-95 sm:p-7">
+                        <Dialog.Close className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-muted ring-1 ring-black/[0.05] transition-colors hover:text-foreground">
+                          <X size={15} weight="bold" />
+                        </Dialog.Close>
+                        <Dialog.Title className="pr-10 text-lg font-semibold tracking-tight text-foreground">
+                          {foldRows}
+                        </Dialog.Title>
+                        <ul className="mt-4 space-y-3.5">{rows}</ul>
+                      </Dialog.Popup>
+                    </Dialog.Portal>
+                  </Dialog.Root>
+                ) : null}
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 px-5 py-10">
@@ -485,6 +634,7 @@ export function Receipt({
   onAgain,
   record,
   session,
+  actions,
   children,
 }: {
   kind: ProductiveKind;
@@ -492,6 +642,12 @@ export function Receipt({
   note?: string;
   stats?: ReactNode;
   onAgain: () => void;
+  /**
+   * Replaces "Another set" / "Back to drills" — for a drill played inside
+   * another surface (the Roadmap), where the way on is that surface's, not
+   * the drill hub's.
+   */
+  actions?: ReactNode;
   /**
    * Log this set as a practice session, on mount. Omit it and the receipt
    * writes nothing — which is right for the career quiz and for a drill that
@@ -519,6 +675,12 @@ export function Receipt({
     save(record);
   }, [session, record, save]);
   const logged = active.logged;
+  const embedded = useContext(EmbeddedRun);
+  // Mount is the run's end, whichever drill of the run drew the receipt.
+  const finished = embedded?.finished;
+  useEffect(() => {
+    finished?.();
+  }, [finished]);
   return (
     <ReceiptLayout
       eyebrow="Drill complete"
@@ -527,14 +689,21 @@ export function Receipt({
       note={note}
       stats={stats}
       actions={
-        <>
-          <button type="button" className={ACTION} onClick={onAgain}>
-            <ArrowCounterClockwise size={16} weight="bold" /> Another set
+        actions ??
+        (embedded ? (
+          <button type="button" className={ACTION} onClick={embedded.leave}>
+            {embedded.backLabel}
           </button>
-          <Link href={kind.back ?? `/drills/${kind.skill}`} className={GHOST}>
-            Back to drills
-          </Link>
-        </>
+        ) : (
+          <>
+            <button type="button" className={ACTION} onClick={onAgain}>
+              <ArrowCounterClockwise size={16} weight="bold" /> Another set
+            </button>
+            <Link href={kind.back ?? `/drills/${kind.skill}`} className={GHOST}>
+              Back to drills
+            </Link>
+          </>
+        ))
       }
     >
       {children}
@@ -566,6 +735,7 @@ export function ReceiptLayout({
   stats,
   actions,
   children,
+  width = "narrow",
 }: {
   eyebrow: string;
   eyebrowClass: string;
@@ -574,14 +744,27 @@ export function ReceiptLayout({
   stats?: ReactNode;
   actions: ReactNode;
   children?: ReactNode;
+  /** `wide` is a quiz result that lays its plates out in a grid. */
+  width?: "narrow" | "wide";
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 px-5 py-10">
+      <div
+        className={cn(
+          "mx-auto flex w-full flex-1 flex-col justify-center gap-6 px-5 py-10",
+          width === "wide" ? "max-w-6xl" : "max-w-xl",
+        )}
+      >
         <div className="space-y-1.5">
           <p className={cn("text-xs font-bold uppercase tracking-wider", eyebrowClass)}>{eyebrow}</p>
-          <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
-          {note && <p className="text-sm leading-relaxed text-muted">{note}</p>}
+          <h2 className={cn("font-semibold tracking-tight", width === "wide" ? "text-3xl sm:text-4xl" : "text-2xl")}>
+            {title}
+          </h2>
+          {note && (
+            <p className={cn("text-sm leading-relaxed text-muted", width === "wide" && "max-w-2xl sm:text-base")}>
+              {note}
+            </p>
+          )}
         </div>
         {stats && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{stats}</div>}
         {children}

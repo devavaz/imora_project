@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * One client cache for lesson completion, shared by all four surfaces.
+ * One client cache for lesson completion, shared by all three surfaces.
  *
- * Courses, admission packages, `/grammar` and The Road read and write the
+ * Courses, admission packages and the Roadmap read and write the
  * same map (`profiles/{uid}.courseProgress`), so they must not each keep their
  * own copy of it — a package lesson finished in one tab has to darken the tick
  * everywhere. The query key stays `["courseProgress"]` because the courses

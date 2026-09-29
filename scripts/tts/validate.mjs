@@ -42,6 +42,7 @@ import { loadEpisode, loadEpisodes } from "../lib/tts-episodes.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const DIR = path.join(ROOT, "src/data/tts/scripts");
+const STRICT = process.argv.includes("--strict") || process.env.VALIDATE_STRICT === "1";
 
 // ── grader-identical normalisation ──────────────────────────────────────────
 const norm = (v) => String(v).trim().toLowerCase().replace(/\s+/g, " ");
@@ -529,7 +530,15 @@ function checkCompletionLayoutVariety(g, type, errs, warns, filePath) {
   // `isLegacyEasyInventory` already draws the line in that broader place; the
   // two rules were answering the same question two different ways.
   const scriptId = path.basename(filePath, ".json");
-  const isNew = !isLegacyEasyInventory(scriptId);
+  // A rewrite saved as a new version (`<id>-v2`, `basedOn: <id>`) is the same
+  // drill, not a new shape in the inventory — judge it as its original.
+  let basedOn = null;
+  try {
+    basedOn = JSON.parse(fs.readFileSync(filePath, "utf8")).basedOn || null;
+  } catch {
+    /* unreadable here means it fails elsewhere */
+  }
+  const isNew = !isLegacyEasyInventory(basedOn || scriptId);
 
   const verdict = layoutVarietyVerdict(classified.kind, classified.layout, peers, allowed, {
     isNew,
@@ -588,6 +597,14 @@ function isLegacyEasyInventory(scriptId) {
 function loadPeerMapPrompts(selfPath) {
   const dir = path.dirname(selfPath);
   const peers = [];
+  // A drill and its own `-v2` rewrite share a venue on purpose — never peers.
+  const selfId = path.basename(selfPath, ".json");
+  let selfBasedOn = null;
+  try {
+    selfBasedOn = JSON.parse(fs.readFileSync(selfPath, "utf8")).basedOn || null;
+  } catch {
+    /* compared as-is */
+  }
   let files;
   try {
     files = fs.readdirSync(dir).filter((f) => f.endsWith(".json"));
@@ -599,6 +616,8 @@ function loadPeerMapPrompts(selfPath) {
     if (path.resolve(fp) === path.resolve(selfPath)) continue;
     try {
       const j = JSON.parse(fs.readFileSync(fp, "utf8"));
+      const peerId = f.replace(/\.json$/, "");
+      if (peerId === selfBasedOn || j.basedOn === selfId || (selfBasedOn && j.basedOn === selfBasedOn)) continue;
       const g = j.drill?.group || j.group;
       const types = j.drill?.groups?.map((x) => x.type) || (g?.type ? [g.type] : []);
       const isMap = types.some((t) => t === "map_labeling" || t === "diagram_labeling") ||
@@ -812,19 +831,46 @@ function validate(file) {
     if (!turns[i].speaker || !cast.has(turns[i].speaker)) errs.push(`turn ${i} speaker "${turns[i].speaker}" not in the cast`);
     if (!String(turns[i].text || "").trim()) errs.push(`turn ${i} has empty text`);
   }
+  // Optional per-turn delivery hint, rendered as a Fish S2 tag ("[uncertain] …").
+  // Sparse on purpose: a tag on every line makes speakers sound acted.
+  {
+    const TONES = new Set(["happy","calm","confident","surprised","curious","uncertain","doubtful","confused","hesitant","relieved","apologetic","worried","amused","thoughtful","warm","friendly","excited","disappointed","sighing","chuckling","soft","emphasis","hurried","polite"]);
+    const toned = turns.filter((t) => t.tone != null);
+    for (const [i, t] of turns.entries()) {
+      if (t.tone == null) continue;
+      if (t.speaker === "Narrator") errs.push(`turn ${i}: the Narrator never takes a tone`);
+      else if (!TONES.has(String(t.tone).toLowerCase())) errs.push(`turn ${i}: tone "${t.tone}" is not one of ${[...TONES].join(", ")}`);
+      if (/\[[a-z -]+\]/i.test(String(t.text))) errs.push(`turn ${i}: put delivery in "tone", never as [tags] inside text (the transcript shows text verbatim)`);
+    }
+    const speaking = turns.filter((t) => t.speaker !== "Narrator").length;
+    if (speaking && toned.length > Math.ceil(speaking / 5)) {
+      warns.push(`${toned.length} toned turns of ${speaking} — keep "tone" to moments that need it (≤ 1 in 5)`);
+    }
+  }
   const transcript = turns.map((t) => t.text || "").join(" ");
   // Answers are heard in the dialogue, never in the Narrator's "questions 1 to 10"
   // boilerplate — exclude Narrator turns so that intro text can't false-match
   // (e.g. answer "ten" colliding with "questions one to ten") or skew ordering.
   const nonNarrTurns = turns.filter((t) => t.speaker !== "Narrator");
   const answerText = nonNarrTurns.map((t) => t.text || "").join(" ");
+  // For counting how often an answer is spoken: drop digit-by-digit dictation
+  // ("zero, seven, seven, zero…"), or an answer of "seven" is counted inside
+  // every phone number and the drill can never pass.
+  const DIGIT_WORD = "(?:zero|oh|nought|one|two|three|four|five|six|seven|eight|nine|double|\\d)";
+  const countText = answerText.replace(new RegExp(`\\b${DIGIT_WORD}(?:\\s*,\\s*${DIGIT_WORD}){2,}\\b`, "gi"), " ");
   const nonNarrWords = answerText.split(/\s+/).filter(Boolean).length;
   const difficulty = ["easy", "medium", "hard"].includes(s.difficulty) ? s.difficulty : "easy";
   const scriptId = path.basename(file, ".json");
-  const isBeginnerGate = difficulty === "easy" && !isLegacyEasyInventory(scriptId);
+  // A `-v2` rewrite (`basedOn`) stands in the inventory where its original does.
+  const inventoryId = s.basedOn || scriptId;
+  const isBeginnerGate = difficulty === "easy" && !isLegacyEasyInventory(inventoryId);
   // Quality rules added after the Cambridge 14-19 study gate on this: brand-new
   // scripts must meet them, existing published/tracked inventory only warns.
-  const isNewScript = !isLegacyEasyInventory(scriptId);
+  const isNewScript = !isLegacyEasyInventory(inventoryId);
+  // --strict (used by the rewrite pipeline): a rewritten script is new work and
+  // must meet every quality rule a brand-new script does. Length stays on the
+  // legacy footing — the rewrite keeps each drill's existing duration.
+  const qualityGate = isNewScript || STRICT;
   /** Per-answer spoken counts, for the script-level repetition nudge below. */
   const answerHits = [];
 
@@ -954,6 +1000,19 @@ function validate(file) {
       }
     }
 
+    // ── letter-key balance ── a student who notices "it's usually A" stops listening.
+    {
+      const letters = Object.values(answers).flat().map((a) => String(a).trim().toUpperCase()).filter((a) => /^[A-H]$/.test(a));
+      if (letters.length >= 4 && type !== "map_labeling" && type !== "diagram_labeling") {
+        const tally = {};
+        for (const l of letters) tally[l] = (tally[l] || 0) + 1;
+        const [top, n] = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
+        if (n > letters.length / 2) {
+          (STRICT ? errs : warns).push(`answer key leans on ${top} (${n} of ${letters.length}) — spread the correct letters so no letter is the key for more than half`);
+        }
+      }
+    }
+
     // ── per-type answer validity ──
     if (type === "multiple_choice") {
       for (const it of items) {
@@ -1035,12 +1094,12 @@ function validate(file) {
               const raw = String(one).trim();
               if (!raw || wordCount(raw) > 3) continue;
               const escaped = raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-              const hits = (answerText.match(new RegExp(`\\b${escaped}\\b`, "gi")) || []).length;
+              const hits = (countText.match(new RegExp(`\\b${escaped}\\b`, "gi")) || []).length;
               if (hits > bestHits) bestHits = hits;
               if (hasDigit(raw)) {
                 const d = digitsOf(raw);
                 if (d) {
-                  const digitHits = (answerText.match(new RegExp(d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) || []).length;
+                  const digitHits = (countText.match(new RegExp(d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) || []).length;
                   if (digitHits > bestHits) bestHits = digitHits;
                 }
               }
@@ -1051,11 +1110,14 @@ function validate(file) {
             // repetition that made scripts read as generated, not a second
             // mention that helps a learner catch the word.
             //
-            //   easy   target 2, free up to 3, ERROR at 5+
-            //   medium target 1, free up to 2, ERROR at 4+
+            //   easy   target 2, free up to 3, ERROR at 4+
+            //   medium target 1, free up to 2, ERROR at 3+
             //   hard   target 1, free up to 2, ERROR at 3+   (exam-real)
+            // The "free" headroom exists for incidental hits (answer "library" vs
+            // "a notice in the library"), not for a state → echo → confirm chain;
+            // the script-level average below is what catches that chain.
             const want = difficulty === "easy" ? 2 : 1;
-            const ceiling = difficulty === "easy" ? 4 : difficulty === "medium" ? 3 : 2;
+            const ceiling = difficulty === "easy" ? 3 : 2;
             const label = `answer ${n} ("${vals.join('" / "')}")`;
             answerHits.push(bestHits);
             if (bestHits > ceiling) {
@@ -1063,7 +1125,7 @@ function validate(file) {
                 `${difficulty}: ${label} is spoken ${bestHits}x — at most ${ceiling}x. ` +
                 `Repeating an answer four or five times is the loudest generated-script tell; ` +
                 `state it, let one speaker react, move on.`;
-              (isNewScript ? errs : warns).push(msg);
+              (qualityGate ? errs : warns).push(msg);
             } else if (bestHits > 0 && bestHits < want) {
               const msg = `easy: ${label} is spoken only once`;
               if (isBeginnerGate) {
@@ -1164,7 +1226,7 @@ function validate(file) {
         // Only fail on exact anchors. A letter answer is located by the words of
         // its option, which can legitimately appear early for another reason, so
         // that reading is reported for a human rather than trusted.
-        if (seq.every((q) => q.exact)) (isNewScript ? errs : warns).push(msg);
+        if (seq.every((q) => q.exact)) (qualityGate ? errs : warns).push(msg);
         else warns.push(`${msg} (located via option wording — confirm against the script)`);
       }
     }
@@ -1184,13 +1246,14 @@ function validate(file) {
     COMMA_SPELL_RE,                                                              // spelled-out word (B, R, E, N…)
     /\bnot\b.+\b(it'?s|but)\b/i,                                                 // rejected distractor
   ];
-  // A drill can stay under the per-answer ceiling and still repeat everything.
-  // Nudge (warn only) when the whole script sits well above its target.
+  // A drill can stay under the per-answer ceiling and still repeat everything
+  // (every answer stated, echoed and confirmed = 3x across the board). That is
+  // the pattern learners notice, so it is an ERROR for new scripts.
   if (answerHits.length >= 3) {
     const avg = answerHits.reduce((a, b) => a + b, 0) / answerHits.length;
     const target = difficulty === "easy" ? 2 : 1;
-    if (avg > target + 1) {
-      warns.push(
+    if (avg > target + 0.4) {
+      (qualityGate ? errs : warns).push(
         `answers are repeated ${avg.toFixed(1)}x on average (target ~${target}x for ${difficulty}) — ` +
           `real IELTS says each answer about once; trim the extra echoes`,
       );
@@ -1248,7 +1311,7 @@ function validate(file) {
         `speech reads as written prose — ${per1000.toFixed(1)} contractions per 1000 words ` +
         `(real IELTS ~50, floor 18). Use I'm / that's / we'll / don't instead of ` +
         `"I am phoning", "That is fine", "I will pay"`;
-      (isNewScript ? errs : warns).push(msg);
+      (qualityGate ? errs : warns).push(msg);
     } else if (per1000 < 28) {
       warns.push(`only ${per1000.toFixed(1)} contractions per 1000 words — real IELTS speech runs ~50`);
     }
@@ -1256,19 +1319,21 @@ function validate(file) {
     // Uncontracted formal forms in dialogue are the specific offenders.
     const stiff = (answerText.match(/\b(?:I am|that is|it is|I will|we will|you are|do not|does not|cannot|I have|we have)\b/g) || []).length;
     if (1000 * stiff / nonNarrWords > 12) {
-      warns.push(
+      (STRICT ? errs : warns).push(
         `${stiff} uncontracted forms ("I am", "that is", "I will") — contract them unless the speaker is emphasising`,
       );
     }
 
     // Real conversations breathe: about one turn in eight is a short reply.
-    if (nonNarrTurns.length >= 12) {
+    // A lecture or tour (one speaker) has no one to reply to — skip it there.
+    const talkers = new Set(nonNarrTurns.map((t) => t.speaker));
+    if (nonNarrTurns.length >= 12 && talkers.size >= 2) {
       const short = nonNarrTurns.filter(
         (t) => String(t.text || "").trim().split(/\s+/).filter(Boolean).length <= 4,
       ).length;
       const pct = (100 * short) / nonNarrTurns.length;
       if (pct < 5) {
-        warns.push(
+        (STRICT ? errs : warns).push(
           `only ${pct.toFixed(0)}% of turns are short replies (real IELTS ~13%) — ` +
             `add "Right.", "Sure.", "Oh, lovely.", "Sorry?"`,
         );
@@ -1278,13 +1343,13 @@ function validate(file) {
     // Nobody in a real recording is certain about everything.
     const hedges = (answerText.match(/\b(?:I think|I'?m not sure|maybe|probably|perhaps|presumably|I suppose|I'?d say|sort of|kind of|roughly|something like|or so|a bit|quite a|more or less|I guess)\b/gi) || []).length;
     if (hedges === 0) {
-      warns.push('no hedging anywhere ("I think", "maybe", "about") — every speaker sounds scripted');
+      (STRICT ? errs : warns).push('no hedging anywhere ("I think", "maybe", "about") — every speaker sounds scripted');
     }
 
     // Over-enthusiasm is a generated-script signature.
     const gush = (answerText.match(/\b(?:perfect|wonderful|excellent|fantastic|brilliant)\b/gi) || []).length;
     if (gush > 2) {
-      warns.push(
+      (STRICT ? errs : warns).push(
         `${gush}x "perfect/wonderful/excellent/fantastic/brilliant" — real IELTS uses these sparingly, keep to 2`,
       );
     }
@@ -1292,7 +1357,7 @@ function validate(file) {
     // Staff narrating their own paperwork never happens in real recordings.
     const adminNarration = (answerText.match(/\blet me (?:mark|log|put you down|note|record) \b/gi) || []).length;
     if (adminNarration) {
-      warns.push(`${adminNarration}x admin narration ("Let me mark you down…") — real staff just say "Right, beginners."`);
+      (STRICT ? errs : warns).push(`${adminNarration}x admin narration ("Let me mark you down…") — real staff just say "Right, beginners."`);
     }
   }
 
@@ -1314,7 +1379,7 @@ function validate(file) {
 }
 
 // ── collect files ──
-let args = process.argv.slice(2);
+let args = process.argv.slice(2).filter((a) => a !== "--strict");
 let files;
 if (args.length) {
   files = args.map((a) => a.endsWith(".json") ? path.resolve(a) : path.join(DIR, `${a}.json`));

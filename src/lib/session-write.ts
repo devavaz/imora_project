@@ -4,6 +4,7 @@
  */
 import { createHash } from "crypto";
 import { db, FieldValue } from "@/lib/db";
+import { txGetAll, txGetOrCreate, type DocRef } from "@/lib/db/store";
 import {
   AGGREGATES_COLLECTION,
   COMPLETED_DRILLS_DOC,
@@ -19,7 +20,7 @@ import {
 import { computeSkillStats } from "@/lib/skill-stats";
 import { localDateString, profileTimeZone } from "@/lib/local-day";
 import { computeStreakAdvance, STREAK_MIN_PROBLEMS, type StreakData } from "@/lib/streak";
-import { applyRankedXp } from "@/lib/leaderboard/record";
+import { applyRankedXp, scoreRef } from "@/lib/leaderboard/record";
 import { currentSeason, SEASON_TZ } from "@/lib/leaderboard/season";
 import { DEFAULT_TIER } from "@/lib/leaderboard/leagues";
 import {
@@ -239,16 +240,49 @@ export async function writePracticeSession(
         .doc(`dedupe_${dedupeDocId(input.uid, dedupeKey)}`)
     : null;
 
+  const completedTestsRef = userRef
+    .collection(AGGREGATES_COLLECTION)
+    .doc(COMPLETED_TESTS_DOC);
+
   const result = await db.runTransaction(async (tx) => {
+    const seasonId = currentSeason().id;
     // Serialize a learner's submissions before reading any derived state.
     // SELECT FOR UPDATE cannot lock an absent row, so create the profile if
     // needed first. The unique-key claim also makes concurrent first sessions
-    // wait for each other; it never replaces an existing profile.
-    await tx.claim(userRef, {});
-    const profileTxSnap = await tx.get(userRef);
+    // wait for each other; it never replaces an existing profile. Claim and
+    // locking read are one round trip (`getOrCreate`).
+    const profileTxSnap = await txGetOrCreate(tx, userRef, {});
+
+    // The timezone that names today's activity row comes off this snapshot,
+    // read under the row lock — not a separate pre-transaction read.
+    const tz = profileTimeZone(profileTxSnap.exists ? profileTxSnap.data() : null);
+    const today = localDateString(tz);
+    const dailyRef = userRef.collection("dailyActivity").doc(today);
+
+    // Every other document this submit reads, fetched and row-locked in ONE
+    // statement (it used to be one `SELECT … FOR UPDATE` round trip each).
+    // Locks are taken in this order, all after the profile lock, which is what
+    // serializes a learner's writes. The ranked score doc is included so
+    // `applyRankedXp` finds it in the transaction cache; on a dedupe hit or a
+    // zero-XP session the extra locks are simply released at commit.
+    const wanted = [
+      dedupeRef,
+      recentRef,
+      dailyRef,
+      testKey ? completedTestsRef : null,
+      drillIds.length > 0 ? drillsRef : null,
+      baseXp > 0 ? scoreRef(seasonId, input.uid) : null,
+    ].filter((ref) => ref !== null);
+    const snaps = await txGetAll(tx, wanted);
+    const byPath = new Map(wanted.map((ref, i) => [ref.path, snaps[i]!]));
+    const readOf = (ref: DocRef | null) => (ref ? byPath.get(ref.path) ?? null : null);
+    const recentSnap = readOf(recentRef)!;
+    const dailyTxSnap = readOf(dailyRef)!;
+    const completedTestsSnap = testKey ? readOf(completedTestsRef) : null;
+    const drillsSnap = drillIds.length > 0 ? readOf(drillsRef) : null;
 
     if (dedupeRef) {
-      const prev = await tx.get(dedupeRef);
+      const prev = readOf(dedupeRef)!;
       if (prev.exists) {
         const prevData = prev.data()!;
         const prevAt = Date.parse(String(prevData.completedAt ?? 0));
@@ -263,22 +297,13 @@ export async function writePracticeSession(
       }
     }
 
-    const recentSnap = await tx.get(recentRef);
     const existing = (
       recentSnap.exists ? recentSnap.data()?.sessions : []
     ) as SessionFingerprint[];
 
     // Streak: crossing today's practice bar advances the streak in this same
-    // atomic write. The profile is read once, here, under the row lock — the
-    // timezone that names today's activity row comes off this snapshot, not a
-    // separate pre-transaction read of the same document (one Neon round trip
-    // fewer per session and exam submit; the same shape lessons/award uses).
-    // The profile lock was acquired before the dedupe and aggregate reads.
-    const tz = profileTimeZone(profileTxSnap.exists ? profileTxSnap.data() : null);
-    const today = localDateString(tz);
-    const dailyRef = userRef.collection("dailyActivity").doc(today);
+    // atomic write, from the profile read once above under the row lock.
     const problemInc = incomplete ? 0 : 1;
-    const dailyTxSnap = await tx.get(dailyRef);
     const problemsToday =
       (dailyTxSnap.exists ? Number(dailyTxSnap.data()?.problemsSolved) || 0 : 0) +
       problemInc;
@@ -291,13 +316,8 @@ export async function writePracticeSession(
 
     // Has this exact paper (or every drill in this set) been finished before?
     // Read from the same aggregates that already record it, so nothing new is
-    // stored to answer the question. Both reads happen here, before any write,
+    // stored to answer the question. Both were read above, before any write,
     // because the completed lists are appended to further down.
-    const completedTestsRef = userRef
-      .collection(AGGREGATES_COLLECTION)
-      .doc(COMPLETED_TESTS_DOC);
-    const completedTestsSnap = testKey ? await tx.get(completedTestsRef) : null;
-    const drillsSnap = drillIds.length > 0 ? await tx.get(drillsRef) : null;
     const doneDrillIds = (
       drillsSnap?.exists ? (drillsSnap.data()?.ids as string[]) : []
     ) ?? [];
@@ -334,7 +354,7 @@ export async function writePracticeSession(
         uid: input.uid,
         displayName: String(profileData.displayName || "Student"),
         tier: String(profileData.leagueTier || DEFAULT_TIER),
-        seasonId: currentSeason().id,
+        seasonId,
         xpEarned: xp_earned,
         today: localDateString(SEASON_TZ),
         nowIso: completedAt,

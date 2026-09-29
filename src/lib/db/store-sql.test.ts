@@ -171,10 +171,19 @@ describe("buildMergeSql — single-statement merge writes", () => {
     expect(params[2]).toBe(JSON.stringify({ a: 1 }));
   });
 
-  it("falls back to the JS path for dotted keys, arrayUnion and delete", () => {
-    expect(buildMergeSql("d", { "courseProgress.x": true }, [])).toBeNull();
-    expect(buildMergeSql("d", { ids: FieldValue.arrayUnion("a") }, [])).toBeNull();
-    expect(buildMergeSql("d", { gone: FieldValue.delete() }, [])).toBeNull();
-    expect(buildMergeSql("d", { "bad key": 1 }, [])).toBeNull();
+  it("drops a top-level key with jsonb -, keeping the rest of the merge", () => {
+    const params: unknown[] = ["a", "b"];
+    const expr = buildMergeSql("documents.data", { keep: 1, gone: FieldValue.delete() }, params);
+    expect(expr).toBe("(documents.data || $3::jsonb) - 'gone'::text");
+    expect(params[2]).toBe(JSON.stringify({ keep: 1 }));
+  });
+
+  it("falls back to the JS path for dotted keys and arrayUnion", () => {
+    const params: unknown[] = [];
+    expect(buildMergeSql("d", { "courseProgress.x": true }, params)).toBeNull();
+    expect(buildMergeSql("d", { ids: FieldValue.arrayUnion("a") }, params)).toBeNull();
+    expect(buildMergeSql("d", { "bad key": 1 }, params)).toBeNull();
+    // A refusal must not leave half-pushed parameters behind.
+    expect(params).toEqual([]);
   });
 });

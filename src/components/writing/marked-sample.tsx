@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, BookOpen, X } from "@phosphor-icons/react";
+import { ArrowRight, X } from "@phosphor-icons/react";
 
 import { overallFromCriteria } from "@/lib/ielts-rubric";
 import type { MarkKind, Segment, WritingSample } from "@/data/writing/samples";
@@ -297,8 +297,8 @@ export default function MarkedSample({
 /**
  * One mark's note, under the paragraph it was found in.
  *
- * It carries the correction and, for an error, the lesson that fixes it —
- * the two things a reader can do something with. Everything else the mark
+ * It carries the note and, for an error, the correction — the things a
+ * reader can do something with. Everything else the mark
  * knows is in the sentence above it.
  */
 function MarkNote({ mark, onClose }: { mark: Mark; onClose: () => void }) {
@@ -333,16 +333,6 @@ function MarkNote({ mark, onClose }: { mark: Mark; onClose: () => void }) {
         </p>
       )}
 
-      {mark.grammar && (
-        <Link
-          href={`/grammar/${mark.grammar.id}`}
-          className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-primary transition-colors hover:text-foreground"
-        >
-          <BookOpen size={13} weight="bold" />
-          {mark.grammar.title}
-          <ArrowRight size={12} weight="bold" />
-        </Link>
-      )}
     </div>
   );
 }

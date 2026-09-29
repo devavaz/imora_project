@@ -16,19 +16,9 @@ const CAMBRIDGE_BOOKS = ["./src/data/cambridge/books/**/*"];
  */
 const TTS_TIMINGS = ["./src/data/tts/timings/**"];
 /**
- * Grammar curriculum lesson bodies and the practice sets that follow them, both
- * read off disk (bodies.server.ts / practice.server.ts). Two globs, one const:
- * a lesson that ships without its exercises silently loses its practice gate.
- */
-const CURRICULUM_LESSONS = [
-  "./src/data/curriculum/lessons/**/*",
-  "./src/data/curriculum/exercises/**/*",
-];
-
-/**
  * Read at runtime by nothing. `src/` imports nothing from `scripts/`, `video/`
  * is gitignored render output. Do not globally exclude `*.md`: Next's file
- * tracing also drops curriculum `.mdx` bodies under that pattern.
+ * tracing also drops lesson `.mdx` bodies under that pattern.
  */
 const NEVER_AT_RUNTIME = [
   "./scripts/**/*",
@@ -55,7 +45,6 @@ const OTHER_CORPORA = [
   "./src/data/tts/**/*",
   "./src/data/courses/**/*",
   "./src/data/admission/**/*",
-  "./src/data/curriculum/**/*",
   "./src/data/drills/**/*",
   "./src/data/drill-maps/**/*",
   "./src/data/drill-diagrams/**/*",
@@ -67,6 +56,11 @@ const OTHER_CORPORA = [
 const nextConfig: NextConfig = {
   // Don't leak framework fingerprint; tiny response-size win.
   poweredByHeader: false,
+
+  // Dev only: lets a `cloudflared tunnel --url` share link load the dev
+  // server's scripts. Without it Next blocks them cross-origin and the page
+  // renders but never hydrates — no scroll state, no buttons.
+  allowedDevOrigins: ["*.trycloudflare.com"],
 
   // Neon HTTP/websocket driver must stay external — bundling it breaks TLS.
   serverExternalPackages: ["@neondatabase/serverless"],
@@ -93,24 +87,8 @@ const nextConfig: NextConfig = {
     "/api/cambridge-audio": CAMBRIDGE_BOOKS,
     "/api/admin/cambridge-assets": CAMBRIDGE_BOOKS,
     "/api/speaking/cues": CAMBRIDGE_BOOKS,
-    // The planner reads the book index for its catalog, and — since the plan
-    // can now schedule a grammar node — the curriculum lesson bodies too, to
-    // know which nodes are written. Without the second entry the directory is
-    // missing in the function, `writtenCurriculumIds()` returns nothing, and
-    // grammar simply never appears in a plan, silently and only in production.
-    "/api/planner/**": [...CAMBRIDGE_BOOKS, ...CURRICULUM_LESSONS],
-    "/grammar": CURRICULUM_LESSONS,
-    "/grammar/**": CURRICULUM_LESSONS,
-    // The lesson-XP route resolves a curriculum node by reading its body off
-    // disk — without this entry every `/curriculum` completion 400s in
-    // production while working fine locally.
-    "/api/lessons/**": CURRICULUM_LESSONS,
-    // Same reader, second door: the courses client still writes progress
-    // through /api/courses/lesson-progress, and `resolveLesson` reads a
-    // curriculum body off disk to validate the key. This entry was missing and
-    // went unnoticed because the `process.cwd()` trace bail was dragging the
-    // whole repo — lessons included — into the function by accident.
-    "/api/courses/**": CURRICULUM_LESSONS,
+    // The planner reads the book index for its catalog.
+    "/api/planner/**": CAMBRIDGE_BOOKS,
   },
 
   /**
@@ -154,7 +132,7 @@ const nextConfig: NextConfig = {
     "/api/cambridge-audio": OTHER_CORPORA,
     "/api/admin/cambridge-assets": OTHER_CORPORA,
     "/api/speaking/cues": OTHER_CORPORA,
-    "/api/planner/**": OTHER_CORPORA.filter((g) => !g.startsWith("./src/data/curriculum/")),
+    "/api/planner/**": OTHER_CORPORA,
     // Drill routes read the TTS manifest and answer timings, so `src/data/tts`
     // is the one corpus kept here; everything else is the same dead weight.
     "/api/drills/**": OTHER_CORPORA.filter((g) => !g.startsWith("./src/data/tts/")),
@@ -173,13 +151,20 @@ const nextConfig: NextConfig = {
     ],
   },
 
-  // Modern image formats — Next/Image will negotiate via Accept header.
   images: {
-    formats: ["image/avif", "image/webp"],
+    // WebP only. AVIF is ~20% smaller but far slower to encode, and each extra
+    // format is another billed transformation of every image.
+    formats: ["image/webp"],
     // Next 16 requires declared quality levels; most images use 75 (default),
     // a few logos use 100. Declaring them silences the build warning and bounds
     // the optimizer's output sizes.
     qualities: [75, 90, 100],
+    // Keep each resized image a week (the default is 4 hours) so Vercel
+    // transforms it about once instead of again every few hours — every image
+    // here is content that rarely changes. There is no way to purge this
+    // cache early, so a picture replaced at the *same* URL can show the old
+    // version for up to a week; upload a replacement under a new key.
+    minimumCacheTTL: 7 * 24 * 60 * 60,
     // Cambridge map/task images are served from the public Cloudflare R2 domain
     // (NEXT_PUBLIC_R2_PUBLIC_URL). Allow next/image to optimize them.
     // Wikimedia Commons hosts the public-domain/CC diagrams used by AI-generated
@@ -212,6 +197,8 @@ const nextConfig: NextConfig = {
   //  - Firebase Auth/Firestore client SDK → connect-src googleapis hosts
   //  - Google Analytics (components/GoogleAnalytics.tsx) → googletagmanager
   //    script + google-analytics beacons (connect + img fallback)
+  //  - Vercel Speed Insights → same-origin /_vercel/speed-insights/*, so
+  //    'self' already covers both the script and its beacon
   //  - Public R2 (*.r2.dev) → BBC audio, Cambridge images, karaoke timings
   //  - Presigned R2 (*.r2.cloudflarestorage.com) → /api/cambridge-audio 302 target
   //  - upload.wikimedia.org / firebasestorage / storage.googleapis → drill images
@@ -280,7 +267,7 @@ const nextConfig: NextConfig = {
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "X-Frame-Options", value: "SAMEORIGIN" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-      { key: "Permissions-Policy", value: "camera=(), geolocation=(), payment=(), microphone=(self)" },
+      { key: "Permissions-Policy", value: "camera=(self), geolocation=(), payment=(), microphone=(self)" },
       // Firebase Google popup auth needs to observe window.closed on the opener.
       { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
     ];
@@ -305,18 +292,29 @@ const nextConfig: NextConfig = {
       // rooms was a stop on the way to the shelf. Its URL keeps resolving
       // because it shipped in the sitemap and in the nav's prefetch list.
       { source: "/courses/all", destination: "/courses/ielts", permanent: false },
-      // The grammar path moved off /curriculum. Permanent (308) so the old URL
-      // hands its ranking over rather than competing with the new one — it has
-      // been in the sitemap, and it is what any existing link points at.
-      { source: "/curriculum", destination: "/grammar", permanent: true },
+      // The grammar course (/curriculum, then /grammar, and The Road at
+      // /general/grammar) was retired for the Roadmap. Permanent, so every
+      // lesson URL that was in the sitemap hands its ranking to the page that
+      // replaced it rather than 404ing.
+      // Speaking drills were retired; the Examiner room is the one speaking
+      // practice page left, and it moved to the top level.
+      // The Examiner room lives inside the daily Challenge now, as its Speaking
+      // step (the Speaking room). Not permanent: where speaking practice
+      // opens may move again, and a cached 308 would outlive that.
+      { source: "/examiner-room", destination: "/roadmap?open=speaking", permanent: false },
+      { source: "/drills/speaking", destination: "/roadmap?open=speaking", permanent: false },
+      { source: "/drills/speaking/:path*", destination: "/roadmap?open=speaking", permanent: false },
+      { source: "/curriculum", destination: "/roadmap", permanent: true },
+      { source: "/grammar", destination: "/roadmap", permanent: true },
+      { source: "/grammar/:path*", destination: "/roadmap", permanent: true },
+      { source: "/general/grammar", destination: "/roadmap", permanent: true },
       // The career map moved off /kasb. Permanent, and the wildcard matters
-      // more here than it did for /grammar: every field and every one of the
+      // because every field and every one of the
       // ~890 job pages was in the sitemap under the old prefix, so the whole
       // subtree has ranking to hand over, not just the hub. Everything behind
       // the route still says `kasb` on purpose — `src/data/kasb/**`,
       // `src/lib/kasb/**`, `/api/kasb/*`, the `imora.kasb.*` storage keys and
-      // the `kasb:*` scripts — the same split /grammar keeps over
-      // `src/data/curriculum/**`. The URL is a name; the key is a record.
+      // the `kasb:*` scripts. The URL is a name; the key is a record.
       { source: "/kasb", destination: "/job", permanent: true },
       { source: "/kasb/:path*", destination: "/job/:path*", permanent: true },
       // Attempts are the whole of /progress, so the extra segment was a hub

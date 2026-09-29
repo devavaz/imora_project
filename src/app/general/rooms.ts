@@ -1,6 +1,5 @@
 import {
   Books,
-  PenNib,
   Cards,
   Microphone,
   Headphones,
@@ -51,20 +50,6 @@ export const ROOMS: Room[] = [
       "Levels that start at zero and stop when English has stopped being the hard part.",
       "Practice attached to the lesson, so it is not a second chore you skip.",
     ],
-  },
-  {
-    slug: "grammar",
-    title: "The Road",
-    navLabel: "The Road",
-    icon: PenNib,
-    tint: "text-violet-500",
-    blurb: "The structures that actually cause errors — not a reference nobody reads.",
-    coming: [
-      "One structure per session, taught from the sentences learners really get wrong.",
-      "Explanations in plain language, with the rule after the example rather than before it.",
-      "Drills that stop as soon as you have it, instead of running to a fixed count.",
-    ],
-    live: true,
   },
   {
     slug: "words",

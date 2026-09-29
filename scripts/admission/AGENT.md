@@ -396,6 +396,63 @@ between a package a student finishes and one they abandon in lesson three.
 
 ---
 
+## Plain-reading rewrite (`admission:plain`)
+
+The generated lessons were accurate and unreadable: ~1,600 words, a decree number
+in every other sentence, one skeleton for every lesson in every country. Readers
+could not come away with the main ideas. `plain-rewrite.mjs` rewrites a package
+for reading, not research:
+
+- The only fact source is the lesson body as verified, frozen to
+  `.tmp/admission-plain/<pkg>/source/` on first run. A figure the source never
+  states rejects the reply; so does copying more than 20% of its 6-word runs
+  (the first trial came back as a paraphrase — same tables, same order).
+- Each lesson declares `plain.form` (a Q&A, a month-by-month calendar, a budget
+  built line by line, myth versus reality…) and `plain.owns` (the topics only it
+  teaches) in the plan. Without both, the model converges on one shape again and
+  re-teaches the same fact in three lessons.
+- 750–1,050 words, one table *or* one stats block, minutes derived from words.
+  The per-package test floor went from 12 to 5 minutes for this reason.
+- Review the dry run by hand before `--write`, then `admission:build`. On Italy
+  the review caught one meaning shift (a Universitaly deadline restated as an
+  admission deadline) and one garbled transit rule; neither guard can see those.
+
+Italy is done, and restructured: 7 lessons instead of 10, each tagged with a
+`stage` (choose / fund / apply / arrive) that the package page draws as "Your
+application year". Lessons merged with `plain.from` keep their facts and their
+citations. A country package also gets an optional `glance` in `packages.tsx`
+(the "At a glance" card); every figure on it must already be in a lesson.
+
+**The lesson count follows the content, with a floor of 7.** Italy's 7 is not a
+target: the planner (`admission:plain-plan`) sees each lesson's research size —
+words, key facts, sources — and keeps a lesson whose research is rich and its own.
+Early plans without a `why` came from a prompt that anchored on Italy's 7 and
+folded rich lessons together.
+
+**Check what the rewrite lost with `admission:plain-coverage -- <pkg>`** before
+`--write`. The guards stop a rewrite adding facts, never losing them; this lists
+every fee, sum, deadline and language level from the verified lessons whose
+figure appears nowhere in the rewrite. Some hits are noise (an address, an
+example); a real loss is redone with `--only=<slug> --force`, and the writer's
+prompt now carries that lesson's key facts.
+
+The steps every country shares — the 12-month plan, English certificates, bank
+statements, apostille and translation, the visa file — now live once, in the
+`application-path` package ("Ariza yo’li"). A country lesson points there in one
+sentence instead of re-teaching them; `plainShared` in the plan tells the writer.
+
+**Fact-check the load-bearing claims with Parallel before `--write`.** On the
+first two packages it caught what no guard here can: Italy's visa money figure
+was the previous year's (EUR 6,079.45 is 2024/25; embassies list EUR 10,179.85
+for 2026/27), the DSU minimum grant and two regional deadlines were a year or a
+day off, the Tashkent embassy takes study visas itself through Prenot@Mi (not
+through a visa centre), and several shared-lesson figures (a refusal rate, a
+student count, test prices) had no official source at all. Send each claim as
+its own Parallel task, concurrently, and add the official URL it returns to
+`sources/<pkg>.json` when a figure changes.
+
+Countries without a `plain` plan still carry the dense original.
+
 ## Rules
 
 - **No visible citations in the prose.** A "Manbalar" footer breaks the reading

@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import TaskTypePlayer from "@/components/drills/productive/task-player";
 import { findTaskType, taskTypes } from "@/data/drills/productive/task-types";
 import { taskTypeContent } from "@/data/drills/productive/session";
+import { canUseProFeature } from "@/lib/pro/session";
+import { freeWritingContent } from "@/lib/pro/writing";
 
 type Params = { type: string };
 
@@ -26,7 +28,10 @@ export default async function WritingTask1Page({ params }: { params: Promise<Par
   const def = findTaskType(1, type);
   if (!def) notFound();
   // Resolved here so the corpus never reaches the browser: `session.ts` reads
-  // `task-content.ts`, which barrels every set on the paper. This page is
-  // statically generated, so the slice is built once at build time.
-  return <TaskTypePlayer type={def} content={await taskTypeContent(1, def.slug)} />;
+  // `task-content.ts`, which barrels every set on the paper. The page reads
+  // the session for the Pro gate, so it renders per request.
+  // Free readers get the type's first topic; the rest arrive emptied.
+  const content = await taskTypeContent(1, def.slug);
+  const isPro = await canUseProFeature();
+  return <TaskTypePlayer type={def} content={isPro ? content : freeWritingContent(content)} isPro={isPro} />;
 }

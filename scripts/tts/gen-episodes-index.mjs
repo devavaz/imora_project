@@ -57,6 +57,23 @@ export function buildIndex() {
       listeningContext: cleanListeningTitle(d.listening?.context) || "",
     });
   }
+  // A rewrite ships as `<id>-v2` (then -v3 …) beside the original. Once the
+  // new version is live, lists show it instead; the old row stays so links
+  // and saved progress still open the old drill.
+  const versionOf = (id) => {
+    const m = /^(.*)-v(\d+)$/.exec(id);
+    return m ? { base: m[1], v: Number(m[2]) } : { base: id, v: 1 };
+  };
+  const latest = new Map();
+  for (const r of rows) {
+    const { base, v } = versionOf(r.id);
+    const cur = latest.get(base);
+    if (!cur || v > versionOf(cur).v) latest.set(base, r.id);
+  }
+  for (const r of rows) {
+    const newest = latest.get(versionOf(r.id).base);
+    if (newest !== r.id) r.replacedBy = newest;
+  }
   return rows;
 }
 

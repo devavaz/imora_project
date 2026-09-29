@@ -8,8 +8,10 @@
  * 1512 x 982 CSS page, so the next person can re-check the work rather than
  * re-guess it:
  *
- *   group heading   "Questions 1–7" bold 16/22, instruction 16/22 under it at
- *                   +6px, handout title bold 17px at +20px, content at +16px
+ *   group heading   "Questions 1–7" bold 19/26, instruction 16/24 under it at
+ *                   +12px split into paragraphs 14px apart (the TRUE / FALSE /
+ *                   NOT GIVEN key as a two-column legend), handout title bold
+ *                   17px at +20px, content at +28px
  *   answer box      144 x 23, square, 1px #535353, bold black, 2px #568cc3 ring
  *   note rows       16/24 solid — one `•` bullet every 24px at a 34px indent
  *   table           1px black grid, WHITE header row, bold first column
@@ -19,10 +21,10 @@
  *                   through to typed blanks)
  *   map / plan      image left, radio MATRIX right (rows x letter columns) —
  *                   not a dropdown, which is the single biggest tell
- *   choice rows     44px apart, native radio/checkbox, visible A/B/C labels,
- *                   full-width #e9e9e9 band on hover
- *   question number plain bold, except the current one which gets a 1px #568cc3
- *                   box — the only blue on the page besides input focus
+ *   choice rows     46px tall, 18px native radio/checkbox, visible A/B/C labels,
+ *                   #e9e9e9 band on hover, #e3edf8 band on the row you chose
+ *   question number bold in a 30px rounded box, #d4d4d4 at rest, #568cc3 on
+ *                   the question you are on; questions 36px apart
  *
  * Types the player renders no differently from our default surface (matching,
  * TFNG, …) fall through to the shared `QuestionRenderer`.
@@ -43,7 +45,7 @@ import { AdminImageSlot } from "@/components/AdminImageSlot";
 // initial CD chunk. ContextBlock is the common handout path; QuestionRenderer
 // is fallthrough-only and loaded via `next/dynamic` below.
 import { resolveRenderType } from "./reading/question-type";
-import { renderInstructions } from "./reading/instructions";
+import { InstructionBlocks, renderInstructions } from "./reading/instructions";
 import {
   contextCoveredNumbers,
   hasAnswerBlank,
@@ -82,7 +84,9 @@ const CD = {
   focus: "#568cc3", // focus ring / current-question outline
   chip: "#767676", // word-bank chip border
   band: "#e9e9e9", // hovered choice row
-  bandOn: "#dcdcdc", // pressed / selected choice row
+  bandOn: "#dcdcdc", // pressed choice row
+  picked: "#e3edf8", // the row you chose, before marking
+  numberRule: "#d4d4d4", // resting question-number box
   ok: "#1a7f45",
   bad: "#c0392b",
 } as const;
@@ -122,8 +126,8 @@ export type CdQuestionsProps = {
 /* ------------------------------------------------------------------ */
 
 /**
- * The question number. Plain bold everywhere except the question you are on,
- * which the player boxes in blue — how a candidate keeps their place.
+ * The question number, boxed so it reads as an anchor next to a long statement.
+ * The question you are on turns the box blue — how a candidate keeps their place.
  */
 function CdNumber({
   children,
@@ -134,11 +138,11 @@ function CdNumber({
 }) {
   return (
     <span
-      className={cn(
-        "inline-flex h-[26px] shrink-0 items-center justify-center px-[5px] text-[16px] font-bold leading-none text-black",
-        active ? "border" : "border border-transparent",
-      )}
-      style={active ? { borderColor: CD.focus } : undefined}
+      className="inline-flex h-[30px] min-w-[30px] shrink-0 items-center justify-center rounded-[4px] border bg-white px-[7px] text-[16px] font-bold leading-none text-black"
+      style={{
+        borderColor: active ? CD.focus : CD.numberRule,
+        boxShadow: active ? `0 0 0 1px ${CD.focus}` : undefined,
+      }}
     >
       {children}
     </span>
@@ -173,8 +177,8 @@ function CdHeading({
   const centerTitle = groupCentersTitle(group, showTitle);
 
   return (
-    <div className="text-[16px] leading-[22px] text-black">
-      <h4 className="font-bold">
+    <div className="text-[16px] leading-[24px] text-black">
+      <h4 className="text-[19px] font-bold leading-[26px]">
         {group.range[0] === group.range[1] ? (
           <>Question {group.range[0]}</>
         ) : (
@@ -184,12 +188,10 @@ function CdHeading({
         )}
       </h4>
       {group.instructions && (
-        <p className="mt-[6px] whitespace-pre-line">
-          {renderInstructions(group.instructions)}
-        </p>
+        <InstructionBlocks text={group.instructions} className="mt-[12px]" />
       )}
       {group.wordLimit && !limitInInstructions && (
-        <p className="mt-[6px] font-bold uppercase">{group.wordLimit}</p>
+        <p className="mt-[14px] font-bold uppercase">{group.wordLimit}</p>
       )}
       {showTitle && title && (
         <h5
@@ -230,7 +232,7 @@ function CdGroup({
       )}
     >
       <CdHeading group={group} showTitle={showTitle} />
-      <div className="mt-[16px]">{children}</div>
+      <div className="mt-[28px]">{children}</div>
     </div>
   );
 }
@@ -277,18 +279,21 @@ function CdChoiceRow({
   review?: CdRowReview;
 }) {
   const mark = review ? ROW_REVIEW_LABEL[review] : null;
+  // Before marking, the chosen row keeps a tint so a candidate scanning back
+  // up the pane sees their answers at a glance, not only a 13px dot.
+  const picked = !mark && checked;
   return (
     <label
       className={cn(
-        "flex select-none items-start gap-[13px] px-[14px] py-[10px] text-[16px] leading-[22px] text-black transition-colors",
+        "flex select-none items-start gap-[14px] rounded-[4px] px-[14px] py-[12px] text-[16px] leading-[22px] text-black transition-colors",
         disabled ? "cursor-default" : "cursor-pointer",
-        !disabled && "hover:bg-[var(--cd-band)] active:bg-[var(--cd-band-on)]",
+        !disabled && !picked && "hover:bg-[var(--cd-band)] active:bg-[var(--cd-band-on)]",
       )}
       style={
         {
           "--cd-band": CD.band,
           "--cd-band-on": CD.bandOn,
-          backgroundColor: mark?.band,
+          backgroundColor: mark?.band ?? (picked ? CD.picked : undefined),
         } as React.CSSProperties
       }
     >
@@ -298,8 +303,8 @@ function CdChoiceRow({
         checked={checked}
         onChange={onSelect}
         disabled={disabled}
-        className="mt-[4px] h-[13px] w-[13px] shrink-0"
-        style={{ accentColor: "#333333" }}
+        className="mt-[2px] h-[18px] w-[18px] shrink-0"
+        style={{ accentColor: CD.focus }}
       />
       {optionLabel && (
         <span data-option-label className="shrink-0 font-bold">
@@ -1170,7 +1175,7 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
             {group.items.map((item) => (
               <li
                 key={item.number}
-                className="flex gap-2 py-[6px] pl-[34px] text-[16px] leading-[24px] text-black"
+                className="flex gap-2 py-[10px] pl-[34px] text-[16px] leading-[28px] text-black"
               >
                 <span className="w-4 shrink-0" aria-hidden>
                   •
@@ -1250,7 +1255,7 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
           : (["YES", "NO", "NOT GIVEN"] as const);
       return (
         <CdGroup group={group} showTitle>
-          <div className="space-y-[26px]">
+          <div className="space-y-[36px]">
             {group.items.map((item) => {
               const val =
                 typeof answers[item.number] === "string"
@@ -1263,13 +1268,13 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
                   ref={(el) => registerQuestionRef(item.number, el)}
                   onClick={() => setActiveQuestion(item.number)}
                 >
-                  <div className="flex items-start gap-[10px] text-[16px] leading-[26px] text-black">
+                  <div className="flex items-start gap-[14px] text-[16px] leading-[26px] text-black">
                     <CdNumber active={activeQuestion === item.number}>
                       {item.number}
                     </CdNumber>
                     <p className="min-w-0 flex-1 pt-[2px]">{item.prompt}</p>
                   </div>
-                  <div className="mt-[8px] -ml-[14px]">
+                  <div className="mt-[14px] -ml-[14px] space-y-[4px]">
                     {verdicts.map((verdict) => {
                       const isRight = submitted && isAnswerCorrect(verdict, correct);
                       const chosen = val === verdict;
@@ -1314,7 +1319,7 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
     case "multiple_choice": {
       return (
         <CdGroup group={group} showTitle>
-          <div className="space-y-[26px]">
+          <div className="space-y-[36px]">
             {group.items.map((item) => {
               const isExample = !!item.example;
               const val = isExample
@@ -1330,7 +1335,7 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
                   ref={isExample ? undefined : (el) => registerQuestionRef(item.number, el)}
                   onClick={isExample ? undefined : () => setActiveQuestion(item.number)}
                 >
-                  <div className="flex items-start gap-[10px] text-[16px] leading-[26px] text-black">
+                  <div className="flex items-start gap-[14px] text-[16px] leading-[26px] text-black">
                     {isExample ? (
                       <span className="inline-flex shrink-0 items-center text-[16px] font-bold leading-none text-black">
                         Example:
@@ -1344,7 +1349,7 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
                       {extractStem(item.prompt, opts)}
                     </p>
                   </div>
-                  <div className="mt-[8px] -ml-[14px]">
+                  <div className="mt-[14px] -ml-[14px] space-y-[4px]">
                     {opts.map((opt) => {
                       const isRight =
                         !isExample && submitted && isAnswerCorrect(opt.label, correct);
@@ -1437,7 +1442,7 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
             onClick={() => setActiveQuestion(group.range[0])}
           >
             {first?.prompt && (
-              <div className="flex items-start gap-[10px] text-[16px] leading-[26px] text-black">
+              <div className="flex items-start gap-[14px] text-[16px] leading-[26px] text-black">
                 <CdNumber active={inRange}>
                   {group.range[0]}&ndash;{group.range[1]}
                 </CdNumber>
@@ -1446,7 +1451,7 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
                 </p>
               </div>
             )}
-            <div className="mt-[12px] -ml-[14px]">
+            <div className="mt-[14px] -ml-[14px] space-y-[4px]">
               {opts.map((opt) => {
                 const checked = selected.includes(opt.label);
                 const isRight = correctSet.has(opt.label.trim().toUpperCase());
@@ -1550,15 +1555,18 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
           {choices.length > 0 && (
             <CdOptionsList choices={choices} title={group.optionsTitle} />
           )}
-          <div className="flex items-start gap-x-[40px]">
-            <div className="min-w-0 flex-[3_1_0%]">
+          {/* Container query, not viewport: the same group renders in the wide exam
+              column and in narrow cards (Challenge), where side by side clips the matrix. */}
+          <div className="@container">
+          <div className="flex flex-col gap-y-[24px] @[52rem]:flex-row @[52rem]:items-start @[52rem]:gap-x-[40px]">
+            <div className="min-w-0 @[52rem]:flex-[3_1_0%]">
               <CdImage
                 url={mapImageUrl || group.imageUrl}
                 slotId={adminSlotId}
                 alt={renderType === "map_labeling" ? "Map" : "Diagram"}
               />
             </div>
-            <div className="min-w-0 flex-[2_0_0%] overflow-x-auto">
+            <div className="min-w-0 overflow-x-auto @[52rem]:flex-[2_0_0%]">
               <CdLabelMatrix
                 items={group.items}
                 letters={letters}
@@ -1571,6 +1579,7 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
                 registerQuestionRef={registerQuestionRef}
               />
             </div>
+          </div>
           </div>
         </CdGroup>
       );

@@ -3,8 +3,8 @@ function Bar({ className, style }: { className?: string; style?: React.CSSProper
 }
 
 /**
- * The planner while its chunk and plan load: title, the view tabs with
- * "Roadmap & setup" opposite them, the week header, then the agenda card.
+ * The planner while its chunk and plan load: title, the "Today" button with
+ * "Plan my week" opposite it, the week header, then the agenda card.
  *
  * Week view is one card of day groups, not a seven-column board — the route
  * fallback drew a 7-col grid, and the component's own loading state drew a
@@ -16,14 +16,10 @@ export function PlannerSkeleton() {
     <div className="flex w-full flex-col gap-5">
       <Bar className="h-8 w-64 max-w-full" />
 
-      {/* View tabs + setup button */}
+      {/* Today + Plan my week */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex w-fit gap-1 rounded-lg border border-border p-1">
-          {[112, 128, 96].map((w) => (
-            <Bar key={w} className="h-9 rounded-md" style={{ width: w }} />
-          ))}
-        </div>
-        <Bar className="h-9 w-40 rounded-lg" />
+        <Bar className="h-9 w-24 rounded-lg" />
+        <Bar className="h-9 w-36 rounded-lg" />
       </div>
 
       {/* Week header + nav */}

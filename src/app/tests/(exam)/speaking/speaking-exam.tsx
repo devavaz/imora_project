@@ -252,8 +252,7 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
       return;
     }
 
-    // Persist so Daily Challenge (`match.module === "speaking"`) marks the cue-card
-    // tile done. Omit correct/total so the progress strip shows Band (not 0/0).
+    // Omit correct/total so progress readouts show a Band (not 0/0).
     const packSource =
       bookId && Number.isFinite(testNumber) && testNumber > 0
         ? `${bookId}/test-${testNumber}`
@@ -284,10 +283,10 @@ export function SpeakingExam({ mock }: { mock?: MockHooks } = {}) {
       // blank in this tab until the next reconcile — and blank on the phone's
       // Speaking Room, which shows the same cards.
       markTestDone(`speaking:${source}:${activityType}`);
-      toast.success(`Submitted — Band ${g.band.toFixed(1)} · Daily Challenge updated`);
+      toast.success(`Submitted — Band ${g.band.toFixed(1)}`);
     } else {
       toast.error(
-        `Band ${g.band.toFixed(1)} graded, but progress wasn't saved. Sign in and submit again for Daily Challenge.`,
+        `Band ${g.band.toFixed(1)} graded, but progress wasn't saved. Sign in and submit again to save it.`,
       );
     }
 

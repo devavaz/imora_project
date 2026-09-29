@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Check, CheckCircle, Circle, Compass } from "@phosphor-icons/react";
+import { ArrowRight, CalendarPlus, Check, CheckCircle, Circle, Compass } from "@phosphor-icons/react";
 import ProgressEdge from "@/components/home/progress-edge";
 import { SKILL } from "@/components/ui/skill";
 import type { PlanTask, TaskType } from "@/lib/planner/plan";
@@ -71,7 +71,6 @@ type TodayRouteProps = {
   /** Today's plan tasks, already scrubbed of retired catalog links. */
   tasks: PlanTask[];
   fallback: RouteFallback;
-  targetBand: number | null;
   /**
    * Persist a tick. The card is presentational: it does not own the plan, so
    * it does not own the write either — the owner patches the query cache
@@ -192,7 +191,6 @@ export default function TodayRoute({
   loading,
   tasks,
   fallback,
-  targetBand,
   onToggle,
 }: TodayRouteProps) {
   const isTaskDone = (task: PlanTask) => task.done ?? false;
@@ -220,14 +218,12 @@ export default function TodayRoute({
               </h2>
             </div>
           </div>
-          {tasks.length > 0 ? (
+          {tasks.length > 0 && (
             <span className="tag shrink-0 tabular-nums">
               <span className="text-sm font-bold text-foreground">{doneCount}</span>
               <span className="text-border">/</span>
               {tasks.length}
             </span>
-          ) : (
-            <span className="tag shrink-0">Recommended</span>
           )}
         </div>
 
@@ -287,27 +283,21 @@ export default function TodayRoute({
                 ctaTone="quiet"
               />
             ) : (
+              // Nothing planned for today. Nothing is generated for a student
+              // any more, so the one honest next step is to plan the week —
+              // not a guessed skill, which for a reset or brand-new account
+              // was always "Run Listening drills" because it is first.
               <Hero
                 eyebrow={
                   <>
-                    <fallback.icon size={14} weight="duotone" className={`shrink-0 ${fallback.tint}`} />
-                    <span className={fallback.tint}>
-                      {fallback.band === null
-                        ? "Not assessed yet"
-                        : `Weakest · Band ${fallback.band.toFixed(1)}`}
-                    </span>
+                    <CalendarPlus size={14} weight="duotone" className="shrink-0 text-primary" />
+                    <span className="text-primary">No plan yet</span>
                   </>
                 }
-                title={fallback.verb}
-                detail={
-                  fallback.band === null
-                    ? `Take a ${fallback.label} session to get your first band estimate.`
-                    : targetBand
-                      ? `Lift ${fallback.label} toward your Band ${targetBand.toFixed(1)} goal.`
-                      : `Focus on ${fallback.label} to raise your overall band.`
-                }
-                href={fallback.href}
-                cta="Start"
+                title="Plan your week"
+                detail="Pick your drills, sections and passages. Two full mocks close the week."
+                href="/planner"
+                cta="Plan"
               />
             )}
 

@@ -37,7 +37,7 @@ const SUGGESTIONS = [
 ];
 
 const INITIAL_GREETING =
-  "The AI tutor is coming soon. Until then, submit a Writing task or a Speaking Part 2 for AI band feedback — those are live now.";
+  "The AI mentor is coming soon. Until then, submit a Writing task or a Speaking Part 2 for AI band feedback — those are live now.";
 
 export default function AskAiPage() {
   const [messages, setMessages] = useState<Message[]>([
@@ -158,7 +158,7 @@ export default function AskAiPage() {
 
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">Ask Imora AI</h1>
             <p className="mt-0.5 max-w-xl text-xs text-muted-foreground leading-relaxed">
-              The AI tutor is not live yet. Use Writing and Speaking grading in mock tests in the meantime.
+              The AI mentor is not live yet. Use Writing and Speaking grading in mock tests in the meantime.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -197,7 +197,7 @@ export default function AskAiPage() {
                   <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white bg-amber-400" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-foreground">Imora AI Tutor</p>
+                  <p className="text-xs font-bold text-foreground">Imora AI Mentor</p>
                   <p className="text-[10px] text-muted-foreground">Coming soon</p>
                 </div>
               </div>
@@ -273,7 +273,7 @@ export default function AskAiPage() {
                   type="text"
                   value=""
                   readOnly
-                  placeholder="AI Tutor is coming soon..."
+                  placeholder="AI Mentor is coming soon..."
                   disabled={true}
                   className="flex-1 rounded-lg border border-border bg-slate-50/50 px-4 py-3 text-sm focus:outline-none transition-all placeholder:text-muted-foreground/60 cursor-not-allowed"
                 />

@@ -123,7 +123,7 @@ export function pickDiscount(opts: {
  * (`/drills/<id>`, and `/drills/<skill>/<kind>`, though the four skill hubs
  * are pages), a lesson shell (`/courses/<skill>/<course>/<lesson>`,
  * `/admission/packages/<pkg>/<lesson>`); and the full-viewport path boards at
- * `/general*` and `/grammar*`, where the bar's height pushes "Start lesson"
+ * `/general*` and `/roadmap`, where the bar's height pushes "Start lesson"
  * off a laptop screen.
  */
 const SALE_BAR_PATHS = new Set(["/", "/home"]);

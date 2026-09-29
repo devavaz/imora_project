@@ -2,11 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   courseLessonKey,
-  curriculumLessonKey,
-  grammarLessonKey,
   isLessonKind,
   isValidLessonKey,
   packageLessonKey,
+  roadmapLessonKey,
 } from "./keys";
 
 describe("lesson keys", () => {
@@ -20,22 +19,20 @@ describe("lesson keys", () => {
     expect(packageLessonKey("foundation", "true-cost")).toBe(
       "admission/foundation/true-cost",
     );
-    expect(curriculumLessonKey("clause")).toBe("curriculum/clause");
-    expect(grammarLessonKey("articles")).toBe("grammar/articles");
+    expect(roadmapLessonKey("environment", "dictation")).toBe("roadmap/environment/dictation");
 
     const skills = ["start", "mindset", "listening", "reading", "writing", "speaking"];
-    for (const prefix of ["admission", "curriculum", "grammar"]) {
+    for (const prefix of ["admission", "roadmap"]) {
       expect(skills).not.toContain(prefix);
     }
   });
 });
 
 describe("isValidLessonKey", () => {
-  it("accepts the four real shapes", () => {
+  it("accepts the three real shapes", () => {
     expect(isValidLessonKey(courseLessonKey("reading", "skimming", "lesson-1"))).toBe(true);
     expect(isValidLessonKey(packageLessonKey("foundation", "true-cost"))).toBe(true);
-    expect(isValidLessonKey(curriculumLessonKey("clause"))).toBe(true);
-    expect(isValidLessonKey(grammarLessonKey("articles"))).toBe(true);
+    expect(isValidLessonKey(roadmapLessonKey("environment", "think"))).toBe(true);
   });
 
   it("rejects anything that would escape the completion map", () => {
@@ -50,11 +47,13 @@ describe("isValidLessonKey", () => {
 });
 
 describe("isLessonKind", () => {
-  it("only admits the four surfaces", () => {
+  it("only admits the three surfaces", () => {
     expect(isLessonKind("course")).toBe(true);
     expect(isLessonKind("package")).toBe(true);
-    expect(isLessonKind("curriculum")).toBe(true);
-    expect(isLessonKind("grammar")).toBe(true);
+    expect(isLessonKind("roadmap")).toBe(true);
+    // The retired grammar road's kinds: their keys stay in accounts, the kinds do not.
+    expect(isLessonKind("curriculum")).toBe(false);
+    expect(isLessonKind("grammar")).toBe(false);
     expect(isLessonKind("drill")).toBe(false);
     expect(isLessonKind(undefined)).toBe(false);
   });

@@ -1,0 +1,156 @@
+/* ══════════════════════════════════════════════════════════════════════
+ * Examiner room — the motion the design system can't express.
+ *
+ * The examiner is an inline SVG (`examiner-avatar.tsx`); everything here is
+ * what makes her read as a person across the desk rather than a picture of
+ * one: a blink, a breath, a nod while you talk, a glance at her notes, a
+ * mouth that moves with the words she asks. The root carries `is-talking` or `is-listening` and the parts below
+ * key off that, so the component never animates anything itself.
+ * ════════════════════════════════════════════════════════════════════ */
+
+.ex-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ex-blink 11.3s infinite;
+}
+
+/* Where she is looking. A separate group from the blink so the two transforms compose. */
+.ex-gaze {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 450ms ease;
+}
+
+.ex-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: ex-breathe 4.4s ease-in-out infinite;
+}
+
+.ex-head {
+  transform-box: view-box;
+  transform-origin: 200px 205px;
+  transition: transform 500ms ease;
+}
+
+.ex-brows {
+  transition: transform 300ms ease;
+}
+
+/* Reading her notes while the reader reads the model: eyes down, head dipped. */
+.is-notes .ex-gaze {
+  transform: translateY(3px) scaleY(0.72);
+}
+
+.is-notes .ex-head {
+  transform: rotate(-1deg) translateY(2px);
+}
+
+.is-notes .ex-brows {
+  transform: translateY(1.5px);
+}
+
+.ex-mouth-open {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.is-talking .ex-mouth-open {
+  opacity: 1;
+  animation: ex-talk 0.95s linear infinite;
+}
+
+/* The voice reports words: one open-and-close per word, restarted by a re-key. */
+.is-talking.is-synced .ex-mouth-open {
+  animation: ex-syllable 280ms ease-out both;
+}
+
+.is-talking .ex-mouth-closed {
+  opacity: 0;
+}
+
+.is-talking .ex-brows {
+  transform: translateY(-2px);
+}
+
+.is-talking .ex-head {
+  animation: ex-sway 3.2s ease-in-out infinite;
+}
+
+.is-listening .ex-head {
+  animation: ex-nod 7.4s ease-in-out infinite;
+}
+
+/* An uneven rhythm, one double blink in it: a fixed beat is what reads as a machine. */
+@keyframes ex-blink {
+  0%, 20%, 23%, 51%, 54%, 57%, 60%, 83%, 86%, 100% { transform: scaleY(1); }
+  21.5%, 52.5%, 58.5%, 84.5% { transform: scaleY(0.1); }
+}
+
+@keyframes ex-syllable {
+  0% { transform: scaleY(0.3); }
+  35% { transform: scaleY(1); }
+  100% { transform: scaleY(0.25); }
+}
+
+@keyframes ex-breathe {
+  50% { transform: scaleY(1.012); }
+}
+
+@keyframes ex-talk {
+  0% { transform: scaleY(0.3); }
+  14% { transform: scaleY(1); }
+  28% { transform: scaleY(0.45); }
+  42% { transform: scaleY(0.85); }
+  56% { transform: scaleY(0.2); }
+  70% { transform: scaleY(0.75); }
+  85% { transform: scaleY(0.4); }
+  100% { transform: scaleY(0.3); }
+}
+
+@keyframes ex-sway {
+  0%, 100% { transform: rotate(0deg); }
+  35% { transform: rotate(1.4deg); }
+  70% { transform: rotate(-0.8deg); }
+}
+
+/* Two nods of different depth, then a still, slightly tilted stretch of plain attention. */
+@keyframes ex-nod {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  10% { transform: rotate(-1.2deg) translateY(2.5px); }
+  20% { transform: rotate(0.3deg) translateY(0); }
+  45% { transform: rotate(1.6deg) translateY(0); }
+  62% { transform: rotate(1.4deg) translateY(1.5px); }
+  70% { transform: rotate(0.6deg) translateY(0); }
+}
+
+/* The live ring round the reader's tile, driven by `--lvl` (0–1) from the mic. */
+.ex-you-ring {
+  box-shadow:
+    inset 0 0 0 calc(2px + 2px * var(--lvl, 0)) rgb(16 185 129 / calc(var(--lvl, 0) * 1.4)),
+    0 0 calc(28px * var(--lvl, 0)) rgb(16 185 129 / calc(var(--lvl, 0) * 0.5));
+}
+
+/* The 3-2-1 before a shadowing run: each beat lands big and settles. */
+.ex-count {
+  animation: ex-count 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes ex-count {
+  0% { opacity: 0; transform: scale(1.6); }
+  30% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0.85; transform: scale(0.92); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ex-eyes,
+  .ex-body,
+  .is-talking .ex-head,
+  .is-listening .ex-head,
+  .is-talking .ex-mouth-open,
+  .is-talking.is-synced .ex-mouth-open,
+  .ex-count {
+    animation: none;
+  }
+}

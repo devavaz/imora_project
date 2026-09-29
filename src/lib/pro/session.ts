@@ -62,6 +62,16 @@ export const getUserGradeTier = cache(async (uid: string): Promise<GradeTier> =>
 });
 
 /**
+ * Whole-surface Pro gate (Writing drills, Roadmap and its Speaking room,
+ * Universities) — no free sample, so this is just the session's Pro flag.
+ * Development: always allow, the same as `canAccessTestPack`.
+ */
+export async function canUseProFeature(): Promise<boolean> {
+  if (process.env.NODE_ENV === "development") return true;
+  return getSessionIsPro();
+}
+
+/**
  * Admission Center (packages, lessons, 1-on-1, universities).
  * 6-month / lifetime only. Development: always allow.
  */

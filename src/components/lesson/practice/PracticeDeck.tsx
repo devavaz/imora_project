@@ -242,7 +242,7 @@ function WhyExplanation({
   return <p className="mt-1 text-sm leading-relaxed text-foreground/80">{text}</p>;
 }
 
-/** Chrome, so English — see the note on `COPY` in `app/grammar/stage.tsx`. */
+/** Chrome, so English — the product is authored in English (CLAUDE.md). */
 const COPY = {
   right: "Correct",
   /**

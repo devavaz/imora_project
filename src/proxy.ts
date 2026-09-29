@@ -29,8 +29,9 @@ export default async function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
+// Only the two paths above do anything. Every other page view and link
+// prefetch used to run this too, just to reach `NextResponse.next()` — a
+// billed invocation per request that changed nothing.
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
-  ],
+  matcher: ["/", "/api/:path*"],
 };

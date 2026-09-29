@@ -3,10 +3,10 @@
  *
  * Five corpora, one shape. Books come from the Cambridge shelf, reading drills
  * from Neon, listening drills from the TTS manifest, and lessons from the
- * grammar road plus the published course curriculum. The last of those is new:
- * the product's ~330 skill lessons and 77 grammar nodes could not appear in a
- * study plan at all, which meant the plan could tell a reader to drill a
- * question type but never to learn the rule behind the marks they were losing.
+ * Roadmap plus the published course curriculum. Lessons are the newest: the
+ * product's skill lessons could not appear in a study plan at all, which meant
+ * the plan could tell a reader to drill a question type but never to learn the
+ * thing behind the marks they were losing.
  *
  * Everything here is a *projection*. No lesson body, no passage, no answer key
  * — just enough to schedule and deep-link.
@@ -19,10 +19,10 @@ import {
 import { getDailyDrillsListPage } from "@/data/drills/list";
 import { getDailyDrillTypeCounts } from "@/data/drills/counts";
 import { getTtsListeningSummaries } from "@/data/tts/summaries";
-import { NODES } from "@/app/grammar/nodes";
-import { writtenCurriculumIds } from "@/data/curriculum/bodies.server";
 import { getSections } from "@/data/courses/ielts-curriculum.server";
-import { courseLessonKey, curriculumLessonKey } from "@/lib/lessons/keys";
+import { getRoadmapRoad, getRoadmapUnit } from "@/lib/content/roadmap";
+import { courseLessonKey, roadmapLessonKey } from "@/lib/lessons/keys";
+import { ROADMAP_STEPS, type RoadmapStepSlug } from "@/lib/roadmap/types";
 import type { QuestionType } from "@/data/cambridge/types";
 import { cached } from "@/lib/content-cache";
 import { isDrillDifficulty } from "@/data/drills/types";
@@ -191,39 +191,54 @@ async function loadPlanContentCatalogUncached(): Promise<PlanContentCatalog> {
 }
 
 /**
- * The grammar road and the course shelf, projected to what a plan needs.
+ * Where each Roadmap step files in a plan, and the criterion it moves.
  *
- * Grammar nodes are filed under **writing**: the road is the IELTS grammar
- * curriculum, every node's `rule` line names what the structure costs in a
- * paper, and the criterion it moves — Grammatical Range & Accuracy — is worth
- * a quarter of the Writing mark. Speaking is served by its own course lessons,
- * which is where speaking is actually taught.
+ * A unit is five steps that train five different things, so it is scheduled
+ * as five lessons rather than one: the flashcards are vocabulary for Writing
+ * (Lexical Resource), dictation is Listening, Think in English is Reading, and
+ * pronunciation and shadowing are Speaking. The criterion is what lets a
+ * reader whose Lexical Resource came back 5.5 see the flashcards first.
+ */
+const ROADMAP_PLAN: Record<RoadmapStepSlug, { skill: Skill; criterion?: string }> = {
+  flashcards: { skill: "writing", criterion: "Lexical Resource" },
+  pronunciation: { skill: "speaking", criterion: "Pronunciation" },
+  dictation: { skill: "listening" },
+  think: { skill: "reading" },
+  shadowing: { skill: "speaking", criterion: "Fluency & Coherence" },
+};
+
+/**
+ * The Roadmap and the course shelf, projected to what a plan needs.
  *
- * Only nodes that have a written body are offered. Scheduling a placeholder
- * board is worse than scheduling nothing.
+ * Only live units are offered — scheduling a "coming soon" tile is worse than
+ * scheduling nothing. The href names the unit and the step, which is what lets
+ * the plan open the step directly and tick itself when the step is finished.
  */
 async function loadPlanLessons(): Promise<PlanCatalogLesson[]> {
   const out: PlanCatalogLesson[] = [];
 
   try {
-    const written = new Set(writtenCurriculumIds());
-    let order = 0;
-    for (const node of NODES) {
-      // Prefaces argue for the course; checkpoints have no body of their own.
-      if (node.chapter === "start" || node.kind === "checkpoint") continue;
-      if (!written.has(node.id)) continue;
-      out.push({
-        key: curriculumLessonKey(node.id),
-        href: `/grammar/${node.id}`,
-        title: node.title,
-        minutes: 8,
-        skill: "writing",
-        order: order++,
-        family: "grammar",
-      });
+    const order: Partial<Record<Skill, number>> = {};
+    for (const node of getRoadmapRoad().nodes) {
+      if (!node.live) continue;
+      const unit = await getRoadmapUnit(node.id);
+      if (!unit) continue;
+      for (const step of ROADMAP_STEPS) {
+        const { skill, criterion } = ROADMAP_PLAN[step.slug];
+        out.push({
+          key: roadmapLessonKey(unit.id, step.slug),
+          href: `/roadmap?unit=${unit.id}&step=${step.slug}`,
+          title: `${unit.title} · ${step.title}`,
+          minutes: step.minutes,
+          skill,
+          order: (order[skill] = (order[skill] ?? -1) + 1),
+          family: "roadmap",
+          ...(criterion ? { criterion } : {}),
+        });
+      }
     }
   } catch (err) {
-    console.error("planner.content: grammar road failed", err);
+    console.error("planner.content: roadmap failed", err);
   }
 
   try {

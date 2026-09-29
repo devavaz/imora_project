@@ -146,7 +146,6 @@ describe("showsSaleBar", () => {
       "/drills/reading",
       "/drills/listening",
       "/drills/writing",
-      "/drills/speaking",
       "/courses/reading",
       "/courses/reading/reading-foundations",
       "/admission",
@@ -196,11 +195,9 @@ describe("showsSaleBar", () => {
       "/drills/matching-headings",
       "/drills/note-completion",
       "/drills/writing/chart-overview",
-      "/drills/speaking/rapid-fire",
       // Full-viewport path boards.
       "/general",
-      "/general/grammar",
-      "/grammar",
+      "/roadmap",
     ]) {
       expect(`${path}: ${showsSaleBar(path)}`).toBe(`${path}: false`);
     }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useUrlParam } from "@/hooks/useUrlParam";
 import {
   ArrowLeft,
   Target,
@@ -84,6 +85,7 @@ interface DrillTypeShellProps {
 }
 
 type DiffFilter = "all" | DrillDifficulty;
+const DIFF_VALUES: readonly DiffFilter[] = ["all", "easy", "medium", "hard"];
 
 function cleanCardTitle(raw: string): string {
   let t = raw.trim();
@@ -171,7 +173,10 @@ function DrillReelView({
   const pathname = usePathname();
   const planReturn = readPlanReturn(useSearchParams());
   const completed = useCompletedDrills();
-  const [diffFilter, setDiffFilter] = useState<DiffFilter>("all");
+  /* In the address (`?diff=hard`) and carried into a drill's link, so opening a
+     drill and coming back lands on the same filtered list. */
+  const [diffParam, setDiffFilter] = useUrlParam("diff", "all");
+  const diffFilter: DiffFilter = DIFF_VALUES.includes(diffParam as DiffFilter) ? (diffParam as DiffFilter) : "all";
 
   useEffect(() => {
     void syncCompletedDrills();
@@ -203,6 +208,7 @@ function DrillReelView({
           id: card.id,
           title: cleanCardTitle(card.title || card.source),
           meta: <DrillMeta locked={locked} isFree={isFree} difficulty={card.difficulty} />,
+          locked,
         };
       }),
     [filteredCards, freeIds, isPro],
@@ -221,9 +227,10 @@ function DrillReelView({
       const qs = new URLSearchParams();
       qs.set("id", id);
       if (isListening) qs.set("skill", "listening");
+      if (diffFilter !== "all") qs.set("diff", diffFilter);
       router.push(`${pathname}?${qs.toString()}`);
     },
-    [freeIds, isPro, unlockHref, isListening, pathname, router],
+    [freeIds, isPro, unlockHref, isListening, pathname, router, diffFilter],
   );
 
   return (
@@ -456,8 +463,13 @@ export function DrillTypeShell({
   const drillId = sp.get("id");
 
   if (drillId) {
-    const backHref =
-      planReturn ?? `/drills/${meta.slug}${isListening ? "?skill=listening" : ""}`;
+    /* Back to the list the reader left: same skill, same difficulty filter. */
+    const back = new URLSearchParams();
+    if (isListening) back.set("skill", "listening");
+    const diff = sp.get("diff");
+    if (diff && DIFF_VALUES.includes(diff as DiffFilter) && diff !== "all") back.set("diff", diff);
+    const backQuery = back.toString();
+    const backHref = planReturn ?? `/drills/${meta.slug}${backQuery ? `?${backQuery}` : ""}`;
     const isFree = freeIds.has(drillId);
 
     if (authLoading) {

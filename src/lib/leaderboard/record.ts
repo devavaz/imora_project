@@ -14,6 +14,7 @@
  */
 
 import { db, type Tx } from "@/lib/db";
+import { txGetOrCreate } from "@/lib/db/store";
 import { DEFAULT_TIER, DIVISION_SIZE, divisionId, tierByKey } from "./leagues";
 
 export const SCORES_COLLECTION = "leaderboard_scores";
@@ -28,6 +29,15 @@ export const RANKED_DAILY_CAP = 400;
 
 export function scoreDocId(seasonId: string, uid: string): string {
   return `${seasonId}__${uid}`;
+}
+
+/**
+ * The learner's score doc for a season. Exported so the session transaction
+ * can fetch it in the same round trip as its own reads; `applyRankedXp` then
+ * finds it in the transaction cache.
+ */
+export function scoreRef(seasonId: string, uid: string) {
+  return db.collection(SCORES_COLLECTION).doc(scoreDocId(seasonId, uid));
 }
 
 export interface RankedXpInput {
@@ -57,8 +67,8 @@ export interface RankedXpResult {
  */
 export async function applyRankedXp(tx: Tx, input: RankedXpInput): Promise<RankedXpResult> {
   const tier = tierByKey(input.tier).key;
-  const scoreRef = db.collection(SCORES_COLLECTION).doc(scoreDocId(input.seasonId, input.uid));
-  const scoreSnap = await tx.get(scoreRef);
+  const ref = scoreRef(input.seasonId, input.uid);
+  const scoreSnap = await tx.get(ref);
   const prev = scoreSnap.exists ? scoreSnap.data() : null;
 
   const days: Record<string, number> = {};
@@ -86,7 +96,7 @@ export async function applyRankedXp(tx: Tx, input: RankedXpInput): Promise<Ranke
   if (credit > 0) days[input.today] = earnedToday + credit;
 
   tx.set(
-    scoreRef,
+    ref,
     {
       season_id: input.seasonId,
       user_id: input.uid,
@@ -118,8 +128,8 @@ async function claimDivisionSlot(tx: Tx, seasonId: string, tier: string): Promis
   // first two learners of a tier's season both read "empty", both wrote
   // `filled: 1`, and the division silently took one more than DIVISION_SIZE.
   // Creating it through the unique key first gives every joiner a row to wait on.
-  await tx.claim(cursorRef, { season_id: seasonId, tier, index: 1, filled: 0 });
-  const snap = await tx.get(cursorRef);
+  // `txGetOrCreate` is that claim and the locking read in one round trip.
+  const snap = await txGetOrCreate(tx, cursorRef, { season_id: seasonId, tier, index: 1, filled: 0 });
   const data = snap.exists ? snap.data() : null;
 
   let index = Math.max(1, Number(data?.index) || 1);
