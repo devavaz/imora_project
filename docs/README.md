@@ -20,10 +20,10 @@ read, not about what is true.
 | [`books.md`](books.md) | Books over `/courses`: the spine and chapter budget, citations into the drill corpus, the frozen snapshot, and why a worked example sits behind a disclosure. |
 | [`career-and-admission.md`](career-and-admission.md) | `/job`, the cited universities corpus, `/majors`, and the ISCED-F code that joins them. |
 | [`accounts-and-analytics.md`](accounts-and-analytics.md) | The product funnel, Pro gating, AI-grade quotas, invites, shared result cards, auth, XP and session recording. |
-| [`ai-coach.md`](ai-coach.md) | The daily coach note: the student snapshot, how a note is checked against the student's own numbers, the voice, and what each costs. |
+| [`gemini.md`](gemini.md) | The Gemini helper the graders call, and why it switches thinking off on every model. |
 | [`runtime-and-reliability.md`](runtime-and-reliability.md) | Region and database co-location, pool and retry behaviour, error logging, content cache, rate limiting, the product store. |
 | [`planner.md`](planner.md) | How `/planner` decides a day: minute budgets, the learn→apply→perform→review ladder, band-gap weighting, the picker, rehearsals, and what a regenerate preserves. |
-| [`product-surfaces.md`](product-surfaces.md) | Two small surfaces with rules of their own: the planner canvas and `/news`. |
+| [`product-surfaces.md`](product-surfaces.md) | Two small surfaces with rules of their own: the day planner and `/news`. |
 | [`mobile-ui-brief.md`](mobile-ui-brief.md) | The mobile layout brief — design intent, not architecture. |
 | [`telegram-cron-external.txt`](telegram-cron-external.txt) | How the hourly reminder cron is scheduled off-platform (cron-job.org). |
 

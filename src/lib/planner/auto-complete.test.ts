@@ -253,19 +253,18 @@ describe("lessons", () => {
     });
   });
 
-  it("keeps the grammar road's historical `curriculum/` key", () => {
-    // The route is `/grammar/<node>` and the key is `curriculum/<node>` — the
-    // two cannot be derived from each other by trimming a slash.
-    expect(taskIdentity("/grammar/relative-clauses")).toEqual({
+  it("reads a Roadmap step's completion key off its query", () => {
+    expect(taskIdentity("/roadmap?unit=environment&step=think")).toEqual({
       kind: "lesson",
-      lessonKey: "curriculum/relative-clauses",
+      lessonKey: "roadmap/environment/think",
     });
   });
 
   it("does not mistake a course or hub page for a lesson", () => {
     expect(taskIdentity("/courses/writing")).toBeNull();
     expect(taskIdentity("/courses/writing/blueprint")).toBeNull();
-    expect(taskIdentity("/grammar")).toBeNull();
+    expect(taskIdentity("/roadmap")).toBeNull();
+    expect(taskIdentity("/roadmap?unit=environment")).toBeNull();
   });
 
   it("closes the plan row the finished lesson answers", () => {

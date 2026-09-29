@@ -42,13 +42,14 @@ function catalog(over: Partial<PlanContentCatalog> = {}): PlanContentCatalog {
     listeningDrills: [],
     lessons: [
       {
-        key: "curriculum/clause",
-        href: "/grammar/clause",
-        title: "Clause",
-        minutes: 8,
+        key: "roadmap/environment/flashcards",
+        href: "/roadmap?unit=environment&step=flashcards",
+        title: "Planet Under Pressure · Word Bank",
+        minutes: 4,
         skill: "writing",
         order: 0,
-        family: "grammar",
+        family: "roadmap",
+        criterion: "Lexical Resource",
       },
       {
         key: "reading/c/l1",
@@ -251,13 +252,14 @@ describe("PlanLibrary — selection", () => {
 describe("PlanLibrary — lessons", () => {
   const lessons = [
     ...Array.from({ length: 20 }, (_, i) => ({
-      key: `curriculum/g${i}`,
-      href: `/grammar/g${i}`,
-      title: `node ${i}`,
-      minutes: 8,
+      key: `roadmap/u${i}/flashcards`,
+      href: `/roadmap?unit=u${i}&step=flashcards`,
+      title: `unit ${i}`,
+      minutes: 4,
       skill: "writing" as const,
       order: i,
-      family: "grammar" as const,
+      family: "roadmap" as const,
+      criterion: "Lexical Resource",
     })),
     ...Array.from({ length: 40 }, (_, i) => ({
       key: `writing/c/l${i}`,
@@ -272,24 +274,24 @@ describe("PlanLibrary — lessons", () => {
 
   const studied = (criteria: { name: string; band: number }[]) => {
     const lib = new PlanLibrary({ catalog: catalog({ lessons }), criteria, seed: "s" });
-    let grammar = 0;
+    let roadmap = 0;
     for (let d = 0; d < 20; d++) {
       const item = lib.pick({ rung: "study", skill: "writing", minutes: 9, phase: "build", dayIdx: d * 2 });
-      if (item?.family === "grammar") grammar++;
+      if (item?.family === "roadmap") roadmap++;
     }
-    return grammar;
+    return roadmap;
   };
 
-  it("leads with the grammar road when grammar is the graded weakness", () => {
-    const weakGrammar = studied([
-      { name: "Grammatical Range & Accuracy", band: 5.5 },
+  it("leads with the roadmap's flashcards when vocabulary is the graded weakness", () => {
+    const weakVocab = studied([
+      { name: "Lexical Resource", band: 5.5 },
       { name: "Task Response", band: 6.5 },
     ]);
     const weakElsewhere = studied([
       { name: "Task Response", band: 5.5 },
       { name: "Coherence & Cohesion", band: 6 },
     ]);
-    expect(weakGrammar).toBeGreaterThan(weakElsewhere);
+    expect(weakVocab).toBeGreaterThan(weakElsewhere);
   });
 
   it("does not re-teach a lesson the reader has finished", () => {
@@ -300,7 +302,7 @@ describe("PlanLibrary — lessons", () => {
     });
     for (let d = 0; d < 15; d++) {
       const item = lib.pick({ rung: "study", skill: "writing", minutes: 9, phase: "build", dayIdx: d });
-      expect(item?.href.startsWith("/grammar/")).toBe(false);
+      expect(item?.href.startsWith("/roadmap")).toBe(false);
     }
   });
 });

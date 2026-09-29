@@ -43,6 +43,13 @@ const UZCARD_NAME =
   (typeof process !== "undefined" && process.env.NEXT_PUBLIC_UZCARD_NAME) ||
   "SOBIRJONOV AVAZBEK";
 
+/**
+ * Card checkout (LemonSqueezy) is off: every payment is a manual P2P transfer
+ * for now. The row stays visible as "Coming soon" so the option reads as
+ * planned rather than missing. Flip to true to switch it back on.
+ */
+const CARD_CHECKOUT_ENABLED = false;
+
 type Step = "methods" | "uzcard";
 
 export function PaymentModal({ plan, onClose, referral = null }: Props) {
@@ -240,38 +247,56 @@ export function PaymentModal({ plan, onClose, referral = null }: Props) {
               </button>
 
               {/* International */}
-              <button
-                type="button"
-                onClick={handleLemonSqueezy}
-                disabled={loading}
-                className="group flex w-full items-center gap-3.5 rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-left transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.99] disabled:opacity-60"
-              >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
-                  {loading ? (
-                    <CircleNotch size={20} className="animate-spin" />
-                  ) : (
-                    <CreditCard size={20} weight="bold" />
+              {CARD_CHECKOUT_ENABLED ? (
+                <button
+                  type="button"
+                  onClick={handleLemonSqueezy}
+                  disabled={loading}
+                  className="group flex w-full items-center gap-3.5 rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-left transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.99] disabled:opacity-60"
+                >
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+                    {loading ? (
+                      <CircleNotch size={20} className="animate-spin" />
+                    ) : (
+                      <CreditCard size={20} weight="bold" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-slate-900">
+                      {loading ? "Opening checkout…" : "International card"}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Visa · Mastercard · instant
+                      {metrics.discountAmount > 0
+                        ? onSale
+                          ? " · sale price via UzCard (card is full list price)"
+                          : " · teacher price via UzCard (card is full list price)"
+                        : ""}
+                    </p>
+                  </div>
+                  {!loading && (
+                    <span className="text-xs font-semibold text-slate-400">
+                      ~${catalogMetrics.usdAmount}
+                    </span>
                   )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-slate-900">
-                    {loading ? "Opening checkout…" : "International card"}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Visa · Mastercard · instant
-                    {metrics.discountAmount > 0
-                      ? onSale
-                        ? " · sale price via UzCard (card is full list price)"
-                        : " · teacher price via UzCard (card is full list price)"
-                      : ""}
-                  </p>
-                </div>
-                {!loading && (
-                  <span className="text-xs font-semibold text-slate-400">
-                    ~${catalogMetrics.usdAmount}
+                </button>
+              ) : (
+                <div
+                  aria-disabled="true"
+                  className="flex w-full cursor-not-allowed items-center gap-3.5 rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-3.5 text-left"
+                >
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
+                    <CreditCard size={20} weight="bold" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-slate-400">International card</p>
+                    <p className="text-xs text-slate-400 mt-0.5">Visa · Mastercard</p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-slate-200/70 px-2.5 py-1 text-[11px] font-semibold text-slate-500">
+                    Coming soon
                   </span>
-                )}
-              </button>
+                </div>
+              )}
             </div>
           )}
 

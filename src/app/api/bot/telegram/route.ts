@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { sameSecret } from "@/lib/same-secret";
 import { bindTelegramChat, findUidByChat } from "@/lib/telegram/link";
 import { sendTodaysPlan } from "@/lib/telegram/daily";
 import { sendAdmissionPlan } from "@/lib/telegram/admission";
@@ -198,7 +199,7 @@ export async function POST(request: Request) {
   // Reject anything that isn't Telegram talking to us.
   const expected = process.env.TELEGRAM_WEBHOOK_SEC;
   const secret = request.headers.get("x-telegram-bot-api-secret-token");
-  if (!expected || !secret || secret !== expected) {
+  if (!expected || !secret || !sameSecret(secret, expected)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

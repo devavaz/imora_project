@@ -49,9 +49,14 @@ export interface ReelItem {
   /**
    * Optional trailing badge — a Pro-lock/Free/difficulty chip. Rendered on
    * the landed row and in the "Pick one" list, never on the blurred spin
-   * filler. Writing's topics never set this.
+   * filler.
    */
   meta?: ReactNode;
+  /**
+   * Pro-locked for this reader. The reel never deals a locked item — a free
+   * reader's spin lands on a free one — but it stays in "Pick one", badged.
+   */
+  locked?: boolean;
 }
 
 /** Item height in px — the strip's translate is a multiple of it. */
@@ -69,9 +74,13 @@ const RUNWAY = 14;
  * component so the reel can seed its own opening state with it.
  */
 function choose(items: ReelItem[], done: readonly string[], current?: string): ReelItem {
-  const fresh = items.filter((i) => !done.includes(i.id) && i.id !== current);
-  const pool = fresh.length > 0 ? fresh : items.filter((i) => i.id !== current);
-  const from = pool.length > 0 ? pool : items;
+  // Only what this reader can open is dealt. A free reader with one free item
+  // gets that item again rather than a paywall.
+  const open = items.filter((i) => !i.locked);
+  const deck = open.length > 0 ? open : items;
+  const fresh = deck.filter((i) => !done.includes(i.id) && i.id !== current);
+  const pool = fresh.length > 0 ? fresh : deck.filter((i) => i.id !== current);
+  const from = pool.length > 0 ? pool : deck;
   return from[Math.floor(Math.random() * from.length)]!;
 }
 

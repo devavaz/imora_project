@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { gradeMock, gradeMockEnabled } from "./grade-mock";
-import { GRAMMAR_TAG_TITLES } from "./grammar/tags";
 import { overallFromCriteria, speakingCriteria, writingCriteria } from "./ielts-rubric";
 
 const essay = "The chart shows the number of visitors to three museums between 2009 and 2012.";
@@ -78,21 +77,6 @@ describe("the stand-in examiner", () => {
     const sp = gradeMock({ module: "speaking", taskType: "Speaking Part 2", text: essay });
     expect(sp.wordCount).toBeUndefined();
     expect(sp.wordMinimum).toBeUndefined();
-  });
-
-  it("links only at grammar lessons that exist", () => {
-    const g = gradeMock({ module: "writing", taskType: "Academic Writing Task 1", text: essay });
-    expect(g.grammarLinks?.length).toBeGreaterThan(0);
-    for (const link of g.grammarLinks ?? []) {
-      expect(GRAMMAR_TAG_TITLES[link.id]).toBe(link.title);
-    }
-  });
-
-  it("never carries grammarTags — the field the route acts on", () => {
-    // `flagGrammarNodes` reads this one. A mocked grade putting lessons in a
-    // reader's review deck would be teaching them fiction.
-    const g = gradeMock({ module: "writing", taskType: "Academic Writing Task 2", text: essay });
-    expect(g.grammarTags).toBeUndefined();
   });
 
   it("says on the card that nobody read it", () => {

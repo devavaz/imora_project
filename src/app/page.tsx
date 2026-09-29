@@ -98,7 +98,7 @@ export default function Home() {
       <link
         rel="preload"
         as="image"
-        href="/newhero-mobile.webp"
+        href="/hero-door-mobile.webp"
         type="image/webp"
         media="(max-width: 767px)"
         fetchPriority="high"
@@ -106,7 +106,7 @@ export default function Home() {
       <link
         rel="preload"
         as="image"
-        href="/newhero.webp"
+        href="/hero-door.webp"
         type="image/webp"
         media="(min-width: 768px)"
         fetchPriority="high"

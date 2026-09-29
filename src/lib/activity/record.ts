@@ -153,7 +153,7 @@ export async function recordPracticeSession(
     if (!res) return { ok: false, error: "network" };
     if (!res.ok) return { ok: false, error: `http-${res.status}` };
 
-    // Notify live dashboards (home Skill shape, Daily Challenge, accuracy) so
+    // Notify live dashboards (home Skill shape, accuracy) so
     // they refetch without waiting for staleTime. Keep name stable — home listens.
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("imora:session-recorded"));

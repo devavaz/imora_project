@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 
 import Navbar from "@/components/Navbar";
 import { PageShell } from "@/components/PageShell";
+import { ProPreviewLock } from "@/components/ProPreviewLock";
 import { UniversityList } from "@/components/admission/UniversityList";
+import { UniversitiesHero } from "@/components/admission/universities-hero";
 import {
   getUniversitiesWithDeadlines,
   getUniversityStats,
 } from "@/lib/content/universities";
 import { todayIso } from "@/lib/admission/university-deadline";
+import { canUseProFeature } from "@/lib/pro/session";
 
 /**
  * Indexing follows the corpus, not a comment.
@@ -33,30 +36,35 @@ export function generateMetadata(): Metadata {
 }
 
 /**
- * Revalidated rather than dynamic.
- *
- * The rows come out of a static import, so this page was prerendered at build
- * and cost nothing to serve. It now also reads the hand-set deadline
- * overrides, which live in the store — and a `force-dynamic` here would buy
- * freshness nobody needs at the price of a database round trip on every visit
- * to a public browse page. An hour is the ceiling; `setDeadlineOverride`
- * drops the cached read immediately, so in practice a fix is visible on the
- * next request rather than in an hour.
+ * Rendered per request: the list is Pro-only, so the page reads the session
+ * cookie. It used to be revalidated hourly and cost nothing to serve; that
+ * ended with the gate. `setDeadlineOverride` still drops the cached read.
  */
-export const revalidate = 3600;
+const PREVIEW_ROWS = 6;
 
 export default async function UniversitiesPage() {
   const { rows, source } = await getUniversitiesWithDeadlines();
+  const stats = getUniversityStats();
   /* Computed here, not in the client component: a date read in the browser
      can disagree with the one the HTML was rendered with, which is a
-     hydration mismatch. `revalidate` above bounds how stale it can get. */
+     hydration mismatch. */
   const today = todayIso();
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
       <PageShell as="main">
-        <UniversityList universities={rows} sample={source === "sample"} today={today} />
+        <UniversitiesHero universities={stats.universities} countries={stats.countries} />
+        {(await canUseProFeature()) ? (
+          <UniversityList universities={rows} sample={source === "sample"} today={today} />
+        ) : (
+          <ProPreviewLock
+            title="The universities list is Pro"
+            description="Entry band, tuition and the next application deadline for every university, in one comparable list."
+          >
+            <UniversityList universities={rows.slice(0, PREVIEW_ROWS)} sample={source === "sample"} today={today} />
+          </ProPreviewLock>
+        )}
       </PageShell>
     </div>
   );

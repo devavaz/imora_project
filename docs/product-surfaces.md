@@ -1,34 +1,37 @@
-# Planner canvas and product news
+# Day planner and product news
 
-Two small surfaces with rules of their own: the Excalidraw scratchpad beside the structured plan, and the changelog the app shows its learners.
+Two small surfaces with rules of their own: the day planner, and the changelog the app shows its learners.
 
-> Split out of `CLAUDE.md`; the text is unchanged. `CLAUDE.md` links here.
+> Split out of `CLAUDE.md`. `CLAUDE.md` links here.
 
-## Planner canvas (Excalidraw)
+## Day planner (the "Today" panel)
 
-`/planner` has a **Canvas** tab — an embedded Excalidraw scratchpad for outlines
-and notes. It is deliberately *beside* the structured plan, not a replacement:
-`study_plans` is read by `src/lib/home-data.ts` and `src/lib/telegram/daily.ts`,
-and a bag of shapes cannot feed the dashboard or the daily reminder. Scenes live
-in their own `planner_canvas` collection so that hot doc stays small.
+The **Today** button in the floating dock (`LauncherDock`, bottom-right on
+every page, above Feedback — and the Today button on `/planner`) opens today
+as a clock, newest hour at the top, in the same
+full-height sheet as the job and major panels. Three things share the rail:
 
-- `src/components/planner/PlannerCanvas.tsx` — dynamic (`ssr: false`) boundary.
-  Excalidraw touches `window` at module scope, and its ~1.8MB chunk must stay
-  out of the planner's initial payload (verify: the chunk id must not appear in
-  `.next/server/app/planner/**` after a build).
-- `src/components/planner/canvas-editor.tsx` — the editor, autosave, `UIOptions`.
-- `npm run excalidraw:assets` — re-run after any `@excalidraw/excalidraw` bump.
-  Font filenames are content-hashed, so a stale `public/excalidraw` 404s and the
-  editor silently falls back to Excalidraw's CDN, which our CSP then blocks.
+- **Plan tasks** at their `PlanTask.at` time (`HH:mm`, local). "Plan my week"
+  sets it from the week's start time, laying each day's tasks end to end with
+  a 5-minute break (`buildWeek`). A task with no time waits in "No time yet".
+- **Finished practice** from `practice_sessions`, placed by `completed_at` less
+  `time_spent_seconds` (`GET /api/planner/today`).
+- **Quick add**: hover shows the time under the pointer; a tap there, or the
+  "Add a task" bar, opens a form whose card is drawn live on the rail.
 
-**`EXCALIDRAW_ASSET_PATH` must be origin-absolute.** Excalidraw normalises a
-root-relative value with `new URL(path.replace(/^\/+/, ""), location.href)`, so
-`/excalidraw/` resolves to `/planner/excalidraw/` and every font 404s.
+Layout is pure and tested in `src/lib/planner/day-timeline.ts`: a short card
+is a pill **centred on its start time** (the reference's rule — a card whose
+top edge touched the next hour line read as that hour), a long one a span of
+its own length, and cards that overlap in time share the lane in columns.
 
-Image insertion is off (`tools: { image: false }`) — Excalidraw inlines images as
-base64 into the scene, which would blow past the row size cap. Turning it on
-means routing uploads to R2 first. The library trigger is hidden in
-`globals.css` because it fetches shape packs from `libraries.excalidraw.com`.
+Writes are one task at a time, never a PUT of the whole plan: `PATCH
+/api/planner` with `at` retimes a drag, `POST /api/planner` appends a quick
+add (`quick-add.ts` validates both sides). Dragging is pointer events, not
+HTML5 drag-and-drop, which does not fire on touch.
+
+The Excalidraw canvas and the Kanban board that used to sit beside the week
+were removed; the `planner_canvas` collection is still in the account-delete
+list because readers' old scenes are still stored.
 
 ## Product news
 

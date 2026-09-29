@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     const payload = toPlainHomePayload(await getHomePayload(user));
     return NextResponse.json(payload, {
       headers: {
-        // Must not cache — Daily Challenge progress is session-fresh after each submit.
+        // Must not cache — plan ticks and skill bands are session-fresh after each submit.
         "Cache-Control": "private, no-store",
       },
     });

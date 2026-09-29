@@ -19,7 +19,7 @@ const CATEGORY_EMOJI: Record<string, string> = {
 };
 
 const ALLOWED_CATEGORIES = [
-  // General feedback (used by the floating FeedbackButton)
+  // General feedback (used by the floating dock's Feedback button)
   "bug",
   "idea",
   "praise",

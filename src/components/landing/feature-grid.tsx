@@ -1,54 +1,42 @@
 "use client";
 
 import React from "react";
+import {
+  Books,
+  CalendarCheck,
+  ChartLineUp,
+  Exam,
+  Flame,
+  GraduationCap,
+  Headphones,
+  ListChecks,
+  Microphone,
+  Path,
+  PenNib,
+  Suitcase,
+} from "@phosphor-icons/react";
 
 /**
- * "Everything under one login" — the six areas, as feature cards.
+ * "Everything under one login" — the six areas, as a list with one panel.
  *
  * ── The shape ──────────────────────────────────────────────────────────────
- * Each card is a white sheet with a hairline border, split by a rule into two
- * halves that do different jobs:
+ * The journey's list, made clickable. Six areas set large in grey with an
+ * outline icon each; the active one goes dark, opens its one sentence and a
+ * hairline that fills while it is up, and the panel beside it shows that
+ * area's stage — a piece of the product drawn at its own type sizes — on a
+ * soft tint. The list moves on by itself while the section is on screen and
+ * stops for good once the reader picks one.
  *
- *   stage   the top ~55%. A piece of the product drawn large — a navigator,
- *           a band gauge, a plan — and *clipped* by the rule, so it reads as
- *           a window onto something bigger rather than a thumbnail set in a
- *           box. The clipping is the whole trick: a list that runs off the
- *           bottom says "there is more of this", a list that ends says "that
- *           is all there is".
- *   body    a title and one sentence, held to a measure, with a rendered
- *           object resting in the corner beside them and breaking the card's
- *           edge.
+ * It replaced a 3×2 grid of white sheets, each with a hairline border, an 8px
+ * slab under it and a clay object resting in its corner. Beside the journey
+ * and the FAQ, which are both this same quiet list, that grid was the one
+ * block on the page that looked assembled from a different kit. The stages
+ * were always the part doing the work, so they are what stayed.
  *
- * Both, not either.
- * The drawing is why the card says something a competitor could not also say;
- * the object is why a wall of six white sheets reads from across a room. They
- * are kept in *separate registers* on purpose (see the note on the object
- * below): stacked in one frame these particular six collide, because the
- * renders were commissioned from the same briefs as the drawings. A render
- * that 404s simply leaves its drawing standing alone.
- *   body    a title, one sentence, and the app's own primary button
- *           (`.btn-solid`) going to the area.
- *
- * ── Pillars wears this card too now ──────────────────────────────────────
- * This card used to be the *answer* to Pillars: that section was four tinted
- * slabs with a soft illustration on each, so this one went white and ruled on
- * the argument that a reader who has just met a row of tinted slabs needs the
- * next section to look different before it can read as a different altitude.
- *
- * Pillars is cut from this same sheet as of this pass — white face, hairline,
- * 26px radius, 8px slab, a rule over a title and one line — so that argument
- * no longer describes the page. What separates the two sections now is what
- * their stages *draw*, which was always the half doing the real work:
- *
- *   Pillars draws the **corpus** — a wall of paper, eighty-five tiles, a year
- *   of deadlines, a field of jobs. Quantity as texture, shown whole.
- *
- *   This grid draws **one reading** — a band, a plan, a road half walked —
- *   and clips it at the rule, so each card is a window onto something bigger.
- *
- * That split is the live rule, and the section below enforces it from this
- * side: no stage here prints a corpus count. See `pillars.tsx`'s header for
- * the same reasoning from the other end.
+ * Why clickable rather than the journey's scroll-driven list: the same
+ * mechanism twice in a row makes the page feel like one section repeated,
+ * and six panels scrolling past would add two screens of height for an
+ * inventory a reader wants to scan, not travel through.
  *
  * ── Six areas, not twelve features ────────────────────────────────────────
  * A card is an **area**, and the sentence under it names what is inside. A
@@ -66,625 +54,642 @@ import React from "react";
  * than a statistic that has to be pinned to a file.
  */
 
-/* ── Stage ─────────────────────────────────────────────────────────────────
-   Fixed height, clipped, ruled underneath. The height is the one number the
-   six stages share; everything drawn inside is positioned against it and
-   may run past its foot on purpose. */
-function Stage({ children, label }: { children: React.ReactNode; label: string }) {
+/* ══════════════════════════════════════════════════════════════════════════
+   The six sketches
+
+   One editorial line drawing per area, as if from a sketchbook: single-weight
+   navy ink on dotted paper, white as the only fill for shapes, green as the
+   only colour — and green only where something is *done* (an answer given, a
+   step crossed, a document in). A note in italic with a hand-drawn arrow says
+   the one thing the drawing is there to say.
+
+   The line work runs through a faint displacement filter so it wobbles like
+   a pen line rather than sitting ruler-straight; text is kept out of that
+   filter so it stays crisp. Real product words stay where they make a claim
+   — the Roadmap steps and the career rungs are both checked by
+   `landing-facts.test.ts` — and everything else is shape.
+
+   It replaced six drawn landscapes in the hero's palette, which on a page of
+   painted panels read as a second, louder kind of picture. Ink is the one
+   register that sits beside paintings without competing with them.
+
+   Every sketch is one 600×400 SVG. Filter and pattern ids are prefixed per
+   sketch, because on a phone all six can be on the page at once.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+const INK = "#10233f";
+const GREEN = "#6db802";
+
+/** The page: dotted paper, and the pen filter every sketch draws through. */
+function Sheet({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    <div
-      className="relative h-[268px] overflow-hidden border-b border-neutral-200"
-      role="img"
-      aria-label={label}
-    >
+    <svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid meet" className="absolute inset-0 h-full w-full" aria-hidden>
+      <defs>
+        <pattern id={`${id}-dots`} width="18" height="18" patternUnits="userSpaceOnUse">
+          <circle cx="9" cy="9" r="0.9" fill="#c9d3cc" />
+        </pattern>
+        <filter id={`${id}-pen`} x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" />
+          <feDisplacementMap in="SourceGraphic" scale="2.2" />
+        </filter>
+      </defs>
+      <rect width="600" height="400" fill="#fbfcf8" />
+      <rect width="600" height="400" fill={`url(#${id}-dots)`} />
       {children}
-    </div>
+    </svg>
   );
 }
 
-/* ── The object on the stage ───────────────────────────────────────────────
-   Both, not either: a drawn panel of real product UI, with a rendered object
-   resting on its corner and breaking the frame. Pillars used to build the
-   same pairing one section up and no longer does — its four stages are inline
-   SVG and carry no render, so this grid is the only place a commissioned
-   object still lands. The drawing is what a
-   competitor cannot claim (the exam stage is a reproduction measured off the
-   real player); the object is what makes a wall of six white sheets read from
-   across a room. Neither does the other's job.
-
-   It lands in the stage's **bottom-right**, and that is not a free choice:
-   every drawn stage anchors from the top (`absolute inset-x-* top-*`) and
-   runs off the foot of the 268px frame on purpose, so the bottom-right is the
-   one region already being cropped. The object covers nothing the drawing was
-   still saying.
-
-   Two thirds of it hangs outside the frame. A drawing framed inside the
-   padding is an icon; one breaking the edge is a photograph of a thing. The
-   wrapper's `overflow-hidden` does the cropping, so the render needs no matte.
-
-   A 404 leaves an empty box, so the failure is caught two ways: `onError` for a load that
-   fails after hydration, and a ref check for one that failed before React
-   attached the handler. Either way the object is dropped and the drawn stage
-   stands alone — six cards with no renders yet is a state the page survives
-   looking finished, which is what let these land one at a time.
-
-   Decorative: empty alt and `aria-hidden`. The frame around it already
-   carries the stage's `role="img"` and label. */
-function StageObject({ src, className }: { src: string; className: string }) {
-  const [failed, setFailed] = React.useState(false);
-  const fail = React.useCallback(() => setFailed(true), []);
-  const checkOnAttach = React.useCallback(
-    (el: HTMLImageElement | null) => {
-      if (el?.complete && el.naturalWidth === 0) fail();
-    },
-    [fail],
-  );
-
-  if (failed) return null;
-
+/** Pen lines: everything inside is drawn in navy ink through the pen filter. */
+function Ink({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    /* Straight from `/public`, not through `next/image`.
-       `scripts/media/build-landing-art.mjs` already writes this file at 512px
-       — 3x the 168px the widest `artClass` draws — so the optimizer has
-       nothing left to win and costs a round trip per object on a cold CDN,
-       which is what had these arriving after the section did. 265KB of PNG
-       became 20KB of WebP; six of them, 1.36MB → 116KB.
+    <g fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" filter={`url(#${id}-pen)`}>
+      {children}
+    </g>
+  );
+}
 
-       Eager, because these are what the section *is*: lazy meant the six
-       cards painted empty and the objects dropped in behind the reader as
-       they scrolled. `fetchPriority="low"` keeps that promise off the hero's
-       critical path — they queue behind the LCP image and still land long
-       before anyone reaches the grid. */
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      ref={checkOnAttach}
-      src={src}
-      alt=""
-      aria-hidden
-      width={512}
-      height={341}
-      loading="eager"
-      fetchPriority="low"
-      decoding="async"
-      onError={fail}
-      /* Light on purpose. These renders carry their own soft contact
-         shading, and a heavier shadow reads as a second one stacked under
-         the first — a sticker stuck onto a sticker. */
-      className={`pointer-events-none absolute z-10 h-auto select-none drop-shadow-[0_12px_20px_rgba(12,23,17,0.10)] ${className}`}
-    />
+/** Crisp text in ink. */
+function T({
+  x,
+  y,
+  children,
+  size = 13,
+  anchor = "start",
+  color = INK,
+  weight = 500,
+}: {
+  x: number;
+  y: number;
+  children: React.ReactNode;
+  size?: number;
+  anchor?: "start" | "middle" | "end";
+  color?: string;
+  weight?: number;
+}) {
+  return (
+    <text x={x} y={y} fontSize={size} fontWeight={weight} textAnchor={anchor} fill={color}>
+      {children}
+    </text>
+  );
+}
+
+/** A margin note: italic serif, the way a sketchbook is annotated. */
+function Note({ x, y, children, anchor = "start" }: { x: number; y: number; children: React.ReactNode; anchor?: "start" | "middle" | "end" }) {
+  return (
+    <text x={x} y={y} fontSize="16" fontStyle="italic" textAnchor={anchor} fill={INK} fontFamily="Georgia, 'Times New Roman', serif">
+      {children}
+    </text>
   );
 }
 
 /* ══ 1 · Mock exams ════════════════════════════════════════════════════════
-   `/tests`, `src/components/exam/CdExamShell.tsx`
-
-   The stage is the computer-delivered player, because it is the only part of
-   this area a competitor cannot also claim and the only part that can be
-   *shown*. It is a reproduction, not an illustration — the shell was
-   measured off 2x screenshots of the real Inspera page, so these are its
-   proportions: the header rule, the #f1f2ed part banner, a bold stem, the
-   square answer box with its #568cc3 ring, and the navigator with the
-   answered-tick row above the cells. A candidate who has sat the CD exam
-   recognises the strip; one who has not learns there is something to
-   recognise. */
+   `/tests` — the desk: a laptop open on the Listening paper, the gap filled
+   in green, headphones, a stopwatch and a cup. The note says the claim — the
+   screen is the one you meet on test day. */
 function ExamStage() {
-  /* Answered / current / untouched. A real navigator mid-paper is mostly
-     answered with a ragged tail, never a tidy half-and-half. */
-  const cells = [1, 1, 1, 1, 2, 0, 0];
   return (
-    <Stage label="The computer-delivered exam screen, mid-paper">
-      <div className="absolute inset-x-7 top-6 rounded-t-xl border border-b-0 border-[#d0d0d0] bg-white shadow-[0_1px_0_rgba(0,0,0,0.02)]">
-        <div className="flex items-center gap-2 border-b border-[#c1c1c1] px-3 py-2">
-          <span className="h-2.5 w-2.5 rounded-[3px] bg-neutral-800" aria-hidden />
-          <span className="h-2 w-16 rounded-full bg-neutral-200" aria-hidden />
-          <span className="ml-auto text-[11px] font-semibold tabular-nums text-neutral-500">32:14</span>
-          <span className="h-3 w-3 rounded-[3px] bg-neutral-200" aria-hidden />
-          <span className="h-3 w-3 rounded-[3px] bg-neutral-200" aria-hidden />
-        </div>
-        <div className="border-b border-[#d5d5d5] bg-[#f1f2ed] px-3 py-1.5 text-[11px] font-semibold text-neutral-700">
-          Part 2 &middot; Questions 11&ndash;17
-        </div>
-        <div className="px-3.5 pb-3 pt-3">
-          <p className="text-[12px] font-bold text-neutral-900">Questions 11&ndash;17</p>
-          <p className="mt-1 text-[11px] leading-[1.5] text-neutral-600">
-            Complete the notes below. Write <span className="font-bold">ONE WORD ONLY</span> for
-            each answer.
-          </p>
-          <div className="mt-3 flex items-center gap-2">
-            <span className="text-[12px] font-semibold tabular-nums text-neutral-800">15</span>
-            <span className="text-[12px] text-neutral-700">Meet at the</span>
-            <span className="flex h-[22px] w-[92px] items-center border border-[#568cc3] bg-white px-1.5 text-[12px] font-bold text-neutral-900 ring-2 ring-[#568cc3]/70">
-              north gate
-            </span>
-          </div>
-        </div>
-        <div className="border-t border-[#e6e6e6] px-3 pb-3 pt-2">
-          <div className="flex gap-1">
-            {cells.map((state, i) => (
-              <span
-                key={i}
-                className={`h-[3px] flex-1 rounded-full ${state === 1 ? "bg-[var(--green)]" : "bg-neutral-200"}`}
-                aria-hidden
-              />
-            ))}
-          </div>
-          <div className="mt-1.5 flex gap-1">
-            {cells.map((state, i) => (
-              <span
-                key={i}
-                className={`flex h-[24px] flex-1 items-center justify-center rounded-[3px] border text-[11px] font-semibold tabular-nums ${
-                  state === 2
-                    ? "border-[#568cc3] bg-white text-neutral-900 ring-1 ring-[#568cc3]"
-                    : "border-[#dddddd] bg-[#fafafa] text-neutral-500"
-                }`}
-              >
-                {11 + i}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-    </Stage>
+    <Sheet id="ke">
+      <Ink id="ke">
+        {/* desk line */}
+        <path d="M40 318 H560" />
+        {/* laptop */}
+        <rect x="150" y="96" width="260" height="170" rx="10" fill="#fff" />
+        <rect x="164" y="110" width="232" height="142" rx="4" />
+        <path d="M120 266 H440 L424 290 H136 Z" fill="#fff" />
+        <path d="M252 266 h56" />
+        <path d="M164 130 H396" />
+        <path d="M176 196 h60" />
+        <rect x="244" y="182" width="84" height="26" rx="4" stroke={GREEN} strokeWidth="2.4" />
+        <path d="M336 196 h30" />
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+          <rect key={i} x={176 + i * 30} y={224} width={24} height={16} rx={3} fill={i < 4 ? GREEN : "none"} stroke={i < 4 ? GREEN : INK} />
+        ))}
+        {/* headphones */}
+        <path d="M444 290 C444 236 518 236 518 290" strokeWidth="2.4" />
+        <rect x="434" y="276" width="22" height="34" rx="9" fill="#fff" />
+        <rect x="506" y="276" width="22" height="34" rx="9" fill="#fff" />
+        {/* stopwatch */}
+        <circle cx="498" cy="150" r="30" fill="#fff" />
+        <path d="M498 150 L498 130 M498 150 L512 158 M492 114 h12 M498 114 v6" />
+        {/* cup */}
+        <path d="M70 262 h52 l-6 56 h-40 Z" fill="#fff" />
+        <path d="M122 276 c16 0 16 22 -2 22" />
+        <path d="M86 248 c-6 -8 6 -12 0 -22 M104 248 c-6 -8 6 -12 0 -22" strokeWidth="1.6" />
+      </Ink>
+      <T x={176} y={124} size={10.5} color="#5e6b7c">Listening · Part 2</T>
+      <T x={386} y={124} size={10.5} anchor="end" color="#5e6b7c">32:14</T>
+      <T x={286} y={200} size={13} anchor="middle" weight={600}>north gate</T>
+      <T x={498} y={196} size={11} anchor="middle" color="#5e6b7c">32:14</T>
+      <Note x={88} y={62}>the screen you meet on test day</Note>
+      <Ink id="ke">
+        <path d="M150 70 C170 84 186 92 206 100" strokeWidth="1.6" />
+        <path d="M196 92 l10 8 l-12 3" strokeWidth="1.6" />
+      </Ink>
+    </Sheet>
   );
 }
 
-/* ══ 2 · Drills ════════════════════════════════════════════════════════════
-   `/drills`, `/drills/listening`, `/drills/writing`, `/drills/speaking`
-
-   Four rows because there are four hubs, and the card's body makes the same
-   claim in words — a reader who takes it from the sentence finds it confirmed
-   by the picture, and one who scans the picture first reads it before the
-   sentence.
-
-   It replaced a single listening site plan. That drawing was accurate about
-   one drill and silent about the other three sections, and sitting next to a
-   card titled "Writing & Speaking Marking" it actively taught the wrong
-   thing: that the productive skills are graded but never drilled.
-
-   **The unit is printed per row and it differs** — "by question type", "by
-   task", "by part". That is the honest structure rather than a tidier
-   parallel: Writing is cut by Task 1 / Task 2 type and Speaking by the
-   examiner's own three parts, so a row claiming "Speaking by question type"
-   would be a sentence no screen in the product could back up. The differing
-   units are also the evidence that these are four real hubs and not one hub
-   with a filter on it.
-
-   Type names are the real ones (`drills-wire.ts`, `task-types.ts`,
-   `kinds.ts`). No row carries a count: the corpus totals are Pillars' to
-   print, and `landing-facts.test.ts` enforces that split.
-
-   Both axes are clipped, which is the stage grammar doing the work the
-   numbers are not allowed to. The panel runs off the foot of the frame like
-   every other stage, and each row's chips run off its right edge — together
-   they say "there is more of this in every one of these" without claiming a
-   figure that would have to be pinned to a file. */
+/* ══ 2 · Question drills ═══════════════════════════════════════════════════
+   `/drills` — an open notebook with a park plan drawn in it, pins A–D on the
+   plan (the two already labelled filled green), the pencil that is doing it,
+   and a flashcard for a Reading type beside it. */
 function DrillsStage() {
-  const sections = [
-    {
-      name: "Listening",
-      unit: "by question type",
-      chips: ["Map / Plan Labelling", "Form / Note Completion"],
-    },
-    {
-      name: "Reading",
-      unit: "by question type",
-      chips: ["Matching Headings", "True / False / Not Given"],
-    },
-    { name: "Writing", unit: "by task", chips: ["Task 1 · Process", "Task 2 · Opinion"] },
-    { name: "Speaking", unit: "by part", chips: ["Part 2 · Long turn", "Part 3 · Discussion"] },
+  const pins = [
+    { l: "A", x: 170, y: 150, done: true },
+    { l: "B", x: 250, y: 118, done: true },
+    { l: "C", x: 250, y: 236, done: false },
+    { l: "D", x: 164, y: 250, done: false },
   ];
-
   return (
-    <Stage label="The drills area: Listening, Reading, Writing and Speaking, each cut into its own practice types">
-      <div className="absolute inset-x-7 top-6 rounded-t-xl border border-b-0 border-neutral-200 bg-white">
-        <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-2.5">
-          <span className="text-[12px] font-bold text-neutral-900">Drills</span>
-          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-400">
-            Choose a type
-          </span>
-        </div>
-
-        {sections.map((section, row) => (
-          <div
-            key={section.name}
-            className="flex items-center gap-3 border-b border-neutral-100 px-4 py-[10px]"
-          >
-            <span className="w-[92px] shrink-0">
-              <span className="flex items-center gap-1.5">
-                {/* Green because the row's claim is "this section has them" —
-                    the one thing the old drawing could not say. */}
-                <span
-                  className="pf-pop h-[6px] w-[6px] shrink-0 rounded-full bg-[var(--green)]"
-                  style={{ transitionDelay: `${row * 110}ms` }}
-                  aria-hidden
-                />
-                <span className="text-[12px] font-semibold leading-none text-neutral-900">
-                  {section.name}
-                </span>
-              </span>
-              <span className="mt-1 block text-[10px] leading-none text-neutral-400">
-                {section.unit}
-              </span>
-            </span>
-
-            {/* `flex-nowrap` + the parent's clip: a chip that does not fit is
-                cut by the card edge rather than wrapping to a second line,
-                which is what keeps every row exactly one line tall and lets
-                the fourth row land where the frame crops it. */}
-            <span className="flex min-w-0 flex-nowrap gap-1.5 overflow-hidden">
-              {section.chips.map((chip, i) => (
-                <span
-                  key={chip}
-                  className="pf-pop whitespace-nowrap rounded-md border border-neutral-200 bg-[#fafbfa] px-2 py-[5px] text-[10px] font-medium text-neutral-600"
-                  style={{ transitionDelay: `${180 + row * 110 + i * 60}ms` }}
-                >
-                  {chip}
-                </span>
-              ))}
-            </span>
-          </div>
+    <Sheet id="kd">
+      <Ink id="kd">
+        {/* notebook */}
+        <path d="M90 90 C150 80 230 84 300 96 C370 84 450 80 510 90 V320 C450 310 370 314 300 326 C230 314 150 310 90 320 Z" fill="#fff" />
+        <path d="M300 96 V326" />
+        {/* the plan on the left page */}
+        <path d="M110 200 C150 180 200 214 240 196 S280 170 290 176" strokeWidth="1.8" />
+        <path d="M200 100 C196 150 214 200 206 314" strokeWidth="1.8" />
+        <ellipse cx="240" cy="270" rx="36" ry="20" />
+        <path d="M222 270 c6 -4 12 4 18 0 s12 -4 18 0" strokeWidth="1.4" />
+        <rect x="124" y="120" width="34" height="24" />
+        <path d="M250 150 l12 -14 l12 14" />
+        <circle cx="126" cy="270" r="10" />
+        <circle cx="140" cy="284" r="8" />
+        {/* answer lines on the right page */}
+        {[0, 1, 2, 3].map((i) => (
+          <path key={i} d={`M346 ${140 + i * 38} H470`} />
         ))}
-
-        {/* The level filter, and it is here to be cropped.
-            The four rows have to sit clear of the frame — every section name
-            and its unit is the point of the drawing — so they cannot be the
-            thing running off the foot, and a panel that stops inside the frame
-            says "that is all there is", which is the one reading this stage
-            was rebuilt to prevent. Squeezing the rows until the panel
-            overflowed cut the descenders off "by part" by 4px. So the fourth
-            row keeps its air and the hub's own filter strip takes the crop:
-            about half of it shows, which is what a screen continuing past a
-            fold actually looks like. */}
-        <div className="flex items-center gap-2 px-4 py-2">
-          <span className="text-[10px] font-semibold text-neutral-400">Level</span>
-          {["All", "Easy", "Medium"].map((level, i) => (
-            <span
-              key={level}
-              className={`pf-pop rounded-md px-2 py-1 text-[10px] font-semibold ${
-                i === 0
-                  ? "bg-[#e5f2ea] text-[var(--green-deep)]"
-                  : "border border-neutral-200 text-neutral-500"
-              }`}
-              style={{ transitionDelay: `${640 + i * 60}ms` }}
-            >
-              {level}
-            </span>
-          ))}
-        </div>
-      </div>
-    </Stage>
+        {/* pencil */}
+        <path d="M430 346 L560 250 L572 262 L442 358 Z" fill="#fff" />
+        <path d="M430 346 L424 366 L442 358" />
+        <path d="M548 258 L560 270" />
+      </Ink>
+      {pins.map((p) => (
+        <g key={p.l}>
+          <circle cx={p.x} cy={p.y} r="11" fill={p.done ? GREEN : "#fff"} stroke={p.done ? GREEN : INK} strokeWidth="2" />
+          <T x={p.x} y={p.y + 4.5} size={12} anchor="middle" weight={700} color={p.done ? "#fff" : INK}>
+            {p.l}
+          </T>
+        </g>
+      ))}
+      {pins.map((p, i) => (
+        <g key={`a-${p.l}`}>
+          <T x={326} y={136 + i * 38} size={13} weight={600}>{p.l}</T>
+          {p.done ? <T x={352} y={134 + i * 38} size={13} color="#3d7a2e">{["café", "car park"][i]}</T> : null}
+        </g>
+      ))}
+      <Note x={346} y={68}>Map / Plan Labelling</Note>
+      <Note x={40} y={368}>one drill for every question type</Note>
+    </Sheet>
   );
 }
 
-/* ══ 3 · Writing & Speaking ════════════════════════════════════════════════
-   `/drills/writing`, `/drills/speaking`
-
-   A band gauge in four segments, one per criterion, with the one holding the
-   band down lit amber and the others green. The claim is not "we give you a
-   band" — everyone gives you a band — it is that the report says *which*
-   criterion costs the marks, and a gauge with one odd segment says that
-   before the legend is read. */
+/* ══ 3 · Writing & Speaking marking ════════════════════════════════════════
+   `/tests/(exam)/writing` — an essay page with the phrase that is costing the
+   band struck through and rewritten above it in green, a band stamp, and a
+   microphone beside the page for the speaking half. */
 function GradeStage() {
-  const criteria = [
-    { label: "Task", band: "7.0", ok: true },
-    { label: "Cohesion", band: "7.0", ok: true },
-    { label: "Vocabulary", band: "6.0", ok: false },
-    { label: "Grammar", band: "7.0", ok: true },
-  ];
-  /* A semicircle from the left, over the top, to the right: four arcs of 34°
-     with 12° gaps — wide enough to read as four things at 15px of stroke with
-     round caps, which eat ~5° of every gap. y is down in SVG, so "over the
-     top" is a clockwise sweep. */
-  const cx = 150;
-  const cy = 118;
-  const r = 84;
-  const seg = 34;
-  const gap = 12;
-  const arc = (i: number) => {
-    const a0 = ((180 + i * (seg + gap)) * Math.PI) / 180;
-    const a1 = ((180 + i * (seg + gap) + seg) * Math.PI) / 180;
-    const x0 = cx + r * Math.cos(a0);
-    const y0 = cy + r * Math.sin(a0);
-    const x1 = cx + r * Math.cos(a1);
-    const y1 = cy + r * Math.sin(a1);
-    return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
-  };
   return (
-    <Stage label="A writing report: band 7.0 overall, with Lexical Resource at 6.0 holding it down">
-      <svg viewBox="0 0 300 140" className="absolute inset-x-6 top-4 w-[calc(100%-48px)]" aria-hidden>
-        {criteria.map((c, i) => (
-          <path
-            key={c.label}
-            d={arc(i)}
-            stroke={c.ok ? "var(--green)" : "#e0a52e"}
-            strokeWidth="15"
-            strokeLinecap="round"
-            fill="none"
-            pathLength={1}
-            className="pf-draw"
-            style={{ transitionDelay: `${i * 140}ms` }}
-          />
+    <Sheet id="km">
+      <Ink id="km">
+        {/* the page */}
+        <path d="M96 60 H380 V350 H96 Z" fill="#fff" />
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+          <path key={i} d={`M118 ${118 + i * 28} H${i === 1 || i === 2 ? 188 : i % 3 === 0 ? 350 : 330}`} strokeWidth="1.6" />
         ))}
-        <text
-          x={cx}
-          y={cy - 14}
-          textAnchor="middle"
-          fontSize="38"
-          fontWeight="700"
-          fill="#141414"
-          letterSpacing="-1.5"
-        >
-          7.0
-        </text>
-        <text x={cx} y={cy + 8} textAnchor="middle" fontSize="12" fontWeight="600" fill="#b8841a">
-          Lexical Resource is 0.5 short
-        </text>
-      </svg>
-      <div className="absolute inset-x-6 top-[168px] grid grid-cols-4 gap-1">
-        {criteria.map((c) => (
-          <div key={c.label} className="text-center">
-            <div className="flex items-center justify-center gap-1.5 text-[11px] leading-tight text-neutral-500">
-              <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{ background: c.ok ? "var(--green)" : "#e0a52e" }}
-                aria-hidden
-              />
-              <span className="truncate">{c.label}</span>
-            </div>
-            <div className="mt-1 text-[14px] font-semibold tabular-nums text-neutral-900">{c.band}</div>
-          </div>
-        ))}
-      </div>
-      <div className="absolute inset-x-6 top-[218px] rounded-lg bg-[#fbf6ea] px-3 py-2 text-[11.5px] leading-snug text-neutral-700">
-        <span className="line-through decoration-[#d9534f]/70">A lot of people thinks that</span>{" "}
-        <span className="font-semibold text-neutral-900">Many commentators argue that</span> remote
-        work is preferable.
-      </div>
-    </Stage>
+        <path d="M198 170 H368" stroke="#e0493a" strokeWidth="2" />
+        {/* the stamp */}
+        <circle cx="330" cy="300" r="34" stroke={GREEN} strokeWidth="2.4" />
+        <circle cx="330" cy="300" r="27" stroke={GREEN} strokeWidth="1.2" strokeDasharray="3 4" />
+        {/* microphone */}
+        <rect x="452" y="110" width="52" height="96" rx="26" fill="#fff" />
+        <path d="M466 138 h24 M466 156 h24 M466 174 h24" strokeWidth="1.4" />
+        <path d="M436 176 C436 224 520 224 520 176" />
+        <path d="M478 222 V264 M452 264 H504" />
+        <path d="M534 136 c10 10 10 30 0 40 M548 124 c16 18 16 46 0 64" strokeWidth="1.6" />
+      </Ink>
+      <T x={198} y={174} size={13.5} color="#5e6b7c">A lot of people thinks that</T>
+      <T x={198} y={150} size={14} weight={600} color="#3d7a2e">Many commentators argue that</T>
+      <T x={330} y={306} size={20} anchor="middle" weight={600} color="#3d7a2e">7.0</T>
+      <T x={330} y={322} size={8} anchor="middle" color="#3d7a2e">BAND</T>
+      <Note x={404} y={306}>the phrase that</Note>
+      <Note x={404} y={326}>was costing you</Note>
+      <Note x={404} y={346}>the band</Note>
+      <Ink id="km">
+        <path d="M400 290 C370 250 368 200 360 160" strokeWidth="1.6" />
+        <path d="M352 170 l8 -12 l6 13" strokeWidth="1.6" />
+      </Ink>
+    </Sheet>
   );
 }
 
-/* ══ 4 · Grammar & Vocabulary ══════════════════════════════════════════════
-   `/grammar`, `/vocabulary`
-
-   The road, as a stepper: the first three nodes walked and joined by a green
-   line, the next ones waiting in grey. Titles are real nodes off the Beginner
-   road in `src/app/grammar/nodes.ts`, in their road order, so the list is a
-   window onto the product rather than five invented lesson names. */
-function GrammarStage() {
+/* ══ 4 · Roadmap & vocabulary ══════════════════════════════════════════════
+   `/roadmap` — a unit's five steps as a dotted road to a flag, the first two
+   filled green, and a vocabulary card pinned beside it. The names are
+   `ROADMAP_STEPS`, in order; the test reads this function for them. */
+function RoadmapStage() {
   const steps = [
-    { title: "Clause: subject + verb", done: true },
-    { title: "Subject–verb agreement", done: true },
-    { title: "Modal verbs", done: true },
-    { title: "There is and there are", done: false },
-    { title: "Possessives and apostrophes", done: false },
-    { title: "Word order", done: false },
+    { title: "Word Bank", done: true },
+    { title: "Pronunciation", done: true },
+    { title: "Listen & Write", done: false },
+    { title: "Think in English", done: false },
+    { title: "Shadowing", done: false },
+  ];
+  const at = [
+    [130, 330],
+    [220, 262],
+    [170, 184],
+    [264, 112],
+    [370, 70],
   ];
   return (
-    <Stage label="The grammar road: three lessons finished, the next ones waiting">
-      <div className="absolute inset-x-7 top-7 rounded-t-xl border border-b-0 border-neutral-200 bg-white px-6 pt-5">
-        <ol className="relative">
-          {steps.map((s, i) => (
-            <li key={s.title} className="relative flex items-center gap-4 pb-[26px] last:pb-0">
-              {i < steps.length - 1 && (
-                <span
-                  aria-hidden
-                  className={`absolute left-[14px] top-[30px] h-[26px] w-[2px] ${
-                    s.done && steps[i + 1].done ? "bg-[var(--green)]" : "bg-neutral-200"
-                  }`}
-                />
-              )}
-              <span
-                className={`flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full text-[13px] font-semibold tabular-nums ${
-                  s.done ? "bg-[var(--green)] text-white" : "bg-neutral-100 text-neutral-500"
-                }`}
-              >
-                {i + 1}
-              </span>
-              <span
-                className={`truncate text-[15px] font-medium ${
-                  s.done ? "text-[var(--green-deep)]" : "text-neutral-500"
-                }`}
-              >
-                {s.title}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </Stage>
+    <Sheet id="kr">
+      <Ink id="kr">
+        <path d="M110 372 C130 350 200 300 220 262 S150 220 170 184 S240 130 264 112 S340 70 370 70 S420 60 440 48" strokeDasharray="2 8" />
+        {/* flag */}
+        <path d="M440 48 V8 M440 10 L476 22 L440 34" fill="#fff" />
+        {/* the vocabulary card */}
+        <g transform="rotate(4 480 230)">
+          <rect x="400" y="160" width="160" height="120" rx="8" fill="#fff" />
+          <path d="M416 236 H540 M416 254 H510" strokeWidth="1.4" />
+        </g>
+        <path d="M470 160 l6 -14 l6 14" />
+      </Ink>
+      {steps.map((s, i) => {
+        const [x, y] = at[i];
+        return (
+          <g key={s.title}>
+            <circle cx={x} cy={y} r="13" fill={s.done ? GREEN : "#fff"} stroke={s.done ? GREEN : INK} strokeWidth="2" />
+            {s.done ? <path d={`M${x - 5} ${y} l3.5 4 l7 -8`} fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /> : null}
+            {/* The first and last labels sit left of their stones: the road
+                leaves those two up and to the right, through where a
+                right-hand label would be. */}
+            <T
+              x={i === 0 || i === 4 ? x - 22 : x + 22}
+              y={y + 5}
+              size={13.5}
+              anchor={i === 0 || i === 4 ? "end" : "start"}
+              weight={s.done ? 600 : 500}
+              color={s.done ? "#3d7a2e" : INK}
+            >
+              {s.title}
+            </T>
+          </g>
+        );
+      })}
+      <g transform="rotate(4 480 230)">
+        <T x={418} y={200} size={20} weight={600}>resilient</T>
+        <T x={418} y={220} size={11.5} color="#5e6b7c">adj. · /rɪˈzɪliənt/</T>
+      </g>
+      <Note x={410} y={320}>one topic, five short steps</Note>
+    </Sheet>
   );
 }
 
-/* ══ 5 · Admission ═════════════════════════════════════════════════════════
-   `/admission`
-
-   A fan of application documents under the name of the track, with the
-   language gate stamped on it as met. The seal says "6.5" and the pill says
-   "IELTS" because that pairing — a figure and what it measures — is how the
-   package pages print a gate, and a seal reading "approved" would be a claim
-   the product does not make: it teaches the application, it does not grant
-   it. */
+/* ══ 5 · Admission center ══════════════════════════════════════════════════
+   `/admission` — a Germany track: the passport with the IELTS stamp in green,
+   the checklist of the file with two items in, and a paper plane looping off
+   the page along a dashed line. */
 function AdmissionStage() {
-  const fan = [-16, -8, 0, 8, 16];
+  const items = [
+    { k: "IELTS 6.5", done: true },
+    { k: "Transcript", done: true },
+    { k: "Statement of purpose", done: false },
+  ];
   return (
-    <Stage label="A Germany application track: the documents fanned out, the IELTS 6.5 gate met">
-      <div className="absolute inset-x-6 top-7 text-center">
-        <p className="text-[15px] font-semibold leading-snug text-neutral-900">
-          Germany track &middot; Statement of purpose
-        </p>
-        <p className="mt-1 text-[13px] text-neutral-500">Package Course &middot; Lesson 9 of 14</p>
-      </div>
-      <div className="absolute inset-x-0 top-[112px] flex justify-center">
-        {fan.map((deg, i) => (
-          <div
-            key={deg}
-            className="absolute top-0 h-[190px] w-[124px] rounded-lg border border-neutral-200 bg-white px-3 pt-4 shadow-[0_6px_18px_-12px_rgba(0,0,0,0.25)]"
-            style={{
-              transform: `translateX(${deg * 3.2}px) rotate(${deg}deg)`,
-              transformOrigin: "50% 130%",
-              zIndex: 5 - Math.abs(i - 2),
-            }}
-            aria-hidden
-          >
-            <span className="mx-auto block h-[5px] w-3/4 rounded-full bg-neutral-300" />
-            <span className="mx-auto mt-2 block h-[4px] w-1/2 rounded-full bg-neutral-200" />
-            <span className="mt-4 block h-[3px] w-full rounded-full bg-neutral-200" />
-            <span className="mt-1.5 block h-[3px] w-11/12 rounded-full bg-neutral-200" />
-            <span className="mt-1.5 block h-[3px] w-full rounded-full bg-neutral-200" />
-            <span className="mt-1.5 block h-[3px] w-4/5 rounded-full bg-neutral-200" />
-            <span className="mt-3 block h-[3px] w-full rounded-full bg-neutral-200" />
-            <span className="mt-1.5 block h-[3px] w-10/12 rounded-full bg-neutral-200" />
-          </div>
+    <Sheet id="ka">
+      <Ink id="ka">
+        {/* open passport */}
+        <path d="M70 110 H200 V300 H70 Z M200 110 H330 V300 H200 Z" fill="#fff" />
+        <path d="M200 110 V300" strokeWidth="2.4" />
+        <rect x="90" y="140" width="46" height="58" rx="4" />
+        <circle cx="113" cy="160" r="9" />
+        <path d="M100 190 c4 -12 22 -12 26 0" />
+        <path d="M90 222 H180 M90 240 H160 M90 258 H172" strokeWidth="1.4" />
+        {/* the stamp */}
+        <g transform="rotate(-10 266 196)">
+          <rect x="222" y="160" width="88" height="70" rx="8" stroke={GREEN} strokeWidth="2.4" />
+          <rect x="228" y="166" width="76" height="58" rx="5" stroke={GREEN} strokeWidth="1" strokeDasharray="3 3" />
+        </g>
+        {/* checklist */}
+        <rect x="370" y="168" width="190" height="130" rx="8" fill="#fff" />
+        {items.map((it, i) => (
+          <rect key={it.k} x="386" y={188 + i * 36} width="16" height="16" rx="3" fill={it.done ? GREEN : "#fff"} stroke={it.done ? GREEN : INK} />
         ))}
-        {/* The seal: a scalloped disc, the way a stamp on a form is drawn. */}
-        <div
-          className="pf-pop absolute left-1/2 top-[-18px] z-10 flex h-[62px] w-[62px] translate-x-[38px] items-center justify-center text-[17px] font-bold text-white"
-          style={{
-            transitionDelay: "300ms",
-            background: "var(--green)",
-            clipPath:
-              "polygon(50% 0%, 61% 6%, 74% 3%, 81% 14%, 94% 18%, 96% 31%, 100% 42%, 98% 55%, 100% 68%, 92% 79%, 88% 92%, 75% 96%, 64% 100%, 50% 96%, 36% 100%, 25% 96%, 12% 92%, 8% 79%, 0% 68%, 2% 55%, 0% 42%, 4% 31%, 6% 18%, 19% 14%, 26% 3%, 39% 6%)",
-          }}
-          aria-hidden
-        >
-          6.5
-        </div>
-        <div
-          className="pf-pop absolute left-1/2 top-[108px] z-10 -translate-x-[96px] rounded-full border border-[#568cc3]/40 bg-[#e7effa] px-3.5 py-1 text-[14px] font-semibold text-[#2f63a8]"
-          style={{ transitionDelay: "420ms" }}
-          aria-hidden
-        >
-          IELTS
-        </div>
-      </div>
-    </Stage>
+        {/* paper plane and its loop */}
+        <path d="M330 120 C360 60 420 40 440 70 C456 94 420 110 410 88 C400 66 460 40 500 44" strokeDasharray="3 7" strokeWidth="1.6" />
+        <path d="M500 44 L556 30 L530 70 Z" fill="#fff" />
+        <path d="M500 44 L530 70 L524 52 Z" />
+      </Ink>
+      <g transform="rotate(-10 266 196)">
+        <T x={266} y={190} size={10} anchor="middle" color="#3d7a2e" weight={600}>IELTS</T>
+        <T x={266} y={214} size={22} anchor="middle" color="#3d7a2e" weight={600}>6.5</T>
+      </g>
+      {items.map((it, i) => (
+        <g key={it.k}>
+          {it.done ? <path d={`M${389} ${196 + i * 36} l3.5 4 l7 -8`} fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /> : null}
+          <T x={412} y={201 + i * 36} size={13} weight={it.done ? 600 : 500} color={it.done ? "#3d7a2e" : INK}>
+            {it.k}
+          </T>
+        </g>
+      ))}
+      <T x={386} y={160} size={11.5} color="#5e6b7c">Germany track</T>
+      <Note x={70} y={348}>your file, built with someone who has done it</Note>
+    </Sheet>
   );
 }
 
 /* ══ 6 · Careers ═══════════════════════════════════════════════════════════
-   `/job`
-
-   The map's own picture: jobs plotted as a field, and one route walked across
-   it. The three named rungs are real IT jobs joined by real map edges —
-   `landing-facts.test.ts` checks both against `fieldJobsBare("it")` and
-   `fieldEdges("it")` — and nothing here prints pay, because no pay in the
+   `/job` — the IT career map as a ladder of three real jobs up a sketched
+   hill, the first rung reached. The rungs are real IT jobs joined by real map
+   edges — `landing-facts.test.ts` checks both against `fieldJobsBare("it")`
+   and `fieldEdges("it")` — and nothing here prints pay, because no pay in the
    corpus is sourced. */
 function CareerStage() {
   const rungs = [
-    { id: "data-analitik", label: "Data analyst", note: "0–1 yrs · no degree", x: 58, y: 150 },
-    { id: "data-engineer", label: "Data engineer", note: "2–4 yrs", x: 160, y: 96 },
-    { id: "ml-muhandis", label: "ML engineer", note: "5+ yrs · degree", x: 262, y: 42 },
-  ];
-  const others = [
-    [34, 72],
-    [104, 46],
-    [122, 168],
-    [206, 150],
-    [236, 116],
-    [292, 108],
-    [284, 176],
-    [70, 110],
+    { id: "data-analitik", label: "Data analyst", note: "0–1 yrs · no degree", x: 120, y: 290 },
+    { id: "data-engineer", label: "Data engineer", note: "2–4 yrs", x: 270, y: 200 },
+    { id: "ml-muhandis", label: "ML engineer", note: "5+ yrs · degree", x: 420, y: 110 },
   ];
   return (
-    <Stage label="The IT career map, with the route data analyst → data engineer → ML engineer drawn on it">
-      <div className="absolute inset-x-7 top-6 flex items-center justify-between text-[11px]">
-        <span className="font-semibold uppercase tracking-[0.14em] text-neutral-500">
-          Career map &middot; IT
-        </span>
-        <span className="text-neutral-400">seniority &rarr;</span>
-      </div>
-      <svg
-        viewBox="0 0 320 210"
-        className="absolute inset-x-7 top-[46px] w-[calc(100%-56px)]"
-        aria-hidden
-      >
-        <path d="M12 8 V190 H310" stroke="#e5e5e5" strokeWidth="1.5" fill="none" />
-        {others.map(([x, y]) => (
-          <circle key={`${x}-${y}`} cx={x} cy={y} r="6" fill="#e6e0f5" />
-        ))}
-        <path
-          className="pf-draw"
-          d={`M${rungs[0].x} ${rungs[0].y} L${rungs[1].x} ${rungs[1].y} L${rungs[2].x} ${rungs[2].y}`}
-          stroke="#7a5cc4"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-          pathLength={1}
-          style={{ transitionDelay: "120ms" }}
-        />
-        {rungs.map((r, i) => (
-          <g
-            key={r.id}
-            className="pf-pop"
-            style={{
-              transitionDelay: `${300 + i * 160}ms`,
-              transformBox: "fill-box",
-              transformOrigin: "center",
-            }}
-          >
-            <circle cx={r.x} cy={r.y} r="11" fill="#7a5cc4" stroke="#fff" strokeWidth="3" />
-            <text
-              x={r.x}
-              y={r.y + 26}
-              textAnchor="middle"
-              fontSize="11.5"
-              fontWeight="600"
-              fill="#1f1f1f"
-            >
-              {r.label}
-            </text>
-            <text x={r.x} y={r.y + 39} textAnchor="middle" fontSize="9.5" fill="#737373">
-              {r.note}
-            </text>
-          </g>
-        ))}
-      </svg>
-    </Stage>
+    <Sheet id="kc">
+      <Ink id="kc">
+        <path d="M40 372 C170 366 260 330 340 280 S480 186 560 164" />
+        <path d="M120 290 C180 262 220 230 270 200 S370 140 420 110" strokeDasharray="3 8" strokeWidth="1.8" />
+        {/* briefcase */}
+        <rect x="470" y="250" width="86" height="62" rx="8" fill="#fff" />
+        <path d="M496 250 v-12 h34 v12 M470 276 H556" />
+        {/* laptop, small */}
+        <rect x="360" y="286" width="80" height="50" rx="5" fill="#fff" />
+        <path d="M350 336 H450 L444 346 H356 Z" fill="#fff" />
+        <path d="M374 302 l-8 8 l8 8 M426 302 l8 8 l-8 8 M406 298 l-12 26" strokeWidth="1.6" />
+      </Ink>
+      {rungs.map((r, i) => (
+        <g key={r.id}>
+          <circle cx={r.x} cy={r.y} r="12" fill={i === 0 ? GREEN : "#fff"} stroke={i === 0 ? GREEN : INK} strokeWidth="2" />
+          <T x={r.x + 20} y={r.y - 4} size={15} weight={600} color={i === 0 ? "#3d7a2e" : INK}>{r.label}</T>
+          <T x={r.x + 20} y={r.y + 13} size={11.5} color="#5e6b7c">{r.note}</T>
+        </g>
+      ))}
+      <Note x={40} y={62}>what the job is like, before you choose the degree</Note>
+    </Sheet>
   );
 }
 
-/* ── The six cards ─────────────────────────────────────────────────────────
-   Three across, two rows, every card the same shape. Width is not a lever
-   here the way it is in Pillars: the stages are the variety — a stepper, a
-   gauge, a fan, a plan, a screen, a plot — and six of *those* in one
-   template is a set, not a stamp.
+/* ══ 7 · Speaking practice ═════════════════════════════════════════════════
+   `/examiner-room` — the examiner's question in one bubble, the reader's
+   answer in the other as a spoken waveform, and the Part 2 cue card with its
+   one-minute timer. */
+function SpeakingStage() {
+  const wave = [8, 16, 26, 14, 30, 20, 34, 18, 24, 12, 28, 16, 22, 10, 18, 8];
+  return (
+    <Sheet id="ks">
+      <Ink id="ks">
+        <path d="M60 70 H330 a14 14 0 0 1 14 14 V150 a14 14 0 0 1 -14 14 H110 L84 188 L88 164 H60 a14 14 0 0 1 -14 -14 V84 a14 14 0 0 1 14 -14 Z" fill="#fff" />
+        <path d="M270 196 H530 a14 14 0 0 1 14 14 V262 a14 14 0 0 1 -14 14 H510 L514 300 L488 276 H270 a14 14 0 0 1 -14 -14 V210 a14 14 0 0 1 14 -14 Z" fill="#fff" />
+        <g transform="rotate(-5 150 300)">
+          <rect x="60" y="240" width="190" height="120" rx="6" fill="#fff" />
+          <path d="M78 300 H220 M78 318 H200 M78 336 H212" strokeWidth="1.4" />
+        </g>
+        <circle cx="498" cy="104" r="34" fill="#fff" />
+        <path d="M498 104 V82 M488 64 h20" />
+      </Ink>
+      <path d="M498 70 A34 34 0 0 1 532 104" fill="none" stroke={GREEN} strokeWidth="4" strokeLinecap="round" />
+      {wave.map((h, i) => (
+        <rect key={i} x={290 + i * 14} y={236 - h / 2} width="6" height={h} rx="3" fill={GREEN} />
+      ))}
+      <T x={66} y={104} size={12} color="#5e6b7c">Examiner</T>
+      <T x={66} y={130} size={16} weight={500}>Let&rsquo;s talk about your hometown.</T>
+      <T x={66} y={150} size={16} weight={500}>What do you like most about it?</T>
+      <g transform="rotate(-5 150 300)">
+        <T x={78} y={266} size={10.5} color="#5e6b7c">Part 2 · cue card</T>
+        <T x={78} y={286} size={13} weight={600}>Describe a place you love</T>
+      </g>
+      <T x={498} y={110} size={14} anchor="middle" weight={600}>1:00</T>
+      <Note x={286} y={336}>the examiner asks,</Note>
+      <Note x={286} y={356}>you answer out loud</Note>
+    </Sheet>
+  );
+}
+
+/* ══ 8 · Podcast room ══════════════════════════════════════════════════════
+   `/podcast` — a BBC Learning English episode playing, the transcript beside
+   it with the line being spoken marked in green, the rest waiting. */
+function PodcastStage() {
+  const lines = [
+    { t: "Hello and welcome to 6 Minute English.", on: false },
+    { t: "Today we are talking about sleep —", on: true },
+    { t: "why we need it, and why so many of us", on: false },
+    { t: "don't get enough of it.", on: false },
+  ];
+  return (
+    <Sheet id="kp">
+      <Ink id="kp">
+        <path d="M70 240 C70 130 220 130 220 240" strokeWidth="2.6" />
+        <rect x="52" y="220" width="40" height="72" rx="16" fill="#fff" />
+        <rect x="198" y="220" width="40" height="72" rx="16" fill="#fff" />
+        <rect x="270" y="80" width="290" height="230" rx="10" fill="#fff" />
+        <path d="M270 120 H560" />
+        <circle cx="300" cy="278" r="14" fill="#fff" />
+        <path d="M296 271 L306 278 L296 285 Z" fill={INK} />
+        <path d="M326 278 H540" />
+      </Ink>
+      <path d="M326 278 H420" stroke={GREEN} strokeWidth="3.5" strokeLinecap="round" />
+      <circle cx="420" cy="278" r="5" fill={GREEN} />
+      <T x={286} y={106} size={12} color="#5e6b7c">BBC Learning English</T>
+      {lines.map((l, i) => (
+        <g key={i}>
+          {l.on ? <rect x="280" y={140 + i * 28} width="264" height="24" rx="5" fill="#eef8e4" /> : null}
+          <T x={288} y={157 + i * 28} size={13} weight={l.on ? 600 : 400} color={l.on ? "#3d7a2e" : INK}>
+            {l.t}
+          </T>
+        </g>
+      ))}
+      <Note x={40} y={350}>real audio, the transcript moving with it</Note>
+    </Sheet>
+  );
+}
+
+/* ══ 9 · Lessons ═══════════════════════════════════════════════════════════
+   `/courses` — the three shelves standing up (the course names are the
+   sidebar's own), one of them open on a lesson with its exercise below. */
+function LessonsStage() {
+  const spines = ["IELTS Lessons", "Mindset", "Career & Majors"];
+  return (
+    <Sheet id="kl">
+      <Ink id="kl">
+        <path d="M40 320 H300" />
+        {spines.map((_, i) => (
+          <rect key={i} x={60 + i * 62} y={120 + i * 14} width="52" height={200 - i * 14} rx="4" fill="#fff" />
+        ))}
+        <path d="M320 110 C380 98 420 102 450 116 C480 102 520 98 570 110 V320 C520 308 480 312 450 326 C420 312 380 308 320 320 Z" fill="#fff" />
+        <path d="M450 116 V326" />
+        <path d="M338 186 H430 M338 204 H420 M338 222 H428" strokeWidth="1.4" />
+        {[0, 1, 2].map((i) => (
+          <rect key={i} x="464" y={160 + i * 40} width="16" height="16" rx="3" fill={i === 0 ? GREEN : "#fff"} stroke={i === 0 ? GREEN : INK} />
+        ))}
+      </Ink>
+      {spines.map((s, i) => (
+        <text key={s} x={0} y={0} fontSize="13" fontWeight="600" fill={INK} transform={`translate(${92 + i * 62} ${300}) rotate(-90)`}>
+          {s}
+        </text>
+      ))}
+      <path d="M467 168 l3.5 4 l7 -8" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <T x={338} y={144} size={11} color="#5e6b7c">IELTS · Lesson 3</T>
+      <T x={338} y={166} size={16} weight={600}>Paraphrasing</T>
+      {["same meaning", "new words", "check grammar"].map((t, i) => (
+        <T key={t} x={486} y={173 + i * 40} size={11.5} color={i === 0 ? "#3d7a2e" : INK} weight={i === 0 ? 600 : 400}>
+          {t}
+        </T>
+      ))}
+      <Note x={40} y={368}>a short lesson, then practice straight after</Note>
+    </Sheet>
+  );
+}
+
+/* ══ 10 · Study plan ═══════════════════════════════════════════════════════
+   `/planner` — the day page: the countdown and the target at the top, the
+   day's route as three timed tasks with the first done, and the month beside
+   it with the days already studied in green. */
+function PlanStage() {
+  const tasks = [
+    { t: "Reading · Matching Headings", m: "20 min", done: true },
+    { t: "Listening · Part 2", m: "15 min", done: false },
+    { t: "Vocabulary review", m: "10 min", done: false },
+  ];
+  const studied = new Set([0, 1, 2, 4, 5, 7, 8, 9, 10, 11, 14, 15]);
+  return (
+    <Sheet id="kn">
+      <Ink id="kn">
+        <rect x="50" y="70" width="300" height="260" rx="10" fill="#fff" />
+        <path d="M50 130 H350" />
+        {tasks.map((_, i) => (
+          <rect key={i} x="70" y={158 + i * 50} width="18" height="18" rx="4" fill={i === 0 ? GREEN : "#fff"} stroke={i === 0 ? GREEN : INK} />
+        ))}
+        <rect x="390" y="100" width="170" height="170" rx="10" fill="#fff" />
+        <path d="M410 90 v20 M540 90 v20" />
+      </Ink>
+      <path d="M73.5 167 l3.5 4 l7 -8" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <T x={70} y={98} size={16} weight={600}>Today</T>
+      <T x={70} y={118} size={12} color="#5e6b7c">34 days to exam · target 7.0</T>
+      {tasks.map((k, i) => (
+        <g key={k.t}>
+          <T x={100} y={172 + i * 50} size={13.5} weight={k.done ? 600 : 500} color={k.done ? "#3d7a2e" : INK}>{k.t}</T>
+          <T x={332} y={172 + i * 50} size={12} anchor="end" color="#5e6b7c">{k.m}</T>
+        </g>
+      ))}
+      {Array.from({ length: 21 }, (_, d) => (
+        <circle key={d} cx={414 + (d % 7) * 20.5} cy={140 + Math.floor(d / 7) * 34} r="7" fill={studied.has(d) ? GREEN : "none"} stroke={studied.has(d) ? GREEN : "#b6c1cc"} strokeWidth="1.4" />
+      ))}
+      <T x={475} y={128} size={11} anchor="middle" color="#5e6b7c">this month</T>
+      <Note x={390} y={310}>miss a day and it</Note>
+      <Note x={390} y={330}>re-plans the rest</Note>
+    </Sheet>
+  );
+}
+
+/* ══ 11 · Streak, XP & the daily nudge ═════════════════════════════════════
+   `/home`, `/leaderboard`, the Telegram bot — what used to be its own section
+   ("What gets you back tomorrow") folded into the list as one area. The week
+   of the streak with a freeze covering a missed day, the XP rates in their
+   pinned wording, and the morning message in Telegram.
+
+   The two rule lines are quoted exactly as `landing-facts.test.ts` pins them
+   against `src/lib/streak.ts`, `session-xp.ts` and `curriculum-core.ts`:
+   edit the rates there, not here. */
+function HabitStage() {
+  const days = ["M", "T", "W", "T", "F", "S", "S"];
+  const state = ["done", "done", "done", "freeze", "done", "done", "today"];
+  return (
+    <Sheet id="kh">
+      <Ink id="kh">
+        {/* phone */}
+        <rect x="400" y="60" width="150" height="280" rx="22" fill="#fff" />
+        <path d="M455 76 h40" />
+        <path d="M416 150 H530 a8 8 0 0 1 8 8 V232 a8 8 0 0 1 -8 8 H428 L414 252 L416 240 a8 8 0 0 1 -8 -8 V158 a8 8 0 0 1 8 -8 Z" fill="#fff" />
+      </Ink>
+      {days.map((d, i) => {
+        const s = state[i];
+        const x = 70 + i * 44;
+        return (
+          <g key={i}>
+            <T x={x} y={104} size={11} anchor="middle" color="#5e6b7c">{d}</T>
+            <circle cx={x} cy={130} r="15" fill={s === "done" ? GREEN : "#fff"} stroke={s === "done" ? GREEN : s === "freeze" ? "#6aa9e0" : INK} strokeWidth="2" strokeDasharray={s === "today" ? "4 4" : undefined} />
+            {s === "done" ? <path d={`M${x - 5} 130 l3.5 4 l7 -8`} fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /> : null}
+            {s === "freeze" ? (
+              <path d={`M${x} 120 V140 M${x - 9} 125 L${x + 9} 135 M${x - 9} 135 L${x + 9} 125`} fill="none" stroke="#6aa9e0" strokeWidth="1.8" strokeLinecap="round" />
+            ) : null}
+          </g>
+        );
+      })}
+      <T x={55} y={186} size={13} weight={600}>One problem a day · a freeze bridges up to two</T>
+      <T x={55} y={214} size={13} weight={600}>Exam 5 XP a correct answer · Drill 3 XP · Lesson 25 XP</T>
+      <T x={416} y={132} size={11} color="#5e6b7c">Imora bot · 08:00</T>
+      <T x={426} y={176} size={12.5} weight={600}>Good morning!</T>
+      <T x={426} y={196} size={12}>34 days to exam</T>
+      <T x={426} y={214} size={12}>Today: 2 tasks</T>
+      <T x={426} y={232} size={12} color="#3d7a2e">Open the route →</T>
+      <Note x={55} y={290}>the thing that gets you back tomorrow</Note>
+      <Ink id="kh">
+        <path d="M300 280 C340 270 366 250 392 222" strokeWidth="1.6" />
+        <path d="M382 224 l11 -3 l-2 11" strokeWidth="1.6" />
+      </Ink>
+    </Sheet>
+  );
+}
+
+/* ══ 12 · Country packages ═════════════════════════════════════════════════
+   `/admission` packages — a shelf of country courses, one open on its lesson
+   with the progress through it drawn in green. */
+function PackagesStage() {
+  const books = ["Germany", "Italy", "South Korea", "Türkiye"];
+  return (
+    <Sheet id="kk">
+      <Ink id="kk">
+        {books.map((_, i) => (
+          <g key={i} transform={`rotate(${-5 + i * 3} ${96 + i * 80} 250)`}>
+            <rect x={60 + i * 80} y="160" width="76" height="130" rx="8" fill="#fff" />
+            <path d={`M${72 + i * 80} 270 H${124 + i * 80}`} strokeWidth="1.4" />
+          </g>
+        ))}
+        <rect x="376" y="60" width="200" height="130" rx="10" fill="#fff" />
+        <path d="M396 160 H556" />
+      </Ink>
+      {books.map((b, i) => (
+        <g key={b} transform={`rotate(${-5 + i * 3} ${96 + i * 80} 250)`}>
+          <T x={98 + i * 80} y={186} size={11.5} anchor="middle" weight={600}>{b}</T>
+        </g>
+      ))}
+      <path d="M396 160 H486" stroke={GREEN} strokeWidth="3.5" strokeLinecap="round" />
+      <T x={396} y={90} size={11} color="#5e6b7c">Germany track · Lesson 9 of 14</T>
+      <T x={396} y={118} size={15} weight={600}>Statement of purpose</T>
+      <T x={396} y={140} size={12} color="#5e6b7c">What the committee reads first</T>
+      <Note x={60} y={350}>how to apply, country by country</Note>
+    </Sheet>
+  );
+}
+
+/* ── The six areas ─────────────────────────────────────────────────────────
+   The stages are the variety — a stepper, a gauge, a fan, a plan, a screen,
+   a plot — and six of *those* in one template is a set, not a stamp.
 
    `body` is ONE sentence naming what is inside the area. No figures: Pillars
-   owns the counts, and a stage is an illustration rather than a statistic.
-   `art` is the render's path — the card's identity and its React key — and
-   `label` is what a screen reader is told the stage shows, whichever of the
-   two stages is up. */
+   owns the counts, and a stage is an illustration rather than a statistic. */
 const FEATURES: {
   title: string;
   body: string;
-  artSrc: string;
-  /**
-   * Where this card's object sits, how big it is and how it is tilted.
-   *
-   * Per card rather than one shared rule, for the reason Pillars gives: the
-   * six renders are six different *shapes* — a monitor standing up, a plan
-   * lying flat, a fanned stack, a road climbing away — and one width plus one
-   * corner offset stamps all six into the same square. Six cards carrying the
-   * same silhouette in the same slot read as one asset repeated, which is
-   * what the objects were added to stop.
-   *
-   * Each is placed against its own drawing. Widths are the *box*, and every
-   * render is composed with ~6% margin inside its canvas, so the visible
-   * object is about 88% of the number here.
-   */
-  artClass: string;
+  /** What a screen reader is told the stage shows. */
   label: string;
+  /** Outline icon beside the title — the journey list's vocabulary. */
+  icon: React.ComponentType<{ size?: number; weight?: "light"; className?: string }>;
   stage: React.ReactNode;
 }[] = [
   {
     title: "Mock Exams",
     body: "Full Listening, Reading, Writing and Speaking papers on the same screen you will sit in front of on test day.",
-    artSrc: "/landing/features/01-exams.webp",
-    /* the monitor stands up, so it is sunk deepest — its stand is the part worth cropping */
-    artClass: "-bottom-6 -right-10 w-[150px] -rotate-[4deg]",
     label: "The computer-delivered exam screen, mid-paper",
+    icon: Exam,
     stage: <ExamStage />,
   },
   {
@@ -703,188 +708,260 @@ const FEATURES: {
        filters. It does not open on the skill names because card 1 does, and
        two adjacent cards reciting the same four words read as padding.
 
-       Keep `title`, `body` and `artSrc` adjacent: `landing-facts.test.ts`
-       finds a card by matching the three in sequence, so a comment between
+       Keep `title` and `body` adjacent: `landing-facts.test.ts`
+       finds a card by matching the two in sequence, so a comment between
        them drops the card from the inventory and every count in that block
        silently goes one short. */
     title: "Question Drills",
     body: "Every section of the test: Listening and Reading by question type, Writing by task, Speaking by part — with the plan or diagram drawn right there.",
-    artSrc: "/landing/features/02-drills.webp",
-    /* a plan lying flat is all horizontal, so it goes widest and barely tilts */
-    artClass: "-bottom-4 -right-9 w-[158px] rotate-[3deg]",
     label: "The drills area: Listening, Reading, Writing and Speaking, each cut into its own types",
+    icon: ListChecks,
     stage: <DrillsStage />,
   },
   {
     title: "Writing & Speaking Marking",
     body: "AI marks your essay and your recording, and rewrites the phrase that is costing you the band.",
-    artSrc: "/landing/features/03-marking.webp",
-    /* the gauge is the tallest point; pushed right so the mic breaks the edge, not the dial */
-    artClass: "-bottom-7 -right-14 w-[158px] -rotate-[2deg]",
     label: "A marked essay with its band report",
+    icon: PenNib,
     stage: <GradeStage />,
   },
   {
-    title: "Grammar & Vocabulary",
-    body: "A grammar road cut to your level, plus word decks and review games that keep it fresh.",
-    artSrc: "/landing/features/04-library.webp",
-    /* the road already climbs left-to-right, so the tilt runs with it and it sits highest */
-    artClass: "-bottom-3 -right-8 w-[164px] rotate-[4deg]",
-    label: "The grammar road: lessons finished and the next ones waiting",
-    stage: <GrammarStage />,
+    title: "Speaking Practice",
+    body: "The examiner asks and you answer out loud: read a model answer, shadow it, then say it your way.",
+    label: "The examiner's question, a spoken answer, and a Part 2 cue card with its timer",
+    icon: Microphone,
+    stage: <SpeakingStage />,
+  },
+  {
+    title: "Podcast Room",
+    body: "Real BBC Learning English episodes, with the transcript following the audio and the new words pulled out.",
+    label: "A podcast episode playing beside its transcript, the spoken line marked",
+    icon: Headphones,
+    stage: <PodcastStage />,
+  },
+  {
+    title: "Roadmap & Vocabulary",
+    body: "One IELTS topic at a time in short steps, plus word decks and review games that keep it fresh.",
+    label: "A Roadmap unit: steps finished and the next ones waiting",
+    icon: Path,
+    stage: <RoadmapStage />,
+  },
+  {
+    title: "Lessons",
+    body: "Short courses for IELTS, for the mindset that carries you through it, and for choosing a career and a major.",
+    label: "Three course shelves, one open on a lesson and its exercise",
+    icon: Books,
+    stage: <LessonsStage />,
+  },
+  {
+    title: "Study Plan",
+    body: "Give it your test date and target band; every morning it hands you the day's route, and re-plans when you miss one.",
+    label: "Today's route: the countdown, three timed tasks, and the month's studied days",
+    icon: CalendarCheck,
+    stage: <PlanStage />,
+  },
+  {
+    title: "Streak, XP & a daily nudge",
+    body: "One solved problem keeps the streak alive, a freeze covers a missed day, and a Telegram message each morning says what today holds.",
+    label: "A week of the streak with a freeze, the XP rates, and the morning Telegram message",
+    icon: Flame,
+    stage: <HabitStage />,
+  },
+  {
+    title: "Package Courses",
+    body: "A course for each country that walks you through applying there, lesson by lesson.",
+    label: "A shelf of country courses, one open on its lesson",
+    icon: Suitcase,
+    stage: <PackagesStage />,
   },
   {
     title: "Admission Center",
-    body: "Package Courses by country, 1-on-1 Strategy sessions on your file, and a Universities list with every fee cited.",
-    artSrc: "/landing/features/05-admission.webp",
-    /* a fanned stack is a thing lying on a desk that the frame crops — deepest and most tilted */
-    artClass: "-bottom-8 -right-12 w-[168px] -rotate-[5deg]",
+    body: "1-on-1 Strategy sessions on your file, and a Universities list with every fee cited.",
     label: "An application file: documents, the language gate met",
+    icon: GraduationCap,
     stage: <AdmissionStage />,
   },
   {
     title: "Career Map",
     body: "Every job in a field, researched: what a day is like, what it needs, and whether AI is coming for it.",
-    artSrc: "/landing/features/06-careers.webp",
-    /* pushed furthest right so the laptop is what leaves the frame, not the plotted route */
-    artClass: "-bottom-5 -right-11 w-[160px] rotate-[2deg]",
     label: "The career map, with one route drawn across it",
+    icon: ChartLineUp,
     stage: <CareerStage />,
   },
 ];
 
 /**
- * Adds `pillars-live` to the section the first time it scrolls into view,
- * which is what starts the `.pf-*` animations in globals.css.
+ * Adds `pillars-live` to the panel a beat after each stage mounts, which is
+ * what plays the `.pf-*` reveals in globals.css. Per stage rather than once
+ * for the section: the panel swaps its stage in place, and a class set once
+ * would leave every stage after the first arriving already at rest.
  *
- * The class name is Pillars' rather than one of its own on purpose: the CSS is
- * written as `.pillars-live .pf-draw`, so a second name would mean a second
- * copy of every rule. The observer is duplicated here rather than lifted into
- * a shared hook because it is nine lines and the two sections must arm
- * independently — one shared ref would start this section's stages while it
- * is still four screens below the fold.
+ * Also reports whether the section is on screen, which is what gates the
+ * auto-advance — a carousel turning itself four screens below the reader is
+ * work nobody sees, and it would land them on a random card when they arrive.
  */
-function useLiveOnView<T extends HTMLElement>() {
+function useInView<T extends HTMLElement>() {
   const ref = React.useRef<T>(null);
+  const [inView, setInView] = React.useState(false);
   React.useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          el.classList.add("pillars-live");
-          io.unobserve(el);
-        }
-      },
-      { threshold: 0.15 },
-    );
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.35 });
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  return ref;
+  return { ref, inView };
 }
 
-export function FeatureGrid() {
-  const liveRef = useLiveOnView<HTMLElement>();
+/** How long each area stays up before the list moves on by itself. */
+const DWELL_MS = 6500;
 
+/**
+ * The one panel: the active area's sketch, full bleed at 3:2 — the journey's
+ * panel shape, so the two sections sit on one grid. Keyed on the area, so a
+ * switch remounts the sketch and its fade plays again.
+ */
+function Panel({ f }: { f: (typeof FEATURES)[number] }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const t = requestAnimationFrame(() => el.classList.add("pillars-live"));
+    return () => cancelAnimationFrame(t);
+  }, []);
   return (
-    <section id="features" ref={liveRef} className="scroll-mt-16 bg-white py-16 sm:py-24">
-      <div className="container-wide">
-        {/* Pillars opens on a title too, and the pair is what makes the
-            altitude shift legible: up there the line names the two ends of a
-            journey, here it names the size of what carries it. Without a
-            second line saying something *different*, a reader arriving at a
-            second grid of cards reads it as the first one continuing.
-
-            The line under it is gone, and the heading is centred over the
-            grid rather than set against its left edge. A standfirst is what a
-            heading needs when it is doing work the section cannot do for
-            itself; six cards that each name and draw their own area are
-            already that explanation, so the sentence was saying a third time
-            what the grid says once. Centred, the heading reads as a title
-            over the whole grid — left-aligned with nothing beneath it, it
-            reads as the first card's label. */}
-        <h2 className="mx-auto max-w-2xl text-center text-[clamp(1.7rem,3.1vw,2.35rem)] font-medium leading-[1.12] tracking-[-0.02em] text-neutral-950">
-          Everything under one login
-        </h2>
-
-        {/* The vertical gap is larger than the horizontal one, and by exactly
-            the slab: the base under each card is painted outside its box, so a
-            symmetric gap leaves 8px less air under a card than beside it.
-            Pillars runs gap-y-10 against gap-x-6 for the same reason. */}
-        <div className="mt-10 grid grid-cols-1 gap-x-5 gap-y-8 md:grid-cols-2 lg:grid-cols-3 lg:gap-x-6 lg:gap-y-10">
-          {FEATURES.map((f) => (
-            <FeatureCard key={f.artSrc} feature={f} />
-          ))}
-        </div>
-      </div>
-    </section>
+    <div
+      ref={ref}
+      id="features-panel"
+      role="tabpanel"
+      aria-label={f.label}
+      className="fg-in relative aspect-[3/2] w-full overflow-hidden rounded-[28px] bg-[#fbfcf8] ring-1 ring-[#e6ebe5]"
+    >
+      {f.stage}
+    </div>
   );
 }
 
-/**
- * One card: stage, rule, body.
- *
- * ── The base under the sheet ──────────────────────────────────────────────
- * The same 8px slab Pillars puts under its tinted cards, copied whole rather
- * than approximated: it is what gives a rectangle a thickness, and thickness
- * is what lets the object in the corner read as resting *on* a card instead
- * of being printed on paper — which is the entire argument for putting it
- * there. Two sections building the same edge two different ways is what makes
- * a page look assembled rather than designed.
- *
- * Two properties carry over unchanged, both load-bearing. It is a
- * `box-shadow`, never a `border-bottom`: a border sits inside the element, so
- * `overflow-hidden` — which this card needs, to crop the stage at its rule and
- * the object at the edge — would clip both at the border's inner edge and
- * every one of them would stop short of the card's visual bottom. And on hover
- * the card lifts 2px while the slab grows 2px, so the base stays put and only
- * the face moves; a fixed slab rises with the card and opens a gap underneath,
- * which reads as the whole thing peeling off the page.
- *
- * The one thing that could not be copied is the colour. Pillars darkens each
- * tint along its own hue, and this card is white, which has none — so the slab
- * is the page's own ink (rgba(12,23,17), the tone of the ambient shadow under
- * it) laid over white at about a fifth, not a tenth. That step is the part
- * that goes wrong quietly: a polite darkening is present in the computed style
- * and invisible on the page, which is exactly what Pillars' first pass did.
- * #d3d6d1 is large enough to read as an edge in shade and small enough to stay
- * the hairline's relative rather than a second border.
- *
- * Nothing on the card is a link. The rendered stage is decorative (empty
- * alt) and the frame carries the label instead, so a reader with a screen
- * reader gets one sentence per stage whichever version of it is showing.
- */
-function FeatureCard({ feature: f }: { feature: (typeof FEATURES)[number] }) {
+export function FeatureGrid() {
+  const { ref, inView } = useInView<HTMLElement>();
+  const [active, setActive] = React.useState(0);
+  const [held, setHeld] = React.useState(false);
+  const [reduced, setReduced] = React.useState(false);
+  const [wide, setWide] = React.useState(true);
+
+  React.useEffect(() => {
+    const rm = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const lg = window.matchMedia("(min-width: 1024px)");
+    const sync = () => {
+      setReduced(rm.matches);
+      setWide(lg.matches);
+    };
+    sync();
+    rm.addEventListener("change", sync);
+    lg.addEventListener("change", sync);
+    return () => {
+      rm.removeEventListener("change", sync);
+      lg.removeEventListener("change", sync);
+    };
+  }, []);
+
+  /* The list turns itself while the section is on screen, the reader is not
+     pointing at it, and they have not asked for less motion. A click stops it
+     for good: once someone has chosen a card, moving it out from under them
+     is the one thing a carousel must not do. */
+  const [chosen, setChosen] = React.useState(false);
+  const auto = inView && !held && !reduced && !chosen;
+  React.useEffect(() => {
+    if (!auto) return;
+    const t = window.setTimeout(() => setActive((i) => (i + 1) % FEATURES.length), DWELL_MS);
+    return () => window.clearTimeout(t);
+  }, [auto, active]);
+
+  const pick = (i: number) => {
+    setActive(i);
+    setChosen(true);
+  };
+
   return (
-    <article className="relative isolate flex flex-col overflow-hidden rounded-[26px] border border-neutral-200 bg-white shadow-[0_8px_0_#d3d6d1,0_20px_30px_-16px_rgba(12,23,17,0.22)] transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_0_#d3d6d1,0_24px_34px_-16px_rgba(12,23,17,0.26)]">
-      {/* The drawing keeps the whole stage — untouched, full width, clipped by
-          its own rule exactly as it was drawn to be. */}
-      {f.stage}
-      <div className="px-7 pb-7 pt-6">
-        <h3 className="text-[21px] font-semibold leading-[1.2] tracking-[-0.015em] text-neutral-950">
-          {f.title}
-        </h3>
-        {/* Held to a measure so the sentence never runs under the object in
-            the corner — the art is placed against a width, not against
-            whatever the grid happens to give. Pillars holds its body to 46ch
-            for the same reason; this card is half the width, so 27. */}
-        <p className="mt-2 max-w-[27ch] text-[15px] leading-[1.55] text-neutral-700">{f.body}</p>
+    <section id="features" ref={ref} className="scroll-mt-16 bg-white py-16 sm:py-24">
+      <div className="container-wide grid gap-10 lg:grid-cols-[5fr_7fr] lg:items-start lg:gap-16">
+        <div onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}>
+          <h2 className="max-w-md text-balance text-[clamp(1.7rem,3.1vw,2.35rem)] font-medium leading-[1.12] tracking-[-0.02em] text-neutral-950">
+            Everything under one login
+          </h2>
+          <p className="mt-3 max-w-sm text-pretty text-[15.5px] leading-[1.6] text-neutral-500">
+            Every part of the app, working from the same account.
+          </p>
+
+          <div role="tablist" aria-label="What is inside Imora" className="mt-8">
+            {FEATURES.map((f, i) => {
+              const on = i === active;
+              const Icon = f.icon;
+              return (
+                <div key={f.title}>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    aria-controls="features-panel"
+                    onClick={() => pick(i)}
+                    onFocus={() => setHeld(true)}
+                    onBlur={() => setHeld(false)}
+                    className={`w-full py-2.5 text-left transition-colors duration-300 ${
+                      on ? "text-neutral-950" : "text-neutral-400 hover:text-neutral-600"
+                    }`}
+                  >
+                    <span className="flex items-center gap-4">
+                      <Icon size={28} weight="light" className="shrink-0" />
+                      <span className="text-[clamp(1.2rem,1.9vw,1.6rem)] font-medium leading-[1.2] tracking-[-0.02em]">
+                        {f.title}
+                      </span>
+                    </span>
+                    <span
+                      className={`grid transition-[grid-template-rows,opacity] duration-500 ease-out ${
+                        on ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                      }`}
+                    >
+                      <span className="overflow-hidden">
+                        <span className="block max-w-[30rem] pl-[44px] pt-2 text-[15px] leading-[1.6] text-neutral-500">
+                          {f.body}
+                        </span>
+                        {/* The dwell, drawn: a hairline that fills while this
+                            area is up, so the reader can see the list is
+                            about to move rather than being surprised by it. */}
+                        <span className="ml-[44px] mt-3 block h-[2px] max-w-[30rem] overflow-hidden rounded-full bg-neutral-100">
+                          {on && auto ? (
+                            <span
+                              key={active}
+                              className="fg-dwell block h-full rounded-full bg-[var(--green)]"
+                              style={{ animationDuration: `${DWELL_MS}ms` }}
+                            />
+                          ) : null}
+                        </span>
+                      </span>
+                    </span>
+                  </button>
+                  {/* Below `lg` the panel opens under its own row, so a phone
+                      reads the list as an accordion with pictures. */}
+                  {!wide && on ? (
+                    <div className="pb-4 pt-2">
+                      <Panel key={f.title} f={f} />
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Sticky: the list is taller than the panel, so the panel rides
+            beside it while the reader moves down the rows. */}
+        {wide ? (
+          <div className="sticky top-[calc(50vh-210px)] mt-[118px]">
+            <Panel key={FEATURES[active].title} f={FEATURES[active]} />
+          </div>
+        ) : null}
       </div>
-      {/* The object sits on the **body**, not on the stage.
-
-          Stacking it inside the frame was the obvious reading of "both", and
-          it was wrong: these six renders were commissioned from the same
-          briefs as the six drawings, so a map landed on a map, a 7.0 gauge
-          under a 7.0 gauge, a 6.5 seal beside a 6.5 seal. The same picture
-          twice reads as a bug, not as depth.
-
-          Down here they are two different registers doing two different jobs
-          — the drawing proves the product above the rule, the object gives
-          the card its silhouette beside the copy. The article's
-          `overflow-hidden` crops whatever hangs off the edge, so the PNG needs
-          no matte. */}
-      <StageObject src={f.artSrc} className={f.artClass} />
-    </article>
+    </section>
   );
 }

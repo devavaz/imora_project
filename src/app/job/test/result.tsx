@@ -131,6 +131,7 @@ const COPY = {
   },
   degreeChip: { uz: "diplom", en: "degree" },
   noDegreeChip: { uz: "diplomsiz", en: "no degree" },
+  topMatch: { uz: "Eng mosi", en: "Best match" },
 } as const;
 
 /**
@@ -229,19 +230,11 @@ export function QuizResult({
 
   return (
     <ReceiptLayout
+      width="wide"
       eyebrow={t("eyebrow")}
       eyebrowClass="text-primary"
       title={data?.flat ? t("flatTitle") : (topFieldLabel ?? t("fallbackTitle"))}
       note={data?.flat ? t("flatNote") : t("note")}
-      stats={
-        matches && !data?.flat ? (
-          <>
-            <Stat label={t("statField")} value={topFieldLabel ?? "—"} />
-            <Stat label={t("statMatch")} value={`${matches[0]?.match ?? 0}%`} tone="good" />
-            <Stat label={t("statOpen")} value={`${openDoors}/${matches.length}`} />
-          </>
-        ) : undefined
-      }
       actions={
         matches ? (
           <>
@@ -266,62 +259,77 @@ export function QuizResult({
         )
       }
     >
-      {/* The dial they watched fill up, holding still. A result page that
-          opened straight onto a list would throw away the only thing the
-          reader actually made. */}
-      <div className="flex items-center gap-4 rounded-xl border border-border/70 bg-background/60 p-4">
-        {/* Wider than it looks: the drawing carries a gutter for the type
-            names either side, so the case fills about 60% of this. */}
-        <div className="w-36 shrink-0">
-          <Compass point={point} lang={lang} lead={data?.code[0] ?? null} />
+      {/* The dial they watched fill up, holding still — and now the biggest
+          thing on the page. A result that opened straight onto a list would
+          throw away the only thing the reader actually made. */}
+      <div className="grid overflow-hidden rounded-2xl border border-border/70 bg-background/60 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div className="relative flex items-center justify-center bg-gradient-to-br from-primary/[0.09] via-transparent to-transparent px-4 py-6 sm:py-8">
+          {/* Wider than it looks: the drawing carries a gutter for the type
+              names either side, so the case fills about 60% of this. */}
+          <div className="w-full max-w-[26rem]">
+            <Compass point={point} lang={lang} lead={data?.code[0] ?? null} />
+          </div>
         </div>
-        <div className="min-w-0 flex-1 space-y-1.5">
-          {data && !data.flat && data.code.length > 0 && (
-            <p className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted/70">
-                {t("yourType")}
-              </span>
-              {data.code.slice(0, 2).map((type) => (
-                <span
-                  key={type}
-                  className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary"
-                >
-                  {say(TYPE_SHORT[type], lang)}
-                </span>
-              ))}
-            </p>
-          )}
-          {topField && !data?.flat && (
-            <Link
-              href={topField.href}
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
-            >
-              <MapTrifold size={15} weight="duotone" />
-              {t("openMap")}
-            </Link>
-          )}
-          {/* The other half of the question, and until now a dead end.
-              `/majors` has read `?j=` since it shipped and **nothing in the
-              repo ever wrote it onto a `/majors` URL** — the ordered map, the
-              fit arcs and the panel's fit bar were all built, tested, and
-              reachable only by hand-editing an address bar.
 
-              It goes to `/majors/test`, not to `/majors`, because the majors
-              quiz reads the same twenty-four interest items this deck just
-              asked: the code seeds that channel, so the reader answers only the
-              subjects and the values rather than repeating themselves. */}
-          {!data?.flat && (
-            <Link
-              href={`/majors/test?j=${encodeURIComponent(share)}`}
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
-            >
-              <GraduationCap size={15} weight="duotone" />
-              {t("majors")}
-            </Link>
+        <div className="flex flex-col justify-center gap-4 border-t border-border/70 p-5 sm:p-6 lg:border-l lg:border-t-0">
+          {data && !data.flat && data.code.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted/80">
+                {t("yourType")}
+              </p>
+              <p className="flex flex-wrap gap-2">
+                {data.code.slice(0, 2).map((type, i) => (
+                  <span
+                    key={type}
+                    className={cn(
+                      "rounded-lg px-3 py-1.5 text-sm font-semibold",
+                      i === 0 ? "bg-primary text-white" : "bg-primary/10 text-primary",
+                    )}
+                  >
+                    {say(TYPE_SHORT[type], lang)}
+                  </span>
+                ))}
+              </p>
+            </div>
           )}
-          {/* Not the note again — that is printed under the title two inches
-              above, and a page that says the same sentence twice reads as one
-              nobody laid out. */}
+
+          {matches && !data?.flat && (
+            <div className="grid grid-cols-3 gap-2.5">
+              <Stat label={t("statField")} value={<span className="line-clamp-2 text-base leading-snug">{topFieldLabel ?? "—"}</span>} />
+              <Stat label={t("statMatch")} value={`${matches[0]?.match ?? 0}%`} tone="good" />
+              <Stat label={t("statOpen")} value={`${openDoors}/${matches.length}`} />
+            </div>
+          )}
+
+          {!data?.flat && (
+            <div className="flex flex-wrap gap-2">
+              {topField && (
+                <Link
+                  href={topField.href}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-primary/25 bg-primary/[0.06] px-3 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/10"
+                >
+                  <MapTrifold size={16} weight="duotone" />
+                  {t("openMap")}
+                </Link>
+              )}
+              {/* The other half of the question. It goes to `/majors/test`,
+                  not to `/majors`, because the majors quiz reads the same
+                  twenty-four interest items this deck just asked: the code
+                  seeds that channel, so the reader answers only the subjects
+                  and the values rather than repeating themselves. */}
+              <Link
+                href={`/majors/test?j=${encodeURIComponent(share)}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-primary/25 bg-primary/[0.06] px-3 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/10"
+              >
+                <GraduationCap size={16} weight="duotone" />
+                {t("majors")}
+              </Link>
+            </div>
+          )}
+
+          {/* Not the note again — that is printed under the title above, and a
+              page that says the same sentence twice reads as one nobody laid
+              out. */}
           <p className="text-xs leading-relaxed text-muted">
             {allSaved ? t("savedNote") : t("dialCaption")}
           </p>
@@ -340,10 +348,11 @@ export function QuizResult({
 
       {matches && (
         <>
-          <ul className="space-y-2">
-            {matches.map((match) => (
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {matches.map((match, i) => (
               <MatchCard
                 key={match.id}
+                rank={i + 1}
                 match={match}
                 lang={lang}
                 saved={Boolean(intents[match.id])}
@@ -402,20 +411,25 @@ export function QuizResult({
 }
 
 /**
- * One matched plate.
+ * One matched plate, as a card in a three-across grid.
  *
  * The percentage is a ring rather than a number in a corner because six of
  * these are read as a ranking, and a ring is legible at a glance where six
  * two-digit numbers are not. The reason line sits under the name, not in a
  * tooltip: the sentence explaining *why* is the difference between this page
  * and a horoscope, and hiding it behind a hover would lose it on every phone.
+ *
+ * The whole card opens the job (the name's link is stretched over it); the
+ * bookmark sits above that layer so saving never navigates.
  */
 function MatchCard({
+  rank,
   match,
   lang,
   saved,
   onSave,
 }: {
+  rank: number;
   match: Match;
   lang: Lang;
   saved: boolean;
@@ -425,58 +439,69 @@ function MatchCard({
   const locked = !isKasbFieldFree(match.fieldSlug);
   const field = FIELDS.find((f) => f.slug === match.fieldSlug);
   const fieldLabel = field ? fieldCopy(field, lang).label : match.fieldLabel;
+  const top = rank === 1;
 
   return (
-    <li className="flex items-start gap-3 rounded-xl border border-border/70 bg-background/60 p-3">
-      <MatchRing value={match.match} />
-
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Link
-            href={match.href}
-            className="text-sm font-semibold text-foreground hover:text-primary"
-          >
-            {say(match.name, lang)}
-          </Link>
-          {locked && <ProBadge />}
-          {match.compromise && (
-            <span className="rounded bg-module-start-surface px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-module-start">
-              {match.compromise === "route" ? COPY.compromiseRoute[lang] : COPY.compromiseZone[lang]}
-            </span>
+    <li
+      className={cn(
+        "group relative flex flex-col rounded-xl border p-3.5 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md hover:shadow-primary/5",
+        top ? "border-primary/40 bg-primary/[0.05]" : "border-border/70 bg-background/60",
+      )}
+    >
+      <div className="flex items-start gap-2.5">
+        <MatchRing value={match.match} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-muted/70">
+            #{rank}
+            {top && <span className="ml-1.5 text-primary">{COPY.topMatch[lang]}</span>}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <Link
+              href={match.href}
+              className="text-sm font-semibold leading-snug text-foreground after:absolute after:inset-0 after:rounded-xl group-hover:text-primary"
+            >
+              {say(match.name, lang)}
+            </Link>
+            {locked && <ProBadge />}
+            {match.compromise && (
+              <span className="rounded bg-module-start-surface px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-module-start">
+                {match.compromise === "route" ? COPY.compromiseRoute[lang] : COPY.compromiseZone[lang]}
+              </span>
+            )}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onSave}
+          aria-pressed={saved}
+          aria-label={saved ? COPY.saved[lang] : COPY.saveAll[lang]}
+          className={cn(
+            "relative z-10 -mr-1 -mt-1 shrink-0 rounded-lg p-1.5 transition-colors",
+            saved ? "text-primary" : "text-muted/50 hover:text-foreground",
           )}
-        </div>
-
-        <p className="text-xs leading-relaxed text-muted">{say(match.why, lang)}</p>
-
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span
-            className="rounded px-1.5 py-0.5 font-semibold"
-            style={{ background: kind.surface, color: kind.color }}
-          >
-            {say(kind.label, lang)}
-          </span>
-          <span className="rounded bg-foreground/5 px-1.5 py-0.5 text-muted">{fieldLabel}</span>
-          <span className="rounded bg-foreground/5 px-1.5 py-0.5 text-muted">
-            {match.degree ? COPY.degreeChip[lang] : COPY.noDegreeChip[lang]}
-          </span>
-          <span className="text-muted">
-            {formatUsd(match.payUsd)} · {countryName(match.payCountry, lang)}
-          </span>
-        </div>
+        >
+          <BookmarkSimple size={16} weight={saved ? "fill" : "regular"} />
+        </button>
       </div>
 
-      <button
-        type="button"
-        onClick={onSave}
-        aria-pressed={saved}
-        aria-label={saved ? COPY.saved[lang] : COPY.saveAll[lang]}
-        className={cn(
-          "shrink-0 rounded-lg p-1.5 transition-colors",
-          saved ? "text-primary" : "text-muted/50 hover:text-foreground",
-        )}
-      >
-        <BookmarkSimple size={16} weight={saved ? "fill" : "regular"} />
-      </button>
+      <p className="mt-2 flex-1 text-xs leading-relaxed text-muted">{say(match.why, lang)}</p>
+
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span
+          className="rounded px-1.5 py-0.5 font-semibold"
+          style={{ background: kind.surface, color: kind.color }}
+        >
+          {say(kind.label, lang)}
+        </span>
+        <span className="rounded bg-foreground/5 px-1.5 py-0.5 text-muted">{fieldLabel}</span>
+        <span className="rounded bg-foreground/5 px-1.5 py-0.5 text-muted">
+          {match.degree ? COPY.degreeChip[lang] : COPY.noDegreeChip[lang]}
+        </span>
+        <span className="ml-auto font-semibold tabular-nums text-foreground">
+          {formatUsd(match.payUsd)}
+          <span className="font-normal text-muted"> · {countryName(match.payCountry, lang)}</span>
+        </span>
+      </div>
     </li>
   );
 }
@@ -487,7 +512,7 @@ function MatchRing({ value }: { value: number }) {
   const circumference = 2 * Math.PI * r;
   return (
     <div className="relative shrink-0" aria-label={`${value}%`}>
-      <svg viewBox="0 0 36 36" className="h-9 w-9 -rotate-90">
+      <svg viewBox="0 0 36 36" className="h-10 w-10 -rotate-90">
         <circle
           cx="18"
           cy="18"
@@ -507,7 +532,7 @@ function MatchRing({ value }: { value: number }) {
           strokeDasharray={`${(value / 100) * circumference} ${circumference}`}
         />
       </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold tabular-nums text-foreground">
+      <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold tabular-nums text-foreground">
         {value}
       </span>
     </div>

@@ -8,12 +8,6 @@
 // expensive defect this product can ship.
 
 import {
-  GRAMMAR_TAG_TITLES,
-  MAX_GRAMMAR_TAGS,
-  grammarTagCatalogue,
-  normalizeGrammarTags,
-} from "@/lib/grammar/tags";
-import {
   CALIBRATION,
   countWords,
   overallFromCriteria,
@@ -42,22 +36,6 @@ export interface GradeResult {
   wordCount?: number;
   /** Writing only: the minimum printed on this task (150 / 250). */
   wordMinimum?: number;
-  /**
-   * Grammar curriculum node ids for the errors actually seen in the response —
-   * the link from a criterion comment to the lesson that fixes it.
-   *
-   * Validated against the real node list on the way out of the model
-   * (`normalizeGrammarTags`), so a value here is always a node that exists.
-   * Absent on grades produced before the field existed, and on any response
-   * whose JSON was truncated — which is why it is last in the schema.
-   */
-  grammarTags?: string[];
-  /**
-   * The same tags with their lesson titles, joined on the server so the
-   * panel that draws them never imports the curriculum. `grammarTags` stays
-   * as the id list `flagGrammarNodes` reads.
-   */
-  grammarLinks?: Array<{ id: string; title: string }>;
 }
 
 export interface GradeInput {
@@ -231,11 +209,8 @@ Each comment must quote or name specific evidence from the response — the actu
 JSON only (no markdown):
 {"criteria":[${criteria
     .map((c) => `{"name":"${c}","band":0,"comment":""}`)
-    .join(",")}],"summary":"","improvements":["","",""],"grammarTags":[]}
-Rules: comment <=30 words each; summary <=50 words; exactly 3 improvements, each naming a concrete change to make next time.
-
-Finally, "grammarTags": up to ${MAX_GRAMMAR_TAGS} ids from this list, naming grammar errors you actually saw in the response. Copy ids exactly; use [] if none. Do not let this change any band.
-${grammarTagCatalogue()}`;
+    .join(",")}],"summary":"","improvements":["","",""]}
+Rules: comment <=30 words each; summary <=50 words; exactly 3 improvements, each naming a concrete change to make next time.`;
 
 
   return { promptText, criteria, wordCount, wordMinimum };
@@ -262,9 +237,6 @@ export async function gradeWithGemini(input: GradeInput): Promise<GradeResult> {
         // Four evidence-carrying comments + summary + 3 improvements. Raised
         // from 550 because the evidence requirement lengthened the comments
         // and a cap hit mid-JSON used to throw the grade away.
-        // Three slugs is ~15 tokens; the rest is headroom that also protects
-        // the fields above them. `grammarTags` is last in the schema, so a
-        // cap hit costs the links rather than a band.
         maxOutputTokens: 1000,
       },
     },
@@ -282,9 +254,6 @@ export async function gradeWithGemini(input: GradeInput): Promise<GradeResult> {
   const data = await res.json();
   const raw: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
   const parsed = parseGradeJson(raw);
-  // Never trusted: anything that is not a real node id is dropped rather than
-  // matched fuzzily. A wrong link teaches the reader the links are noise.
-  const tags = normalizeGrammarTags(parsed.grammarTags);
 
   const scored: CriterionScore[] = (
     Array.isArray(parsed.criteria) ? parsed.criteria : []
@@ -318,11 +287,5 @@ export async function gradeWithGemini(input: GradeInput): Promise<GradeResult> {
       .slice(0, 3),
     ...(wordCount !== undefined ? { wordCount } : {}),
     ...(wordMinimum !== undefined ? { wordMinimum } : {}),
-    ...(tags.length > 0
-      ? {
-          grammarTags: tags,
-          grammarLinks: tags.map((id) => ({ id, title: GRAMMAR_TAG_TITLES[id] ?? id })),
-        }
-      : {}),
   };
 }

@@ -26,7 +26,7 @@ export type SkillStats = {
   skillMeta: Record<SkillKey, SkillMeta>;
   /** Mean of assessed skills, to the nearest half band — null if none assessed. */
   overallBand: number | null;
-  /** Lowest assessed skill (for challenge personalisation). */
+  /** Lowest assessed skill (planner and coach weighting). */
   weakestSkill: SkillKey | null;
   updatedAt: string;
 };
@@ -142,7 +142,6 @@ export type CriterionStat = {
 export function computePracticeAccuracy(sessions: SessionFingerprint[]): {
   questionTypes: QuestionTypeStat[];
   criteria: CriterionStat[];
-  weakestType: string | null;
 } {
   const qTypeAcc: Record<string, { correct: number; total: number; sessions: number }> = {};
   const critAcc: Record<string, { bandSum: number; count: number }> = {};
@@ -206,27 +205,5 @@ export function computePracticeAccuracy(sessions: SessionFingerprint[]): {
     samples: v.count,
   }));
 
-  // Weakest type with enough signal for a personalised challenge.
-  const ranked = [...questionTypes]
-    .filter((q) => q.attempts >= 3)
-    .sort((a, b) => a.accuracy - b.accuracy);
-  const weakestType = ranked[0]?.type ?? null;
-
-  return { questionTypes, criteria, weakestType };
-}
-
-/** Human score label for a completed challenge session. */
-export function formatSessionScore(s: SessionFingerprint): string {
-  if (
-    typeof s.correct_count === "number" &&
-    typeof s.total_questions === "number" &&
-    s.total_questions > 0
-  ) {
-    const pct = Math.round((s.correct_count / s.total_questions) * 100);
-    return `${s.correct_count}/${s.total_questions} · ${pct}%`;
-  }
-  if (typeof s.band_estimate === "number") {
-    return `Band ${s.band_estimate.toFixed(1)}`;
-  }
-  return "Done";
+  return { questionTypes, criteria };
 }

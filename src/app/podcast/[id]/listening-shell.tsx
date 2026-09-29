@@ -16,7 +16,7 @@ import type { TimedTranscript } from "@/data/bbc/timings";
 import { TranscriptView } from "./transcript-view";
 import { SyncedTranscript } from "./synced-transcript";
 import { ClozePractice } from "./cloze-practice";
-import { DictationPractice } from "./dictation-practice";
+import { DictationPractice } from "@/components/listening/dictation-practice";
 import { PodcastPlayer } from "./audio-player";
 
 type Tab = "transcript" | "practice" | "dictation" | "listen";

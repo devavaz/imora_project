@@ -28,7 +28,7 @@ npm run uni:validate                       # 4. check what shipped
 npm run uni:build                          # 3+4 together
 ```
 
-Environment: `UNI_CLI` (`agy` | `codex` | `opencode`), `UNI_MODEL` (model id inside that
+Environment: `UNI_CLI` (`agy` | `codex` | `opencode` | `parallel`), `UNI_MODEL` (model id inside that
 CLI — `agy models` lists them; unset = the CLI's default), `OPENCODE_MODEL` /
 `OPENCODE_BIN` for the opencode path, `UNI_RESEARCH_TIMEOUT_MS` (default 15 min
 per record; agy finishes a record in 4–6 min, codex in about one).
@@ -46,6 +46,34 @@ may be rolled forward from the university's own most recent published date
 (in September no next-cycle date exists anywhere yet), and living cost may
 come from the visa proof-of-funds figure when the university publishes no
 estimate — living is not a cited field and never a reason to withhold a row.
+
+**`UNI_CLI=parallel` is the one that does not run out.** agy and codex bill
+research as chat tokens against an account cap; the [Parallel Task
+API](https://docs.parallel.ai/task-api/task-quickstart) is a paid research
+API, billed per run, with no cap to hit. It needs `PARALLEL_API_KEY` in
+`.env.local`, answers in a JSON schema (so there is no prose to salvage —
+`scripts/lib/parallel.mjs`), and goes through the same validator as every
+other CLI. `UNI_PARALLEL_PROCESSOR` picks the tier (default `core`; `pro` for
+records core gets wrong).
+
+**Deadlines are stored as every round of the latest published cycle**
+(`rounds: [{ name, deadline }]`), not as one rolled-forward date. The page
+works out the rest (`deadlineView` in `src/lib/admission/university-deadline.ts`):
+the nearest round still open; or, once the whole cycle has closed, the date
+that went *and* the first round carried forward a year, labelled "expected".
+So a closed cycle is a valid research answer as long as it is the latest one —
+rounds more than a year old are an archived page and are rejected.
+
+**A university that publishes no IELTS number is still listed.** Italian
+universities in particular ask for "CEFR B2" or "adequate English" and name no
+score. Such a record has `band: null` and an `englishNote` saying what the
+university asks, cited to that page like any figure; the page prints the note,
+counts the row as open to any band (`clearsBand` in
+`src/lib/admission/university-row.ts`) and sorts it after the numbered rows.
+Research must never turn a CEFR level into an IELTS number itself. Likewise a
+fee page that states the main fee but not a small regional tax or stamp duty
+gives `"from €500/year"`, not "unavailable". Only a missing fee or a missing
+deadline still skips a record.
 
 **Targets carry a `lowBand: true` flag** for universities added because their
 published English minimum is 5.5–6.0 — the half of the list a Band 6 candidate
@@ -216,6 +244,14 @@ is cheap, lands in a reviewable diff, and lets a human delete the three
 "universities" that are language schools *before* an hour of research is spent
 on them. Nothing on the screen is sourced from discovery — it answers only
 "which institutions, and what is the official domain".
+
+**Discovery adds only universities that accept IELTS.** Each find must come
+with `ieltsUrl`, a page on the university's own domain stating an IELTS
+minimum, and `uni-discover` fetches that page before writing the target: a
+page that never says "IELTS", says it is not accepted, or does not load, drops
+the find (`✗` in the output). Research used to learn this the paid way — the
+first Turkish batch spent an hour per university to find TOEFL-only entry.
+Targets added before this rule carry no `ieltsUrl` and were never screened.
 
 **Research is resumable.** A record that already validates is skipped unless
 `--force`, so a shard that dies on university 30 of 44 costs one university.

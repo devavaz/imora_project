@@ -24,26 +24,25 @@ export default function TestsLoading() {
           ))}
         </div>
 
-        {/* Skill sub-tabs */}
-        <div className="flex items-center gap-6 border-b border-border/40 pb-3">
+        {/* Skill sub-tabs (UnderlineTabs) */}
+        <div className="flex items-center gap-6 border-b border-border/50">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Bar key={i} className="h-4 w-20" />
+            <div key={i} className="pb-2.5">
+              <Bar className="h-5 w-20" />
+            </div>
           ))}
         </div>
 
-        {/* Search + filter row */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <Bar className="h-9 flex-1 max-w-md rounded-lg" />
-          <div className="flex items-center gap-3">
-            <Bar className="h-7 w-28 rounded-lg" />
+        {/* Search + part chips — one group, as in tests-client.tsx. The
+            filter "Reset" link only appears once a filter is set. */}
+        <div className="space-y-3">
+          <Bar className="h-[30px] w-full max-w-md rounded-lg" />
+          {/* Reading, the default skill: Full Test + Part 1–3 */}
+          <div className="flex gap-1.5 flex-wrap">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Bar key={i} className="h-[30px] w-20 rounded-full" />
+            ))}
           </div>
-        </div>
-
-        {/* Part chips */}
-        <div className="flex gap-1.5 flex-wrap">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Bar key={i} className="h-7 w-20 rounded-full" />
-          ))}
         </div>
 
         {/* Section heading */}

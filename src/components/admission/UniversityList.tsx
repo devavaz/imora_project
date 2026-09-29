@@ -7,7 +7,10 @@ import {
   ArrowUpRight,
   Bookmark,
   CaretDown,
+  Check,
+  Plus,
   CaretRight,
+  ChatCircleDots,
   FileText,
   MagnifyingGlass,
   X,
@@ -28,12 +31,16 @@ import {
   FOCUS_RING,
   useSavedUniversities,
 } from "@/components/admission/universities-shared";
-import { compareByDeadline, isPastDeadline } from "@/lib/admission/university-deadline";
-import type {
-  DegreeLevel,
-  SourceField,
-  UniRow,
-  UniSource,
+import { compareByDeadline, deadlineView } from "@/lib/admission/university-deadline";
+import { MAX_APPLICATIONS } from "@/lib/admission/applications";
+import { useApplications } from "@/lib/admission/applications-store";
+import {
+  clearsBand,
+  entryLabel,
+  type DegreeLevel,
+  type SourceField,
+  type UniRow,
+  type UniSource,
 } from "@/lib/admission/university-row";
 
 /**
@@ -116,6 +123,42 @@ export function formatDeadline(iso: string): string {
 /** `4200` → `$4,200`. Grouped by hand — `toLocaleString` is locale-dependent. */
 function usd(n: number): string {
   return `$${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+}
+
+/**
+ * Tuition is researched as an annual figure; the list shows it per semester,
+ * the unit a student is actually billed in. Two semesters a year.
+ */
+function perSemesterUsd(annual: number): string {
+  return usd(annual / 2);
+}
+
+/**
+ * The local figure, per semester — `"NT$107,166 / year"` → `"NT$53,583 / sem"`.
+ *
+ * `local` is the university's own wording, and much of it is not a clean
+ * annual figure — "₩4,500,000 first year incl entry", "$17,760 + $120
+ * orientation". Halving one of those would invent a number the university
+ * never published, so only three shapes are touched:
+ *
+ * - already per semester ("€726.72 / semester") — shown as it stands;
+ * - a plain amount, currency before or after, optionally "/ (academic) year"
+ *   — halved;
+ * - anything else — the annual text, labelled as annual, so it never sits
+ *   unmarked under a per-semester dollar figure.
+ */
+function perSemesterLocal(local: string): string {
+  const text = local.trim();
+  if (/\bsem(ester)?\b/i.test(text)) return text;
+  const YEAR = String.raw`(?:\s*\/\s*(?:academic\s+)?year)?`;
+  const NUM = String.raw`([\d,]+(?:\.\d+)?)`;
+  const before = new RegExp(String.raw`^(from\s+)?([A-Z]{0,3}[$€¥₩£]?)(\s?)` + NUM + YEAR + "$").exec(text);
+  const after = new RegExp("^" + NUM + String.raw`(\s?)([A-Z]{3})` + YEAR + "$").exec(text);
+  const halve = (n: string) =>
+    String(Math.round(Number(n.replace(/,/g, "")) / 2)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  if (before && before[2]) return `${before[1] ?? ""}${before[2]}${before[3]}${halve(before[4])} / sem`;
+  if (after) return `${halve(after[1])}${after[2]}${after[3]} / sem`;
+  return /\byear\b/i.test(text) ? text : `${text} a year`;
 }
 
 function band(n: number): string {
@@ -265,7 +308,7 @@ function Row({
   onToggleSaved: () => void;
 }) {
   const country = COUNTRIES[uni.country];
-  const past = isPastDeadline(uni.deadline, today);
+  const dl = deadlineView(uni, today);
 
   return (
     <li>
@@ -322,14 +365,16 @@ function Row({
             {/* Phone: the columns collapse into one meta line rather than
               vanishing — the numbers are why the reader is here. */}
             <p className="mt-1 truncate text-[12px] tabular-nums text-muted-foreground md:hidden">
-              IELTS {band(uni.band)}
-              {uni.altProof.length > 0 && " or alt."} · {usd(uni.tuition.usd)}
-              /yr ·{" "}
+              {entryLabel(uni)}
+              {uni.altProof.length > 0 && " or alt."} · {perSemesterUsd(uni.tuition.usd)}
+              /sem ·{" "}
               {uni.scholarship
                 ? `${uni.scholarship.coveragePercent}% scholarship`
                 : "No scholarship listed"}{" "}
-              · {formatDeadline(uni.deadline)}
-              {past && " (passed)"}
+              ·{" "}
+              {dl.state === "open"
+                ? formatDeadline(dl.date)
+                : `passed · next ~${formatDeadline(dl.next)}`}
             </p>
           </div>
 
@@ -340,9 +385,21 @@ function Row({
             anything. Under the number it qualifies it still reads down the
             column, and the filter beside "Saved" is what makes it actionable. */}
           <div className={NUM_CELL}>
-            <span className="text-[15px] font-semibold tabular-nums leading-none text-foreground">
-              {band(uni.band)}
-            </span>
+            {/* No IELTS number: say what the university asks, at caption size —
+                words in the number column would otherwise shout louder than
+                every figure beside them. */}
+            {uni.band === null ? (
+              <span
+                className="max-w-full truncate text-[11px] leading-tight text-muted-foreground"
+                title={uni.englishNote}
+              >
+                {uni.englishNote ?? "No IELTS min."}
+              </span>
+            ) : (
+              <span className="text-[15px] font-semibold tabular-nums leading-none text-foreground">
+                {band(uni.band)}
+              </span>
+            )}
             {uni.altProof.length > 0 && (
               <span className="mt-1 text-[10px] font-medium leading-none text-brand-wine">
                 or alt.
@@ -352,10 +409,13 @@ function Row({
 
           <div className={NUM_CELL}>
             <span className="text-[14px] font-semibold tabular-nums leading-none text-foreground">
-              {usd(uni.tuition.usd)}
+              {perSemesterUsd(uni.tuition.usd)}
             </span>
-            <span className="mt-1 max-w-full truncate text-[11px] leading-none text-muted-foreground/70">
-              {uni.tuition.local}
+            <span
+              className="mt-1 max-w-full truncate text-[11px] leading-none text-muted-foreground/70"
+              title={uni.tuition.local}
+            >
+              {perSemesterLocal(uni.tuition.local)}
             </span>
           </div>
 
@@ -375,23 +435,33 @@ function Row({
           </div>
 
           {/* A passed deadline is struck through and labelled, not printed as
-              though it were upcoming. Four rows were doing exactly that, and
-              the column header says "Deadline" — a reader scanning down it has
-              no way to tell an expired date from a future one unless the row
-              says so. */}
+              though it were upcoming — but it is not the end of the row
+              either. Admission calendars repeat, so under the struck date the
+              row names when the same round is expected next year: "passed" on
+              its own reads as "you missed it", which for a one-intake
+              university is almost never the whole truth. `deadlineView` owns
+              the rule; "~" marks the date as our estimate, not the page's. */}
           <div className={NUM_CELL}>
-            <span
-              className={cn(
-                "text-[12.5px] tabular-nums leading-none",
-                past ? "text-muted-foreground/60 line-through" : "text-foreground/80",
-              )}
-            >
-              {formatDeadline(uni.deadline)}
-            </span>
-            {past && (
-              <span className="mt-1 text-[10px] font-medium leading-none text-muted-foreground">
-                passed
-              </span>
+            {dl.state === "open" ? (
+              <>
+                <span className="text-[12.5px] tabular-nums leading-none text-foreground/80">
+                  {formatDeadline(dl.date)}
+                </span>
+                {dl.rounds.length > 1 && dl.round && (
+                  <span className="mt-1 max-w-full truncate text-[10px] font-medium leading-none text-muted-foreground">
+                    {dl.round}
+                  </span>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="text-[12.5px] tabular-nums leading-none text-muted-foreground/60 line-through">
+                  {formatDeadline(dl.passed)}
+                </span>
+                <span className="mt-1 text-[10px] font-medium leading-none tabular-nums text-muted-foreground">
+                  passed · next ~{formatDeadline(dl.next)}
+                </span>
+              </>
             )}
           </div>
 
@@ -448,6 +518,7 @@ function UniversityDialog({
   onClose: () => void;
 }) {
   const country = uni ? COUNTRIES[uni.country] : null;
+  const { saved, toggle } = useSavedUniversities();
 
   return (
     <Dialog.Root
@@ -462,22 +533,22 @@ function UniversityDialog({
             a 430px screen either floats with dead space under it or is a
             full-screen takeover pretending to be a card; the sheet is the
             shape a phone already uses for "more about this row". */}
-        <Dialog.Popup className="fixed inset-x-0 bottom-0 z-[110] flex max-h-[88vh] flex-col overflow-hidden rounded-t-2xl bg-background shadow-2xl outline-none duration-200 animate-in fade-in slide-in-from-bottom-4 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[calc(100%-3rem)] sm:max-w-xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:slide-in-from-bottom-0 sm:zoom-in-95">
+        <Dialog.Popup className="fixed inset-x-0 bottom-0 z-[110] flex max-h-[88vh] flex-col overflow-hidden rounded-t-2xl bg-background shadow-2xl outline-none duration-200 animate-in fade-in slide-in-from-bottom-4 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[calc(100%-3rem)] sm:max-w-[620px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:slide-in-from-bottom-0 sm:zoom-in-95">
           {uni && country && (
             <>
               {/* The row is behind the backdrop now, so the identity it was
                   carrying has to be restated here — otherwise the panel opens
                   with five labelled figures and no name on them. */}
-              <header className="flex items-start gap-3 border-b border-border/50 px-5 py-4 pr-14">
+              <header className="flex items-start gap-3.5 px-5 pb-1 pt-5 pr-24 sm:px-6">
                 <FlagChip
                   code={uni.country}
-                  className="mt-0.5 h-[17px] w-[26px] flex-none"
+                  className="mt-1 h-[20px] w-[30px] flex-none"
                 />
                 <div className="min-w-0">
-                  <Dialog.Title className="text-[15px] font-semibold leading-snug tracking-tight text-foreground">
+                  <Dialog.Title className="text-[19px] font-bold leading-tight tracking-tight text-foreground">
                     {uni.name}
                   </Dialog.Title>
-                  <Dialog.Description className="mt-0.5 text-[12px] leading-snug text-muted-foreground">
+                  <Dialog.Description className="mt-1 text-[13px] leading-snug text-muted-foreground">
                     {uni.city}, {country.name} ·{" "}
                     {uni.type === "public" ? "Public" : "Private"} ·{" "}
                     {LEVEL_LABEL[uni.level]}
@@ -485,19 +556,28 @@ function UniversityDialog({
                 </div>
               </header>
 
-              <Dialog.Close
-                className={cn(
-                  "absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground",
-                  FOCUS_RING,
-                )}
-              >
-                <X className="h-4 w-4" />
-                <span className="sr-only">Close</span>
-              </Dialog.Close>
+              <div className="absolute right-4 top-4 flex items-center gap-1">
+                <BookmarkButton
+                  saved={saved.includes(uni.id)}
+                  onToggle={() => toggle(uni.id)}
+                  label={uni.name}
+                />
+                <Dialog.Close
+                  className={cn(
+                    "flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/[0.04] hover:text-foreground",
+                    FOCUS_RING,
+                  )}
+                >
+                  <X className="h-[18px] w-[18px]" />
+                  <span className="sr-only">Close</span>
+                </Dialog.Close>
+              </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:px-6">
                 <DetailPanel uni={uni} today={today} id={`uni-${uni.id}-detail`} />
               </div>
+
+              <ApplyFooter uni={uni} today={today} />
             </>
           )}
         </Dialog.Popup>
@@ -507,209 +587,203 @@ function UniversityDialog({
 }
 
 /**
- * The body of the dialog: what the columns cannot carry.
+ * The door from this list onto `/admission/applications`.
+ *
+ * Separate from the bookmark on purpose: a bookmark is "maybe", unlimited and
+ * costs nothing; the applications list is capped at ten and each pick carries
+ * a checklist and a place on the timeline.
+ */
+function ApplyFooter({ uni, today }: { uni: UniRow; today: string }) {
+  const { state, add } = useApplications();
+  const [full, setFull] = useState(false);
+  const onList = state.apps.some((a) => a.id === uni.id);
+  /* A closed cycle is still addable — the board plans it against next year's
+     expected round — and the button says which round it is adding for. */
+  const nextYear = deadlineView(uni, today).state === "passed";
+  /* The mentor is the answer to "is this one right for me?", which is the
+     question this dialog raises and cannot settle on figures alone. It opens
+     the mentor sheet on the applications board, on this university. */
+  const mentor = (
+    <Link
+      href={`/admission/applications?mentor=${encodeURIComponent(uni.id)}`}
+      className="btn-ghost btn-ghost-sm inline-flex items-center gap-1.5 px-3.5 text-sm font-bold"
+    >
+      <ChatCircleDots weight="bold" className="h-4 w-4" />
+      <span className="max-sm:sr-only">Ask a mentor</span>
+    </Link>
+  );
+
+  return (
+    <footer className="flex items-center gap-3 border-t border-border/50 bg-secondary/30 px-5 py-3.5 sm:px-6">
+      {onList ? (
+        <>
+          <span className="flex flex-1 items-center gap-1.5 text-[13px] font-medium text-brand-primary">
+            <Check weight="bold" className="h-4 w-4" /> On your applications list
+          </span>
+          {mentor}
+          <Link
+            href="/admission/applications"
+            className="btn-ghost btn-ghost-sm inline-flex items-center gap-1.5 px-4 text-sm font-bold"
+          >
+            Open <ArrowUpRight weight="bold" className="h-3.5 w-3.5" />
+          </Link>
+        </>
+      ) : (
+        <>
+          <span className="flex-1 text-[12.5px] text-muted-foreground">
+            {full
+              ? `Your list is full (${MAX_APPLICATIONS}). Remove one first.`
+              : `${state.apps.length}/${MAX_APPLICATIONS} on your applications list`}
+          </span>
+          {mentor}
+          <button
+            type="button"
+            onClick={() => setFull(add(uni.id) === "full")}
+            className="btn-solid btn-solid-sm inline-flex items-center gap-1.5 px-4 text-sm font-bold"
+          >
+            <Plus weight="bold" className="h-3.5 w-3.5" />{" "}
+            {nextYear ? "Add for next year" : "Add to applications"}
+          </button>
+        </>
+      )}
+    </footer>
+  );
+}
+
+/**
+ * One figure of the at-a-glance strip: a label, the number, what it means.
+ *
+ * The three questions a student opens this dialog to answer — can I get in,
+ * can I afford it, how long have I got — used to sit inside three sentences
+ * half a screen apart. The strip puts the three answers side by side at the
+ * top, big enough to read in one look; the rows below carry the detail.
+ */
+function GlanceTile({
+  label,
+  value,
+  note,
+  tone = "ink",
+}: {
+  label: string;
+  value: ReactNode;
+  note: ReactNode;
+  tone?: "ink" | "amber";
+}) {
+  return (
+    <div className="min-w-0 rounded-2xl bg-card px-4 py-3.5 shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_1px_2px_rgb(0_0_0/0.04)]">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+        {label}
+      </p>
+      <p
+        className={cn(
+          "mt-1.5 text-[22px] font-bold leading-tight tracking-tight tabular-nums",
+          tone === "ink" && "text-foreground",
+          tone === "amber" && "text-amber-700 dark:text-amber-400",
+        )}
+      >
+        {value}
+      </p>
+      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{note}</p>
+    </div>
+  );
+}
+
+/**
+ * The Dates row, under a strip that already shows the deadline.
+ *
+ * Open: every round of the cycle when there are several — a reader who has
+ * missed Round 1 needs to see Round 2 exists. Passed: the date that went, and
+ * why the strip's date is an estimate. "Expected" because the date is the
+ * university's own, carried forward a year by us — the calendar repeats, but
+ * only the university's page can confirm it, and the sentence sends the
+ * reader there.
+ */
+function DeadlineDetail({ uni, today }: { uni: UniRow; today: string }) {
+  const dl = deadlineView(uni, today);
+  return (
+    <>
+      {dl.state === "passed" && (
+        <p className="mb-2 text-[14px] leading-relaxed text-muted-foreground">
+          The{" "}
+          <span className="font-semibold tabular-nums line-through">
+            {formatDeadline(dl.passed)}
+          </span>{" "}
+          deadline has passed. Next year&apos;s date is our estimate from this
+          year&apos;s calendar — confirm it on the university&apos;s own page
+          before you plan around it.
+        </p>
+      )}
+      {dl.rounds.length > 1 && (
+        <ul className="mb-2 space-y-0.5 text-[13px] tabular-nums text-muted-foreground">
+          {dl.rounds.map((r) => (
+            <li key={`${r.name}-${r.deadline}`} className={cn(r.deadline < today && "line-through opacity-60")}>
+              {r.name} · {formatDeadline(r.deadline)}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-[14px] leading-relaxed text-muted-foreground">
+        Studies start in{" "}
+        <span className="font-semibold text-foreground">{uni.intake}</span>,
+        taught in{" "}
+        <span className="font-semibold text-foreground">{uni.language}</span>.
+      </p>
+    </>
+  );
+}
+
+/**
+ * The body of the dialog: the at-a-glance strip, then the detail rows.
  *
  * A component rather than a branch inside `UniversityDialog` because it owns
  * state — the citation list — and mounting it with the dialog is what makes
  * that state correct for free: closing unmounts it, so the next university
- * opens with its sources folded away. The alternative, an effect resetting a
- * flag the parent holds, is a cascading render to express "this belongs here".
+ * opens with its sources folded away.
  *
- * Carries no padding or indent of its own any more. It used to be inset to
- * clear the row's flag and bookmark columns (`md:pl-[54px]`), which was the
- * panel apologising for sitting inside a grid it was not part of; the dialog
- * gives it a plain box and the measurements went with the row.
+ * Colour stays scarce: amber on the deadline, the one figure that expires, and
+ * ink on everything else. Green is kept for the band scale and the footer's
+ * one primary action — tint every number and none of them is emphasised.
  */
 function DetailPanel({ uni, today, id }: { uni: UniRow; today: string; id: string }) {
   const country = COUNTRIES[uni.country];
   const sourcesId = `${id}-sources`;
   const [showSources, setShowSources] = useState(false);
+  const dl = deadlineView(uni, today);
+  const firstYear = uni.tuition.usd + uni.livingUsd * 12;
 
   return (
     <div id={id}>
-      <dl className="divide-y divide-border/40">
-        {/* One coloured figure per section, and only the figure the section is
-            about: the band that decides whether the reader is eligible, the
-            money a scholarship gives back, the deadline that expires. Colour
-            here is a pointer, not decoration — tint the whole panel and every
-            number is emphasised, which is the same as none being. The prose
-            around each one stays muted so the eye lands on the number first. */}
-        <PanelRow label="Entry">
-          <p className="text-[14px] leading-snug text-foreground">
-            <span className="font-semibold tabular-nums text-brand-primary">
-              IELTS {band(uni.band)}
-            </span>{" "}
-            <span className="text-muted-foreground">
-              overall, or anything above it
-            </span>
-          </p>
-          <div className="mt-2.5 max-w-[300px]">
-            <BandScale required={uni.band} />
-          </div>
-          <p className="mt-2.5 text-[12.5px] leading-relaxed text-muted-foreground">
-            {uni.altProof.length > 0
-              ? `Also accepts ${uni.altProof.join(", ")}.`
-              : "No alternative to IELTS."}{" "}
-            {uni.acceptance != null
-              ? `Takes ${uni.acceptance}% of applicants.`
-              : "Acceptance rate not published."}
-          </p>
-        </PanelRow>
-
-        <PanelRow label="Scholarship">
-          {uni.scholarship ? (
-            <div className="flex items-start gap-2.5">
-              <ScholarshipCoverage percent={uni.scholarship.coveragePercent} />
-              <p className="min-w-0 text-[14px] leading-snug text-foreground">
-                <span className="font-semibold">{uni.scholarship.name}</span>{" "}
-                <span className="text-muted-foreground">
-                  offers up to{" "}
-                  <span className="font-semibold tabular-nums text-brand-primary">
-                    {uni.scholarship.local}
-                  </span>
-                  .
-                </span>
-              </p>
-            </div>
-          ) : (
-            <p className="text-[12.5px] leading-relaxed text-muted-foreground">
-              No broadly available university scholarship was published in
-              this record.
-            </p>
-          )}
-        </PanelRow>
-
-        {/* The figure the columns cannot carry, and the reason this row
-            opens at all: tuition alone decides nothing. Twelve months of
-            living beside it reorders the shortlist — a €0 fee in an
-            expensive city loses to a paid one in a cheap country, and the
-            bar is what makes that swap visible without arithmetic. */}
-        <PanelRow label="First year">
-          <p className="text-[14px] leading-snug text-foreground">
-            <span className="font-semibold tabular-nums">
-              {usd(uni.tuition.usd + uni.livingUsd * 12)}
-            </span>{" "}
-            <span className="text-muted-foreground">
-              tuition plus twelve months of living
-            </span>
-          </p>
-          <CostBar tuition={uni.tuition.usd} living={uni.livingUsd * 12} />
-          {/* The two figures are the bar's legend, so each carries the dot
-              of the segment it fills — otherwise the reader has to guess
-              which end of the bar is rent. The tuition figure takes the
-              segment's own colour for the same reason the dot does; living
-              stays in ink, because its segment is the grey one and a legend
-              that does not match its bar is worse than no legend. */}
-          <p className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] leading-relaxed text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden
-                className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-primary"
-              />
-              Tuition{" "}
-              <span className="font-semibold tabular-nums text-brand-primary">
-                {usd(uni.tuition.usd)}
-              </span>
-              <span className="tabular-nums">({uni.tuition.local})</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden
-                className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground/20"
-              />
-              Living{" "}
-              <span className="font-semibold tabular-nums text-foreground">
-                {usd(uni.livingUsd)}
-              </span>
-              a month
-            </span>
-          </p>
-        </PanelRow>
-
-        <PanelRow label="Dates">
-          {/* Amber rather than the brand green, because this is the one figure
-              on the panel that expires. Green reads as "you have this" — the
-              band you clear, the money you are given — and a deadline is the
-              opposite of a reassurance. It is the page's existing caution
-              colour, the same one the unverified-data notice wears. */}
-          {isPastDeadline(uni.deadline, today) ? (
-            /* The sentence below is a claim, and on an expired row it is a
-               false one — this is the whole defect, stated in words rather
-               than implied by a number. Say it has gone and send the reader
-               to the only page that can tell them what replaced it. */
-            <p className="text-[14px] leading-snug text-foreground">
-              <span className="font-semibold tabular-nums text-muted-foreground line-through">
-                {formatDeadline(uni.deadline)}
-              </span>{" "}
-              <span className="text-muted-foreground">
-                has passed — check the university&apos;s own page for the next intake.
-              </span>
-            </p>
-          ) : (
-            <p className="text-[14px] leading-snug text-foreground">
-              <span className="font-semibold tabular-nums text-amber-700 dark:text-amber-400">
-                {formatDeadline(uni.deadline)}
-              </span>{" "}
-              <span className="text-muted-foreground">
-                is the next application deadline
-              </span>
-            </p>
-          )}
-          <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">
-            Studies start in{" "}
-            <span className="font-medium text-foreground">{uni.intake}</span>
-            , taught in{" "}
-            <span className="font-medium text-foreground">
-              {uni.language}
-            </span>
-            .
-          </p>
-        </PanelRow>
-
-        <PanelRow label="Programmes">
-          <div className="flex flex-wrap gap-1.5">
-            {uni.programs.map((p) => (
-              <span
-                key={p.name}
-                className="rounded-full px-2.5 py-1 text-[12px] font-medium text-foreground/75 shadow-[0_0_0_1px_rgb(0_0_0/0.08)]"
-              >
-                {p.name}
-              </span>
-            ))}
-          </div>
-        </PanelRow>
-      </dl>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      {/* Links out, all one quiet weight, directly under the name so they are
+          on screen when the dialog opens — at the foot of the body they were
+          below the fold on a laptop. The dialog has one primary action
+          (adding the university, in the footer); nothing here competes with it. */}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         {uni.packageSlug && (
           <Link
             href={`/admission/packages/${uni.packageSlug}`}
             className={cn(
               CONTROL_BASE,
-              "h-9 bg-brand-primary px-4 font-semibold text-white hover:bg-brand-wine",
+              CONTROL_QUIET,
+              "h-8 px-3.5",
             )}
           >
             How to apply to {country.name}
+            <CaretRight weight="bold" className="h-3 w-3" />
           </Link>
         )}
         <a
           href={uni.website}
           target="_blank"
           rel="noopener noreferrer"
-          className={cn(CONTROL_BASE, CONTROL_QUIET, "h-9 px-4")}
+          className={cn(CONTROL_BASE, CONTROL_QUIET, "h-8 px-3.5")}
         >
           University site
           <ArrowUpRight className="h-3.5 w-3.5" />
         </a>
 
-        {/* Every figure above is only as good as the page it came from, and
-            a reader who is about to spend a year's salary on an application
-            is exactly the reader who should be able to check one. The
-            button is a peer of the two links rather than a footnote: it is
-            the answer to "says who", which is a question about the whole
-            panel. Sample rows have no citations and get the honest label
-            instead — a "Sources" button that opens an empty list would be
-            the worst of both. */}
+        {/* The answer to "says who", for the whole panel. Sample rows have no
+            citations and get the honest label instead — a "Sources" button
+            that opens an empty list would be the worst of both. */}
         {uni.sources && uni.sources.length > 0 ? (
           <button
             type="button"
@@ -719,7 +793,7 @@ function DetailPanel({ uni, today, id }: { uni: UniRow; today: string; id: strin
             className={cn(
               CONTROL_BASE,
               showSources ? CONTROL_ACTIVE : CONTROL_QUIET,
-              "h-9 px-4",
+              "h-8 px-3.5",
             )}
           >
             <FileText className="h-3.5 w-3.5" />
@@ -738,6 +812,131 @@ function DetailPanel({ uni, today, id }: { uni: UniRow; today: string; id: strin
       {showSources && uni.sources && (
         <SourceList id={sourcesId} sources={uni.sources} />
       )}
+      <div className="mt-4 grid grid-cols-3 gap-2 max-[420px]:grid-cols-1">
+        <GlanceTile
+          label="IELTS"
+          value={uni.band === null ? "None set" : band(uni.band)}
+          note={uni.band === null ? "No published minimum" : "overall, or higher"}
+        />
+        {/* Tuition per semester, not the year's total. A student opening
+            this for the first time — often from Uzbekistan, pricing it in
+            som — reads "$7,568" as a door closing before they have seen
+            the scholarship two rows down. The semester is the bill they
+            actually pay, and the scholarship is named right under it. */}
+        <GlanceTile
+          label="Tuition"
+          value={perSemesterUsd(uni.tuition.usd)}
+          note={
+            uni.scholarship
+              ? `a semester · up to ${uni.scholarship.coveragePercent}% scholarship`
+              : "a semester"
+          }
+        />
+        <GlanceTile
+          label="Deadline"
+          tone="amber"
+          value={formatDeadline(dl.state === "open" ? dl.date : dl.next)}
+          note={
+            dl.state === "open"
+              ? dl.round && dl.rounds.length > 1
+                ? dl.round
+                : "next application date"
+              : "expected, next year"
+          }
+        />
+      </div>
+
+      <dl className="mt-2 divide-y divide-border/40">
+        <PanelRow label="English">
+          {uni.band === null ? (
+            <p className="text-[14px] leading-relaxed text-muted-foreground">
+              <span className="font-semibold text-foreground">
+                {uni.englishNote ?? "No IELTS minimum"}
+              </span>{" "}
+              — the university publishes no IELTS score. An IELTS certificate is
+              still the usual way to show it; check the entry page in Sources.
+            </p>
+          ) : (
+            <div className="max-w-[340px]">
+              <BandScale required={uni.band} />
+            </div>
+          )}
+          <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+            {uni.altProof.length > 0
+              ? `Also accepts ${uni.altProof.join(", ")}.`
+              : "No alternative to IELTS."}{" "}
+            {uni.acceptance != null
+              ? `Takes ${uni.acceptance}% of applicants.`
+              : "Acceptance rate not published."}
+          </p>
+        </PanelRow>
+
+        {/* Costs in the units they are paid in — tuition a semester, living
+            a month — with the scholarship between them, because it is money
+            off the first line. The full-year total is still here: a family
+            planning a budget needs it, and hiding it would be dishonest.
+            But it is the last line, not the first thing on the screen. */}
+        <PanelRow label="Costs">
+          <ul className="space-y-2 text-[14px] leading-relaxed text-muted-foreground">
+            <li>
+              Tuition{" "}
+              <span className="font-semibold tabular-nums text-foreground">
+                {perSemesterUsd(uni.tuition.usd)}
+              </span>{" "}
+              a semester{" "}
+              <span className="tabular-nums">
+                ({perSemesterLocal(uni.tuition.local).replace(/ \/ sem$/, "")})
+              </span>
+            </li>
+            {uni.scholarship && (
+              <li className="flex items-start gap-2.5 rounded-xl bg-card px-3 py-2.5 shadow-[0_0_0_1px_rgb(0_0_0/0.06)]">
+                <ScholarshipCoverage percent={uni.scholarship.coveragePercent} />
+                <p className="min-w-0 leading-snug text-foreground">
+                  <span className="font-semibold">{uni.scholarship.name}</span>{" "}
+                  <span className="text-muted-foreground">
+                    offers up to{" "}
+                    <span className="font-semibold tabular-nums text-foreground">
+                      {uni.scholarship.local}
+                    </span>
+                    .
+                  </span>
+                </p>
+              </li>
+            )}
+            <li>
+              Living about{" "}
+              <span className="font-semibold tabular-nums text-foreground">
+                {usd(uni.livingUsd)}
+              </span>{" "}
+              a month — rent, food and transport in {uni.city}
+            </li>
+          </ul>
+          <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground/80">
+            {uni.scholarship ? null : "No university-wide scholarship published. "}
+            Planning a budget? A full first year comes to about{" "}
+            <span className="tabular-nums">{usd(firstYear)}</span>
+            {uni.scholarship ? " before any scholarship" : ""}.
+          </p>
+        </PanelRow>
+
+        <PanelRow label="Dates">
+          <DeadlineDetail uni={uni} today={today} />
+        </PanelRow>
+
+        <PanelRow label="Programmes">
+          <div className="flex flex-wrap gap-1.5">
+            {uni.programs.map((p) => (
+              <span
+                key={p.name}
+                className="rounded-full bg-card px-3 py-1 text-[13px] font-medium text-foreground/80 shadow-[0_0_0_1px_rgb(0_0_0/0.07)]"
+              >
+                {p.name}
+              </span>
+            ))}
+          </div>
+        </PanelRow>
+      </dl>
+
     </div>
   );
 }
@@ -829,37 +1028,11 @@ function hostOf(url: string): string {
  */
 function PanelRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid gap-x-6 gap-y-1.5 py-3.5 sm:grid-cols-[92px_minmax(0,1fr)]">
-      <dt className="pt-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/60">
+    <div className="grid gap-x-6 gap-y-2 py-4 sm:grid-cols-[96px_minmax(0,1fr)]">
+      <dt className="pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/60">
         {label}
       </dt>
       <dd className="min-w-0">{children}</dd>
-    </div>
-  );
-}
-
-/**
- * Where the first year's money actually goes, as one bar.
- *
- * A student reading "$350 tuition" concludes Germany is cheap; the bar shows
- * that fee as the sliver it is against twelve months of Munich rent. The
- * tuition segment keeps a 3px floor so it never disappears entirely — a
- * segment with no width reads as missing data rather than as a small number.
- */
-function CostBar({ tuition, living }: { tuition: number; living: number }) {
-  const total = tuition + living;
-  const tuitionPct = total > 0 ? (tuition / total) * 100 : 0;
-
-  return (
-    <div
-      className="mt-2.5 flex h-2 max-w-[300px] overflow-hidden rounded-full bg-secondary"
-      aria-hidden
-    >
-      <span
-        className="min-w-[3px] bg-brand-primary"
-        style={{ width: `${tuitionPct}%` }}
-      />
-      <span className="flex-1 bg-foreground/[0.12]" />
     </div>
   );
 }
@@ -910,14 +1083,6 @@ export function UniversityList({
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [universities, degree]);
 
-  /* The corpus holds a row per university *per level*, so the headline count
-     is distinct universities — otherwise researching master's entry at a
-     university already listed would advertise it as a new university. */
-  const universityCount = useMemo(
-    () => new Set(universities.map((u) => u.name)).size,
-    [universities],
-  );
-
   /* Nothing at this level *at all* — as opposed to nothing matching the rest
      of the toolbar. The two need different empty states. */
   const noRowsAtLevel =
@@ -932,7 +1097,7 @@ export function UniversityList({
       if (savedOnly && !saved.includes(u.id)) return false;
       if (altOnly && u.altProof.length === 0) return false;
       if (country !== "all" && u.country !== country) return false;
-      if (ceiling != null && u.band > ceiling) return false;
+      if (ceiling != null && !clearsBand(u, ceiling)) return false;
       if (!q) return true;
       return (
         u.name.toLowerCase().includes(q) ||
@@ -945,7 +1110,9 @@ export function UniversityList({
     return [...list].sort((a, b) => {
       switch (sort) {
         case "band":
-          return a.band - b.band || a.name.localeCompare(b.name);
+          /* No IELTS number sorts after every numbered row — it is not the
+             lowest requirement, it is a different kind of one. */
+          return (a.band ?? 99) - (b.band ?? 99) || a.name.localeCompare(b.name);
         case "tuition":
           return a.tuition.usd - b.tuition.usd || a.name.localeCompare(b.name);
         /* Expired rows sink — the rule and its reasoning live in
@@ -971,18 +1138,6 @@ export function UniversityList({
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-foreground">
-          Universities
-        </h1>
-        <p className="mt-1.5 max-w-xl text-[14px] leading-relaxed text-muted-foreground">
-          Where your IELTS band already gets you in. Entry requirement, tuition
-          and next deadline for {universityCount}{" "}
-          {universityCount === 1 ? "university" : "universities"},
-          bachelor&rsquo;s and master&rsquo;s, in one column each.
-        </p>
-      </div>
-
       {/* The notice is driven by the loader, not by a flag someone has to
           remember to flip: `getUniversities()` reports "sample" only while the
           researched corpus is empty, and the page's `robots.noindex` reads the
@@ -1089,21 +1244,12 @@ export function UniversityList({
         </div>
       </div>
 
-      <div className="flex items-baseline justify-between gap-4">
-        {/* With one degree selected a row *is* a university and says so. With
-            both, it is not — two rows can be the same university — and a count
-            that still said "universities" would be a wrong number, not a loose
-            word. */}
-        <span className="text-[12px] tabular-nums text-muted-foreground">
-          {degree === "all"
-            ? `${rows.length} listings · ${new Set(rows.map((r) => r.name)).size} universities`
-            : `${rows.length} ${rows.length === 1 ? "university" : "universities"}`}
-        </span>
-        {(query ||
-          country !== "all" ||
-          myBand !== "all" ||
-          savedOnly ||
-          altOnly) && (
+      {(query ||
+        country !== "all" ||
+        myBand !== "all" ||
+        savedOnly ||
+        altOnly) && (
+        <div className="flex justify-end">
           <button
             type="button"
             onClick={reset}
@@ -1114,8 +1260,8 @@ export function UniversityList({
           >
             Clear filters
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {rows.length === 0 ? (
         <div className="pane px-6 py-16 text-center">
@@ -1170,7 +1316,7 @@ export function UniversityList({
               IELTS
             </span>
             <span className="text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/60">
-              Tuition / yr
+              Tuition / sem
             </span>
             <span className="text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/60">
               Scholarship

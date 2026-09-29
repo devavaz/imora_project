@@ -86,6 +86,8 @@ const UID_KEYED = [
   "ai_usage",
   "users",
   "teacher_partners",
+  // The planner's canvas is gone, but the scenes readers drew before it went
+  // are still stored — and still theirs to have deleted.
   "planner_canvas",
 ] as const;
 

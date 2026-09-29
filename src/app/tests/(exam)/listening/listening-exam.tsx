@@ -169,6 +169,7 @@ export function ListeningExam({
   // Real IELTS intro + dialogue are after this offset — questions are unaffected.
   const audioStartOffsetSec = Math.max(0, currentSection.audioStartOffsetSec ?? 0);
   const audioSrc = useGatedAudioSrc(currentSection.audioUrl);
+  const audioUnavailable = !audioSrc || !!audioErrored[currentSection.number];
 
   // Timer — freeze while paused, submitting, or already submitted (no pause
   // UI during submit).
@@ -476,7 +477,7 @@ export function ListeningExam({
 
       {/* AUDIO — plays automatically like the real exam; no visible player.
           Only surfaces UI when the audio fails to load. */}
-      {audioErrored[currentSection.number] && (
+      {audioUnavailable && (
         <div className="border-b border-slate-200 bg-white px-3 py-2.5 shrink-0 z-20">
           <div className="max-w-5xl mx-auto flex items-center gap-3">
             <span className="inline-flex items-center justify-center w-8 h-8 rounded-md bg-slate-100 border border-slate-200 text-slate-700 shrink-0">
@@ -498,7 +499,7 @@ export function ListeningExam({
       )}
 
       {/* Hidden player — you can't pause, replay, or download, just like the test. */}
-      <audio
+      {audioSrc && <audio
         ref={audioRef}
         key={audioSrc}
         src={audioSrc}
@@ -529,7 +530,7 @@ export function ListeningExam({
         className="hidden"
       >
         Your browser does not support the audio element.
-      </audio>
+      </audio>}
 
       {/* MAIN — questions; after submit, the transcript sits beside them
           (side by side on desktop, stacked into scrollable halves on mobile). */}
@@ -714,7 +715,7 @@ export function ListeningExam({
       {/* Start gate — the audio begins on this click, a guaranteed user
           gesture. Browsers block silent autoplay; the real test hall doesn't. */}
       <CdStartGate
-        open={!audioStarted && !submitted && !audioErrored[currentSection.number]}
+        open={!audioStarted && !submitted && !audioUnavailable}
         icon={<Headphones className="h-6 w-6" />}
         title="Ready to start?"
         description={

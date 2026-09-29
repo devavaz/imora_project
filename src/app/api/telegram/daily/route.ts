@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { DateTime } from "luxon";
 import { db } from "@/lib/db";
+import { sameSecret } from "@/lib/same-secret";
 import { sendTodaysPlan, DEFAULT_HOUR, DEFAULT_TZ } from "@/lib/telegram/daily";
 import { admissionNudgeDue } from "@/lib/telegram/admission-format";
 import { sendAdmissionPlan } from "@/lib/telegram/admission";
@@ -35,7 +36,7 @@ function authorized(req: Request): boolean {
   const secret = process.env.CRON_SECRET;
   if (!secret) return false; // fail closed — no secret configured, no sending
   const auth = req.headers.get("authorization");
-  return auth === `Bearer ${secret}`;
+  return auth !== null && sameSecret(auth, `Bearer ${secret}`);
 }
 
 const PAGE_SIZE = 200;

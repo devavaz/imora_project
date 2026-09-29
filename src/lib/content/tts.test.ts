@@ -55,16 +55,6 @@ describe("the tts episode corpus", () => {
     expect(drill?.questionType).toBe(row.questionType);
   });
 
-  it("resolves the two legacy `tts-` prefixed ids too", async () => {
-    // Their file is named for the script, their drill id is not — which is why
-    // the index carries an explicit `episode` pointer instead of a naming rule.
-    const legacy = ROWS.filter((r) => r.id !== r.episode);
-    expect(legacy.length).toBeGreaterThan(0);
-    for (const row of legacy) {
-      expect((await getTtsListeningDrill(row.id))?.id).toBe(row.id);
-    }
-  });
-
   it("is undefined for an unknown id, so getDrillById can fall through", async () => {
     expect(await getTtsListeningDrill("no-such-drill")).toBeUndefined();
     expect(await getTtsListeningDrill("../../etc/passwd")).toBeUndefined();

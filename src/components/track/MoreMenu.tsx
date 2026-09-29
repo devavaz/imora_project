@@ -32,8 +32,11 @@ import { useUnreadNews } from "@/lib/news";
  */
 export default function MoreMenu({
   variant = "sidebar",
+  collapsed = false,
 }: {
   variant?: "sidebar" | "compact";
+  /** Icon-only rail — only for the tooltip; the layout is CSS. */
+  collapsed?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -109,7 +112,8 @@ export default function MoreMenu({
           aria-label={
             unreadNews > 0 ? `More — ${unreadNews} unread` : undefined
           }
-          className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-[15px] font-semibold transition-colors ${
+          title={collapsed ? "More" : undefined}
+          className={`relative flex w-full items-center gap-2 rounded-lg px-2 py-2 text-[15px] font-semibold transition-colors rail-collapsed:justify-center rail-collapsed:px-0 ${
             open
               ? "bg-[var(--rail-active-bg)] text-[var(--rail-active-fg)]"
               : "text-[var(--rail-fg)] hover:bg-[var(--rail-hover)] hover:text-white"
@@ -123,7 +127,7 @@ export default function MoreMenu({
             weight={open ? "fill" : "duotone"}
             className={open ? "text-[var(--rail-accent)]" : RAIL_ICON}
           />
-          <span className="flex-1 text-left">More</span>
+          <span className="flex-1 text-left rail-collapsed:sr-only">More</span>
           {unreadNews > 0 && (
             /* Capped at 9 so the pill stays circular in the rail. Sits
                before the caret: the caret says "this opens", the badge says
@@ -131,7 +135,8 @@ export default function MoreMenu({
                label on the caret. */
             <span
               aria-label={`${unreadNews} unread`}
-              className={`flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-black leading-none ${pillClass}`}
+              /* Collapsed, the pill rides the icon's corner, badge-style. */
+              className={`flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-black leading-none rail-collapsed:absolute rail-collapsed:top-0 rail-collapsed:right-1 ${pillClass}`}
             >
               {unreadNews > 9 ? "9+" : unreadNews}
             </span>
@@ -139,7 +144,7 @@ export default function MoreMenu({
           <CaretRight
             size={12}
             weight="bold"
-            className="shrink-0 text-[var(--rail-dim)]"
+            className="shrink-0 text-[var(--rail-dim)] rail-collapsed:hidden"
           />
         </button>
       )}

@@ -3,11 +3,14 @@ import { describe, expect, it } from "vitest";
 import {
   applyDeadlineOverride,
   compareByDeadline,
+  deadlineView,
   isPastDeadline,
+  rollForward,
   sameSite,
   siteHost,
   todayIso,
   validateDeadlineEdit,
+  withNextDeadline,
 } from "./university-deadline";
 
 const base = {
@@ -226,5 +229,114 @@ describe("compareByDeadline", () => {
   it("counts today as live, so it sorts ahead of yesterday's", () => {
     const rows = [u("Yesterday", "2026-09-15"), u("Today", "2026-09-16")];
     expect([...rows].sort((a, b) => compareByDeadline(a, b, today))[0].name).toBe("Today");
+  });
+});
+
+describe("rollForward", () => {
+  it("keeps a date that is still ahead", () => {
+    expect(rollForward("2026-11-01", "2026-09-16")).toBe("2026-11-01");
+  });
+  it("moves a passed date to the next year it has not happened in", () => {
+    expect(rollForward("2026-01-15", "2026-09-16")).toBe("2027-01-15");
+    expect(rollForward("2025-01-15", "2026-09-16")).toBe("2027-01-15");
+  });
+  it("lands 29 February on the 28th in a common year", () => {
+    expect(rollForward("2024-02-29", "2026-09-16")).toBe("2027-02-28");
+  });
+});
+
+describe("deadlineView", () => {
+  const today = "2026-09-16";
+
+  it("is open while the deadline is ahead", () => {
+    expect(deadlineView({ deadline: "2027-01-15" }, today)).toMatchObject({
+      state: "open",
+      date: "2027-01-15",
+    });
+  });
+
+  it("treats today as still open", () => {
+    expect(deadlineView({ deadline: today }, today).state).toBe("open");
+  });
+
+  /** The ask: a passed one-intake deadline names next year's, not just "passed". */
+  it("names the expected next-year date once the only round has passed", () => {
+    expect(deadlineView({ deadline: "2026-01-15" }, today)).toMatchObject({
+      state: "passed",
+      passed: "2026-01-15",
+      next: "2027-01-15",
+    });
+  });
+
+  it("points at the nearest round still open, not the stored one", () => {
+    const rounds = [
+      { name: "Round 1", deadline: "2026-06-01" },
+      { name: "Round 2", deadline: "2026-11-30" },
+      { name: "Round 3", deadline: "2027-02-28" },
+    ];
+    expect(deadlineView({ deadline: "2026-06-01", rounds }, today)).toMatchObject({
+      state: "open",
+      date: "2026-11-30",
+      round: "Round 2",
+    });
+  });
+
+  it("carries the FIRST round forward when the whole cycle has closed", () => {
+    const rounds = [
+      { name: "Round 2", deadline: "2026-04-01" },
+      { name: "Round 1", deadline: "2025-11-15" },
+    ];
+    expect(deadlineView({ deadline: "2026-04-01", rounds }, today)).toMatchObject({
+      state: "passed",
+      passed: "2026-04-01",
+      next: "2026-11-15",
+    });
+  });
+});
+
+describe("applyDeadlineOverride with rounds", () => {
+  it("drops the researched rounds along with their citation", () => {
+    const row = {
+      deadline: "2026-01-15",
+      rounds: [{ name: "Main", deadline: "2026-01-15" }],
+      sources: [],
+    };
+    const out = applyDeadlineOverride(row, {
+      deadline: "2027-01-15",
+      sourceUrl: "https://u.edu/d",
+      checked: "2026-09-16",
+    });
+    expect(out.rounds).toBeUndefined();
+    expect(deadlineView(out, "2026-09-16")).toMatchObject({ state: "open", date: "2027-01-15" });
+  });
+});
+
+describe("withNextDeadline", () => {
+  const today = "2026-09-16";
+
+  it("leaves an open row untouched", () => {
+    const row = { deadline: "2027-01-15" };
+    expect(withNextDeadline(row, today)).toBe(row);
+  });
+
+  it("moves to the next open round without calling it expected", () => {
+    const out = withNextDeadline(
+      {
+        deadline: "2026-06-01",
+        rounds: [
+          { name: "Round 1", deadline: "2026-06-01" },
+          { name: "Round 2", deadline: "2026-11-30" },
+        ],
+      },
+      today,
+    );
+    expect(out.deadline).toBe("2026-11-30");
+    expect(out.deadlineExpected).toBeUndefined();
+  });
+
+  /** The board's ask: a closed cycle is planned against next year, and says so. */
+  it("carries a closed cycle to next year and flags it expected", () => {
+    const out = withNextDeadline({ deadline: "2026-01-15" }, today);
+    expect(out).toMatchObject({ deadline: "2027-01-15", deadlineExpected: true });
   });
 });

@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import Navbar from "@/components/Navbar";
-import { Compass, Target, Polygon } from "@phosphor-icons/react/dist/ssr";
+import { Compass, Polygon } from "@phosphor-icons/react/dist/ssr";
 
 /* Mirrors the real /home layout (src/app/home/page.tsx) exactly — same chrome,
    same Card headers, and the same `skeleton` shimmer blocks the page renders in
@@ -95,33 +95,6 @@ export default function HomeLoading() {
               </div>
             </Card>
 
-            {/* Daily Challenge — mirrors home-client.tsx: no header divider,
-                XP-led subtitle, tiles that end on an XP token. */}
-            <Card>
-              <div className="px-5 pb-4 pt-5 max-md:px-3.5 max-md:pb-3.5 max-md:pt-4">
-                <div className="mb-3 max-md:mb-2.5">
-                  <div className="flex items-center gap-2">
-                    <Target size={16} weight="duotone" className="text-coral" />
-                    <span className="text-sm font-bold text-foreground max-md:text-[13px]">
-                      Daily Challenge
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-2.5 w-32 rounded-full skeleton max-md:mt-1" />
-                </div>
-                <div className="grid grid-cols-3 gap-3 max-md:flex max-md:gap-2.5 max-md:-mx-3.5 max-md:overflow-hidden max-md:px-3.5">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="rounded-xl bg-surface/40 p-3 max-md:min-w-[172px] max-md:flex-shrink-0 max-md:p-2.5">
-                      <div className="h-4 w-4 rounded skeleton" />
-                      <div className="mt-1.5 h-3 w-24 rounded-lg skeleton" />
-                      <div className="mt-1.5 h-2.5 w-full rounded-full skeleton" />
-                      <div className="mt-1.5 h-2.5 w-2/3 rounded-full skeleton" />
-                      <div className="mt-2.5 h-3 w-14 rounded-full skeleton" />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Card>
-
             {/* Practice accuracy — what to sharpen next */}
             <Card>
               <div className="flex items-start justify-between gap-4 border-b border-border/30 px-6 py-5 max-md:px-3.5 max-md:py-4">
@@ -172,25 +145,21 @@ export default function HomeLoading() {
               </div>
             </Card>
 
-            {/* Skill balance */}
+            {/* Skill bands — header tag, then the 2×2 ring grid. Mirrors
+                home-client.tsx's own loading state for this card. */}
             <Card>
               <CardHeader
                 icon={<Polygon size={16} weight="duotone" className="text-primary" />}
-                label="Skill balance"
+                label="Skill bands"
+                badge={<div className="h-6 w-28 rounded-full skeleton" />}
               />
-              <div className="px-5 pb-5 pt-3 max-md:px-3.5">
-                <div className="mx-auto aspect-square w-[78%] max-w-[220px] rounded-full skeleton" />
+              <div className="px-4 pb-4 pt-3 max-md:px-3.5">
+                <div className="grid grid-cols-2 gap-3">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="h-32 rounded-lg skeleton" />
+                  ))}
+                </div>
               </div>
-            </Card>
-
-            {/* Premium CTA */}
-            <Card className="p-6 max-md:p-3.5">
-              <div className="flex items-center gap-2">
-                <div className="h-5 w-5 rounded-lg skeleton max-md:h-4 max-md:w-4" />
-                <div className="h-4 w-20 rounded skeleton" />
-              </div>
-              <div className="mt-2.5 h-3.5 w-44 rounded skeleton max-md:mt-2" />
-              <div className="mt-4 h-10 w-full rounded-lg skeleton max-md:mt-2.5" />
             </Card>
           </div>
         </div>

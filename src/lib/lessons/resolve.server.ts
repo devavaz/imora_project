@@ -6,27 +6,19 @@
  * or exists but has no body yet — pays nothing. Each kind also reports the
  * study minutes it declares, which is what the home study graph credits.
  *
- * Server-only: `curriculum` reads MDX bodies off disk.
+ * Server-only: `roadmap` opens the unit through its content loader.
  */
 
 import { getViewerLesson } from "@/data/courses/ielts-curriculum.server";
 import { findAdmissionLesson, isLessonPublished } from "@/data/admission/packages";
-import { readCurriculumBody } from "@/data/curriculum/bodies.server";
-import { readCurriculumPractice } from "@/data/curriculum/practice.server";
-import { NODES } from "@/app/grammar/nodes";
-import { LESSONS as GRAMMAR_LESSONS } from "@/app/general/grammar/grammar-data";
+import { getRoadmapUnit } from "@/lib/content/roadmap";
+import { ROADMAP_STEPS } from "@/lib/roadmap/types";
 import {
   courseLessonKey,
-  curriculumLessonKey,
-  grammarLessonKey,
   packageLessonKey,
+  roadmapLessonKey,
   type LessonKind,
 } from "@/lib/lessons/keys";
-
-/** Minutes a lesson claims when its content does not declare any. */
-const CURRICULUM_MINUTES = 8;
-/** The Road is three drills, not an article. */
-const GRAMMAR_MINUTES = 5;
 
 export interface ResolvedLesson {
   kind: LessonKind;
@@ -41,18 +33,6 @@ export interface ResolvedLesson {
   /** Package slug, for the admission access check. */
   packageSlug?: string;
   /**
-   * The node id, for the `/grammar` access check. The free set there is by
-   * node, not by position — level is device-local and the three roads start in
-   * different places — so `index` cannot answer that question.
-   */
-  nodeId?: string;
-  /**
-   * `"checkpoint"` for the chapter-closing sittings, `"lesson"` otherwise.
-   * The `/grammar` free check needs it — checkpoints are open to everyone —
-   * and passing only `nodeId` silently answered "not free" for every one.
-   */
-  nodeKind?: string;
-  /**
    * This lesson ends in exercises. Only such a lesson can claim the practice
    * bonus — otherwise "I answered everything perfectly" is claimable by a
    * lesson that asked nothing.
@@ -66,8 +46,8 @@ export interface LessonIds {
   lesson?: unknown;
   packageId?: unknown;
   lessonSlug?: unknown;
-  nodeId?: unknown;
-  lessonId?: unknown;
+  unitId?: unknown;
+  step?: unknown;
 }
 
 function str(value: unknown): string {
@@ -114,42 +94,19 @@ export async function resolveLesson(
     };
   }
 
-  if (kind === "curriculum") {
-    const nodeId = str(ids.nodeId);
-    const node = NODES.find((n) => n.id === nodeId);
-    if (!node) return null;
-    // A checkpoint has **no body, by design** — it deals mixed practice drawn
-    // from the lessons above it, so there is no `lessons/<id>.mdx` to read and
-    // there never will be. Requiring one here rejected every checkpoint the
-    // reader finished: the route answered 400, the optimistic XP was rolled
-    // back, and only the device's own `localStore.markDone` survived, so the
-    // chapter read as unfinished on every other device. Placeholder *lessons*
-    // are still nothing to be paid for.
-    const isCheckpoint = node.kind === "checkpoint";
-    if (!isCheckpoint && !readCurriculumBody(node.id)) return null;
-    return {
-      kind,
-      key: curriculumLessonKey(node.id),
-      title: node.title,
-      minutes: CURRICULUM_MINUTES,
-      index: NODES.indexOf(node),
-      nodeId: node.id,
-      nodeKind: node.kind ?? "lesson",
-      // A checkpoint *is* practice — it is nothing but exercises — so it can
-      // claim the flawless bonus the same way a lesson's own set can.
-      hasPractice: isCheckpoint || readCurriculumPractice(node.id).length > 0,
-    };
-  }
-
-  const lessonId = str(ids.lessonId);
-  const index = GRAMMAR_LESSONS.findIndex((l) => l.id === lessonId);
-  if (index < 0) return null;
+  const unitId = str(ids.unitId);
+  const step = ROADMAP_STEPS.find((s) => s.slug === str(ids.step));
+  if (!unitId || !step) return null;
+  const unit = await getRoadmapUnit(unitId);
+  if (!unit) return null;
   return {
     kind,
-    key: grammarLessonKey(lessonId),
-    title: GRAMMAR_LESSONS[index].title,
-    minutes: GRAMMAR_MINUTES,
-    index,
+    key: roadmapLessonKey(unit.id, step.slug),
+    title: `${unit.title} · ${step.title}`,
+    minutes: step.minutes,
+    index: -1,
+    // Each step reports its own score on its own card; there is no
+    // "flawless" claim for a roadmap step to make.
     hasPractice: false,
   };
 }

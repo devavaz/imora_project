@@ -70,7 +70,7 @@ function BoardSkeleton() {
         <span className="h-3 w-16 rounded skeleton" />
         <span className="mt-2 h-5 w-48 rounded skeleton" />
         <span className="mt-3 h-3 w-72 max-w-full rounded skeleton" />
-        <span className="mt-4 min-h-[300px] flex-1 rounded-xl skeleton" />
+        <span className="mt-4 min-h-[380px] flex-1 rounded-xl skeleton" />
       </div>
     </>
   );
@@ -137,9 +137,10 @@ export default function LeaderboardClient() {
                 /* The row's id, not `user.uid`: the server ships an opaque
                    id per learner (it must never ship a real uid — see
                    lib/leaderboard/public-id), and the strip has to seed its
-                   doodle from the same string the chart's dot does or the
+                   avatar tint from the same string the chart's dot does or the
                    caller appears as two different people on one screen. */
                 uid={mine?.uid ?? "you"}
+                name={mine?.name ?? user?.displayName ?? "You"}
                 photo={mine?.photo ?? ""}
                 streak={mine?.streak ?? 0}
               />

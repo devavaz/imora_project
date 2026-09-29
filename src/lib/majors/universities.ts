@@ -51,7 +51,9 @@ export interface MajorUniversity {
   country: string;
   level: "bachelor" | "master";
   /** Published IELTS overall minimum. The number the reader is deciding about. */
-  band: number;
+  /** null when the university publishes no IELTS number — see `englishNote`. */
+  band: number | null;
+  englishNote?: string;
   tuitionUsd: number;
   /** ISO `YYYY-MM-DD`. Formatted by splitting the string, never `new Date()`. */
   deadline: string;
@@ -102,6 +104,7 @@ export function universitiesForMajor(
       country: row.country,
       level: row.level,
       band: row.band,
+      ...(row.englishNote ? { englishNote: row.englishNote } : {}),
       tuitionUsd: row.tuition.usd,
       deadline: row.deadline,
       website: row.website,
@@ -110,7 +113,7 @@ export function universitiesForMajor(
   }
 
   return out.sort(
-    (a, b) => a.band - b.band || a.tuitionUsd - b.tuitionUsd || a.name.localeCompare(b.name),
+    (a, b) => (a.band ?? 0) - (b.band ?? 0) || a.tuitionUsd - b.tuitionUsd || a.name.localeCompare(b.name),
   );
 }
 

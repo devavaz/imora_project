@@ -66,7 +66,7 @@ export default function LessonShell({
   isFreeContent?: boolean;
   /**
    * The lesson, in the order it is revealed. Cut from the MDX source on the
-   * server (`data/curriculum/beats.ts`) and compiled one beat at a time,
+   * server (`lib/lessons/beats.ts`) and compiled one beat at a time,
    * because `LessonBody` returns an opaque ReactNode that no client component
    * can take apart.
    */
@@ -97,8 +97,7 @@ export default function LessonShell({
 
   /**
    * Beats on screen. The lesson opens with its first section showing and the
-   * footer button adds the next — the same curtain `/grammar` draws, for the
-   * same reason: a page of a foreign language arriving all at once reads as
+   * footer button adds the next, because a page of a foreign language arriving all at once reads as
    * *how much is left* before it reads as a lesson.
    *
    * Revealed beats stay. The lesson builds into exactly the article it always

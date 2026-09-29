@@ -134,6 +134,8 @@ export default function ProfilePage() {
         return o ? { ...o, profile: { ...o.profile, ...variables } } : o;
       });
       queryClient.invalidateQueries({ queryKey: ["home"] });
+      // The sidebar reads the name from the shared ["profile"] query.
+      queryClient.invalidateQueries({ queryKey: ["profile"] });
       toast.success("Saved");
     },
     onError: () => toast.error("Couldn't save — try again."),

@@ -120,7 +120,9 @@ export function availabilityByMajor(
 
     out[major.id] = {
       count: found.length,
-      minBand: Math.min(...found.map((u) => u.band)),
+      /* A university with no IELTS number is open to any band, so it pulls
+         the floor to the bottom of the scale. */
+      minBand: Math.min(...found.map((u) => u.band ?? 4)),
       minTuitionUsd: Math.min(...found.map((u) => u.tuitionUsd)),
       countries: countries.slice(0, 4),
       sharedWith: perCode.get(major.isced) ?? 1,

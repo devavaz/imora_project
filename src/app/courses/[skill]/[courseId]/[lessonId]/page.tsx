@@ -10,7 +10,7 @@ import { canAccessCourse } from "@/lib/pro/courses";
 import { ProExamGate } from "@/components/ProExamGate";
 import LessonShell from "./LessonShell";
 import { LessonBody } from "@/components/lesson/mdx-body";
-import { splitLessonBeats } from "@/data/curriculum/beats";
+import { splitLessonBeats } from "@/lib/lessons/beats";
 import { getChapterCorpus } from "@/data/books/corpus.server";
 import { ogImages } from "@/lib/og";
 

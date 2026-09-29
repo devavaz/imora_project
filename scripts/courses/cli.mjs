@@ -103,6 +103,33 @@ export function runCoursesCli(promptText, opts = {}) {
     );
   }
 
+  if (CLI === "opencode") {
+    // Free models (opencode/<id>-free) for when codex and the Gemini API are
+    // capped. opencode is an agent, and agy — also an agent — once edited the
+    // repo's scripts itself mid-batch. So it runs in an empty temp dir with
+    // every tool that could touch anything blocked: it can only answer in text.
+    // Two traps, both measured: OPENCODE_CONFIG_CONTENT, or `bash: "deny"`, makes
+    // the free tier refuse with "can only be used from within OpenCode". So the
+    // config is a file in the temp dir, and bash is "ask" — which `opencode run`
+    // auto-rejects headless ("permission requested: bash; auto-rejecting").
+    const dir = mkdtempSync(join(tmpdir(), "courses-opencode-"));
+    writeFileSync(
+      join(dir, "opencode.json"),
+      JSON.stringify({ permission: { edit: "deny", bash: "ask", webfetch: "deny", external_directory: "deny" } }),
+    );
+    try {
+      const out = runCapturingStderr(
+        "opencode",
+        ["run", "--dir", dir, ...(opts.model ? ["-m", opts.model] : []), promptText],
+        { cwd: dir, encoding: "utf8", maxBuffer: 10 * 1024 * 1024, timeout, killSignal: "SIGKILL" },
+      );
+      // Strip the terminal colour codes opencode prints around its answer.
+      return out.replace(/\x1b\[[0-9;]*m/g, "");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
   if (CLI === "gemini") {
     return runCapturingStderr("gemini", ["-y", "--skip-trust", "-p", promptText], {
       encoding: "utf8",
@@ -201,5 +228,5 @@ function runCapturingStderr(file, args, options) {
 }
 
 export function coursesCliName() {
-  return CLI === "gemini" || CLI === "codex" ? CLI : "agy";
+  return CLI === "gemini" || CLI === "codex" || CLI === "opencode" ? CLI : "agy";
 }

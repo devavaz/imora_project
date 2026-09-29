@@ -1,5 +1,5 @@
 /**
- * The five colours one destination scene is painted in, derived from the
+ * The colours one destination card is painted in, derived from the
  * country's flag accent.
  *
  * ## Why derived rather than authored
@@ -31,46 +31,28 @@
  */
 
 /**
- * How far each field is washed toward that paper. 0 is the flag colour neat,
- * 1 is bare paper.
+ * The sky every card shares — a golden-hour sky, because the plates are
+ * painted in late-afternoon light from the upper left.
  *
- * These were 0.94 / 0.74, and both were wrong — the first in degree, the
- * second in direction.
+ * It was the flag, washed: the accent strongest at the top fading into the
+ * flag's second colour at the foot. That suited the flat drawn silhouettes it
+ * was made for, and it fought the painted plates — a warm gouache landmark on
+ * a pink or periwinkle field read as a sticker on coloured card, and two
+ * thirds of the shelf ended in the same dusty rose because most flags are red.
  *
- * **The top was invisible.** At 0.94 a card opens on 6% of its country's
- * colour, which measures 1.05:1 against the page behind it. A ratio of one is
- * no difference at all, so twenty-eight cards began with the same off-white
- * and the flag only arrived in the last third, below the title, where the
- * artwork already was.
- *
- * **And the gradient ran the wrong way.** Washing *down* into the second flag
- * colour puts the strongest colour at the foot — and the second colour is red
- * on roughly two thirds of these flags, so the tops stayed pale and identical
- * while every card ended in the same dusty rose. The variety was at the end
- * where the cards agree and the sameness at the end where they should differ.
- *
- * So the accent is strongest at the **top**, where a wall of cards is
- * distinguished, and fades to a hint of the second colour at the foot, where
- * the artwork stands. Measured, that arrangement is better on every axis at
- * once — not a trade:
- *
- *   card-top against the page   1.05  ->  1.34
- *   ink darkening required      0.75  ->  0.52   (so titles keep their hue)
- *   far shapes against the sky  1.37  ->  1.93   (the drawn scenes read again)
- *
- * The last two are why this is not simply "more colour". Strong colour at the
- * foot forces the ink dark enough to swallow its own hue, and flattens the
- * distant shapes the drawn fallbacks are built from.
+ * Now the sky is the painting's own: pale blue at the top, a warm peach glow
+ * at the horizon where the landmark stands. The country keeps a light share of
+ * the top (`ACCENT_SHARE`) so a wall of cards is not thirty identical skies,
+ * but the light is the same on every card, which is what makes it a series.
  */
-const SKY_TOP = { l: 0.87, s: 0.6 };
-const SKY_FOOT = { l: 0.955, s: 0.42 };
-const FAR = { l: 0.7, s: 0.72 };
-/** The night the silhouettes are pulled toward. Blue-black, never neutral. */
+const SKY = "#CFE4F1";
+const HORIZON = "#FBE6CC";
+/** How much of the country's own tint goes into the top of its sky. */
+const ACCENT_SHARE = 0.32;
+/** The night the ink is pulled toward. Blue-black, never neutral. */
 const SHADOW = "#16202E";
-/** The brand green, laid into every silhouette so the shelf is ours. */
+/** The brand green, laid into every ink so the shelf is ours. */
 const BRAND = "#6DB802";
-/** Windows, arches, snow. One warm cream across all thirty. */
-const LIT = "#FBEDCB";
 
 function parse(hex: string): [number, number, number] {
   const h = hex.replace("#", "");
@@ -155,93 +137,40 @@ export function contrast(a: string, b: string): number {
 }
 
 export interface SceneTones {
-  /** The top, where the country's own colour is strongest. */
+  /** The top of the sky: pale blue carrying a share of the country's tint. */
   sky1: string;
-  /** The foot — a hint of the *second* flag colour, under the artwork. */
+  /** The horizon glow at the foot, where the plate stands. Same on every card. */
   sky2: string;
-  /** Everything behind the subject: hills, water, neighbouring roofs. */
-  far: string;
-  /**
-   * The silhouette — and the title plate under it, which is the whole reason
-   * this one has to clear AA against white. The landmark stands *on* the
-   * plate, in the plate's own colour, so the poster has no seam in it.
-   */
+  /** The title ink — the country's accent, darkened until it clears AA on both sky stops. */
   deep: string;
-  /** Windows, arches, snow — one warm cream across all thirty scenes. */
-  lit: string;
 }
 
 /**
- * The scene's palette, from **two** of the flag's colours.
- *
- * `accent` is the country's distinctive one: it sets the ink, the far shapes,
- * and the top of the sky. `wash` is a second colour off the same flag and sets
- * the bottom of the sky, so the card fades from one flag colour into another
- * rather than showing one hue at two strengths. A flag with only two colours
- * passes its own colour twice, and that is right — Switzerland is red and
- * white, and the white is the paper.
- *
- * **Which colour goes where is the whole design, and the obvious arrangement
- * is the wrong one.** Keying the sky off the flag's *secondary* colour outright
- * turns 19 of the 29 skies pale red, because flags are overwhelmingly red; the
- * shelf becomes a wall of pink. Keying the *ink* off it is worse still — a
- * gold or a yellow has to be darkened past 0.85 before it can carry text at
- * 4.5:1, by which point China, Spain, Lithuania, Sweden and Malaysia have all
- * arrived at the same olive, and a pairing meant to distinguish them has
- * erased them instead. Both were measured before this arrangement was chosen.
- *
- * `deep` is pulled 45% toward a blue-black and then given 8% of the brand
- * green. Every accent in `COUNTRY_META` is already dark enough to carry white
- * text (that is what it was picked for), so darkening one further can only
- * help — which is why the AA guarantee is structural here rather than
- * something each country had to be checked for by hand. The test checks it
- * anyway, against both sky stops; "by construction" is a claim, and claims rot.
+ * The card's palette. `accent` is the country's distinctive flag colour and
+ * sets the ink and the tint at the top of the sky. `wash` is accepted for the
+ * callers that pass it and no longer used: the foot of the sky is the shared
+ * horizon glow, not a second flag colour.
  */
-export function sceneTones(accent: string, wash: string = accent): SceneTones {
-  const sky1 = tint(accent, SKY_TOP.l, SKY_TOP.s);
-  const sky2 = tint(wash, SKY_FOOT.l, SKY_FOOT.s);
-  const far = tint(accent, FAR.l, FAR.s);
-  return { sky1, sky2, far, deep: inkFor(accent, sky1, sky2, far), lit: LIT };
+export function sceneTones(accent: string, _wash: string = accent): SceneTones {
+  const sky1 = mixHex(SKY, tint(accent, 0.8, 0.8), ACCENT_SHARE);
+  const sky2 = HORIZON;
+  return { sky1, sky2, deep: inkFor(accent, sky1, sky2) };
 }
 
 /**
- * The ink, darkened only as far as it has to be.
- *
- * A fixed 45% toward the shadow was enough while the sky was six per cent of
- * anything. Against a sky with real colour in it, it is not: Germany's
- * mid-gold accent lands at 4.07:1 on its own card, and a title that fails on
- * one card in twenty-eight is a title that fails. Nor can the shortfall be
- * paid by darkening every ink to the worst case — that would take the navies
- * to near-black and throw away the thing the colour is doing.
- *
- * So it steps, and stops at the first mix that clears everything the ink has
- * to sit on. Same rule `build-cover-plates.mjs` uses to raise a veil: only as
- * far as the ink needed, and never further. Most countries stop at the first
- * step; the mid-tone golds walk out to about 0.75.
- *
- * The four thresholds are not interchangeable. The two sky stops are **text**
- * on a background (4.5:1) because the title is set on them. `lit` and `far`
- * are **graphics** — a window in a silhouette, a hill behind it — where 3:1
- * and a plain visible-difference margin are the honest bars; holding those to
- * a text ratio would darken every ink for the sake of shapes nobody reads.
+ * The ink, darkened only as far as it has to be — it steps toward the shadow
+ * and stops at the first mix that clears 4.5:1 on both sky stops and carries
+ * white at 4.5:1 too. Most accents stop at the first step, so titles keep
+ * their hue.
  */
-function inkFor(accent: string, sky1: string, sky2: string, far: string): string {
+function inkFor(accent: string, sky1: string, sky2: string): string {
   let ink = "";
   for (let t = 0.45; t <= 0.93; t += 0.01) {
     ink = mixHex(mixHex(accent, SHADOW, t), BRAND, 0.08);
-    if (
-      contrast(ink, sky1) >= 4.5 &&
-      contrast(ink, sky2) >= 4.5 &&
-      contrast("#ffffff", ink) >= 4.5 &&
-      contrast(ink, LIT) >= 3 &&
-      contrast(ink, far) >= 1.7
-    ) {
+    if (contrast(ink, sky1) >= 4.5 && contrast(ink, sky2) >= 4.5 && contrast("#ffffff", ink) >= 4.5) {
       return ink;
     }
   }
-  /* Nothing cleared, which means a sky constant has been pushed past what any
-     ink can carry. Return the darkest tried rather than a lighter one: the
-     test fails loudly on the next run, and in the meantime the title is as
-     readable as it can be made. */
+  /* Nothing cleared: return the darkest tried. The test fails loudly. */
   return ink;
 }

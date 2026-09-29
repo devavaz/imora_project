@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { listKokoroTargets } from "./regen-gemini.mjs";
 import { withLock } from "./lock.mjs";
+import { auditDrill } from "./audit-audio.mjs";
 import { EPISODES_DIR, loadEpisodes } from "../lib/tts-episodes.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -223,7 +224,7 @@ async function snapshotPublished(scriptId) {
   return { provider, path: dest };
 }
 
-function stampMeta(scriptId, provider, filePath, { published }) {
+function stampMeta(scriptId, provider, filePath, { published, narrator, audit }) {
   let durationSec = null;
   try {
     const out = execFileSync(
@@ -243,10 +244,14 @@ function stampMeta(scriptId, provider, filePath, { published }) {
       at: new Date().toISOString(),
       bytes: usableFile(filePath) ? statSync(filePath).size : 0,
       durationSec,
+      ...(narrator ? { narrator } : {}),
+      ...(audit ? { audit } : {}),
     };
     if (published) {
       row.publishedProvider = provider;
       delete row.needsAudio;
+      // A fresh render reads today's script, whose opener says Get9.
+      delete row.introSaysImora;
     }
     meta.drills[scriptId] = row;
     writeMeta(meta);
@@ -264,8 +269,9 @@ function copyToStudio(scriptId, provider) {
   const dest = studioPath(scriptId, provider);
   copyFileSync(src, dest);
   console.log(`▸ studio cache → ${dest}`);
-  stampMeta(scriptId, provider, dest, { published: true });
-  return dest;
+  const marker = join("/tmp/tts", scriptId, provider, ".narrator");
+  const narrator = existsSync(marker) ? readFileSync(marker, "utf8").trim() || null : null;
+  return { dest, narrator };
 }
 
 function run(cmd, args, extraEnv = {}) {
@@ -322,11 +328,15 @@ function synthOne(scriptId, provider, rewrite) {
     if (!process.env.FISH_API_KEY) {
       throw new Error("FISH_API_KEY required for Fish Audio TTS (set in get9 .env / .env.local)");
     }
-    console.log("▸ synth Fish + wire …");
+    // Fish speakers, one fixed Gemini announcer (gemini-narrator.mjs).
+    // TTS_NARRATOR=fish keeps the Fish narrator.
+    const narrator = process.env.TTS_NARRATOR || "gemini";
+    console.log(`▸ synth Fish (narrator: ${narrator}) + wire …`);
     run("node", [
       join(HERE, "synth.mjs"),
       `--script=${scriptId}`,
       "--provider=fish",
+      `--narrator=${narrator}`,
       "--wire",
       "--skip-validate",
     ]);
@@ -384,8 +394,25 @@ async function generateOne(rawId, { provider, rewrite }) {
   );
   await snapshotPublished(scriptId);
   synthOne(scriptId, provider, rewrite);
-  copyToStudio(scriptId, provider);
+  const render = copyToStudio(scriptId, provider);
+  // Whisper listens to the render: is every completion answer audible? Report
+  // only — the episode is already rewired by synth --wire, so blocking here
+  // would strand it on a local audio path.
+  let audit = null;
+  try {
+    const r = auditDrill(scriptId, { mp3: render.dest });
+    if (!r.skipped) {
+      audit = { missing: r.missing, checked: r.results.length, at: new Date().toISOString() };
+      console.log(r.missing.length
+        ? `⚠ audio audit: not heard — ${r.missing.join(", ")}`
+        : `✓ audio audit: all ${r.results.length} completion answers heard`);
+    }
+  } catch (e) {
+    console.warn(`  (audio audit skipped: ${e.message})`);
+  }
   uploadOne(scriptId, provider);
+  // Only mark the new provider and narrator live after the R2 upload succeeds.
+  stampMeta(scriptId, provider, render.dest, { published: true, narrator: render.narrator, audit });
   console.log(`✅ ${scriptId} · ${provider} live`);
 }
 

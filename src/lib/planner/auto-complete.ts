@@ -11,7 +11,7 @@
  *   plan `/tests/reading/cambridge-18/1`     ← session `cambridge-18/test-1`, `full`
  *   plan `/tests/writing/cambridge-18/1?part=2` ← …, `academic-task-2`
  *   plan `/courses/writing/blueprint/thesis` ← lesson key `writing/blueprint/thesis`
- *   plan `/grammar/relative-clauses`         ← lesson key `curriculum/relative-clauses`
+ *   plan `/roadmap?unit=environment&step=think` ← lesson key `roadmap/environment/think`
  *
  * Anything with no identity in its href — `/vocabulary`, `/tests/speaking`,
  * a bare `/drills` — is never auto-ticked. A checkbox that closes work the
@@ -98,12 +98,12 @@ export function taskIdentity(href: string): TaskIdentity | null {
     return { kind: "lesson", lessonKey: `${skill}/${course}/${lesson}` };
   }
 
-  // `/grammar/<node>` — the grammar road. Its completion key keeps the
-  // historical `curriculum/` prefix even though the route no longer does
-  // (see `lib/lessons/keys.ts`), so the two cannot be derived from each other
-  // by trimming a slash.
-  if (seg[0] === "grammar" && seg.length === 2 && seg[1]) {
-    return { kind: "lesson", lessonKey: `curriculum/${seg[1]}` };
+  // `/roadmap?unit=<unit>&step=<step>` — one step of a Roadmap unit. The
+  // bare board names no step, so it is never a lesson of its own.
+  if (seg[0] === "roadmap" && seg.length === 1) {
+    const unit = url.searchParams.get("unit");
+    const step = url.searchParams.get("step");
+    return unit && step ? { kind: "lesson", lessonKey: `roadmap/${unit}/${step}` } : null;
   }
 
   if (seg[0] === "tests" && seg.length === 4) {

@@ -13,14 +13,9 @@
  */
 
 /** Lesson surfaces that award XP. */
-export type LessonKind = "course" | "curriculum" | "package" | "grammar";
+export type LessonKind = "course" | "package" | "roadmap";
 
-export const LESSON_KINDS: readonly LessonKind[] = [
-  "course",
-  "curriculum",
-  "package",
-  "grammar",
-] as const;
+export const LESSON_KINDS: readonly LessonKind[] = ["course", "package", "roadmap"] as const;
 
 export function isLessonKind(value: unknown): value is LessonKind {
   return typeof value === "string" && (LESSON_KINDS as readonly string[]).includes(value);
@@ -37,20 +32,15 @@ export function packageLessonKey(packageSlug: string, lessonSlug: string): strin
 }
 
 /**
- * A grammar-path node (the board at `/grammar`).
+ * One step of a Roadmap unit (`/roadmap`) — each of the five pays on its own.
  *
- * The prefix stays `curriculum/` even though the route no longer is: these keys
- * are persisted in `profiles.courseProgress` for real accounts, and renaming
- * the namespace would orphan every completion and re-pay the XP behind it. The
- * URL is a name; this is a record.
+ * `curriculum/…` and `grammar/…` keys from the retired grammar road are still
+ * in real accounts' maps. Nothing reads them any more, and they stay: the XP
+ * they paid is already in the total, and removing the keys would not take it
+ * back — it would only make the history lie.
  */
-export function curriculumLessonKey(nodeId: string): string {
-  return `curriculum/${nodeId}`;
-}
-
-/** `/general/grammar` — The Road. */
-export function grammarLessonKey(lessonId: string): string {
-  return `grammar/${lessonId}`;
+export function roadmapLessonKey(unitId: string, step: string): string {
+  return `roadmap/${unitId}/${step}`;
 }
 
 /**

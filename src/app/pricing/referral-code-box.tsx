@@ -35,6 +35,15 @@ function persistPending(code: string | null) {
   }
 }
 
+/** What the reader sees when the server refuses to link a code. */
+function applyErrorMessage(status: number): string {
+  if (status === 400) return "That's your own code. It's for your students.";
+  if (status === 409) return "Your account already uses another teacher's code.";
+  if (status === 429) return "Too many tries. Wait a minute and try again.";
+  if (status === 404) return "That promo isn't active. Check spelling or ask your teacher.";
+  return "Couldn't apply the code. Try again.";
+}
+
 function readPending(): string {
   try {
     return sessionStorage.getItem(PENDING_REFERRAL_KEY) ?? "";
@@ -69,29 +78,13 @@ export function ReferralCodeBox({ initialCode, value, onChange }: Props) {
             body: JSON.stringify({ code }),
           });
           const data = await res.json().catch(() => ({}));
+          // Signed in, the server's link is the only thing that counts. The
+          // discount used to fall back to the public check when linking
+          // failed, so a teacher's own code, or a busy server, showed the
+          // student price while no teacher was ever credited.
           if (!res.ok) {
-            if (res.status === 409) {
-              setError(data.error ?? "Another code is already linked");
-              return false;
-            }
-            const v = await fetch(
-              `/api/referrals/validate?code=${encodeURIComponent(code)}`,
-            );
-            const vd = await v.json().catch(() => ({}));
-            if (!v.ok || !vd.valid) {
-              setError(data.error ?? "Invalid code");
-              return false;
-            }
-            onChange({
-              code: vd.code,
-              discountPct: vd.discountPct,
-              teacherDisplayName:
-                typeof vd.teacherDisplayName === "string"
-                  ? vd.teacherDisplayName
-                  : "Partner",
-            });
-            persistPending(vd.code);
-            return true;
+            setError(applyErrorMessage(res.status));
+            return false;
           }
           onChange({
             code: data.code,
@@ -110,7 +103,7 @@ export function ReferralCodeBox({ initialCode, value, onChange }: Props) {
         );
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.valid) {
-          if (!opts?.silent) setError(data.error ?? "Invalid code");
+          if (!opts?.silent) setError(applyErrorMessage(res.ok ? 404 : res.status));
           return false;
         }
         onChange({
@@ -173,14 +166,28 @@ export function ReferralCodeBox({ initialCode, value, onChange }: Props) {
     };
   }, [user, sessionSyncing, initialCode, applyCode, onChange, bootstrapped]);
 
+  // A code checked while signed out is only a preview. Link it once they sign
+  // in, and drop the discount if the server will not — otherwise the pricing
+  // shows a price no teacher is credited for.
   useEffect(() => {
     if (!user || sessionSyncing || !value?.code) return;
+    let cancelled = false;
     void fetch("/api/referrals/apply", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code: value.code }),
-    }).catch(() => {});
-  }, [user, sessionSyncing, value?.code]);
+    })
+      .then((res) => {
+        if (cancelled || res.ok) return;
+        onChange(null);
+        persistPending(null);
+        setError(applyErrorMessage(res.status));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user, sessionSyncing, value?.code, onChange]);
 
   function clear() {
     onChange(null);
@@ -250,10 +257,10 @@ export function ReferralCodeBox({ initialCode, value, onChange }: Props) {
           <div className="min-w-0 flex-1 py-0.5">
             {/* Same main/subtext type as /partners highlight cards */}
             <p className="text-[12.5px] font-black leading-tight text-foreground">
-              Invalid code
+              Code not applied
             </p>
             <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
-              That promo isn&apos;t active. Check spelling or ask your teacher.
+              {error}
             </p>
           </div>
           <button

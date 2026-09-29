@@ -7,7 +7,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { XpPillProvider } from "@/context/XpPillContext";
 import QueryProvider from "@/components/QueryProvider";
 import AuthGate from "@/components/AuthGate";
-import DeferredFeedback from "@/components/DeferredFeedback";
+import DeferredDock from "@/components/DeferredDock";
 import DeferredHowToUse from "@/components/DeferredHowToUse";
 import ClickSound from "@/components/ClickSound";
 import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
@@ -15,6 +15,7 @@ import { ToastHub } from "@/lib/toast";
 import XpFlyIn from "@/components/XpFlyIn";
 import SaleBanner from "@/components/SaleBanner";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import PostHogProvider from "@/components/PostHogProvider";
 import InviteCapture from "@/components/InviteCapture";
 import { ogImages, ogImageUrl } from "@/lib/og";
@@ -130,8 +131,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={cn("font-sans", geist.variable)}>
-      <body className="font-sans antialiased min-[901px]:pl-[var(--rail)]">
+    /* suppressHydrationWarning: the script below sets data-rail on <html>
+       before React hydrates it. */
+    <html lang="en" className={cn("font-sans", geist.variable)} suppressHydrationWarning>
+      <body className="font-sans antialiased transition-[padding] duration-200 min-[901px]:pl-[var(--rail)]">
+        {/* Restores the collapsed rail before first paint. From React it
+            would land after hydration, and the page would open wide and then
+            jump 136px left. Key shared with RAIL_STORAGE_KEY in Navbar. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem("imora:rail")==="collapsed")document.documentElement.dataset.rail="collapsed"}catch(e){}`,
+          }}
+        />
         {/* Body-ok resource hints — warm auth + media origins before first request. */}
         <link rel="preconnect" href="https://identitytoolkit.googleapis.com" />
         <link rel="dns-prefetch" href="https://identitytoolkit.googleapis.com" />
@@ -170,7 +181,7 @@ export default function RootLayout({
               </XpPillProvider>
             </AuthGate>
             {/* Outside AuthGate so it can pop in on sign-in and never sits under the locked inert shell. */}
-            <DeferredFeedback />
+            <DeferredDock />
             <DeferredHowToUse />
           </AuthProvider>
           <ToastHub />
@@ -178,6 +189,9 @@ export default function RootLayout({
           <ClickSound />
           <ServiceWorkerRegistrar />
         </QueryProvider>
+        {/* Real-visitor load times (LCP, INP, CLS) per route. Same-origin
+            script and beacon under /_vercel, so the CSP needs no new host. */}
+        <SpeedInsights />
       </body>
     </html>
   );

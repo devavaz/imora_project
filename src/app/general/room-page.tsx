@@ -41,7 +41,7 @@ export default function RoomPage({ slug }: { slug: string }) {
 
       <PageShell as="main">
         <Link
-          href="/general/grammar"
+          href="/roadmap"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft size={13} weight="bold" /> English

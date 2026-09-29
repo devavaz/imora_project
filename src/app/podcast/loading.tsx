@@ -5,7 +5,8 @@ function Bar({ className }: { className?: string }) {
   return <div className={`skeleton rounded ${className ?? ""}`} />;
 }
 
-/** Mirrors the BBC hub: header, show tabs, two-column episode cards. */
+/** Mirrors the BBC hub (`page.tsx`): header, show tabs, the show blurb and
+ *  count, then two columns of `EpisodeCard`. */
 export default function PodcastLoading() {
   return (
     <div className="min-h-screen bg-background text-foreground flex-col">
@@ -22,21 +23,23 @@ export default function PodcastLoading() {
         </div>
         <div className="space-y-1">
           <Bar className="h-3 w-full max-w-md" />
-          <Bar className="h-3 w-24" />
+          <Bar className="h-2.5 w-24" />
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="pane space-y-3 p-4">
-              <div className="flex items-start justify-between gap-3">
-                <Bar className="h-4 w-3/4" />
-                <Bar className="h-4 w-10" />
+            // Same frame as `episode-card.tsx`: show badge + duration, title,
+            // a two-line summary, the date.
+            <div key={i} className="rounded-lg border border-l-2 border-black/[0.06] border-l-transparent bg-card p-4">
+              <div className="flex items-center justify-between gap-2">
+                <Bar className="h-4 w-16 rounded-md" />
+                <Bar className="h-3 w-10" />
               </div>
-              <Bar className="h-3 w-full" />
-              <Bar className="h-3 w-5/6" />
-              <div className="flex items-center gap-2">
-                <Bar className="h-3 w-14" />
-                <Bar className="h-3 w-16" />
+              <Bar className="mt-2 h-4 w-3/4" />
+              <div className="mt-1.5 space-y-1.5">
+                <Bar className="h-3 w-full" />
+                <Bar className="h-3 w-5/6" />
               </div>
+              <Bar className="mt-2.5 h-2.5 w-20" />
             </div>
           ))}
         </div>

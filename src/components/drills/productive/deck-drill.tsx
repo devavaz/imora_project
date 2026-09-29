@@ -1,13 +1,17 @@
 "use client";
 
-import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useContext, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { CaretDown } from "@phosphor-icons/react";
+import { usePathname, useRouter } from "next/navigation";
 
 import PracticeDeck from "@/components/lesson/practice/PracticeDeck";
 import type { ProductiveKind } from "@/data/drills/productive/kinds";
 import type { Exercise, ExerciseResult } from "@/lib/exercises/types";
+import { AccessBadge } from "@/components/ProPaywall";
+import { canAccess } from "@/lib/pro/access";
+import { pricingHref } from "@/lib/pro/return-path";
 import { cn } from "@/lib/utils";
-import { Brief, Receipt, Stat } from "./shell";
+import { Brief, EmbeddedRun, Receipt, Stat } from "./shell";
 import TopicReel from "@/components/drills/topic-reel";
 import { getServerSnapshot, getSnapshot, markTopicDone, subscribe } from "./topics-done";
 
@@ -54,6 +58,7 @@ export default function DeckDrill({
   session,
   onSessionComplete,
   contextSeam = true,
+  access,
 }: {
   kind: ProductiveKind;
   sets: DeckSet[];
@@ -81,7 +86,15 @@ export default function DeckDrill({
    * white, so the strip still ends on a visible seam.
    */
   contextSeam?: boolean;
+  /**
+   * Freemium, the drill reels' rule: sets outside `freeIds` are Pro. Absent:
+   * every set is open.
+   */
+  access?: { isPro: boolean; freeIds: ReadonlySet<string> };
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const embedded = useContext(EmbeddedRun);
   const [screen, setScreen] = useState<"brief" | "play" | "done">("brief");
   const [rounds, setRounds] = useState<DeckSet[]>(() => sets.slice(0, 1));
   const [round, setRound] = useState(0);
@@ -102,8 +115,18 @@ export default function DeckDrill({
   const reelOn = sets.length > 1 && sets.every((s) => s.title);
   const set = rounds[round] ?? rounds[0] ?? sets[0]!;
 
+  const isLocked = useCallback(
+    (id: string) => !!access && !canAccess(access.isPro, access.freeIds.has(id)),
+    [access],
+  );
+
   const start = useCallback(
     (id: string) => {
+      if (isLocked(id)) {
+        router.push(pricingHref(pathname));
+        return;
+      }
+      embedded?.start();
       const opener = sets.find((s) => s.id === id) ?? sets[0]!;
       setRounds(session ? session(opener.id, done) : [opener]);
       setRound(0);
@@ -113,7 +136,7 @@ export default function DeckDrill({
       startedAt.current = Date.now();
       setScreen("play");
     },
-    [sets, session, done],
+    [sets, session, done, isLocked, router, pathname, embedded],
   );
 
   const finish = useCallback(
@@ -148,7 +171,12 @@ export default function DeckDrill({
         action={
           reelOn ? (
             <TopicReel
-              items={sets.map((s) => ({ id: s.id, title: s.title! }))}
+              items={sets.map((s) => ({
+                id: s.id,
+                title: s.title!,
+                meta: access ? <AccessBadge locked={isLocked(s.id)} isFree={access.freeIds.has(s.id)} /> : undefined,
+                locked: isLocked(s.id),
+              }))}
               done={done}
               autoDeal={autoDeal}
               onStart={start}

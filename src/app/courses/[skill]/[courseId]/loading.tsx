@@ -18,7 +18,7 @@ export default function CourseLessonsLoading() {
 
         {/* Masthead: plate, title, blurb, size line, progress */}
         <div className="flex gap-4 max-sm:gap-3">
-          <Bar className="h-24 w-[72px] shrink-0 max-sm:hidden" />
+          <Bar className="h-24 w-[72px] shrink-0 rounded-md max-sm:h-20 max-sm:w-[60px]" />
           <div className="flex-1 space-y-1.5">
             <Bar className="h-7 w-64 max-w-full" />
             <Bar className="h-3 w-full max-w-md" />

@@ -66,8 +66,12 @@ for (const file of files) {
 
   if (!domains.has(stem)) notes.push(`${file}: no target entry — orphaned record?`);
 
-  if (record.deadline < todayIso) {
-    stale.push(`${file}: deadline ${record.deadline} has passed — re-research`);
+  /* A passed deadline is no longer stale on its own: the page shows the date
+     that went and the round expected next year. It is stale once the cycle
+     is over a year old — by then the university has published a new one. */
+  const lastRound = record.rounds?.at(-1)?.deadline ?? record.deadline;
+  if (lastRound < yearAgo) {
+    stale.push(`${file}: latest deadline ${lastRound} is over a year old — re-research`);
   }
   for (const source of record.sources) {
     if (source.checked < yearAgo) {

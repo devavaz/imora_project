@@ -512,25 +512,25 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
         >
           <HighlightControls api={hl} />
 
-          <div style={{ zoom: fontZoom }} className={`px-4 py-5 ${fontFamily === "serif" ? "font-serif" : ""}`}>
+          <div style={{ zoom: fontZoom }} className={`px-4 py-5 tracking-[0.012em] ${fontFamily === "serif" ? "font-serif" : ""}`}>
             {visiblePassages.map((passage) => (
               <section
                 key={passage.number}
                 ref={(el) => { passageRefs.current[passage.number] = el; }}
-                className="space-y-[14px]"
+                className="space-y-[26px]"
               >
-                <header className="space-y-1">
-                  <h1 className="text-[19px] font-bold leading-[24px] text-black">
+                <header className="space-y-[6px]">
+                  <h1 className="text-[22px] font-bold leading-[28px] tracking-[-0.01em] text-black">
                     {passage.title}
                   </h1>
                   {passage.subtitle && (
-                    <p className="text-[16px] italic leading-[22px] text-black whitespace-pre-line">
+                    <p className="text-[16px] leading-[27px] text-black whitespace-pre-line">
                       {passage.subtitle}
                     </p>
                   )}
                 </header>
 
-                <div className="space-y-[14px]">
+                <div className="space-y-[22px]">
                   {passage.paragraphs.length === 0 ? (
                     <p className="text-[16px] italic text-[#767676]">
                       Passage text is not available for this section.
@@ -595,11 +595,11 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                               }
                             >
                               {sectionHeading ? (
-                                <p className="text-[16px] font-bold leading-[23px] text-black">
+                                <p className="text-[16px] font-bold leading-[27px] text-black">
                                   {sectionHeading}
                                 </p>
                               ) : letterLabel ? (
-                                <span className="shrink-0 w-6 flex items-start justify-start font-bold text-black text-[16px] leading-[23px]">
+                                <span className="shrink-0 w-6 flex items-start justify-start font-bold text-black text-[16px] leading-[27px]">
                                   {letterLabel}
                                 </span>
                               ) : needsLetterGutter ? (
@@ -613,7 +613,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                               {only ? (
                                 <p
                                   data-hl-block={paraId}
-                                  className="flex-1 whitespace-pre-line text-[16px] leading-[23px] text-black"
+                                  className="flex-1 whitespace-pre-line text-[16px] leading-[27px] text-black"
                                 >
                                   {hl.renderBlock(only, paraId)}
                                 </p>
@@ -625,7 +625,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                           <div
                             key={paraId}
                             id={paraId}
-                            className="space-y-[14px]"
+                            className="space-y-[22px]"
                           >
                             {bodyBlocks.map((block, bIdx) => {
                               const blockId = `${paraId}-b${bIdx}`;
@@ -645,11 +645,11 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                                   }
                                 >
                                   {showHeading ? (
-                                    <p className="text-[16px] font-bold leading-[23px] text-black">
+                                    <p className="text-[16px] font-bold leading-[27px] text-black">
                                       {sectionHeading}
                                     </p>
                                   ) : showLetter ? (
-                                    <span className="shrink-0 w-6 flex items-start justify-start font-bold text-black text-[16px] leading-[23px]">
+                                    <span className="shrink-0 w-6 flex items-start justify-start font-bold text-black text-[16px] leading-[27px]">
                                       {letterLabel}
                                     </span>
                                   ) : showGutter ? (
@@ -660,7 +660,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                                   ) : null}
                                   <p
                                     data-hl-block={blockId}
-                                    className="flex-1 whitespace-pre-line text-[16px] leading-[23px] text-black"
+                                    className="flex-1 whitespace-pre-line text-[16px] leading-[27px] text-black"
                                   >
                                     {hl.renderBlock(block, blockId)}
                                   </p>

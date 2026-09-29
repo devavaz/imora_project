@@ -9,7 +9,7 @@ import type { MatchingChrome } from "./matching-dnd";
 import { parseStyledTitle, styledTitleClass } from "@/lib/title-style";
 import { DEFAULT_LAYOUT_PROFILE } from "@/data/cambridge/layout-profiles";
 import { resolveRenderType } from "./question-type";
-import { renderInstructions } from "./instructions";
+import { InstructionBlocks } from "./instructions";
 import { hasAnswerBlank } from "./blank-resolve";
 import type { QuestionRendererProps, TypeViewProps } from "./question-renderer-types";
 
@@ -115,13 +115,13 @@ export function QuestionRenderer({
         groupTitleStyle.align === "center";
 
   const Heading = (
-    <div className="space-y-1">
-      <h4 className={CD_TITLE}>
+    <div className="space-y-2">
+      <h4 className={cn(CD_TITLE, "text-[19px] leading-[26px]")}>
         Questions {group.range[0]}&ndash;{group.range[1]}
       </h4>
-      <p className={cn(CD_BODY, "whitespace-pre-line")}>
-        {renderInstructions(group.instructions)}
-      </p>
+      {group.instructions && (
+        <InstructionBlocks text={group.instructions} className={cn(CD_BODY, "pt-2")} />
+      )}
       {group.wordLimit && !hasWordLimitInInstructions && (
         <p className={cn(CD_BODY, "font-bold uppercase")}>{group.wordLimit}</p>
       )}

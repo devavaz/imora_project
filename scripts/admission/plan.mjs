@@ -145,3 +145,26 @@ export const BLOCK_KINDS = [
   "task",
   "quote",
 ];
+
+/**
+ * A plain-reading plan proposed by `admission:plain-plan` lives in
+ * `.tmp/admission-plain/<pkg>/plan.json` until the rewrite it drives is
+ * written. Folding it into the plan file early would declare 7 lessons while
+ * the package still ships 10, and the package test fails for every country in
+ * the queue. So the rewrite applies it in memory, and `admission:plain
+ * --write` saves plan and lessons together.
+ */
+export function withPlainProposal(plan) {
+  if (plan.lessons.some((l) => l.plain)) return plan;
+  const file = path.join(root, ".tmp/admission-plain", plan.package, "plan.json");
+  if (!fs.existsSync(file)) return plan;
+  const proposal = JSON.parse(fs.readFileSync(file, "utf8"));
+  const bySlug = new Map(plan.lessons.map((l) => [l.slug, l]));
+  plan.lessons = proposal.lessons.map((p) => {
+    const plain = { form: p.plain.form, centrepiece: p.plain.centrepiece, owns: p.plain.owns };
+    if (p.plain.from?.length) plain.from = p.plain.from;
+    return { ...bySlug.get(p.slug), plain, stage: p.stage };
+  });
+  if (!plan.plainShared) plan.plainShared = loadPlan("italy").plainShared;
+  return plan;
+}

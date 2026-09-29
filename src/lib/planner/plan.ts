@@ -84,7 +84,8 @@ export function defaultTaskHref(type: TaskType): string {
     case "vocab":
       return "/vocabulary";
     case "speaking":
-      return "/drills/speaking";
+      // The Speaking room is the daily Challenge's Speaking step.
+      return "/roadmap?open=speaking";
     case "writing":
       return "/drills/writing";
     case "listening":
@@ -786,6 +787,57 @@ function toTask(
 // ── Regenerating without losing anything ────────────────────────────────────
 
 /**
+ * Every task id in the plan made unique, the same way every time.
+ *
+ * Plans written before `mergePlans` minted unique ids can hold two tasks with
+ * one id — a re-plan's fresh `wk-<day>-0` beside the ticked `wk-<day>-0` it
+ * kept. A tick, a drag and a React key all find a task by id, so every reader
+ * and every writer of the plan runs it through this: the first task to carry
+ * an id keeps it, each later one takes the next free `-2`, `-3`. Days are
+ * walked in date order and tasks in list order, so a read and a write of the
+ * same stored plan agree on every id without either telling the other — and
+ * the first write after a read stores the repaired ids for good.
+ *
+ * Returns the map it was given, untouched, when nothing repeats.
+ */
+export function uniqueTaskIds(tasks: TaskMap): TaskMap {
+  const all = new Set<string>();
+  let repeated = false;
+  for (const list of Object.values(tasks)) {
+    if (!Array.isArray(list)) continue;
+    for (const t of list) {
+      if (!t || typeof t.id !== "string") continue;
+      if (all.has(t.id)) repeated = true;
+      all.add(t.id);
+    }
+  }
+  if (!repeated) return tasks;
+
+  const seen = new Set<string>();
+  const out: TaskMap = {};
+  for (const day of Object.keys(tasks).sort()) {
+    const list = tasks[day];
+    if (!Array.isArray(list)) {
+      out[day] = list;
+      continue;
+    }
+    out[day] = list.map((t) => {
+      if (!t || typeof t.id !== "string") return t;
+      if (!seen.has(t.id)) {
+        seen.add(t.id);
+        return t;
+      }
+      let n = 2;
+      while (all.has(`${t.id}-${n}`) || seen.has(`${t.id}-${n}`)) n++;
+      const id = `${t.id}-${n}`;
+      seen.add(id);
+      return { ...t, id };
+    });
+  }
+  return out;
+}
+
+/**
  * Fold a freshly generated plan into the one the reader already has.
  *
  * "Regenerate" used to overwrite `tasks` wholesale: every tick, every
@@ -810,7 +862,7 @@ export function mergePlans(
   const out: TaskMap = {};
   const keptHrefs = new Map<string, Set<string>>();
 
-  for (const [day, list] of Object.entries(existing ?? {})) {
+  for (const [day, list] of Object.entries(uniqueTaskIds(existing ?? {}))) {
     if (!Array.isArray(list) || list.length === 0) continue;
     if (day < fromDate) {
       out[day] = list;
@@ -823,8 +875,28 @@ export function mergePlans(
     }
   }
 
-  for (const [day, list] of Object.entries(fresh)) {
-    if (!Array.isArray(list) || list.length === 0) continue;
+  // Ids must stay unique across the whole plan: a tick, a move on the day
+  // planner and a React key all find a task by id. Generated ids are
+  // positional (`wk-<day>-<i>`), so a re-plan mints exactly the ids of the
+  // tasks it is keeping, and before this a ticked task and its fresh
+  // replacement shared one — ticking either flipped both.
+  const taken = new Set<string>();
+  for (const list of Object.values(out)) for (const t of list) taken.add(t.id);
+  const unique = (t: PlanTask): PlanTask => {
+    if (!taken.has(t.id)) {
+      taken.add(t.id);
+      return t;
+    }
+    let n = 2;
+    while (taken.has(`${t.id}-${n}`)) n++;
+    const id = `${t.id}-${n}`;
+    taken.add(id);
+    return { ...t, id };
+  };
+
+  for (const [day, raw] of Object.entries(fresh)) {
+    if (!Array.isArray(raw) || raw.length === 0) continue;
+    const list = raw.map(unique);
     const kept = out[day];
     if (!kept) {
       out[day] = list;

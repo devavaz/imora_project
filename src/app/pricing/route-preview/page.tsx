@@ -52,7 +52,6 @@ function PreviewCard({ label, tasks: initial }: { label: string; tasks: PlanTask
         loading={false}
         tasks={tasks}
         fallback={fallback}
-        targetBand={7.5}
         onToggle={(task, done) =>
           setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, done } : t)))
         }

@@ -5,28 +5,27 @@ import { DateTime } from "luxon";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
 import {
-  CaretLeft, CaretRight, SquaresFour, Circle, CheckCircle,
+  CaretLeft, CaretRight, Circle, CheckCircle,
   Plus, X, PencilSimple, Trash, Check, Sparkle, Target,
-  ArrowRight, Path as PathIcon, Columns, NotePencil, Sliders, Crown,
+  CalendarPlus, CalendarDots,
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { PlanTask, TaskType, TaskMap, PlanConfig, Skill } from "@/lib/planner/plan";
+import { RUNG_LABELS, defaultTaskHref } from "@/lib/planner/plan";
+import type { WeekSetup } from "@/lib/planner/types";
 import {
-  INTENSITY_LABELS,
-  RUNG_LABELS,
-  defaultTaskHref,
-  planPreview,
-  studyWeekdaysOf,
-  type Phase,
-  type PlanPreview,
-  type PlanPreviewDay,
-} from "@/lib/planner/plan";
-import PlannerCanvas from "@/components/planner/PlannerCanvas";
-import { ProPaywall } from "@/components/ProPaywall";
-import { usePro } from "@/hooks/usePro";
-import { canUsePlannerCanvas } from "@/lib/pro/access";
+  DEFAULT_WEEK_SETUP,
+  LISTENING_SECTIONS,
+  MAX_DRILLS_PER_DAY,
+  READING_PASSAGES,
+  START_TIME_PRESETS,
+  normalizeWeekSetup,
+  weekDates,
+  weekSummary,
+} from "@/lib/planner/week";
+import { DayPlannerDialog } from "@/components/planner/DayPlannerDialog";
 import { PlannerSkeleton } from "@/components/planner/planner-skeleton";
 import { withPlanReturn } from "@/lib/plan-return";
 
@@ -56,82 +55,16 @@ const TASK_STYLES: Record<TaskType, { card: string; title: string; dot: string }
   vocab:     { card: "bg-amber-50 border-amber-200/70",     title: "text-amber-800",   dot: "bg-amber-500" },
 };
 
-/**
- * Chart hues for the skill-focus graph — deliberately NOT `TASK_STYLES[..].dot`.
- *
- * The card hues are tuned to sit behind text on a tinted card, and two of them
- * collide as data: violet-500 against blue-500 is ΔE 1.3 under deuteranopia and
- * only 12.0 for normal vision, so Listening and Reading read as one bar. These
- * steps are the same four families re-stepped until every check passes — the
- * lightness band, the chroma floor, CVD separation and contrast against both
- * the light and the dark card surface. Re-run the check before editing them.
- */
-const SKILL_CHART: Record<Skill, string> = {
-  listening: "#7c3aed",
-  reading: "#0284c7",
-  writing: "#f43f5e",
-  speaking: "#059669",
-};
-
-/**
- * The horizon calendar's ramp — one hue, four steps, light → dark.
- *
- * What a cell encodes is *magnitude* (the minutes that day asks for), and
- * magnitude takes a sequential ramp rather than four identities, so this is one
- * green stepped by lightness and not four hues. The steps land on the four
- * phases because `PHASE_BUDGET` already orders them by load — taper 0.55×,
- * diagnose 0.85×, build 1×, peak 1.15× of the daily budget — so the phase a day
- * is in *is* how heavy it is, and one ramp says both.
- *
- * Measured, not eyeballed. The hue is the brand's — 132.6°, the same one
- * `--color-primary` sits on — and every step is checked for monotone lightness,
- * a gap of at least 0.06 in OKLCH L between neighbours, and a lightest step
- * that still clears 2:1 against the `bg-surface/60` panel it sits on. A taper
- * day has to remain visible, which is the check GitHub's own lightest green
- * fails.
- *
- * **Chroma is held near-constant (~0.18 → 0.15), and that is the part that was
- * got wrong first.** Taking the most saturated green available at each lightness
- * passes all three checks and still reads badly: the top step comes out at C
- * 0.23 against C 0.15 at the bottom, so step one leaps off the grid and steps
- * two, three and four collapse into one dark mass. Even lightness steps only
- * look even if chroma is not also moving. Re-render the grid, don't just re-run
- * the numbers, before editing these.
- *
- * Rest days take no hue at all: a rest day is absent data, not a small value.
- * A rehearsal is a ring on top of the darkest step rather than a fifth colour,
- * so the ramp stays a single hue.
- */
-const HORIZON_RAMP: Record<Phase, string> = {
-  taper: "#84c030",
-  diagnose: "#57a824",
-  build: "#418d00",
-  peak: "#327100",
-};
-
-const PHASE_LABELS: Record<Phase, string> = {
-  diagnose: "Diagnose", build: "Build", peak: "Peak", taper: "Taper",
-};
-
 const TYPE_LABELS: Record<TaskType, string> = {
   listening: "Listening", reading: "Reading", writing: "Writing", speaking: "Speaking", vocab: "Vocab",
 };
-const SKILL_ORDER: Skill[] = ["listening", "reading", "writing", "speaking"];
-/** Luxon weekday numbers, Monday first — the order a week is read in. */
-const WEEKDAYS: { n: number; label: string }[] = [
-  { n: 1, label: "Mon" },
-  { n: 2, label: "Tue" },
-  { n: 3, label: "Wed" },
-  { n: 4, label: "Thu" },
-  { n: 5, label: "Fri" },
-  { n: 6, label: "Sat" },
-  { n: 7, label: "Sun" },
-];
 // Shared reference for empty days so memoized columns don't re-render on every
 // parent render (a fresh `[]` literal would break the memo comparison).
 const NO_TASKS: PlanTask[] = [];
 
 function unitWord(t: PlanTask): string {
+  // Hand-added tasks carry no count — "0 questions" under a to-do is noise.
+  if (t.count == null) return "";
   if (t.unit === "words") return `${t.count ?? 0} words`;
   if (t.unit === "tasks") return `${t.count ?? 1} task${(t.count ?? 1) !== 1 ? "s" : ""}`;
   return `${t.count ?? 0} questions`;
@@ -159,26 +92,6 @@ function timeLabel(minutes: number): string {
   return m ? `${h}h ${m}m` : `${h}h`;
 }
 
-/**
- * The board card's one meta line: "Reading · Full mock · 1h".
- *
- * Shorter than `metaParts` on purpose. Seven columns leave a card about 110px
- * of text, so the kind and the count drop out and ride on the `title`
- * attribute instead — and the mock is "Mock", not "Full mock", because the
- * longer form is the one string here that truncates the time off the end of
- * its own line. Skill and time are the two a reader scans a week for, and the
- * skill is written at all because it is what replaced the colour legend that
- * used to sit at the foot of the board.
- */
-function cardMeta(t: PlanTask): string {
-  const mins = taskMinutes(t);
-  // "40m", not "40 min": three characters, and on a mock card those three are
-  // the difference between the line ending in the time and ending in "40…".
-  const time = mins <= 0 ? null : mins < 60 ? `${mins}m` : timeLabel(mins);
-  const kind = t.isMock ? "Mock" : t.rung === "study" ? "Lesson" : t.rung === "produce" ? "Graded" : null;
-  return [TYPE_LABELS[t.type], kind, time].filter(Boolean).join(" · ");
-}
-
 /** Breadcrumb under a task title: Reading / Drill / 20 min / 13 questions. */
 function metaParts(t: PlanTask): string[] {
   // The rung is the plan's own word for what this task is — Lesson, Drill,
@@ -200,9 +113,12 @@ function metaParts(t: PlanTask): string[] {
 }
 
 // ── Task Modal (add / edit) ───────────────────────────────────────────────────
+/** What the dialog edits. Everything else on a task is left as it was. */
+type TaskDraft = Pick<PlanTask, "title" | "type" | "timeEstimate" | "minutes">;
+
 function TaskModal({ initial, onSave, onDelete, onClose }: {
   initial?: PlanTask;
-  onSave: (t: Omit<PlanTask, "id">) => void;
+  onSave: (t: TaskDraft) => void;
   onDelete?: () => void;
   onClose: () => void;
 }) {
@@ -210,17 +126,12 @@ function TaskModal({ initial, onSave, onDelete, onClose }: {
   const [title, setTitle] = useState(initial?.title ?? "");
   const [type, setType]   = useState<TaskType>(initial?.type ?? "reading");
   const [time, setTime]   = useState(initial?.timeEstimate ?? "20m");
-  const [count, setCount] = useState<number>(initial?.count ?? 10);
   const titleRef = useRef<HTMLInputElement>(null);
   useEffect(() => { titleRef.current?.focus(); }, []);
 
   const handleSave = () => {
     if (!title.trim()) return;
-    const unit: PlanTask["unit"] = type === "vocab" ? "words" : type === "writing" || type === "speaking" ? "tasks" : "questions";
-    onSave({
-      title: title.trim(), type, timeEstimate: time, count, unit,
-      href: defaultTaskHref(type),
-    });
+    onSave({ title: title.trim(), type, timeEstimate: time, minutes: parseMinutes(time) });
   };
 
   const s = TASK_STYLES[type];
@@ -231,7 +142,7 @@ function TaskModal({ initial, onSave, onDelete, onClose }: {
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div className="flex items-center gap-2">
             <div className={`w-2.5 h-2.5 rounded-full ${s.dot}`} />
-            <span className="text-sm font-bold text-foreground">{isEdit ? "Edit Task" : "Add Task"}</span>
+            <span className="text-sm font-bold text-foreground">{isEdit ? "Edit task" : "Add your own task"}</span>
           </div>
           <button onClick={onClose} className="flex h-7 w-7 items-center justify-center rounded-xl text-muted hover:bg-surface hover:text-foreground transition-colors"><X size={15} weight="bold" /></button>
         </div>
@@ -240,11 +151,11 @@ function TaskModal({ initial, onSave, onDelete, onClose }: {
             <label className="text-[11px] font-bold uppercase tracking-wider text-muted">Title</label>
             <input ref={titleRef} value={title} onChange={e => setTitle(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter") handleSave(); if (e.key === "Escape") onClose(); }}
-              placeholder="e.g. Matching Headings drill"
+              placeholder="e.g. Read one Guardian article"
               className="w-full rounded-xl border border-border bg-surface/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted/50 outline-none focus:border-primary/40 focus:ring-2 focus:ring-primary/10 transition-all" />
           </div>
           <div className="space-y-1.5">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-muted">Type</label>
+            <label className="text-[11px] font-bold uppercase tracking-wider text-muted">Skill</label>
             <div className="flex flex-wrap gap-1.5">
               {(Object.entries(TYPE_LABELS) as [TaskType, string][]).map(([t, label]) => (
                 <button key={t} onClick={() => setType(t)}
@@ -254,18 +165,15 @@ function TaskModal({ initial, onSave, onDelete, onClose }: {
               ))}
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-muted">{type === "vocab" ? "Words" : type === "writing" || type === "speaking" ? "Tasks" : "Questions"}</label>
-              <input type="number" min={1} max={100} value={count} onChange={e => setCount(Number(e.target.value))}
-                className="w-full rounded-xl border border-border bg-surface/50 px-4 py-2.5 text-sm text-foreground outline-none focus:border-primary/40 focus:ring-2 focus:ring-primary/10 transition-all" />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-muted">Time</label>
-              <select value={time} onChange={e => setTime(e.target.value)}
-                className="w-full rounded-xl border border-border bg-surface/50 px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary/40 focus:ring-2 focus:ring-primary/10 transition-all appearance-none cursor-pointer">
-                {["10m","15m","20m","25m","30m","45m","1h"].map(v => <option key={v} value={v}>{v}</option>)}
-              </select>
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-bold uppercase tracking-wider text-muted">Time</label>
+            <div className="flex flex-wrap gap-1.5">
+              {["10m", "15m", "20m", "30m", "45m", "1h"].map((v) => (
+                <button key={v} onClick={() => setTime(v)}
+                  className={`flex-1 min-w-[48px] rounded-xl border py-2 text-[11px] font-bold transition-colors ${time === v ? "border-foreground/20 bg-surface text-foreground" : "border-border bg-white text-muted hover:text-foreground"}`}>
+                  {v}
+                </button>
+              ))}
             </div>
           </div>
         </div>
@@ -279,7 +187,7 @@ function TaskModal({ initial, onSave, onDelete, onClose }: {
             <button onClick={onClose} className="btn-ghost btn-ghost-sm inline-flex items-center px-4 text-xs font-bold">Cancel</button>
             <button onClick={handleSave} disabled={!title.trim()}
               className="btn-solid btn-solid-sm flex items-center gap-1.5 px-4 text-xs font-bold">
-              <Check size={13} weight="bold" /> {isEdit ? "Save" : "Add Task"}
+              <Check size={13} weight="bold" /> {isEdit ? "Save" : "Add task"}
             </button>
           </div>
         </div>
@@ -537,37 +445,34 @@ export default function CalendarPlanner() {
     setConfig(planner.config);
   }
 
-  const [activeTab, setActiveTab] = useState<"week" | "kanban" | "canvas">("week");
-  // Roadmap & setup is a dialog, not a view: configuring the plan should not
-  // cost you sight of it. `activeTab` stays the three real views.
+  // "Plan my week" is a dialog, not a view: configuring the plan should not
+  // cost you sight of it.
   const [setupOpen, setSetupOpen] = useState(false);
-  const { isPro, loading: proLoading } = usePro();
-  const canvasLocked = !proLoading && !canUsePlannerCanvas(isPro);
+  // The day planner — today on a clock — opens over the week the same way.
+  const [dayOpen, setDayOpen] = useState(false);
+  // The panel writes straight into the ["planner"] cache (retime, add, tick,
+  // delete), but this page edits a working copy seeded once and PUTs that copy
+  // whole — so on close the copy is re-read from the cache. Without it, the
+  // next edit here saved the week as it was before the panel, bringing a
+  // deleted task back and dropping an added one.
+  const closeDay = useCallback(() => {
+    setDayOpen(false);
+    const fresh = qc.getQueryData<PlannerData>(["planner"]);
+    if (fresh) setTasks(normalizePlanner(fresh).tasks);
+  }, [qc]);
   const [weekStart, setWeekStart] = useState<DateTime>(() => DateTime.now().startOf("week"));
   // Captured once at mount — "today" doesn't need to tick live, and impure
   // clock reads during render break React Compiler memoization.
   const [today] = useState(() => DateTime.now());
   const [modal, setModal] = useState<null | { mode: "add"; dateKey: string } | { mode: "edit"; dateKey: string; task: PlanTask }>(null);
 
-  // Setup controls
-  const [includeWeekends, setIncludeWeekends] = useState(false);
-  const [intensity, setIntensity] = useState<PlanConfig["intensity"]>("standard");
-  // Which days of the week the reader can actually study, and for how long.
-  // "Weekdays or all seven" was the entire availability model, and it has no
-  // answer for the shape a working week usually has.
-  const [studyWeekdays, setStudyWeekdays] = useState<number[]>([1, 2, 3, 4, 5]);
-  const [dailyMinutes, setDailyMinutes] = useState(30);
-  // Mirror the plan config into the setup controls whenever it changes,
-  // using the same render-time adjustment pattern as the seed above.
+  // The week setup — a few counts. Mirrors the stored answers whenever the
+  // config changes, using the same render-time adjustment as the seed above.
+  const [week, setWeek] = useState<WeekSetup>(DEFAULT_WEEK_SETUP);
   const [prevConfig, setPrevConfig] = useState<PlanConfig | null>(null);
   if (config !== prevConfig) {
     setPrevConfig(config);
-    if (config) {
-      setIncludeWeekends(config.includeWeekends);
-      setIntensity(config.intensity);
-      setStudyWeekdays(studyWeekdaysOf(config));
-      if (config.dailyMinutes && config.dailyMinutes > 0) setDailyMinutes(config.dailyMinutes);
-    }
+    if (config?.week) setWeek(normalizeWeekSetup(config.week));
   }
 
   // ── Persist (debounced PUT) ────────────────────────────────────────────────
@@ -592,10 +497,8 @@ export default function CalendarPlanner() {
       const res = await fetch("/api/planner/generate", {
         method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
         body: JSON.stringify({
-          includeWeekends,
-          studyWeekdays,
-          intensity,
-          dailyMinutes,
+          mode: "week",
+          week,
           startDate: DateTime.now().toISODate(),
         }),
       });
@@ -620,18 +523,10 @@ export default function CalendarPlanner() {
             : old,
       );
       setWeekStart(DateTime.now().startOf("week"));
-      setActiveTab("week");
       setSetupOpen(false);
-      const n = Object.values(next.tasks).reduce((a, t) => a + t.length, 0);
-      const w = next.config?.weeks;
-      const head = next.path?.headline;
-      toast.success(
-        head
-          ? `${head} · ${n} tasks ready`
-          : `Your ${w != null ? `${w}-week ` : ""}path is ready — ${n} tasks. Let's go! 🚀`,
-      );
+      toast.success("Your week is planned. Add your own tasks with + on any day.");
     },
-    onError: () => toast.error("Couldn't build your plan. Try again."),
+    onError: () => toast.error("Couldn't plan your week. Try again."),
   });
 
   // ── CRUD ───────────────────────────────────────────────────────────────────
@@ -644,12 +539,21 @@ export default function CalendarPlanner() {
     dstList.splice(dst.index, 0, moved);
     commit({ ...tasks, [src.droppableId]: srcList, [dst.droppableId]: dstList });
   }, [tasks, commit]);
-  const addTask = (dateKey: string, p: Omit<PlanTask, "id">) => {
-    commit({ ...tasks, [dateKey]: [...(tasks[dateKey] ?? []), { ...p, id: `task-${Date.now()}` }] });
+  const addTask = (dateKey: string, p: TaskDraft) => {
+    // `custom` is what keeps a reader's own task through a re-plan — see
+    // `mergePlans`. Without it, planning the week deleted every to-do.
+    const task: PlanTask = { ...p, id: `task-${Date.now()}`, href: defaultTaskHref(p.type), custom: true };
+    commit({ ...tasks, [dateKey]: [...(tasks[dateKey] ?? []), task] });
     setModal(null);
   };
-  const editTask = (dateKey: string, id: string, p: Omit<PlanTask, "id">) => {
-    commit({ ...tasks, [dateKey]: (tasks[dateKey] ?? []).map(t => t.id === id ? { ...p, id } : t) });
+  const editTask = (dateKey: string, id: string, p: TaskDraft) => {
+    // Merge, not replace: a planned task keeps its link to the exact drill or
+    // test. Only a change of skill sends it to that skill's page instead.
+    commit({
+      ...tasks,
+      [dateKey]: (tasks[dateKey] ?? []).map(t =>
+        t.id === id ? { ...t, ...p, ...(p.type !== t.type ? { href: defaultTaskHref(p.type), rung: undefined, isMock: undefined, count: undefined } : {}) } : t),
+    });
     setModal(null);
   };
   const deleteTask = (dateKey: string, id: string) => {
@@ -681,12 +585,6 @@ export default function CalendarPlanner() {
       : `${s.toFormat("MMMM d")} to ${e.toFormat("MMMM d")}`;
   })();
   const hasPlan = Object.values(tasks).some((t) => t.length > 0);
-  const totalTasks = Object.values(tasks).reduce((a, t) => a + t.length, 0);
-  const skillLoad = SKILL_ORDER.map((s) => ({ skill: s, n: Object.values(tasks).flat().filter((t) => t.type === s).length }));
-  // Optional-chain profile: home may seed a partial ["planner"] cache without it.
-  const examDate = planner.profile?.examDate ?? config?.examDate ?? null;
-  const targetBand = planner.profile?.targetBand ?? config?.targetBand ?? null;
-  const daysToExam = examDate ? Math.max(0, Math.ceil((new Date(examDate).getTime() - today.toMillis()) / 86_400_000)) : null;
 
   // Same blocks the route fallback draws, so the swap into the real planner
   // moves nothing — see components/planner/planner-skeleton.tsx.
@@ -700,34 +598,25 @@ export default function CalendarPlanner() {
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your path to target</h1>
         </div>
 
-        {/* ── VIEW TABS + SETUP ──
-            Roadmap & setup is not a third way to look at the plan, it is where
-            the plan is configured — so it sits outside the segmented control
-            as its own button, and opens in a dialog over the plan rather than
-            replacing it. */}
+        {/* ── TODAY + SETUP ──
+            Both open over the week rather than replacing it: "Today" is the
+            day planner (today on a clock, drag to retime, tap to add), and
+            "Plan my week" is where the plan is configured. */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex w-fit flex-wrap gap-1 rounded-lg border border-border p-1">
-            {(["week", "kanban", "canvas"] as const).map((t) => {
-              const isActive = activeTab === t;
-              const Icon = t === "week" ? SquaresFour : t === "kanban" ? Columns : NotePencil;
-              const label = t === "week" ? "Week View" : t === "kanban" ? "Kanban Board" : "Canvas";
-              return (
-                <button key={t} onClick={() => setActiveTab(t)}
-                  className={cn(
-                    "flex cursor-pointer items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold tracking-tight outline-none transition-all",
-                    isActive
-                      ? "bg-card text-foreground shadow-2xs ring-1 ring-black/[0.03]"
-                      : "text-foreground hover:bg-surface",
-                  )}>
-                  <Icon size={16} className="shrink-0" />
-                  <span>{label}</span>
-                  {t === "canvas" && canvasLocked && (
-                    <Crown size={13} weight="fill" className="shrink-0 text-amber-500" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <button
+            onClick={() => setDayOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={dayOpen}
+            className={cn(
+              "flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium tracking-tight outline-none transition-colors",
+              dayOpen
+                ? "border-border bg-surface text-foreground"
+                : "border-border bg-card text-muted-foreground hover:bg-surface hover:text-foreground",
+            )}
+          >
+            <CalendarDots size={16} className="shrink-0" />
+            <span>Today</span>
+          </button>
 
           <button
             onClick={() => setSetupOpen(true)}
@@ -740,369 +629,80 @@ export default function CalendarPlanner() {
                 : "border-border bg-card text-muted-foreground hover:bg-surface hover:text-foreground",
             )}
           >
-            <Sliders size={16} className="shrink-0" />
-            <span>Roadmap &amp; setup</span>
+            <CalendarPlus size={16} className="shrink-0" />
+            <span>Plan my week</span>
           </button>
         </div>
 
         {/* ── WEEK VIEW ── */}
-        {activeTab === "week" ? (
-          !hasPlan ? (
-            <EmptyState onGo={() => setSetupOpen(true)} />
-          ) : (
-          <div className="flex flex-col gap-4 animate-[fadeIn_0.2s_ease-out]">
-            {/* Week header + nav */}
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-2xl font-semibold tracking-tight text-foreground">{weekLabel}</h2>
-              </div>
+        <div className="flex flex-col gap-4 animate-[fadeIn_0.2s_ease-out]">
+          {!hasPlan && <EmptyState onGo={() => setSetupOpen(true)} />}
 
-              <div className="flex items-center gap-2">
-                <button onClick={() => setWeekStart(DateTime.now().startOf("week"))}
-                  className="cursor-pointer px-1 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground">
-                  Go to this week
-                </button>
-                <button onClick={() => setWeekStart(p => p.minus({ days: 7 }))} aria-label="Previous week"
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-surface hover:text-foreground">
-                  <CaretLeft size={14} />
-                </button>
-                <button onClick={() => setWeekStart(p => p.plus({ days: 7 }))} aria-label="Next week"
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-surface hover:text-foreground">
-                  <CaretRight size={14} />
-                </button>
-              </div>
+          {/* Week header + nav */}
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-2xl font-semibold tracking-tight text-foreground">{weekLabel}</h2>
             </div>
 
-
-
-            {/* Agenda */}
-            <DragDropContext onDragEnd={handleDragEnd}>
-              <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-black/[0.05] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_12px_32px_-18px_rgba(0,0,0,0.16)]">
-                {days.map((day, i) => {
-                  const dateKey = day.toISODate() as string;
-                  return (
-                    <DayGroup
-                      key={dateKey}
-                      day={day}
-                      dateKey={dateKey}
-                      dayTasks={tasks[dateKey] ?? NO_TASKS}
-                      isToday={dateKey === todayISO}
-                      isFirst={i === 0}
-                      onAdd={onAdd}
-                      onEdit={onEdit}
-                      onToggle={onToggle}
-                    />
-                  );
-                })}
-              </div>
-            </DragDropContext>
-
-            <p className="text-[11.5px] text-muted-foreground/60">
-              Drag a task to another day to reschedule · pencil to edit
-            </p>
-          </div>
-          )
-        ) : activeTab === "kanban" ? (
-          !hasPlan ? (
-            <EmptyState onGo={() => setSetupOpen(true)} />
-          ) : (
-          /* ── KANBAN BOARD ──
-
-             Seven quiet columns, in the Week View's language rather than a
-             second one of its own. The board used to be the view nobody had
-             come back to: five pastel card fills with matching borders,
-             titles, chips and buttons, a gradient "FULL MOCK" pill, an amber
-             ring, a green glow on today and a colour legend at the foot to
-             explain it all. A legend is the tell — it says the colour is
-             carrying meaning the card never writes down.
-
-             So the colour left the card and became a 3px spine down its left
-             edge. A week still sorts by skill at a glance, as a row of
-             ribbons, but each card is white with one hairline and its skill is
-             now written in words underneath the title — which is what let the
-             legend go.
-
-             Everything else followed from the column being 180px wide: a
-             title, one meta line, and nothing else. The count chip, the clock
-             chip and the Start pill were three rows of chrome around a title
-             that was already wrapping to five lines; the card itself is the
-             link now.
-
-             The row scrolls sideways below `xl` instead of cramming seven
-             columns into 768px (~95px each, unreadable) or stacking them into
-             one tall list on a phone. */
-          <div className="flex flex-col gap-4 animate-[fadeIn_0.2s_ease-out]">
-            {/* Week header + nav */}
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-2xl font-semibold tracking-tight text-foreground">{weekLabel}</h2>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button onClick={() => setWeekStart(DateTime.now().startOf("week"))}
-                  className="cursor-pointer px-1 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground">
-                  Go to this week
-                </button>
-                <button onClick={() => setWeekStart(p => p.minus({ days: 7 }))} aria-label="Previous week"
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-surface hover:text-foreground">
-                  <CaretLeft size={14} />
-                </button>
-                <button onClick={() => setWeekStart(p => p.plus({ days: 7 }))} aria-label="Next week"
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-surface hover:text-foreground">
-                  <CaretRight size={14} />
-                </button>
-              </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setWeekStart(DateTime.now().startOf("week"))}
+                className="cursor-pointer px-1 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground">
+                Go to this week
+              </button>
+              <button onClick={() => setWeekStart(p => p.minus({ days: 7 }))} aria-label="Previous week"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-surface hover:text-foreground">
+                <CaretLeft size={14} />
+              </button>
+              <button onClick={() => setWeekStart(p => p.plus({ days: 7 }))} aria-label="Next week"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-surface hover:text-foreground">
+                <CaretRight size={14} />
+              </button>
             </div>
-
-            <DragDropContext onDragEnd={handleDragEnd}>
-              {/* The negative margin lets a card's focus ring and shadow clear
-                  the scroll container's edge instead of being clipped by it. */}
-              <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1">
-                {days.map((day) => {
-                  const dateKey = day.toISODate() as string;
-                  const dayTasks = tasks[dateKey] ?? NO_TASKS;
-                  const isToday = dateKey === todayISO;
-                  const isWeekend = day.weekday >= 6;
-
-                  return (
-                    <div
-                      key={dateKey}
-                      // `flex-1` with a floor rather than a fixed width: the
-                      // columns share the space when there is enough of it and
-                      // the row scrolls sideways when there is not. A viewport
-                      // breakpoint cannot decide this — the rail takes ~165px,
-                      // so a 1550px window leaves the board 950px and seven
-                      // 135px columns, which is narrower than a two-line title
-                      // can survive.
-                      className="flex min-w-[168px] flex-1 flex-col"
-                    >
-                      {/* Day header — a ruled strip, not a glowing medallion.
-                          Today is the one rule on the board that is not a
-                          hairline, which is enough to find it.
-
-                          No `2/5` counter: every card on the column already
-                          carries a filled tick or an empty circle, so the
-                          count was the same fact a third time and it put a
-                          number in the corner of all seven days. */}
-                      <div
-                        className={cn(
-                          "flex items-baseline gap-1.5 border-b pb-1.5",
-                          isToday ? "border-primary" : "border-border",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "text-[11px] font-semibold uppercase",
-                            isToday ? "text-primary" : isWeekend ? "text-muted/70" : "text-muted",
-                          )}
-                        >
-                          {day.toFormat("ccc")}
-                        </span>
-                        <span
-                          className={cn(
-                            "text-[14px] font-bold tabular-nums",
-                            isToday ? "text-primary" : isWeekend ? "text-muted/70" : "text-foreground",
-                          )}
-                        >
-                          {day.toFormat("d")}
-                        </span>
-                      </div>
-
-                      {/* The tray. A quiet fill reads as a column without the
-                          2px dashed outline the empty days used to wear —
-                          seven of those was the loudest thing on the board.
-                          The literal is the score report's header-strip tint:
-                          `--theme-surface` is #f7f7fb, which on white is not a
-                          column, it is nothing. */}
-                      <div className="mt-1.5 flex flex-1 flex-col rounded-lg bg-[#f4f5f9] p-1.5">
-                        <Droppable droppableId={dateKey}>
-                          {(provided, snapshot) => (
-                            <div
-                              ref={provided.innerRef}
-                              {...provided.droppableProps}
-                              className={cn(
-                                "flex min-h-[120px] flex-1 flex-col gap-1.5 rounded-md transition-colors",
-                                snapshot.isDraggingOver && "bg-primary/10 ring-1 ring-primary/30",
-                              )}
-                            >
-                              {dayTasks.length === 0 && !snapshot.isDraggingOver && (
-                                <p className="py-7 text-center text-[11px] text-muted/60">
-                                  {isWeekend ? "Rest day" : "Nothing planned"}
-                                </p>
-                              )}
-
-                              {dayTasks.map((task, index) => {
-                                const s = TASK_STYLES[task.type] ?? TASK_STYLES.reading;
-                                const isTaskDone = !!task.done;
-                                return (
-                                  <Draggable key={task.id} draggableId={task.id} index={index}>
-                                    {(provided, snapshot) => (
-                                      <div
-                                        ref={provided.innerRef}
-                                        {...provided.draggableProps}
-                                        {...provided.dragHandleProps}
-                                        style={provided.draggableProps.style}
-                                        className={cn(
-                                          // Every horizontal pixel here comes off the text: at seven
-                                          // columns the card has ~130px for a
-                                          // title, and "Listening · Mock · 40m"
-                                          // is the line that decides the trim.
-                                          "group relative flex gap-1.5 overflow-hidden rounded-md border border-border bg-white py-2 pl-2.5 pr-1.5 transition-shadow",
-                                          snapshot.isDragging
-                                            ? "cursor-grabbing shadow-lg"
-                                            : "cursor-grab hover:shadow-sm",
-                                          isTaskDone && "opacity-65",
-                                        )}
-                                      >
-                                        {/* The spine. The whole of the card's
-                                            colour, and the reason a done card
-                                            can simply go grey. */}
-                                        <span
-                                          aria-hidden
-                                          className={cn(
-                                            "absolute inset-y-0 left-0 w-[3px]",
-                                            isTaskDone ? "bg-border" : s.dot,
-                                          )}
-                                        />
-
-                                        <button
-                                          onClick={(e) => { e.stopPropagation(); onToggle(dateKey, task.id); }}
-                                          className="mt-px shrink-0 self-start transition-transform active:scale-95"
-                                          title={isTaskDone ? "Mark as not done" : "Mark as done"}
-                                          aria-label={isTaskDone ? "Mark as not done" : "Mark as done"}
-                                        >
-                                          {isTaskDone
-                                            ? <CheckCircle size={15} weight="fill" className="text-primary" />
-                                            : <Circle size={15} weight="bold" className="text-muted/40 transition-colors hover:text-muted" />}
-                                        </button>
-
-                                        {/* The card is the link — there is no
-                                            room beside a wrapping title for a
-                                            Start pill, and a kanban card that
-                                            opens on click is what a reader
-                                            already expects. `pr-4` keeps the
-                                            title clear of the pencil. */}
-                                        <Link
-                                          href={withPlanReturn(
-                                            task.href ?? defaultTaskHref(task.type),
-                                            "/planner",
-                                          )}
-                                          onClick={(e) => e.stopPropagation()}
-                                          className="min-w-0 flex-1"
-                                        >
-                                          <p
-                                            title={task.title}
-                                            className={cn(
-                                              "line-clamp-2 text-[12px] font-semibold leading-snug text-foreground",
-                                              isTaskDone && "line-through decoration-1",
-                                            )}
-                                          >
-                                            {task.title}
-                                          </p>
-                                          <p
-                                            title={metaParts(task).join(" · ")}
-                                            className="mt-0.5 truncate text-[11px] text-muted"
-                                          >
-                                            {cardMeta(task)}
-                                          </p>
-                                        </Link>
-
-                                        {/* The pencil floats over the title
-                                            rather than reserving a lane beside
-                                            it. Sixteen permanent pixels is a
-                                            seventh of the text column here, and
-                                            it cost every card its second line —
-                                            "IELTS Actual Tests Reading · Test 2"
-                                            clipped to "…Reading ·". It only
-                                            covers anything while the pointer is
-                                            on the card. */}
-                                        <button
-                                          onClick={(e) => { e.stopPropagation(); onEdit(dateKey, task); }}
-                                          className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded bg-white text-muted opacity-0 shadow-sm transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
-                                          title="Edit task"
-                                          aria-label="Edit task"
-                                        >
-                                          <PencilSimple size={12} weight="bold" />
-                                        </button>
-                                      </div>
-                                    )}
-                                  </Draggable>
-                                );
-                              })}
-                              {provided.placeholder}
-                            </div>
-                          )}
-                        </Droppable>
-
-                        <button
-                          onClick={() => onAdd(dateKey)}
-                          className="mt-1.5 flex items-center justify-center gap-1 rounded-md py-1.5 text-[11px] font-semibold text-muted/70 transition-colors hover:bg-white hover:text-foreground"
-                        >
-                          <Plus size={11} weight="bold" />
-                          Add
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </DragDropContext>
-
-            {/* No legend: every card names its own skill now. */}
-            <p className="text-[11.5px] text-muted-foreground/60">
-              Drag a card to another day to reschedule · pencil to edit
-            </p>
           </div>
-          )
-        ) : activeTab === "canvas" ? (
-          /* ── CANVAS — a scratchpad, deliberately not gated on hasPlan ──
-             Pro, unlike the plan beside it. The structured plan has to stay
-             free: `lib/home-data.ts` and the Telegram daily reminder both read
-             `study_plans`, so locking it would quietly take the dashboard and
-             the reminder off every free account. A bag of shapes feeds
-             neither, which is exactly what makes it the half that can be
-             sold. */
-          canvasLocked ? (
-            <ProPaywall
-              variant="page"
-              title="The canvas is a Pro feature"
-              description="A freeform scratchpad beside your plan — outline an essay, sketch a task 1 chart, map a speaking answer. Your week, your board and your roadmap stay free."
-              freeHint="Free: the full study plan · Pro: the canvas"
-              secondaryHref="/planner"
-              secondaryLabel="Back to the plan"
-            />
-          ) : (
-            <PlannerCanvas />
-          )
-        ) : null}
+
+
+
+          {/* Agenda */}
+          <DragDropContext onDragEnd={handleDragEnd}>
+            <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-black/[0.05] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_12px_32px_-18px_rgba(0,0,0,0.16)]">
+              {days.map((day, i) => {
+                const dateKey = day.toISODate() as string;
+                return (
+                  <DayGroup
+                    key={dateKey}
+                    day={day}
+                    dateKey={dateKey}
+                    dayTasks={tasks[dateKey] ?? NO_TASKS}
+                    isToday={dateKey === todayISO}
+                    isFirst={i === 0}
+                    onAdd={onAdd}
+                    onEdit={onEdit}
+                    onToggle={onToggle}
+                  />
+                );
+              })}
+            </div>
+          </DragDropContext>
+
+          <p className="text-[11.5px] text-muted-foreground/60">
+            Drag a task to another day to reschedule · pencil to edit
+          </p>
+        </div>
       </div>
 
-      {/* ── ROADMAP & SETUP — a dialog over the plan, not a view of it ── */}
+      {dayOpen ? <DayPlannerDialog onClose={closeDay} /> : null}
+
+      {/* ── PLAN MY WEEK — a dialog over the plan, not a view of it ── */}
       {setupOpen && (
         <SetupModal onClose={() => setSetupOpen(false)}>
-          <RoadmapSetup
+          <WeekSetupForm
+            week={week}
+            setWeek={setWeek}
+            startDate={todayISO}
             hasPlan={hasPlan}
-            totalTasks={totalTasks}
-            skillLoad={skillLoad}
-            weakSkills={planner.weakSkills ?? []}
-            targetBand={targetBand}
-            examDate={examDate}
-            daysToExam={daysToExam}
-            weeks={config?.weeks ?? null}
-            headline={planner.path?.headline ?? null}
-            overallCurrent={planner.path?.overallCurrent ?? null}
-            gaps={planner.path?.gaps ?? null}
-            includeWeekends={includeWeekends}
-            setIncludeWeekends={setIncludeWeekends}
-            studyWeekdays={studyWeekdays}
-            setStudyWeekdays={setStudyWeekdays}
-            dailyMinutes={dailyMinutes}
-            setDailyMinutes={setDailyMinutes}
-            intensity={intensity}
-            setIntensity={setIntensity}
             generating={generate.isPending}
             onGenerate={() => generate.mutate()}
-            tasks={tasks}
+            onClose={() => setSetupOpen(false)}
           />
         </SetupModal>
       )}
@@ -1113,32 +713,35 @@ export default function CalendarPlanner() {
   );
 }
 
-// ── Empty state for Week View when no plan exists ────────────────────────────
+// ── Empty state — sits above an empty week, never instead of it ─────────────
+// A new student gets nothing generated. They either answer the week questions
+// or write their own tasks straight onto the days below, so the week has to
+// stay on screen.
 function EmptyState({ onGo }: { onGo: () => void }) {
   return (
-    <div className="rounded-2xl bg-white px-6 py-14 text-center ring-1 ring-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_10px_28px_-14px_rgba(0,0,0,0.12)]">
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-        <PathIcon size={22} weight="duotone" />
+    <div className="flex flex-col gap-4 rounded-2xl bg-white px-5 py-5 ring-1 ring-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.04),0_10px_28px_-14px_rgba(0,0,0,0.12)] sm:flex-row sm:items-center">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        <CalendarPlus size={22} weight="duotone" />
       </div>
-      <p className="mt-4 text-sm font-bold text-foreground">No plan yet</p>
-      <p className="mx-auto mt-1 max-w-xs text-xs text-muted-foreground">
-        Generate a path weighted to your target band and weak skills.
-      </p>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-bold text-foreground">Plan your first 7 days</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+          Five practice days and two full mocks at the end. Pick your drills and sections, or add your own
+          tasks with <span className="font-semibold text-foreground">+ Add a task</span> on any day.
+        </p>
+      </div>
       <button
         onClick={onGo}
-        className="btn-solid btn-solid-sm mt-5 inline-flex items-center gap-1.5 px-4 text-xs font-bold"
+        className="btn-solid btn-solid-sm inline-flex shrink-0 items-center justify-center gap-1.5 px-4 text-xs font-bold"
       >
-        Build my plan <ArrowRight size={14} weight="bold" />
+        Plan my week
       </button>
     </div>
   );
 }
 
 // ── Setup dialog shell ───────────────────────────────────────────────────────
-// The panel it wraps is tall (setup + skill focus + agenda), so the body
-// scrolls inside the dialog and the header stays put. Body is `bg-background`,
-// not white: the panel's sections are `bg-card`, and they only read as cards
-// against the same ground the page gives them.
+// The body scrolls inside the dialog on a short screen and the header stays put.
 function SetupModal({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -1165,581 +768,269 @@ function SetupModal({ children, onClose }: { children: React.ReactNode; onClose:
         role="dialog"
         aria-modal="true"
         aria-labelledby="planner-setup-title"
-        className="relative my-auto flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-[0_20px_60px_rgba(0,0,0,0.14)] animate-in zoom-in-95 duration-150"
+        className="relative my-auto flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_20px_60px_rgba(0,0,0,0.14)] animate-in zoom-in-95 duration-150"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-border bg-card px-5 py-4">
           <div className="flex items-center gap-2">
-            <Sliders size={16} className="shrink-0 text-muted-foreground" />
+            <CalendarPlus size={16} className="shrink-0 text-muted-foreground" />
             <h2 id="planner-setup-title" className="text-sm font-bold text-foreground">
-              Roadmap &amp; setup
+              Plan my week
             </h2>
           </div>
           <button
             ref={closeRef}
             onClick={onClose}
-            aria-label="Close setup"
+            aria-label="Close"
             className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl text-muted outline-none transition-colors hover:bg-surface hover:text-foreground"
           >
             <X size={15} weight="bold" />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
       </div>
     </div>
   );
 }
 
-// ── Horizon calendar ─────────────────────────────────────────────────────────
-// Cell edge and the gutter between cells, in px. Twelve weeks — the longest
-// plan `MAX_WEEKS` allows — is 260px at these numbers, which is what lets the
-// legend sit beside the calendar instead of under it.
-const CELL = 18;
-const GAP = 4;
-const LABEL_H = 12;
+// ── Plan my week — four questions, one button ────────────────────────────────
+//
+// This replaced an intensity switch, a minutes slider, a weekday picker, a
+// twelve-week horizon heat-map and a skill-focus chart. Every one of them was
+// accurate, and together they asked a student to design a training block
+// before they had done a single drill. The shape of the week is now fixed —
+// five practice days, then a full mock on each of the last two — and the
+// student only says how many drills, and which sections and passages.
 
-/**
- * The plan these settings would build, day by day and week by week.
- *
- * This replaces a `flex-wrap` strip of day cells whose rows were however many
- * happened to fit the panel. A row was not a week, so the one question a
- * calendar exists to answer — *which days of the week is this actually asking
- * me for* — was the one it could not. Weeks are columns and weekdays are rows,
- * and the run is padded back to its first Monday so a row is one weekday all
- * the way across.
- *
- * The first cell is always today, because the preview starts there, so there is
- * no "today" marker to draw. Two days are singled out: a rehearsal, the darkest
- * step hollowed by an inset white ring, and the exam, the one cell that leaves
- * the ramp for near-black. Both also say which they are in their tooltip, so
- * neither is carried by colour alone.
- */
-function HorizonCalendar({
-  days,
-  examDate,
-  weeks,
-  studyDays,
-  rehearsals,
+/** One row of pill buttons — the only control this dialog uses. */
+function Pills<T extends string | number>({
+  options,
+  value,
+  onChange,
+  label,
 }: {
-  days: PlanPreviewDay[];
-  examDate: string | null;
-  weeks: number;
-  studyDays: number;
-  rehearsals: number;
+  options: { value: T; label: string; sub?: string; disabled?: boolean; title?: string }[];
+  value: T | T[];
+  onChange: (v: T) => void;
+  label: string;
 }) {
-  if (days.length === 0) return null;
-  // Pad back to the Monday of the opening week so every row is one weekday.
-  const cells: (PlanPreviewDay | null)[] = [
-    ...(Array(days[0].weekday - 1).fill(null) as null[]),
-    ...days,
-  ];
-  const columns = Math.ceil(cells.length / 7);
-  const examInView = examDate != null && days.some((d) => d.key === examDate);
+  const selected = (v: T) => (Array.isArray(value) ? value.includes(v) : value === v);
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
+      {options.map((o) => {
+        const on = selected(o.value);
+        return (
+          <button
+            key={String(o.value)}
+            type="button"
+            aria-pressed={on}
+            disabled={o.disabled}
+            title={o.title}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "min-w-[52px] flex-1 cursor-pointer rounded-xl border px-2.5 py-2 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+              on
+                ? "border-primary/40 bg-primary/[0.07] text-foreground ring-1 ring-primary/20"
+                : "border-border bg-card text-muted-foreground hover:bg-surface hover:text-foreground",
+            )}
+          >
+            <span className="block text-[13px] font-semibold leading-tight">{o.label}</span>
+            {o.sub && <span className="mt-0.5 block text-[10.5px] leading-tight text-muted-foreground">{o.sub}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
-  // A month label sits over the first column that opens a new month — the same
-  // time axis GitHub draws, and the only thing that dates the grid.
-  const months: (string | null)[] = [];
-  let lastMonth = "";
-  for (let c = 0; c < columns; c++) {
-    const first = cells.slice(c * 7, c * 7 + 7).find(Boolean);
-    const m = first ? DateTime.fromISO(first.key).toFormat("LLL") : "";
-    months.push(m && m !== lastMonth ? m : null);
-    if (m) lastMonth = m;
-  }
+function Question({ n, title, hint, children }: { n: number; title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <p className="mb-2 flex items-baseline gap-2 text-[13px] font-semibold text-foreground">
+        <span className="text-[11px] font-bold tabular-nums text-muted-foreground">{n}</span>
+        {title}
+      </p>
+      {children}
+      {hint && <p className="mt-1.5 text-[11px] text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
 
-  const span = `${DateTime.fromISO(days[0].key).toFormat("d LLL")} to ${DateTime.fromISO(days[days.length - 1].key).toFormat("d LLL")}`;
+/** What each part of the paper is, so "Section 3" means something to pick. */
+const SECTION_SUB: Record<number, string> = {
+  1: "Conversation",
+  2: "Monologue",
+  3: "Discussion",
+  4: "Lecture",
+};
+const PASSAGE_SUB: Record<number, string> = {
+  1: "Easiest",
+  2: "Medium",
+  3: "Hardest",
+};
+
+function minutesLabel(m: number): string {
+  return m < 60 ? `${m} min` : timeLabel(m);
+}
+
+function WeekSetupForm({
+  week,
+  setWeek,
+  startDate,
+  hasPlan,
+  generating,
+  onGenerate,
+  onClose,
+}: {
+  week: WeekSetup;
+  setWeek: (w: WeekSetup) => void;
+  startDate: string;
+  hasPlan: boolean;
+  generating: boolean;
+  onGenerate: () => void;
+  onClose: () => void;
+}) {
+  const set = (patch: Partial<WeekSetup>) => setWeek({ ...week, ...patch });
+  const dates = useMemo(() => weekDates(startDate), [startDate]);
+  const summary = weekSummary(week);
+  const toggle = (list: number[], v: number) =>
+    (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]).sort((a, b) => a - b);
+  const drillOptions = Array.from({ length: MAX_DRILLS_PER_DAY + 1 }, (_, n) => ({
+    value: n,
+    label: n === 0 ? "None" : String(n),
+  }));
+  const dayName = (key: string) => DateTime.fromISO(key).toFormat("ccc");
+  const practiceSpan = `${dayName(dates[0].key)}–${dayName(dates[4].key)}`;
+  const mockSpan = `${dayName(dates[5].key)} & ${dayName(dates[6].key)}`;
 
   return (
-    <div className="flex w-full flex-wrap items-start gap-x-6 gap-y-3">
-      {/* Twelve weeks is 286px with its weekday gutter, and the dialog's box is
-          narrower than that on a phone. It scrolls there rather than shrinking
-          the cells: an 11px cell is not a target and not a colour you can read
-          a step off. `px-1` keeps a rehearsal's ring off the scroll edge. */}
-      <div
-        role="img"
-        aria-label={`Plan horizon, ${span}: ${weeks} week${weeks === 1 ? "" : "s"}, ${studyDays} study days and ${rehearsals} timed rehearsal${rehearsals === 1 ? "" : "s"}.`}
-        className="-mx-1 flex max-w-full gap-1.5 overflow-x-auto px-1 pb-1"
-      >
-        {/* Mon / Wed / Fri only — seven labels beside 18px rows is more ink
-            than axis, and three is enough to count the rest off. */}
-        <div className="flex shrink-0 flex-col" style={{ gap: GAP }} aria-hidden>
-          <span style={{ height: LABEL_H }} />
-          {WEEKDAYS.map(({ n, label }) => (
-            <span
-              key={n}
-              style={{ height: CELL, lineHeight: `${CELL}px` }}
-              className="text-[9px] text-muted-foreground"
+    <div className="flex flex-col">
+      <div className="flex flex-col gap-5 p-5">
+        {/* The week's shape, fixed: five practice days, then two mock days.
+            Drawn first so every question below reads as filling it in. */}
+        <div aria-label="Your week" className="grid grid-cols-7 gap-1">
+          {dates.map((d, i) => (
+            <div
+              key={d.key}
+              className={cn(
+                "rounded-lg border px-1 py-1.5 text-center",
+                d.mock ? "border-amber-300/70 bg-amber-50" : "border-border bg-surface/60",
+              )}
             >
-              {n % 2 === 1 && n <= 5 ? label.charAt(0) : ""}
-            </span>
+              <p className={cn("text-[11px] font-semibold", i === 0 ? "text-primary" : "text-foreground")}>
+                {i === 0 ? "Today" : dayName(d.key)}
+              </p>
+              <p className={cn("mt-0.5 text-[9.5px] font-bold uppercase tracking-wide", d.mock ? "text-amber-700" : "text-muted-foreground")}>
+                {d.mock ? "Mock" : "Practice"}
+              </p>
+            </div>
           ))}
         </div>
 
-        <div className="shrink-0">
-          <div
-            className="grid"
-            style={{
-              gridTemplateColumns: `repeat(${columns}, ${CELL}px)`,
-              gap: GAP,
-              height: LABEL_H,
-              marginBottom: GAP,
-            }}
-            aria-hidden
-          >
-            {months.map((m, i) => (
-              <span
-                key={i}
-                className="whitespace-nowrap text-[9px] font-medium leading-none text-muted-foreground"
-              >
-                {m}
-              </span>
-            ))}
+        <Question
+          n={1}
+          title="What time do you start studying?"
+          hint="Tasks follow one after another from this time."
+        >
+          <div className="flex flex-wrap items-stretch gap-1.5">
+            <div className="min-w-0 flex-[4]">
+              <Pills
+                label="Start time"
+                value={week.startTime}
+                options={START_TIME_PRESETS.map((p) => ({ value: p.time, label: p.time, sub: p.label }))}
+                onChange={(t) => set({ startTime: t })}
+              />
+            </div>
+            <label className="flex min-w-[112px] flex-[1.3] flex-col justify-center rounded-xl border border-border bg-card px-2 py-1 text-center">
+              <span className="sr-only">Other start time</span>
+              <input
+                type="time"
+                step={300}
+                value={week.startTime}
+                onChange={(e) => e.target.value && set({ startTime: e.target.value })}
+                className="w-full bg-transparent text-center text-[13px] font-semibold tabular-nums text-foreground outline-none"
+              />
+              <span className="text-[10.5px] leading-tight text-muted-foreground">Other</span>
+            </label>
           </div>
+        </Question>
 
-          <div
-            className="grid grid-flow-col"
-            style={{
-              gridTemplateRows: `repeat(7, ${CELL}px)`,
-              gridAutoColumns: `${CELL}px`,
-              gap: GAP,
-            }}
-          >
-            {cells.map((d, i) =>
-              d == null ? (
-                <span key={`pad-${i}`} />
-              ) : (
-                <HorizonCell key={d.key} day={d} isExam={d.key === examDate} />
-              ),
-            )}
-          </div>
-        </div>
+        <Question n={2} title="Listening drills a day">
+          <Pills label="Listening drills a day" value={week.listeningDrills} options={drillOptions}
+            onChange={(n) => set({ listeningDrills: n })} />
+        </Question>
+
+        <Question n={3} title="Reading drills a day" hint="A drill is one question type, about 15 minutes.">
+          <Pills label="Reading drills a day" value={week.readingDrills} options={drillOptions}
+            onChange={(n) => set({ readingDrills: n })} />
+        </Question>
+
+        <Question n={4} title="Which Listening sections do you want to practise?" hint="One section at a time, on the exam clock. Pick none to skip.">
+          <Pills
+            label="Listening sections"
+            value={week.listeningSections}
+            options={LISTENING_SECTIONS.map((n) => ({ value: n, label: `Section ${n}`, sub: SECTION_SUB[n] }))}
+            onChange={(n) => set({ listeningSections: toggle(week.listeningSections, n) })}
+          />
+        </Question>
+
+        <Question n={5} title="Which Reading passages do you want to practise?" hint="One passage at a time, 20 minutes each.">
+          <Pills
+            label="Reading passages"
+            value={week.readingPassages}
+            options={READING_PASSAGES.map((n) => ({ value: n, label: `Passage ${n}`, sub: PASSAGE_SUB[n] }))}
+            onChange={(n) => set({ readingPassages: toggle(week.readingPassages, n) })}
+          />
+        </Question>
+
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-3">
+          <span>
+            <span className="block text-[13px] font-semibold text-foreground">Vocabulary every day</span>
+            <span className="block text-[11px] text-muted-foreground">10 minutes of new and review words.</span>
+          </span>
+          <input
+            type="checkbox"
+            checked={week.vocab}
+            onChange={(e) => set({ vocab: e.target.checked })}
+            className="h-4 w-4 shrink-0 cursor-pointer accent-primary"
+          />
+        </label>
       </div>
 
-      <HorizonLegend showExam={examInView} />
-    </div>
-  );
-}
-
-function HorizonCell({ day, isExam }: { day: PlanPreviewDay; isExam: boolean }) {
-  const when = DateTime.fromISO(day.key).toFormat("ccc d LLL");
-  const note = isExam
-    ? "Exam day"
-    : day.study
-      ? `${PHASE_LABELS[day.phase ?? "build"]} · ${day.minutes} min${day.rehearsal ? " · timed rehearsal" : ""}`
-      : "Rest day";
-  return (
-    <span
-      title={`${when} — ${note}`}
-      className={cn(
-        "rounded-[3px]",
-        isExam ? "bg-foreground" : !day.study && "bg-foreground/[0.07]",
-      )}
-      style={
-        isExam || !day.study
-          ? undefined
-          : {
-              backgroundColor: HORIZON_RAMP[day.phase ?? "build"],
-              // A rehearsal is the darkest day hollowed out, not a fifth hue.
-              boxShadow: day.rehearsal ? "inset 0 0 0 3px #fff" : undefined,
-            }
-      }
-    />
-  );
-}
-
-/** Reading key. A ramp with no "less → more" anchor is a decoration. */
-function HorizonLegend({ showExam }: { showExam: boolean }) {
-  const swatch = "h-2.5 w-2.5 shrink-0 rounded-[2px]";
-  return (
-    <div className="flex flex-col gap-1.5 text-[10px] text-muted-foreground">
-      <span className="flex items-center gap-1.5">
-        Lighter
-        {(["taper", "diagnose", "build", "peak"] as Phase[]).map((p) => (
-          <span key={p} className={swatch} style={{ backgroundColor: HORIZON_RAMP[p] }} />
-        ))}
-        Heavier
-      </span>
-      <span className="flex items-center gap-1.5">
-        <span className={cn(swatch, "bg-foreground/[0.07]")} /> Rest day
-      </span>
-      <span className="flex items-center gap-1.5">
-        <span
-          className={cn(swatch, "shadow-[inset_0_0_0_2px_#fff]")}
-          style={{ backgroundColor: HORIZON_RAMP.peak }}
-        />{" "}
-        Timed rehearsal
-      </span>
-      {showExam && (
-        <span className="flex items-center gap-1.5">
-          <span className={cn(swatch, "bg-foreground")} /> Exam day
-        </span>
-      )}
-    </div>
-  );
-}
-
-// ── Roadmap & Setup — plain surfaces, one accent (the generate action) ───────
-function RoadmapSetup({
-  hasPlan,
-  totalTasks,
-  skillLoad,
-  weakSkills,
-  targetBand,
-  examDate,
-  daysToExam,
-  weeks,
-  headline,
-  overallCurrent,
-  gaps,
-  includeWeekends,
-  setIncludeWeekends,
-  studyWeekdays,
-  setStudyWeekdays,
-  dailyMinutes,
-  setDailyMinutes,
-  intensity,
-  setIntensity,
-  generating,
-  onGenerate,
-  tasks,
-}: {
-  hasPlan: boolean;
-  totalTasks: number;
-  skillLoad: { skill: Skill; n: number }[];
-  weakSkills: Skill[];
-  targetBand: number | null;
-  examDate: string | null;
-  daysToExam: number | null;
-  weeks: number | null;
-  headline: string | null;
-  overallCurrent: number | null;
-  gaps: Partial<Record<Skill, number>> | null;
-  includeWeekends: boolean;
-  setIncludeWeekends: (v: boolean) => void;
-  studyWeekdays: number[];
-  setStudyWeekdays: (v: number[]) => void;
-  dailyMinutes: number;
-  setDailyMinutes: (v: number) => void;
-  intensity: PlanConfig["intensity"];
-  setIntensity: (v: PlanConfig["intensity"]) => void;
-  generating: boolean;
-  onGenerate: () => void;
-  tasks: TaskMap;
-}) {
-  // What pressing the button would build, recomputed as the controls move.
-  // `planPreview` was written for exactly this and had no caller: the reader
-  // could only find out what "Intense" meant by pressing a button that
-  // rewrote their plan.
-  const preview = useMemo<PlanPreview>(
-    () =>
-      planPreview({
-        startDate: DateTime.now().toISODate() as string,
-        examDate,
-        includeWeekends,
-        studyWeekdays,
-        intensity,
-        dailyMinutes,
-        gaps: gaps
-          ? ({
-              reading: gaps.reading ?? 1,
-              listening: gaps.listening ?? 1,
-              writing: gaps.writing ?? 1,
-              speaking: gaps.speaking ?? 1,
-            } as Record<Skill, number>)
-          : undefined,
-      }),
-    [examDate, includeWeekends, studyWeekdays, intensity, dailyMinutes, gaps],
-  );
-  const maxLoad = Math.max(1, ...skillLoad.map((s) => s.n));
-  const flatTasks = Object.values(tasks).flat();
-  const doneTotal = flatTasks.filter((t) => t.done).length;
-  const donePct = totalTasks > 0 ? Math.round((doneTotal / totalTasks) * 100) : 0;
-  const bySkill = skillLoad.map(({ skill, n }) => ({
-    skill,
-    n,
-    done: flatTasks.filter((t) => t.type === skill && t.done).length,
-  }));
-  const agendaDays = Object.keys(tasks)
-    .filter((k) => (tasks[k] ?? []).length > 0)
-    .sort();
-  const weeksLabel = weeks != null ? `${weeks}-week` : "personalised";
-  const from = overallCurrent;
-  const to = targetBand;
-
-  return (
-    <div className="flex flex-col gap-4 animate-[fadeIn_0.25s_ease-out]">
-      {/* ── Setup — the one screen where the plan is configured ── */}
-      <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-semibold tracking-tight text-foreground">
-              {to != null ? (
-                <>
-                  Band <span className="tabular-nums">{from != null ? from.toFixed(1) : "—"}</span>
-                  <span className="mx-1.5 text-muted-foreground">→</span>
-                  <span className="tabular-nums">{to.toFixed(1)}</span>
-                </>
-              ) : (
-                "Your personalised plan"
-              )}
-            </h2>
-            <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-muted-foreground">
-              {headline ?? "Drills and Cambridge practice weighted to close your biggest skill gaps."}
-            </p>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              {hasPlan && totalTasks > 0 && (
-                <span className="rounded-md border border-border px-2 py-1 text-xs font-medium text-muted-foreground">
-                  {doneTotal}/{totalTasks} done · {donePct}%
-                </span>
-              )}
-              {daysToExam != null && (
-                <span className="rounded-md border border-border px-2 py-1 text-xs font-medium text-muted-foreground">
-                  {daysToExam === 0 ? "Exam today" : `${daysToExam} days left`}
-                </span>
-              )}
-              {weeks != null && (
-                <span className="rounded-md border border-border px-2 py-1 text-xs font-medium text-muted-foreground">
-                  {weeks} week{weeks === 1 ? "" : "s"}
-                </span>
-              )}
-              {weakSkills.length > 0 && (
-                <span className="rounded-md border border-border px-2 py-1 text-xs font-medium text-muted-foreground">
-                  Boosting {weakSkills.map((s) => TYPE_LABELS[s]).join(" · ")}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* The only accent on this screen — the primary action. */}
+      {/* Sticky footer: what the answers add up to, and the one action. */}
+      <div className="sticky bottom-0 border-t border-border bg-card px-5 py-4">
+        <div className="grid gap-1 text-xs text-muted-foreground">
+          <p>
+            <span className="font-semibold text-foreground">{practiceSpan}</span> ·{" "}
+            <span className="tabular-nums">{summary.drills}</span> drill{summary.drills === 1 ? "" : "s"}
+            {summary.parts > 0 && (
+              <> · <span className="tabular-nums">{summary.parts}</span> section{summary.parts === 1 ? "" : "s"} &amp; passages</>
+            )}{" "}
+            · about {minutesLabel(summary.minutesPerPracticeDay)} a day from {week.startTime}
+          </p>
+          <p>
+            <span className="font-semibold text-foreground">{mockSpan}</span> · full Listening + Reading mock ·
+            about {minutesLabel(summary.minutesPerMockDay)} each
+          </p>
+        </div>
+        {hasPlan && (
+          <p className="mt-1.5 text-[11px] text-muted-foreground">
+            Replaces your planned tasks from today on. Ticked tasks and tasks you added yourself stay.
+          </p>
+        )}
+        <div className="mt-3 flex items-center justify-end gap-2">
+          <button onClick={onClose} className="btn-ghost btn-ghost-sm inline-flex items-center px-4 text-xs font-bold">
+            {hasPlan ? "Cancel" : "I'll add my own"}
+          </button>
           <button
             onClick={onGenerate}
             disabled={generating}
-            className="btn-solid inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 px-4 text-sm font-bold lg:self-center"
+            className="btn-solid btn-solid-sm inline-flex cursor-pointer items-center gap-1.5 px-4 text-xs font-bold"
           >
-            <Sparkle size={15} weight="fill" />
-            {generating ? "Building…" : hasPlan ? "Regenerate" : "Generate plan"}
+            <Sparkle size={14} weight="fill" />
+            {generating ? "Planning…" : "Plan my week"}
           </button>
         </div>
-
-        {/* ── Settings ──
-            Three controls, and a preview of what they buy. The preview is the
-            point: "Regenerate" is the only destructive button on the screen,
-            and the reader used to have to press it to find out what a setting
-            did. `planPreview` shares its horizon, budget and rehearsal rules
-            with the generator, so what it draws is what gets built. */}
-        <div className="mt-5 grid gap-4 border-t border-border pt-5 sm:grid-cols-2">
-          <div>
-            <p className="mb-2 text-xs font-medium text-muted-foreground">Intensity</p>
-            <div className="flex gap-1 rounded-lg border border-border p-1">
-              {(["light", "standard", "intense"] as const).map((v) => (
-                <button
-                  key={v}
-                  onClick={() => setIntensity(v)}
-                  className={cn(
-                    "flex-1 cursor-pointer rounded-md px-2 py-1.5 text-center transition-all",
-                    intensity === v
-                      ? "bg-surface text-foreground shadow-2xs ring-1 ring-black/[0.03]"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  <span className="block text-xs font-semibold">{INTENSITY_LABELS[v].label}</span>
-                  <span className="block text-[10px] text-muted-foreground">{INTENSITY_LABELS[v].sub}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="planner-daily-minutes" className="mb-2 block text-xs font-medium text-muted-foreground">
-              Minutes a day ·{" "}
-              <span className="font-semibold tabular-nums text-foreground">{preview.dailyMinutes}</span>
-              <span className="text-muted-foreground"> after intensity</span>
-            </label>
-            <div className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
-              <input
-                id="planner-daily-minutes"
-                type="range"
-                min={10}
-                max={120}
-                step={5}
-                value={dailyMinutes}
-                onChange={(e) => setDailyMinutes(Number(e.target.value))}
-                className="h-1 w-full cursor-pointer appearance-none rounded-full bg-surface accent-primary"
-              />
-              <span className="w-12 shrink-0 text-right text-xs font-semibold tabular-nums text-foreground">
-                {dailyMinutes}m
-              </span>
-            </div>
-          </div>
-
-          <div className="sm:col-span-2">
-            <p className="mb-2 text-xs font-medium text-muted-foreground">
-              Days you can study
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {WEEKDAYS.map(({ n, label }) => {
-                const on = studyWeekdays.includes(n);
-                return (
-                  <button
-                    key={n}
-                    aria-pressed={on}
-                    onClick={() => {
-                      const next = on
-                        ? studyWeekdays.filter((d) => d !== n)
-                        : [...studyWeekdays, n].sort((a, b) => a - b);
-                      // A plan needs at least one day. Refusing the last
-                      // un-tick is kinder than building an empty week.
-                      if (next.length === 0) return;
-                      setStudyWeekdays(next);
-                      setIncludeWeekends(next.includes(6) || next.includes(7));
-                    }}
-                    className={cn(
-                      "h-9 w-11 cursor-pointer rounded-lg border text-xs font-semibold transition-colors",
-                      on
-                        ? "border-foreground/15 bg-surface text-foreground"
-                        : "border-border bg-card text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* What this would build — recomputed as the controls move. */}
-        <div className="mt-4 rounded-lg border border-border bg-surface/60 p-3.5">
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span>
-              <span className="font-semibold tabular-nums text-foreground">{preview.weeks}</span> week
-              {preview.weeks === 1 ? "" : "s"}
-            </span>
-            <span>
-              <span className="font-semibold tabular-nums text-foreground">{preview.studyDays}</span> study days
-            </span>
-            <span>
-              <span className="font-semibold tabular-nums text-foreground">
-                {Math.round(preview.minutesPerWeek / 6) / 10}h
-              </span>{" "}
-              a week
-            </span>
-            <span>
-              <span className="font-semibold tabular-nums text-foreground">{preview.rehearsals}</span> timed
-              rehearsal{preview.rehearsals === 1 ? "" : "s"}
-            </span>
-          </div>
-
-          {/* The horizon: one cell per day, weeks running left to right. */}
-          <div className="mt-3.5">
-            <HorizonCalendar
-              days={preview.days}
-              examDate={examDate}
-              weeks={preview.weeks}
-              studyDays={preview.studyDays}
-              rehearsals={preview.rehearsals}
-            />
-          </div>
-
-          <p className="mt-2.5 text-[11px] text-muted-foreground">
-            {hasPlan
-              ? "Regenerating keeps every task you have ticked, everything you added by hand, and every day already behind you."
-              : examDate
-                ? "Plans through to your exam date."
-                : "Set an exam date on your profile and the plan will run to it."}
-          </p>
-        </div>
-
-        <p className="mt-3 text-xs text-muted-foreground">
-          {hasPlan
-            ? `Current path: ${weeksLabel} · ${totalTasks} tasks · ${agendaDays.length} days`
-            : daysToExam != null
-              ? `Will plan through your exam (${weeksLabel}).`
-              : "Set an exam date on your profile for a custom horizon."}
-        </p>
-      </section>
-
-      {hasPlan && (
-        /* ── Skill focus — where the plan puts its weight, and how much of each
-             skill is already behind you. Every bar carries its own name, so the
-             hue reinforces identity instead of being the only thing encoding it;
-             fill strength (solid vs tint) is the done/remaining split. ── */
-        <section className="rounded-xl border border-border bg-card p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h3 className="text-sm font-semibold text-foreground">Skill focus</h3>
-            <div className="flex shrink-0 items-center gap-3 text-[11px] text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-[2px] bg-foreground/70" />
-                Done
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-[2px] bg-foreground/15" />
-                Remaining
-              </span>
-            </div>
-          </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            <span className="tabular-nums">{doneTotal}</span> of{" "}
-            <span className="tabular-nums">{totalTasks}</span> tasks done ·{" "}
-            <span className="tabular-nums">{donePct}%</span>
-          </p>
-
-          <div className="mt-4 flex flex-col gap-3.5">
-            {bySkill.map(({ skill, n, done }) => {
-              const hue = SKILL_CHART[skill];
-              // Bars are scaled against the heaviest skill, so the longest bar
-              // fills the track and the rest read as a share of it.
-              const share = (n / maxLoad) * 100;
-              const donePart = n > 0 ? (done / n) * 100 : 0;
-              return (
-                <div
-                  key={skill}
-                  className="flex h-5 items-center gap-3"
-                  title={`${TYPE_LABELS[skill]}: ${done} of ${n} tasks done`}
-                >
-                  <span className="flex w-[104px] shrink-0 items-center gap-2">
-                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: hue }} />
-                    <span className="truncate text-xs font-medium text-foreground">
-                      {TYPE_LABELS[skill]}
-                    </span>
-                  </span>
-
-                  <div className="h-2 min-w-0 flex-1 rounded-full bg-surface">
-                    {/* 2px gap between the two segments, per the mark spec —
-                        `flex-1` on the remainder absorbs it, so the pair never
-                        overflows the share width. */}
-                    <div className="flex h-full gap-[2px]" style={{ width: `${share}%` }}>
-                      {done > 0 && (
-                        <div
-                          className="h-full shrink-0 rounded-full transition-all duration-500"
-                          style={{ width: `${donePart}%`, backgroundColor: hue }}
-                        />
-                      )}
-                      {done < n && (
-                        <div
-                          className="h-full min-w-0 flex-1 rounded-full transition-all duration-500"
-                          style={{ backgroundColor: hue, opacity: 0.2 }}
-                        />
-                      )}
-                    </div>
-                  </div>
-
-                  <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                    <span className="font-semibold text-foreground">{done}</span>/{n}
-                  </span>
-                  <span className="w-12 shrink-0 text-right">
-                    {weakSkills.includes(skill) && (
-                      <span className="rounded border border-border px-1.5 text-[10px] font-semibold uppercase leading-4 tracking-wide text-muted-foreground">
-                        Focus
-                      </span>
-                    )}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
+      </div>
     </div>
   );
 }

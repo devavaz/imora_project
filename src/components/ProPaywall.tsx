@@ -224,3 +224,11 @@ export function FreeBadge({ className }: { className?: string }) {
     </Badge>
   );
 }
+
+/**
+ * The reel-row chip for a freemium list: Pro-lock on a locked item, Free on
+ * the sample, nothing otherwise — the listening/reading drill reels' rule.
+ */
+export function AccessBadge({ locked, isFree }: { locked: boolean; isFree: boolean }) {
+  return locked ? <ProBadge /> : isFree ? <FreeBadge /> : null;
+}

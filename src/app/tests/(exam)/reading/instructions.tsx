@@ -49,11 +49,101 @@ export function renderInstructions(text: string): React.ReactNode {
   return parts.map((part, idx) => {
     if (INSTRUCTION_KEYWORDS.includes(part)) {
       return (
-        <strong key={`kw-${idx}`} className="font-semibold text-slate-900">
+        <strong key={`kw-${idx}`} className="font-bold text-black">
           {part}
         </strong>
       );
     }
     return <React.Fragment key={`tx-${idx}`}>{part}</React.Fragment>;
   });
+}
+
+/** "TRUE   if the statement agrees…" — one row of the verdict legend. */
+// Anchored on "if" so "NO MORE THAN TWO WORDS…" never reads as a legend row.
+const LEGEND_LINE = /^(TRUE|FALSE|NOT GIVEN|YES|NO)\s+(if\b.+)$/;
+
+/**
+ * Sentences the paper sets as their own paragraph even when the source text
+ * runs them on: "…in Reading Passage 1? In boxes 1–4 on your answer sheet,
+ * choose". Split before them so the eye lands on the task, then the how.
+ */
+const OWN_PARAGRAPH =
+  /\s+(?=(?:In boxes|On lines|Write the correct|Write your answers|Write the appropriate|There are more|You may use|NB\b))/g;
+
+type InstructionBlock =
+  | { kind: "text"; text: string }
+  | { kind: "example"; text: string }
+  | { kind: "legend"; rows: { key: string; text: string }[] };
+
+export function parseInstructionBlocks(text: string): InstructionBlock[] {
+  const blocks: InstructionBlock[] = [];
+  const lines = text
+    .split(/\n+/)
+    .flatMap((l) => l.split(OWN_PARAGRAPH))
+    .map((l) => l.trim())
+    .filter(Boolean);
+  for (const line of lines) {
+    const legend = LEGEND_LINE.exec(line);
+    if (legend) {
+      const row = { key: legend[1], text: legend[2] };
+      const last = blocks[blocks.length - 1];
+      if (last?.kind === "legend") last.rows.push(row);
+      else blocks.push({ kind: "legend", rows: [row] });
+    } else if (/^example(\s+answer)?:?$/i.test(line)) {
+      blocks.push({ kind: "example", text: line });
+    } else {
+      blocks.push({ kind: "text", text: line });
+    }
+  }
+  return blocks;
+}
+
+/**
+ * The instruction block as the paper lays it out: each sentence group on its
+ * own paragraph with air between them, and the TRUE / FALSE / NOT GIVEN key as
+ * a two-column legend — verdict bold italic, meaning italic — rather than
+ * three run-on lines.
+ */
+export function InstructionBlocks({
+  text,
+  className,
+}: {
+  text: string;
+  className?: string;
+}) {
+  const blocks = parseInstructionBlocks(text);
+  return (
+    <div className={className}>
+      {blocks.map((b, i) => {
+        const gap = i === 0 ? undefined : "mt-[14px]";
+        if (b.kind === "legend") {
+          return (
+            <dl
+              key={i}
+              className={`grid grid-cols-[max-content_1fr] gap-x-[28px] gap-y-[4px] ${gap ?? ""}`}
+            >
+              {b.rows.map((r) => (
+                <React.Fragment key={r.key}>
+                  <dt className="font-bold italic">{r.key}</dt>
+                  <dd className="italic">{r.text}</dd>
+                </React.Fragment>
+              ))}
+            </dl>
+          );
+        }
+        if (b.kind === "example") {
+          return (
+            <p key={i} className={`font-bold ${gap ?? ""}`}>
+              {b.text}
+            </p>
+          );
+        }
+        return (
+          <p key={i} className={gap}>
+            {renderInstructions(b.text)}
+          </p>
+        );
+      })}
+    </div>
+  );
 }

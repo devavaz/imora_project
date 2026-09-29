@@ -253,6 +253,8 @@ export interface CourseBookCardProps {
   done: number;
   locked: boolean;
   isFree: boolean;
+  /** Drop the caption under the cover, for a page that already prints the title beside it. */
+  hideCaption?: boolean;
 }
 
 export function CourseBookCard({
@@ -267,6 +269,7 @@ export function CourseBookCard({
   done,
   locked,
   isFree,
+  hideCaption = false,
 }: CourseBookCardProps) {
   const meta = SKILL_META[skillKey] ?? SKILL_META.start;
   const pct = total ? Math.round((done / total) * 100) : 0;
@@ -602,6 +605,7 @@ export function CourseBookCard({
           gives a book, and it is all this needs: the blurb and the second
           progress bar came off, because the cover carries the subject and
           three renderings of "how far along am I" in one tile is furniture. */}
+      {!hideCaption && (
       <div className="mt-4 space-y-1 px-0.5">
         <p className="line-clamp-2 text-[13px] font-semibold leading-snug tracking-tight text-foreground">
           {course.title}
@@ -638,6 +642,7 @@ export function CourseBookCard({
           </div>
         )}
       </div>
+      )}
     </Link>
   );
 }

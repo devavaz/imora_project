@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   computePracticeAccuracy,
   computeSkillStats,
-  formatSessionScore,
 } from "./skill-stats";
 import type { SessionFingerprint } from "./aggregates";
 
@@ -74,14 +73,5 @@ describe("computePracticeAccuracy", () => {
     expect(acc.questionTypes).toHaveLength(1);
     expect(acc.questionTypes[0].accuracy).toBe(80);
     expect(acc.criteria[0].band).toBe(6.5);
-  });
-});
-
-describe("formatSessionScore", () => {
-  it("formats objective and band scores", () => {
-    expect(
-      formatSessionScore({ correct_count: 8, total_questions: 10 }),
-    ).toBe("8/10 · 80%");
-    expect(formatSessionScore({ band_estimate: 6.5 })).toBe("Band 6.5");
   });
 });

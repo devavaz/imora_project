@@ -10,7 +10,7 @@
  *
  * **The schedule itself now lives in `lib/srs/leitner.ts`** — boxes, intervals
  * and what a rating does to them, none of which ever knew it was looking at a
- * word. `/grammar` schedules exercises on that same core. Everything it owns is
+ * word. Everything it owns is
  * re-exported from here under the names this module has always published, so
  * every importer is untouched; what stays below is
  * the half that is genuinely about words — keying, deck summaries, and the

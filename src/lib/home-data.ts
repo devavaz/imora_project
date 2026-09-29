@@ -7,24 +7,14 @@
 import { db } from "@/lib/db";
 import { resolveProfile, type SessionUserLike } from "@/lib/profile-server";
 import {
-  buildDailyChallenges,
-  resolveChallengeProgress,
-  type SessionLike,
-} from "@/lib/challenges";
-import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
-import {
-  getDailyDrillTypeCounts,
-  getListeningDrillTypeCounts,
-} from "@/data/drills/counts";
-import {
   AGGREGATES_COLLECTION,
   RECENT_DOC,
-  RECENT_SESSIONS_LIMIT,
-  SKILLS_DOC,
-  toFingerprint,
   type SessionFingerprint,
 } from "@/lib/aggregates";
+import { backfillRecentSessions } from "@/lib/recent-sessions";
 import { planStamp } from "@/lib/planner/stamp";
+import { fetchPlanDay, type DayPlanRow } from "@/lib/planner/stamp.server";
+import { uniqueTaskIds, type TaskMap } from "@/lib/planner/plan";
 import { isUnavailablePlanTaskHref } from "@/data/cambridge/retired";
 import {
   computePracticeAccuracy,
@@ -40,8 +30,6 @@ export type HomePayload = {
   profile: Record<string, unknown>;
   activeCourse: Record<string, unknown> | null;
   dailyActivity: { problemsSolved: number; lessonsCompleted: number };
-  challenges: ReturnType<typeof buildDailyChallenges>;
-  challengeProgress: ReturnType<typeof resolveChallengeProgress>["progress"];
   skillBands: SkillStats["skillBands"];
   skillMeta: Record<SkillKey, SkillMeta>;
   overallBand: number | null;
@@ -62,6 +50,10 @@ export type HomePayload = {
   dailyStudy: { date: string; label: string; minutes: number }[];
   timezone: string;
   localDate: string;
+  /** `tasks` holds **today only** (`localDate`), never the whole plan — see
+   *  `fetchPlanDay`. Nothing may seed the `["planner"]` cache from it: the
+   *  planner page PUTs its copy back whole, and a one-day copy would erase
+   *  the rest of the week. */
   planner: { tasks: Record<string, unknown>; config: unknown; updatedAt: string | null };
 };
 
@@ -87,6 +79,28 @@ function scrubRetiredPlanTasks(
     if (kept.length > 0) out[day] = kept;
   }
   return out;
+}
+
+/**
+ * The payload's `planner` from a `fetchPlanDay` row: today's tasks with ids
+ * repaired and retired links dropped, the config, and the version stamp.
+ * `row.tasks` is usually `{ [today]: list }` already; it is the whole map only
+ * for a plan with repeated ids, which `uniqueTaskIds` must see whole before
+ * today is cut out of it.
+ */
+export function homePlanner(row: DayPlanRow | null, today: string): HomePayload["planner"] {
+  const repaired = uniqueTaskIds((row?.tasks ?? {}) as TaskMap) as Record<string, unknown>;
+  return {
+    tasks: scrubRetiredPlanTasks({ [today]: repaired[today] }),
+    config: row?.config ?? null,
+    // Baseline for the cross-device version check: the home payload is where
+    // the web's Today's Route gets its plan, so it is where the client learns
+    // which revision it is holding. Without it, the first focus check after a
+    // long idle has nothing to compare against and silently does nothing.
+    updatedAt: planStamp(
+      row ? { updated_at: row.updated_at, generated_at: row.generated_at } : null,
+    ),
+  };
 }
 
 /** The dashboard's week: seven local calendar days ending today. One
@@ -140,21 +154,16 @@ async function loadHomePayload(user: SessionUserLike): Promise<HomePayload> {
 
   const profileRef = db.collection("profiles").doc(uid);
   const recentRef = profileRef.collection(AGGREGATES_COLLECTION).doc(RECENT_DOC);
-  const skillsRef = profileRef.collection(AGGREGATES_COLLECTION).doc(SKILLS_DOC);
 
   // Two round trips, not three. Everything that does not need the profile's
   // timezone goes in the first; the day-keyed reads go in the second, keyed
   // off the timezone the stored profile already carries. `resolveProfile`
   // only changes that timezone when it provisions a brand-new profile, so the
   // re-read below is the rare path.
-  const [profileDoc, recentDoc, dailyDrillCounts, listeningDrillCounts, planDoc] =
-    await Promise.all([
-      profileRef.get(),
-      recentRef.get(),
-      getDailyDrillTypeCounts(),
-      getListeningDrillTypeCounts(),
-      db.collection("study_plans").doc(uid).get(),
-    ]);
+  const [profileDoc, recentDoc] = await Promise.all([
+    profileRef.get(),
+    recentRef.get(),
+  ]);
 
   const rawProfile = profileDoc.exists ? profileDoc.data() : null;
   const tzHint = profileTimeZone(rawProfile);
@@ -175,28 +184,23 @@ async function loadHomePayload(user: SessionUserLike): Promise<HomePayload> {
     return byDay;
   };
 
-  const [profileData, weekHint] = await Promise.all([
+  // The plan is day-keyed too, so it rides in this second round trip: only
+  // today's tasks are read, not the whole plan body (`fetchPlanDay`).
+  const [profileData, weekHint, planHint] = await Promise.all([
     resolveProfile(user, profileDoc),
     readWeek(todayHint).catch((e) => {
       console.error("dailyActivity week read failed:", e);
       return new Map<string, Record<string, unknown>>();
     }),
+    fetchPlanDay(uid, todayHint),
   ]);
 
   const tz = profileTimeZone(profileData);
   const today = localDateString(tz);
-  const week = today === todayHint ? weekHint : await readWeek(today);
-
-  // "Opened the app today" — the one activity signal nothing else records:
-  // `last_active_date` moves only on practice and `lastLoginDate` only on a
-  // streak claim. The daily coach note reads it to skip students who have
-  // drifted away (`isRecentlyActive`). One write per student per day.
-  if (profileData.last_seen_date !== today) {
-    profileData.last_seen_date = today;
-    profileRef
-      .set({ last_seen_date: today }, { merge: true })
-      .catch((e) => console.error("last_seen_date stamp failed:", e));
-  }
+  const [week, planRow] =
+    today === todayHint
+      ? [weekHint, planHint]
+      : await Promise.all([readWeek(today), fetchPlanDay(uid, today)]);
 
   const days = weekDays(today);
   const activityData = week.get(today) ?? {};
@@ -207,44 +211,12 @@ async function loadHomePayload(user: SessionUserLike): Promise<HomePayload> {
     lessonSecondsByDay[day] = Number(data.lessonSeconds) || 0;
   }
 
-  const planData = planDoc.exists
-    ? (planDoc.data() as { tasks?: Record<string, unknown>; config?: unknown })
-    : null;
-  const planner = {
-    tasks: scrubRetiredPlanTasks((planData?.tasks ?? {}) as Record<string, unknown>),
-    config: planData?.config ?? null,
-    // Baseline for the cross-device version check: the home payload is where
-    // the web's Today's Route gets its plan, so it is where the client learns
-    // which revision it is holding. Without it, the first focus check after a
-    // long idle has nothing to compare against and silently does nothing.
-    updatedAt: planStamp(planData as Record<string, unknown> | null),
-  };
+  const planner = homePlanner(planRow, today);
 
   let sessionDatas: SessionFingerprint[] = recentDoc.exists
     ? ((recentDoc.data()?.sessions as SessionFingerprint[]) ?? [])
     : [];
-  if (!recentDoc.exists) {
-    const snap = await db
-      .collection("practice_sessions")
-      .where("user_id", "==", uid)
-      .orderBy("completed_at", "desc")
-      .limit(RECENT_SESSIONS_LIMIT)
-      .get();
-    sessionDatas = snap.docs.map((d) => toFingerprint(d.data()));
-    recentRef
-      .set({ sessions: sessionDatas, updatedAt: new Date().toISOString() })
-      .catch((e) => console.error("recent-sessions backfill failed:", e));
-    skillsRef
-      .set(computeSkillStats(sessionDatas))
-      .catch((e) => console.error("skills backfill failed:", e));
-  }
-
-  const readingTypes = DRILL_TYPES.map((t) => t.type).filter(
-    (t) => (dailyDrillCounts[t] ?? 0) > 0,
-  );
-  const listeningTypes = LISTENING_DRILL_TYPES.map((t) => t.type).filter(
-    (t) => (listeningDrillCounts[t] ?? 0) > 0,
-  );
+  if (!recentDoc.exists) sessionDatas = await backfillRecentSessions(uid);
 
   // Always null: the dashboard never draws this, and the lookup hit a dead
   // `lessons/` tree (`lib/courses.ts`) plus a Neon collection nothing writes.
@@ -257,16 +229,9 @@ async function loadHomePayload(user: SessionUserLike): Promise<HomePayload> {
   const skillBands = liveSkillStats.skillBands;
   const skillMeta = liveSkillStats.skillMeta;
   const overallBand = liveSkillStats.overallBand;
-  const weakestSkill = liveSkillStats.weakestSkill;
 
-  const { questionTypes, criteria, weakestType } = computePracticeAccuracy(sessionDatas);
+  const { questionTypes, criteria } = computePracticeAccuracy(sessionDatas);
   const practiceAccuracy = { questionTypes, criteria };
-
-  const todaysChallenges = buildDailyChallenges(
-    today,
-    { readingTypes, listeningTypes },
-    { weakestSkill, weakestType },
-  );
 
   // Practice XP per local day. Not the weekly figure itself — that is the
   // `dailyActivity` counter (`lib/daily-xp.ts`), which also carries lesson and
@@ -275,7 +240,6 @@ async function loadHomePayload(user: SessionUserLike): Promise<HomePayload> {
   const sessionXpByDay: Record<string, number> = {};
   let dailySeconds = 0;
   const secondsByDay: Record<string, number> = {};
-  const todaysSessions: SessionLike[] = [];
   const recentSessions: HomePayload["recentSessions"] = [];
 
   for (const s of sessionDatas) {
@@ -291,10 +255,7 @@ async function loadHomePayload(user: SessionUserLike): Promise<HomePayload> {
       if (typeof s.xp_earned === "number" && s.xp_earned > 0) {
         sessionXpByDay[day] = (sessionXpByDay[day] ?? 0) + s.xp_earned;
       }
-      if (day === today) {
-        dailySeconds += secs;
-        todaysSessions.push(s as SessionLike);
-      }
+      if (day === today) dailySeconds += secs;
     }
     if (recentSessions.length < 6) {
       recentSessions.push({
@@ -310,11 +271,6 @@ async function loadHomePayload(user: SessionUserLike): Promise<HomePayload> {
   const weeklyXp = sumWeeklyXp(days, week, sessionXpByDay);
   const dailyMinutes = Math.round((dailySeconds + (lessonSecondsByDay[today] ?? 0)) / 60);
 
-  const { remaining: challenges, progress: challengeProgress } = resolveChallengeProgress(
-    todaysChallenges,
-    todaysSessions,
-  );
-
   const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const dailyStudy = days.map((key) => ({
     date: key,
@@ -326,8 +282,6 @@ async function loadHomePayload(user: SessionUserLike): Promise<HomePayload> {
     profile: profileData,
     activeCourse,
     dailyActivity: { problemsSolved, lessonsCompleted },
-    challenges,
-    challengeProgress,
     skillBands,
     skillMeta: skillMeta as Record<SkillKey, SkillMeta>,
     overallBand,

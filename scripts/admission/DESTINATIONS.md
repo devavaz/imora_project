@@ -1,5 +1,13 @@
 # Destination plates — the image brief
 
+> **Superseded 2026-09-29.** The shelf is now one painted set: soft gouache,
+> golden-hour light from the upper left, generated as a single ChatGPT series
+> (1536 × 1024 transparent PNG, subject on the bottom 60%, top 40% empty) and
+> built with `build-destination-plates.mjs`. The card sky is a shared
+> golden-hour gradient (`scene-tones.ts`), not the flag wash described below,
+> and the primers have plates of their own (`foundation`, `application-path`).
+> The rest of this brief records the earlier flat, flag-coloured set.
+
 Thirty **transparent PNGs**, one per `/admission` destination. Each is three
 things standing together — the country's **flag**, its **landmark**, and **one
 more thing worth knowing it for** — cut out, with no background of any kind,
@@ -257,3 +265,20 @@ drawn wide — filling the frame's width, using little of its height.
 **Hong Kong is a skyline, not one building.** The Bank of China Tower leads,
 but a single tower is not that city. Draw the cluster; keep the braced
 triangles legible, since that is the shape the silhouette is recognised by.
+
+## Page banners
+
+The wide painted header on `/admission/packages/<slug>` is a separate set:
+a full scene at 4:1, open sky on the left third for the title, the country's
+university setting on the right. Built with `build-package-banners.mjs`, which
+centre-crops to 4:1 and writes `public/admission/packages/<slug>-hero` as a
+1920/960 pair in AVIF and WebP. A package without the file keeps the plain
+header, so banners land one at a time.
+
+```bash
+npm run admission:banners -- --from=~/Desktop/country          # a folder named by package ("UNITED KINGDOM.png")
+npm run admission:banners -- ~/Desktop/italy.png --slug=italy  # one file
+npm run admission:banners -- --hero=public/admission/universities-hero.webp   # AVIF pair for an older banner
+```
+
+Still to paint: Italy, Latvia, Lithuania, Finland, and the application-path primer.

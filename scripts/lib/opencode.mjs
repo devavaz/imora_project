@@ -6,6 +6,8 @@
 //   UNI_CLI=codex      codex exec with web search on — the fallback that
 //                      finished the low-band batch when agy hit its cap
 //   UNI_CLI=opencode   opencode (https://opencode.ai), `websearch` + `webfetch`
+//   UNI_CLI=parallel   Parallel Task API (paid, per run, no account cap) —
+//                      see scripts/lib/parallel.mjs; needs PARALLEL_API_KEY
 //   UNI_MODEL          model id inside the chosen CLI (`agy models`, or
 //                      provider/model for opencode); unset = the CLI's default.
 //                      For codex the model comes from KASB_MODEL, because that
@@ -44,6 +46,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { runCoursesCli } from "../courses/cli.mjs";
 import { runCli as runKasbCli } from "../kasb/cli.mjs";
@@ -53,8 +56,10 @@ const BIN = process.env.OPENCODE_BIN || "opencode";
 /** Which CLI carries the research: "agy" (default) or "opencode". */
 export const RESEARCH_CLI = (process.env.UNI_CLI || "agy").toLowerCase();
 
-if (!["agy", "opencode", "codex"].includes(RESEARCH_CLI)) {
-  throw new Error(`UNI_CLI must be "agy", "codex" or "opencode", not "${RESEARCH_CLI}"`);
+if (!["agy", "opencode", "codex", "parallel"].includes(RESEARCH_CLI)) {
+  throw new Error(
+    `UNI_CLI must be "agy", "codex", "opencode" or "parallel", not "${RESEARCH_CLI}"`,
+  );
 }
 
 /**
@@ -76,6 +81,9 @@ export function opencodeModel() {
 /** Human-readable "cli/model" for the run banner. */
 export function researchModel() {
   if (RESEARCH_CLI === "opencode") return `opencode ${process.env.UNI_MODEL || DEFAULT_MODEL}`;
+  if (RESEARCH_CLI === "parallel") {
+    return `parallel ${process.env.UNI_PARALLEL_PROCESSOR || "core"}`;
+  }
   if (RESEARCH_CLI === "codex") return `codex ${process.env.KASB_MODEL || "(default model)"}`;
   return `agy ${process.env.UNI_MODEL || "(default model)"}`;
 }
@@ -85,6 +93,17 @@ export function researchModel() {
  * line rather than as forty identical spawn errors an hour into a shard.
  */
 export function assertResearchCli() {
+  if (RESEARCH_CLI === "parallel") {
+    if (!process.env.PARALLEL_API_KEY) {
+      try {
+        process.loadEnvFile(new URL("../../.env.local", import.meta.url));
+      } catch {
+        /* reported below */
+      }
+    }
+    if (!process.env.PARALLEL_API_KEY) throw new Error("PARALLEL_API_KEY is not set (.env.local).");
+    return;
+  }
   if (RESEARCH_CLI === "opencode") return assertOpencode();
   if (RESEARCH_CLI === "codex") {
     try {
@@ -111,6 +130,21 @@ export function assertResearchCli() {
 export function runResearch(promptText, opts = {}) {
   if (RESEARCH_CLI === "opencode") {
     return runOpencode(promptText, { ...opts, model: opts.model || process.env.UNI_MODEL });
+  }
+  if (RESEARCH_CLI === "parallel") {
+    /* The API is async and this runner is not; the helper is its own CLI. */
+    return execFileSync(
+      process.execPath,
+      [fileURLToPath(new URL("./parallel.mjs", import.meta.url)), opts.parallelSchema || "record"],
+      {
+        input: promptText,
+        encoding: "utf8",
+        timeout: (opts.timeoutMs ?? 900_000) + 60_000,
+        maxBuffer: 16 * 1024 * 1024,
+        stdio: ["pipe", "pipe", "inherit"],
+        env: { ...process.env, UNI_RESEARCH_TIMEOUT_MS: String(opts.timeoutMs ?? 900_000) },
+      },
+    );
   }
   if (RESEARCH_CLI === "codex") {
     return runKasbCli(promptText, { timeoutMs: opts.timeoutMs ?? 600_000, cli: "codex" });
@@ -238,6 +272,10 @@ export function runOpencode(promptText, opts = {}) {
 export function runResearchJson(promptText, { validate, attempts = 3, ...opts } = {}) {
   let lastError;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    /* Say why the last attempt was thrown out. A research attempt costs
+       minutes (and on Parallel, money), and a run that retries in silence
+       looks exactly like one that is hung. */
+    if (attempt > 1) console.warn(`  attempt ${attempt - 1} rejected: ${lastError}`);
     const suffix =
       attempt === 1
         ? ""

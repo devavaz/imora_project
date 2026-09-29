@@ -6,6 +6,8 @@ import { sessionSize } from "@/data/drills/productive/session";
 import { allWritingSamples } from "@/data/writing/samples";
 import { overallFromCriteria } from "@/lib/ielts-rubric";
 import { ogImages } from "@/lib/og";
+import { canUseProFeature } from "@/lib/pro/session";
+import { freeWritingSampleIds } from "@/lib/pro/writing";
 
 export const metadata: Metadata = {
   title: "IELTS Writing Drills | Imora",
@@ -42,12 +44,15 @@ async function typeSizes(): Promise<Record<string, number>> {
  * The band is the mean of the four criteria — derived, exactly as the sample
  * page derives it, so the strip and the essay can never disagree.
  */
-function sampleLinks(): SampleLink[] {
+function sampleLinks(isPro: boolean): SampleLink[] {
+  const free = freeWritingSampleIds(allWritingSamples());
   return allWritingSamples().map((s) => ({
     id: s.id,
     type: s.type,
     typeLabel: findTaskType(2, s.type)?.label ?? "Task 2",
     band: overallFromCriteria(s.criteria.map((c) => c.band)),
+    isFree: free.has(s.id),
+    locked: !isPro && !free.has(s.id),
   }));
 }
 
@@ -61,7 +66,12 @@ export default async function WritingDrillsPage({
   return (
     <div className="min-h-screen bg-background text-foreground flex-col transition-colors duration-300">
       <Navbar />
-      <ProductiveHub skill="writing" tab={active} samples={sampleLinks()} sizes={await typeSizes()} />
+      <ProductiveHub
+        skill="writing"
+        tab={active}
+        samples={sampleLinks(await canUseProFeature())}
+        sizes={await typeSizes()}
+      />
     </div>
   );
 }

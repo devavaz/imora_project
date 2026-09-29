@@ -135,14 +135,20 @@ export function useSpeech() {
  * and Safari fire boundary events; where a voice does not, the caller's
  * highlight simply stays on the first word).
  */
-export function speak(text: string, opts: { rate?: number; onWord?: (charIndex: number) => void } = {}): Promise<void> {
+export function speak(
+  text: string,
+  opts: { rate?: number; onWord?: (charIndex: number) => void; female?: boolean } = {},
+): Promise<void> {
   return new Promise((resolve) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return resolve();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "en-GB";
     u.rate = opts.rate ?? 0.95;
     const voices = window.speechSynthesis.getVoices();
-    const en = voices.find((v) => /en-GB/i.test(v.lang)) ?? voices.find((v) => /^en/i.test(v.lang));
+    const en =
+      (opts.female && femaleVoice(voices)) ||
+      voices.find((v) => /en-GB/i.test(v.lang)) ||
+      voices.find((v) => /^en/i.test(v.lang));
     if (en) u.voice = en;
     if (opts.onWord) {
       u.onboundary = (e) => {
@@ -154,6 +160,27 @@ export function speak(text: string, opts: { rate?: number; onWord?: (charIndex: 
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(u);
   });
+}
+
+/**
+ * A woman's English voice, for a speaker drawn as one.
+ *
+ * The first en-GB voice is usually a man's — "Daniel" on every Mac and
+ * iPhone — so the examiner used to ask in a voice that did not match her
+ * face. The Web Speech API reports no gender, so this goes by the names the
+ * platforms actually ship, preferring British, then the neural voices
+ * (Edge's "Online (Natural)", Apple's "Enhanced"/"Premium"), which sound far
+ * less like a machine than the compact defaults.
+ */
+const FEMALE = /female|sonia|libby|maisie|hazel|susan|kate|serena|stephanie|martha|fiona|moira|karen|tessa|samantha|ava|allison|zira|aria|jenny/i;
+const MALE = /\bmale|daniel|arthur|george|ryan|oliver|thomas|james|alex|fred|david|mark|guy/i;
+
+function femaleVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  const score = (v: SpeechSynthesisVoice) =>
+    (/en-GB/i.test(v.lang) ? 4 : 0) + (/natural|online|enhanced|premium/i.test(v.name) ? 2 : 0);
+  return voices
+    .filter((v) => /^en/i.test(v.lang) && FEMALE.test(v.name) && !MALE.test(v.name.replace(/female/i, "")))
+    .sort((a, b) => score(b) - score(a))[0];
 }
 
 export function stopSpeaking() {

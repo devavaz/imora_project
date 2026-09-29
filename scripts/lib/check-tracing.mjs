@@ -30,8 +30,6 @@ const APP = join(ROOT, ".next/server/app");
 /** Directories a runtime `fs` read may point at. */
 const FS_ROOTS = [
   "src/data/cambridge/books",
-  "src/data/curriculum/lessons",
-  "src/data/curriculum/exercises",
   "src/data/tts/timings",
 ];
 

@@ -33,6 +33,8 @@ import type { ProductiveKind, ProductiveSkill } from "@/data/drills/productive/k
 import { TASK1_TYPES, TASK2_TYPES } from "@/data/drills/productive/task-types";
 import { hasTypePreview, PreviewBanner, TypePreview } from "@/components/drills/productive/type-preview";
 import { hasSpeakingPreview, SpeakingArt } from "@/components/drills/productive/speaking-preview";
+import { AccessBadge } from "@/components/ProPaywall";
+import { pricingHref } from "@/lib/pro/return-path";
 import { cn } from "@/lib/utils";
 
 export type WritingTab = "task-1" | "task-2";
@@ -75,8 +77,8 @@ const ICON: Record<string, Icon> = {
  * (`task-player.tsx`) — so a generic third tab was one screen short of
  * where the reader already was.
  *
- * Speaking used to render from here too, on the same card grid. It has its
- * own page now (`app/drills/speaking/speaking-hub.tsx`): the two skills are
+ * Speaking used to render from here too, on the same card grid, until it
+ * moved to its own page (since retired for `/examiner-room`): the two skills are
  * not shaped alike — a paper of two tasks and twelve question types is a
  * grid, one fourteen-minute conversation in three parts is a line — and
  * sharing a component was forcing the second into the first's shape.
@@ -101,6 +103,10 @@ export type SampleLink = {
   typeLabel: string;
   /** Derived from the criteria, never authored. */
   band: number;
+  /** The first sample of each type is free (`freeWritingSampleIds`). */
+  isFree: boolean;
+  /** Decided on the server: not free and the reader is not Pro. */
+  locked: boolean;
 };
 
 export function ProductiveHub({
@@ -199,7 +205,11 @@ function MarkedSamples({ samples }: { samples: SampleLink[] }) {
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {samples.map((s) => (
-          <Link key={s.id} href={`/drills/writing/task-2/samples/${s.id}`} className="group block">
+          <Link
+            key={s.id}
+            href={s.locked ? pricingHref("/drills/writing?tab=task-2") : `/drills/writing/task-2/samples/${s.id}`}
+            className="group block"
+          >
             <Card className="transition-all duration-200 hover:border-brand-primary/15 hover:ring-brand-primary/25 group-hover:shadow-md">
               <CardContent className="flex items-center gap-4 py-4">
                 <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg bg-brand-primary/10 text-brand-primary">
@@ -207,9 +217,12 @@ function MarkedSamples({ samples }: { samples: SampleLink[] }) {
                   <span className="text-[9px] font-medium uppercase tracking-wider opacity-70">band</span>
                 </div>
                 <div className="min-w-0 flex-1 space-y-0.5">
-                  <h4 className="truncate text-[15px] font-semibold leading-snug tracking-tight text-foreground transition-colors group-hover:text-brand-primary">
-                    {s.typeLabel}
-                  </h4>
+                  <div className="flex items-center gap-2">
+                    <h4 className="truncate text-[15px] font-semibold leading-snug tracking-tight text-foreground transition-colors group-hover:text-brand-primary">
+                      {s.typeLabel}
+                    </h4>
+                    <AccessBadge locked={s.locked} isFree={s.isFree} />
+                  </div>
                   <p className="text-xs leading-relaxed text-muted-foreground/75">
                     Every mark explained — the errors, the linking and the phrases worth stealing.
                   </p>

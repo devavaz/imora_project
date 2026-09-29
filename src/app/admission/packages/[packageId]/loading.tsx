@@ -7,11 +7,11 @@ function Bar({ className }: { className?: string }) {
 }
 
 /**
- * Mirrors `package-client.tsx`: back link, flag + title header, the sources
- * strip, the "Curriculum" heading with its done-count pill, the lesson
- * timeline, and the enrol CTA under it. The timeline is a rail with 40px
- * nodes, not the bordered list this drew for a release after the path
- * replaced it.
+ * Mirrors `package-client.tsx`: back link, the banner header, the sources
+ * strip, the "Curriculum" heading with its done-count pill, and the lesson
+ * timeline. The timeline is a rail with 40px nodes, not the bordered list
+ * this drew for a release after the path replaced it; and the page ends
+ * there — the enrol card this used to draw under it is gone.
  */
 export default function PackageLessonsLoading() {
   return (
@@ -20,14 +20,10 @@ export default function PackageLessonsLoading() {
       <div className={PAGE_SHELL_CLASS}>
         <Bar className="h-4 w-28" />
 
-        {/* Header — flag chip, title, tagline */}
-        <div className="flex items-start gap-3.5">
-          <Bar className="mt-1 h-[30px] w-[45px] shrink-0 rounded" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <Bar className="h-7 w-48" />
-            <Bar className="h-3 w-full max-w-md" />
-          </div>
-        </div>
+        {/* Header — the painted banner most packages now carry; the few
+            without one draw a shorter flag + title row, and the skeleton
+            follows the majority. */}
+        <Bar className="h-[200px] w-full rounded-[24px] sm:h-[240px]" />
 
         {/* Sources strip */}
         <Bar className="h-11 w-full rounded-xl" />
@@ -39,9 +35,6 @@ export default function PackageLessonsLoading() {
         </div>
 
         <LessonPathSkeleton rows={8} />
-
-        {/* Enrol CTA */}
-        <Bar className="h-[86px] w-full rounded-xl" />
       </div>
     </div>
   );

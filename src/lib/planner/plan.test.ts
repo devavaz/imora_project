@@ -7,6 +7,7 @@ import {
   generatePlan,
   intensityFromWeeklyXp,
   mergePlans,
+  uniqueTaskIds,
   pathHeadline,
   phaseForDay,
   planPreview,
@@ -413,7 +414,7 @@ describe("generatePlan — what it schedules", () => {
     // Lessons and graded answers could not appear in a plan at all before.
     expect(tasks.some((t) => t.href.startsWith("/courses/"))).toBe(true);
     expect(tasks.some((t) => t.href.startsWith("/drills/writing/"))).toBe(true);
-    expect(tasks.some((t) => t.href.startsWith("/drills/speaking/"))).toBe(true);
+    expect(tasks.some((t) => t.href === "/roadmap?open=speaking")).toBe(true);
   });
 
   it("only offers a paper the book actually carries", () => {
@@ -431,7 +432,11 @@ describe("generatePlan — what it schedules", () => {
     const map = generatePlan(baseConfig({ weeks: 8, includeWeekends: true }), [], ctx);
     const days = Object.keys(map)
       .sort()
-      .map((k) => map[k].filter((t) => t.questionType).map((t) => `${t.type}:${t.questionType}`));
+      // Speaking is the Speaking room alone — one type, built to be returned
+      // to daily — so only the skills with a choice of types are held to this.
+      .map((k) =>
+        map[k].filter((t) => t.questionType && t.type !== "speaking").map((t) => `${t.type}:${t.questionType}`),
+      );
     for (let i = 1; i < days.length; i++) {
       for (const q of days[i]) {
         expect(days[i - 1].includes(q), `${q} repeated on day ${i}`).toBe(false);
@@ -476,18 +481,18 @@ describe("generatePlan — what it schedules", () => {
     expect(readingTypes.size).toBeGreaterThan(1);
   });
 
-  it("aims writing and speaking practice at the lowest graded criterion", () => {
+  it("aims writing practice at the lowest graded criterion", () => {
     const tasks = flat(
       generatePlan(baseConfig({ weeks: 6, intensity: "intense" }), [], {
         ...ctx,
         criteria: [
-          { name: "Pronunciation", band: 5 },
+          { name: "Task Achievement", band: 5 },
           { name: "Lexical Resource", band: 7 },
         ],
       }),
     );
-    const speaking = tasks.filter((t) => t.type === "speaking" && t.criterion);
-    expect(speaking.some((t) => t.criterion === "Pronunciation")).toBe(true);
+    const writing = tasks.filter((t) => t.type === "writing" && t.criterion);
+    expect(writing.some((t) => t.criterion === "Task Achievement")).toBe(true);
   });
 
   it("does not hand back work already finished", () => {
@@ -529,6 +534,44 @@ describe("generatePlan — what it schedules", () => {
   });
 });
 
+describe("uniqueTaskIds", () => {
+  const t = (id: string, title = id): PlanTask => ({
+    id,
+    title,
+    type: "reading",
+    timeEstimate: "20m",
+    href: `/drills/x?t=${title}`,
+  });
+
+  it("hands back the same map when no id repeats", () => {
+    const tasks: TaskMap = { "2026-09-27": [t("a"), t("b")] };
+    expect(uniqueTaskIds(tasks)).toBe(tasks);
+  });
+
+  it("keeps the first holder of an id and suffixes the rest", () => {
+    const tasks: TaskMap = {
+      "2026-09-27": [t("wk-0", "done"), t("wk-1"), t("wk-0", "fresh")],
+    };
+    expect(uniqueTaskIds(tasks)["2026-09-27"].map((x) => [x.id, x.title])).toEqual([
+      ["wk-0", "done"],
+      ["wk-1", "wk-1"],
+      ["wk-0-2", "fresh"],
+    ]);
+  });
+
+  it("never mints an id another task already has", () => {
+    const tasks: TaskMap = { "2026-09-27": [t("a"), t("a-2"), t("a", "second a")] };
+    expect(uniqueTaskIds(tasks)["2026-09-27"].map((x) => x.id)).toEqual(["a", "a-2", "a-3"]);
+  });
+
+  it("gives a read and a write the same ids, whatever order the days arrive in", () => {
+    const a: TaskMap = { "2026-09-28": [t("x", "later")], "2026-09-27": [t("x", "earlier")] };
+    const b: TaskMap = { "2026-09-27": [t("x", "earlier")], "2026-09-28": [t("x", "later")] };
+    expect(uniqueTaskIds(a)).toEqual(uniqueTaskIds(b));
+    expect(uniqueTaskIds(a)["2026-09-27"][0].id).toBe("x");
+  });
+});
+
 describe("mergePlans", () => {
   const task = (id: string, over: Partial<PlanTask> = {}): PlanTask => ({
     id,
@@ -538,6 +581,19 @@ describe("mergePlans", () => {
     minutes: 20,
     href: `/drills/x?id=${id}`,
     ...over,
+  });
+
+  it("never lets a fresh task reuse the id of one it keeps", () => {
+    // A re-plan mints the same positional ids it minted last time.
+    const existing: TaskMap = {
+      "2026-07-10": [task("wk-2026-07-10-0", { done: true, href: "/drills/x?id=a" })],
+    };
+    const fresh: TaskMap = {
+      "2026-07-10": [task("wk-2026-07-10-0", { href: "/drills/x?id=b" }), task("wk-2026-07-10-1")],
+    };
+    const ids = Object.values(mergePlans(existing, fresh, "2026-07-06")).flat().map((t) => t.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toEqual(["wk-2026-07-10-0", "wk-2026-07-10-0-2", "wk-2026-07-10-1"]);
   });
 
   it("keeps the past exactly as it was", () => {
@@ -586,6 +642,6 @@ describe("defaultTaskHref", () => {
     expect(defaultTaskHref("listening")).toBe("/drills/listening");
     expect(defaultTaskHref("reading")).toBe("/drills/reading");
     expect(defaultTaskHref("writing")).toBe("/drills/writing");
-    expect(defaultTaskHref("speaking")).toBe("/drills/speaking");
+    expect(defaultTaskHref("speaking")).toBe("/roadmap?open=speaking");
   });
 });

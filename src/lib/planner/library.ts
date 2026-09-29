@@ -66,6 +66,8 @@ export interface PickRequest {
   phase: Phase;
   /** 0-based study-day index — what spacing and interleaving are measured in. */
   dayIdx: number;
+  /** Only items this returns true for are candidates — e.g. "passage 2 only". */
+  accept?: (item: PlanItem) => boolean;
 }
 
 /** How many parts a paper needs before it counts as the whole thing. */
@@ -355,10 +357,13 @@ export class PlanLibrary {
     this.put(
       "speaking",
       "drill",
-      SPEAKING_KINDS.filter((k) => !k.href).map((k) => ({
+      // Only the Speaking room is still practised; it is the daily
+      // Challenge's Speaking step, and the other speaking kinds were retired
+      // with /drills/speaking.
+      SPEAKING_KINDS.filter((k) => k.slug === "examiner-room").map((k) => ({
         key: `speaking-kind:${k.slug}`,
         title: k.label,
-        href: `/drills/speaking/${k.slug}`,
+        href: "/roadmap?open=speaking",
         type: "speaking" as const,
         rung: "drill" as const,
         minutes: Math.max(3, k.minutes),
@@ -393,25 +398,24 @@ export class PlanLibrary {
     for (const skill of ["reading", "listening", "writing", "speaking"] as Skill[]) {
       const mine = lessons
         .filter((l) => l.skill === skill)
-        .sort((a, b) => (a.family === b.family ? a.order - b.order : a.family === "grammar" ? -1 : 1));
+        .sort((a, b) => (a.family === b.family ? a.order - b.order : a.family === "roadmap" ? -1 : 1));
       this.put(
         skill,
         "study",
         mine.map((l) => ({
           key: `lesson:${l.key}`,
-          title: l.family === "grammar" ? `Grammar: ${l.title}` : l.title,
+          title: l.family === "roadmap" ? `Challenge: ${l.title}` : l.title,
           href: l.href,
           type: skill,
           rung: "study" as const,
           minutes: Math.max(5, l.minutes),
           count: 1,
           unit: "tasks" as const,
-          // The grammar road is the IELTS grammar curriculum, and every node's
-          // rule line names what the structure costs in a paper. Naming the
-          // criterion it moves is what puts it in front of the reader whose
-          // Grammatical Range came back 5.5 — otherwise the road competes with
-          // the course shelf on nothing but recency and loses most weeks.
-          ...(l.family === "grammar" ? { criterion: "Grammatical Range & Accuracy" } : {}),
+          // Naming the criterion a lesson moves is what puts it in front of the
+          // reader whose band on that criterion came back low — otherwise the
+          // road competes with the course shelf on nothing but recency and
+          // loses most weeks.
+          ...(l.criterion ? { criterion: l.criterion } : {}),
           family: l.family,
         })),
       );
@@ -530,6 +534,7 @@ export class PlanLibrary {
     let bestScore = -Infinity;
 
     for (const item of pool) {
+      if (req.accept && !req.accept(item)) continue;
       let s = 0;
       const need = this.needFor(item);
 

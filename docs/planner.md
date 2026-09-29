@@ -178,7 +178,31 @@ hand-added task and every drag-and-drop went, and the progress chip reset to
 0% — a destructive action behind a button labelled like a refresh.
 `preserve: false` on the request opts out.
 
-## The setup dialog
+## Plan my week (what the dialog does now)
+
+The week has a fixed shape: **seven days, five practice days, then a full
+mock on each of the last two** (the Listening and Reading paper of the same
+test, no drills that day). The dialog asks four things: Listening drills a day
+(0–3), Reading drills a day (0–3), which Listening sections (1–4) and which
+Reading passages (1–3) to practise, each one timed on its own, taking turns
+across the practice days. There is also a vocabulary toggle. No day picker,
+skill picker or mock count. `src/lib/planner/week.ts` (`buildWeek`, tests in
+`week.test.ts`) turns the answers into slots and still asks
+`PlanLibrary.pick` for the items, with an `accept` filter to pin the section
+number. The route is `POST /api/planner/generate` with `mode: "week"`; the
+answers are stored as `config.week`, and answers saved by the older
+five-question dialog read back as defaults.
+
+**Nothing is generated for a new student.** Onboarding used to call the
+generator; it no longer does. `/planner` shows the empty week with a "Plan
+your first 7 days" card, and a student can write their own tasks onto any day.
+Hand-added tasks are saved `custom: true`, so a re-plan keeps them.
+
+The exam-horizon generator below (`generatePlan`, `planPreview`) is still in
+place for any caller that posts without `mode: "week"`, but the web UI no
+longer uses it.
+
+## The setup dialog (historical — replaced by Plan my week)
 
 `planPreview` shares `planStudyDays`, `phaseForDay`, `dayBudget` and
 `placeRehearsals` with the generator, so the horizon strip, the hours-a-week

@@ -1,7 +1,6 @@
 "use client";
 
-import { Sparkle, Lightbulb, Warning, CircleNotch, ArrowUpRight } from "@phosphor-icons/react";
-import Link from "next/link";
+import { Sparkle, Lightbulb, Warning, CircleNotch } from "@phosphor-icons/react";
 import type { GradeResult } from "@/lib/grade";
 import type { GradeStatus } from "@/hooks/useGrade";
 import { ProPaywall } from "@/components/ProPaywall";
@@ -189,43 +188,6 @@ export default function GradePanel({
             <ReportBullets items={grade.improvements} />
           </ReportSection>
         )}
-
-        {/* The join the report was missing.
-            A criterion comment naming "repeated subject-verb agreement slips"
-            used to end there: the reader was told what was wrong and left to
-            find the lesson themselves. These are the lessons, addressed —
-            `/grammar/<node>` opens the lesson on the reader's road.
-
-            Validated and titled on the server (`lib/grade.ts`), which is what
-            keeps the whole grammar node list out of this bundle: the panel
-            draws pairs it is handed and knows nothing of the curriculum. */}
-        {(() => {
-          const tags = grade.grammarLinks ?? [];
-          if (tags.length === 0) return null;
-          return (
-            <ReportSection
-              icon={<Sparkle size={15} weight="duotone" className="text-[#237302]" />}
-              heading={
-                tags.length === 1
-                  ? "Fix this"
-                  : `Fix these ${tags.length === 2 ? "two" : "three"}`
-              }
-            >
-              <div className="flex flex-wrap gap-1.5">
-                {tags.map(({ id, title: nodeTitle }) => (
-                  <Link
-                    key={id}
-                    href={`/grammar/${id}`}
-                    className="inline-flex items-center gap-1 rounded-lg bg-surface px-2.5 py-1.5 text-[12px] font-semibold text-foreground transition-colors hover:bg-[#ecf4e1]"
-                  >
-                    {nodeTitle}
-                    <ArrowUpRight size={12} weight="bold" className="text-muted" />
-                  </Link>
-                ))}
-              </div>
-            </ReportSection>
-          );
-        })()}
 
         <ReportFootnote>
           {mock

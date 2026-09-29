@@ -22,6 +22,7 @@ import {
   deactivateSubscription,
   type AdminGrantPlan,
 } from "@/lib/payments";
+import { markReferralConvertedToPro } from "@/lib/referrals/server";
 import {
   adminHelpText,
   isPlanToken,
@@ -237,6 +238,14 @@ export async function handleAdminProCommand(text: string): Promise<string> {
     }
 
     await activateSubscription(user.uid, plan, "admin");
+    // P2P transfers are turned into Pro here, so this is where a referred
+    // student becomes a purchase on their teacher's dashboard. Without the
+    // stamp they counted only while Pro lasted, then fell out of earnings.
+    try {
+      await markReferralConvertedToPro(user.uid);
+    } catch (e) {
+      console.error("[telegram admin] referral conversion stamp failed", e);
+    }
     const planLabel =
       plan === "lifetime"
         ? "Lifetime"

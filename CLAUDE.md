@@ -43,10 +43,10 @@ want; [`docs/architecture.md`](docs/architecture.md) is the one-page overview.
 | [`docs/books.md`](docs/books.md) | A book rather than fifteen articles: the spine, chapter budget, citations into the drill corpus, the frozen snapshot and `books:pull` / `books:validate` |
 | [`docs/career-and-admission.md`](docs/career-and-admission.md) | `/job`, the cited universities corpus, `/majors` and the ISCED-F join |
 | [`docs/accounts-and-analytics.md`](docs/accounts-and-analytics.md) | Analytics events, Pro gating, AI-grade quotas, invites, shared result cards, auth, XP and session recording |
-| [`docs/ai-coach.md`](docs/ai-coach.md) | The daily AI coach note, the shared student snapshot every AI feature reads, the coach voice, and the Gemini thinking-off helper |
+| [`docs/gemini.md`](docs/gemini.md) | The Gemini thinking-off helper every grader calls |
 | [`docs/runtime-and-reliability.md`](docs/runtime-and-reliability.md) | Region and database, pool and retry behaviour, error logging, content cache, rate limiting |
 | [`docs/planner.md`](docs/planner.md) | The study plan behind `/planner`: how a day is built, the minute budget, band-gap weighting, the item picker, rehearsals, and what a regenerate keeps |
-| [`docs/product-surfaces.md`](docs/product-surfaces.md) | The planner canvas and `/news` |
+| [`docs/product-surfaces.md`](docs/product-surfaces.md) | The day planner ("Today" panel) and `/news` |
 
 Two documents predate this split and are still the first thing to read for
 their area: [`content/README.md`](content/README.md) (the content rules
@@ -193,3 +193,13 @@ LEMONSQUEEZY_WEBHOOK_SECRET + LS_VARIANT_*
 
 See `.env.example` for the full list.
 
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

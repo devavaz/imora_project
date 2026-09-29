@@ -9,7 +9,6 @@ const PUBLIC_EXACT = new Set([
   "/pricing",
   "/admission",
   "/general",
-  "/general/grammar",
   "/partners",
   "/news",
   "/auth/action",
@@ -23,9 +22,8 @@ const PUBLIC_EXACT = new Set([
   "/drills/reading",
   "/drills/listening",
   "/drills/writing",
-  "/drills/speaking",
   "/courses",
-  "/grammar",
+  "/roadmap",
   "/vocabulary",
   "/podcast",
 ]);

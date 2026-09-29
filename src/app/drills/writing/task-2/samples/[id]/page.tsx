@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import MarkedSample from "@/components/writing/marked-sample";
 import { findTaskType } from "@/data/drills/productive/task-types";
 import {
+  allWritingSamples,
   getWritingSample,
   sampleText,
   writingSampleIds,
@@ -14,6 +15,8 @@ import {
   writingWordMinimum,
 } from "@/lib/ielts-rubric";
 import { ogImages } from "@/lib/og";
+import { canUseProFeature } from "@/lib/pro/session";
+import { freeWritingSampleIds } from "@/lib/pro/writing";
 
 type Params = { id: string };
 
@@ -66,6 +69,10 @@ export default async function MarkedSamplePage({
   const { id } = await params;
   const sample = getWritingSample(id);
   if (!sample) notFound();
+  // The first sample of each type is free; the hub marks the rest Pro.
+  if (!freeWritingSampleIds(allWritingSamples()).has(id) && !(await canUseProFeature())) {
+    redirect("/drills/writing?tab=task-2");
+  }
 
   const type = findTaskType(2, sample.type);
 

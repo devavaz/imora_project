@@ -9,13 +9,13 @@ import {
   ArrowRight,
   Star,
   Target,
-  Clock,
   BookOpen,
   PencilLine,
   CheckCircle,
   Flame,
   Shield,
   Gift,
+  GraduationCap,
   Headphones,
   Microphone,
   CalendarBlank,
@@ -27,12 +27,10 @@ import {
 import { useState, useEffect, useMemo, useRef, useCallback, Fragment } from "react";
 import dynamic from "next/dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { intensityFromWeeklyXp, type PlanTask, type TaskMap } from "@/lib/planner/plan";
+import type { PlanTask, TaskMap } from "@/lib/planner/plan";
 import { isUnavailablePlanTaskHref } from "@/data/cambridge/retired";
 import TodayRoute, { TILE } from "./today-route";
 import ProgressEdge from "@/components/home/progress-edge";
-import CoachStat from "@/components/home/coach-card";
-import { SKILL } from "@/components/ui/skill";
 import { homeQueryKey, usePlanSync, usePlanTaskToggle } from "./plan-sync";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import StatHoverCard, { type StatCardMode } from "@/components/home/StatHoverCard";
@@ -42,6 +40,8 @@ import {
   LessonsCard,
   StreakCard,
 } from "@/components/home/stat-cards";
+import { SkillRings } from "@/components/home/skill-rings";
+import { StudyCalendar } from "@/components/home/study-calendar";
 import StreakCounter from "@/components/StreakCounter";
 import { flyXp } from "@/components/XpFlyIn";
 import { playStreakUp } from "@/lib/sound";
@@ -116,39 +116,6 @@ const SKILLS: {
   { key: "writing", label: "Writing", icon: PencilLine, tint: "text-coral", bar: "bg-coral", href: "/tests?skill=Writing", verb: "Practise a Writing task" },
   { key: "speaking", label: "Speaking", icon: Microphone, tint: "text-emerald-500", bar: "bg-emerald-500", href: "/tests?skill=Speaking", verb: "Practise Speaking Part 2" },
 ];
-
-/** The API names its icon as a string; this is where that name becomes a glyph. */
-const CHALLENGE_ICON: Record<HomeChallenge["icon"], React.ElementType> = {
-  BookOpen,
-  Headphones,
-  PencilLine,
-  Microphone,
-};
-
-type HomeChallenge = {
-  id: string;
-  category: "reading" | "listening" | "writing" | "speaking";
-  title: string;
-  desc: string;
-  href: string;
-  icon: "BookOpen" | "Headphones" | "PencilLine" | "Microphone";
-  color: string;
-  bg: string;
-  xp: number;
-  personalized?: boolean;
-};
-
-type ChallengeProgress = {
-  done: number;
-  total: number;
-  completed: {
-    id: string;
-    title: string;
-    category: HomeChallenge["category"];
-    scoreLabel: string;
-    xpEarned: number;
-  }[];
-};
 
 type SkillMeta = {
   n: number;
@@ -227,8 +194,6 @@ type HomeActiveCourse = {
 type HomeQueryData = {
   profile: HomeProfile | null;
   activeCourse: HomeActiveCourse | null;
-  challenges: HomeChallenge[];
-  challengeProgress?: ChallengeProgress;
   dailyActivity?: { problemsSolved?: number; lessonsCompleted?: number };
   skillBands?: Record<SkillKey, number | null>;
   skillMeta?: Record<SkillKey, SkillMeta>;
@@ -277,22 +242,10 @@ function seedRelatedCaches(
       dailyActivity: data.dailyActivity ?? { problemsSolved: 0, lessonsCompleted: 0 },
     });
   }
-  if (data.planner) {
-    // Full PlannerData shape — CalendarPlanner crashes if `profile` is missing
-    // (data?.profile.examDate does not short-circuit when profile is undefined).
-    queryClient.setQueryData(["planner"], {
-      tasks: data.planner.tasks ?? {},
-      config: data.planner.config ?? null,
-      updatedAt: data.planner.updatedAt ?? null,
-      weakSkills: [],
-      profile: {
-        targetBand:
-          typeof data.profile?.targetBand === "number" ? data.profile.targetBand : null,
-        examDate:
-          typeof data.profile?.satTestDate === "string" ? data.profile.satTestDate : null,
-      },
-    });
-  }
+  // Deliberately not seeding `["planner"]` from `data.planner`: the home
+  // payload carries today's tasks only (`fetchPlanDay`), and `/planner` seeds
+  // its working copy from that cache and PUTs it back whole — a one-day seed
+  // would erase the rest of the week on the next edit there.
 }
 
 // Short motivational tails — one is picked at random on every visit so the
@@ -370,7 +323,7 @@ export default function HomeClient({
     refetchOnWindowFocus: false,
   });
 
-  // Skill balance / Daily Challenge / accuracy / plan ticks stay live after a
+  // Skill balance / accuracy / plan ticks stay live after a
   // practice write through `SessionRefresh` in `QueryProvider` — above the
   // router, so it also hears the sessions finished on a drill or exam page,
   // which is every one of them.
@@ -467,7 +420,6 @@ export default function HomeClient({
     [homeData?.skillMeta],
   );
   const overallBand = homeData?.overallBand ?? null;
-  const challengeProgress = homeData?.challengeProgress;
 
   // ── Practice accuracy — real sessions only (no sample placeholders) ──
   const perf = useMemo(() => {
@@ -563,48 +515,10 @@ export default function HomeClient({
       old ? { ...old, profile: { ...old.profile, ...patch } } : old,
     );
 
-    let planApplied = false;
-    try {
-      const res = await fetchWithSessionRetry("/api/planner/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          intensity: intensityFromWeeklyXp(v.weeklyXpGoal),
-          startDate: todayStr,
-        }),
-      });
-      if (res.ok) {
-        const generated = (await res.json()) as {
-          tasks?: TaskMap;
-          config?: unknown;
-          path?: { headline?: string | null };
-          profile?: { targetBand?: number | null; examDate?: string | null };
-        };
-        const tasks = generated.tasks ?? {};
-        const config = generated.config ?? null;
-        queryClient.setQueryData<HomeQueryData>(homeKey, (old) =>
-          old ? { ...old, planner: { tasks, config } } : old,
-        );
-        queryClient.setQueryData(["planner"], {
-          tasks,
-          config,
-          weakSkills: [],
-          profile: {
-            targetBand: generated.profile?.targetBand ?? v.targetBand,
-            examDate: generated.profile?.examDate ?? (v.satTestDate || null),
-          },
-        });
-        planApplied = true;
-        toast.success(generated.path?.headline ?? "Today's route is ready — tap Start.");
-      }
-    } catch {
-      /* goals are saved; they can still generate from /planner */
-    }
-
-    if (!planApplied) {
-      toast.error("Goals saved. Open Study Plan if today's route is empty.");
-    }
+    // No plan is generated here. A new student plans their own first week on
+    // /planner — a few counts, seven days — rather than waking up to twelve
+    // weeks the product chose for them.
+    toast.success("Goals saved. Plan your first week in Study Plan.");
     setOnboardDismissed(true);
   };
 
@@ -663,7 +577,6 @@ export default function HomeClient({
     });
   }, [homeData?.dailyStudy, homeData?.timezone]);
 
-  const dailyMinutes = homeData?.dailyMinutes ?? 0;
 
   const weeklyXpGoal = profile?.weeklyXpGoal || 500;
   const dailyMinGoal = profile?.dailyMinGoal || 30;
@@ -674,7 +587,6 @@ export default function HomeClient({
     if (daysUntilTest == null) return 0;
     return Math.max(4, Math.min(100, 100 - (daysUntilTest / 180) * 100));
   }, [daysUntilTest]);
-  const displayChallenges = useMemo(() => homeData?.challenges ?? [], [homeData?.challenges]);
   const problemsSolvedToday: number = homeData?.dailyActivity?.problemsSolved || 0;
   // Skeleton only when we have nothing to show. SSR initialData and client
   // cache both paint immediately; session mint / refetch stay invisible.
@@ -689,7 +601,6 @@ export default function HomeClient({
   const homeUnavailable = !homeData && homeFailed;
   const loadingProfile = isHydrating || homeUnavailable;
   const loadingCourse = isHydrating;
-  const loadingChallenges = isHydrating;
 
   /* A claim made this session, latched by the day it paid out. The cache patch
      in `markClaimedLocally` is the normal signal and it can be lost: the RSC
@@ -976,109 +887,109 @@ export default function HomeClient({
                 </p>
               </div>
 
-              {/* Stat rail — one surface, hairline-separated, colour in the
-                  glyphs only. Each stat opens its own card on hover; see
-                  StatHoverCard for why that replaced a click-to-open modal. */}
-              <div className="pane flex flex-wrap items-center rounded-full px-1 py-0.5 max-md:w-full max-md:flex-nowrap max-md:justify-between max-md:rounded-lg max-md:py-1">
-                {/* First in the rail, and it draws its own trailing divider —
-                    it is the only stat that can be absent, and a divider owned
-                    by the header would leave a hairline against the rail's
-                    left edge on the days there is no note. */}
-                <CoachStat
-                  uid={homeUid}
-                  openId={openStat?.id ?? null}
-                  openMode={openStat?.mode ?? "closed"}
-                  onOpen={handleStatOpen}
-                  onClose={handleStatClose}
-                />
-                <StatHoverCard
-                  id="xp"
-                  pillId="xp-pill"
-                  label="Total XP"
-                  openId={openStat?.id ?? null}
-                  openMode={openStat?.mode ?? "closed"}
-                  onOpen={handleStatOpen}
-                  onClose={handleStatClose}
-                  card={
-                    <XpCard
-                      xp={profile?.xp || 0}
-                      weeklyXp={weeklyXp}
-                      weeklyXpGoal={weeklyXpGoal}
+              <div className="flex items-center gap-2 max-md:w-full">
+                {/* A shortcut, not a stat — its own pill beside the rail.
+                    Icon-only on phones so the four stats keep their room. */}
+                <Link
+                  href="/admission/applications"
+                  aria-label="My applications"
+                  className="pane flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-surface active:scale-[0.96] max-md:rounded-lg max-md:px-3"
+                >
+                  <GraduationCap size={14} weight="fill" className="text-sky-500 max-md:size-[16px]" />
+                  <span className="max-md:hidden">My applications</span>
+                </Link>
+                {/* Keep the four stats in their own rail, anchored to the
+                    header's right edge. */}
+                <div className="pane flex flex-wrap items-center rounded-full px-1 py-0.5 max-md:min-w-0 max-md:flex-1 max-md:flex-nowrap max-md:justify-between max-md:rounded-lg max-md:py-1">
+                  <StatHoverCard
+                    id="xp"
+                    pillId="xp-pill"
+                    label="Total XP"
+                    openId={openStat?.id ?? null}
+                    openMode={openStat?.mode ?? "closed"}
+                    onOpen={handleStatOpen}
+                    onClose={handleStatClose}
+                    card={
+                      <XpCard
+                        xp={profile?.xp || 0}
+                        weeklyXp={weeklyXp}
+                        weeklyXpGoal={weeklyXpGoal}
+                      />
+                    }
+                  >
+                    <Star size={14} weight="fill" className="text-amber-500 max-md:size-[16px]" />
+                    <AnimatedNumber
+                      value={profile?.xp || 0}
+                      className="text-xs font-bold text-foreground max-md:text-[11px]"
+                      suffix=""
                     />
-                  }
-                >
-                  <Star size={14} weight="fill" className="text-amber-500 max-md:size-[16px]" />
-                  <AnimatedNumber
-                    value={profile?.xp || 0}
-                    className="text-xs font-bold text-foreground max-md:text-[11px]"
-                    suffix=""
-                  />
-                </StatHoverCard>
-                <StatDivider />
-                <StatHoverCard
-                  id="level"
-                  label={`Level ${levelInfo.level} — ${levelInfo.title}`}
-                  openId={openStat?.id ?? null}
-                  openMode={openStat?.mode ?? "closed"}
-                  onOpen={handleStatOpen}
-                  onClose={handleStatClose}
-                  card={<LevelCard level={levelInfo} />}
-                >
-                  <Trophy size={14} weight="fill" className="text-violet-500 max-md:size-[16px]" />
-                  <span className="text-xs font-bold text-foreground max-md:text-[11px]">
-                    Lv {levelInfo.level}
-                  </span>
-                </StatHoverCard>
-                <StatDivider />
-                <StatHoverCard
-                  id="lessons"
-                  label="Lessons finished"
-                  openId={openStat?.id ?? null}
-                  openMode={openStat?.mode ?? "closed"}
-                  onOpen={handleStatOpen}
-                  onClose={handleStatClose}
-                  card={
-                    <LessonsCard
-                      lessons={profile?.completedLessons || 0}
-                      today={homeData?.dailyActivity?.lessonsCompleted || 0}
-                    />
-                  }
-                >
-                  <CheckCircle size={14} weight="fill" className="text-primary max-md:size-[16px]" />
-                  <span className="text-xs font-bold text-foreground max-md:text-[11px]">
-                    {profile?.completedLessons || 0}
-                    <span className="font-medium text-muted max-md:hidden">
-                      {" "}
-                      {(profile?.completedLessons || 0) === 1 ? "lesson" : "lessons"}
+                  </StatHoverCard>
+                  <StatDivider />
+                  <StatHoverCard
+                    id="level"
+                    label={`Level ${levelInfo.level} — ${levelInfo.title}`}
+                    openId={openStat?.id ?? null}
+                    openMode={openStat?.mode ?? "closed"}
+                    onOpen={handleStatOpen}
+                    onClose={handleStatClose}
+                    card={<LevelCard level={levelInfo} />}
+                  >
+                    <Trophy size={14} weight="fill" className="text-violet-500 max-md:size-[16px]" />
+                    <span className="text-xs font-bold text-foreground max-md:text-[11px]">
+                      Lv {levelInfo.level}
                     </span>
-                  </span>
-                </StatHoverCard>
-                <StatDivider />
-                <StatHoverCard
-                  id="streak"
-                  label="Day streak"
-                  openId={openStat?.id ?? null}
-                  openMode={openStat?.mode ?? "closed"}
-                  onOpen={handleStatOpen}
-                  onClose={handleStatClose}
-                  card={
-                    <StreakCard
-                      streak={profile?.streak || 0}
-                      longest={profile?.longest_streak || profile?.streak || 0}
-                      freezes={freezesHeld}
-                      days={dailyStudy}
-                    />
-                  }
-                >
-                  <Flame size={14} weight="fill" className="text-orange-500 max-md:size-[16px]" />
-                  <span className="text-xs font-bold text-foreground max-md:text-[11px]">
-                    {profile?.streak || 0}
-                    <span className="font-medium text-muted max-md:hidden">
-                      {" "}
-                      {(profile?.streak || 0) === 1 ? "day" : "days"}
+                  </StatHoverCard>
+                  <StatDivider />
+                  <StatHoverCard
+                    id="lessons"
+                    label="Lessons finished"
+                    openId={openStat?.id ?? null}
+                    openMode={openStat?.mode ?? "closed"}
+                    onOpen={handleStatOpen}
+                    onClose={handleStatClose}
+                    card={
+                      <LessonsCard
+                        lessons={profile?.completedLessons || 0}
+                        today={homeData?.dailyActivity?.lessonsCompleted || 0}
+                      />
+                    }
+                  >
+                    <CheckCircle size={14} weight="fill" className="text-primary max-md:size-[16px]" />
+                    <span className="text-xs font-bold text-foreground max-md:text-[11px]">
+                      {profile?.completedLessons || 0}
+                      <span className="font-medium text-muted max-md:hidden">
+                        {" "}
+                        {(profile?.completedLessons || 0) === 1 ? "lesson" : "lessons"}
+                      </span>
                     </span>
-                  </span>
-                </StatHoverCard>
+                  </StatHoverCard>
+                  <StatDivider />
+                  <StatHoverCard
+                    id="streak"
+                    label="Day streak"
+                    openId={openStat?.id ?? null}
+                    openMode={openStat?.mode ?? "closed"}
+                    onOpen={handleStatOpen}
+                    onClose={handleStatClose}
+                    card={
+                      <StreakCard
+                        streak={profile?.streak || 0}
+                        longest={profile?.longest_streak || profile?.streak || 0}
+                        freezes={freezesHeld}
+                        days={dailyStudy}
+                      />
+                    }
+                  >
+                    <Flame size={14} weight="fill" className="text-orange-500 max-md:size-[16px]" />
+                    <span className="text-xs font-bold text-foreground max-md:text-[11px]">
+                      {profile?.streak || 0}
+                      <span className="font-medium text-muted max-md:hidden">
+                        {" "}
+                        {(profile?.streak || 0) === 1 ? "day" : "days"}
+                      </span>
+                    </span>
+                  </StatHoverCard>
+                </div>
               </div>
             </>
           )}
@@ -1153,16 +1064,13 @@ export default function HomeClient({
                 </div>
               </GoalCard>
 
-              {/* Daily study — last 7 days */}
+              {/* Study calendar — last 7 days */}
               <GoalCard
-                icon={Clock}
-                iconClass="text-blue-500"
-                label="Studied · 7 days"
+                icon={CalendarBlank}
+                iconClass="text-primary"
+                label="Study calendar"
               >
-                <StudyGraph data={dailyStudy} goal={dailyMinGoal} />
-                <p className="mt-2 text-[10px] font-medium text-muted">
-                  <span className="font-bold text-foreground">{dailyMinutes} min</span> today · goal {dailyMinGoal} min
-                </p>
+                <StudyCalendar compact data={dailyStudy} goal={dailyMinGoal || 30} />
               </GoalCard>
             </>
           )}
@@ -1179,145 +1087,8 @@ export default function HomeClient({
               loading={loadingCourse}
               tasks={todayTasks}
               fallback={recommended}
-              targetBand={targetBand}
               onToggle={toggleTask}
             />
-
-            {/* Daily Challenge — sibling of Today's Plan above: same header
-                grammar, same top-edge meter, coral instead of green. The three
-                readouts of one number (header tag, labelled bar, body count)
-                collapsed into the edge rule plus a single count. Open tasks
-                come first and the cleared ones sink beneath them; it used to be
-                the other way round, which ranked what you had finished above
-                what you were meant to do next. */}
-            <Card
-              progress={
-                challengeProgress && challengeProgress.total > 0
-                  ? Math.round((challengeProgress.done / challengeProgress.total) * 100)
-                  : null
-              }
-              progressClass="bg-coral"
-            >
-              <div className="px-5 pb-4 pt-5 max-md:px-3.5 max-md:pb-3.5 max-md:pt-4">
-                <div className="mb-3 flex items-start justify-between gap-3 max-md:mb-2.5">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Target size={16} weight="duotone" className="shrink-0 text-coral" />
-                      <h2 className="text-sm font-bold tracking-tight text-foreground max-md:text-[13px]">
-                        Daily Challenge
-                      </h2>
-                    </div>
-                  </div>
-                  {!loadingChallenges && challengeProgress && challengeProgress.total > 0 && (
-                    <span className="tag shrink-0 tabular-nums">
-                      <span className="text-sm font-bold text-foreground">{challengeProgress.done}</span>
-                      <span className="text-border">/</span>
-                      {challengeProgress.total}
-                    </span>
-                  )}
-                </div>
-
-                {loadingChallenges ? (
-                  <div className="grid grid-cols-3 gap-3 max-md:flex max-md:gap-2.5 max-md:-mx-3.5 max-md:overflow-hidden max-md:px-3.5">
-                    {[1, 2, 3].map((i) => (
-                      <div key={i} className="rounded-xl bg-surface/40 p-3 max-md:min-w-[172px] max-md:flex-shrink-0 max-md:p-2.5">
-                        <div className="h-4 w-4 rounded skeleton" />
-                        <div className="mt-1.5 h-3 w-24 rounded-lg skeleton" />
-                        <div className="mt-1.5 h-2.5 w-full rounded-full skeleton" />
-                        <div className="mt-1.5 h-2.5 w-2/3 rounded-full skeleton" />
-                        <div className="mt-2.5 h-3 w-14 rounded-full skeleton" />
-                      </div>
-                    ))}
-                  </div>
-                ) : displayChallenges.length === 0 ? (
-                  <div className={`flex items-center gap-3 rounded-xl px-4 py-3.5 max-md:gap-2.5 max-md:px-3.5 max-md:py-3 ${TILE}`}>
-                    <CheckCircle size={22} weight="fill" className="shrink-0 text-primary" />
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-bold text-foreground max-md:text-xs">
-                        All done for today
-                      </p>
-                      <p className="mt-0.5 text-[11px] leading-relaxed text-muted max-md:text-[10px]">
-                        Scores are saved — fresh tasks arrive tomorrow as content updates.
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-3 gap-3 max-md:flex max-md:gap-2.5 max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[-ms-overflow-style:none] max-md:[&::-webkit-scrollbar]:hidden max-md:-mx-3.5 max-md:px-3.5 max-md:pb-1">
-                    {displayChallenges.map((task, i) => {
-                      const Icon = CHALLENGE_ICON[task.icon];
-                      return (
-                        <Link
-                          key={task.id}
-                          href={task.href}
-                          style={{ animationDelay: `${60 + i * 45}ms` }}
-                          className={`stagger-row group flex flex-col rounded-xl p-3 max-md:min-w-[172px] max-md:flex-shrink-0 max-md:p-2.5 ${TILE}`}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <Icon size={16} weight="duotone" className={`shrink-0 ${task.color}`} />
-                            {task.personalized && (
-                              <span className="tag shrink-0 text-[10px] uppercase tracking-wide text-coral">
-                                For you
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-1.5 text-xs font-bold leading-snug text-foreground max-md:text-[11px]">
-                            {task.title}
-                          </p>
-                          <p className="mt-1 line-clamp-2 text-[10.5px] leading-relaxed text-muted max-md:text-[10px]">
-                            {task.desc}
-                          </p>
-                          {/* The tile is the link, so the old per-tile "Start"
-                              label was three identical calls to action in a
-                              row. XP is what actually differs between them. */}
-                          <div className="mt-auto flex items-center justify-between gap-2 pt-2.5">
-                            <span className="tabular-nums text-[10.5px] font-bold text-coral">
-                              +{task.xp} XP
-                            </span>
-                            <ArrowRight
-                              size={13}
-                              weight="bold"
-                              className="text-border transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-coral"
-                            />
-                          </div>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Cleared today, with the score that cleared it. Flat rows —
-                    the tiles above are the only bordered objects in the card. */}
-                {!loadingChallenges && challengeProgress && challengeProgress.completed.length > 0 && (
-                  <ul
-                    className={
-                      displayChallenges.length > 0
-                        ? "mt-3 border-t border-border/60 pt-1.5 max-md:mt-2.5"
-                        : "mt-2"
-                    }
-                  >
-                    {challengeProgress.completed.map((c, i) => {
-                      const Icon = SKILL[c.category].icon;
-                      return (
-                        <li
-                          key={c.id}
-                          style={{ animationDelay: `${60 + i * 45}ms` }}
-                          className="stagger-row flex items-center gap-2.5 rounded-lg px-2 py-1.5 max-md:gap-2 max-md:px-1.5"
-                        >
-                          <CheckCircle size={18} weight="fill" className="shrink-0 text-primary" />
-                          <Icon size={15} weight="duotone" className="shrink-0 text-muted/40" />
-                          <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-muted max-md:text-xs">
-                            {c.title}
-                          </span>
-                          <span className="shrink-0 tabular-nums text-[11px] font-bold text-foreground">
-                            {c.scoreLabel}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            </Card>
 
             {/* Practice accuracy — what to sharpen next */}
             <Card>
@@ -1532,12 +1303,12 @@ export default function HomeClient({
               )}
             </Card>
 
-            {/* Skill balance — progress radar */}
+            {/* Skill balance — circular rings */}
             <Card>
               <div className="flex items-center justify-between border-b border-border/30 px-6 py-4 max-md:px-3.5 max-md:py-2.5">
                 <div className="flex items-center gap-2 max-md:gap-1.5">
                   <Polygon size={16} weight="duotone" className="text-primary" />
-                  <span className="text-sm font-bold text-foreground max-md:text-xs">Skill balance</span>
+                  <span className="text-sm font-bold text-foreground max-md:text-xs">Skill bands</span>
                 </div>
                 <span className="tag">
                   {overallBand != null
@@ -1546,15 +1317,18 @@ export default function HomeClient({
                 </span>
               </div>
 
-              <div className="px-5 pb-4 pt-2 max-md:px-3.5">
+              <div className="px-4 pb-4 pt-3 max-md:px-3.5">
                 {loadingCourse ? (
-                  <div className="mx-auto my-4 aspect-square w-[78%] max-w-[220px] rounded-full skeleton" />
+                  <div className="grid grid-cols-2 gap-3">
+                    {[1, 2, 3, 4].map((i) => (
+                      <div key={i} className="h-32 rounded-lg skeleton" />
+                    ))}
+                  </div>
                 ) : (
-                  <SkillRadar
+                  <SkillRings
                     bands={skillBands}
                     meta={skillMeta}
                     target={targetBand}
-                    attempted={attemptedCount}
                   />
                 )}
               </div>
@@ -1625,32 +1399,6 @@ function ProgressBar({ pct, barClass }: { pct: number; barClass: string }) {
   return (
     <div className="h-2 w-full overflow-hidden rounded-full bg-border/80">
       <div className={`h-full rounded-full ${barClass} transition-all duration-700`} style={{ width: `${pct}%` }} />
-    </div>
-  );
-}
-
-function StudyGraph({ data, goal }: { data: { date: string; label: string; minutes: number }[]; goal: number }) {
-  const max = Math.max(goal, ...data.map((d) => d.minutes), 1);
-  return (
-    <div className="flex h-[46px] items-end justify-between gap-1.5 max-md:h-[40px]">
-      {data.map((d, i) => {
-        const isToday = i === data.length - 1;
-        const h = d.minutes > 0 ? Math.max(12, (d.minutes / max) * 100) : 6;
-        return (
-          <div key={d.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-            <div
-              className={`w-full rounded-[3px] transition-all duration-500 ${
-                isToday ? "bg-blue-500" : d.minutes > 0 ? "bg-blue-300" : "bg-border"
-              }`}
-              style={{ height: `${h}%` }}
-              title={`${d.label}: ${d.minutes} min`}
-            />
-            <span className={`text-[8px] font-bold leading-none ${isToday ? "text-blue-600" : "text-muted/70"}`}>
-              {d.label[0]}
-            </span>
-          </div>
-        );
-      })}
     </div>
   );
 }

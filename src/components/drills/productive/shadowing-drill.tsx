@@ -5,7 +5,7 @@ import { ArrowRight, Play, SpeakerHigh } from "@phosphor-icons/react";
 
 import type { ShadowSet } from "@/data/drills/productive/content";
 import type { ProductiveKind } from "@/data/drills/productive/kinds";
-import { shadowClip } from "@/data/drills/productive/shadowing-clips";
+import { shadowClip, type ShadowClip } from "@/data/drills/productive/shadowing-clips";
 import { matchShadow, shadowVerdict, type LevelSample, type ShadowMatch, type WordMark } from "@/lib/speaking/shadow-match";
 import { scriptOverlap, wordCount, wordsPerMinute } from "@/lib/speaking/stats";
 import { playCorrect, playWrong } from "@/lib/sound";
@@ -45,8 +45,24 @@ const FALLBACK_CAP = 40;
  * audible and hollow while they are not, so falling behind is visible in the
  * moment rather than explained afterwards.
  */
-export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; sets: ShadowSet[] }) {
-  const [screen, setScreen] = useState<"brief" | "listen" | "shadow">("brief");
+export default function ShadowingDrill({
+  kind,
+  sets,
+  clipFor = shadowClip,
+  embedded,
+}: {
+  kind: ProductiveKind;
+  sets: ShadowSet[];
+  /** Where a set's rendered model comes from. The Roadmap renders its own clips. */
+  clipFor?: (id: string) => ShadowClip | null;
+  /**
+   * Played inside another surface: no brief (that surface already said what
+   * this is), and the receipt's way on is `onFinish` rather than the hub.
+   * `onFinish` gets the share of the script that came back, 0–1.
+   */
+  embedded?: { onFinish: (matched: number) => void; onContinue: () => void };
+}) {
+  const [screen, setScreen] = useState<"brief" | "listen" | "shadow">(embedded ? "listen" : "brief");
   const [round, setRound] = useState(0);
   const speech = useSpeech();
   const set = sets[round % sets.length]!;
@@ -93,9 +109,9 @@ export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; s
    * `npx tsx scripts/tts/gen-shadowing.ts --force --only=<id>` after an edit.
    */
   const clip = useMemo(() => {
-    const c = shadowClip(set.id);
+    const c = clipFor(set.id);
     return c && c.words.length === tokens.length ? c : null;
-  }, [set.id, tokens.length]);
+  }, [clipFor, set.id, tokens.length]);
 
   const voice = useModelVoice(set.script, clip);
   const { at, playing } = voice;
@@ -186,6 +202,7 @@ export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; s
     const r = scriptOverlap(set.script, speech.transcript);
     if (r.ratio >= 0.8) playCorrect();
     else playWrong();
+    embedded?.onFinish(r.ratio);
     const marks = [...marksRef.current];
     const end = marks.length > 0 ? Math.max(marks.at(-1)!.t + 0.6, voice.seconds) : 0;
     setMatch(matchShadow(marks, levelsRef.current, end));
@@ -262,6 +279,13 @@ export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; s
           </>
         }
         onAgain={again}
+        actions={
+          embedded ? (
+            <button type="button" className={ACTION} onClick={embedded.onContinue}>
+              Back to the road <ArrowRight size={16} weight="bold" />
+            </button>
+          ) : undefined
+        }
       >
         {timing && (
           <p
@@ -326,10 +350,16 @@ export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; s
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Stage width="wide">
-        <div className="w-full text-center">
-          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-module-speaking">Model answer</p>
-          <p className="mt-1 text-sm text-muted">{set.question}</p>
-        </div>
+        {/* Embedded (the Roadmap), the question is the heading and nothing
+            labels it; the drill keeps its eyebrow. */}
+        {embedded ? (
+          <p className="w-full text-center text-[17px] font-semibold tracking-tight text-foreground">{set.question}</p>
+        ) : (
+          <div className="w-full text-center">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-module-speaking">Model answer</p>
+            <p className="mt-1 text-sm text-muted">{set.question}</p>
+          </div>
+        )}
         <p className="w-full rounded-2xl border border-border bg-surface px-6 py-6 text-[19px] leading-[1.9] tracking-tight" aria-live="off">
           {tokens.map((t, i) => (
             <span
@@ -357,17 +387,31 @@ export default function ShadowingDrill({ kind, sets }: { kind: ProductiveKind; s
         </p>
 
         {listening ? (
-          <button type="button" className={ACTION} onClick={() => void voice.play()} disabled={playing}>
-            <SpeakerHigh size={18} weight="fill" /> {at === -1 ? "Play the model" : "Play again"}
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <button type="button" className={ACTION} onClick={() => void voice.play()} disabled={playing}>
+              <SpeakerHigh size={18} weight="fill" /> {at === -1 ? "Play the model" : "Play again"}
+            </button>
+            {embedded && (
+              <button type="button" className={GHOST} disabled={at === -1 || playing} onClick={() => setScreen("shadow")}>
+                Shadow it <ArrowRight size={16} weight="bold" />
+              </button>
+            )}
+          </div>
         ) : (
-          <RecordControl recording={speech.isRecording} seconds={speech.durationSec} cap={CAP} onStart={() => void shadow()} onStop={speech.stop} disabled={playing && !speech.isRecording} />
+          <div className="flex flex-col items-center gap-3">
+            <RecordControl recording={speech.isRecording} seconds={speech.durationSec} cap={CAP} onStart={() => void shadow()} onStop={speech.stop} disabled={playing && !speech.isRecording} />
+            {embedded && !speech.isRecording && (
+              <button type="button" className={GHOST} onClick={() => setScreen("listen")}>
+                <Play size={14} weight="fill" /> Hear it again
+              </button>
+            )}
+          </div>
         )}
         {(speech.error || voice.error) && (
           <p className="text-sm text-coral">{speech.error ?? voice.error}</p>
         )}
       </Stage>
-      {listening ? (
+      {embedded ? null : listening ? (
         <Band
           tone="plain"
           body="Listen once for the rhythm — which words are loud, and where the voice drops."

@@ -7,6 +7,9 @@ import { apiError, apiUnauthorized, apiBadRequest } from "@/lib/api-error";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { planStamp } from "@/lib/planner/stamp";
 import { invalidateHomePayload } from "@/lib/home-data";
+import { clockMinutes } from "@/lib/planner/week";
+import { quickTask } from "@/lib/planner/quick-add";
+import { uniqueTaskIds } from "@/lib/planner/plan";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +62,9 @@ export async function GET(req: Request) {
     };
     return NextResponse.json({
       config: x.config ?? null,
-      tasks: scrubRetiredTasks(x.tasks ?? {}),
+      // Ids made unique before anything is dropped, in the same order every
+      // writer below uses — see `uniqueTaskIds`.
+      tasks: scrubRetiredTasks(uniqueTaskIds(x.tasks ?? {})),
       weakSkills: x.weakSkills ?? [],
       path: x.path ?? null,
       profile,
@@ -84,7 +89,7 @@ export async function PUT(req: Request) {
   if (limited) return limited;
   try {
     const body = (await req.json()) as { config?: PlanConfig | null; tasks?: TaskMap };
-    const tasks = body.tasks ?? {};
+    const tasks = uniqueTaskIds(body.tasks ?? {});
     // Light sanity guard: cap total tasks so a bad client can't bloat the doc.
     const count = Object.values(tasks).reduce((a, t) => a + (Array.isArray(t) ? t.length : 0), 0);
     if (count > 1000) return apiBadRequest("Too many tasks");
@@ -100,7 +105,101 @@ export async function PUT(req: Request) {
   }
 }
 
-// PATCH /api/planner — mark one task done / not done (Today's Route ticks).
+// POST /api/planner — add one of the reader's own tasks to a day (the day
+// planner's quick add). One task in a transaction, not a PUT of the whole map:
+// the panel's copy of the plan can be a version behind another device's.
+export async function POST(req: Request) {
+  const user = await getUser();
+  if (!user) return apiUnauthorized();
+  const limited = await checkRateLimit(callerKey(req, user.uid), {
+    scope: "planner.post",
+    limit: 30,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+  try {
+    const body = (await req.json()) as { dateKey?: unknown; task?: unknown };
+    const dateKey = typeof body.dateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.dateKey) ? body.dateKey : null;
+    const task = quickTask(body.task);
+    if (!dateKey || !task) return apiBadRequest("dateKey and a valid task are required");
+    const ref = db.collection("study_plans").doc(user.uid);
+    const updatedAt = new Date().toISOString();
+
+    const outcome = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const tasks: TaskMap = snap.exists
+        ? { ...uniqueTaskIds((snap.data() as { tasks?: TaskMap }).tasks ?? {}) }
+        : {};
+      const count = Object.values(tasks).reduce((a, t) => a + (Array.isArray(t) ? t.length : 0), 0);
+      if (count >= 1000) return "full" as const;
+      // A retried request lands once.
+      if (Object.values(tasks).some((l) => Array.isArray(l) && l.some((t) => t?.id === task.id))) {
+        return "ok" as const;
+      }
+      tasks[dateKey] = [...(Array.isArray(tasks[dateKey]) ? tasks[dateKey] : []), task];
+      tx.set(ref, { tasks, updated_at: updatedAt }, { merge: true });
+      return "ok" as const;
+    });
+    if (outcome === "full") return apiBadRequest("Too many tasks");
+    invalidateHomePayload(user.uid);
+    return NextResponse.json({ ok: true, task, updatedAt });
+  } catch (error) {
+    return apiError(error, "Could not add task");
+  }
+}
+
+// DELETE /api/planner?taskId=… — remove one task (the day planner's delete).
+// Idempotent: a task that is already gone is a success, because the panel
+// sends its delete once the undo window closes and may send it on page exit
+// too — the reader asked for it to be gone, and it is.
+export async function DELETE(req: Request) {
+  const user = await getUser();
+  if (!user) return apiUnauthorized();
+  const limited = await checkRateLimit(callerKey(req, user.uid), {
+    scope: "planner.delete",
+    limit: 60,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+  try {
+    const taskId = new URL(req.url).searchParams.get("taskId");
+    if (!taskId || taskId.length > 100) return apiBadRequest("taskId is required");
+    const ref = db.collection("study_plans").doc(user.uid);
+    const updatedAt = new Date().toISOString();
+
+    const removed = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) return false;
+      // The ids the reader was shown — see `uniqueTaskIds`.
+      const raw = uniqueTaskIds((snap.data() as { tasks?: TaskMap }).tasks ?? {});
+      let found = false;
+      const tasks: TaskMap = {};
+      for (const [day, list] of Object.entries(raw)) {
+        if (!Array.isArray(list)) continue;
+        const kept = list.filter((t: PlanTask) => {
+          if (t?.id !== taskId) return true;
+          found = true;
+          return false;
+        });
+        if (kept.length > 0) tasks[day] = kept;
+      }
+      if (!found) return false;
+      // `tasks` is replaced whole, so a day emptied by this delete goes with
+      // it rather than lingering as an empty list.
+      tx.set(ref, { tasks, updated_at: updatedAt }, { merge: true });
+      return true;
+    });
+
+    if (removed) invalidateHomePayload(user.uid);
+    return NextResponse.json({ ok: true, removed, ...(removed ? { updatedAt } : {}) });
+  } catch (error) {
+    return apiError(error, "Could not delete task");
+  }
+}
+
+// PATCH /api/planner — change one task: mark it done / not done (Today's Route
+// ticks), and/or move its start time (`at`, `HH:mm`; null clears it — the day
+// planner's drag).
 export async function PATCH(req: Request) {
   const user = await getUser();
   if (!user) return apiUnauthorized();
@@ -111,12 +210,17 @@ export async function PATCH(req: Request) {
   });
   if (limited) return limited;
   try {
-    const body = (await req.json()) as { taskId?: unknown; done?: unknown };
-    if (typeof body.taskId !== "string" || !body.taskId || typeof body.done !== "boolean") {
-      return apiBadRequest("taskId and done are required");
+    const body = (await req.json()) as { taskId?: unknown; done?: unknown; at?: unknown };
+    const hasDone = typeof body.done === "boolean";
+    const hasAt = body.at === null || (body.at !== undefined && clockMinutes(body.at) !== null);
+    if (typeof body.taskId !== "string" || !body.taskId || (!hasDone && !hasAt)) {
+      return apiBadRequest("taskId and done or at are required");
     }
+    if (body.at !== undefined && !hasAt) return apiBadRequest("at must be HH:mm");
     const taskId = body.taskId;
-    const done = body.done;
+    const patch: Partial<PlanTask> = hasDone ? { done: body.done as boolean } : {};
+    const clearAt = body.at === null;
+    if (hasAt && !clearAt) patch.at = body.at as string;
     const ref = db.collection("study_plans").doc(user.uid);
     const updatedAt = new Date().toISOString();
 
@@ -128,7 +232,9 @@ export async function PATCH(req: Request) {
     const outcome = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists) return "no-plan" as const;
-      const raw = (snap.data() as { tasks?: TaskMap }).tasks ?? {};
+      // The ids the reader was shown: unique, as `GET` made them. Writing the
+      // map back stores them that way.
+      const raw = uniqueTaskIds((snap.data() as { tasks?: TaskMap }).tasks ?? {});
       let found = false;
       const tasks: TaskMap = {};
       for (const [day, list] of Object.entries(raw)) {
@@ -136,7 +242,9 @@ export async function PATCH(req: Request) {
         tasks[day] = list.map((t: PlanTask) => {
           if (t.id !== taskId) return t;
           found = true;
-          return { ...t, done };
+          const next = { ...t, ...patch };
+          if (clearAt) delete next.at;
+          return next;
         });
       }
       if (!found) return "not-found" as const;

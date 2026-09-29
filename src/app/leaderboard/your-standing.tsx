@@ -1,10 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUp, Crown } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
-import { doodleFor } from "./face";
+import Avatar from "./avatar";
 import type { FieldMode } from "./field-chart";
 
 /**
@@ -35,6 +34,7 @@ interface YourStandingProps {
   mode: FieldMode;
   standing: Standing | null;
   uid: string;
+  name: string;
   /** The caller's own field row, for the face and the streak. */
   photo: string;
   streak: number;
@@ -57,16 +57,9 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-export default function YourStanding({ mode, standing, uid, photo, streak }: YourStandingProps) {
-  const face = useMemo(() => photo || doodleFor(uid || "you"), [photo, uid]);
-
+export default function YourStanding({ mode, standing, uid, name, photo, streak }: YourStandingProps) {
   const avatar = (
-    /* eslint-disable-next-line @next/next/no-img-element -- data URI or a tiny auth photo; next/image adds nothing here */
-    <img
-      src={face}
-      alt=""
-      className="h-11 w-11 shrink-0 rounded-full bg-surface object-cover ring-2 ring-primary/30"
-    />
+    <Avatar id={uid || "you"} name={name} photo={photo} size={44} className="ring-2 ring-primary/30" />
   );
 
   // Nothing scored in this window yet — an invitation, not a rank of "last".

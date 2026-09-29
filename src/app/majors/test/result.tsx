@@ -11,6 +11,7 @@ import { say, type Bilingual, type Lang } from "@/data/majors/layout";
 import type { MajorAvailability } from "@/lib/majors/availability";
 import type { MajorAnswers } from "@/lib/majors/quiz-model";
 import { encodeMajors } from "@/lib/majors/quiz-core";
+import { cn } from "@/lib/utils";
 import {
   matchMajors,
   type Compromise,
@@ -33,6 +34,7 @@ const COPY = {
   // loud — and the one a list of six plates cannot answer.
   survivors: { uz: "shartlaringga mos", en: "fit your conditions" },
   top: { uz: "Eng yaqini", en: "Closest" },
+  best: { uz: "Eng mosi", en: "Best match" },
   years: { uz: "yil", en: "yrs" },
   subjects: { uz: "Kirish fanlari", en: "Entrance subjects" },
   universities: { uz: "Qayerda oʻqiladi", en: "Where it's taught" },
@@ -111,6 +113,7 @@ export function MajorsResult({
       badge={<LangSwitch lang={lang} />}
     >
       <ReceiptLayout
+        width="wide"
         eyebrow={t("eyebrow")}
         eyebrowClass="text-primary"
         title={t("title")}
@@ -135,9 +138,9 @@ export function MajorsResult({
           </>
         }
       >
-        <ul className="space-y-3">
-          {result.matches.map((match) => (
-            <MatchCard key={match.id} match={match} lang={lang} />
+        <ul className="grid items-start gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {result.matches.map((match, i) => (
+            <MatchCard key={match.id} rank={i + 1} match={match} lang={lang} />
           ))}
         </ul>
       </ReceiptLayout>
@@ -145,29 +148,49 @@ export function MajorsResult({
   );
 }
 
-function MatchCard({ match, lang }: { match: MajorMatch; lang: Lang }) {
+/**
+ * One plate in the three-across grid. Each card is only as tall as what it
+ * holds — stretching them to the row left short plates mostly empty.
+ */
+function MatchCard({ rank, match, lang }: { rank: number; match: MajorMatch; lang: Lang }) {
   const { major, availability } = match;
   const readiness = READINESS[match.readiness];
+  const top = rank === 1;
 
   return (
-    <li className="rounded-2xl border border-border bg-background/60 p-4">
-      <div className="flex items-start gap-3">
+    <li
+      className={cn(
+        "flex flex-col rounded-xl border p-3.5 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md hover:shadow-primary/5",
+        top ? "border-primary/40 bg-primary/[0.05]" : "border-border bg-background/60",
+      )}
+    >
+      <div className="flex items-start gap-2.5">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold tracking-tight">{say(major.name, lang)}</p>
-          <p className="mt-1 text-sm leading-relaxed text-muted">{say(match.why, lang)}</p>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-muted/70">
+            #{rank}
+            {top && <span className="ml-1.5 text-primary">{say(COPY.best, lang)}</span>}
+          </p>
+          <p className="text-sm font-semibold leading-snug tracking-tight">{say(major.name, lang)}</p>
         </div>
-        <span className="shrink-0 rounded-lg bg-primary/10 px-2.5 py-1 text-sm font-bold tabular-nums text-primary">
-          {match.percent}
+        <span
+          className={cn(
+            "shrink-0 rounded-lg px-2 py-1 text-sm font-bold tabular-nums leading-none",
+            top ? "bg-primary text-white" : "bg-primary/10 text-primary",
+          )}
+        >
+          {match.percent}%
         </span>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-        <span className="rounded-md bg-secondary/60 px-2 py-1 font-semibold tabular-nums">
+      <p className="mt-1.5 text-xs leading-relaxed text-muted">{say(match.why, lang)}</p>
+
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span className="rounded bg-secondary/60 px-1.5 py-0.5 font-semibold tabular-nums">
           {major.years} {say(COPY.years, lang)}
         </span>
         {match.readiness !== "unknown" && (
           <span
-            className={`rounded-md px-2 py-1 font-semibold ${
+            className={`rounded px-1.5 py-0.5 font-semibold ${
               readiness.tone === "good"
                 ? "bg-primary/10 text-primary"
                 : readiness.tone === "warn"
@@ -179,15 +202,21 @@ function MatchCard({ match, lang }: { match: MajorMatch; lang: Lang }) {
           </span>
         )}
         {match.compromise && (
-          <span className="rounded-md bg-gold/15 px-2 py-1 font-semibold text-gold">
+          <span className="rounded bg-gold/15 px-1.5 py-0.5 font-semibold text-gold">
             {say(COMPROMISE[match.compromise], lang)}
           </span>
         )}
       </div>
 
+      <div className="mt-2 flex flex-wrap items-start gap-1.5 text-[11px] text-muted">
+        <GraduationCap size={13} weight="bold" className="mt-px" aria-hidden />
+        <span className="font-semibold uppercase tracking-wider">{say(COPY.subjects, lang)}:</span>
+        <span>{major.subjects.join(" · ")}</span>
+      </div>
+
       {availability && (
-        <div className="mt-3 flex items-start gap-2 rounded-xl border border-border/70 bg-card px-3 py-2.5 text-xs">
-          <Buildings size={15} weight="bold" className="mt-0.5 shrink-0 text-muted" aria-hidden />
+        <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-border/70 bg-card px-2.5 py-2 text-[11px]">
+          <Buildings size={13} weight="bold" className="mt-0.5 shrink-0 text-muted" aria-hidden />
           <p className="leading-relaxed text-muted">
             <span className="font-semibold text-foreground">
               {availability.count} {say(COPY.universities, lang).toLowerCase()}
@@ -207,14 +236,8 @@ function MatchCard({ match, lang }: { match: MajorMatch; lang: Lang }) {
         </div>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
-        <GraduationCap size={13} weight="bold" aria-hidden />
-        <span className="font-semibold uppercase tracking-wider">{say(COPY.subjects, lang)}:</span>
-        <span>{major.subjects.join(" · ")}</span>
-      </div>
-
       {major.closes && (
-        <p className="mt-3 rounded-xl border-l-2 border-gold/60 bg-gold/5 px-3 py-2 text-xs leading-relaxed text-foreground">
+        <p className="mt-2 rounded-lg border-l-2 border-gold/60 bg-gold/5 px-2.5 py-1.5 text-[11px] leading-relaxed text-foreground">
           {say(major.closes, lang)}
         </p>
       )}
