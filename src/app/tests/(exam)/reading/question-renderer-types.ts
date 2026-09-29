@@ -45,7 +45,7 @@ export type ShellPropsFn = (qNum: number) => {
   userAnswer: AnswerValue | undefined;
   wrong: boolean;
   explainOpen: boolean;
-  onToggleExplain: (qNum: number) => void;
+  onToggleExplain?: (qNum: number) => void;
 };
 
 /**
@@ -62,6 +62,6 @@ export type TypeViewProps = QuestionRendererProps & {
   forceCenterTitle: boolean;
   matchingChrome: MatchingChrome;
   openExplain: number | null;
-  onToggleExplain: (qNum: number) => void;
+  onToggleExplain?: (qNum: number) => void;
   shellProps: ShellPropsFn;
 };

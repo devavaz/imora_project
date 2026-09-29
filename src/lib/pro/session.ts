@@ -7,6 +7,7 @@ import { cache } from "react";
 import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { hasAdmissionAccess, isProActive } from "@/lib/pro/access";
+import { gradeTierOf, type GradeTier } from "@/lib/grade-quota";
 
 /** Resolve Pro from the session cookie + profiles doc. */
 export async function getSessionIsPro(): Promise<boolean> {
@@ -28,11 +29,15 @@ export async function getSessionIsPro(): Promise<boolean> {
  * 503 instead, so the browser retries rather than the reader re-buying.
  */
 export const readUserPro = cache(
-  async (uid: string): Promise<{ isPro: boolean; degraded: boolean }> => {
+  async (
+    uid: string,
+  ): Promise<{ isPro: boolean; degraded: boolean; plan: string | null }> => {
     try {
       const snap = await db.collection("profiles").doc(uid).get();
-      if (!snap.exists) return { isPro: false, degraded: false };
-      return { isPro: isProActive(snap.data()), degraded: false };
+      if (!snap.exists) return { isPro: false, degraded: false, plan: null };
+      const data = snap.data();
+      const plan = typeof data?.proPlan === "string" ? data.proPlan : null;
+      return { isPro: isProActive(data), degraded: false, plan };
     } catch (error) {
       // A read failure is NOT proof the user is free — it downgrades a paying
       // customer to the paywall. We still fail closed (never hand out paid
@@ -40,7 +45,7 @@ export const readUserPro = cache(
       // symptom users report is "I'm Pro and the app is locked" with nothing
       // recorded anywhere to explain it.
       console.error("[pro.getUserIsPro] profile read failed; denying Pro for", uid, error);
-      return { isPro: false, degraded: true };
+      return { isPro: false, degraded: true, plan: null };
     }
   },
 );
@@ -48,6 +53,12 @@ export const readUserPro = cache(
 /** Per-request dedupe — exam shell + audio gate often both need Pro status. */
 export const getUserIsPro = cache(async (uid: string): Promise<boolean> => {
   return (await readUserPro(uid)).isPro;
+});
+
+/** The AI-grade allowance this account gets — see `gradeTierOf`. */
+export const getUserGradeTier = cache(async (uid: string): Promise<GradeTier> => {
+  const { isPro, plan } = await readUserPro(uid);
+  return gradeTierOf(isPro, plan);
 });
 
 /**

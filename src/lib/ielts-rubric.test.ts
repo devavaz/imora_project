@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  gradeWordCeiling,
   CALIBRATION,
   assertCompleteRubric,
   clampBandValue,
@@ -219,5 +220,14 @@ describe("assertCompleteRubric", () => {
     // from the mean while the UI still prints "0.0" under it.
     const broken = [...four.slice(0, 3), { name: "Grammatical Range & Accuracy", band: 0 }];
     expect(() => assertCompleteRubric(broken, 4)).toThrow(/Grammatical Range/);
+  });
+});
+
+describe("gradeWordCeiling", () => {
+  it("sits far above a real answer and below a pasted book", () => {
+    expect(gradeWordCeiling("writing", "Writing Task 1")).toBe(400);
+    expect(gradeWordCeiling("writing", "Writing Task 2")).toBe(600);
+    expect(gradeWordCeiling("writing", "Task 2 introduction")).toBe(150);
+    expect(gradeWordCeiling("speaking", "Speaking Part 2 (long turn)")).toBe(500);
   });
 });

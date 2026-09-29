@@ -35,6 +35,18 @@ function ArrowDown({ label }: { label?: string } = {}) {
   );
 }
 
+/** The printed-book arrow in the desertification layout. Module scope for the reason `ArrowDown` gives. */
+function BookArrowDown({ className = "" }: { className?: string }) {
+  return (
+    <div className={`flex h-14 items-start justify-center ${className}`} aria-hidden>
+      <svg className="h-14 w-5 overflow-visible" viewBox="0 0 20 56" fill="none">
+        <path d="M10 0 V42" stroke="currentColor" strokeWidth="3" />
+        <path d="M2 40 L10 54 L18 40 Z" fill="currentColor" />
+      </svg>
+    </div>
+  );
+}
+
 export function FlowChartBlock({
   group,
   answers,
@@ -345,16 +357,16 @@ export function FlowChartBlock({
     }
 
     const StageArrow = () => (
-      <div className="flex flex-col items-center py-2.5" aria-hidden>
-        <div className="h-5 w-2.5 bg-slate-300" />
-        <div className="h-0 w-0 border-l-[13px] border-l-transparent border-r-[13px] border-r-transparent border-t-[15px] border-t-slate-300" />
+      <div className="flex flex-col items-center py-1.5" aria-hidden>
+        <div className="h-3.5 w-2.5 bg-slate-300" />
+        <div className="h-0 w-0 border-l-[11px] border-l-transparent border-r-[11px] border-r-transparent border-t-[12px] border-t-slate-300" />
       </div>
     );
 
     return (
-      <div className="my-6">
+      <div className="my-4">
         {titleLines.length > 0 && (
-          <div className="mb-4 text-center">
+          <div className="mb-2 max-w-6xl text-left">
             {titleLines.map((t, i) => (
               <div
                 key={i}
@@ -371,19 +383,19 @@ export function FlowChartBlock({
         )}
         {stages.map((stage, si) => (
           <React.Fragment key={si}>
-            <div className="mb-2 text-base font-bold text-slate-900">
+            <div className="mb-1 max-w-6xl text-base font-bold text-slate-900">
               {stage.heading}
             </div>
-            <div className="border-2 border-slate-300 bg-white px-4 py-4 shadow-sm sm:px-6">
-              <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
+            <div className="max-w-6xl border-2 border-slate-300 bg-white px-4 py-2 shadow-sm sm:px-5">
+              <div className="mx-auto grid grid-cols-1 gap-x-8 gap-y-2 sm:max-w-6xl sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)]">
                 {stage.features.length > 0 && (
                   <div>
-                    <div className="mb-2 font-bold text-slate-900">Features:</div>
-                    <ul className="space-y-2">
+                    <div className="mb-1 font-bold text-slate-900">Features:</div>
+                    <ul className="space-y-1">
                       {stage.features.map((f, fi) => (
                         <li
                           key={fi}
-                          className="flex gap-2 text-sm leading-[1.9] text-slate-800"
+                          className="flex gap-2 text-sm leading-[1.4] text-slate-800"
                         >
                           <span className="shrink-0 select-none" aria-hidden>
                             –
@@ -398,16 +410,16 @@ export function FlowChartBlock({
                 )}
                 {stage.steps.length > 0 && (
                   <div>
-                    <div className="mb-2 font-bold text-slate-900">
+                    <div className="mb-1 font-bold text-slate-900">
                       Marketing Strategy:
                     </div>
-                    <div className="space-y-3">
+                    <div className="space-y-1">
                       {stage.steps.map((step, sti) => (
                         <div key={sti}>
                           <div className="font-semibold text-slate-900 underline underline-offset-2">
                             {step.label}
                           </div>
-                          <div className="inline-flex flex-wrap items-baseline gap-x-1 text-sm leading-[1.9] text-slate-800">
+                          <div className="inline-flex flex-wrap items-baseline gap-x-1 text-sm leading-[1.4] text-slate-800">
                             {renderBlanks(step.body)}
                           </div>
                         </div>
@@ -452,127 +464,81 @@ export function FlowChartBlock({
       group.context.toLowerCase().includes("desertification");
 
     if (isDesertificationChart && parsedNodes.length >= 5) {
+      const bookBox = (
+        text: string,
+        options?: { answer?: boolean; title?: boolean; className?: string },
+      ) => (
+        <div
+          className={`${
+            options?.answer
+              ? "border-2 border-dotted border-slate-500"
+              : "border-2 border-slate-700"
+          } bg-white px-3.5 py-2.5 text-left text-[16px] leading-[2] text-slate-900 ${
+            options?.title
+              ? "text-center text-[19px] font-extrabold uppercase tracking-[0.04em]"
+              : "font-semibold"
+          } ${options?.className ?? ""}`}
+        >
+          {renderInline(text)}
+        </div>
+      );
+
       return (
-        <div className="my-6 overflow-x-auto p-2">
-          <div className="mx-auto flex max-w-2xl flex-col items-center gap-0">
-            {/* Top row: [ productive land ] <===== curve arrow ===== [ multiple causes ] */}
-            <div className="relative flex w-full items-center justify-between gap-4 sm:gap-8">
-              <div className="flex-1 max-w-[260px]">
-                {renderBox("productive land")}
-              </div>
-
-              {/* Curved SVG Arrow pointing from multiple causes to productive land */}
-              <div className="relative flex-1 flex flex-col items-center justify-center min-w-[120px]">
-                <svg className="w-full h-12 overflow-visible" viewBox="0 0 140 45" fill="none">
-                  <path
-                    d="M 125,35 Q 70,-10 15,15"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    fill="none"
-                    className="text-slate-700 dark:text-slate-300"
-                  />
-                  <polygon
-                    points="15,15 25,10 23,20"
-                    fill="currentColor"
-                    className="text-slate-700 dark:text-slate-300"
-                  />
-                </svg>
-                <div className="mt-[-8px] text-xs font-semibold text-slate-700 dark:text-slate-300 border border-slate-700 dark:border-slate-300 px-3 py-1 bg-white dark:bg-slate-900 shadow-xs">
-                  multiple causes
-                </div>
-              </div>
-            </div>
-
-            <ArrowDown />
-
-            {/* Step 2: degradation proceeds at 27... */}
-            <div className="w-full max-w-[320px]">
-              {renderBox(
-                typeof parsedNodes[0]?.content === "string" && parsedNodes[0].content.includes("27")
-                  ? parsedNodes[0].content
-                  : "degradation proceeds at 27_____",
-                {},
-              )}
-            </div>
-
-            <ArrowDown />
-
-            {/* Main Title Box: DESERTIFICATION */}
-            <div className="w-full max-w-[420px]">
-              {renderBox("DESERTIFICATION", { isBoldTitle: true })}
-            </div>
-
-            {/* Split Arrows down to 2 branches */}
-            <div className="relative w-full max-w-[420px] h-8 flex justify-between px-16" aria-hidden>
-              <svg className="absolute inset-0 w-full h-full" viewBox="0 0 420 32" fill="none">
-                <path d="M 140,0 L 100,24" stroke="currentColor" strokeWidth="2" className="text-slate-700 dark:text-slate-300" />
-                <polygon points="100,24 108,18 103,28" fill="currentColor" className="text-slate-700 dark:text-slate-300" />
-                <path d="M 280,0 L 320,24" stroke="currentColor" strokeWidth="2" className="text-slate-700 dark:text-slate-300" />
-                <polygon points="320,24 317,28 312,18" fill="currentColor" className="text-slate-700 dark:text-slate-300" />
+        <div className="my-6 overflow-x-auto py-2">
+          <div className="mx-auto flex w-[630px] min-w-[630px] flex-col items-center text-slate-900">
+            <div className="relative h-[114px] w-[576px]">
+              {bookBox("productive land", {
+                className: "absolute left-[63px] top-0 w-[360px] text-center text-[19px] font-bold",
+              })}
+              <div className="absolute left-[232px] top-[53px] h-[61px] w-[3px] bg-slate-800" aria-hidden />
+              {bookBox("multiple causes", {
+                className: "absolute right-0 top-[61px] w-[164px] text-center text-[17px] font-extrabold leading-tight",
+              })}
+              <svg className="absolute right-[50px] top-[4px] h-[66px] w-[149px] overflow-visible" viewBox="0 0 149 66" fill="none" aria-hidden>
+                <defs>
+                  <marker id="desertification-arrowhead" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto">
+                    <path d="M0,0 L8,4 L0,8 Z" fill="currentColor" />
+                  </marker>
+                </defs>
+                <path d="M135 63 C123 19, 82 3, 23 9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" markerEnd="url(#desertification-arrowhead)" />
               </svg>
             </div>
 
-            {/* Branch 1: 28... a climate trend  |  29... a change in climate */}
-            <div className="grid w-full grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-              <div>
-                {renderBox(
-                  Array.isArray(parsedNodes[2]?.content)
-                    ? parsedNodes[2].content[0]
-                    : "28_____ a climate trend",
-                  {},
-                )}
-              </div>
-              <div>
-                {renderBox(
-                  Array.isArray(parsedNodes[2]?.content)
-                    ? parsedNodes[2].content[1]
-                    : "29_____ a change in climate",
-                  {},
-                )}
-              </div>
+            {bookBox("degradation proceeds at 27_____", {
+              answer: true,
+              className: "w-[330px]",
+            })}
+            <BookArrowDown />
+
+            {bookBox("DESERTIFICATION", {
+              title: true,
+              className: "w-[594px] py-5",
+            })}
+
+            <div className="grid w-[550px] grid-cols-2 gap-[72px]">
+              <BookArrowDown />
+              <BookArrowDown />
+            </div>
+            <div className="grid w-[630px] grid-cols-2 gap-[70px]">
+              {bookBox("28_____ a climate trend", { answer: true })}
+              {bookBox("29_____ a change in climate", { answer: true })}
             </div>
 
-            {/* Converging arrows into center box */}
-            <div className="relative w-full max-w-[420px] h-8" aria-hidden>
-              <svg className="absolute inset-0 w-full h-full" viewBox="0 0 420 32" fill="none">
-                <path d="M 100,0 L 160,24" stroke="currentColor" strokeWidth="2" className="text-slate-700 dark:text-slate-300" />
-                <polygon points="160,24 153,18 158,28" fill="currentColor" className="text-slate-700 dark:text-slate-300" />
-                <path d="M 320,0 L 260,24" stroke="currentColor" strokeWidth="2" className="text-slate-700 dark:text-slate-300" />
-                <polygon points="260,24 262,28 267,18" fill="currentColor" className="text-slate-700 dark:text-slate-300" />
-              </svg>
+            <div className="grid w-[550px] grid-cols-2 gap-[72px]">
+              <BookArrowDown />
+              <BookArrowDown />
             </div>
+            {bookBox("resulting in greater 30_____", {
+              className: "w-[515px]",
+            })}
 
-            {/* Middle box: resulting in greater 30... */}
-            <div className="w-full max-w-[360px]">
-              {renderBox(
-                typeof parsedNodes[3]?.content === "string"
-                  ? parsedNodes[3].content
-                  : "resulting in greater 30_____",
-              )}
+            <div className="grid w-[450px] grid-cols-2 gap-[105px]">
+              <BookArrowDown />
+              <BookArrowDown />
             </div>
-
-            {/* Parallel down arrows */}
-            <div className="grid w-full max-w-[360px] grid-cols-2 gap-4">
-              <ArrowDown />
-              <ArrowDown />
-            </div>
-
-            {/* Final row: depletion of 31... | depletion of 32... */}
-            <div className="grid w-full grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-              <div>
-                {renderBox(
-                  Array.isArray(parsedNodes[4]?.content)
-                    ? parsedNodes[4].content[0]
-                    : "depletion of 31_____",
-                )}
-              </div>
-              <div>
-                {renderBox(
-                  Array.isArray(parsedNodes[4]?.content)
-                    ? parsedNodes[4].content[1]
-                    : "depletion of 32_____",
-                )}
-              </div>
+            <div className="grid w-[630px] grid-cols-2 gap-[20px]">
+              {bookBox("depletion of 31_____", { className: "text-center" })}
+              {bookBox("depletion of 32_____", { className: "text-center" })}
             </div>
           </div>
         </div>
@@ -921,7 +887,7 @@ export function FlowChartBlock({
   return (
     <div className="py-2">
       {flowTitle}
-      <div className="mx-auto flex max-w-lg flex-col items-center">
+      <div className={`flex max-w-lg flex-col items-center${isStaged ? "" : " mx-auto"}`}>
         {steps.map((step, idx) => {
           const isLast = idx === steps.length - 1;
           // Lone ALL-CAPS line between steps → phase label, not a step box

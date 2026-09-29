@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getUser } from "@/lib/auth-server";
+import { sameSecret } from "@/lib/same-secret";
 import { isAdminUser } from "@/lib/admin";
 import { apiError } from "@/lib/api-error";
 import { getUniversities } from "@/lib/content/universities";
@@ -45,7 +46,11 @@ function bearerOk(req: NextRequest): boolean {
     process.env.CRON_SECRET,
     process.env.NODE_ENV === "development" ? process.env.ADMIN_PASSWORD : undefined,
   ].filter((s): s is string => Boolean(s));
-  return secrets.includes(token);
+  // Constant time, and every candidate compared — `includes` leaks through
+  // timing how much of a guess matched (same as /api/admin/pro-activated).
+  let ok = false;
+  for (const secret of secrets) ok = sameSecret(secret, token) || ok;
+  return ok;
 }
 
 async function authorize(

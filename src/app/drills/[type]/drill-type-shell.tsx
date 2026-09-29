@@ -62,10 +62,14 @@ function toneFor(isListening: boolean) {
   return RECEPTIVE_TONE[isListening ? "listening" : "reading"];
 }
 
-import { DrillRunner } from "./drill-runner";
 import { Spinner } from "@/components/ui/spinner";
 
 const AuthModal = dynamic(() => import("@/components/AuthModal"), { ssr: false });
+// The runner carries the whole question renderer; the topic list never needs
+// it. `DrillRunnerLoader` starts this download beside its drill fetch, so
+// opening a drill does not wait on the two in turn.
+const loadRunner = () => import("./drill-runner").then((m) => m.DrillRunner);
+const DrillRunner = dynamic(loadRunner);
 
 export interface DrillTypeMeta {
   type: QuestionType;
@@ -300,6 +304,11 @@ function DrillRunnerLoader({
   const [drill, setDrill] = useState<Drill | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    // A failed chunk is retried, and reported, when the runner renders.
+    loadRunner().catch(() => {});
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

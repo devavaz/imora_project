@@ -101,8 +101,8 @@ export async function POST(req: Request) {
       category,
       note: message,
       question_id: questionId,
-      topic: typeof body.topic === "string" ? body.topic : null,
-      sub_topic: typeof body.sub_topic === "string" ? body.sub_topic : null,
+      topic: typeof body.topic === "string" ? body.topic.slice(0, 200) : null,
+      sub_topic: typeof body.sub_topic === "string" ? body.sub_topic.slice(0, 200) : null,
       route,
       user_agent: userAgent,
       context:

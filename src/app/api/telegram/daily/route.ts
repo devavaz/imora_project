@@ -53,30 +53,52 @@ async function run(req: Request) {
   let done = true;
   const errors: string[] = [];
 
-  const sendOne = async (uid: string, localDate: string, profile: Record<string, unknown>) => {
-    const res = await sendTodaysPlan(uid, { force: false, profile });
+  const sendOne = async (uid: string, localDate: string) => {
+    // Claim the day before sending, under the row lock. The page was read
+    // before anyone was stamped, so two overlapping sweeps (a scheduler retry,
+    // a manual `?force=1` during the hourly run) both saw every reader as due,
+    // and stamping only after the send let both of them send.
+    const ref = db.collection("profiles").doc(uid);
+    const claim = await db.runTransaction(async (tx) => {
+      const profile = (await tx.get(ref)).data() as Record<string, unknown> | undefined;
+      if (!profile || profile.telegramRemindersEnabled !== true) return null;
+      if (profile.telegramLastSentDate === localDate) return null;
+      // The admission nudge rides the same sweep but on its own clock: a
+      // checklist of visa steps and portal deadlines does not move daily, and a
+      // reminder that arrives every morning saying the same six things is one the
+      // reader learns to swipe away. `admissionNudgeDue` reads only the two
+      // scalars the plan API mirrors onto the profile, so the users who are not
+      // due cost nothing here — the plan document is read only for the few who
+      // are. It is a separate message rather than a section of the morning one
+      // because the two are in different languages; see `telegram/admission`.
+      const nudgeDue = admissionNudgeDue(profile, localDate);
+      tx.set(
+        ref,
+        { telegramLastSentDate: localDate, ...(nudgeDue ? { admissionNudgeDate: localDate } : {}) },
+        { merge: true },
+      );
+      return {
+        profile,
+        nudgeDue,
+        prevSent: profile.telegramLastSentDate ?? null,
+        prevNudge: profile.admissionNudgeDate ?? null,
+      };
+    });
+    if (!claim) return false;
 
-    // The admission nudge rides the same sweep but on its own clock: a
-    // checklist of visa steps and portal deadlines does not move daily, and a
-    // reminder that arrives every morning saying the same six things is one the
-    // reader learns to swipe away. `admissionNudgeDue` reads only the two
-    // scalars the plan API mirrors onto the profile, so the users who are not
-    // due cost nothing here — the plan document is read only for the few who
-    // are. It is a separate message rather than a section of the morning one
-    // because the two are in different languages; see `telegram/admission`.
-    const stamp: Record<string, unknown> = {};
-    if (admissionNudgeDue(profile, localDate)) {
-      const nudge = await sendAdmissionPlan(uid, { profile });
-      if (nudge.sent) stamp.admissionNudgeDate = localDate;
-    }
+    const res = await sendTodaysPlan(uid, { force: false, profile: claim.profile });
+    const nudge = claim.nudgeDue
+      ? await sendAdmissionPlan(uid, { profile: claim.profile })
+      : null;
 
-    // Stamp the day even on a quiet (no-task) day so we don't re-check hourly —
-    // but not on a failed send, or a Telegram blip costs the reminder for the
-    // whole day and a `?force=1` re-run has nothing left to retry.
-    if (res.reason !== "send-failed") stamp.telegramLastSentDate = localDate;
-    if (Object.keys(stamp).length > 0) {
-      await db.collection("profiles").doc(uid).set(stamp, { merge: true });
-    }
+    // The day stays stamped even on a quiet (no-task) day so we don't re-check
+    // hourly — but a failed send hands its claim back, or a Telegram blip costs
+    // the reminder for the whole day and a `?force=1` re-run has nothing left
+    // to retry.
+    const unstamp: Record<string, unknown> = {};
+    if (res.reason === "send-failed") unstamp.telegramLastSentDate = claim.prevSent;
+    if (nudge && !nudge.sent) unstamp.admissionNudgeDate = claim.prevNudge;
+    if (Object.keys(unstamp).length > 0) await ref.set(unstamp, { merge: true });
     return res.sent;
   };
 
@@ -99,7 +121,7 @@ async function run(req: Request) {
     const pageEnd = snap.docs[snap.docs.length - 1].id;
 
     // Gate to users who are due right now, before spending any send time.
-    const due: { uid: string; localDate: string; profile: Record<string, unknown> }[] = [];
+    const due: { uid: string; localDate: string }[] = [];
     for (const doc of snap.docs) {
       const p = doc.data() as Record<string, unknown>;
       if (!p.telegramChatId) continue;
@@ -118,7 +140,7 @@ async function run(req: Request) {
       // Right hour in the user's timezone, and not already sent today.
       if (!forceHour && now.hour !== hour) continue;
       if (p.telegramLastSentDate === localDate) continue;
-      due.push({ uid: doc.id, localDate, profile: p });
+      due.push({ uid: doc.id, localDate });
     }
 
     // Send in bounded concurrent batches so one slow Telegram call doesn't
@@ -130,7 +152,7 @@ async function run(req: Request) {
       }
       const batch = due.slice(i, i + CONCURRENCY);
       const results = await Promise.allSettled(
-        batch.map(({ uid, localDate, profile }) => sendOne(uid, localDate, profile)),
+        batch.map(({ uid, localDate }) => sendOne(uid, localDate)),
       );
       results.forEach((r, j) => {
         if (r.status === "fulfilled") {

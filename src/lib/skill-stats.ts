@@ -24,7 +24,7 @@ export type SkillMeta = {
 export type SkillStats = {
   skillBands: Record<SkillKey, number | null>;
   skillMeta: Record<SkillKey, SkillMeta>;
-  /** Mean of assessed skills, 1 decimal — null if none assessed. */
+  /** Mean of assessed skills, to the nearest half band — null if none assessed. */
   overallBand: number | null;
   /** Lowest assessed skill (for challenge personalisation). */
   weakestSkill: SkillKey | null;
@@ -96,11 +96,13 @@ export function computeSkillStats(sessions: SessionFingerprint[]): SkillStats {
   }
 
   const assessed = SKILL_KEYS.filter((k) => skillBands[k] != null);
+  // The overall is reported the way IELTS reports it — to the nearest half
+  // band (6.25 → 6.5, 6.75 → 7) — so home never shows a "6.3" no test gives.
   const overallBand =
     assessed.length > 0
-      ? roundBand(
-          assessed.reduce((sum, k) => sum + (skillBands[k] as number), 0) / assessed.length,
-        )
+      ? Math.round(
+          (assessed.reduce((sum, k) => sum + (skillBands[k] as number), 0) / assessed.length) * 2,
+        ) / 2
       : null;
 
   let weakestSkill: SkillKey | null = null;

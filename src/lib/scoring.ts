@@ -34,6 +34,11 @@ function comparable(value: string): string {
       // "1989-90". Folded together, then to a space, as the hyphen already was.
       .replace(/[\u2013\u2014]/g, "-")
       .replace(/-/g, " ")
+      // Curly apostrophes are the straight one's typographic sibling: a phone
+      // keyboard's smart punctuation types "\u2019" where a key says "'", and a
+      // few keys ("island\u2019s stamps") were stored curly against a keyboard
+      // that types straight.
+      .replace(/[\u2018\u2019\u02bc]/g, "'")
       .replace(/(\d),(\d)/g, "$1$2")
       .replace(/,/g, " ")
       .replace(/\.\s*$/, "")
@@ -149,17 +154,21 @@ export function scoreGroup(
 
   if (group.type === "multiple_choice_multi") {
     const userRaw = userAnswers[start];
-    const correctRaw = correctAnswers[start];
     const userArr = Array.isArray(userRaw)
       ? userRaw
       : typeof userRaw === "string" && userRaw.length > 0
         ? [userRaw]
         : [];
-    const correctArr = Array.isArray(correctRaw)
-      ? correctRaw
-      : typeof correctRaw === "string" && correctRaw.length > 0
-        ? [correctRaw]
-        : [];
+    // The key is the union across the whole range. Most books mirror one
+    // array onto every number, but ~70 groups store one letter per question
+    // (21: "B", 22: "D"); reading only `start` capped those at one mark while
+    // the review screen — which already takes the union — showed both ticked.
+    const correctArr: string[] = [];
+    for (let qNum = start; qNum <= end; qNum += 1) {
+      const raw = correctAnswers[qNum];
+      if (Array.isArray(raw)) correctArr.push(...raw);
+      else if (typeof raw === "string" && raw.length > 0) correctArr.push(raw);
+    }
     const correctSet = new Set(correctArr.map(normalize));
     let hits = 0;
     const seen = new Set<string>();

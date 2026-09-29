@@ -7,6 +7,7 @@ import { sanitizeIntake } from "@/lib/admission/intake";
 import { sanitizeIntentMap } from "@/lib/kasb/intent-core";
 import { invalidateHomePayload } from "@/lib/home-data";
 import { apiBadRequest, apiError, apiUnauthorized } from "@/lib/api-error";
+import { DEFAULT_TZ, localDateString, profileTimeZone } from "@/lib/local-day";
 
 export async function GET(req: Request) {
   const user = await getUser();
@@ -20,13 +21,20 @@ export async function GET(req: Request) {
   if (limited) return limited;
 
   try {
-    const today = new Date().toISOString().split("T")[0];
-
-    // Parallel reads — one round trip for both profile + today's activity
-    const [profileDoc, activityDoc] = await Promise.all([
-      db.collection("profiles").doc(user.uid).get(),
-      db.collection("profiles").doc(user.uid).collection("dailyActivity").doc(today).get(),
+    // `dailyActivity` rows are keyed by the learner's *local* day. This used to
+    // read the UTC date, which in Tashkent is yesterday until 05:00 — so the
+    // early-morning counters were yesterday's. Read the default zone's day in
+    // parallel with the profile (right for almost everyone) and re-read only
+    // when the stored zone lands on a different day.
+    const profileRef = db.collection("profiles").doc(user.uid);
+    const hintDay = localDateString(DEFAULT_TZ);
+    const [profileDoc, hintDoc] = await Promise.all([
+      profileRef.get(),
+      profileRef.collection("dailyActivity").doc(hintDay).get(),
     ]);
+    const today = localDateString(profileTimeZone(profileDoc.exists ? profileDoc.data() : null));
+    const activityDoc =
+      today === hintDay ? hintDoc : await profileRef.collection("dailyActivity").doc(today).get();
 
     const activityData = activityDoc.exists ? activityDoc.data() : {};
     const dailyActivity = {
@@ -173,6 +181,18 @@ export async function PATCH(request: Request) {
       const n = Number(updates.dailyMinGoal);
       if (!Number.isFinite(n) || n < 0 || n > 500) delete updates.dailyMinGoal;
       else updates.dailyMinGoal = Math.floor(n);
+    }
+    // Free-form, and stored on the profile — the document every home load
+    // reads and every session submit locks. Unbounded, one request could park
+    // megabytes there and every later read of this account would carry it.
+    if (updates.notes !== undefined) {
+      if (typeof updates.notes !== "string") delete updates.notes;
+      else updates.notes = updates.notes.slice(0, 5_000);
+    }
+    if (updates.todos !== undefined) {
+      if (!Array.isArray(updates.todos) || JSON.stringify(updates.todos).length > 20_000) {
+        delete updates.todos;
+      }
     }
     if (updates.onboarded !== undefined) {
       updates.onboarded = updates.onboarded === true;

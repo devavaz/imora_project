@@ -160,6 +160,15 @@ describe("scoreGroup", () => {
     expect(scoreGroup(g, user, key)).toBe(2);
   });
 
+  it("reads a multiple_choice_multi key stored one letter per question", () => {
+    // barrons-3 test-3 reading 8-10 stores { 8: "B", 9: "D", 10: "E" };
+    // only reading key[8] scored a perfect selection 1 of 3.
+    const g = group({ range: [8, 10], type: "multiple_choice_multi" });
+    const user = { 8: ["E", "B", "D"], 9: ["E", "B", "D"], 10: ["E", "B", "D"] };
+    expect(scoreGroup(g, user, { 8: "B", 9: "D", 10: "E" })).toBe(3);
+    expect(scoreGroup(g, { 8: ["B", "A", "C"] }, { 8: "B", 9: "D", 10: "E" })).toBe(1);
+  });
+
   it("scores zero when nothing was answered", () => {
     const g = group({ range: [1, 3] });
     expect(scoreGroup(g, {}, { 1: "x", 2: "y", 3: "z" })).toBe(0);
@@ -194,5 +203,15 @@ describe("punctuation the candidate is not required to reproduce", () => {
   it("still tells different answers apart", () => {
     expect(isAnswerCorrect("stable electrical current", "continuous, stable electrical current")).toBe(false);
     expect(isAnswerCorrect("centuries", "centuries, if not millennia")).toBe(false);
+  });
+});
+
+describe("curly and straight apostrophes", () => {
+  it("treats a phone keyboard's smart apostrophe as the straight one", () => {
+    // mcgraw-ielts-6 test-4 stores this key curly; a laptop types straight.
+    expect(isAnswerCorrect("island's stamps", "island’s stamps")).toBe(true);
+    // barrons-3 test-6 stores it straight; iOS smart punctuation types curly.
+    expect(isAnswerCorrect("children’s books", "children's books")).toBe(true);
+    expect(isAnswerCorrect("the architect's name", "(the) architect(’s) (name)")).toBe(true);
   });
 });

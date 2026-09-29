@@ -21,7 +21,7 @@ describe("computeSkillStats", () => {
     expect(stats.skillMeta.reading.n).toBe(3);
     expect(stats.skillMeta.reading.fullN).toBe(3);
     expect(stats.skillBands.listening).toBe(6.5);
-    expect(stats.overallBand).toBe(6.3); // (6 + 6.5) / 2
+    expect(stats.overallBand).toBe(6.5); // (6 + 6.5) / 2 = 6.25, IELTS rounds up to 6.5
     expect(stats.weakestSkill).toBe("reading");
   });
 

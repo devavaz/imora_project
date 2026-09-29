@@ -154,6 +154,12 @@ describe("writePracticeSession transactional workflow", () => {
     expect(daily?.problemsSolved).toBe(2);
   });
 
+  it("counts both of two learners opening a tier's season at once", async () => {
+    await Promise.all(["ada", "bo"].map((uid) => writePracticeSession({ ...input, uid })));
+    const cursor = [...store.rows.entries()].find(([path]) => path.startsWith("leaderboard_divisions/"))?.[1];
+    expect(cursor?.filled).toBe(2);
+  });
+
   it("allows an expired key once and deduplicates concurrent retries", async () => {
     const first = await writePracticeSession(input);
     const dedupe = [...store.rows.entries()].find(([path]) => path.includes("/dedupe_"))!;

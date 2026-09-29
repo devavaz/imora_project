@@ -9,14 +9,19 @@ import {
   gradeInputFromBody,
   isValidGradeResult,
 } from "@/lib/grade-cache";
-import { assertGradeQuota, incrementGradeQuota } from "@/lib/grade-quota-server";
+import {
+  assertGradeAccess,
+  refundGradeQuota,
+  reserveGradeQuota,
+} from "@/lib/grade-quota-server";
 import { type GradeModule } from "@/lib/grade-quota";
 import { gradeWithGemini, type GradeResult } from "@/lib/grade";
 import { gradeMock, gradeMockEnabled } from "@/lib/grade-mock";
 import { flagGrammarNodes } from "@/lib/grammar/flag-server";
 import { runAfterResponse } from "@/lib/after-response";
+import { countWords, gradeWordCeiling } from "@/lib/ielts-rubric";
 import { recordGradedBand } from "@/lib/grade-band-receipt";
-import { getUserIsPro } from "@/lib/pro/session";
+import { getUserGradeTier } from "@/lib/pro/session";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import {
   apiBadRequest,
@@ -26,6 +31,9 @@ import {
 } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
+// Room for the Gemini call's own timeout (`GRADE_TIMEOUT_MS`), so a slow call
+// fails inside the route and its reserved grade is handed back.
+export const maxDuration = 60;
 
 // Per-instance memory cache (fast path; lost on cold start — durable layer below).
 const MEM_TTL_MS = 6 * 60 * 60 * 1000;
@@ -106,6 +114,21 @@ export async function POST(request: Request) {
       );
     }
 
+    // A hard ceiling before anything is spent — see `gradeWordCeiling`.
+    const words = countWords(body.text);
+    const ceiling = gradeWordCeiling(gradeModule, body.taskType);
+    if (words > ceiling) {
+      return NextResponse.json(
+        {
+          error: `That's ${words} words — the grader takes up to ${ceiling}. Trim it and submit again.`,
+          code: "TOO_LONG",
+          words,
+          limit: ceiling,
+        },
+        { status: 413 },
+      );
+    }
+
     const input = gradeInputFromBody({
       module: gradeModule,
       taskType: body.taskType,
@@ -135,6 +158,14 @@ export async function POST(request: Request) {
 
     const key = gradeCacheKey(input);
 
+    // A cached grade costs nothing to serve, so it is not counted — but it is
+    // still the Pro feature, so the tier gate comes before the caches. See
+    // `assertGradeAccess`.
+    const tier = await getUserGradeTier(user.uid);
+    const isPro = tier !== "free";
+    const access = assertGradeAccess(tier, gradeModule);
+    if (!access.ok) return access.response;
+
     // 1) Memory cache — free, same instance
     const mem = memGet(key);
     if (mem) {
@@ -157,29 +188,31 @@ export async function POST(request: Request) {
       return NextResponse.json({ grade: durable, cached: true, source: "durable" });
     }
 
-    const isPro = await getUserIsPro(user.uid);
-
     // 3) Burst rate limit (per 5 min) — Pro gets more headroom
     const limited = await checkRateLimit(callerKey(request, user.uid), {
       scope: "grade.post",
       limit: isPro ? 20 : 6,
       windowMs: 5 * 60_000,
-      // Shared, and not redundant with the quota below it. `assertGradeQuota`
-      // reads without locking and `incrementGradeQuota` only runs *after*
-      // Gemini answers, so concurrent submits can all pass the check against
-      // the same stale count. This burst limit is what bounds that window, and
-      // per-instance it would widen with every extra instance.
+      // Shared across instances: a per-instance limit widens with every
+      // instance Vercel starts, and this is what caps how fast one account
+      // can spend Gemini calls (Pro's monthly budget is the other cap).
       shared: true,
     });
     if (limited) return limited;
 
-    // 4) Billable budget per module (Free 50/month, Pro 6/day) — check only,
-    //    count after a successful Gemini call.
-    const quota = await assertGradeQuota(user.uid, isPro, gradeModule);
+    // 4) Billable budget per module (Free 0, Pro 50/month) — reserved before the
+    //    call, handed back if the call fails.
+    const quota = await reserveGradeQuota(user.uid, tier, gradeModule);
     if (!quota.ok) return quota.response;
 
     // 5) Gemini (the expensive part)
-    const grade = await gradeWithGemini(input);
+    let grade: GradeResult;
+    try {
+      grade = await gradeWithGemini(input);
+    } catch (e) {
+      await refundGradeQuota(user.uid, gradeModule, quota.period, quota.key);
+      throw e;
+    }
     memSet(key, grade);
     runAfterResponse("grade band receipt", () =>
       recordGradedBand(user.uid, gradeModule, grade.band),
@@ -197,8 +230,7 @@ export async function POST(request: Request) {
         flagGrammarNodes(user.uid, grade.grammarTags!),
       );
     }
-    const used = await incrementGradeQuota(user.uid, gradeModule, quota.period);
-    const remaining = used < 0 ? -1 : Math.max(0, quota.limit - used);
+    const remaining = quota.remaining;
 
     return NextResponse.json({
       grade,

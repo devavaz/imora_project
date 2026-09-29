@@ -48,6 +48,7 @@ import { isAnswerCorrect, type AnswerValue } from "./reading-questions";
 import { CdQuestions } from "../cd-questions";
 import { slotId } from "@/data/cambridge/asset-slots";
 import { resolveLayoutProfile } from "@/data/cambridge/layout-profiles";
+import { splitBodyIntoBlocks } from "./passage-body-blocks";
 
 interface ReadingExamProps {
   test: CambridgeTest;
@@ -81,21 +82,6 @@ function splitInlineSectionHeading(text: string): {
     return { heading: null, body: text };
   }
   return { heading: first, body: rest };
-}
-
-/**
- * Passage body text often stores real paragraph breaks as blank lines
- * (`\n\n`) inside one paragraph object — common in OCR/admin edits.
- * HTML collapses those newlines, so split into visual blocks.
- * Single newlines (soft wraps / inline headings already peeled off) become spaces.
- */
-function splitBodyIntoBlocks(text: string): string[] {
-  const normalized = text.replace(/\r\n/g, "\n").trim();
-  if (!normalized) return [];
-  return normalized
-    .split(/\n\s*\n+/)
-    .map((block) => block.replace(/\n+/g, " ").replace(/ {2,}/g, " ").trim())
-    .filter(Boolean);
 }
 
 export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
@@ -627,7 +613,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                               {only ? (
                                 <p
                                   data-hl-block={paraId}
-                                  className="flex-1 text-[16px] leading-[23px] text-black"
+                                  className="flex-1 whitespace-pre-line text-[16px] leading-[23px] text-black"
                                 >
                                   {hl.renderBlock(only, paraId)}
                                 </p>
@@ -674,7 +660,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                                   ) : null}
                                   <p
                                     data-hl-block={blockId}
-                                    className="flex-1 text-[16px] leading-[23px] text-black"
+                                    className="flex-1 whitespace-pre-line text-[16px] leading-[23px] text-black"
                                   >
                                     {hl.renderBlock(block, blockId)}
                                   </p>

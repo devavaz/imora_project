@@ -33,6 +33,18 @@
  * WORDS from the passage…") and `group.wordLimit` carries it as data. The
  * prose is the copy the candidate actually reads, so both move together or
  * the screen contradicts itself.
+ *
+ * Added 2026-09-25, after the evidence backfill turned up 42 keys this missed:
+ *
+ *  - **The prose is the limit when the field is empty.** 132 groups printed
+ *    the rule only in their instructions, so this script (and the validator)
+ *    never saw it. They are read from the prose and given `wordLimit`.
+ *  - **An over-long alternate is dropped.** `repair-long-keys` kept the long
+ *    form beside the short one ("heat" / "heat from the sun") so no answer
+ *    that used to score would stop scoring. But the exam marks the long form
+ *    wrong, and a drill that accepts it rewards the habit that loses the
+ *    mark. Where a fitting form exists, the over-long ones go.
+ *  - Official names no cap of THREE fits are shortened by hand, in `HAND`.
  */
 
 import { neonReadingDrillDocs, writeNeonDrill } from "../lib/drill-corpus.mjs";
@@ -48,6 +60,12 @@ const WORDS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4 };
 const NUMERAL = { 1: "ONE", 2: "TWO", 3: "THREE", 4: "FOUR" };
 /** Cambridge's own ceiling for Academic Reading completion. */
 const MAX_CAP = 3;
+
+// Official names longer than any cap: the shortest span of the passage that
+// still names the part. Keyed by drill id, then question number.
+const HAND = {
+  "drill-20260614-spacesuit-anatomy": { 2: "Life Support Subsystem", 3: "Control Module" },
+};
 
 const normText = (s) =>
   String(s ?? "")
@@ -66,9 +84,14 @@ function parseWordLimit(wl) {
   return null;
 }
 
-/** Split alternates the same way the validator does: arrays, "a / b", "a OR b". */
+/**
+ * Split alternates the same way the validator does: arrays, "a / b", "a OR b",
+ * and the optional brackets `expandKey` reads — "(the) harbour", "waterfall(s)".
+ */
 const answerVariants = (a) =>
-  (Array.isArray(a) ? a : [a]).flatMap((v) => String(v).split(/\s*\/\s*|\s+OR\s+/i));
+  (Array.isArray(a) ? a : [a])
+    .flatMap((v) => String(v).split(/\s*\/\s*|\s+OR\s+/i))
+    .flatMap((v) => (/[()]/.test(v) ? [v.replace(/\s*\([^)]*\)\s*/g, " ").trim(), v.replace(/[()]/g, "")] : [v]));
 
 /** Words in one variant, discounting bare numerals when the limit allows them. */
 function countWords(v, allowsNumber) {
@@ -101,12 +124,46 @@ function applyLimit(group, limit) {
 const docs = await neonReadingDrillDocs();
 const fixed = [];
 const stuck = [];
+const trimmed = [];
 
 for (const d of docs) {
-  const group = d.group;
-  if (!COMPLETION_TYPES.includes(group?.type)) continue;
-  const limit = parseWordLimit(group.wordLimit);
-  if (!limit || allFit(d.answers, limit)) continue;
+  if (!COMPLETION_TYPES.includes(d.group?.type)) continue;
+  const limit = parseWordLimit(d.group.wordLimit || d.group.instructions);
+  if (!limit) continue;
+
+  // Hand keys, then over-long alternates beside a fitting one, then the field.
+  const answers = structuredClone(d.answers ?? {});
+  const notes = [];
+  for (const [n, key] of Object.entries(HAND[d.id] ?? {})) {
+    if (JSON.stringify(answers[n]) === JSON.stringify(key)) continue;
+    notes.push(`q${n}: ${JSON.stringify(answers[n])} → ${JSON.stringify(key)}`);
+    answers[n] = key;
+  }
+  for (const [n, raw] of Object.entries(answers)) {
+    if (!Array.isArray(raw)) continue;
+    const fit = raw.filter((v) => answerVariants(v).some((x) => countWords(x, limit.allowsNumber) <= limit.max));
+    if (fit.length && fit.length < raw.length) {
+      notes.push(`q${n}: drop ${JSON.stringify(raw.filter((v) => !fit.includes(v)))}`);
+      answers[n] = fit;
+    }
+  }
+  const group = { ...d.group };
+  // The renderers print wordLimit on its own line unless the prose already
+  // says it, so the field copies the prose's own words.
+  if (!group.wordLimit) {
+    const said = String(group.instructions).match(
+      /NO MORE THAN (?:ONE|TWO|THREE|FOUR) WORDS?(?:\s+(?:AND\/OR|AND|OR)\s+A\s+NUMBER)?|ONE WORD(?: ONLY)?(?:\s+(?:AND\/OR|AND|OR)\s+A\s+NUMBER)?/i,
+    );
+    if (said) {
+      group.wordLimit = said[0].toUpperCase();
+      notes.push(`wordLimit ← ${JSON.stringify(group.wordLimit)}`);
+    }
+  }
+  if (notes.length) trimmed.push({ d, group, answers, notes });
+  d.group = group;
+  d.answers = answers;
+
+  if (allFit(d.answers, limit)) continue;
 
   // 1. the number clause, if it is not already there
   const candidates = [];
@@ -124,6 +181,16 @@ for (const d of docs) {
 
   if (!win) { stuck.push({ id: d.id, type: group.type, wl: group.wordLimit, over }); continue; }
   fixed.push({ d, group, from: group.wordLimit, to: applyLimit(group, win).wordLimit, over });
+}
+
+if (trimmed.length) {
+  console.log(`${trimmed.length} group(s) given a wordLimit field, a hand key, or shorn of an over-long alternate:\n`);
+  for (const t of trimmed) {
+    console.log(`  ${t.d.id}  [${t.group.type}]\n     ${t.notes.join("\n     ")}`);
+    // A group also being widened below is written there, with these changes in.
+    if (write && !fixed.some((f) => f.d === t.d)) await writeNeonDrill(t.d.rowId ?? t.d.id, t.group, t.answers);
+  }
+  console.log("");
 }
 
 if (fixed.length) {

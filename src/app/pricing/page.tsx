@@ -158,12 +158,12 @@ const COMPARE: CompareGroup[] = [
       {
         label: "AI Writing band + line-by-line fixes",
         free: false,
-        pro: "6 essays a day",
+        pro: "50 essays a month",
       },
       {
         label: "Speaking gym with AI examiner notes",
         free: false,
-        pro: "6 a day",
+        pro: "50 a month",
       },
       {
         label: "Study plan, band tracker & Telegram reminders",

@@ -44,6 +44,10 @@ import {
  * stay stale until the next cold start.
  */
 export function gradeMockEnabled(): boolean {
+  // Never in production, whatever the env says. `.env.local` carries
+  // GRADE_MOCK=1, and the Vercel env is imported from a file — pasted from the
+  // wrong one, every paying reader would get sample bands instead of grades.
+  if (process.env.VERCEL_ENV === "production") return false;
   const v = process.env.GRADE_MOCK;
   return v === "1" || v === "true";
 }

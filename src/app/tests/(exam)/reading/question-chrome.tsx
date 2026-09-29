@@ -14,6 +14,8 @@ import {
   WarningCircle,
   Bookmark,
   CheckCircle,
+  Eye,
+  EyeSlash,
 } from "@phosphor-icons/react";
 import { isAnswerCorrect, type AnswerValue } from "@/lib/scoring";
 
@@ -170,7 +172,36 @@ export function CdOptionRow({
   );
 }
 
-/** Status icon after submit — correct / incorrect. Optional click for drill evidence. */
+/**
+ * Drills only, after marking: on a question you got wrong, highlight the line
+ * in the passage that decides it. Worded rather than an icon — the bare red "!"
+ * this replaced was not found by the one person who went looking for it.
+ */
+export function EvidenceToggle({
+  open,
+  onToggle,
+  className = "",
+}: {
+  open: boolean;
+  onToggle: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle();
+      }}
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] text-[#767676] hover:text-black ${className}`}
+    >
+      {open ? <EyeSlash className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+      {open ? "Hide evidence" : "Show evidence"}
+    </button>
+  );
+}
+
+/** Status icon after submit — correct / incorrect; on drills, the evidence toggle. */
 export function ReviewIcon({
   qNum,
   submitted,
@@ -194,24 +225,14 @@ export function ReviewIcon({
   }
 
   // Correct answers are always shown in ExplainPanel after submit. When a
-  // handler is provided (drills), keep the icon clickable for passage evidence.
+  // handler is provided (drills), the mark becomes the passage-evidence toggle.
   if (onToggleExplain) {
     return (
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggleExplain(qNum);
-        }}
-        className={`inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 mt-0.5 transition-colors ${
-          explainOpen
-            ? "bg-rose-200 text-rose-600"
-            : "bg-rose-100 text-rose-500 hover:bg-rose-200"
-        }`}
-        title="Highlight evidence in passage"
-      >
-        <WarningCircle className="h-3 w-3" />
-      </button>
+      <EvidenceToggle
+        open={!!explainOpen}
+        onToggle={() => onToggleExplain(qNum)}
+        className="mt-0.5"
+      />
     );
   }
 

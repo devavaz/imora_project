@@ -32,7 +32,7 @@ export const dynamic = "force-dynamic";
  * deck, which is the one thing here that bypasses "only what has been answered
  * before". If a client could set it, the rule would be advisory.
  */
-export interface FlaggedNode {
+interface FlaggedNode {
   /** When the grade that named it was produced. */
   at: number;
 }
@@ -40,7 +40,7 @@ export interface FlaggedNode {
 /** Bounded so a run of essays cannot turn the deck into the whole course. */
 const MAX_FLAGGED = 12;
 
-export function flaggedFrom(raw: unknown): Record<string, FlaggedNode> {
+function flaggedFrom(raw: unknown): Record<string, FlaggedNode> {
   if (!raw || typeof raw !== "object") return {};
   const out: Record<string, FlaggedNode> = {};
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {

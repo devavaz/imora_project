@@ -2,6 +2,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { CdQuestions } from "./cd-questions";
+import succeedIelts9Test2 from "@/data/cambridge/books/succeed-ielts-9/test-2.json";
+import succeedIelts9Test3 from "@/data/cambridge/books/succeed-ielts-9/test-3.json";
+import succeedIelts9Test4 from "@/data/cambridge/books/succeed-ielts-9/test-4.json";
 import type { QuestionGroup } from "@/data/cambridge/types";
 
 // The renderer reaches Firebase only through the admin image slot, which a
@@ -156,5 +159,95 @@ describe("a multi-select group with no per-item prompt", () => {
     for (const c of CHOICES) {
       expect(html).toContain(`data-option-label="true" class="shrink-0 font-bold">${c.label}</span>`);
     }
+  });
+});
+
+describe("diagram-label answer choices", () => {
+  const group = succeedIelts9Test2.listening[1].groups[0] as unknown as QuestionGroup;
+  const choices = group.choices ?? [];
+
+  it("shows the complete A–H legend and only question numbers in the matrix rows", () => {
+    const html = renderToStaticMarkup(
+      <CdQuestions
+        group={group}
+        answers={{}}
+        onAnswer={() => {}}
+        markedQuestions={{}}
+        onToggleMark={() => {}}
+        activeQuestion={11}
+        setActiveQuestion={() => {}}
+        registerQuestionRef={() => {}}
+        submitted={false}
+        correctAnswers={{}}
+        module="listening"
+      />,
+    );
+
+    for (const choice of choices) expect(html).toContain(choice.text);
+    expect(group.items.every((item) => item.prompt.trim().length > 0)).toBe(true);
+    expect(html).not.toContain("(see diagram)");
+    expect(radios(html)).toBe(6 * choices.length);
+  });
+});
+
+describe("Succeed IELTS 9 test 4 experimental-design flow chart", () => {
+  const group = succeedIelts9Test4.listening[2].groups[1] as unknown as QuestionGroup;
+  const html = renderToStaticMarkup(
+    <CdQuestions
+      group={group}
+      answers={{}}
+      onAnswer={() => {}}
+      markedQuestions={{}}
+      onToggleMark={() => {}}
+      activeQuestion={26}
+      setActiveQuestion={() => {}}
+      registerQuestionRef={() => {}}
+      submitted={false}
+      correctAnswers={{}}
+      module="listening"
+    />,
+  );
+
+  it("keeps the printed side branches, loop labels, and answer bank", () => {
+    expect(html).toContain("copy to");
+    expect(html).toContain("Professor");
+    expect(html).toContain("left-[842px] top-[210px] z-10 w-[76px]");
+    expect((html.match(/>No</g) ?? []).length).toBe(2);
+    expect((html.match(/>Yes</g) ?? []).length).toBe(2);
+    for (const choice of group.choices ?? []) expect(html).toContain(choice.text);
+  });
+
+  it("keeps every answer-bank choice draggable by default", () => {
+    expect((html.match(/draggable="true"/g) ?? []).length).toBe(group.choices?.length ?? 0);
+  });
+
+  it("renders every numbered gap exactly once", () => {
+    for (let q = 26; q <= 30; q += 1) {
+      expect((html.match(new RegExp(`Gap ${q}(?: —)?`, "g")) ?? []).length).toBe(1);
+    }
+  });
+});
+
+describe("flow-chart completion answer banks", () => {
+  it("uses drag-and-drop as the default for a regular completion chart", () => {
+    const group = succeedIelts9Test3.listening[2].groups[1] as unknown as QuestionGroup;
+    const html = renderToStaticMarkup(
+      <CdQuestions
+        group={group}
+        answers={{}}
+        onAnswer={() => {}}
+        markedQuestions={{}}
+        onToggleMark={() => {}}
+        activeQuestion={26}
+        setActiveQuestion={() => {}}
+        registerQuestionRef={() => {}}
+        submitted={false}
+        correctAnswers={{}}
+        module="listening"
+      />,
+    );
+
+    expect((html.match(/draggable="true"/g) ?? []).length).toBe(group.choices?.length ?? 0);
+    expect(html).toContain("role=\"button\"");
   });
 });

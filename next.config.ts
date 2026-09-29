@@ -27,13 +27,12 @@ const CURRICULUM_LESSONS = [
 
 /**
  * Read at runtime by nothing. `src/` imports nothing from `scripts/`, `video/`
- * is gitignored render output, and the only markdown any loader opens is
- * `.mdx` (curriculum lesson bodies), which `*.md` does not match.
+ * is gitignored render output. Do not globally exclude `*.md`: Next's file
+ * tracing also drops curriculum `.mdx` bodies under that pattern.
  */
 const NEVER_AT_RUNTIME = [
   "./scripts/**/*",
   "./video/**/*",
-  "./**/*.md",
   "./**/*.test.ts",
   "./**/*.test.tsx",
   "./**/*.test.mjs",
@@ -132,10 +131,10 @@ const nextConfig: NextConfig = {
    *
    * Two rules decide what is safe to cut:
    *
-   *  - Nothing under `scripts/`, `video/`, a test file, or a `.md` is read at
-   *    runtime by anything. `src/` imports nothing from `scripts/` (the visual
-   *    rules are imported by get9admin, not by this app), and curriculum lesson
-   *    bodies are `.mdx`, which `*.md` does not match.
+   *  - Nothing under `scripts/`, `video/`, or a test file is read at runtime.
+   *    `src/` imports nothing from `scripts/` (the visual rules are imported
+   *    by get9admin, not by this app). A global `*.md` exclusion also removes
+   *    lesson `.mdx` files from tracing, so markdown is left to route scoping.
    *  - A statically imported JSON file is compiled *into* the route's chunk, so
    *    the copy under `src/data/**` is dead weight in the function. Only paths a
    *    route reads with `fs` have to survive — which is why the corpus excludes
@@ -155,7 +154,7 @@ const nextConfig: NextConfig = {
     "/api/cambridge-audio": OTHER_CORPORA,
     "/api/admin/cambridge-assets": OTHER_CORPORA,
     "/api/speaking/cues": OTHER_CORPORA,
-    "/api/planner/**": OTHER_CORPORA,
+    "/api/planner/**": OTHER_CORPORA.filter((g) => !g.startsWith("./src/data/curriculum/")),
     // Drill routes read the TTS manifest and answer timings, so `src/data/tts`
     // is the one corpus kept here; everything else is the same dead weight.
     "/api/drills/**": OTHER_CORPORA.filter((g) => !g.startsWith("./src/data/tts/")),

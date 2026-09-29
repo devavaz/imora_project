@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUser } from "@/lib/auth-server";
+import { sameSecret } from "@/lib/same-secret";
 import { isAdminUser } from "@/lib/admin";
 import { invalidateContentCache } from "@/lib/content-cache";
 
@@ -30,7 +31,11 @@ function bearerOk(req: NextRequest): boolean {
     // Dev-only fallback so get9admin can use ADMIN_PASSWORD without extra env.
     process.env.NODE_ENV === "development" ? process.env.ADMIN_PASSWORD : undefined,
   ].filter((s): s is string => !!s && s.length > 0);
-  return secrets.includes(token);
+  // Constant time, and every candidate compared — `includes` leaks through
+  // timing how much of a guess matched (same as /api/admin/pro-activated).
+  let ok = false;
+  for (const secret of secrets) ok = sameSecret(secret, token) || ok;
+  return ok;
 }
 
 export async function POST(req: NextRequest) {

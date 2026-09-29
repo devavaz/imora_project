@@ -5,7 +5,8 @@ import { resolveProfile } from "@/lib/profile-server";
 import { aiDailyLimit, aiDayKey, canAiToday, type AiUsageDoc } from "@/lib/ai-quota";
 import {
   gradePeriodForTier,
-  gradePeriodKey,
+  gradeTierOf,
+  gradeQuotaKey,
   gradeTierLimit,
   canGradeInPeriod,
   type GradeUsageDoc,
@@ -51,11 +52,15 @@ export async function GET(req: Request) {
       ? profileData.bookmarks
       : [];
 
-    // ── AI quotas: chat is daily; grades are Free 50/month or Pro 6/day ────────
+    // ── AI quotas: chat is daily; grades are monthly (Free 0, Pro 50) ──────────
     const today = aiDayKey();
-    const gradePeriod = gradePeriodForTier(isPro);
-    const gradeLimit = gradeTierLimit(isPro);
-    const gradeKey = gradePeriodKey(gradePeriod);
+    const gradeTier = gradeTierOf(
+      isPro,
+      typeof profileData.proPlan === "string" ? profileData.proPlan : null,
+    );
+    const gradePeriod = gradePeriodForTier(gradeTier);
+    const gradeLimit = gradeTierLimit(gradeTier);
+    const gradeKey = gradeQuotaKey(gradeTier);
     const gradeRaw = gradeUsageSnap.data() as GradeUsageDoc | undefined;
     const chatCheck = canAiToday(
       aiUsageSnap.data() as AiUsageDoc | undefined,
@@ -87,7 +92,7 @@ export async function GET(req: Request) {
         remaining: writingCheck.remaining,
       },
       gradePeriod,
-      resetsAt: gradePeriod === "day" ? ("UTC midnight" as const) : ("monthly" as const),
+      resetsAt: gradePeriod === "day" ? ("Tashkent midnight" as const) : ("monthly" as const),
     };
 
     return NextResponse.json({

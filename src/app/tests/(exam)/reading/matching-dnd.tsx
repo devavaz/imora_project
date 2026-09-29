@@ -47,7 +47,7 @@ export interface MatchingChrome {
   markedQuestions: Record<number, boolean>;
   onToggleMark: (qNum: number) => void;
   openExplain: number | null;
-  onToggleExplain: (qNum: number) => void;
+  onToggleExplain?: (qNum: number) => void;
 }
 
 export interface MatchingDragDropProps {

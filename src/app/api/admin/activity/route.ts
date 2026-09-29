@@ -27,16 +27,16 @@ export async function GET() {
     // Collect unique user IDs
     const userIds = Array.from(new Set(sessions.map((s) => s.user_id).filter((u): u is string => Boolean(u))));
 
-    // Fetch user profiles in chunks of 10 to resolve names and emails
+    // Resolve names and emails in one primary-key read. The chunks of 10 were
+    // Firestore's `in` limit; on Neon `__name__ in` is `id = ANY($n)` with no
+    // cap, so the loop only turned one round trip into up to ten serial ones.
     const userMap: Record<string, { displayName?: string; email?: string }> = {};
-    const chunkSize = 10;
-    for (let i = 0; i < userIds.length; i += chunkSize) {
-      const chunk = userIds.slice(i, i + chunkSize);
+    if (userIds.length > 0) {
       const profilesSnap = await db
         .collection("profiles")
-        .where("__name__", "in", chunk)
+        .where("__name__", "in", userIds)
         .get();
-      
+
       profilesSnap.docs.forEach((doc) => {
         const data = doc.data();
         userMap[doc.id] = {

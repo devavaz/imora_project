@@ -50,6 +50,9 @@ export function QuestionRenderer({
       return next;
     });
   }, [onExplainRequest]);
+  // Only drills highlight evidence; on a mock test a clickable mark that does
+  // nothing is worse than a plain one, so the toggle is withheld there.
+  const explainable = onExplainRequest ? handleToggleExplain : undefined;
 
   /** Per-question chrome the drag-and-drop matching UI renders on each row. */
   const matchingChrome: MatchingChrome = {
@@ -59,7 +62,7 @@ export function QuestionRenderer({
     markedQuestions,
     onToggleMark,
     openExplain,
-    onToggleExplain: handleToggleExplain,
+    onToggleExplain: explainable,
   };
 
   const shellProps = (qNum: number) => ({
@@ -74,7 +77,7 @@ export function QuestionRenderer({
     userAnswer: answers[qNum],
     wrong: submitted && !isAnswerCorrect(answers[qNum], correctAnswers[qNum]),
     explainOpen: openExplain === qNum,
-    onToggleExplain: handleToggleExplain,
+    onToggleExplain: explainable,
   });
 
   const cleanStr = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -161,7 +164,7 @@ export function QuestionRenderer({
     forceCenterTitle,
     matchingChrome,
     openExplain,
-    onToggleExplain: handleToggleExplain,
+    onToggleExplain: explainable,
     shellProps,
   };
 

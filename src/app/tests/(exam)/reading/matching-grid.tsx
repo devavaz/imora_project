@@ -52,7 +52,7 @@ export function CdMatchingGrid({
   markedQuestions: Record<number, boolean>;
   onToggleMark: (qNum: number) => void;
   openExplain: number | null;
-  onToggleExplain: (qNum: number) => void;
+  onToggleExplain?: (qNum: number) => void;
   legendTitle?: string;
   legendTitleClassName?: string;
 }) {
