@@ -13,7 +13,6 @@
 
 export type Lang = "uz" | "en";
 
-
 /**
  * Which claim the modal is making.
  *
@@ -65,7 +64,7 @@ export type CourseVariant = Extract<Variant, "research" | "engineering" | "offic
  * `CourseSources`, which is a type error rather than a page that says "lesson"
  * three times in a section about a course.
  */
-export interface CourseCopy {
+interface CourseCopy {
   /** Section heading over the whole bibliography. */
   head: string;
   /** One line under it, stating what the list is. */
@@ -82,7 +81,7 @@ export interface CourseCopy {
   facts: { lessons: (done: number, total: number) => string; works: (n: number) => string; check: string };
 }
 
-export interface Copy {
+interface Copy {
   button: string;
   title: string;
   intro: string;
@@ -102,7 +101,7 @@ export interface Copy {
   course?: CourseCopy;
 }
 
-export const RESEARCH_COPY: Record<Lang, Copy> = {
+const RESEARCH_COPY: Record<Lang, Copy> = {
   uz: {
     button: "Manbalar",
     title: "Bu dars qanday tayyorlangan",
@@ -209,7 +208,7 @@ export const RESEARCH_COPY: Record<Lang, Copy> = {
   },
 };
 
-export const OFFICIAL_COPY: Record<Lang, Copy> = {
+const OFFICIAL_COPY: Record<Lang, Copy> = {
   uz: {
     button: "Manbalar",
     title: "Bu dars qanday tayyorlangan",
@@ -320,7 +319,7 @@ export const OFFICIAL_COPY: Record<Lang, Copy> = {
   },
 };
 
-export const KASB_COPY: Record<Lang, Copy> = {
+const KASB_COPY: Record<Lang, Copy> = {
   uz: {
     button: "Manbalar",
     title: "Bu xarita qanday tayyorlangan",
@@ -395,7 +394,7 @@ export const KASB_COPY: Record<Lang, Copy> = {
   },
 };
 
-export const ENGINEERING_COPY: Record<Lang, Copy> = {
+const ENGINEERING_COPY: Record<Lang, Copy> = {
   uz: {
     button: "Manbalar",
     title: "Bu dars qanday tayyorlangan",

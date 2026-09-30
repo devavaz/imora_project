@@ -2,7 +2,7 @@
 
 import React from "react";
 import { isAnswerCorrect } from "@/lib/scoring";
-import { renderItemPrompt, TextInput } from "../blank-inputs";
+import { TextInput } from "../blank-inputs";
 import { answerSelectCls, getAnswerString, QuestionShell } from "../question-shell";
 import { ChoicesPool } from "../choices-bank";
 import { MapLabelingBlock } from "../map-labeling-block";

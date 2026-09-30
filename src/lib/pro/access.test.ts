@@ -110,15 +110,18 @@ describe("selectFreePodcastIds", () => {
 
 describe("hasAdmissionAccess", () => {
   const future = "2099-01-01T00:00:00.000Z";
-  it("allows 6-month and lifetime Pro", () => {
-    expect(hasAdmissionAccess({ isPro: true, proPlan: "6month", proExpiresAt: future })).toBe(true);
+  it("allows every active Pro plan", () => {
+    for (const proPlan of ["1month", "3month", "6month", "invite-trial", "invite-reward"]) {
+      expect(hasAdmissionAccess({ isPro: true, proPlan, proExpiresAt: future }), proPlan).toBe(true);
+    }
     expect(hasAdmissionAccess({ isPro: true, proPlan: "lifetime" })).toBe(true);
     expect(hasAdmissionAccess({ isPro: true })).toBe(true);
   });
-  it("denies free, 1-month and 3-month", () => {
+  it("denies free and expired accounts", () => {
     expect(hasAdmissionAccess({ isPro: false })).toBe(false);
-    expect(hasAdmissionAccess({ isPro: true, proPlan: "1month", proExpiresAt: future })).toBe(false);
-    expect(hasAdmissionAccess({ isPro: true, proPlan: "3month", proExpiresAt: future })).toBe(false);
+    expect(
+      hasAdmissionAccess({ isPro: true, proPlan: "6month", proExpiresAt: "2020-01-01T00:00:00.000Z" }),
+    ).toBe(false);
     expect(hasAdmissionAccess(null)).toBe(false);
   });
 });

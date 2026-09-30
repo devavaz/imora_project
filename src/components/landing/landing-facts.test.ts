@@ -9,7 +9,7 @@ import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/lib/drills-wire";
 import { XP_PER_LESSON } from "@/lib/curriculum-core";
 import { XP_PER_CORRECT_CLIENT, XP_PER_CORRECT_SERVER } from "@/lib/session-xp";
 import { MAX_FREEZE_RESCUE_DAYS, STREAK_MIN_PROBLEMS } from "@/lib/streak";
-import { PLANS } from "@/lib/plans";
+import { LOWEST_PLAN_AMOUNT, PLANS } from "@/lib/plans";
 import { TASK1_TYPES, TASK2_TYPES } from "@/data/drills/productive/task-types";
 import { MAJORS } from "@/data/majors/majors";
 import { getUniversityStats } from "@/lib/content/universities";
@@ -409,11 +409,11 @@ describe("the price anchor in the closing card", () => {
     Formatted as it is typed on the page, from `PLANS`, so a plan repriced in
     som fails here rather than in a support message.
   */
-  const cheapest = Math.min(...Object.values(PLANS).map((p) => p.amount));
-
   it("names the cheapest plan's real price", () => {
-    expect(cheapest).toBe(PLANS["1month"].amount);
-    expect(LANDING).toContain(`Pro from ${cheapest.toLocaleString("en-US")} UZS a month`);
+    // "a month" is only true while the cheapest plan on sale is the 1-month
+    // one; if it leaves sale, this fails and the line has to be reworded.
+    expect(LOWEST_PLAN_AMOUNT).toBe(PLANS["1month"].amount);
+    expect(LANDING).toContain(`Pro from ${LOWEST_PLAN_AMOUNT.toLocaleString("en-US")} UZS a month`);
   });
 
   it("sends the reader to the page that carries the comparison", () => {

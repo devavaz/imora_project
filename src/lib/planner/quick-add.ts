@@ -14,6 +14,9 @@ export const QUICK_TYPES: TaskType[] = ["listening", "reading", "writing", "spea
 export const QUICK_MINUTES = [10, 15, 20, 30, 45, 60] as const;
 export const TITLE_MAX = 120;
 
+/** What a to-do is called when the reader adds it without typing a name. */
+export const TODO_TITLE = "To-do";
+
 /** What a task is called when the reader adds it without typing a name. */
 export const DEFAULT_TITLE: Record<TaskType, string> = {
   listening: "Listening practice",
@@ -45,14 +48,17 @@ export function quickTask(raw: unknown): PlanTask | null {
   const at = clockMinutes(v.at);
   if (at == null || at % SNAP_MINUTES !== 0) return null;
   const typed = typeof v.title === "string" ? v.title.replace(/\s+/g, " ").trim().slice(0, TITLE_MAX) : "";
+  const todo = v.todo === true;
   return {
     id: v.id,
-    title: typed || DEFAULT_TITLE[type],
+    title: typed || (todo ? TODO_TITLE : DEFAULT_TITLE[type]),
     type,
     minutes,
     timeEstimate: estimate(minutes),
-    href: defaultTaskHref(type),
+    // A to-do has no drill; the planner is the only honest place to link.
+    href: todo ? "/planner" : defaultTaskHref(type),
     custom: true,
+    ...(todo ? { todo: true } : {}),
     at: clockString(at),
   };
 }

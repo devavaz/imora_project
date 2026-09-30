@@ -44,8 +44,8 @@ import { MASTERED_BOX, type VocabProgressEntry } from "./srs";
  */
 export type FocusId = "all" | "weak" | "flight" | (string & {});
 
-export const DYNAMIC_FOCUS = ["weak", "flight"] as const;
-export type DynamicFocus = (typeof DYNAMIC_FOCUS)[number];
+const DYNAMIC_FOCUS = ["weak", "flight"] as const;
+type DynamicFocus = (typeof DYNAMIC_FOCUS)[number];
 
 export function isDynamicFocus(id: FocusId): id is DynamicFocus {
   return (DYNAMIC_FOCUS as readonly string[]).includes(id);
@@ -124,19 +124,6 @@ export const ROUND = {
   collocations: { short: 6, standard: 10, long: 16 },
 } as const satisfies Record<VocabGame, Record<RoundLength, number>>;
 
-/**
- * The scheduled session's sitting, which `ROUND` cannot type: it is not one of
- * the five games and its unit is plain cards.
- *
- * Ten was the number before the length control existed, so Standard is ten and
- * nobody's habit changes by upgrading.
- */
-export const LEARN_SIZE: Record<RoundLength, number> = {
-  short: 6,
-  standard: 10,
-  long: 16,
-};
-
 /** How many words a round of `game` puts in front of the reader. Match and
  *  Memory count boards, so their unit needs converting before it can be
  *  compared with the others or printed on a tile. */
@@ -147,7 +134,7 @@ export function roundWords(game: VocabGame, length: RoundLength): number {
   return n;
 }
 
-export type Focus = { id: FocusId; length: RoundLength };
+type Focus = { id: FocusId; length: RoundLength };
 
 export const DEFAULT_FOCUS: Focus = { id: "all", length: "standard" };
 
@@ -204,7 +191,7 @@ function read(): Stored {
  * deck. */
 
 /** Stable default for server rendering — must keep its identity. */
-export const SERVER_FOCUS: Stored = EMPTY;
+const SERVER_FOCUS: Stored = EMPTY;
 
 let cached: Stored = EMPTY;
 let cachedKey = "";

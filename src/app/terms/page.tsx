@@ -30,7 +30,7 @@ export default function TermsPage() {
     <LegalPage
       doc="terms"
       title="Terms of Service"
-      updated="24 August 2026"
+      updated="30 September 2026"
       readMinutes={7}
       lede="The rules for using Imora on the web and in our iOS and Android apps: what you get, what you agree to, and what we each promise. Written to be read, not just scrolled past."
       toc={TOC}
@@ -78,10 +78,10 @@ export default function TermsPage() {
         id="subscriptions"
         index={3}
         title="Plans and payments"
-        summary="A free tier plus fixed-length Pro plans (1, 3, 6 months). Plans do not auto-renew unless the checkout says so, and prices you already paid never change."
+        summary="A free tier plus fixed-length Pro plans (1, 3, 6 and 12 months). Plans do not auto-renew unless the checkout says so, and prices you already paid never change."
       >
         <p>
-          Imora offers a free tier and paid Pro plans of fixed lengths (1, 3, and 6 months). What
+          Imora offers a free tier and paid Pro plans of fixed lengths (1, 3, 6, and 12 months). What
           each plan includes and its current price are shown on the{" "}
           <Link href="/pricing" className="text-primary hover:underline">pricing page</Link> at the
           time of purchase. Prices and features may change over time; changes never affect a period

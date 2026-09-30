@@ -23,7 +23,7 @@ import {
  * The answers never leave the server until `checkDailyReading`.
  */
 
-export interface DailyReading {
+interface DailyReading {
   day: number;
   /** The question type as the drill pages name it — "Note Completion". */
   typeLabel: string;
@@ -36,7 +36,7 @@ export interface DailyReading {
   questions: ShortQuestion[];
 }
 
-export interface DailyReadingCheck extends ReadingReview {
+interface DailyReadingCheck extends ReadingReview {
   key: Record<number, AnswerValue>;
 }
 

@@ -56,7 +56,7 @@ function drillContextSentence(context: string): string {
   return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : "";
 }
 
-export interface ListeningExamProps {
+interface ListeningExamProps {
   label: string;
   drill: Drill;
   index: number;

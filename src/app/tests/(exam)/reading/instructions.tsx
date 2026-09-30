@@ -75,7 +75,7 @@ type InstructionBlock =
   | { kind: "example"; text: string }
   | { kind: "legend"; rows: { key: string; text: string }[] };
 
-export function parseInstructionBlocks(text: string): InstructionBlock[] {
+function parseInstructionBlocks(text: string): InstructionBlock[] {
   const blocks: InstructionBlock[] = [];
   const lines = text
     .split(/\n+/)

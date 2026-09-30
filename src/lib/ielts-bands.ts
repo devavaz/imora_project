@@ -5,7 +5,7 @@
 // differ between Reading and Listening (e.g. Band 7.0 starts at 30 for both,
 // but the lower bands diverge), so they are kept as separate tables.
 
-export interface BandRow {
+interface BandRow {
   min: number;
   max: number;
   band: number;

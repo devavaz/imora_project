@@ -1,9 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {
-  ArrowRight,
-} from "@phosphor-icons/react";
+import { ArrowRight } from "@phosphor-icons/react";
 
 import Navbar from "@/components/Navbar";
 import { Spinner as UiSpinner } from "@/components/ui/spinner";
@@ -210,7 +208,7 @@ export const BTN_AMBER = cn(BTN_BASE, "bg-amber-500 text-white hover:bg-amber-60
 
 /* ───────────────────────────────── overlay ─────────────────────────────── */
 
-export type OverlayTone = "primary" | "amber";
+type OverlayTone = "primary" | "amber";
 
 const TONE_BADGE: Record<OverlayTone, string> = {
   primary: "bg-primary/10 text-primary",

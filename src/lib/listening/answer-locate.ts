@@ -230,7 +230,7 @@ function findTerm(
   return null;
 }
 
-export interface AnchorInput {
+interface AnchorInput {
   transcript: string;
   /** question number → the correct answer (text, letter, or a list of either). */
   answers: Record<number | string, unknown>;

@@ -7,15 +7,15 @@ import { CheckCircle, XCircle, Info, Warning, Star, type Icon } from "@phosphor-
 // API-compatible with the bits of sonner we used (success/error/info/warning +
 // callable, optional { description, duration }), plus `xp` for the XP pill.
 
-export type ToastType = "success" | "error" | "info" | "warning" | "message" | "xp";
+type ToastType = "success" | "error" | "info" | "warning" | "message" | "xp";
 
-export interface ToastOptions {
+interface ToastOptions {
   description?: string;
   duration?: number;
   id?: string;
 }
 
-export interface ToastItem {
+interface ToastItem {
   id: number;
   type: ToastType;
   message?: string;

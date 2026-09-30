@@ -13,16 +13,16 @@ import {
 import { cn } from "@/lib/utils";
 
 /** Shared exam shell styles — one language for R / L / W / Speaking. */
-export const EXAM_SHELL =
+const EXAM_SHELL =
   "relative flex h-screen min-h-screen flex-col overflow-hidden bg-white font-sans text-slate-900";
 
-export function formatExamTime(seconds: number): string {
+function formatExamTime(seconds: number): string {
   const mins = Math.floor(Math.max(0, seconds) / 60);
   const secs = Math.max(0, seconds) % 60;
   return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
 }
 
-export type ExamChromeProps = {
+type ExamChromeProps = {
   /** Back navigation target (tests hub). */
   backHref: string;
   /**
@@ -184,75 +184,6 @@ export function ExamChrome({
       </header>
 
       {children}
-    </div>
-  );
-}
-
-/** Soft instruction strip under the header (Part / Section / Task). */
-export function ExamPartBanner({
-  title,
-  description,
-}: {
-  title: string;
-  description?: React.ReactNode;
-}) {
-  return (
-    <div className="shrink-0 border-b border-slate-200 bg-slate-50 px-5 py-3 sm:px-6">
-      <p className="text-sm font-bold text-slate-900">{title}</p>
-      {description != null && (
-        <p className="mt-0.5 text-[13px] leading-snug text-slate-600">{description}</p>
-      )}
-    </div>
-  );
-}
-
-/** Pause overlay — dim + blur, shared card (matches app modals). */
-export function ExamPauseOverlay({
-  open,
-  timeLeft,
-  title = "Exam paused",
-  onResume,
-}: {
-  open: boolean;
-  timeLeft?: number;
-  title?: string;
-  onResume: () => void;
-}) {
-  if (!open) return null;
-  return (
-    <div
-      className="absolute inset-0 z-40 flex items-center justify-center p-6 animate-in fade-in duration-200"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="exam-pause-title"
-    >
-      <div
-        className="absolute inset-0 bg-foreground/40 backdrop-blur-[3px]"
-        onClick={onResume}
-      />
-      <div className="relative w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.14)] animate-in zoom-in-95 duration-200">
-        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-700 ring-1 ring-slate-200">
-          <Pause className="h-5 w-5" />
-        </div>
-        <h3
-          id="exam-pause-title"
-          className="mt-4 text-center text-base font-semibold tracking-tight text-slate-900"
-        >
-          {title}
-        </h3>
-        {typeof timeLeft === "number" && (
-          <p className="mt-1 text-center font-mono text-xs text-slate-500">
-            {formatExamTime(timeLeft)} remaining
-          </p>
-        )}
-        <button
-          type="button"
-          onClick={onResume}
-          className="btn-solid mt-5 flex w-full items-center justify-center text-sm font-bold"
-        >
-          Resume
-        </button>
-      </div>
     </div>
   );
 }

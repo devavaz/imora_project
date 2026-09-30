@@ -181,11 +181,3 @@ export function formInventory(
     .map(([form, count]) => ({ form, count, share: specs.length ? count / specs.length : 0 }))
     .sort((a, b) => b.count - a.count || CHART_FORMS.indexOf(a.form) - CHART_FORMS.indexOf(b.form));
 }
-
-/** The forms a new chart should reach for: the least used, rarest first. */
-export function underusedForms(specs: readonly ChartSpec[]): ChartForm[] {
-  return formInventory(specs)
-    .slice()
-    .reverse()
-    .map((r) => r.form);
-}

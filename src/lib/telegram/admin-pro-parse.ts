@@ -2,9 +2,9 @@
  * Pure parsers for Telegram admin Pro commands (no I/O).
  */
 
-import type { PlanId } from "@/lib/plans";
+import type { KnownPlanId } from "@/lib/plans";
 
-export type AdminGrantPlan = PlanId | "lifetime";
+type AdminGrantPlan = KnownPlanId | "lifetime";
 
 const PLAN_ALIASES: Record<string, AdminGrantPlan> = {
   "1month": "1month",
@@ -17,6 +17,13 @@ const PLAN_ALIASES: Record<string, AdminGrantPlan> = {
   "6month": "6month",
   "6m": "6month",
   "6": "6month",
+  "12month": "12month",
+  "12m": "12month",
+  "12": "12month",
+  "1year": "12month",
+  "1y": "12month",
+  year: "12month",
+  yearly: "12month",
   lifetime: "lifetime",
   life: "lifetime",
   forever: "lifetime",
@@ -62,7 +69,7 @@ export function adminHelpText(): string {
     "`/whois <user>` — lookup account\n" +
     "`/adminhelp` — this message\n\n" +
     "*User*: email, uid, or telegram id\n" +
-    "*Plan*: `1month` `3month` `6month` `lifetime` (default `1month`)\n\n" +
+    "*Plan*: `1month` `3month` `6month` `12month` `lifetime` (default `1month`)\n\n" +
     "Examples:\n" +
     "`/pro student@gmail.com 3month`\n" +
     "`/pro 756484619 lifetime`\n" +

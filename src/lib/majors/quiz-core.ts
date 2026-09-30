@@ -25,11 +25,11 @@ import {
 
 /* ── The bank, as one addressable list ─────────────────────────────────── */
 
-export const CONSTRAINT_COUNT = CONSTRAINT_CARDS.length;
-export const INTEREST_AT = 0;
-export const SUBJECT_AT = FACET_IDS.length;
-export const VALUE_AT = SUBJECT_AT + SUBJECT_IDS.length;
-export const BANK_SIZE = VALUE_AT + VALUE_BLOCKS.length;
+const CONSTRAINT_COUNT = CONSTRAINT_CARDS.length;
+const INTEREST_AT = 0;
+const SUBJECT_AT = FACET_IDS.length;
+const VALUE_AT = SUBJECT_AT + SUBJECT_IDS.length;
+const BANK_SIZE = VALUE_AT + VALUE_BLOCKS.length;
 
 /* ── The URL code ──────────────────────────────────────────────────────── */
 
@@ -61,13 +61,13 @@ const SPEC: SparseSpec = {
 };
 
 /** A whole run, flat: the three constraints, then the bank in its own order. */
-export type FlatAnswers = ReadonlyArray<number | null>;
+type FlatAnswers = ReadonlyArray<number | null>;
 
-export function flatten(constraints: readonly number[], answers: MajorAnswers): FlatAnswers {
+function flatten(constraints: readonly number[], answers: MajorAnswers): FlatAnswers {
   return [...constraints, ...answers.interest, ...answers.subject, ...answers.value];
 }
 
-export function unflatten(flat: FlatAnswers): {
+function unflatten(flat: FlatAnswers): {
   constraints: number[];
   answers: MajorAnswers;
 } {
@@ -108,16 +108,16 @@ const YEARS = [2, 3, 4, 99];
 const COSTS = [1, 2, 3];
 const ROUTES: Route[] = ["uz", "abroad", "both"];
 
-export function yearsCeilingOf(constraints: readonly number[]): number {
+function yearsCeilingOf(constraints: readonly number[]): number {
   return YEARS[constraints[0]] ?? 99;
 }
 
-export function costCeilingOf(constraints: readonly number[]): number {
+function costCeilingOf(constraints: readonly number[]): number {
   return COSTS[constraints[1]] ?? 3;
 }
 
 /** `"both"` is this bank's "I don't know yet" — it admits everything. */
-export function routeOf(constraints: readonly number[]): Route {
+function routeOf(constraints: readonly number[]): Route {
   return ROUTES[constraints[2]] ?? "both";
 }
 

@@ -33,10 +33,7 @@ import {
   Headphones,
   CalendarCheck,
   Trophy,
-  MapTrifold,
-  Globe,
   ChatsCircle,
-  FileText,
   TrendDown,
   type Icon,
 } from "@phosphor-icons/react";
@@ -59,18 +56,22 @@ import { usePro } from "@/hooks/usePro";
 import { cn } from "@/lib/utils";
 
 /* ─── The three cards ─────────────────────────────────────────────────────
-   Free, Pro and Pro for six months, side by side, each carrying its own
-   price, its own button and its own list. One Pro plan still comes in three
-   lengths, but only the six-month one buys something the others do not — the
-   Admission Center — so it is the only length that earns a card of its own.
-   1 and 3 months are the same product at two prices, and they share a card
-   with a switch on it rather than splitting the row into four.
+   Free, Pro and Pro for a year, side by side, each carrying its own price,
+   its own button and its own list. One Pro plan comes in three lengths, and
+   every length buys the same product — the Admission Center and the
+   consultant call included (owner, 2026-09-30; they used to be the six-month
+   plan's own card). The short lengths, 1 and 3 months, share the middle
+   card with a switch. The long lengths, 6 months and 1 year, share the
+   third card with its own switch, and it opens on the year: what the long
+   plans buy over the others is time and a lower monthly price, and the year
+   is the lowest of all, so that card is the best-value one.
 
    Each list says only what that card adds over the one to its left: Free is
-   the real limits, Pro is those limits lifted, six months is "everything in
-   Pro and" the admission work. The full row-by-row diff lives in the table
-   further down. Every figure here is one of the counted figures from that
-   table (see the note on COMPARE) — change them together. */
+   the real limits, Pro is those limits lifted plus the admission work, the
+   year is "everything in Pro" for longer and cheaper. The full row-by-row
+   diff lives in the table further down. Every figure here is one of the
+   counted figures from that table (see the note on COMPARE) — change them
+   together. */
 
 type Feature = { icon: Icon; text: string };
 
@@ -93,14 +94,8 @@ const PRO_FEATURES: Feature[] = [
   { icon: Headphones, text: "The full podcast library" },
   { icon: CalendarCheck, text: "Study plan, band tracker & reminders" },
   { icon: Trophy, text: "Streaks, XP & the leaderboard" },
-];
-
-const ADMISSION_FEATURES: Feature[] = [
-  { icon: GraduationCap, text: "The Admission Center" },
-  { icon: MapTrifold, text: "Admission roadmap from band to offer letter" },
-  { icon: Globe, text: "30 package courses: Foundation + 29 countries" },
+  { icon: GraduationCap, text: "The Admission Center — 30 package courses" },
   { icon: ChatsCircle, text: "1-on-1 call with an admission consultant" },
-  { icon: FileText, text: "Shortlist, SOP & visa document guidance" },
 ];
 
 type ProLength = "1month" | "3month";
@@ -108,6 +103,13 @@ type ProLength = "1month" | "3month";
 const PRO_LENGTHS: { id: ProLength; label: string }[] = [
   { id: "1month", label: "1 month" },
   { id: "3month", label: "3 months" },
+];
+
+type LongLength = "6month" | "12month";
+
+const LONG_LENGTHS: { id: LongLength; label: string }[] = [
+  { id: "6month", label: "6 months" },
+  { id: "12month", label: "1 year" },
 ];
 
 /* ─── Free vs Pro ────────────────────────────────────────────────────────────
@@ -222,9 +224,9 @@ const COMPARE: CompareGroup[] = [
         pro: true,
       },
       {
-        label: "Admission Center",
+        label: "Admission Center + 1-on-1 consultant call",
         free: false,
-        pro: "6-month plan",
+        pro: true,
       },
     ],
   },
@@ -233,7 +235,7 @@ const COMPARE: CompareGroup[] = [
 const FAQ_ITEMS = [
   {
     q: "What do I get on every plan?",
-    a: "Full Pro: every mock test pack, AI Writing & Speaking, Listening & Reading exams in the real test-day interface, all drills, courses, vocabulary, band tracker and your personal study plan. Only the length differs — plus the Admission Center, which is exclusive to 6 months.",
+    a: "Full Pro: every mock test pack, AI Writing & Speaking, Listening & Reading exams in the real test-day interface, all drills, courses, vocabulary, band tracker and your personal study plan. The Admission Center and a 1-on-1 call with an admission consultant come with every plan too. Only the length differs.",
   },
   {
     q: "Does it renew automatically?",
@@ -458,6 +460,7 @@ function PricingContent() {
   const { isPro, loading: proLoading } = usePro();
   const [modal, setModal] = useState<ModalPlan | null>(null);
   const [proLength, setProLength] = useState<ProLength>("1month");
+  const [longLength, setLongLength] = useState<LongLength>("12month");
   const [referral, setReferral] = useState<AppliedReferral | null>(null);
   const searchParams = useSearchParams();
   const paid = searchParams.get("paid") === "1";
@@ -491,10 +494,11 @@ function PricingContent() {
     () => calculatePlanMetrics(proLength, discountPct),
     [proLength, discountPct],
   );
-  const six = useMemo(
-    () => calculatePlanMetrics("6month", discountPct),
-    [discountPct],
+  const long = useMemo(
+    () => calculatePlanMetrics(longLength, discountPct),
+    [longLength, discountPct],
   );
+  const isYear = longLength === "12month";
 
   // "Access until" is a today-relative date: rendering it on the server would
   // hydrate against a different clock (and a different calendar day in
@@ -676,9 +680,9 @@ function PricingContent() {
             </p>
           </article>
 
-          {/* Pro, 6 months — the one surface on the page in the rail's
-              teal. It is spent here and nowhere else because this is the one
-              length that buys something the others do not. Text tones are
+          {/* Pro, 6 months or 1 year — the one surface on the page in the
+              rail's teal. It is spent here and nowhere else because the year
+              is the best-value length, the one the page recommends. Text tones are
               the rail's derived set (--rail-fg 5.2:1, --rail-dim 4.6:1);
               --rail-accent is graphic-only on this ground, so it colours
               icons and never body copy. */}
@@ -702,17 +706,37 @@ function PricingContent() {
 
             <div className="relative flex flex-1 flex-col">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-[1.5rem] font-black tracking-tight">
-                  Pro · 6 months
-                </h2>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--rail-accent)] px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.1em] text-[var(--rail-bg)]">
-                  <Sparkle size={11} weight="fill" />
-                  Best value
-                </span>
+                <h2 className="text-[1.5rem] font-black tracking-tight">Pro</h2>
+                <div
+                  role="radiogroup"
+                  aria-label="Long Pro plan length"
+                  className="flex rounded-full bg-secondary/70 p-1"
+                >
+                  {LONG_LENGTHS.map((l) => {
+                    const on = l.id === longLength;
+                    return (
+                      <button
+                        key={l.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => setLongLength(l.id)}
+                        className={cn(
+                          "cursor-pointer rounded-full px-3 py-1 text-[12px] font-bold transition-all",
+                          on
+                            ? "bg-white text-foreground shadow-[0_1px_3px_rgba(12,23,17,0.14)]"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {l.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="mt-4">
-                <PlanPrice m={six} dark />
+                <PlanPrice m={long} dark />
               </div>
               <p className="mt-5 text-[15px] font-bold">
                 From band score to offer letter
@@ -721,29 +745,40 @@ function PricingContent() {
               <div className="mt-5">
                 <button
                   type="button"
-                  onClick={() => setModal("6month")}
+                  onClick={() => setModal(longLength)}
                   className="btn-solid w-full px-5 text-[14.5px] font-bold"
                 >
-                  Get 6 months
+                  {isYear ? "Get 1 year" : "Get 6 months"}
                 </button>
               </div>
 
               <p className="mt-6 mb-3.5 text-[13px] font-black">
-                Everything in Pro and:
+                {isYear
+                  ? "Everything in Pro, for a full year:"
+                  : "Everything in Pro, for six months:"}
               </p>
               <FeatureList
                 dark
                 items={[
-                  ...ADMISSION_FEATURES,
+                  {
+                    icon: CalendarCheck,
+                    text: `${PLANS[longLength].durationDays} days on one payment`,
+                  },
+                  {
+                    icon: GraduationCap,
+                    text: "Time for the exam and the application season after it",
+                  },
                   {
                     icon: TrendDown,
-                    text: `The lowest price — ${six.formattedMonthly} so'm a month`,
+                    text: isYear
+                      ? `The lowest price — ${long.formattedMonthly} so'm a month`
+                      : `Less than 1 or 3 months — ${long.formattedMonthly} so'm a month`,
                   },
                 ]}
               />
 
               <p className="mt-auto pt-6 text-[11.5px] text-[var(--rail-fg)]">
-                {until("6month") ?? "One-time payment"} · no auto-renew
+                {until(longLength) ?? "One-time payment"} · no auto-renew
               </p>
             </div>
           </article>

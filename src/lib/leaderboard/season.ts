@@ -19,9 +19,9 @@ import { DEFAULT_TZ, addCalendarDays, calendarDayDiff, localDateString } from "@
 const EPOCH_MONDAY = "2024-01-01";
 
 export const SEASON_TZ = DEFAULT_TZ;
-export const SEASON_DAYS = 7;
+const SEASON_DAYS = 7;
 
-export interface Season {
+interface Season {
   /** Stable id, e.g. "w2026-08-17". */
   id: string;
   /** Human season counter since the epoch Monday, e.g. 138. */

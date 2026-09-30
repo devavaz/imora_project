@@ -154,11 +154,17 @@ describe("the university corpus annotates and never ranks", () => {
   });
 
   it("omits a major nobody has researched rather than reporting zero", () => {
-    // "0 universities" reads as a finding; it is a gap in our research. Coverage
-    // is partial by design and will stay partial.
-    const uncovered = MAJORS.filter((m) => !real[m.id]);
-    expect(uncovered.length).toBeGreaterThan(0);
-    for (const m of uncovered) expect(real[m.id]).toBeUndefined();
+    // "0 universities" reads as a finding; it is a gap in our research. The
+    // corpus now reaches every major, so the gap is made here: strip one code's
+    // programmes and that major must vanish rather than report zero.
+    const target = MAJORS[0];
+    const stripped = rows.map((r) => ({
+      ...r,
+      programs: r.programs.filter((p) => p.isced !== target.isced),
+    }));
+    const without = availabilityByMajor(MAJORS, stripped, source);
+    expect(without[target.id]).toBeUndefined();
+    expect(Object.values(without).every((a) => a.count > 0)).toBe(true);
   });
 
   it("refuses the sample corpus outright", () => {

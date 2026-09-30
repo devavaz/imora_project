@@ -3,7 +3,7 @@ import Navbar from "@/components/Navbar";
 import { PageShell } from "@/components/PageShell";
 import { CaretLeft, Chalkboard, Buildings, PaperPlaneTilt } from "@phosphor-icons/react/dist/ssr";
 import { Callout, KeyTerm, Steps, Step } from "@/components/lesson/blocks";
-import { TEACHER_TIERS, BUSINESS_TIERS, BASE_MONTHLY_PRICE, formatCurrency } from "./config";
+import { TEACHER_TIERS, BUSINESS_TIERS, LOWEST_PLAN_AMOUNT, formatCurrency } from "./config";
 import {
   telegramChatUrl,
   teacherPartnerTelegramMessage,
@@ -103,7 +103,7 @@ export default function PartnersPage() {
           <p className="mb-6 max-w-[62ch] text-[13px] leading-relaxed text-muted-foreground">
             You never have to pick a level — it&apos;s set by how many active students you
             bring, and it only goes up from there. Commission is paid on the discounted price
-            (list price {formatCurrency(BASE_MONTHLY_PRICE)} so&apos;m/mo), on your card or
+            (Pro from {formatCurrency(LOWEST_PLAN_AMOUNT)} so&apos;m), on your card or
             Humo, on the 1st of every month.
           </p>
           <a

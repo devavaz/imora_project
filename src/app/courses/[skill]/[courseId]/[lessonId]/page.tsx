@@ -13,6 +13,7 @@ import { LessonBody } from "@/components/lesson/mdx-body";
 import { splitLessonBeats } from "@/lib/lessons/beats";
 import { getChapterCorpus } from "@/data/books/corpus.server";
 import { ogImages } from "@/lib/og";
+import { OG_LOCALE, pageLang } from "@/lib/seo";
 
 interface LessonPageProps {
   params: Promise<{ skill: string; courseId: string; lessonId: string }>;
@@ -23,10 +24,17 @@ export async function generateMetadata({ params }: LessonPageProps): Promise<Met
   const found = await getViewerLesson(skill, courseId, lessonId);
   if (!found) return { title: "Lesson | Imora" };
 
-  const { lesson } = found;
+  const { lesson, course } = found;
   const skillLabel = skillSeoLabel(skill);
-  const title = `${lesson.title} — ${skillLabel} Lesson`;
-  const description = `${lesson.title}: a structured ${skillLabel} lesson covering key strategies and examples. Part of the Imora ${skillLabel} course.`;
+  const lang = pageLang(course.lang);
+  // The lesson's own summary is unique per page; the old boilerplate sentence
+  // gave every lesson the same snippet. Courses written in Uzbek say so.
+  const title = lang === "uz" ? `${lesson.title} — ${skillLabel} darsi` : `${lesson.title} — ${skillLabel} Lesson`;
+  const description =
+    lesson.summary?.trim().slice(0, 200) ||
+    (lang === "uz"
+      ? `${lesson.title}: ${skillLabel} boʻyicha dars. Imora kursining bir qismi.`
+      : `${lesson.title}: a structured ${skillLabel} lesson covering key strategies and examples. Part of the Imora ${skillLabel} course.`);
   const url = `https://imora.uz/courses/${skill}/${courseId}/${lessonId}`;
 
   return {
@@ -34,7 +42,7 @@ export async function generateMetadata({ params }: LessonPageProps): Promise<Met
     description,
     alternates: { canonical: url },
     openGraph: {
-      images: ogImages, title: `${title} | Imora`, description, url },
+      images: ogImages, title: `${title} | Imora`, description, url, locale: OG_LOCALE[lang] },
   };
 }
 

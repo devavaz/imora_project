@@ -161,7 +161,7 @@ const CRITERION_TASK: Record<string, 1 | 2> = {
   "Grammatical Range & Accuracy": 2,
 };
 
-export interface LibraryInput {
+interface LibraryInput {
   catalog?: PlanContentCatalog | null;
   weakTypes?: WeakType[];
   criteria?: CriterionBand[];

@@ -186,3 +186,32 @@ export function clearsBand(uni: { band: number | null }, band: number): boolean 
 export function entryLabel(uni: { band: number | null; englishNote?: string }): string {
   return uni.band === null ? (uni.englishNote ?? "No IELTS minimum") : `IELTS ${uni.band.toFixed(1)}`;
 }
+
+/**
+ * A row as the `/admission/universities` list ships it: everything the table
+ * and the detail dialog print, minus the citations.
+ *
+ * `sources` was ~61% of the corpus's bytes (≈760 KB of 1.24 MB) and is read in
+ * exactly one place — the "Sources" list inside an opened dialog, behind a
+ * button most readers never press. So the list carries only how many there
+ * are (the button prints the count) and `DetailPanel` fetches the pages
+ * themselves from `/api/admission/universities?id=` when a dialog opens.
+ *
+ * Also dropped: `updated` (nothing on the list reads it) and each programme's
+ * `isced` code, which only the majors join uses — the list searches names.
+ */
+export type UniListRow = Omit<UniRow, "sources" | "updated" | "programs"> & {
+  programs: { name: string }[];
+  /** `sources.length` on the full row; 0 on the sample fixture, which has none. */
+  sourceCount: number;
+};
+
+/** Trim a full row to its list shape. Pure — the page, the API and the tests share it. */
+export function toListRow(row: UniRow): UniListRow {
+  const { sources, updated: _updated, programs, ...rest } = row;
+  return {
+    ...rest,
+    programs: programs.map((p) => ({ name: p.name })),
+    sourceCount: sources?.length ?? 0,
+  };
+}

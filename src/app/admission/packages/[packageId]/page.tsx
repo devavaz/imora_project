@@ -5,6 +5,8 @@ import type { Metadata } from "next";
 import { ADMISSION_PACKAGES, findAdmissionPackage } from "@/data/admission/packages";
 import { getAdmissionPackageSources } from "@/data/admission/sources";
 import { PackageClient } from "./package-client";
+import { ogImages } from "@/lib/og";
+import { OG_LOCALE, SITE_URL } from "@/lib/seo";
 
 /**
  * Prebuilt at deploy time, one page per package.
@@ -45,9 +47,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { packageId } = await params;
   const pkg = findAdmissionPackage(packageId);
   if (!pkg) return { title: "Admission" };
+  const title = `${pkg.title} — Admission`;
+  const url = `${SITE_URL}/admission/packages/${pkg.slug}`;
+  // The lessons are written in Uzbek, so the page declares it.
   return {
-    title: `${pkg.title} — Admission`,
+    title,
     description: pkg.tagline,
+    alternates: { canonical: url },
+    openGraph: { images: ogImages, title: `${title} | Imora`, description: pkg.tagline, url, locale: OG_LOCALE.uz },
   };
 }
 

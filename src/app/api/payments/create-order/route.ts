@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getUser } from "@/lib/auth-server";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
-import { PLANS, isPlanId, type PlanId } from "@/lib/payments";
+import { PLANS, isPlanId } from "@/lib/payments";
 import { applyReferralDiscount } from "@/lib/referrals/codes";
 import { activeSale, saleDiscountPct } from "@/lib/sale";
 import { apiError, apiUnauthorized } from "@/lib/api-error";
@@ -10,7 +10,9 @@ import { apiError, apiUnauthorized } from "@/lib/api-error";
 export const dynamic = "force-dynamic";
 
 // POST /api/payments/create-order
-// Body: { plan: "1month" | "3month" | "6month" }
+// Body: { plan: "1month" | "3month" | "6month" | "12month" } — plans on sale
+// only; a retired id is a 400 here, though the webhook still honours orders
+// created for it before it came off sale.
 // Returns: { url: string } — LemonSqueezy checkout redirect
 // Manual UzCard transfer is handled client-side (no order required).
 export async function POST(req: Request) {
@@ -40,21 +42,30 @@ export async function POST(req: Request) {
     // (the modal says so) and is recorded here for ops.
     const sale = activeSale();
     const salePct = saleDiscountPct();
-    const { amount } = PLANS[plan as PlanId];
+    const { amount } = PLANS[plan];
     const saleAmount =
       salePct > 0 ? applyReferralDiscount(amount, salePct).totalPrice : null;
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://imora.uz";
 
+    // One variant per plan. The fallbacks are older names for the *same* plan
+    // (LS_VARIANT_YEARLY has always meant the 6-month variant, despite the
+    // name); 12month has none, so an unset LS_VARIANT_12MONTH fails here
+    // rather than charging another plan's price.
     const variantId =
       plan === "1month"
         ? (process.env.LS_VARIANT_1MONTH ?? process.env.LS_VARIANT_MONTHLY)
         : plan === "3month"
           ? (process.env.LS_VARIANT_3MONTH ?? process.env.LS_VARIANT_FIVEMONTH)
-          : (process.env.LS_VARIANT_6MONTH ?? process.env.LS_VARIANT_YEARLY);
+          : plan === "6month"
+            ? (process.env.LS_VARIANT_6MONTH ?? process.env.LS_VARIANT_YEARLY)
+            : process.env.LS_VARIANT_12MONTH;
 
     if (!variantId) {
+      console.error(
+        `create-order: LS_VARIANT_${plan.toUpperCase()} is not set — no card checkout for ${plan}`,
+      );
       return NextResponse.json(
-        { error: "Card checkout is not configured yet" },
+        { error: "Card checkout is not available for this plan yet" },
         { status: 503 },
       );
     }

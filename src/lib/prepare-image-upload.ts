@@ -155,5 +155,3 @@ export async function prepareImageForUpload(file: File): Promise<File> {
 
   return downscaleIfNeeded(file);
 }
-
-export const IMAGE_UPLOAD_MAX_BYTES = MAX_BYTES;

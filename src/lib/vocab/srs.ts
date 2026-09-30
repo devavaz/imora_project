@@ -29,11 +29,9 @@ import {
 } from "@/lib/srs/leitner";
 
 export {
-  DAY_MS,
   MASTERED_BOX,
   applyRating,
   dueLabel,
-  intervalLabelForBox,
   intervalLabelForRating,
   intervalMsForBox,
   isDueForReview,
@@ -48,7 +46,7 @@ export type VocabWordState = SrsState;
 export type VocabProgressEntry = SrsEntry;
 export type VocabProgressMap = SrsMap;
 
-export function normalizeWord(word: string): string {
+function normalizeWord(word: string): string {
   return word.trim().toLowerCase();
 }
 
@@ -184,7 +182,7 @@ export type StudyCard<T> = {
   lapses: number;
 };
 
-export type SessionLimits = {
+type SessionLimits = {
   /** Max unseen words introduced in this session. */
   newLimit: number;
   /** Max scheduled reviews in this session. */
@@ -275,7 +273,7 @@ function practiceRank(e: VocabProgressEntry): number {
   return e.lapses * 10 - e.box;
 }
 
-export type PracticeOptions = {
+type PracticeOptions = {
   size?: number;
   /**
    * How many cards to skip before slicing, wrapping round the ranked list.

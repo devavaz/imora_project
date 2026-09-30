@@ -562,7 +562,7 @@ export function Stat({
 export type { DrillRecord };
 
 /** A run's write, held by whoever decides when it happens. See `useDrillSession`. */
-export interface DrillSession {
+interface DrillSession {
   /** True once the server has taken the write. */
   logged: boolean;
   /** File this run. The first call wins; later ones are ignored. */

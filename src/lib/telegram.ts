@@ -9,7 +9,7 @@ export const TELEGRAM_BOT_URL = `https://t.me/${TELEGRAM_BOT_USERNAME}`;
 export const TELEGRAM_LOGIN_URL = `https://t.me/${TELEGRAM_BOT_USERNAME}?start=login`;
 
 // Human support chat (billing receipts, account help). Not the bot.
-export const TELEGRAM_SUPPORT_USERNAME = "imorasupport";
+const TELEGRAM_SUPPORT_USERNAME = "imorasupport";
 export const TELEGRAM_SUPPORT_HANDLE = `@${TELEGRAM_SUPPORT_USERNAME}`;
 export const TELEGRAM_SUPPORT_URL = `https://t.me/${TELEGRAM_SUPPORT_USERNAME}`;
 

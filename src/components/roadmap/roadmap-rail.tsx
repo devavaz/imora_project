@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CaretDown, X } from "@phosphor-icons/react";
 
 /** Minimum a path rail needs — a Roadmap unit fits. */
-export type PathNode = {
+type PathNode = {
   id: string;
   title: string;
   chapter: string;

@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 
 /* ─────────────────────────── the recording ─────────────────────────── */
 
-export function useAudioClock(audioRef: RefObject<HTMLAudioElement | null>) {
+function useAudioClock(audioRef: RefObject<HTMLAudioElement | null>) {
   const [state, setState] = useState({ playing: false, time: 0, duration: 0 });
   useEffect(() => {
     const a = audioRef.current;

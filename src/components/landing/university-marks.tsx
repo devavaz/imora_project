@@ -39,7 +39,7 @@ import { LOGO_VIEWBOX, UniversityLogoSprite } from "./university-logo-sprite";
  * row still works for the rest.
  */
 
-export type UniversityMark = {
+type UniversityMark = {
   /** Short form shown in the row. */
   name: string;
   /** Full legal name — tooltip and accessible label. */
@@ -57,7 +57,7 @@ export type UniversityMark = {
   includesName?: boolean;
 };
 
-export const UNIVERSITIES: UniversityMark[] = [
+const UNIVERSITIES: UniversityMark[] = [
   // Crest-only marks: the row prints the name beside them.
   { name: "Harvard", full: "Harvard University", logo: "harvard", logoHeight: 31 },
   { name: "Stanford", full: "Stanford University", logo: "stanford", logoHeight: 28 },

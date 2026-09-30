@@ -31,14 +31,6 @@
  */
 
 import { countProseWords } from "./body-budget";
-
-/**
- * Where a beat stops growing. Roughly a phone screen of prose — past this the
- * reader is scrolling inside a step, which is the problem the steps exist to
- * remove. It is a cap, not a target: a 30-word section is a fine beat.
- */
-export const BEAT_MAX_WORDS = 110;
-
 /**
  * The cap for a `/courses` lesson, which is a different animal: those run a
  * median of ~980 words against a grammar node's budgeted 160–340, and there
@@ -75,8 +67,6 @@ export function unbalancedDepth(mdx: string): number {
   return depth;
 }
 
-const HEADING = /^#{1,6}\s/;
-
 /**
  * Blank-line-separated blocks, with blank lines *inside* a container or a code
  * fence left where they are.
@@ -106,55 +96,11 @@ function toBlocks(source: string): string[] {
   return blocks;
 }
 
-/**
- * One lesson body, cut into the beats the read screen steps through.
- *
- * A new beat starts at a heading, or when the current one has reached
- * `maxWords` — unless all it holds so far is headings, because a step whose
- * whole content is a title tells the reader nothing and costs a click to find
- * that out.
- *
- * This is the grammar cut, and it suits a 250-word node whose few headings are
- * the lesson's moves. A `/courses` body is four times as long and carries a
- * real outline, so it is cut by `splitLessonBeats` instead — see the note
- * there for what a word count gets wrong on one.
- *
- * Every block of the source lands in exactly one beat: the reveal is a
- * curtain, never an edit.
- */
-export function splitBeats(
-  source: string,
-  { maxWords = BEAT_MAX_WORDS }: { maxWords?: number } = {},
-): string[] {
-  const beats: string[] = [];
-  let current: string[] = [];
-  let words = 0;
-
-  for (const block of toBlocks(source)) {
-    const blockWords = countProseWords(block);
-    const titleOnly = current.every((b) => HEADING.test(b));
-    const breaks =
-      current.length > 0 &&
-      !titleOnly &&
-      (HEADING.test(block) || words + blockWords > maxWords);
-
-    if (breaks) {
-      beats.push(current.join("\n\n"));
-      current = [];
-      words = 0;
-    }
-    current.push(block);
-    words += blockWords;
-  }
-  if (current.length > 0) beats.push(current.join("\n\n"));
-  return beats;
-}
-
 /* ────────────────────────────────────────────────────────────────────────────
  * A course lesson is cut on its own outline.
  *
- * `splitBeats` above measures a beat in words: a heading may start one, and a
- * word cap ends one wherever it happens to fall. On a 250-word grammar node,
+ * The retired grammar splitter measured a beat in words: a heading could start
+ * one, and a word cap ended one wherever it happened to fall. On a 250-word grammar node,
  * whose headings *are* its few moves, that is fine. On a 980-word course body
  * it produced both of the things a reader complains about at once — measured
  * over all 382 bodies at max 340 / min 160, the settings this replaces:
@@ -196,7 +142,7 @@ export function splitBeats(
  * ────────────────────────────────────────────────────────────────────────── */
 
 /** One step of a course lesson. */
-export interface LessonBeat {
+interface LessonBeat {
   /** The MDX for this beat, which compiles on its own. */
   mdx: string;
   /**

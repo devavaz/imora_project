@@ -35,7 +35,7 @@
  * character is checked first, a code from one quiz can never decode as another's.
  */
 
-export const ALPHABET =
+const ALPHABET =
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
 
 const BITS_PER_CHAR = 6;
@@ -143,7 +143,7 @@ export interface SparseSpec {
  * The leading `fixed` entries must all be present — they are the constraints,
  * and a deck that has not answered them has not started.
  */
-export type SparseAnswers = ReadonlyArray<number | null>;
+type SparseAnswers = ReadonlyArray<number | null>;
 
 function bitmapChars(bank: number): number {
   return Math.ceil(bank / BITS_PER_CHAR);

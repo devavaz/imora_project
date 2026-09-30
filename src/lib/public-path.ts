@@ -23,7 +23,6 @@ const PUBLIC_EXACT = new Set([
   "/drills/listening",
   "/drills/writing",
   "/courses",
-  "/roadmap",
   "/vocabulary",
   "/podcast",
 ]);

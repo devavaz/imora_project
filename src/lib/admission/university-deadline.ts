@@ -55,7 +55,7 @@ export function siteHost(website: string): string | null {
   }
 }
 
-export type DeadlineEditInput = {
+type DeadlineEditInput = {
   /** The new deadline, `YYYY-MM-DD`. */
   deadline: unknown;
   /** The page it was read on. */
@@ -66,7 +66,7 @@ export type DeadlineEditInput = {
   today: string;
 };
 
-export type DeadlineEdit = { deadline: string; sourceUrl: string };
+type DeadlineEdit = { deadline: string; sourceUrl: string };
 
 /**
  * Validate one edit. Returns the clean values or the reason it was refused —
@@ -194,7 +194,7 @@ type DeadlineRow = { deadline: string; rounds?: { name: string; deadline: string
  * labelled "expected" wherever it prints, because it is ours rather than the
  * university's, and the Sources list still cites the page it came from.
  */
-export type DeadlineView =
+type DeadlineView =
   | { state: "open"; date: string; round: string | null; rounds: { name: string; deadline: string }[] }
   | { state: "passed"; passed: string; next: string; rounds: { name: string; deadline: string }[] };
 

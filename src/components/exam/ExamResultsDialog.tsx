@@ -1,9 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import {
-  ArrowLeft,
-} from "@phosphor-icons/react";
+import { ArrowLeft } from "@phosphor-icons/react";
 
 import { getTypeCoaching } from "@/data/drills/type-coaching";
 import {
@@ -18,6 +16,7 @@ import {
   type ReportTypeSource,
 } from "@/lib/exam-report";
 import { paceVerdict } from "@/lib/drill-pace";
+import { BandUnlocks } from "./BandUnlocks";
 import { ShareResultButton } from "./ShareResultButton";
 import {
   REPORT_ACTION,
@@ -45,7 +44,7 @@ function formatSpent(seconds: number): string {
   return `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m`;
 }
 
-export type ExamResultsDialogProps = {
+type ExamResultsDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Which paper this was — decides the type catalogue and the pace line. */
@@ -236,6 +235,12 @@ export function ExamResultsDialog({
                   </>
                 }
               />
+
+              {/* What the band opens, straight under the band itself: the
+                  answer to "is this good?" in universities, not adjectives. */}
+              {band != null && band > 0 && (
+                <BandUnlocks band={band} skill={skill} score={score} total={total} />
+              )}
 
               {/* The run scores print on each block's own header, so there is
                   no "Marks by passage" table under this one. Flagged rides on

@@ -36,7 +36,9 @@ import type { PlanTask, TaskMap, WeekSetup } from "../../src/lib/planner/types";
 const DRY = process.argv.includes("--dry");
 const EMAIL = "demo.aziza@imora.uz";
 const NAME = "Aziza Karimova";
-const TZ = "Asia/Tashkent";
+// The day planner draws the *browser's* today, so seed in the timezone of
+// whoever will open the account: `--tz=Asia/Seoul`. Default is Tashkent.
+const TZ = process.argv.find((a) => a.startsWith("--tz="))?.slice(5) || "Asia/Tashkent";
 const DAYS = 44;
 const XP_PER_LESSON = 25;
 
@@ -331,6 +333,32 @@ async function buildPlan(today: string) {
       ...(h * 60 + m + item.minutes <= now ? { done: true } : {}),
     });
   });
+  // Her own to-dos around the study blocks, added by hand as a reader would
+  // (`custom: true`, the quick-add shape) — the planner used as a day planner.
+  const own: [string, string, number][] = [
+    ["06:00", "Get up", 10],
+    ["06:15", "Morning walk", 20],
+    ["08:00", "University classes", 60],
+    ["17:30", "Gym", 45],
+    ["22:00", "Read a book before bed", 20],
+    ["22:30", "Sleep", 10],
+  ];
+  own.forEach(([at, title, minutes], i) => {
+    const [h, m] = at.split(":").map(Number);
+    day.push({
+      id: `demo-own-${today}-${i}`,
+      at: clock(h * 60 + m),
+      title,
+      type: "vocab",
+      href: "/planner",
+      minutes,
+      timeEstimate: estimate(minutes),
+      custom: true,
+      todo: true,
+      ...(h * 60 + m + minutes <= now ? { done: true } : {}),
+    });
+  });
+  day.sort((a, b) => (a.at ?? "").localeCompare(b.at ?? ""));
   tasks[today] = day;
 
   const stamp = new Date().toISOString();
@@ -364,7 +392,11 @@ async function run() {
   if (DRY) return;
 
   // ── Auth account ──
-  const password = `Imora-${randomBytes(4).toString("hex")}`;
+  // `--password=…` keeps the login stable across re-runs; otherwise a new one
+  // is minted each time and every earlier password stops working.
+  const password =
+    process.argv.find((a) => a.startsWith("--password="))?.slice(11) ||
+    `Imora-${randomBytes(4).toString("hex")}`;
   let uid: string;
   try {
     const u = await admin.auth().getUserByEmail(EMAIL);

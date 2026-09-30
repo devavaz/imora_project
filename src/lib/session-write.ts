@@ -25,12 +25,7 @@ import { currentSeason, SEASON_TZ } from "@/lib/leaderboard/season";
 import { DEFAULT_TIER } from "@/lib/leaderboard/leagues";
 import {
   computeSessionXp,
-  computeXp,
   maxTotalFor,
-  MAX_TOTAL_BY_MODULE,
-  MAX_XP_CLIENT_SCORED,
-  MAX_XP_PER_SESSION,
-  MAX_XP_WRITING_SPEAKING,
   RETAKE_XP_FACTOR,
 } from "@/lib/session-xp";
 import { invalidateHomePayload } from "@/lib/home-data";
@@ -38,27 +33,20 @@ import { dayXpIncrement } from "@/lib/daily-xp";
 import { autoCompletePlanTasks } from "@/lib/planner/auto-complete.server";
 
 export {
-  computeSessionXp,
-  computeXp,
   maxTotalFor,
-  MAX_TOTAL_BY_MODULE,
-  MAX_XP_CLIENT_SCORED,
-  MAX_XP_PER_SESSION,
-  MAX_XP_WRITING_SPEAKING,
-  RETAKE_XP_FACTOR,
 };
 
 const DEDUPE_WINDOW_MS = 3 * 60_000;
 /** Soft cap on completed_drills ids retained in the aggregate doc. */
 const MAX_COMPLETED_DRILL_IDS = 500;
 /** Max JSON size for optional session details (answers/essay snippets). */
-export const MAX_DETAILS_BYTES = 24_000;
+const MAX_DETAILS_BYTES = 24_000;
 
 function dedupeDocId(uid: string, key: string): string {
   return createHash("sha256").update(`${uid}\0${key}`).digest("hex").slice(0, 40);
 }
 
-export function sanitizeDetails(details: unknown): Record<string, unknown> | null {
+function sanitizeDetails(details: unknown): Record<string, unknown> | null {
   if (!details || typeof details !== "object" || Array.isArray(details)) return null;
   try {
     const json = JSON.stringify(details);
@@ -104,7 +92,7 @@ export interface WriteSessionInput {
   server_scored?: boolean;
 }
 
-export interface WriteSessionResult {
+interface WriteSessionResult {
   ok: true;
   xp_earned: number;
   duplicate?: boolean;

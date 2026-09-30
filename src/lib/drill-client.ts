@@ -48,7 +48,3 @@ export function forClientDrill(drill: Drill): Drill {
       : undefined,
   };
 }
-
-export function forClientDrills(drills: Drill[]): Drill[] {
-  return drills.map(forClientDrill);
-}

@@ -11,8 +11,8 @@ interface ProExamGateProps {
   /** True when this pack is the free sample for its category. */
   isFreeContent: boolean;
   /**
-   * When set, used instead of `isPro || isFreeContent`. Admission packages
-   * need this — 1-month Pro is Pro, but still outside the 6-month exclusive.
+   * When set, used instead of `isPro || isFreeContent` — for surfaces whose
+   * rule is not plain Pro (admission packages pass `hasAdmission`).
    */
   allowed?: boolean;
   children: ReactNode;

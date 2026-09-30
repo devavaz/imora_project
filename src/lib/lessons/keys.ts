@@ -15,7 +15,7 @@
 /** Lesson surfaces that award XP. */
 export type LessonKind = "course" | "package" | "roadmap";
 
-export const LESSON_KINDS: readonly LessonKind[] = ["course", "package", "roadmap"] as const;
+const LESSON_KINDS: readonly LessonKind[] = ["course", "package", "roadmap"] as const;
 
 export function isLessonKind(value: unknown): value is LessonKind {
   return typeof value === "string" && (LESSON_KINDS as readonly string[]).includes(value);

@@ -105,15 +105,43 @@ const organizationSchema = {
   name: "Imora",
   url: siteUrl,
   logo: `${siteUrl}/icon-512.png`,
+  alternateName: ["Imora.uz", "Imora IELTS"],
   sameAs: ["https://t.me/imorauzbot", "https://t.me/imorasupport"],
+  knowsLanguage: "en",
   description: "IELTS preparation platform offering adaptive drills, Cambridge mock tests, AI writing feedback, and BBC podcast listening practice.",
 };
 
+// `name` + `alternateName` are what Google reads for the site name shown above
+// the blue link, so both spellings a student might type resolve to one brand.
 const websiteSchema = {
   "@context": "https://schema.org",
   "@type": "WebSite",
   name: "Imora",
+  alternateName: ["Imora.uz", "Imora IELTS"],
   url: siteUrl,
+  inLanguage: "en",
+};
+
+// The main sections, named the way the footer names them. A hint to search
+// engines about which pages are the site's primary doors (sitelinks are still
+// Google's call); every entry here is a link the visitor can see and click.
+const siteNavSchema = {
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  itemListElement: [
+    ["Mock tests", "/tests"],
+    ["Drills", "/drills"],
+    ["Courses", "/courses"],
+    ["Study destinations", "/admission"],
+    ["Career maps", "/job"],
+    ["Majors map", "/majors"],
+    ["Pricing", "/pricing"],
+  ].map(([name, path], i) => ({
+    "@type": "SiteNavigationElement",
+    position: i + 1,
+    name,
+    url: `${siteUrl}${path}`,
+  })),
 };
 
 const r2PublicHost = (() => {
@@ -166,6 +194,10 @@ export default function RootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: jsonLdString(websiteSchema) }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLdString(siteNavSchema) }}
         />
         <QueryProvider>
           <AuthProvider>

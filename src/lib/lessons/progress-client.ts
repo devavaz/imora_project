@@ -23,11 +23,11 @@ import { XP_PER_LESSON } from "@/lib/curriculum-core";
 import type { LessonKind } from "@/lib/lessons/keys";
 import { applyServerTicks } from "@/lib/planner/plan-cache";
 
-export const LESSON_PROGRESS_QUERY_KEY = ["courseProgress"] as const;
+const LESSON_PROGRESS_QUERY_KEY = ["courseProgress"] as const;
 
-export type LessonProgressMap = Record<string, boolean>;
+type LessonProgressMap = Record<string, boolean>;
 
-export interface CompleteLessonVars {
+interface CompleteLessonVars {
   kind: LessonKind;
   /** The completion key this will write — used for the optimistic tick. */
   key: string;
@@ -41,7 +41,7 @@ export interface CompleteLessonVars {
   xp?: number;
 }
 
-export interface CompleteLessonResult {
+interface CompleteLessonResult {
   ok?: boolean;
   firstTime?: boolean;
   xpEarned?: number;
@@ -78,7 +78,7 @@ export function useLessonProgress() {
   return { progress: data ?? {}, loading: isLoading, signedIn: !!user };
 }
 
-export function useCompleteLesson() {
+function useCompleteLesson() {
   const qc = useQueryClient();
 
   return useMutation<CompleteLessonResult, Error, CompleteLessonVars, { prev?: LessonProgressMap }>({
@@ -127,7 +127,7 @@ export function useCompleteLesson() {
   });
 }
 
-export interface LessonXpApi {
+interface LessonXpApi {
   progress: LessonProgressMap;
   loading: boolean;
   isDone: (key: string) => boolean;

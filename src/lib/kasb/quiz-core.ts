@@ -181,12 +181,10 @@ export function riasecProfile(answers: DraftAnswers): RiasecProfile {
  */
 export {
   correlate,
-  correlateVectors,
   hollandCode,
   isFlatProfile,
   typePoint,
   TYPE_POINTS,
-  answeredCount,
 } from "@/lib/quiz/riasec";
 
 /* ── Comparing fields ──────────────────────────────────────────────────── */
@@ -349,8 +347,8 @@ export function canFinishEarly(answers: ReadonlyArray<number | null>): boolean {
 
 /* ── Constraints ───────────────────────────────────────────────────────── */
 
-export type Route = "remote" | "abroad" | "local" | "any";
-export type English = "none" | "some" | "good";
+type Route = "remote" | "abroad" | "local" | "any";
+type English = "none" | "some" | "good";
 
 /**
  * How much preparation the reader can take on, as an O*NET **Job Zone**
@@ -382,16 +380,10 @@ export function englishOf(answers: Answers): English {
 }
 
 /** The raw bitmask over `AREAS`; bit `i` is `AREAS[i]`. */
-export function areaMaskOf(answers: DraftAnswers): number {
+function areaMaskOf(answers: DraftAnswers): number {
   const raw = answers[CARD_INDEX.areas];
   if (raw === null || raw === undefined || !Number.isInteger(raw)) return 0;
   return raw & ((1 << AREA_COUNT) - 1);
-}
-
-/** The areas the reader picked, in catalogue order. Empty means all of them. */
-export function areasOf(answers: DraftAnswers): string[] {
-  const mask = areaMaskOf(answers);
-  return AREAS.filter((_, i) => (mask >> i) & 1).map((a) => a.id);
 }
 
 /**

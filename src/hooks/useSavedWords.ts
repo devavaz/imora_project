@@ -14,7 +14,7 @@ import {
 } from "@/lib/vocab/saved";
 import type { SavedFlashcard } from "@/lib/vocab/saved";
 
-export type SaveWordInput = Omit<SavedWord, "savedAt"> & { savedAt?: number };
+type SaveWordInput = Omit<SavedWord, "savedAt"> & { savedAt?: number };
 
 /**
  * Personal "My words" list — Firestore when signed in, localStorage for guests.

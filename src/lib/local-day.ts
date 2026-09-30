@@ -42,13 +42,6 @@ export function addCalendarDays(ymd: string, delta: number): string {
   return utc.toISOString().slice(0, 10);
 }
 
-export function localYesterday(
-  timeZone: string = DEFAULT_TZ,
-  date: Date = new Date(),
-): string {
-  return addCalendarDays(localDateString(timeZone, date), -1);
-}
-
 /**
  * Prefer profile.telegramTimezone (set by reminder prefs / Telegram link),
  * then profile.timezone, then default.

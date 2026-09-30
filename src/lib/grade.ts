@@ -49,10 +49,10 @@ export interface GradeInput {
 }
 
 /** Longest a grading call may run; `/api/grade` has `maxDuration = 60`. */
-export const GRADE_TIMEOUT_MS = 45_000;
+const GRADE_TIMEOUT_MS = 45_000;
 
 /** Default grading model — override with GEMINI_GRADE_MODEL. Prefer Flash-Lite class. */
-export function gradeModelId(): string {
+function gradeModelId(): string {
   return (
     process.env.GEMINI_GRADE_MODEL ||
     process.env.GEMINI_MODEL ||
@@ -211,7 +211,6 @@ JSON only (no markdown):
     .map((c) => `{"name":"${c}","band":0,"comment":""}`)
     .join(",")}],"summary":"","improvements":["","",""]}
 Rules: comment <=30 words each; summary <=50 words; exactly 3 improvements, each naming a concrete change to make next time.`;
-
 
   return { promptText, criteria, wordCount, wordMinimum };
 }

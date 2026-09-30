@@ -129,15 +129,6 @@ export type AnswerValue = string | string[];
 // Stored as the literal lowercase string on the drill document.
 export type DrillDifficulty = "easy" | "medium" | "hard";
 
-export const DRILL_DIFFICULTIES: ReadonlyArray<{
-  id: DrillDifficulty;
-  label: string;
-}> = [
-  { id: "easy", label: "Easy" },
-  { id: "medium", label: "Medium" },
-  { id: "hard", label: "Hard" },
-];
-
 export function isDrillDifficulty(v: unknown): v is DrillDifficulty {
   return v === "easy" || v === "medium" || v === "hard";
 }

@@ -61,7 +61,7 @@ export function migrateStorageKeys(store: StorageLike): number {
 }
 
 /** Migrate both browser stores once per device. No-op on the server. */
-export function migrateLegacyStorage(): void {
+function migrateLegacyStorage(): void {
   if (typeof window === "undefined") return;
 
   try {

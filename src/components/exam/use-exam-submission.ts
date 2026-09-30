@@ -23,7 +23,7 @@ import type { MockHooks } from "@/lib/mock-exam";
  * threaded down from the server component.
  */
 
-export type ExamModule = "reading" | "listening";
+type ExamModule = "reading" | "listening";
 
 type Options = {
   module: ExamModule;
@@ -37,7 +37,7 @@ type Options = {
   mock?: MockHooks;
 };
 
-export type ExamSubmission = {
+type ExamSubmission = {
   submitted: boolean;
   submitting: boolean;
   score: number | null;

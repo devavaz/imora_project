@@ -35,7 +35,7 @@ const LS_KEY = "imora:vocab_practice_v1";
 /** Retention is a 30-day figure; keep a fortnight of slack for the arithmetic. */
 const LOG_DAYS = 45;
 
-export type DayLog = {
+type DayLog = {
   /**
    * Cards graded in the *scheduled* session that day.
    *
@@ -62,7 +62,7 @@ export type DayLog = {
   right?: number;
 };
 
-export type PracticeLog = {
+type PracticeLog = {
   v: 1;
   log: Record<string, DayLog>;
   /**
@@ -127,7 +127,7 @@ function prune(s: PracticeLog): PracticeLog {
  * readers below take a snapshot rather than reading storage themselves, so a
  * component cannot accidentally cause a hydration mismatch by calling one. */
 
-export const SERVER_PRACTICE: PracticeLog = EMPTY;
+const SERVER_PRACTICE: PracticeLog = EMPTY;
 
 let cached: PracticeLog = EMPTY;
 let cachedRaw = "";

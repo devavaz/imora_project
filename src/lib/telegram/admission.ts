@@ -15,7 +15,7 @@ import { focusPackage, formatAdmissionPlanMessage } from "./admission-format";
 
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://imora.uz").replace(/\/$/, "");
 
-export interface AdmissionSendResult {
+interface AdmissionSendResult {
   sent: boolean;
   reason?: "not-linked" | "nothing-open" | "send-failed";
 }

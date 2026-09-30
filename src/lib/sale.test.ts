@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LAUNCH_OFF_PCT } from "@/app/pricing/config";
 import {
   MAX_DISCOUNT_PCT,
   SALE,
@@ -225,7 +226,9 @@ describe("checkoutDiscountPct", () => {
 describe("shipped SALE config", () => {
   it("has a payable percent and a parseable end date", () => {
     expect(SALE.pct).toBeGreaterThan(0);
-    expect(SALE.pct).toBeLessThanOrEqual(MAX_DISCOUNT_PCT);
+    if (checkoutDiscountPct(SALE) > 0) {
+      expect(SALE.pct).toBeLessThanOrEqual(MAX_DISCOUNT_PCT);
+    }
     expect(Number.isNaN(Date.parse(SALE.endsAt))).toBe(false);
     expect(SALE.id.trim().length).toBeGreaterThan(0);
     expect(SALE.label.trim().length).toBeGreaterThan(0);
@@ -235,6 +238,10 @@ describe("shipped SALE config", () => {
     if (!SALE.enabled) return;
     expect(Date.parse(SALE.endsAt)).toBeGreaterThan(Date.now());
     expect(checkoutDiscountPct(SALE)).toBe(0);
+  });
+
+  it("advertises the same percent the pricing page prints", () => {
+    if (checkoutDiscountPct(SALE) === 0) expect(SALE.pct).toBe(LAUNCH_OFF_PCT);
   });
 });
 

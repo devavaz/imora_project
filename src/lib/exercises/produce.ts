@@ -47,7 +47,7 @@ function has(flat: string, phrase: string): boolean {
 }
 
 /** Words, in order. Punctuation is already gone. */
-export function wordsOf(text: string): string[] {
+function wordsOf(text: string): string[] {
   return flatten(text).trim().split(" ").filter(Boolean);
 }
 

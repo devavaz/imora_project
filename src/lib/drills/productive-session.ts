@@ -66,13 +66,13 @@ export interface DrillRecord {
  * session already filed under `drill:speaking/rapid-fire` continuous with the
  * ones filed after it.
  */
-export function drillActivityId(kind: ProductiveKind): string {
+function drillActivityId(kind: ProductiveKind): string {
   const task = (kind as Partial<TaskType>).task;
   return task ? `task-${task}/${kind.slug}` : kind.slug;
 }
 
 /** The label the attempts feed prints. A type's own label omits the paper half. */
-export function drillLabel(kind: ProductiveKind): string {
+function drillLabel(kind: ProductiveKind): string {
   const task = (kind as Partial<TaskType>).task;
   return task ? `Task ${task} · ${kind.label}` : kind.label;
 }

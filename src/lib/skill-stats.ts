@@ -11,7 +11,7 @@ import type { SessionFingerprint } from "@/lib/aggregates";
 
 export type SkillKey = "listening" | "reading" | "writing" | "speaking";
 
-export const SKILL_KEYS: SkillKey[] = ["listening", "reading", "writing", "speaking"];
+const SKILL_KEYS: SkillKey[] = ["listening", "reading", "writing", "speaking"];
 
 export type SkillMeta = {
   /** Sessions that contributed to the displayed band. */
@@ -41,7 +41,7 @@ function sessionModule(s: SessionFingerprint): string | null {
 }
 
 /** Full Cambridge-style tests preferred over single parts. */
-export function isFullActivity(activityType: string | null | undefined): boolean {
+function isFullActivity(activityType: string | null | undefined): boolean {
   if (!activityType) return false;
   return activityType === "full";
 }
@@ -121,14 +121,14 @@ export function computeSkillStats(sessions: SessionFingerprint[]): SkillStats {
   };
 }
 
-export type QuestionTypeStat = {
+type QuestionTypeStat = {
   type: string;
   accuracy: number;
   attempts: number;
   sessions: number;
 };
 
-export type CriterionStat = {
+type CriterionStat = {
   name: string;
   band: number;
   samples: number;

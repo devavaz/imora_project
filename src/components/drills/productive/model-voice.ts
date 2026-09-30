@@ -27,7 +27,7 @@ import { speak, stopSpeaking } from "./use-speech";
  * the highlight moves on — one source for what the reader sees and what they
  * are scored against.
  */
-export interface ModelVoice {
+interface ModelVoice {
   /**
    * Speak the script from the top. Resolves when it ends.
    *

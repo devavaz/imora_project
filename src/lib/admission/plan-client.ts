@@ -26,19 +26,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/context/AuthContext";
 
-export const ADMISSION_PLAN_QUERY_KEY = ["admissionPlan"] as const;
+const ADMISSION_PLAN_QUERY_KEY = ["admissionPlan"] as const;
 
 const STORE_KEY = "imora.admission.plan.v1";
 const MERGED_KEY = "imora.admission.plan.merged.v1";
 
-export type PlanItems = Record<string, true>;
+type PlanItems = Record<string, true>;
 
-export interface PackageProgress {
+interface PackageProgress {
   done: number;
   total: number;
 }
 
-export interface PlanSnapshot {
+interface PlanSnapshot {
   items: PlanItems;
   packages: Record<string, PackageProgress>;
   open: number;
@@ -46,7 +46,7 @@ export interface PlanSnapshot {
 
 const EMPTY: PlanSnapshot = { items: {}, packages: {}, open: 0 };
 
-export function readLocalPlan(): PlanItems {
+function readLocalPlan(): PlanItems {
   if (typeof window === "undefined") return {};
   try {
     const raw = window.localStorage.getItem(STORE_KEY);
@@ -98,7 +98,7 @@ async function postPlan(body: Record<string, unknown>): Promise<PlanSnapshot> {
   };
 }
 
-export interface AdmissionPlanApi {
+interface AdmissionPlanApi {
   /** Union of what the account holds and what this device has ticked. */
   items: PlanItems;
   packages: Record<string, PackageProgress>;

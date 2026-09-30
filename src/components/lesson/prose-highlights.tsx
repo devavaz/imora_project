@@ -26,12 +26,9 @@ import {
   tagBlocks,
   type ProseHighlight,
 } from "@/components/lesson/prose-marks";
-
-export type { ProseHighlight };
-
 const colorClass = (c: HighlightColor) => COLOR_CLASS[c];
 
-export interface ProseHighlightsApi {
+interface ProseHighlightsApi {
   highlights: ProseHighlight[];
   /** Attach both to the prose container the ref points at. */
   onMouseUp: (e: React.MouseEvent) => void;

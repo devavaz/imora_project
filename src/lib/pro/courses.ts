@@ -12,7 +12,7 @@ const FREE_PACKS_TTL_MS = 60 * 60 * 1000;
 /**
  * Free course keys for the live curriculum (cached with curriculum content).
  */
-export async function getFreeCourseKeys(): Promise<Set<string>> {
+async function getFreeCourseKeys(): Promise<Set<string>> {
   const keys = await cached(
     "pro:free-course-keys",
     async () => {

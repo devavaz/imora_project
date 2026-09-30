@@ -90,7 +90,7 @@ function titleFit(text: string): number {
   return TYPE_AREA_CQW / (longest * ADVANCE);
 }
 
-export function DestinationCard({
+function DestinationCard({
   pkg,
   locked = false,
   eager = false,
@@ -104,7 +104,6 @@ export function DestinationCard({
   const meta = country ? COUNTRY_META[country] : null;
   const tones = sceneTones(meta?.accent ?? PRIMER_ACCENT, meta?.wash ?? PRIMER_ACCENT);
   const titleCqw = Math.min(titleStep(pkg.title.length), titleFit(pkg.title));
-
 
   return (
     <Link
@@ -190,7 +189,6 @@ export function DestinationCard({
               {pkg.title}
             </h3>
           </div>
-
 
           {/* Spine — shading, not a colour band, because the scene already
               runs through this strip; a wash would paint over its sky. The

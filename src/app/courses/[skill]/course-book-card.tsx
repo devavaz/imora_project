@@ -233,7 +233,7 @@ function fitScale(text: string, type?: CoverType): number {
   return TYPE_AREA_CQW / (longest * advance);
 }
 
-export interface CourseBookCardProps {
+interface CourseBookCardProps {
   skillKey: SkillKey;
   course: CurriculumCourse;
   SkillIcon: PhIcon;

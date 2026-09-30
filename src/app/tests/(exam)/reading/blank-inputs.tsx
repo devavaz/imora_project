@@ -10,7 +10,7 @@ import {
 
 // Scoring logic lives in @/lib/scoring (pure + unit-tested); re-exported here
 // so existing imports from this module keep working.
-export { scoreGroup, isAnswerCorrect } from "@/lib/scoring";
+export { isAnswerCorrect } from "@/lib/scoring";
 export type { AnswerValue } from "@/lib/scoring";
 
 export function TextInput({

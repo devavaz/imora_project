@@ -80,7 +80,7 @@ export function chanceScore(items: readonly { options: readonly string[] }[]): n
  * failed. Those forms were audited and rewritten by hand; this pattern catches
  * the unambiguous habit that would otherwise come back.
  */
-export const POSITIONAL_WHY: readonly RegExp[] = [
+const POSITIONAL_WHY: readonly RegExp[] = [
   /\b(?:options?|answers?)\s+(?:\d|one|two|three|four|five)\b/i,
   /\b(?:first|second|third|fourth|fifth|last|final|middle)\s+(?:two\s+|three\s+)?(?:options?|answers?)\b/i,
   /\b(?:birinchi|ikkinchi|uchinchi|to'rtinchi|oxirgi|so'nggi)\s+(?:variant|javob|qator)/i,

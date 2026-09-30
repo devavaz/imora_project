@@ -28,7 +28,7 @@
  * that needs a link.
  */
 
-export interface LandingFaq {
+interface LandingFaq {
   /** The question as a reader would ask it, not as we would title it. */
   q: string;
   /** One paragraph. Plain text — it is also the JSON-LD answer. */

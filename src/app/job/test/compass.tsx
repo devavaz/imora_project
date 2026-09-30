@@ -89,7 +89,7 @@ const VIEW_BOX = `${-GUTTER} 0 ${200 + GUTTER * 2} 150`;
 /** Sixty ticks, long ones under each of the six type markers. */
 const TICKS = Array.from({ length: 60 }, (_, i) => (i * Math.PI) / 30);
 
-export type CompassProps = {
+type CompassProps = {
   point: { x: number; y: number };
   lang: Lang;
   /** Grey and stubbed until the reader has answered enough to mean anything. */

@@ -17,9 +17,9 @@ import type { VocabWord } from "@/lib/vocab/wire";
  * Pure selection over the existing vocabulary corpus: no word is authored for
  * the Challenge, so a fix to a deck file is a fix here too.
  */
-export const WORDS_PER_DAY = 10;
+const WORDS_PER_DAY = 10;
 
-export const DAILY_WORD_DECKS = [
+const DAILY_WORD_DECKS = [
   "saved", // Essential IELTS Words
   "education",
   "environment",
@@ -49,7 +49,7 @@ export const DAILY_WORD_DECKS = [
   "argument",
 ] as const;
 
-export interface DailyWords {
+interface DailyWords {
   day: number;
   deckId: string;
   topic: string;
@@ -57,7 +57,7 @@ export interface DailyWords {
 }
 
 /** Where `day` (1-based) draws from: which deck, and how far into it. */
-export function dailySlot(day: number): { deckId: string; offset: number } {
+function dailySlot(day: number): { deckId: string; offset: number } {
   const i = Math.max(0, Math.floor(day) - 1);
   const deckId = DAILY_WORD_DECKS[i % DAILY_WORD_DECKS.length];
   return { deckId, offset: Math.floor(i / DAILY_WORD_DECKS.length) * WORDS_PER_DAY };

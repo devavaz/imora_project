@@ -22,8 +22,9 @@
  * bands whose English is the original and whose Uzbek is the translation.
  * Serving the English first is not a localisation decision — it is the reading
  * practice they came for, attached to the thing they actually care about.
- * `say()` falls back to Uzbek per answer, so the ~790 jobs the research
- * pipeline has not reached still read correctly under either setting.
+ * All 887 jobs are researched in both languages; `say()` still falls back to
+ * Uzbek per answer, so a job added later reads correctly under either setting
+ * before the pipeline reaches it.
  *
  * Stored, not per-modal state, so the choice survives closing one job and
  * opening the next, and follows the reader from the map's popup to a job's own

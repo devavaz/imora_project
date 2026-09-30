@@ -10,6 +10,17 @@ describe("parsePlanArg", () => {
     expect(parsePlanArg(undefined)).toBe("1month");
   });
 
+  it("accepts the 1-year plan", () => {
+    expect(parsePlanArg("12month")).toBe("12month");
+    expect(parsePlanArg("12m")).toBe("12month");
+    expect(parsePlanArg("1y")).toBe("12month");
+    expect(parsePlanArg("yearly")).toBe("12month");
+  });
+
+  it("accepts the 1-month plan", () => {
+    expect(parsePlanArg("1month")).toBe("1month");
+  });
+
   it("accepts aliases", () => {
     expect(parsePlanArg("3m")).toBe("3month");
     expect(parsePlanArg("6month")).toBe("6month");

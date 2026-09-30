@@ -10,6 +10,8 @@ import LevelBadge from "@/components/LevelBadge";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/lib/toast";
 import { pricingHref } from "@/lib/pro/return-path";
+import { LOWEST_PLAN_AMOUNT } from "@/lib/plans";
+import { formatCurrency } from "@/app/pricing/config";
 import { ProfileSkeleton } from "./profile-skeleton";
 import { SectionCard } from "./section-card";
 import { levelFromXp, type LevelInfo } from "@/lib/levels";
@@ -73,6 +75,7 @@ const PLAN_LABEL: Record<string, string> = {
   "1month": "1 month",
   "3month": "3 months",
   "6month": "6 months",
+  "12month": "1 year",
   lifetime: "Lifetime",
 };
 
@@ -612,7 +615,7 @@ function UpgradeButton({ onClick }: { onClick: () => void }) {
       <Crown size={14} weight="fill" className="shrink-0" aria-hidden />
       <span className="text-[11px] font-semibold">
         Upgrade to Imora Pro
-        <span className="font-normal text-white/85 max-sm:hidden"> · from 59 000 so&apos;m</span>
+        <span className="font-normal text-white/85 max-sm:hidden"> · from {formatCurrency(LOWEST_PLAN_AMOUNT)} so&apos;m</span>
       </span>
       <ArrowUpRight size={13} weight="bold" className="shrink-0 transition-transform group-hover:translate-x-0.5" />
     </button>

@@ -41,7 +41,7 @@ export const MAX_XP_CLIENT_SCORED = 40;
  * guarding nothing. It still guards: `computeSessionXp` is called directly by
  * tests and by any future caller that has not validated its input.
  */
-export const XP_PER_BAND = 4;
+const XP_PER_BAND = 4;
 export const MAX_XP_WRITING_SPEAKING = XP_PER_BAND * 9;
 /**
  * What an attempt with no usable band is worth.

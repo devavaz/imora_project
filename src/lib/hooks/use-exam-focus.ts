@@ -11,6 +11,10 @@ export function useExamFocus({ active = true }: UseExamFocusOptions = {}) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [blurCount, setBlurCount] = useState(0);
   const activeRef = useRef(active);
+  // Counted in a ref so the toast fires from the event handler. Inside a
+  // setState updater it ran during DrillRunner's render (React warns) and
+  // twice under StrictMode.
+  const blurCountRef = useRef(0);
 
   useEffect(() => {
     activeRef.current = active;
@@ -38,20 +42,18 @@ export function useExamFocus({ active = true }: UseExamFocusOptions = {}) {
     const handleVisibilityChange = () => {
       if (document.visibilityState !== "hidden") return;
       if (!activeRef.current) return;
-      setBlurCount((prev) => {
-        const next = prev + 1;
-        const message = "Leaving the exam tab is logged in real test conditions.";
-        if (next >= 3) {
-          toast.error(message, {
-            description: `Tab switch ${next} detected. Repeated leaves may invalidate your attempt.`,
-          });
-        } else {
-          toast.warning(message, {
-            description: `Tab switch ${next} of 3 before escalation.`,
-          });
-        }
-        return next;
-      });
+      const next = ++blurCountRef.current;
+      setBlurCount(next);
+      const message = "Leaving the exam tab is logged in real test conditions.";
+      if (next >= 3) {
+        toast.error(message, {
+          description: `Tab switch ${next} detected. Repeated leaves may invalidate your attempt.`,
+        });
+      } else {
+        toast.warning(message, {
+          description: `Tab switch ${next} of 3 before escalation.`,
+        });
+      }
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {

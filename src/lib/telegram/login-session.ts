@@ -25,7 +25,7 @@ const SESSION_TTL_MS = 5 * 60_000;
 /** How long an approved session waits for the browser's next poll to claim it. */
 const CLAIM_TTL_MS = 2 * 60_000;
 
-export type LoginSessionStatus = "pending" | "approved" | "consumed" | "denied";
+type LoginSessionStatus = "pending" | "approved" | "consumed" | "denied";
 
 /** Telegram `/start` payloads allow A-Za-z0-9_ up to 64 chars — 32 hex fits. */
 const NONCE_RE = /^[0-9a-f]{32}$/;
@@ -106,7 +106,7 @@ export async function peekLoginSession(
   return { device: String(d.device ?? "Browser"), location: String(d.location ?? "") };
 }
 
-export type ApproveResult = "ok" | "gone" | "settled";
+type ApproveResult = "ok" | "gone" | "settled";
 
 /**
  * The Telegram user pressed "Yes, it's me". Records who they are and restarts
@@ -153,7 +153,7 @@ export async function denyLoginSession(nonce: string): Promise<void> {
   }
 }
 
-export type ClaimResult =
+type ClaimResult =
   | { status: "pending" }
   | { status: "denied" }
   | { status: "expired" }

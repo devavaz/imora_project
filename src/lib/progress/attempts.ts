@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { ATTEMPT_MODULES, ATTEMPTS_PAGE_SIZE, type AttemptModule } from "./constants";
 
-export { ATTEMPT_MODULES, ATTEMPTS_PAGE_SIZE, parseModule } from "./constants";
+export { ATTEMPTS_PAGE_SIZE, parseModule } from "./constants";
 export type { AttemptModule } from "./constants";
 
 export interface Attempt {

@@ -22,7 +22,7 @@ export const PAGE_SHELL_CLASS =
   `flex-1 overflow-y-auto space-y-6 max-w-5xl mx-auto w-full ${PAGE_GUTTER_CLASS}`;
 
 /** Narrow column (e.g. podcast list / episode). Same padding as PAGE_SHELL. */
-export const PAGE_SHELL_NARROW_CLASS =
+const PAGE_SHELL_NARROW_CLASS =
   `flex-1 overflow-y-auto space-y-6 max-w-3xl mx-auto w-full ${PAGE_GUTTER_CLASS}`;
 
 /** Wide column (dashboard-style grids: Profile, Planner). Same padding. */

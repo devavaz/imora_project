@@ -24,7 +24,7 @@ const BTN =
   "inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-[12.5px] font-semibold text-foreground transition-colors hover:border-foreground/40 disabled:opacity-40";
 
 /** `**bold**` inside a string. Nothing else — the copy is plain on purpose. */
-export function Rich({ text }: { text: string }) {
+function Rich({ text }: { text: string }) {
   return (
     <>
       {text.split("**").map((part, i) =>

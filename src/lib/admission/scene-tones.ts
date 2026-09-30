@@ -125,7 +125,7 @@ function tint(hex: string, lightness: number, satScale: number): string {
 }
 
 /** Relative luminance, WCAG's definition. */
-export function luminance(hex: string): number {
+function luminance(hex: string): number {
   const [r, g, b] = parse(hex).map(toLinear);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
@@ -136,7 +136,7 @@ export function contrast(a: string, b: string): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-export interface SceneTones {
+interface SceneTones {
   /** The top of the sky: pale blue carrying a share of the country's tint. */
   sky1: string;
   /** The horizon glow at the foot, where the plate stands. Same on every card. */

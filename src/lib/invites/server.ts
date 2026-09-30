@@ -79,7 +79,7 @@ export async function getOrCreateInviteCode(uid: string): Promise<string> {
   });
 }
 
-export async function getInviteCodeDoc(
+async function getInviteCodeDoc(
   rawCode: string,
 ): Promise<InviteCodeDoc | null> {
   const code = normalizeInviteCode(rawCode);
@@ -88,7 +88,7 @@ export async function getInviteCodeDoc(
   return snap.exists ? (snap.data() as InviteCodeDoc) : null;
 }
 
-export type ClaimInviteResult =
+type ClaimInviteResult =
   | {
       ok: true;
       code: string;

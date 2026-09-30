@@ -9,7 +9,7 @@
 
 const BLANK_RE = /(?:£\s*)?(?:\((\d+)\)|(\d+))?\.?\s*(?:£|\$)?\s*(?:_{3,}|\.{3,}|…+)/;
 
-export function lineHasAnswerBlank(text: string): boolean {
+function lineHasAnswerBlank(text: string): boolean {
   return BLANK_RE.test(text);
 }
 

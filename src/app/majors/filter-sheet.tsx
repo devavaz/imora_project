@@ -64,7 +64,7 @@ const COPY = {
 
 const YEAR_OPTIONS: YearLimit[] = [null, 2, 3, 4];
 
-export interface FilterSheetProps {
+interface FilterSheetProps {
   filter: MajorFilter;
   onChange: (next: MajorFilter) => void;
   lang: Lang;

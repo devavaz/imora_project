@@ -114,7 +114,7 @@ function calloutTypeFor(text: string): CalloutType {
  * Weight does the rest of the work: every level here is bold against prose
  * that is not.
  */
-export const mdxComponents = {
+const mdxComponents = {
   h1: (p: React.HTMLAttributes<HTMLHeadingElement>) => <h2 className="mt-8 mb-3 text-lg font-bold text-foreground" {...p} />,
   h2: (p: React.HTMLAttributes<HTMLHeadingElement>) => <h2 className="mt-8 mb-3 text-lg font-bold text-foreground" {...p} />,
   h3: (p: React.HTMLAttributes<HTMLHeadingElement>) => <h3 className="mt-6 mb-2 text-base font-bold text-foreground" {...p} />,

@@ -33,11 +33,13 @@ export const INVITE_TRIAL_PLAN = "invite-trial";
 export const INVITE_REWARD_PLAN = "invite-reward";
 
 /**
- * Neither string may be `""`, `"6month"` or `"lifetime"`: `hasAdmissionAccess`
- * treats those as Admission Center entitlement, so a 7-day invite trial would
- * otherwise hand out the consultant call the 6-month plan is sold on.
+ * The two grant labels. Neither may be a catalog plan id (or `""`/`"lifetime"`):
+ * the revenue tools read `proPlan` to tell a paying customer from a grant, and
+ * `gradeTierOf` reads it to give a trial its smaller grading allowance. (They
+ * no longer decide the Admission Center — since 2026-09-30 every active Pro
+ * account has it, trials included.)
  */
-export const INVITE_PLANS_EXCLUDED_FROM_ADMISSION = [
+export const INVITE_PLANS = [
   INVITE_TRIAL_PLAN,
   INVITE_REWARD_PLAN,
 ] as const;

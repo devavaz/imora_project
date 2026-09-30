@@ -101,12 +101,12 @@ const MINUTE_PX = HOUR_PX / 60;
  */
 export const PILL_PX = 46;
 /** A task at least this long is drawn as a span of its own length instead. */
-export const BLOCK_MIN_MINUTES = 40;
+const BLOCK_MIN_MINUTES = 40;
 /** What a dragged task snaps to. */
 export const SNAP_MINUTES = 5;
 const GAP_PX = 4;
 
-export interface PlacedSession {
+interface PlacedSession {
   session: DaySession;
   top: number;
   height: number;
@@ -115,13 +115,13 @@ export interface PlacedSession {
 }
 
 /** A plan task with a start time, on the rail. */
-export interface TimedTask {
+interface TimedTask {
   id: string;
   startMs: number;
   minutes: number;
 }
 
-export interface PlacedTask {
+interface PlacedTask {
   id: string;
   top: number;
   height: number;
@@ -163,7 +163,7 @@ function columns(boxes: { id: string; top: number; height: number; block: boolea
   return out;
 }
 
-export interface DayLayout {
+interface DayLayout {
   /** The instant at the top edge of the rail. */
   topMs: number;
   height: number;

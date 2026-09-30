@@ -1,21 +1,35 @@
 import { db, type Tx } from "@/lib/db";
-import { PLANS, isPlanId, isProActive, type PlanId } from "@/lib/plans";
+import {
+  isKnownPlanId,
+  isProActive,
+  planInfo,
+  type KnownPlanId,
+} from "@/lib/plans";
 import { markReferralConvertedToPro } from "@/lib/referrals/server";
 import { grantInviterReward } from "@/lib/invites/server";
 import { trackServerAsync } from "@/lib/analytics/server";
 import { runAfterResponse } from "@/lib/after-response";
 
-export { PLANS, isPlanId, isProActive, type PlanId } from "@/lib/plans";
+export {
+  PLANS,
+  isPlanId,
+  isKnownPlanId,
+  planInfo,
+  type KnownPlanId,
+} from "@/lib/plans";
 
-/** Paid catalog plans plus admin-only lifetime (no expiry). */
-export type AdminGrantPlan = PlanId | "lifetime";
+/**
+ * Paid catalog plans (including retired ones, so an order or transfer made
+ * before a plan came off sale still activates) plus admin-only lifetime.
+ */
+export type AdminGrantPlan = KnownPlanId | "lifetime";
 
 export function isAdminGrantPlan(plan: unknown): plan is AdminGrantPlan {
-  return plan === "lifetime" || isPlanId(plan);
+  return plan === "lifetime" || isKnownPlanId(plan);
 }
 
 /** Who activated Pro — never default paid webhooks to "admin". */
-export type ProGrantSource = "admin" | "lemonsqueezy" | "manual" | "system";
+type ProGrantSource = "admin" | "lemonsqueezy" | "manual" | "system";
 
 /**
  * Core activation, composable into a caller-owned transaction — the LS webhook
@@ -62,7 +76,7 @@ export async function activateSubscriptionInTx(
   // Taking lifetime away is `deactivateSubscription`'s job, not a purchase's.
   if (isProActive(existing) && !existing?.proExpiresAt) return null;
 
-  const { durationDays } = PLANS[plan];
+  const { durationDays } = planInfo(plan);
   const base =
     existing?.proExpiresAt && new Date(existing.proExpiresAt) > now
       ? new Date(existing.proExpiresAt)
@@ -148,7 +162,7 @@ export function onProActivated(
 }
 
 /** Best-effort: stamp teacher referral conversion (never block Pro grant). */
-export function stampReferralConversion(uid: string): void {
+function stampReferralConversion(uid: string): void {
   runAfterResponse("referral conversion stamp", () => markReferralConvertedToPro(uid));
 }
 

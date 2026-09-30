@@ -554,8 +554,6 @@ export default function HomeClient({
     if (untried) return untried;
     return withBand.reduce((min, s) => ((s.band as number) < (min.band as number) ? s : min));
   }, [skillBands]);
-  const attemptedCount = SKILLS.filter((s) => skillBands[s.key] !== null).length;
-
   // ── Goals grid data ──
   const weeklyXp = homeData?.weeklyXp ?? 0;
 
@@ -576,7 +574,6 @@ export default function HomeClient({
       return { date, label: DOW[d.getDay()], minutes: byDate.get(date) ?? 0 };
     });
   }, [homeData?.dailyStudy, homeData?.timezone]);
-
 
   const weeklyXpGoal = profile?.weeklyXpGoal || 500;
   const dailyMinGoal = profile?.dailyMinGoal || 30;
@@ -755,7 +752,6 @@ export default function HomeClient({
 
   // Level derived from XP on the client — placeholder until backend owns it.
   const levelInfo = levelFromXp(profile?.xp || 0);
-
 
   /** Mark today claimed in the cache — shared by the success and 409 paths. */
   const markClaimedLocally = (patch: Partial<HomeProfile> = {}) => {
@@ -1415,208 +1411,6 @@ function SetLink({ children }: { children: React.ReactNode }) {
 }
 
 // ── Skill balance radar — four-axis band radar with a dashed target ring ──
-function SkillRadar({
-  bands,
-  meta,
-  target,
-  attempted,
-}: {
-  bands: Record<SkillKey, number | null>;
-  meta: Record<SkillKey, SkillMeta> | null;
-  target: number;
-  attempted: number;
-}) {
-  const [drawn, setDrawn] = useState(false);
-  const [hoverKey, setHoverKey] = useState<SkillKey | null>(null);
-  useEffect(() => {
-    const t = setTimeout(() => setDrawn(true), 90);
-    return () => clearTimeout(t);
-  }, [bands]);
-
-  const AXES: { key: SkillKey; label: string; angle: number; color: string }[] = [
-    { key: "listening", label: "Listening", angle: -90, color: "#8b5cf6" },
-    { key: "reading", label: "Reading", angle: 0, color: "#4a90d9" },
-    { key: "writing", label: "Writing", angle: 90, color: "#ff6b6b" },
-    { key: "speaking", label: "Speaking", angle: 180, color: "#10b981" },
-  ];
-  const CX = 150;
-  const CY = 116;
-  const R = 78;
-  const pt = (angle: number, r: number): [number, number] => {
-    const a = (angle * Math.PI) / 180;
-    return [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
-  };
-  const poly = (r: (ax: (typeof AXES)[number]) => number) =>
-    AXES.map((ax) => pt(ax.angle, r(ax)).join(",")).join(" ");
-
-  const dataPts = AXES.map((ax) => {
-    const b = bands[ax.key];
-    return pt(ax.angle, b != null ? (b / 9) * R : 0);
-  });
-
-  const hoverAx = hoverKey ? AXES.find((a) => a.key === hoverKey) ?? null : null;
-  const hoverBand = hoverKey ? bands[hoverKey] : null;
-  const hoverN = hoverKey ? (meta?.[hoverKey]?.n ?? 0) : 0;
-  const hoverPt = hoverKey
-    ? dataPts[AXES.findIndex((a) => a.key === hoverKey)]
-    : null;
-
-  return (
-    <div className="relative">
-      <svg
-        viewBox="0 0 300 232"
-        className="w-full"
-        role="img"
-        aria-label="Skill balance radar: Listening, Reading, Writing, Speaking"
-      >
-        <defs>
-          <linearGradient id="radarFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#8fce07" stopOpacity="0.34" />
-            <stop offset="100%" stopColor="#6db802" stopOpacity="0.10" />
-          </linearGradient>
-        </defs>
-
-        {[0.25, 0.5, 0.75, 1].map((f) => (
-          <polygon
-            key={f}
-            points={poly(() => R * f)}
-            fill="none"
-            className="stroke-border"
-            strokeWidth="1"
-            strokeDasharray={f === 1 ? undefined : "2 4"}
-            opacity={f === 1 ? 0.9 : 0.45}
-          />
-        ))}
-
-        {AXES.map((ax) => {
-          const [x, y] = pt(ax.angle, R);
-          return <line key={ax.key} x1={CX} y1={CY} x2={x} y2={y} className="stroke-border" strokeWidth="1" opacity="0.55" />;
-        })}
-
-        <polygon
-          points={poly(() => (target / 9) * R)}
-          fill="none"
-          className="stroke-foreground"
-          strokeOpacity="0.35"
-          strokeWidth="1.5"
-          strokeDasharray="4 4"
-          strokeLinejoin="round"
-        />
-
-        <g
-          style={{
-            transformBox: "fill-box",
-            transformOrigin: "center",
-            transform: drawn ? "scale(1)" : "scale(0.02)",
-            opacity: drawn ? 1 : 0,
-            transition: "transform 0.9s cubic-bezier(0.16,1,0.3,1), opacity 0.5s ease",
-          }}
-        >
-          <polygon points={dataPts.map((p) => p.join(",")).join(" ")} fill="url(#radarFill)" className="stroke-primary" strokeWidth="2.5" strokeLinejoin="round" />
-          {AXES.map((ax, i) => {
-            const [x, y] = dataPts[i];
-            const b = bands[ax.key];
-            const n = meta?.[ax.key]?.n ?? 0;
-            const active = hoverKey === ax.key;
-            const tip =
-              b != null
-                ? `${ax.label}: band ${b.toFixed(1)}${n > 0 ? ` · ${n} session${n === 1 ? "" : "s"}` : ""}`
-                : `${ax.label}: no score yet`;
-            return (
-              <g
-                key={ax.key}
-                onMouseEnter={() => setHoverKey(ax.key)}
-                onMouseLeave={() => setHoverKey(null)}
-                onFocus={() => setHoverKey(ax.key)}
-                onBlur={() => setHoverKey(null)}
-                className="cursor-pointer outline-none"
-                tabIndex={0}
-                role="img"
-                aria-label={tip}
-              >
-                {/* Larger invisible hit target for hover */}
-                <circle cx={x} cy={y} r="14" fill="transparent" />
-                <circle
-                  cx={x}
-                  cy={y}
-                  r={active ? 5.5 : 3.5}
-                  fill="#fff"
-                  stroke={ax.color}
-                  strokeWidth={active ? 3 : 2.5}
-                  className="transition-[r,stroke-width] duration-150"
-                />
-                <title>{tip}</title>
-              </g>
-            );
-          })}
-        </g>
-
-        {AXES.map((ax) => {
-          const [lx, ly] = pt(ax.angle, R + 15);
-          const anchor = ax.angle === 0 ? "start" : ax.angle === 180 ? "end" : "middle";
-          const dy = ax.angle === -90 ? -3 : ax.angle === 90 ? 11 : -3;
-          const b = bands[ax.key];
-          const n = meta?.[ax.key]?.n ?? 0;
-          const active = hoverKey === ax.key;
-          const tip =
-            b != null
-              ? `${ax.label}: band ${b.toFixed(1)}${n > 0 ? ` · ${n} session${n === 1 ? "" : "s"}` : ""}`
-              : `${ax.label}: no score yet`;
-          return (
-            <text
-              key={ax.key}
-              x={lx}
-              y={ly + dy}
-              textAnchor={anchor}
-              className={active ? "fill-foreground" : "fill-foreground"}
-              fontSize="11"
-              fontWeight="700"
-              opacity={hoverKey && !active ? 0.45 : 1}
-              style={{ cursor: "pointer", transition: "opacity 0.15s ease" }}
-              onMouseEnter={() => setHoverKey(ax.key)}
-              onMouseLeave={() => setHoverKey(null)}
-            >
-              <title>{tip}</title>
-              {ax.label}
-              <tspan x={lx} dy="13" className="fill-muted" fontSize="11" fontWeight="800">
-                {b != null ? b.toFixed(1) : "—"}
-                {n > 0 ? ` ·${n}` : ""}
-              </tspan>
-            </text>
-          );
-        })}
-      </svg>
-
-      {/* Floating hover chip — skill name + band */}
-      {hoverAx && hoverPt && (
-        <div
-          className="pane pane-overlay pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+10px)] rounded-lg px-2.5 py-1.5"
-          style={{
-            left: `${(hoverPt[0] / 300) * 100}%`,
-            top: `${(hoverPt[1] / 232) * 100}%`,
-          }}
-        >
-          <p className="text-[11px] font-bold leading-none" style={{ color: hoverAx.color }}>
-            {hoverAx.label}
-          </p>
-          <p className="mt-1 text-[10px] font-semibold tabular-nums text-muted">
-            {hoverBand != null ? `Band ${hoverBand.toFixed(1)}` : "No score yet"}
-            {hoverN > 0 ? ` · ${hoverN} session${hoverN === 1 ? "" : "s"}` : ""}
-          </p>
-        </div>
-      )}
-
-      {attempted === 0 && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <p className="max-w-[180px] rounded-lg bg-white/85 px-3 py-2 text-center text-[11px] font-semibold leading-snug text-muted backdrop-blur-sm">
-            Finish a full Listening or Reading test — skill balance updates live from every session.
-          </p>
-        </div>
-      )}
-    </div>
-  );
-}
-
 // ── Horizontal-bar accuracy panel (weakest first) ──
 function PerfPanel({
   title,

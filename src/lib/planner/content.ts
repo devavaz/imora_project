@@ -60,7 +60,7 @@ function answerable<T>(list: T[] | undefined, usable: (item: T) => boolean): num
 const SECTION_IN_ID = /(?:^|-)s([1-4])-/;
 
 /** Pretty book label for task titles. */
-export function formatBookLabel(id: string, title?: string | null): string {
+function formatBookLabel(id: string, title?: string | null): string {
   if (title?.trim()) {
     return title
       .replace(/^Cambridge IELTS\s*/i, "Cambridge ")

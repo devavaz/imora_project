@@ -38,7 +38,7 @@ import { useChipDrag, type ChipSource, type ChipTarget } from "./use-chip-drag";
  * - `endings`   — lettered sentence endings, long statements as row labels.
  * - `letters`   — bare paragraph/section letters, long statements as row labels.
  */
-export type MatchingVariant = "headings" | "features" | "endings" | "letters";
+type MatchingVariant = "headings" | "features" | "endings" | "letters";
 
 export interface MatchingChrome {
   activeQuestion: number;
@@ -50,7 +50,7 @@ export interface MatchingChrome {
   onToggleExplain?: (qNum: number) => void;
 }
 
-export interface MatchingDragDropProps {
+interface MatchingDragDropProps {
   variant: MatchingVariant;
   choices: Choice[];
   items: QuestionItem[];

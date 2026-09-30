@@ -468,7 +468,7 @@ export function ReportModal({
 /* Tabs                                                                */
 /* ------------------------------------------------------------------ */
 
-export type ReportTab = {
+type ReportTab = {
   key: string;
   label: string;
   /** Small right-hand figure on the tab — the band for that task. */

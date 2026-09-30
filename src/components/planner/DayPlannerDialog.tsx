@@ -18,11 +18,13 @@ import {
   Plus,
   Minus,
   ArrowSquareOut,
-  CheckCircle,
   DotsSixVertical,
   Check,
   Trash,
   ArrowCounterClockwise,
+  CaretLeft,
+  CaretRight,
+  ListChecks,
 } from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
 import { useAuth } from "@/context/AuthContext";
@@ -53,6 +55,7 @@ import { clockMinutes, clockString } from "@/lib/planner/week";
 import { toast } from "@/lib/toast";
 import {
   DEFAULT_TITLE,
+  TODO_TITLE,
   QUICK_MINUTES,
   QUICK_TYPES,
   TITLE_MAX,
@@ -94,6 +97,9 @@ const SKILL_UI: Record<DaySkill, { icon: Icon; card: string; ink: string; dot: s
   other:     { icon: Target,           card: "bg-[#E4EDEE] dark:bg-[#223033]", ink: "text-[#5A8A90] dark:text-[#9CC4C9]", dot: "bg-[#5A8A90]" },
 };
 
+/** Every to-do wears this one picture, on the neutral "other" card. */
+const TODO_ICON: Icon = ListChecks;
+
 /** Where the rail's lines start — the hour labels sit left of it. */
 const GUTTER = 58;
 
@@ -108,6 +114,7 @@ const SPAN_LANE = { left: GUTTER + 10, right: 12 };
  */
 function RailCard({
   skill,
+  icon,
   title,
   sub,
   time,
@@ -115,6 +122,8 @@ function RailCard({
   done = false,
 }: {
   skill: DaySkill;
+  /** Overrides the skill's icon — a to-do's own picture. */
+  icon?: Icon;
   title: string;
   /** The pill's second line. */
   sub: string;
@@ -124,10 +133,24 @@ function RailCard({
   done?: boolean;
 }) {
   const ui = SKILL_UI[skill];
-  const Icon = done ? CheckCircle : ui.icon;
+  const Icon = icon ?? ui.icon;
   return (
     <>
-      <Icon size={20} weight={done ? "fill" : "regular"} className={cn("shrink-0", ui.ink, span && "mt-px")} />
+      {/* The icon sits on its own tile; a finished task's tile fills with the
+          skill's ink and carries a tick. */}
+      <span
+        className={cn(
+          "grid h-7 w-7 shrink-0 place-items-center rounded-[9px]",
+          done ? ui.dot : "bg-white/80 dark:bg-white/10",
+          span && "-mt-0.5",
+        )}
+      >
+        {done ? (
+          <Check size={14} weight="bold" className="text-white" />
+        ) : (
+          <Icon size={16} weight="bold" className={ui.ink} />
+        )}
+      </span>
       {span ? (
         <>
           <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-foreground">{title}</span>
@@ -155,7 +178,13 @@ function clock(ms: number): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
+/** A to-do's picture, else undefined (the skill's own). */
+function ownIcon(t: Pick<PlanTask, "todo">): Icon | undefined {
+  return t.todo ? TODO_ICON : undefined;
+}
+
 function taskSkill(t: PlanTask): DaySkill {
+  if (ownIcon(t)) return "other";
   return t.type in SKILL_UI ? (t.type as DaySkill) : "other";
 }
 
@@ -259,9 +288,100 @@ function UndoBar({ title, onUndo }: { title: string; onUndo: () => void }) {
 interface Draft {
   title: string;
   type: TaskType;
+  /** A to-do rather than practice — see `PlanTask.todo`. */
+  todo: boolean;
   minutes: number;
   startMs: number;
 }
+
+/**
+ * The date switcher: the shown day's week, Monday first, one tile per day.
+ * Today is always in reach — it is named on its tile — so there is no
+ * "back to today" control; the arrows step a week. A dot under a date means
+ * that day has tasks (solid once they are all done).
+ */
+function WeekStrip({
+  todayStart,
+  offset,
+  tasks,
+  onPick,
+}: {
+  todayStart: DateTime;
+  offset: number;
+  tasks: TaskMap | undefined;
+  onPick: (offset: number) => void;
+}) {
+  const shown = todayStart.plus({ days: offset });
+  const monday = shown.startOf("week");
+  const days = Array.from({ length: 7 }, (_, i) => monday.plus({ days: i }));
+  const arrow =
+    "grid h-8 w-7 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-foreground";
+  return (
+    <div className="flex items-center gap-1">
+      <button type="button" onClick={() => onPick(offset - 7)} aria-label="Previous week" className={arrow}>
+        <CaretLeft size={13} weight="bold" />
+      </button>
+      <div className="grid flex-1 grid-cols-7 gap-1">
+        {days.map((d) => {
+          const off = Math.round(d.diff(todayStart, "days").days);
+          const on = off === offset;
+          const isToday = off === 0;
+          const list = tasks?.[d.toISODate() as string] ?? [];
+          const allDone = list.length > 0 && list.every((t) => t.done);
+          return (
+            <button
+              key={off}
+              type="button"
+              onClick={() => onPick(off)}
+              aria-pressed={on}
+              aria-label={d.toFormat("cccc, d LLLL")}
+              className={cn(
+                "flex flex-col items-center rounded-xl pb-1.5 pt-1 transition-colors",
+                on ? "bg-surface ring-1 ring-border" : "hover:bg-surface/60",
+              )}
+            >
+              <span
+                className={cn(
+                  "text-[10.5px] font-semibold",
+                  isToday ? "text-foreground" : "text-muted",
+                )}
+              >
+                {isToday ? "Today" : d.toFormat("ccc")}
+              </span>
+              <span
+                className={cn(
+                  "text-[15px] font-bold leading-6 tabular-nums",
+                  on ? "text-foreground" : off < 0 ? "text-muted" : "text-foreground/75",
+                )}
+              >
+                {d.day}
+              </span>
+              <span
+                aria-hidden
+                className={cn(
+                  "h-1 w-1 rounded-full",
+                  list.length === 0 ? "bg-transparent" : allDone ? "bg-foreground/60" : "bg-foreground/25",
+                )}
+              />
+            </button>
+          );
+        })}
+      </div>
+      <button type="button" onClick={() => onPick(offset + 7)} aria-label="Next week" className={arrow}>
+        <CaretRight size={13} weight="bold" />
+      </button>
+    </div>
+  );
+}
+
+/** The kind tiles' one-word captions. */
+const KIND_SHORT: Record<TaskType, string> = {
+  listening: "Listen",
+  reading: "Read",
+  writing: "Write",
+  speaking: "Speak",
+  vocab: "Words",
+};
 
 const SKILL_NAME: Record<TaskType, string> = {
   listening: "Listening",
@@ -300,39 +420,49 @@ function QuickAddForm({
         autoFocus
         value={draft.title}
         onChange={(e) => onChange({ title: e.target.value.slice(0, TITLE_MAX) })}
-        placeholder={DEFAULT_TITLE[draft.type]}
+        placeholder={draft.todo ? TODO_TITLE : DEFAULT_TITLE[draft.type]}
         aria-label="Task name"
         className="w-full rounded-xl border border-border bg-surface/50 px-3.5 py-2.5 text-[14.5px] font-semibold text-foreground placeholder:font-medium placeholder:text-muted/60 focus:border-primary/50 focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/15"
       />
 
-      <div className="flex items-center justify-between gap-3">
-        <div role="radiogroup" aria-label="Skill" className="flex gap-1.5">
-          {QUICK_TYPES.map((t) => {
-            const ui = SKILL_UI[t];
-            const Icon = ui.icon;
-            const on = draft.type === t;
+      {/* What it is: the five skills and a to-do, each a tile with its word. */}
+      <div role="radiogroup" aria-label="Kind" className="grid grid-cols-6 gap-1">
+        {[...QUICK_TYPES.map((t) => ({ key: t as string, type: t, todo: false })), { key: "todo", type: draft.type, todo: true }].map(
+          (c) => {
+            const ui = SKILL_UI[c.todo ? "other" : (c.type as DaySkill)];
+            const Icon = c.todo ? TODO_ICON : ui.icon;
+            const on = c.todo ? draft.todo : !draft.todo && draft.type === c.type;
             return (
               <button
-                key={t}
+                key={c.key}
                 type="button"
                 role="radio"
                 aria-checked={on}
-                aria-label={SKILL_NAME[t]}
-                title={SKILL_NAME[t]}
-                onClick={() => onChange({ type: t })}
-                className={cn(
-                  "grid h-9 w-9 place-items-center rounded-full transition-all duration-200",
-                  ui.card,
-                  on ? "scale-110 ring-2 ring-current shadow-sm" : "opacity-70 hover:opacity-100",
-                  ui.ink,
-                )}
+                aria-label={c.todo ? "To-do" : SKILL_NAME[c.type]}
+                onClick={() => onChange(c.todo ? { todo: true } : { type: c.type, todo: false })}
+                className="group flex flex-col items-center gap-1 rounded-xl py-1 outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
-                <Icon size={18} weight={on ? "fill" : "regular"} />
+                <span
+                  className={cn(
+                    "grid h-10 w-10 place-items-center rounded-xl transition-all duration-200",
+                    ui.card,
+                    ui.ink,
+                    on ? "ring-2 ring-current" : "opacity-70 group-hover:opacity-100",
+                  )}
+                >
+                  <Icon size={19} weight={on ? "fill" : "regular"} />
+                </span>
+                <span className={cn("text-[11px] font-semibold", on ? "text-foreground" : "text-muted")}>
+                  {c.todo ? "To-do" : KIND_SHORT[c.type]}
+                </span>
               </button>
             );
-          })}
-        </div>
+          },
+        )}
+      </div>
 
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[12.5px] font-semibold text-muted">Starts at</span>
         <div className="flex items-center rounded-full border border-border bg-card">
           <button
             type="button"
@@ -435,7 +565,8 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
     scrollRef.current = el;
     setScroller(el);
   }, []);
-  const opened = useRef(false);
+  /** The day offset the rail was last scrolled to on arrival. */
+  const opened = useRef<number | null>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [drag, setDragState] = useState<Drag | null>(null);
@@ -452,6 +583,9 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
     selectedRef.current = selected;
   }, [selected]);
   const [pending, setPending] = useState<PendingDelete | null>(null);
+  /** Which day is shown, in days from today — the header's arrows move it. */
+  const [offset, setOffset] = useState(0);
+  const isToday = offset === 0;
   // Mirrors `drag` for the window listeners, so the drop reads the latest
   // position without doing its save inside a state updater (which React may
   // run twice).
@@ -506,16 +640,19 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
     return () => window.clearInterval(tick);
   }, []);
 
-  const dayStart = DateTime.fromMillis(nowMs).startOf("day");
-  const todayKey = dayStart.toISODate() as string;
+  const dayStart = DateTime.fromMillis(nowMs).startOf("day").plus({ days: offset });
+  const dayKey = dayStart.toISODate() as string;
   const day = useMemo(
     () => ({ startMs: dayStart.toMillis(), endMs: dayStart.plus({ days: 1 }).toMillis() }),
     // `dayStart` is rebuilt every render; the day only changes with its key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [todayKey],
+    [dayKey],
   );
+  // Where "now" sits for the rail. On another day there is no now: the rail
+  // is anchored to that day's end, and a new task starts from 09:00.
+  const anchorMs = isToday ? nowMs : day.startMs + 9 * 3_600_000;
 
-  const todayTasks = useMemo(() => plan.data?.tasks?.[todayKey] ?? [], [plan.data, todayKey]);
+  const todayTasks = useMemo(() => plan.data?.tasks?.[dayKey] ?? [], [plan.data, dayKey]);
   const timed = useMemo(
     () =>
       // Keyed by position as well as id: plans saved before `mergePlans`
@@ -532,32 +669,35 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
   const doneCount = todayTasks.filter((t) => t.done).length;
   const pct = todayTasks.length > 0 ? Math.round((doneCount / todayTasks.length) * 100) : null;
   const studied = (today.data?.sessions ?? [])
-    .filter((s) => DateTime.fromISO(s.endAt).toISODate() === todayKey)
+    .filter((s) => DateTime.fromISO(s.endAt).toISODate() === dayKey)
     .reduce((m, s) => m + s.minutes, 0);
 
   const layout = useMemo(
     () =>
-      layoutDay(today.data?.sessions ?? [], nowMs, {
+      // Practice history belongs to today's rail only: on another day the
+      // 27-hour window would otherwise pull in the neighbouring evening.
+      layoutDay(isToday ? (today.data?.sessions ?? []) : [], anchorMs, {
         dayEndMs: day.endMs,
         tasks: timed.map((t) => ({ id: t.key, startMs: t.startMs, minutes: t.minutes })),
       }),
-    [today.data, nowMs, day, timed],
+    [today.data, anchorMs, day, timed, isToday],
   );
   const boxes = new Map(layout.tasks.map((b) => [b.id, b]));
 
-  // Open on the next thing to do, or on "now" when nothing is left today.
+  // Open on the next thing to do, or on "now" when nothing is left today —
+  // and again each time the arrows move to another day.
   useEffect(() => {
     const el = scroller;
-    if (!el || opened.current || !plan.isSuccess) return;
-    opened.current = true;
+    if (!el || opened.current === offset || !plan.isSuccess) return;
+    opened.current = offset;
     const next = timed
-      .filter((t) => !t.task.done && t.startMs + t.minutes * 60_000 > nowMs)
+      .filter((t) => !t.task.done && t.startMs + t.minutes * 60_000 > anchorMs)
       .sort((a, b) => a.startMs - b.startMs)[0];
     const target = next ? taskBox(layout.topMs, next).top + 60 : layout.nowY;
     el.scrollTop = Math.max(0, target - el.clientHeight / 2);
-    // Once, on open, when the plan has arrived — not every time the clock ticks.
+    // Once per day shown, when the plan has arrived — not every clock tick.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scroller, plan.isSuccess]);
+  }, [scroller, plan.isSuccess, offset]);
 
   const save = useCallback(
     async (task: PlanTask, startMs: number) => {
@@ -565,13 +705,13 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
       if (at === task.at) return;
       const setAt = (value: string | undefined) =>
         writePlan(qc, uid, (p) => {
-          const list = p.tasks?.[todayKey];
+          const list = p.tasks?.[dayKey];
           if (!list) return null;
           return {
             ...p,
             tasks: {
               ...p.tasks,
-              [todayKey]: list.map((t) => (t.id === task.id ? { ...t, at: value } : t)),
+              [dayKey]: list.map((t) => (t.id === task.id ? { ...t, at: value } : t)),
             },
           };
         });
@@ -591,7 +731,7 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
         toast.error("Couldn't move that task. Try again.");
       }
     },
-    [qc, uid, todayKey, day],
+    [qc, uid, dayKey, day],
   );
 
   const beginDrag = (e: ReactPointerEvent, task: PlanTask, mode: Drag["mode"], grab: number) => {
@@ -635,6 +775,11 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
           setSelected(d.task.id);
           return;
         }
+        // A to-do has no drill to open; a tap just shows its Done and Delete.
+        if (d.task.todo) {
+          setSelected(d.task.id);
+          return;
+        }
         onClose();
         router.push(withPlanReturn(d.task.href || "/planner", "/planner"));
       }
@@ -653,6 +798,14 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
     drag?.moved && drag.startMs != null
       ? { task: drag.task, ...taskBox(layout.topMs, { startMs: drag.startMs, minutes: drag.task.minutes ?? 15 }) }
       : null;
+
+  /** Move the rail to another day; a half-written add or a picked card stays behind. */
+  const showDay = (next: number) => {
+    setDraft(null);
+    setSelected(null);
+    setHoverMs(null);
+    setOffset(next);
+  };
 
   // ── Done and delete ──────────────────────────────────────────────────────
   const toggleDone = async (task: PlanTask) => {
@@ -720,10 +873,10 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
   );
   const deleteTask = (task: PlanTask) => {
     flushDelete();
-    const list = plan.data?.tasks?.[todayKey] ?? [];
+    const list = plan.data?.tasks?.[dayKey] ?? [];
     const p: PendingDelete = {
       task,
-      dateKey: todayKey,
+      dateKey: dayKey,
       index: Math.max(0, list.findIndex((t) => t.id === task.id)),
     };
     placeInCache(p, false);
@@ -766,11 +919,11 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
         startMs ??
         nextFreeStart(
           timed.map((t) => ({ startMs: t.startMs, minutes: t.minutes, done: t.task.done })),
-          nowMs,
+          anchorMs,
           day,
           minutes,
         );
-      return { title: d?.title ?? "", type, minutes, startMs: clampStart(start, minutes) };
+      return { title: d?.title ?? "", type, todo: d?.todo ?? false, minutes, startMs: clampStart(start, minutes) };
     });
   };
   const patchDraft = (patch: Partial<Draft>) =>
@@ -799,16 +952,17 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
       id,
       title: draft.title,
       type: draft.type,
+      todo: draft.todo,
       minutes: draft.minutes,
       at: clockString((draft.startMs - day.startMs) / 60_000),
     });
     if (!task) return;
     const edit = (add: boolean) =>
       writePlan(qc, uid, (p) => {
-        const list = p.tasks?.[todayKey] ?? [];
+        const list = p.tasks?.[dayKey] ?? [];
         return {
           ...p,
-          tasks: { ...p.tasks, [todayKey]: add ? [...list, task] : list.filter((t) => t.id !== id) },
+          tasks: { ...p.tasks, [dayKey]: add ? [...list, task] : list.filter((t) => t.id !== id) },
         };
       });
     edit(true);
@@ -819,7 +973,7 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ dateKey: todayKey, task }),
+        body: JSON.stringify({ dateKey: dayKey, task }),
       });
       if (!res.ok) throw new Error(String(res.status));
       const body = (await res.json().catch(() => ({}))) as { updatedAt?: string };
@@ -844,6 +998,7 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
   const overCard = (target: EventTarget) => target instanceof Element && !!target.closest("[data-card]");
 
   const draftBox = draft ? taskBox(layout.topMs, { startMs: draft.startMs, minutes: draft.minutes }) : null;
+  const draftIcon = draft ? ownIcon(draft) : undefined;
 
   return (
     // The same sheet the job and major panels open in (`career-map.tsx`): full
@@ -859,10 +1014,16 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
           )}
         >
           {/* Header */}
-          <div className="flex items-start justify-between gap-3 border-b border-border px-6 py-4 max-md:px-4">
+          <div className="flex items-start justify-between gap-3 px-6 pt-4 max-md:px-4">
             <div className="min-w-0">
               <h3 id={titleId} className="flex items-center gap-2 text-[17px] font-bold tracking-tight text-foreground">
-                Today
+                {isToday
+                  ? "Today"
+                  : offset === -1
+                    ? "Yesterday"
+                    : offset === 1
+                      ? "Tomorrow"
+                      : dayStart.toFormat("cccc")}
                 {/* On the header, not the now line: a block planned at this
                     minute sits exactly where the chip would. */}
                 {pct !== null ? (
@@ -871,7 +1032,7 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
                   </span>
                 ) : null}
               </h3>
-              <p className="mt-0.5 text-[12px] text-muted">
+              <p className="mt-0.5 text-[12px] tabular-nums text-muted">
                 {dayStart.toFormat("cccc, d LLLL")}
                 {studied > 0 ? ` · ${studied} min studied` : ""}
               </p>
@@ -895,6 +1056,15 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
                 <X size={14} weight="bold" />
               </button>
             </div>
+          </div>
+
+          <div className="border-b border-border px-5 pb-3 pt-3 max-md:px-3">
+            <WeekStrip
+              todayStart={DateTime.fromMillis(nowMs).startOf("day")}
+              offset={offset}
+              tasks={plan.data?.tasks}
+              onPick={showDay}
+            />
           </div>
 
           {/* Tasks with no time yet — dragged onto the rail by their grip. */}
@@ -975,7 +1145,7 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
                   ) : null}
                   {/* The now label takes this slot when it is close enough to
                       print over it — the reference drops 01:00 under 01:14. */}
-                  {Math.abs(h.y - layout.nowY) >= 16 ? (
+                  {!isToday || Math.abs(h.y - layout.nowY) >= 16 ? (
                     <span
                       className="absolute -translate-y-1/2 text-[12.5px] tabular-nums text-muted/80"
                       style={{ left: 12 }}
@@ -1002,7 +1172,7 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
                     aria-label={`${t.title}, ${clock(startMs)}. Drag to move.`}
                     onPointerDown={(e) => beginDrag(e, t, "move", e.clientY - e.currentTarget.getBoundingClientRect().top)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") {
+                      if (e.key === "Enter" && !t.todo) {
                         onClose();
                         router.push(withPlanReturn(t.href || "/planner", "/planner"));
                       }
@@ -1027,6 +1197,7 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
                   >
                     <RailCard
                       skill={taskSkill(t)}
+                      icon={ownIcon(t)}
                       title={t.title}
                       sub={t.done ? `Done · ${clock(startMs)}` : range(startMs, minutes)}
                       time={clock(startMs)}
@@ -1090,6 +1261,7 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
                 >
                   <RailCard
                     skill={taskSkill(ghost.task)}
+                    icon={ownIcon(ghost.task)}
                     title={ghost.task.title}
                     sub={range(drag!.startMs!, ghost.task.minutes ?? 15)}
                     time={clock(drag!.startMs!)}
@@ -1122,7 +1294,7 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
                     "shadow-[0_0_0_6px_rgb(109_184_2/0.14),0_12px_28px_-10px_rgb(0_0_0/0.3)]",
                     "transition-[top,height] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] animate-in fade-in zoom-in-95",
                     draftBox.block ? "items-start py-2.5" : "items-center",
-                    SKILL_UI[draft.type].card,
+                    SKILL_UI[draftIcon ? "other" : draft.type].card,
                   )}
                   style={{
                     top: draftBox.top,
@@ -1132,8 +1304,9 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
                   }}
                 >
                   <RailCard
-                    skill={draft.type}
-                    title={draft.title.trim() || DEFAULT_TITLE[draft.type]}
+                    skill={draftIcon ? "other" : draft.type}
+                    icon={draftIcon}
+                    title={draft.title.trim() || (draft.todo ? TODO_TITLE : DEFAULT_TITLE[draft.type])}
                     sub={range(draft.startMs, draft.minutes)}
                     time={clock(draft.startMs)}
                     span={draftBox.block}
@@ -1141,21 +1314,23 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
                 </div>
               ) : null}
 
-              {/* Now. */}
-              <div className="pointer-events-none absolute inset-x-0 z-10" style={{ top: layout.nowY }}>
-                <span className="absolute -translate-y-1/2 pr-1 text-[12.5px] font-bold tabular-nums text-rose-500" style={{ left: 6 }}>
-                  {clock(nowMs)}
-                </span>
-                <span className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-500" style={{ left: GUTTER - 4 }} />
-                <span className="absolute right-0 h-px bg-rose-500/80" style={{ left: GUTTER - 4 }} />
-              </div>
+              {/* Now — only on today's rail. */}
+              {isToday ? (
+                <div className="pointer-events-none absolute inset-x-0 z-10" style={{ top: layout.nowY }}>
+                  <span className="absolute -translate-y-1/2 pr-1 text-[12.5px] font-bold tabular-nums text-rose-500" style={{ left: 6 }}>
+                    {clock(nowMs)}
+                  </span>
+                  <span className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-500" style={{ left: GUTTER - 4 }} />
+                  <span className="absolute right-0 h-px bg-rose-500/80" style={{ left: GUTTER - 4 }} />
+                </div>
+              ) : null}
 
               {!today.isLoading && layout.placed.length === 0 && timed.length === 0 ? (
                 <p
                   className="absolute text-[12.5px] text-muted"
                   style={{ top: layout.nowY + 16, left: GUTTER + 18 }}
                 >
-                  Nothing planned or practised yet today.
+                  {isToday ? "Nothing planned or practised yet today." : "Nothing planned for this day."}
                 </p>
               ) : null}
             </div>
@@ -1183,11 +1358,12 @@ export function DayPlannerDialog({ onClose }: { onClose: () => void }) {
                   <Plus size={16} weight="bold" />
                 </span>
                 <span className="flex-1 text-[14px] font-semibold text-foreground">Add a task</span>
-                {/* The five skills, as the colours a new card can take. */}
+                {/* The five skills and a to-do, as the colours a new card can take. */}
                 <span aria-hidden className="flex -space-x-1">
                   {QUICK_TYPES.map((t) => (
                     <span key={t} className={cn("h-3 w-3 rounded-full ring-2 ring-card", SKILL_UI[t].dot)} />
                   ))}
+                  <span className={cn("h-3 w-3 rounded-full ring-2 ring-card", SKILL_UI.other.dot)} />
                 </span>
               </button>
             )}

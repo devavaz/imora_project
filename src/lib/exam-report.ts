@@ -233,7 +233,7 @@ export function tallyTypes(
  * questions across five or six types, so a ten-question floor would find
  * nothing to say on most papers, and two is a coin toss.
  */
-export const MIN_QUESTIONS_FOR_VERDICT = 3;
+const MIN_QUESTIONS_FOR_VERDICT = 3;
 
 /**
  * The type to point the reader at, or null when there is nothing honest to

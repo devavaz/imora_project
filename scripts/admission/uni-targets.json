@@ -273,7 +273,9 @@
       "country": "au",
       "domain": "rmit.edu.au",
       "ieltsUrl": "https://www.rmit.edu.au/study-with-us/international-students/apply-to-rmit-international-students/entry-requirements/english-requirements/english-language-proficiency-tests",
-      "packageSlug": "australia"
+      "packageSlug": "australia",
+      "focus": "Traditional medicine",
+      "focusIsced": "0917"
     },
     {
       "id": "swinburne",
@@ -291,6 +293,17 @@
       "domain": "sydney.edu.au",
       "ieltsUrl": "https://www.sydney.edu.au/study/applying/how-to-apply/international-students/english-language-requirements.html",
       "packageSlug": "australia"
+    },
+    {
+      "id": "torrens-university",
+      "name": "Torrens University Australia",
+      "city": "Brisbane",
+      "country": "au",
+      "domain": "torrens.edu.au",
+      "ieltsUrl": "https://www.torrens.edu.au/courses/health/bachelor-of-health-science-dermal-therapies",
+      "packageSlug": "australia",
+      "focus": "Hair & beauty services",
+      "focusIsced": "1012"
     },
     {
       "id": "une",
@@ -343,12 +356,35 @@
       "packageSlug": "australia"
     },
     {
+      "id": "uts",
+      "name": "University of Technology Sydney",
+      "city": "Sydney",
+      "country": "au",
+      "domain": "uts.edu.au",
+      "packageSlug": "australia",
+      "focus": "Traditional medicine",
+      "focusIsced": "0917"
+    },
+    {
+      "id": "victoria-university",
+      "name": "Victoria University",
+      "city": "Melbourne",
+      "country": "au",
+      "domain": "vu.edu.au",
+      "ieltsUrl": "https://www.vu.edu.au/study-at-vu/how-to-apply/international-applicants/entry-requirements-for-international-students",
+      "packageSlug": "australia",
+      "focus": "Child & youth work",
+      "focusIsced": "0922"
+    },
+    {
       "id": "western-sydney",
       "name": "Western Sydney University",
       "city": "Sydney",
       "country": "au",
       "domain": "westernsydney.edu.au",
-      "packageSlug": "australia"
+      "packageSlug": "australia",
+      "focus": "Traditional medicine",
+      "focusIsced": "0917"
     },
     {
       "id": "artevelde",
@@ -581,6 +617,17 @@
       "packageSlug": "canada"
     },
     {
+      "id": "ufv",
+      "name": "University of the Fraser Valley",
+      "city": "Abbotsford",
+      "country": "ca",
+      "domain": "ufv.ca",
+      "ieltsUrl": "https://international.ufv.ca/future-students/apply-to-ufv/english-language-requirements",
+      "packageSlug": "canada",
+      "focus": "Child & youth work",
+      "focusIsced": "0922"
+    },
+    {
       "id": "umanitoba",
       "name": "University of Manitoba",
       "city": "Winnipeg",
@@ -628,6 +675,17 @@
       "country": "ca",
       "domain": "usask.ca",
       "packageSlug": "canada"
+    },
+    {
+      "id": "uvic",
+      "name": "University of Victoria",
+      "city": "Victoria",
+      "country": "ca",
+      "domain": "uvic.ca",
+      "ieltsUrl": "https://www.uvic.ca/undergraduate/admissions/language-requirements/index.php",
+      "packageSlug": "canada",
+      "focus": "Child & youth work",
+      "focusIsced": "0922"
     },
     {
       "id": "uwaterloo",
@@ -872,6 +930,17 @@
       "domain": "nottingham.edu.cn",
       "ieltsUrl": "https://www.nottingham.edu.cn/en/study-with-us/undergraduate/entry-requirements/index.aspx",
       "packageSlug": "china"
+    },
+    {
+      "id": "sues",
+      "name": "Shanghai University of Engineering Science",
+      "city": "Shanghai",
+      "country": "cn",
+      "domain": "sues.edu.cn",
+      "ieltsUrl": "https://infopub.sues.edu.cn/ca/27/c19a51751/page.htm",
+      "packageSlug": "china",
+      "focus": "Textile & apparel technology",
+      "focusIsced": "0723"
     },
     {
       "id": "sufe",
@@ -1497,6 +1566,17 @@
       "packageSlug": "france"
     },
     {
+      "id": "aberystwyth",
+      "name": "Aberystwyth University",
+      "city": "Aberystwyth",
+      "country": "gb",
+      "domain": "aber.ac.uk",
+      "ieltsUrl": "https://www.aber.ac.uk/en/study-with-us/international/english-requirements/ug-english-requirements",
+      "packageSlug": "united-kingdom",
+      "focus": "Military & defence",
+      "focusIsced": "1031"
+    },
+    {
       "id": "aru",
       "name": "Anglia Ruskin University",
       "city": "Cambridge",
@@ -1522,6 +1602,28 @@
       "domain": "birmingham.ac.uk",
       "ieltsUrl": "https://www.birmingham.ac.uk/study/undergraduate/apply/entry-requirements/international-entry-requirements",
       "packageSlug": "united-kingdom"
+    },
+    {
+      "id": "brunel",
+      "name": "Brunel University of London",
+      "city": "Uxbridge",
+      "country": "gb",
+      "domain": "brunel.ac.uk",
+      "ieltsUrl": "https://www.brunel.ac.uk/study/courses/military-and-international-history-ba",
+      "packageSlug": "united-kingdom",
+      "focus": "Military & defence",
+      "focusIsced": "1031"
+    },
+    {
+      "id": "cardiff-met",
+      "name": "Cardiff Metropolitan University",
+      "city": "Cardiff",
+      "country": "gb",
+      "domain": "cardiffmet.ac.uk",
+      "ieltsUrl": "https://www.cardiffmet.ac.uk/courses/undergraduate/ba-youth-and-community-work",
+      "packageSlug": "united-kingdom",
+      "focus": "Child & youth work",
+      "focusIsced": "0922"
     },
     {
       "id": "coventry",
@@ -1556,6 +1658,28 @@
       "domain": "herts.ac.uk",
       "packageSlug": "united-kingdom",
       "lowBand": true
+    },
+    {
+      "id": "kent",
+      "name": "University of Kent",
+      "city": "Canterbury",
+      "country": "gb",
+      "domain": "kent.ac.uk",
+      "ieltsUrl": "https://www.kent.ac.uk/courses/undergraduate/90/military-history",
+      "packageSlug": "united-kingdom",
+      "focus": "Military & defence",
+      "focusIsced": "1031"
+    },
+    {
+      "id": "kings",
+      "name": "King's College London",
+      "city": "London",
+      "country": "gb",
+      "domain": "kcl.ac.uk",
+      "ieltsUrl": "https://www.kcl.ac.uk/study/undergraduate/how-to-apply/english-language-requirements",
+      "packageSlug": "united-kingdom",
+      "focus": "Military & defence",
+      "focusIsced": "1031"
     },
     {
       "id": "leeds",
@@ -1617,6 +1741,17 @@
       "domain": "qmul.ac.uk",
       "ieltsUrl": "https://www.qmul.ac.uk/international-students/englishlanguagerequirements/undergraduate-and-postgraduate-programmes/",
       "packageSlug": "united-kingdom"
+    },
+    {
+      "id": "salford",
+      "name": "University of Salford",
+      "city": "Salford",
+      "country": "gb",
+      "domain": "salford.ac.uk",
+      "ieltsUrl": "https://www.salford.ac.uk/international/english-language-requirements",
+      "packageSlug": "united-kingdom",
+      "focus": "Military & defence",
+      "focusIsced": "1031"
     },
     {
       "id": "sheffield",
@@ -1702,7 +1837,9 @@
       "city": "Hong Kong",
       "country": "hk",
       "domain": "hkbu.edu.hk",
-      "packageSlug": "hong-kong"
+      "packageSlug": "hong-kong",
+      "focus": "Traditional medicine",
+      "focusIsced": "0917"
     },
     {
       "id": "hkmu",
@@ -2658,6 +2795,49 @@
       "packageSlug": "malaysia"
     },
     {
+      "id": "iium",
+      "name": "International Islamic University Malaysia",
+      "city": "Kuala Lumpur",
+      "country": "my",
+      "domain": "iium.edu.my",
+      "ieltsUrl": "https://academy.iium.edu.my/bachelor-of-islamic-revealed-knowledge-and-heritage-honours",
+      "packageSlug": "malaysia",
+      "focus": "Islamic studies & theology",
+      "focusIsced": "0221"
+    },
+    {
+      "id": "imu",
+      "name": "International Medical University",
+      "city": "Kuala Lumpur",
+      "country": "my",
+      "domain": "imu.edu.my",
+      "packageSlug": "malaysia",
+      "focus": "Traditional medicine",
+      "focusIsced": "0917"
+    },
+    {
+      "id": "inti",
+      "name": "INTI International University",
+      "city": "Nilai",
+      "country": "my",
+      "domain": "newinti.edu.my",
+      "ieltsUrl": "https://newinti.edu.my/programme/bachelor-of-traditional-chinese-medicine-hons/",
+      "packageSlug": "malaysia",
+      "focus": "Traditional medicine",
+      "focusIsced": "0917"
+    },
+    {
+      "id": "lincoln-university-college",
+      "name": "Lincoln University College",
+      "city": "Petaling Jaya",
+      "country": "my",
+      "domain": "lincoln.edu.my",
+      "ieltsUrl": "https://www.lincoln.edu.my/bachelor-of-islamic-studies-honours",
+      "packageSlug": "malaysia",
+      "focus": "Islamic studies & theology",
+      "focusIsced": "0221"
+    },
+    {
       "id": "sunway",
       "name": "Sunway University",
       "city": "Subang Jaya",
@@ -3101,6 +3281,17 @@
       "domain": "vistula.edu.pl",
       "packageSlug": "poland",
       "lowBand": true
+    },
+    {
+      "id": "zut",
+      "name": "West Pomeranian University of Technology in Szczecin",
+      "city": "Szczecin",
+      "country": "pl",
+      "domain": "zut.edu.pl",
+      "ieltsUrl": "https://admission.zut.edu.pl/information/english-language-requirements.html",
+      "packageSlug": "poland",
+      "focus": "Fisheries & aquaculture",
+      "focusIsced": "0831"
     },
     {
       "id": "alfaisal",
@@ -3598,6 +3789,17 @@
       "lowBand": true
     },
     {
+      "id": "arizona",
+      "name": "University of Arizona",
+      "city": "Tucson",
+      "country": "us",
+      "domain": "arizona.edu",
+      "ieltsUrl": "https://www.arizona.edu/admissions/undergraduate/international",
+      "packageSlug": "united-states",
+      "focus": "Retail & sales management",
+      "focusIsced": "0416"
+    },
+    {
       "id": "arkansas-state",
       "name": "Arkansas State University",
       "city": "Jonesboro",
@@ -3624,6 +3826,17 @@
       "country": "us",
       "domain": "asu.edu",
       "packageSlug": "united-states"
+    },
+    {
+      "id": "auburn",
+      "name": "Auburn University",
+      "city": "Auburn",
+      "country": "us",
+      "domain": "auburn.edu",
+      "ieltsUrl": "https://auburn.edu/admissions/prospective-students/international/index.php",
+      "packageSlug": "united-states",
+      "focus": "Fisheries & aquaculture",
+      "focusIsced": "0831"
     },
     {
       "id": "cal-state-la",
@@ -3721,6 +3934,17 @@
       "lowBand": true
     },
     {
+      "id": "ncsu",
+      "name": "North Carolina State University",
+      "city": "Raleigh",
+      "country": "us",
+      "domain": "ncsu.edu",
+      "ieltsUrl": "https://admissions.ncsu.edu/apply/international/first-year",
+      "packageSlug": "united-states",
+      "focus": "Textile & apparel technology",
+      "focusIsced": "0723"
+    },
+    {
       "id": "nmsu",
       "name": "New Mexico State University",
       "city": "Las Cruces",
@@ -3776,6 +4000,17 @@
       "ieltsUrl": "https://semo.edu/international/admissions/policies",
       "packageSlug": "united-states",
       "lowBand": true
+    },
+    {
+      "id": "south-carolina",
+      "name": "University of South Carolina",
+      "city": "Columbia",
+      "country": "us",
+      "domain": "sc.edu",
+      "ieltsUrl": "https://academicbulletins.sc.edu/undergraduate/policies-regulations/admissions-policies-procedures",
+      "packageSlug": "united-states",
+      "focus": "Retail & sales management",
+      "focusIsced": "0416"
     },
     {
       "id": "southern-arkansas",
@@ -3870,6 +4105,17 @@
       "lowBand": true
     },
     {
+      "id": "uidaho",
+      "name": "University of Idaho",
+      "city": "Moscow",
+      "country": "us",
+      "domain": "uidaho.edu",
+      "ieltsUrl": "https://www.uidaho.edu/international/admissions",
+      "packageSlug": "united-states",
+      "focus": "Fisheries & aquaculture",
+      "focusIsced": "0831"
+    },
+    {
       "id": "und",
       "name": "University of North Dakota",
       "city": "Grand Forks",
@@ -3894,6 +4140,17 @@
       "domain": "unr.edu",
       "ieltsUrl": "https://www.unr.edu/admissions/international/undergraduate",
       "packageSlug": "united-states"
+    },
+    {
+      "id": "uri",
+      "name": "University of Rhode Island",
+      "city": "Kingston",
+      "country": "us",
+      "domain": "uri.edu",
+      "ieltsUrl": "https://web.uri.edu/admission/international/",
+      "packageSlug": "united-states",
+      "focus": "Fisheries & aquaculture",
+      "focusIsced": "0831"
     },
     {
       "id": "usf",
@@ -3939,6 +4196,17 @@
       "ieltsUrl": "https://www.uwa.edu/admissions/international-students/english-proficiency-evaluation",
       "packageSlug": "united-states",
       "lowBand": true
+    },
+    {
+      "id": "valdosta-state",
+      "name": "Valdosta State University",
+      "city": "Valdosta",
+      "country": "us",
+      "domain": "valdosta.edu",
+      "ieltsUrl": "https://www.valdosta.edu/admissions/undergraduate/student-information/international-students.php",
+      "packageSlug": "united-states",
+      "focus": "Office administration",
+      "focusIsced": "0415"
     },
     {
       "id": "wichita",

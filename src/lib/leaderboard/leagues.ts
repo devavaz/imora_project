@@ -15,7 +15,7 @@
 
 export const DIVISION_SIZE = 30;
 
-export interface Tier {
+interface Tier {
   key: string;
   name: string;
   /** Crest colour. Values are taken from the app palette in globals.css. */
@@ -49,11 +49,11 @@ export function tierIndex(key: string | null | undefined): number {
   return i === -1 ? 0 : i;
 }
 
-export function isTopTier(key: string): boolean {
+function isTopTier(key: string): boolean {
   return tierIndex(key) === TIERS.length - 1;
 }
 
-export function isBottomTier(key: string): boolean {
+function isBottomTier(key: string): boolean {
   return tierIndex(key) === 0;
 }
 
@@ -81,7 +81,7 @@ export function parseDivisionId(id: string): { tier: string; index: number } {
   };
 }
 
-export interface Zones {
+interface Zones {
   /** Ranks 1..promote move up a tier next season (0 = nobody). */
   promote: number;
   /** The last `relegate` ranks move down (0 = nobody). */
@@ -106,7 +106,7 @@ export function zonesFor(size: number, tier: string): Zones {
   return { promote, relegate };
 }
 
-export type ZoneName = "promotion" | "relegation" | "safe";
+type ZoneName = "promotion" | "relegation" | "safe";
 
 export function zoneOf(rank: number, size: number, zones: Zones): ZoneName {
   if (zones.promote > 0 && rank <= zones.promote) return "promotion";

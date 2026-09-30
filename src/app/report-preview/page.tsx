@@ -25,6 +25,7 @@ import {
   REPORT_ACTION,
   REPORT_ACTION_GHOST,
 } from "@/components/exam/ScoreReport";
+import { BandUnlocks } from "@/components/exam/BandUnlocks";
 import type { ReportQuestion, ReportRun } from "@/lib/exam-report";
 
 /* ── A reading paper that went badly on Passage 3 ── */
@@ -137,6 +138,8 @@ export default function ReportPreviewPage() {
                 </>
               }
             />
+
+            <BandUnlocks band={6.5} skill="reading" score={30} total={40} />
 
             <ReportBlock heading="Answer sheet" aside="3 flagged · tap to reopen">
               <ReportAnswerSheet questions={QS} runs={RUNS} onJumpToQuestion={() => {}} />

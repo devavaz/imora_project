@@ -2,7 +2,7 @@
 // raw score into a short, encouraging line tuned to accuracy — mirrors the
 // completion feedback used across the practice UX.
 
-export interface DrillRemark {
+interface DrillRemark {
   /** Short headline, e.g. "Excellent work". */
   title: string;
   /** One-sentence encouragement / next-step nudge. */

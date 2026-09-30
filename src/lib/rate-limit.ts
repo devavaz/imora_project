@@ -25,7 +25,7 @@
 
 import { NextResponse } from "next/server";
 
-export interface RateLimitOptions {
+interface RateLimitOptions {
   limit: number;
   windowMs: number;
   scope: string;
@@ -174,14 +174,6 @@ export async function checkRateLimit(
   ) {
     return upstashLimit(id, opts);
   }
-  return memoryLimit(id, opts);
-}
-
-/** Sync alias for rare call sites that cannot await (prefer async). */
-export function checkRateLimitSync(
-  id: string,
-  opts: RateLimitOptions,
-): NextResponse | null {
   return memoryLimit(id, opts);
 }
 

@@ -24,11 +24,6 @@ const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://imora.uz").replace(
 /** Long enough to be useful in a notification, short enough to act on. */
 const MAX_ITEMS = 6;
 
-export interface AdmissionSendResult {
-  sent: boolean;
-  reason?: "not-linked" | "nothing-open" | "send-failed";
-}
-
 interface OpenLesson {
   title: string;
   href: string;
@@ -36,7 +31,7 @@ interface OpenLesson {
 }
 
 /** The outstanding steps of one package, in lesson order. */
-export async function openStepsFor(
+async function openStepsFor(
   packageSlug: string,
   items: Record<string, true>,
 ): Promise<{ title: string; lessons: OpenLesson[]; open: number } | null> {
@@ -135,7 +130,7 @@ export async function formatAdmissionPlanMessage(
 }
 
 /** Days between admission nudges. A checklist does not move daily. */
-export const NUDGE_GAP_DAYS = 3;
+const NUDGE_GAP_DAYS = 3;
 
 /**
  * Whether today is a day to nudge this reader.

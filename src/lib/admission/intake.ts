@@ -12,11 +12,11 @@
  * the fast path. Pure module — safe to import from both client and server.
  */
 
-export type TestStatus = "taken" | "booked" | "not-yet";
+type TestStatus = "taken" | "booked" | "not-yet";
 
-export type IntakeTiming = "asap" | "this-year" | "next-year" | "exploring";
+type IntakeTiming = "asap" | "this-year" | "next-year" | "exploring";
 
-export interface AdmissionIntake {
+interface AdmissionIntake {
   testStatus: TestStatus;
   /** Overall band. Only meaningful when `testStatus === "taken"`. */
   band: number | null;
@@ -27,7 +27,7 @@ export interface AdmissionIntake {
   completedAt: string;
 }
 
-export const TEST_STATUS_OPTIONS: Array<{
+const TEST_STATUS_OPTIONS: Array<{
   value: TestStatus;
   label: string;
   hint: string;
@@ -36,10 +36,7 @@ export const TEST_STATUS_OPTIONS: Array<{
   { value: "booked", label: "Booked, not sat yet", hint: "Date is set" },
   { value: "not-yet", label: "Not yet", hint: "Still preparing" },
 ];
-
-export const BAND_OPTIONS = [5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0];
-
-export const COUNTRY_OPTIONS: Array<{ value: string; label: string; flag: string }> = [
+const COUNTRY_OPTIONS: Array<{ value: string; label: string; flag: string }> = [
   { value: "uk", label: "United Kingdom", flag: "🇬🇧" },
   { value: "usa", label: "United States", flag: "🇺🇸" },
   { value: "canada", label: "Canada", flag: "🇨🇦" },
@@ -54,7 +51,7 @@ export const COUNTRY_OPTIONS: Array<{ value: string; label: string; flag: string
   { value: "other", label: "Somewhere else", flag: "🌍" },
 ];
 
-export const TIMING_OPTIONS: Array<{
+const TIMING_OPTIONS: Array<{
   value: IntakeTiming;
   label: string;
   hint: string;
@@ -64,9 +61,6 @@ export const TIMING_OPTIONS: Array<{
   { value: "next-year", label: "Next year", hint: "planning ahead" },
   { value: "exploring", label: "Just exploring", hint: "no date yet" },
 ];
-
-const STORAGE_KEY = "imora.admission.intake.v1";
-
 const VALID_STATUS = new Set<string>(TEST_STATUS_OPTIONS.map((o) => o.value));
 const VALID_TIMING = new Set<string>(TIMING_OPTIONS.map((o) => o.value));
 const VALID_COUNTRY = new Set<string>(COUNTRY_OPTIONS.map((o) => o.value));
@@ -110,97 +104,7 @@ export function sanitizeIntake(raw: unknown): AdmissionIntake | null {
   return { testStatus, band, countries, timing, completedAt };
 }
 
-/** Notifies same-tab subscribers; the native `storage` event only fires cross-tab. */
-const INTAKE_EVENT = "imora:admission-intake";
-
-function parseRaw(raw: string | null): AdmissionIntake | null {
-  if (!raw) return null;
-  try {
-    return sanitizeIntake(JSON.parse(raw));
-  } catch {
-    return null; // corrupt JSON
-  }
-}
-
-function rawFromStorage(): string | null {
-  try {
-    return localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null; // private mode
-  }
-}
-
-/** Read the guest/local copy. Returns null when absent or corrupt. */
-export function readLocalIntake(): AdmissionIntake | null {
-  if (typeof window === "undefined") return null;
-  return parseRaw(rawFromStorage());
-}
-
-export function writeLocalIntake(intake: AdmissionIntake): void {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(intake));
-  } catch {
-    /* private mode — this session still renders from the snapshot below */
-  }
-  window.dispatchEvent(new Event(INTAKE_EVENT));
-}
-
-export function clearLocalIntake(): void {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    /* ignore */
-  }
-  window.dispatchEvent(new Event(INTAKE_EVENT));
-}
-
 // ── useSyncExternalStore adapter ────────────────────────────────────────────
 // localStorage is the store; React just subscribes. That keeps the intake out
 // of component state entirely, so nothing has to setState-in-effect to adopt a
 // value, and two open tabs stay in agreement.
-
-let snapshotRaw: string | null = null;
-let snapshotValue: AdmissionIntake | null = null;
-let snapshotPrimed = false;
-
-/** Referentially stable between writes — required by useSyncExternalStore. */
-export function getLocalIntakeSnapshot(): AdmissionIntake | null {
-  const raw = rawFromStorage();
-  if (!snapshotPrimed || raw !== snapshotRaw) {
-    snapshotPrimed = true;
-    snapshotRaw = raw;
-    snapshotValue = parseRaw(raw);
-  }
-  return snapshotValue;
-}
-
-/** Server/first-paint snapshot — there is no localStorage to read yet. */
-export function getServerIntakeSnapshot(): AdmissionIntake | null {
-  return null;
-}
-
-export function subscribeLocalIntake(onChange: () => void): () => void {
-  if (typeof window === "undefined") return () => {};
-  window.addEventListener("storage", onChange);
-  window.addEventListener(INTAKE_EVENT, onChange);
-  return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(INTAKE_EVENT, onChange);
-  };
-}
-
-/**
- * Which hero the hub should render.
- * "ready"  → sealed envelope + walkthrough video (they have a score to apply with)
- * "prep"   → practice-test CTA instead (booked or not started)
- */
-export function heroVariant(intake: AdmissionIntake | null): "ready" | "prep" {
-  return intake?.testStatus === "taken" ? "ready" : "prep";
-}
-
-/** Human label for a country token. */
-export function countryLabel(value: string): string {
-  return COUNTRY_OPTIONS.find((c) => c.value === value)?.label ?? value;
-}

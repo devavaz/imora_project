@@ -18,7 +18,7 @@ import { useSyncExternalStore } from "react";
 // marked while the server was out of reach, which is also what carries marks
 // made before the endpoint existed.
 
-export interface CompletionStoreConfig {
+interface CompletionStoreConfig {
   /** localStorage key holding the JSON string[] of completed ids. */
   storageKey: string;
   /** Window event name used to notify subscribers on change. */
@@ -42,7 +42,7 @@ export interface CompletionStoreConfig {
   ttlMs?: number;
 }
 
-export interface CompletionStore {
+interface CompletionStore {
   markDone(id: string): void;
   hydrate(ids: string[]): void;
   sync(force?: boolean): Promise<void>;
@@ -51,7 +51,7 @@ export interface CompletionStore {
 
 const DEFAULT_TTL_MS = 10 * 60_000;
 
-export type CompletionBatch = {
+type CompletionBatch = {
   ids: string[];
   keys: string[];
   episodeIds: string[];

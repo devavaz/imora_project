@@ -73,16 +73,6 @@ function getAuth(): admin.auth.Auth {
   return admin.auth();
 }
 
-function getDb(): admin.firestore.Firestore {
-  ensureAdminApp();
-  if (!admin.apps.length) {
-    requireEnv("NEXT_PUBLIC_FIREBASE_PROJECT_ID");
-    requireEnv("FIREBASE_CLIENT_EMAIL");
-    requireEnv("FIREBASE_PRIVATE_KEY");
-  }
-  return admin.firestore();
-}
-
 function getStorage(): admin.storage.Storage {
   ensureAdminApp();
   if (!admin.apps.length) {
@@ -102,15 +92,6 @@ export const adminAuth = new Proxy({} as admin.auth.Auth, {
     return typeof value === "function" ? value.bind(auth) : value;
   },
 });
-
-export const adminDb = new Proxy({} as admin.firestore.Firestore, {
-  get(_target, prop, _receiver) {
-    const db = getDb();
-    const value = Reflect.get(db, prop, db);
-    return typeof value === "function" ? value.bind(db) : value;
-  },
-});
-
 export const adminStorage = new Proxy({} as admin.storage.Storage, {
   get(_target, prop, _receiver) {
     const storage = getStorage();

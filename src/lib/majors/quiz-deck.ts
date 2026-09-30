@@ -54,7 +54,6 @@
 import type { Rng } from "@/lib/quiz/rng";
 import { FACETS } from "@/data/kasb/quiz";
 import {
-  ELEVATIONS,
   FACET_IDS,
   INTEREST_L,
   SUBJECT_IDS,
@@ -109,7 +108,7 @@ export const MAX_ITEMS = 28;
  * with all eighty-five, and a fixed entropy target would over-ask the first and
  * under-ask the second.
  */
-export const MIN_GAIN = 0.02;
+const MIN_GAIN = 0.02;
 
 /** Each channel must be heard from before the deck may stop. */
 const QUOTA: Record<Channel, number> = { interest: 10, subject: 4, value: 2 };
@@ -255,7 +254,7 @@ function openItems(answers: MajorAnswers): DeckItem[] {
   return out;
 }
 
-export interface NextCard {
+interface NextCard {
   item: DeckItem;
   /** What that card was expected to be worth, in nats. For diagnostics only. */
   gain: number;
@@ -350,10 +349,3 @@ export function canFinish(answers: MajorAnswers, allowed: ReadonlySet<string> | 
   const top = [...marginal].sort((a, b) => b - a).slice(0, 6);
   return top.reduce((a, b) => a + b, 0) >= 0.85;
 }
-
-/** 0–1, for the bar. Runs against `MAX_ITEMS` so it can only ever move forward. */
-export function progressOf(answers: MajorAnswers): number {
-  return Math.min(1, totalAnswered(answers) / MAX_ITEMS);
-}
-
-export { ELEVATIONS };

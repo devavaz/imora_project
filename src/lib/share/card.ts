@@ -29,7 +29,7 @@
 import type { SharedResult } from "./types";
 
 /** The three strings the image and the page both set in the same places. */
-export type ShareCardCopy = {
+type ShareCardCopy = {
   /** The large figure. "8.0" or "34/40". */
   hero: string;
   /** What the figure is. "Band" or "Correct". */

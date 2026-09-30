@@ -14,7 +14,7 @@ import type { SharedResult } from "@/lib/share/types";
  * without an explicit display mode) and a long name against a long test label.
  */
 
-export type PreviewVariant = {
+type PreviewVariant = {
   label: string;
   /** What this variant is here to prove. */
   note: string;

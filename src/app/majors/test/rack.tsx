@@ -127,7 +127,7 @@ function socketNear(cx: number): string {
   );
 }
 
-export type RackProps = {
+type RackProps = {
   /** One per `CLUSTERS`, 0–1. Half is the datum — see `lib/majors/rack.ts`. */
   levels: readonly number[];
   /** One per `CLUSTERS`. Zero strikes the tube out: nothing here is on offer. */

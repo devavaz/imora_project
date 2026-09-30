@@ -77,7 +77,7 @@ export function lowestBand(value: string): number | null {
   return Math.min(...bands.map(Number));
 }
 
-export type BandFit =
+type BandFit =
   /** The learner's band clears the lowest door. */
   | { kind: "ready"; required: number }
   /** It does not, and this is how far short. */

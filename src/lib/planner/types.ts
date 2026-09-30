@@ -63,6 +63,13 @@ export interface PlanTask {
    */
   custom?: boolean;
   /**
+   * A personal to-do ("Gym", "Get up") rather than practice: drawn with the
+   * one to-do icon on the neutral card, and tapping it never opens a drill.
+   * Only hand-added tasks carry it. `type` stays a real skill, so everything
+   * keyed by skill keeps working without a sixth case.
+   */
+  todo?: boolean;
+  /**
    * When on its day the task is planned to start, local `HH:mm`. Set from the
    * week's start time when the week is built, and moved by dragging it on the
    * day planner's timeline. Absent means "some time that day" — it waits in

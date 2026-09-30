@@ -34,7 +34,7 @@ import type { PlanTask } from "@/lib/planner/plan";
 const EXAM_SKILLS = new Set(["reading", "listening", "writing"]);
 
 /** What a session has to prove. `null` when the href names no single item. */
-export type TaskIdentity =
+type TaskIdentity =
   | { kind: "drill"; drillId: string }
   | { kind: "test"; skill: string; source: string; part: number | null }
   | { kind: "lesson"; lessonKey: string };

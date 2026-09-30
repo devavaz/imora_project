@@ -19,6 +19,19 @@ full-height sheet as the job and major panels. Three things share the rail:
 - **Quick add**: hover shows the time under the pointer; a tap there, or the
   "Add a task" bar, opens a form whose card is drawn live on the rail.
 
+The week strip in the header (Monday first, one tile per day; its arrows step a
+week) moves the panel to another day. There is no "Back to today" control:
+today is always named on its tile. Another day's rail is
+anchored to that day's end with no now line, a quick add there starts from
+09:00 and is posted under that day's date, and finished practice is drawn on
+today's rail only (`GET /api/planner/today` returns the last `DAY_WINDOW_HOURS`
+from now, which would otherwise spill into the neighbouring evening), so other
+days show their plan tasks alone. The add form's sixth choice is a **To-do** ("Gym",
+"Get up"): `PlanTask.todo`, drawn with the one to-do icon on the neutral card,
+and a tap selects it rather than opening a drill. Its `type` stays one of the
+five skills, so every reader keyed by skill (the week view, the reminder, the
+plan stats) keeps working without a sixth case.
+
 Layout is pure and tested in `src/lib/planner/day-timeline.ts`: a short card
 is a pill **centred on its start time** (the reference's rule — a card whose
 top edge touched the next hour line read as that hour), a long one a span of

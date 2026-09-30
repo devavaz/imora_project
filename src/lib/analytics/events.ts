@@ -114,7 +114,7 @@ export function sanitizeProps(props?: AnalyticsProps): AnalyticsProps {
  */
 
 /** The slice of `PerformanceNavigationTiming` the props below are built from. */
-export type NavigationTimingLike = {
+type NavigationTimingLike = {
   type?: string;
   requestStart?: number;
   responseStart?: number;

@@ -36,7 +36,7 @@ export type SrsEntry = {
 /** Progress by key. What the key *is* belongs to the caller, not to this file. */
 export type SrsMap = Record<string, SrsEntry>;
 
-export const DAY_MS = 86_400_000;
+const DAY_MS = 86_400_000;
 
 /**
  * Box an item must reach to count as mastered. Box 5 is a 30-day interval, so
@@ -58,20 +58,6 @@ export function intervalMsForBox(box: number): number {
     5: 30 * DAY_MS,
   };
   return map[b] ?? DAY_MS;
-}
-
-/** Human interval for rating button subtitles. */
-export function intervalLabelForBox(box: number): string {
-  const b = Math.max(0, Math.min(5, Math.floor(box)));
-  const map: Record<number, string> = {
-    0: "now",
-    1: "1 day",
-    2: "3 days",
-    3: "1 week",
-    4: "2 weeks",
-    5: "1 month",
-  };
-  return map[b] ?? "1 day";
 }
 
 /**

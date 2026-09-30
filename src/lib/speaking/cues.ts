@@ -33,11 +33,6 @@ export function pickCueFrom(
   return pool[Math.floor(r * pool.length)]!;
 }
 
-/** @deprecated Prefer pickCueFrom(bank) after loading catalog. */
-export function pickCue(excludeId?: string, seed?: number): CueCard {
-  return pickCueFrom(CUE_CARDS, excludeId, seed);
-}
-
 export const CUE_CARDS: CueCard[] = [
   {
     id: "book-influence",

@@ -61,7 +61,7 @@ export function tagBlocks(container: HTMLElement): HTMLElement[] {
 }
 
 /** Unwrap every mark and merge the text nodes back, restoring the original DOM. */
-export function unpaint(container: HTMLElement) {
+function unpaint(container: HTMLElement) {
   const marks = container.querySelectorAll<HTMLElement>(`mark[${MARK_ATTR}]`);
   const parents = new Set<Element>();
   marks.forEach((mark) => {

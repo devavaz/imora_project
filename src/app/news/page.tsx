@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 
 import Navbar from "@/components/Navbar";
 import { PageShell } from "@/components/PageShell";
+import { NEWS } from "@/data/news";
+import { formatNewsDate } from "@/lib/news-core";
 import { ogImages } from "@/lib/og";
 import NewsFeed from "./news-feed";
 
@@ -27,22 +29,40 @@ export const metadata: Metadata = {
  * an unread dot on the sidebar's News row (`src/lib/news.ts`).
  */
 export default function NewsPage() {
+  const latest = NEWS[0];
+
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <Navbar />
-      <PageShell narrow>
-        {/* Hero header — big, bold, no description clutter */}
-        <div className="pb-2 pt-2 md:pt-4">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
-            Changelog
-          </p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-foreground md:text-4xl">
-            What&rsquo;s new
-          </h1>
-          <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-            Every feature, fix, and piece of content — as it ships.
-          </p>
-        </div>
+      <PageShell as="main" className="space-y-0 overflow-visible">
+        <header className="grid gap-8 pb-10 pt-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end md:gap-12 md:pb-14 md:pt-10">
+          <div>
+            <p className="text-[13px] font-medium text-muted">Changelog</p>
+            <h1 className="mt-3 text-balance text-[44px] font-semibold leading-[1.02] tracking-tight text-foreground md:text-[64px]">
+              What&rsquo;s new
+            </h1>
+            <p className="mt-5 max-w-[40ch] text-base leading-relaxed text-foreground/70 md:text-lg">
+              Every feature, fix, and piece of content, as it ships.
+            </p>
+          </div>
+
+          {latest && (
+            <dl className="hidden text-sm md:block md:space-y-3 md:border-l md:border-border md:pl-8">
+              <div>
+                <dt className="text-[13px] text-muted">Latest update</dt>
+                <dd className="mt-0.5 font-medium tabular-nums text-foreground">
+                  <time dateTime={latest.date}>{formatNewsDate(latest.date)}</time>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[13px] text-muted">Shipped so far</dt>
+                <dd className="mt-0.5 font-medium tabular-nums text-foreground">
+                  {NEWS.length} {NEWS.length === 1 ? "update" : "updates"}
+                </dd>
+              </div>
+            </dl>
+          )}
+        </header>
         <NewsFeed />
       </PageShell>
     </div>

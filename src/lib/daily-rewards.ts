@@ -112,7 +112,7 @@ export function rewardForDay(day: number): DailyRewardDef {
 }
 
 /** What a claim actually pays out, after the freeze bank ceiling is applied. */
-export type ResolvedReward = {
+type ResolvedReward = {
   xp: number;
   /** True only when a freeze is really granted (bank had room). */
   freeze: boolean;
@@ -155,7 +155,7 @@ export function rewardChipLabel(def: DailyRewardDef): string {
   return "—";
 }
 
-export type RewardSlot = {
+type RewardSlot = {
   /** Absolute day on the 28-day cycle. */
   day: number;
   /** Position within its week of seven (1…7) — drives icon/colour variety. */
@@ -179,7 +179,7 @@ export const REWARD_WEEK_LENGTH = 7;
 /** Full reward cycle before rewards repeat. */
 export const REWARD_CYCLE_LENGTH = 28;
 
-export type RewardWindow = {
+type RewardWindow = {
   /** Current absolute day on the cycle (1…28). */
   day: number;
   /** Week of the cycle the row covers (1…4). */

@@ -10,27 +10,27 @@
  * user clearing storage costs nothing but their own schedule.
  */
 
-export type DailyGoal = {
+type DailyGoal = {
   /** New words introduced per day. */
   newPerDay: number;
   /** Ceiling on scheduled reviews per day. */
   reviewsPerDay: number;
 };
 
-export type DailyLog = {
+type DailyLog = {
   /** Local calendar day, `YYYY-MM-DD`. */
   date: string;
   newDone: number;
   reviewsDone: number;
 };
 
-export const PRO_DAILY_GOAL: DailyGoal = { newPerDay: 12, reviewsPerDay: 80 };
+const PRO_DAILY_GOAL: DailyGoal = { newPerDay: 12, reviewsPerDay: 80 };
 
 /**
  * Free learners get a real daily loop instead of the old single card: five new
  * words a day from the open decks, plus every review those words earn.
  */
-export const FREE_DAILY_GOAL: DailyGoal = { newPerDay: 5, reviewsPerDay: 40 };
+const FREE_DAILY_GOAL: DailyGoal = { newPerDay: 5, reviewsPerDay: 40 };
 
 export function dailyGoal(isPro: boolean): DailyGoal {
   return isPro ? PRO_DAILY_GOAL : FREE_DAILY_GOAL;
@@ -66,7 +66,7 @@ export function readDailyLog(now: number = Date.now()): DailyLog {
   }
 }
 
-export function writeDailyLog(log: DailyLog): void {
+function writeDailyLog(log: DailyLog): void {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(log));
@@ -81,7 +81,7 @@ export function writeDailyLog(log: DailyLog): void {
  * counts arrive on hydration without a setState-in-effect round trip. */
 
 /** Stable empty log for server rendering — must keep its identity. */
-export const SERVER_DAILY_LOG: DailyLog = {
+const SERVER_DAILY_LOG: DailyLog = {
   date: "",
   newDone: 0,
   reviewsDone: 0,

@@ -140,9 +140,10 @@ CREATE INDEX IF NOT EXISTS documents_drills_type_idx
     (data #> '{difficulty}')
   );
 
--- Weekly leaderboard: one division's board, ranked.
--- src/lib/leaderboard/queries.ts writes these expressions by hand and they
--- must byte-match, or the RANK() query degrades to a scan of the whole table.
+-- Weekly leaderboard, ranked.
+-- src/lib/leaderboard/field-queries.ts writes these expressions by hand and
+-- they must byte-match, or the ranking query degrades to a scan of the whole
+-- table.
 -- (No semicolons in these comments -- this SCHEMA string is split on them.)
 CREATE INDEX IF NOT EXISTS documents_leaderboard_scores_idx
   ON documents (

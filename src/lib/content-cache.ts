@@ -70,7 +70,7 @@ const BYPASS =
   process.env.CONTENT_CACHE_BYPASS === "true";
 
 /** Shared tag for all content cached through this module. */
-export const CONTENT_CACHE_TAG = "content";
+const CONTENT_CACHE_TAG = "content";
 
 export async function cached<T>(
   key: string,

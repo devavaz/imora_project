@@ -6,7 +6,7 @@ import {
   Cards,
 } from "@phosphor-icons/react";
 
-export type SkillKey =
+type SkillKey =
   | "listening"
   | "reading"
   | "writing"
@@ -73,17 +73,3 @@ export const SKILL: Record<
     bar: "bg-amber-500",
   },
 };
-
-/** The four graded IELTS skills, in the order the exam runs them. */
-export const EXAM_SKILLS = [
-  "listening",
-  "reading",
-  "writing",
-  "speaking",
-] as const satisfies readonly SkillKey[];
-
-/**
- * A skill that carries a band score. Vocabulary is a study surface, not an
- * exam module, so anything keyed by band is keyed by this and not `SkillKey`.
- */
-export type ExamSkillKey = (typeof EXAM_SKILLS)[number];

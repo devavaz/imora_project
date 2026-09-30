@@ -11,10 +11,10 @@
  * sync with get9admin `src/components/test-editor/context-format.ts`.
  */
 
-export type TitleAlign = "left" | "center" | "right";
-export type TitleSize = "sm" | "md" | "lg" | "xl";
+type TitleAlign = "left" | "center" | "right";
+type TitleSize = "sm" | "md" | "lg" | "xl";
 
-export type StyledTitle = {
+type StyledTitle = {
   /** Text with style tokens and outer `**` bold markers removed. */
   text: string;
   bold: boolean;

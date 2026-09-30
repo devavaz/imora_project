@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export type CameraStatus = "idle" | "opening" | "live" | "audio-only" | "denied";
+type CameraStatus = "idle" | "opening" | "live" | "audio-only" | "denied";
 
 /** First container this browser can record into — Chrome writes WebM, Safari MP4. */
 function pickMime(video: boolean): string | undefined {
@@ -174,7 +174,6 @@ export function useCamera() {
     }, 250);
     return true;
   }, [clearTake, stop]);
-
 
   useEffect(
     () => () => {

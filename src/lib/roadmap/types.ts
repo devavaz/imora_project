@@ -19,7 +19,7 @@ import { roadmapLessonKey } from "@/lib/lessons/keys";
 
 export type RoadmapStepSlug = "flashcards" | "pronunciation" | "dictation" | "think" | "shadowing";
 
-export interface RoadmapStep {
+interface RoadmapStep {
   slug: RoadmapStepSlug;
   title: string;
   /** The skill on the paper this step moves. */

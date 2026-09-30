@@ -50,18 +50,9 @@ import type {
 
 export type {
   CriterionBand,
-  Difficulty,
-  Intensity,
-  Phase,
-  PlanCatalogDrill,
-  PlanCatalogLesson,
-  PlanCatalogTest,
-  PlanCompleted,
   PlanConfig,
-  PlanContentCatalog,
   PlanContext,
   PlanTask,
-  Rung,
   Skill,
   TaskMap,
   TaskType,
@@ -71,12 +62,10 @@ export type {
 export {
   dailyMinuteBudget,
   dailyTaskTarget,
-  dayBudget,
   phaseForDay,
   skillShares,
-  PAPER_MINUTES,
 } from "./rhythm";
-export { questionTypeLabel } from "./library";
+export * from "./library";
 
 /** Default deep-link for a custom planner task of this type. */
 export function defaultTaskHref(type: TaskType): string {
@@ -120,8 +109,8 @@ const MAX_WEEKS = 12;
 const DEFAULT_WEEKS = 4;
 
 /** Mon–Fri. The default when a config carries no weekday list. */
-export const DEFAULT_STUDY_WEEKDAYS: readonly number[] = [1, 2, 3, 4, 5];
-export const ALL_WEEKDAYS: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
+const DEFAULT_STUDY_WEEKDAYS: readonly number[] = [1, 2, 3, 4, 5];
+const ALL_WEEKDAYS: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
 
 /**
  * Weeks of plan from exam date. No exam → 4 weeks. Clamp 1–12.
@@ -236,7 +225,7 @@ export function skillGaps(
 // ── Preview ─────────────────────────────────────────────────────────────────
 
 /** One day on the horizon strip: a rest day carries no phase. */
-export interface PlanPreviewDay {
+interface PlanPreviewDay {
   /** ISO date, "YYYY-MM-DD". */
   key: string;
   /** Luxon weekday, 1 = Monday. */
@@ -253,7 +242,7 @@ export interface PlanPreviewDay {
   minutes: number;
 }
 
-export interface PlanPreview {
+interface PlanPreview {
   weeks: number;
   studyDays: number;
   tasksPerDay: number;
@@ -911,19 +900,6 @@ export function mergePlans(
   return out;
 }
 
-export const INTENSITY_LABELS: Record<Intensity, { label: string; sub: string }> = {
-  light: { label: "Light", sub: "~20m/day" },
-  standard: { label: "Standard", sub: "~30m/day" },
-  intense: { label: "Intense", sub: "~40m+/day" },
-};
-
-export const PHASE_LABELS: Record<Phase, string> = {
-  diagnose: "Diagnose",
-  build: "Build",
-  peak: "Peak",
-  taper: "Taper",
-};
-
 export const RUNG_LABELS: Record<Rung, string> = {
   study: "Lesson",
   drill: "Drill",
@@ -954,6 +930,3 @@ export function pathHeadline(
   }
   return parts.join(" · ") || "Your personalised study path";
 }
-
-/** Re-exported for callers that used to import it from here. */
-export { neediestSkill, SKILLS };

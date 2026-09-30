@@ -39,7 +39,7 @@ const REDUCED = "(prefers-reduced-motion: reduce)";
  * and threading a ref out of it to two callers would make a private layout
  * detail part of its API.
  */
-export function scrollParent(el: HTMLElement): HTMLElement {
+function scrollParent(el: HTMLElement): HTMLElement {
   let node = el.parentElement;
   while (node) {
     const overflow = getComputedStyle(node).overflowY;

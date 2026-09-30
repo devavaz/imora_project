@@ -11,14 +11,14 @@
  *  - Majors map: 1 cluster — its major readings
  *  - Vocabulary games: Match; the other four are Pro
  *  - Planner: free
- *  - Admission Center: 6-month Pro / lifetime only (2 free foundation lessons)
+ *  - Admission Center: every Pro plan (2 free foundation lessons)
  *  - Writing drills: first topic of each question type + first marked sample
  *    of each type (`lib/pro/writing.ts`)
  *  - Roadmap (the daily Challenge, Speaking room included), Universities list: Pro only, no sample — a blurred preview
  *    behind the paywall (`canUseProFeature`, `ProPreviewLock`)
  *
- * Pro users (`isProActive`) bypass every catalog limit. Admission still
- * requires a 6-month or lifetime plan.
+ * Pro users (`isProActive`) bypass every catalog limit, the Admission Center
+ * included.
  */
 
 import { isProActive } from "@/lib/plans";
@@ -36,20 +36,20 @@ export type TestCategory =
   | "extra"
   | "mock";
 
-export const FREE_TESTS_PER_CATEGORY = 1;
-export const FREE_DRILLS_PER_TYPE = 1;
-export const FREE_VOCAB_CARDS = 1;
-export const FREE_COURSES_PER_SKILL = 1;
-export const FREE_PODCASTS_PER_SHOW = 1;
-export const FREE_ADMISSION_LESSONS = 2;
-export const FREE_ADMISSION_PACKAGE_SLUG = "foundation";
+const FREE_TESTS_PER_CATEGORY = 1;
+const FREE_DRILLS_PER_TYPE = 1;
+const FREE_VOCAB_CARDS = 1;
+const FREE_COURSES_PER_SKILL = 1;
+const FREE_PODCASTS_PER_SHOW = 1;
+const FREE_ADMISSION_LESSONS = 2;
+const FREE_ADMISSION_PACKAGE_SLUG = "foundation";
 
 /**
  * Deck ids free accounts may open. Keep in step with
  * `FREE_VOCAB_DECK_ID` / `MY_WORDS_DECK_ID` in the vocab data module —
  * those name the decks, this gates them.
  */
-export const FREE_VOCAB_DECK_IDS = new Set(["saved", "mine"]);
+const FREE_VOCAB_DECK_IDS = new Set(["saved", "mine"]);
 
 /** Map a Cambridge book id → tests category tab. */
 export function bookCategory(bookId: string): TestCategory {
@@ -145,13 +145,6 @@ export function selectFreeDrillIds(
   return new Set(orderedIds.slice(0, Math.max(0, limit)));
 }
 
-export function isFreeDrillId(
-  freeIds: ReadonlySet<string>,
-  drillId: string,
-): boolean {
-  return freeIds.has(drillId);
-}
-
 /** Vocabulary: only the first card (index 0) is free. Unused — decks are the unit. */
 export function isFreeVocabCard(
   cardIndex: number,
@@ -191,8 +184,10 @@ export function isFreePodcastId(
 }
 
 /**
- * Admission Center: 6-month and lifetime only.
- * Active Pro with no `proPlan` is treated as lifetime (legacy profiles).
+ * Admission Center: every active Pro account, whatever the plan (owner,
+ * 2026-09-30). It used to be the 6-month plan's own feature — 1-month,
+ * 3-month, invite trials and reward days were Pro everywhere else and locked
+ * here. `proPlan` stays in the signature so callers need not change.
  */
 export function hasAdmissionAccess(
   profile?: {
@@ -201,9 +196,7 @@ export function hasAdmissionAccess(
     proPlan?: unknown;
   } | null,
 ): boolean {
-  if (!isProActive(profile)) return false;
-  const plan = typeof profile?.proPlan === "string" ? profile.proPlan : "";
-  return plan === "" || plan === "lifetime" || plan === "6month";
+  return isProActive(profile);
 }
 
 /** Primer package — first N lessons are free; the rest need Admission. */
@@ -266,8 +259,6 @@ export function profileIsPro(
   return isProActive(profile);
 }
 
-
-
 /* ─────────────────────── Career map, games ────────────────────────────────
  * The surfaces that shipped ungated. Each keeps the same shape as the rules
  * above — a *free taste* selected from a stable order, never a hard wall —
@@ -310,7 +301,7 @@ export function isFreeKasbField(
  * Keep in step with `VOCAB_GAME_PATHS` in `src/lib/sale.ts` — that list names
  * the routes, this one gates them.
  */
-export const FREE_VOCAB_GAME_IDS = new Set(["match"]);
+const FREE_VOCAB_GAME_IDS = new Set(["match"]);
 
 export function isFreeVocabGame(game: string): boolean {
   return FREE_VOCAB_GAME_IDS.has(game);

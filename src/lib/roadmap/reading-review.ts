@@ -118,7 +118,7 @@ const BLANK = /(?:\b\d+\s*)?_{2,}|\[\d+\]/;
  * ("animal group with the greatest daily sleep need"). Showing the hint alone
  * would ask a different question from the one the key answers.
  */
-export function promptFor(group: QuestionGroup, item: { number: number; prompt: string }): string {
+function promptFor(group: QuestionGroup, item: { number: number; prompt: string }): string {
   if (BLANK.test(item.prompt ?? "")) return item.prompt;
   const context = (group as { context?: string }).context;
   if (context) {

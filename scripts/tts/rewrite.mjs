@@ -165,7 +165,7 @@ const existingWords = nonNarrWords(existing);
 // Length: keep what the drill has, with a floor and a ceiling on playing time.
 // Floor 3:00 (owner, 2026-09-26: "at least 3–4 minutes") — short drills are
 // lengthened to ~3:30. Ceiling 6:00 (a drill, not a mock section).
-const MIN_SEC = 180, AIM_SHORT_SEC = 210, MAX_SEC = 360;
+const MIN_SEC = 180, MAX_SEC = 360;
 const existingSec = estimateDurationSec(existing);
 const wordsPerSec = existingWords / Math.max(1, existingSec); // this drill's own words-per-second of playing time
 const keepWords =

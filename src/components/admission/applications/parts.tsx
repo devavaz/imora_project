@@ -1,7 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
-
 import { cn } from "@/lib/utils";
 import { TIER_LABEL, type Tier, type TaskStatus } from "@/lib/admission/applications";
 
@@ -30,7 +28,7 @@ export const RIGHT_SHEET =
   "fixed inset-y-0 right-0 z-[110] flex h-full w-full flex-col overflow-hidden border-l border-border bg-card shadow-2xl outline-none duration-300 animate-in slide-in-from-right";
 export const SHEET_BACKDROP = "fixed inset-0 z-[100] bg-black/40 duration-200 animate-in fade-in";
 
-export const TIER_TONE: Record<Tier, { chip: string; dot: string; bar: string }> = {
+const TIER_TONE: Record<Tier, { chip: string; dot: string; bar: string }> = {
   reach: {
     chip: "bg-amber-50 text-amber-800 ring-amber-200",
     dot: "bg-amber-500",
@@ -138,29 +136,4 @@ export function StatusMark({ status }: { status: TaskStatus }) {
     );
   }
   return <span className="block h-5 w-5 shrink-0 rounded-full bg-card ring-2 ring-inset ring-border" />;
-}
-
-/** A titled white panel — the board's one container shape. */
-export function Section({
-  title,
-  action,
-  children,
-  className,
-}: {
-  title?: ReactNode;
-  action?: ReactNode;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <section className={cn("pane rounded-2xl bg-card p-4 sm:p-5", className)}>
-      {(title || action) && (
-        <div className="mb-3 flex items-center justify-between gap-3">
-          {title && <h2 className="text-[14px] font-semibold tracking-tight text-foreground">{title}</h2>}
-          {action}
-        </div>
-      )}
-      {children}
-    </section>
-  );
 }

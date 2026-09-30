@@ -15,7 +15,7 @@ import {
 } from "firebase/auth";
 import { auth } from "@/lib/firebase/client";
 
-export function createGoogleProvider(): GoogleAuthProvider {
+function createGoogleProvider(): GoogleAuthProvider {
   const provider = new GoogleAuthProvider();
   // Same as accounts.google.com/...&prompt=select_account — shows account chooser
   provider.setCustomParameters({ prompt: "select_account" });

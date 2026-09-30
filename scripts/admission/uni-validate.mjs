@@ -45,7 +45,6 @@ const files = fs.existsSync(DIR)
   ? fs.readdirSync(DIR).filter((f) => f.endsWith(".json") && f !== "index.json").sort()
   : [];
 
-const todayIso = new Date().toISOString().slice(0, 10);
 const yearAgo = new Date(Date.now() - 365 * 24 * 3600 * 1000).toISOString().slice(0, 10);
 
 let checked = 0;

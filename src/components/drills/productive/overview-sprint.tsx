@@ -66,7 +66,7 @@ const COPY = {
  * numbers have nowhere else to be filed. Same arrangement as the Task 2
  * introduction sprint; see `SprintRun` there.
  */
-export interface OverviewRun {
+interface OverviewRun {
   /** ms epoch the run opened — the deck's clock, not this drill's. */
   startedAt: number;
   /** The deck's own numbers, filed alongside the sprint's. */

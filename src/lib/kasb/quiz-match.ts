@@ -9,7 +9,7 @@ import type {
   JobKind,
   KasbCountry,
 } from "@/data/kasb/layout";
-import { FIELD_RIASEC, TYPE_LABEL, type RiasecType } from "@/data/kasb/quiz";
+import { FIELD_RIASEC, type RiasecType } from "@/data/kasb/quiz";
 
 import {
   allowedFields,
@@ -61,9 +61,9 @@ import {
  * asking for.
  */
 
-export type Compromise = "area" | "route" | "zone";
+type Compromise = "area" | "route" | "zone";
 
-export type QuizMatch = {
+type QuizMatch = {
   id: string;
   name: Bilingual;
   kind: JobKind;
@@ -82,14 +82,14 @@ export type QuizMatch = {
   compromise?: Compromise;
 };
 
-export type QuizFieldMatch = {
+type QuizFieldMatch = {
   slug: FieldSlug;
   label: string;
   href: string;
   score: number;
 };
 
-export type QuizResult = {
+type QuizResult = {
   matches: QuizMatch[];
   fields: QuizFieldMatch[];
   /** The reader's three-letter Holland code, strongest first. */
@@ -525,5 +525,3 @@ export function matchJobs(answers: Answers): QuizResult {
     flat,
   };
 }
-
-export { TYPE_LABEL };

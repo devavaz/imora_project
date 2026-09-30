@@ -28,7 +28,7 @@ import { COUNTRY_META, type CountryCode, type CountryMetaData } from "./country-
    for why a server module cannot read a value through this one. Re-exported
    here so the existing import sites keep working. */
 export type { CountryCode } from "./country-meta";
-export { COUNTRY_META, isCountryCode } from "./country-meta";
+export { COUNTRY_META } from "./country-meta";
 
 type SvgProps = { className?: string; style?: React.CSSProperties };
 
@@ -388,7 +388,6 @@ function FlagAU({ className }: SvgProps) {
     </svg>
   );
 }
-
 
 /* --- second wave: nine more destinations, same 36x24 box --- */
 
@@ -975,7 +974,7 @@ function MotifQA({ className, style }: SvgProps) {
 
 /* --------------------------------------------------------------- registry */
 
-export interface CountryMeta extends CountryMetaData {
+interface CountryMeta extends CountryMetaData {
   Flag: (props: SvgProps) => React.ReactElement;
   Motif: (props: SvgProps) => React.ReactElement;
 }

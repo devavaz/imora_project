@@ -55,6 +55,9 @@ const TASK_STYLES: Record<TaskType, { card: string; title: string; dot: string }
   vocab:     { card: "bg-amber-50 border-amber-200/70",     title: "text-amber-800",   dot: "bg-amber-500" },
 };
 
+/** A reader's own to-do (`PlanTask.todo`): the day planner's neutral card. */
+const TODO_STYLE = { card: "bg-[#E4EDEE] border-[#5A8A90]/25", title: "text-[#3F6A70]", dot: "bg-[#5A8A90]" };
+
 const TYPE_LABELS: Record<TaskType, string> = {
   listening: "Listening", reading: "Reading", writing: "Writing", speaking: "Speaking", vocab: "Vocab",
 };
@@ -94,6 +97,7 @@ function timeLabel(minutes: number): string {
 
 /** Breadcrumb under a task title: Reading / Drill / 20 min / 13 questions. */
 function metaParts(t: PlanTask): string[] {
+  if (t.todo) return ["To-do", timeLabel(taskMinutes(t))];
   // The rung is the plan's own word for what this task is — Lesson, Drill,
   // Timed section, Full paper, Graded answer — and it is the honest label now
   // that a plan holds all five. Tasks written before the rung existed, and
@@ -208,7 +212,7 @@ const TaskRow = memo(function TaskRow({ task, index, dateKey, onEdit, onToggle }
   onEdit: (dateKey: string, task: PlanTask) => void;
   onToggle: (dateKey: string, id: string) => void;
 }) {
-  const s = TASK_STYLES[task.type] ?? TASK_STYLES.reading;
+  const s = task.todo ? TODO_STYLE : (TASK_STYLES[task.type] ?? TASK_STYLES.reading);
   const done = !!task.done;
   // Tagged here rather than stored on the task: the same task is also drawn by
   // Today's Route on /home, and a baked-in `from` would send that reader to
@@ -264,11 +268,14 @@ const TaskRow = memo(function TaskRow({ task, index, dateKey, onEdit, onToggle }
               ))}
             </p>
             {/* Phone action row — the desktop button has no room next to the title. */}
+            {/* A to-do has nothing to start — only the tick. */}
+            {!task.todo && (
             <Link href={startHref} onClick={e => e.stopPropagation()}
               className="mt-2.5 hidden w-fit items-center gap-1 rounded-lg bg-surface px-3 py-1.5 text-[12.5px] font-semibold text-muted-foreground transition-colors active:bg-secondary/60 max-md:inline-flex">
               {done ? "Redo" : "Start"}
               <CaretRight size={11} />
             </Link>
+            )}
           </div>
 
           <button onClick={(e) => { e.stopPropagation(); onEdit(dateKey, task); }}
@@ -278,11 +285,13 @@ const TaskRow = memo(function TaskRow({ task, index, dateKey, onEdit, onToggle }
           </button>
 
           {/* Quiet by default — the single green CTA on the page is "Up next". */}
+          {!task.todo && (
           <Link href={startHref} onClick={e => e.stopPropagation()}
             className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-surface px-4 py-2 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground max-md:hidden">
             {done ? "Redo" : "Start"}
             <CaretRight size={12} />
           </Link>
+          )}
         </div>
       )}
     </Draggable>

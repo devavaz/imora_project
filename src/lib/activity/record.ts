@@ -64,7 +64,7 @@ export interface RecordSessionInput {
   submitId?: string | null;
 }
 
-export interface RecordSessionResult {
+interface RecordSessionResult {
   ok: boolean;
   /** Present only on failure; callers may surface or ignore it. */
   error?: string;

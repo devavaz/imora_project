@@ -14,7 +14,7 @@ export const DEFAULT_HOUR = 8;
 
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://imora.uz").replace(/\/$/, "");
 
-export interface SendResult {
+interface SendResult {
   sent: boolean;
   reason?: "not-linked" | "no-tasks" | "send-failed";
 }

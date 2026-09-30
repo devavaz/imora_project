@@ -23,7 +23,6 @@ import {
 import { SCENE_CHOICES } from "@/data/kasb/quiz";
 import type { MajorAvailability } from "@/lib/majors/availability";
 import {
-  FACET_IDS,
   VALUE_BLOCKS,
   emptyAnswers,
   type MajorAnswers,
@@ -482,5 +481,3 @@ function RackStrip({
     </div>
   );
 }
-
-export { FACET_IDS };

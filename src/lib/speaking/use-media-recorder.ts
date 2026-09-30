@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export type RecorderStatus = "idle" | "recording" | "stopped" | "error";
+type RecorderStatus = "idle" | "recording" | "stopped" | "error";
 
 /**
  * Minimal MediaRecorder wrapper: record → local blob URL for playback.

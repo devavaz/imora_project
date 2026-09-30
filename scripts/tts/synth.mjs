@@ -525,22 +525,42 @@ function ssmlRate(text, speed) {
 // ── Fish spoken form ────────────────────────────────────────────────────────
 // The transcript keeps the printed form (ME14 8RX, BK4492); Fish gets the form a
 // person would say. Measured with whisper: Fish reads "ME14" as the word "me" +
-// fourteen, so a student never hears the letters the answer needs.
+// fourteen, so a student never hears the letters the answer needs. Digits go as
+// English words too: after "M, E," the voice read "14, 8" as the French
+// "quatorze, huit" (s1-adult-ballet-enrolment, whisper-checked).
 const FISH_TONES = new Set([
   "happy", "calm", "confident", "surprised", "curious", "uncertain", "doubtful", "confused",
   "hesitant", "relieved", "apologetic", "worried", "amused", "thoughtful", "warm", "friendly",
   "excited", "disappointed", "sighing", "chuckling", "soft", "emphasis", "hurried", "polite",
 ]);
 const spellLetters = (s) => s.split("").map((c) => (/[A-Z]/.test(c) ? `${c},` : c)).join(" ").replace(/\s+/g, " ");
+const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+const TEENS = ["ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+// A postcode district number the way a Briton says it: 4 → "four", 14 → "fourteen".
+const districtWord = (n) => {
+  const v = Number(n);
+  if (n.length === 1) return ONES[v];
+  if (v >= 10 && v < 20) return TEENS[v - 10];
+  if (n[0] !== "0") return v % 10 ? `${TENS[Math.floor(v / 10)]}-${ONES[v % 10]}` : TENS[v / 10];
+  return n.split("").map((c) => ONES[+c]).join(", ");
+};
+const digitWords = (n) => n.split("").map((c) => ONES[+c]).join(", ");
 export function fishSpokenText(text, tone) {
   let t = String(text)
-    // Full UK postcode: ME14 8RX → "M, E, 14, 8, R, X"
-    .replace(/\b([A-Z]{1,2})(\d[A-Z\d]?) ?(\d)([A-Z]{2})\b/g,
-      (_, a, d, n, b) => `${spellLetters(a)} ${d.replace(/([A-Z])/, ", $1")}, ${n}, ${spellLetters(b)}`.replace(/,(\s*,)+/g, ",").replace(/,\s*$/, ""))
+    // Full UK postcode: ME14 8RX → "M, E, fourteen, eight, R, X"
+    .replace(/\b([A-Z]{1,2})(\d{1,2})([A-Z]?) ?(\d)([A-Z]{2})\b/g,
+      (_, a, d, x, n, b) => [spellLetters(a), districtWord(d), x, ONES[+n], spellLetters(b)].filter(Boolean).join(", ").replace(/,(\s*,)+/g, ",").replace(/,\s*$/, ""))
     // Inward half on its own ("The second half — 8RX?")
-    .replace(/\b(\d)([A-Z]{2})\b/g, (_, n, b) => `${n}, ${spellLetters(b).replace(/,\s*$/, "")}`)
-    // Letter+digit refs: BK4492 → "B, K, 4492"
-    .replace(/\b([A-Z]{2,3})(\d{2,})\b/g, (_, a, d) => `${spellLetters(a)} ${d}`);
+    .replace(/\b(\d)([A-Z]{2})\b/g, (_, n, b) => `${ONES[+n]}, ${spellLetters(b).replace(/,\s*$/, "")}`)
+    // Letter+digit refs: BK4492 → "B, K, four, four, nine, two"
+    .replace(/\b([A-Z]{2,3})(\d{2,})\b/g, (_, a, d) => `${spellLetters(a)} ${digitWords(d)}`)
+    // Any other capitals-and-digits code, one character at a time: WEST8BP →
+    // "W, E, S, T, eight, B, P"
+    // Clock times ("10PM") are words, not codes: leave them for the voice.
+    .replace(/\b(?=[A-Z\d]*\d)(?=[A-Z\d]*[A-Z])[A-Z\d]{3,}\b/g, (m) => (/^\d{1,4}[AP]M$/.test(m) ? m : m.split("").map((c) => (/\d/.test(c) ? ONES[+c] : c)).join(", ")))
+    // Digits inside an already-spelled code: "C, O, 7, 9, B, J" → "C, O, seven, nine, B, J"
+    .replace(/\b[A-Z\d](?:, ?[A-Z\d]\b)+/g, (m) => (/\d/.test(m) && /[A-Z]/.test(m) ? m.replace(/\d/g, (c) => ONES[+c]) : m));
   const tag = String(tone || "").trim().toLowerCase();
   if (tag && FISH_TONES.has(tag)) t = `[${tag}] ${t}`;
   return t;

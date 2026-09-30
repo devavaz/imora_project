@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-export type SkillKey = "listening" | "reading" | "writing" | "speaking";
+type SkillKey = "listening" | "reading" | "writing" | "speaking";
 
 interface SkillMeta {
   n: number;

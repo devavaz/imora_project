@@ -20,7 +20,7 @@
 
 const EMPTY: readonly string[] = Object.freeze([]);
 
-export interface DoneStore {
+interface DoneStore {
   subscribe: (onChange: () => void) => () => void;
   getSnapshot: () => readonly string[];
   getServerSnapshot: () => readonly string[];

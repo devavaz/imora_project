@@ -25,20 +25,12 @@ import { lessonActionItems, planItemKey, type PlanActionItem } from "./plan-item
 export const PLAN_COLLECTION = "admission";
 export const PLAN_DOC = "plan";
 
-export interface PackageProgress {
+interface PackageProgress {
   done: number;
   total: number;
 }
 
-export interface PlanDoc {
-  /** `<pkg>/<lesson>#<id>` → true. Only ticked items are stored. */
-  items: Record<string, true>;
-  /** Counts for packages the reader has started. Denormalised; see below. */
-  packages: Record<string, PackageProgress>;
-  updatedAt?: string;
-}
-
-export interface PlanLesson {
+interface PlanLesson {
   slug: string;
   title: string;
   items: PlanActionItem[];
@@ -88,7 +80,7 @@ export async function isRealItem(
   return !!lesson?.items.some((item) => item.id === id);
 }
 
-export interface PlanStats {
+interface PlanStats {
   packages: Record<string, PackageProgress>;
   /** Items left across started packages only. */
   open: number;

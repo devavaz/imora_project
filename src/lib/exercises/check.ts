@@ -277,7 +277,7 @@ export function checkBuilder(exercise: BuilderExercise, picked: readonly string[
  * guaranteed typeable by `validateExercise`, so there is no typography left to
  * forgive.
  */
-export function checkTyping(exercise: TypingExercise, typed: string): boolean {
+function checkTyping(exercise: TypingExercise, typed: string): boolean {
   return typed === exercise.text;
 }
 

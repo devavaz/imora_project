@@ -57,9 +57,9 @@ const SHARES = "shared_results";
 const SHARE_INDEX_DOC = "shared_index";
 
 /** Cards one account may mint. Bounds a script that submits in a loop. */
-export const MAX_SHARES_PER_ACCOUNT = 200;
+const MAX_SHARES_PER_ACCOUNT = 200;
 
-export type ShareableSession = {
+type ShareableSession = {
   module: SharedResultModule;
   band: number | null;
   correct: number;

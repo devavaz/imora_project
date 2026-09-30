@@ -50,13 +50,13 @@ function asTier(tier: GradeTier | boolean): GradeTier {
 }
 
 /** @deprecated free tier is now billed monthly — kept for env back-compat. */
-export function freeGradeDailyLimit(): number {
+function freeGradeDailyLimit(): number {
   const n = Number(process.env.GRADE_FREE_DAILY);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
 }
 
 /** @deprecated Pro is billed monthly now — see `proGradeMonthlyLimit`. */
-export function proGradeDailyLimit(): number {
+function proGradeDailyLimit(): number {
   const n = Number(process.env.GRADE_PRO_DAILY);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 6;
 }
@@ -95,7 +95,7 @@ export function proGradeMonthlyLimit(): number {
 }
 
 /** Invite-trial cap per module — the whole trial fits inside one month. */
-export function trialGradeMonthlyLimit(): number {
+function trialGradeMonthlyLimit(): number {
   const n = Number(process.env.GRADE_TRIAL_MONTHLY);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 5;
 }
@@ -148,7 +148,7 @@ export function gradeMonthKey(now: Date = new Date()): string {
  * gets one trial, so one fixed key covers it; when the trial turns into Pro
  * the key becomes the month and the counter starts from zero.
  */
-export const TRIAL_GRADE_KEY = "trial";
+const TRIAL_GRADE_KEY = "trial";
 
 export function gradeQuotaKey(tier: GradeTier | boolean, now: Date = new Date()): string {
   if (asTier(tier) === "trial") return TRIAL_GRADE_KEY;
@@ -156,7 +156,7 @@ export function gradeQuotaKey(tier: GradeTier | boolean, now: Date = new Date())
 }
 
 /** Period key for a tier's cadence. */
-export function gradePeriodKey(period: GradePeriod, now: Date = new Date()): string {
+function gradePeriodKey(period: GradePeriod, now: Date = new Date()): string {
   return period === "day" ? gradeDayKey(now) : gradeMonthKey(now);
 }
 
@@ -245,7 +245,7 @@ export function gradeModuleUsedMonth(
 // ── Period-aware wrappers (pick day/month by tier) ──────────────────────────
 
 /** Module usage in whichever period applies (day for Pro, month for Free). */
-export function gradeModuleUsedIn(
+function gradeModuleUsedIn(
   usage: GradeUsageDoc | null | undefined,
   module: GradeModule,
   period: GradePeriod,

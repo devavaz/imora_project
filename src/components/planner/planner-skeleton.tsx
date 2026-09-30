@@ -50,5 +50,3 @@ export function PlannerSkeleton() {
     </div>
   );
 }
-
-export default PlannerSkeleton;

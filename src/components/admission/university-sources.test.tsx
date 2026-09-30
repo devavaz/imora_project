@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { UniversityList } from "./UniversityList";
-import type { UniRow } from "@/lib/admission/university-row";
+import { toListRow, type UniRow } from "@/lib/admission/university-row";
 
 // UniversityList reaches the sign-in state, whose module initialises Firebase
 // with the public config — absent in tests, and fatal at import.
@@ -83,10 +83,10 @@ const MASTER: UniRow = {
 describe("the sample banner", () => {
   it("appears only when the list is running on the fixture", () => {
     const withSample = renderToStaticMarkup(
-      <UniversityList universities={[SAMPLE]} sample today={TODAY} />,
+      <UniversityList universities={[SAMPLE].map(toListRow)} sample today={TODAY} />,
     );
     const withCorpus = renderToStaticMarkup(
-      <UniversityList universities={[CITED]} sample={false} today={TODAY} />,
+      <UniversityList universities={[CITED].map(toListRow)} sample={false} today={TODAY} />,
     );
     expect(withSample).toContain("Sample data.");
     expect(withCorpus).not.toContain("Sample data.");
@@ -96,7 +96,7 @@ describe("the sample banner", () => {
 describe("the degree filter", () => {
   it("shows bachelor's rows by default and hides the master's row", () => {
     const html = renderToStaticMarkup(
-      <UniversityList universities={[CITED, MASTER]} sample={false} today={TODAY} />,
+      <UniversityList universities={[CITED, MASTER].map(toListRow)} sample={false} today={TODAY} />,
     );
     /* Both rows are the same university, so what tells them apart is their
        figures: the bachelor's deadline is on screen and the master's is not. */
@@ -111,14 +111,14 @@ describe("a researched row", () => {
      screenful of expanded detail per university. */
   it("keeps the citations out of the closed list", () => {
     const html = renderToStaticMarkup(
-      <UniversityList universities={[CITED]} sample={false} today={TODAY} />,
+      <UniversityList universities={[CITED].map(toListRow)} sample={false} today={TODAY} />,
     );
     expect(html).not.toContain("Fees and application dates");
   });
 
   it("shows scholarship coverage and name in the comparison table", () => {
     const html = renderToStaticMarkup(
-      <UniversityList universities={[CITED]} sample={false} today={TODAY} />,
+      <UniversityList universities={[CITED].map(toListRow)} sample={false} today={TODAY} />,
     );
     expect(html).toContain("Scholarship");
     expect(html).toContain("70%");

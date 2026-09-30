@@ -76,7 +76,7 @@ import {
  * verdict on a reading paper and a criterion comment on an essay are the same
  * kind of sentence and must look it.
  */
-export { ReportNote, bandTone } from "./ReportCard";
+export { ReportNote } from "./ReportCard";
 
 /** The one line of caps on the card: the masthead. */
 const MASTHEAD = "text-[11px] font-semibold uppercase tracking-[0.08em] text-muted";
@@ -176,7 +176,7 @@ export function ReportBlock({
 /* The figures                                                         */
 /* ------------------------------------------------------------------ */
 
-interface FigureCell {
+export interface FigureCell {
   label: string;
   value: ReactNode;
   /**
@@ -196,7 +196,7 @@ interface FigureCell {
  * the same on a listening paper as on an essay. The rest sit on `surface` —
  * one step off white, no borders, so four tiles do not read as four boxes.
  */
-function FigureRow({
+export function FigureRow({
   cells,
   columns,
   notes,
@@ -571,6 +571,19 @@ export function ReportTallyTable({
  * not the brand green: `--color-primary` is 2.47:1 against white, and this is
  * the one control here that has to be unmissable.
  */
+/** The report's one call to action: a dark button with an arrow. */
+export function ReportLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-foreground px-4 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-85"
+    >
+      {children}
+      <span aria-hidden>→</span>
+    </Link>
+  );
+}
+
 export function ReportNextStep({
   heading,
   body,
@@ -585,15 +598,7 @@ export function ReportNextStep({
   return (
     <ReportSection heading={heading}>
       <ReportPanel>{body}</ReportPanel>
-      {href && hrefLabel && (
-        <Link
-          href={href}
-          className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-foreground px-4 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-85"
-        >
-          {hrefLabel}
-          <span aria-hidden>→</span>
-        </Link>
-      )}
+      {href && hrefLabel && <ReportLink href={href}>{hrefLabel}</ReportLink>}
     </ReportSection>
   );
 }

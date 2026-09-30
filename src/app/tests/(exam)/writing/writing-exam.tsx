@@ -9,9 +9,11 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import Link from "next/link";
 import { Dialog } from "@base-ui/react/dialog";
 import { toast } from "@/lib/toast";
+import { canOptimizeExamImage } from "@/lib/exam-image";
 import {
   Warning,
   ArrowsLeftRight,
@@ -149,10 +151,18 @@ function TaskImage({ src }: { src: string }) {
         className="group relative block w-full cursor-zoom-in overflow-hidden rounded-lg border border-border/60 bg-white p-2 text-left shadow-3xs transition-shadow hover:border-border hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         aria-label="Expand Task 1 figure"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element -- natural aspect ratio; avoid fixed-height letterbox */}
-        <img
+        {/* Optimized at the panel's width; the Expand dialog below keeps the
+            full original, which is where the detail is wanted. The
+            width/height only seed the aspect ratio — `h-auto` keeps the
+            chart's own. */}
+        <Image
           src={src}
           alt="Task 1 visual"
+          width={1600}
+          height={1200}
+          sizes="(max-width: 768px) 100vw, 720px"
+          quality={90}
+          unoptimized={!canOptimizeExamImage(src)}
           onError={() => setErrored(true)}
           className="mx-auto block h-auto w-full max-h-[min(65vh,680px)] object-contain object-center bg-white"
           draggable={false}

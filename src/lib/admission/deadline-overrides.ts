@@ -1,5 +1,7 @@
 import "server-only";
 
+import { revalidatePath } from "next/cache";
+
 import { db } from "@/lib/db";
 import { cached, invalidateContentCache } from "@/lib/content-cache";
 
@@ -36,7 +38,7 @@ const CACHE_KEY = "admission:university-deadlines";
 /** Short: an admin who fixes a date wants to see it, and the row is tiny. */
 const TTL_MS = 60_000;
 
-export type DeadlineOverride = {
+type DeadlineOverride = {
   /** The record id, e.g. `tum-ba`. */
   id: string;
   deadline: string;
@@ -116,6 +118,23 @@ export async function readDeadlineOverrides(): Promise<Map<string, DeadlineOverr
   return new Map(Array.isArray(list) ? list.map((o) => [o.id, o]) : []);
 }
 
+/**
+ * After a write: drop the cached read (the Pro list's API reads through it)
+ * and regenerate the static `/admission/universities` page, whose free preview
+ * is cut from the same rows. `invalidateContentCache` already expires the
+ * shared `content` tag the page's read carried; the path is named as well so
+ * the page does not depend on that tag bookkeeping. Pro readers holding the
+ * list in their browser see the change within the API's `max-age` (5 min).
+ */
+function invalidateOverrides(): void {
+  invalidateContentCache(CACHE_KEY);
+  try {
+    revalidatePath("/admission/universities");
+  } catch {
+    // Outside a Next request context (scripts, tests) revalidatePath throws.
+  }
+}
+
 /** Write one override and make it visible immediately. */
 export async function setDeadlineOverride(
   entry: Omit<DeadlineOverride, "updatedAt">,
@@ -125,11 +144,11 @@ export async function setDeadlineOverride(
     .collection(COLLECTION)
     .doc(id)
     .set({ ...rest, updatedAt: Date.now() }, { merge: true });
-  invalidateContentCache(CACHE_KEY);
+  invalidateOverrides();
 }
 
 /** Drop an override, returning the row to whatever the corpus says. */
 export async function clearDeadlineOverride(id: string): Promise<void> {
   await db.collection(COLLECTION).doc(id).delete();
-  invalidateContentCache(CACHE_KEY);
+  invalidateOverrides();
 }

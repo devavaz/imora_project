@@ -38,7 +38,7 @@ export type ExamClock = {
   restore: (secondsLeft: number) => void;
 };
 
-export type ExamCountdownHandlers = {
+type ExamCountdownHandlers = {
   /** Fired once, when the countdown first reaches 0. */
   onExpire?: () => void;
   /** Fired whenever the displayed second changes. A throttled or hidden tab
@@ -47,7 +47,7 @@ export type ExamCountdownHandlers = {
   onTick?: (secondsLeft: number) => void;
 };
 
-export type ExamCountdown = ExamClock & {
+type ExamCountdown = ExamClock & {
   /** Rebuild the deadline from the remaining seconds and start counting. */
   resume: (now: number) => void;
   /** Freeze. `get()` keeps returning the seconds left at this moment. */

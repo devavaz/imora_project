@@ -428,12 +428,6 @@ export function TypeArt({ slug }: { slug: string }) {
   return Drawing ? <Drawing /> : null;
 }
 
-/** The Task 1 types, in the order the hub lists them. */
-export const TASK1_PREVIEWS = ["bar-chart", "line-graph", "pie-chart", "table", "process", "map", "mixed"] as const;
-
-/** The Task 2 types, likewise. */
-export const TASK2_PREVIEWS = ["opinion", "discussion", "advantages", "problem-solution", "two-part"] as const;
-
 /**
  * The banner that sits across the top of a type card.
  *

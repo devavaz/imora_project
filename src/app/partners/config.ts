@@ -1,14 +1,15 @@
-import { BASE_MONTHLY_PRICE, formatCurrency } from "../pricing/config";
+import { LOWEST_PLAN_AMOUNT } from "@/lib/plans";
+import { formatCurrency } from "../pricing/config";
 
-export { BASE_MONTHLY_PRICE, formatCurrency };
+export { LOWEST_PLAN_AMOUNT, formatCurrency };
 
 // ─── Teachers & Tutors (referral partners) ────────────────────────────────────
 // Teachers never pay. Free dashboard + promo code. Students save money,
 // teachers earn passive monthly recurring income while saving 10+ hrs grading per week.
 
-export type TeacherTierId = "tutor" | "mentor" | "studio";
+type TeacherTierId = "tutor" | "mentor" | "studio";
 
-export type TeacherTier = {
+type TeacherTier = {
   id: TeacherTierId;
   name: string;
   tagline: string;
@@ -78,9 +79,9 @@ export const TEACHER_TIERS: TeacherTier[] = [
 
 // ─── Business / Academies / Centers ───────────────────────────────────────────
 
-export type BusinessTierId = "academy" | "institution" | "partner";
+type BusinessTierId = "academy" | "institution" | "partner";
 
-export type BusinessTier = {
+type BusinessTier = {
   id: BusinessTierId;
   name: string;
   tagline: string;

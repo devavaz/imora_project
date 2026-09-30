@@ -26,7 +26,7 @@ const AUDIO_FILES = {
   environment: () => import("@content/roadmap/audio/environment.json"),
 } satisfies Record<string, () => Promise<{ default: unknown }>>;
 
-export type RoadmapUnitId = keyof typeof UNIT_FILES;
+type RoadmapUnitId = keyof typeof UNIT_FILES;
 
 export const ROADMAP_UNIT_IDS = Object.keys(UNIT_FILES) as RoadmapUnitId[];
 
@@ -94,7 +94,7 @@ export function parseUnit(id: string, raw: unknown): RoadmapUnit {
   return unit;
 }
 
-export function parseRoad(raw: unknown): RoadmapRoad {
+function parseRoad(raw: unknown): RoadmapRoad {
   const r = validateRoad(raw, "content/roadmap/road.json");
   const chapters = Object.fromEntries(Object.entries(r.chapters).map(([k, label]) => [k, { label }]));
   return {

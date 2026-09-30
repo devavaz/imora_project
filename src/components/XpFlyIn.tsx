@@ -12,7 +12,7 @@ import { Star } from "@phosphor-icons/react";
 
 import { toast } from "@/lib/toast";
 
-export interface FlyXpPayload {
+interface FlyXpPayload {
   amount: number;
   sourceRect: DOMRect;
   targetRect: DOMRect;
@@ -133,7 +133,7 @@ const PILL_POP: Keyframe[] = [
  * from `source` into `#xp-pill`, then the pill pops. Returns false if the
  * pill isn't on the page (caller should fall back).
  */
-export function flyXpToPill(amount: number, source: Element, onArrive?: () => void): boolean {
+function flyXpToPill(amount: number, source: Element, onArrive?: () => void): boolean {
   const target = document.getElementById("xp-pill");
   const launch = (typeof window !== "undefined" && (window as unknown as Record<string, unknown>).__flyXp) as
     | ((p: FlyXpPayload) => void)

@@ -6,7 +6,7 @@ import { isProActive } from "@/lib/plans";
  *
  * `activateSubscription` is the wrong tool for a reward: it stamps `proPlan`
  * with a catalog plan id, so granting a 7-day invite trial through it would
- * write `proPlan: "1month"` and the account would read as a paying customer in
+ * write a catalog plan id into `proPlan` and the account would read as a paying customer in
  * the revenue tools. This writes time only, and a plan label that is not a
  * catalog id.
  *
@@ -17,8 +17,7 @@ import { isProActive } from "@/lib/plans";
  *   who already bought 6 months adds to it instead of cutting it to 30 days.
  * - **Never downgrade a real plan.** `proPlan` is only set when the account has
  *   no *active* Pro; a paying customer keeps their plan id and just gains days,
- *   which is what keeps `hasAdmissionAccess` (it reads `proPlan`) from
- *   revoking the Admission Center as a side effect of a reward.
+ *   so a reward never makes a purchase read as a grant in the revenue tools.
  *
  * Lifetime accounts (`isPro` with no expiry) are left alone entirely — there
  * is no expiry to extend and writing one would take Pro *away*.

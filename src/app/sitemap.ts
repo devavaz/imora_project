@@ -4,10 +4,13 @@ import { getListenEpisodes } from "@/data/bbc/queries";
 import { NEWS } from "@/data/news";
 import { FIELDS, fieldJobsBare } from "@/data/kasb/it";
 import { writingSampleIds } from "@/data/writing/samples";
+import { ADMISSION_PACKAGES } from "@/data/admission/packages";
+import { taskTypes } from "@/data/drills/productive/task-types";
+import { getCurriculumIndex } from "@/data/courses/ielts-curriculum.server";
 
 const siteUrl = "https://imora.uz";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
   // ── Static high-priority pages ─────────────────────────────────────────────
@@ -47,6 +50,45 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly" as const,
       priority: 0.7,
     }),
+  );
+
+  // ── Every course, one page each ─────────────────────────────────────────────
+  // Lessons are left out on purpose: they render per viewer (`force-dynamic`)
+  // and a locked one shows a gate, which a crawler would read as a thin page.
+  // The published skills only — the curriculum doc already excludes `internal`
+  // sections, and the fixed list above is the same allow-list. If the database
+  // is unreachable the sitemap still ships, just without this block.
+  const publishedSkills = new Set(skillPages.map((p) => p.url.split("/").pop()));
+  let coursePages: MetadataRoute.Sitemap = [];
+  try {
+    const sections = await getCurriculumIndex();
+    coursePages = sections
+      .filter((section) => publishedSkills.has(section.key))
+      .flatMap((section) =>
+        section.courses.map((course) => ({
+          url: `${siteUrl}/courses/${section.key}/${course.slug}`,
+          changeFrequency: "monthly" as const,
+          priority: 0.6,
+        })),
+      );
+  } catch {
+    coursePages = [];
+  }
+
+  // ── Admission packages (written in Uzbek) ───────────────────────────────────
+  const admissionPackagePages: MetadataRoute.Sitemap = ADMISSION_PACKAGES.map((pkg) => ({
+    url: `${siteUrl}/admission/packages/${pkg.slug}`,
+    changeFrequency: "monthly" as const,
+    priority: 0.7,
+  }));
+
+  // ── Writing Task 1 / Task 2 type pages ──────────────────────────────────────
+  const writingTaskPages: MetadataRoute.Sitemap = ([1, 2] as const).flatMap((task) =>
+    taskTypes(task).map((t) => ({
+      url: `${siteUrl}/drills/writing/task-${task}/${t.slug}`,
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
+    })),
   );
 
   // ── Reading drill type pages ─────────────────────────────────────────────────
@@ -140,6 +182,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...staticPages,
     ...careerPages,
     ...skillPages,
+    ...coursePages,
+    ...admissionPackagePages,
+    ...writingTaskPages,
     ...writingSamplePages,
     ...readingDrillPages,
     ...listeningDrillPages,

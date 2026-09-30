@@ -131,7 +131,7 @@ export function findRepeats(transcript: string): string[] {
   return [...new Set(found)];
 }
 
-export interface FluencyVerdict {
+interface FluencyVerdict {
   title: string;
   note: string;
   tone: "good" | "warn" | "bad";

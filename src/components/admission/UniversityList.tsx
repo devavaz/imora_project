@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Dialog } from "@base-ui/react/dialog";
 import {
@@ -34,12 +35,14 @@ import {
 import { compareByDeadline, deadlineView } from "@/lib/admission/university-deadline";
 import { MAX_APPLICATIONS } from "@/lib/admission/applications";
 import { useApplications } from "@/lib/admission/applications-store";
+import { useAuth } from "@/context/AuthContext";
+import { fetchUniversities, universitiesUrl } from "@/components/admission/universities-api";
 import {
   clearsBand,
   entryLabel,
   type DegreeLevel,
   type SourceField,
-  type UniRow,
+  type UniListRow,
   type UniSource,
 } from "@/lib/admission/university-row";
 
@@ -81,8 +84,10 @@ import {
  * opens is the promise of the whole tab. The inverse filter ("universities
  * asking 7.0+") is the same control read backwards and nobody wants it.
  *
- * Data arrives as props from the server (`getUniversities()` in
- * `lib/content/universities.ts`): the researched corpus once `npm run
+ * Data arrives as props (`UniversitiesGate`: the static page's six-row
+ * preview, or a Pro reader's full list from `/api/admission/universities`),
+ * trimmed by `toListRow` — every row without its citations, which the dialog
+ * fetches for the one university it shows. The researched corpus once `npm run
  * uni:index` has written records, the invented `universities-mock.ts` fixture
  * before that. The sample-data notice below stays until the researched corpus
  * replaces it.
@@ -202,7 +207,8 @@ const SORTS: Array<{ value: SortKey; label: string }> = [
   { value: "name", label: "Name A–Z" },
 ];
 
-const BANDS = ["5.5", "6", "6.5", "7", "7.5"];
+// Starts at 4: the score report links here from any band it counts universities for.
+const BANDS = ["4", "4.5", "5", "5.5", "6", "6.5", "7", "7.5"];
 
 /**
  * The degree filter, and why it is a filter rather than a column.
@@ -299,7 +305,7 @@ function Row({
   saved,
   onToggleSaved,
 }: {
-  uni: UniRow;
+  uni: UniListRow;
   today: string;
   /** True only under "Both degrees", where a row is a level and not a university. */
   showLevel: boolean;
@@ -513,7 +519,7 @@ function UniversityDialog({
   today,
   onClose,
 }: {
-  uni: UniRow | null;
+  uni: UniListRow | null;
   today: string;
   onClose: () => void;
 }) {
@@ -593,7 +599,7 @@ function UniversityDialog({
  * costs nothing; the applications list is capped at ten and each pick carries
  * a checklist and a place on the timeline.
  */
-function ApplyFooter({ uni, today }: { uni: UniRow; today: string }) {
+function ApplyFooter({ uni, today }: { uni: UniListRow; today: string }) {
   const { state, add } = useApplications();
   const [full, setFull] = useState(false);
   const onList = state.apps.some((a) => a.id === uni.id);
@@ -698,7 +704,7 @@ function GlanceTile({
  * only the university's page can confirm it, and the sentence sends the
  * reader there.
  */
-function DeadlineDetail({ uni, today }: { uni: UniRow; today: string }) {
+function DeadlineDetail({ uni, today }: { uni: UniListRow; today: string }) {
   const dl = deadlineView(uni, today);
   return (
     <>
@@ -744,10 +750,25 @@ function DeadlineDetail({ uni, today }: { uni: UniRow; today: string }) {
  * ink on everything else. Green is kept for the band scale and the footer's
  * one primary action — tint every number and none of them is emphasised.
  */
-function DetailPanel({ uni, today, id }: { uni: UniRow; today: string; id: string }) {
+function DetailPanel({ uni, today, id }: { uni: UniListRow; today: string; id: string }) {
   const country = COUNTRIES[uni.country];
   const sourcesId = `${id}-sources`;
   const [showSources, setShowSources] = useState(false);
+  const { user } = useAuth();
+  const uid = user?.uid ?? "";
+  /* The list ships a count, not the citations (`toListRow`) — they are ~60% of
+     the corpus's bytes. Fetched as soon as the dialog opens rather than on the
+     button, so by the time a reader presses "Sources" the pages are usually
+     already here; cached per row, so reopening a university is instant. */
+  const sources = useQuery({
+    queryKey: ["admission-university-sources", uid, uni.id],
+    queryFn: ({ signal }) =>
+      fetchUniversities<{ sources: UniSource[] }>(universitiesUrl(uid, uni.id), signal).then(
+        (r) => r.sources,
+      ),
+    enabled: uni.sourceCount > 0,
+    staleTime: 30 * 60 * 1000,
+  });
   const dl = deadlineView(uni, today);
   const firstYear = uni.tuition.usd + uni.livingUsd * 12;
 
@@ -784,7 +805,7 @@ function DetailPanel({ uni, today, id }: { uni: UniRow; today: string; id: strin
         {/* The answer to "says who", for the whole panel. Sample rows have no
             citations and get the honest label instead — a "Sources" button
             that opens an empty list would be the worst of both. */}
-        {uni.sources && uni.sources.length > 0 ? (
+        {uni.sourceCount > 0 ? (
           <button
             type="button"
             onClick={() => setShowSources((v) => !v)}
@@ -799,7 +820,7 @@ function DetailPanel({ uni, today, id }: { uni: UniRow; today: string; id: strin
             <FileText className="h-3.5 w-3.5" />
             Sources
             <span className="tabular-nums opacity-60">
-              {uni.sources.length}
+              {uni.sourceCount}
             </span>
           </button>
         ) : (
@@ -809,9 +830,17 @@ function DetailPanel({ uni, today, id }: { uni: UniRow; today: string; id: strin
         )}
       </div>
 
-      {showSources && uni.sources && (
-        <SourceList id={sourcesId} sources={uni.sources} />
-      )}
+      {showSources &&
+        (sources.data ? (
+          <SourceList id={sourcesId} sources={sources.data} />
+        ) : (
+          <p
+            id={sourcesId}
+            className="mt-3 border-t border-border/40 pt-3 text-[12.5px] text-muted-foreground"
+          >
+            {sources.isError ? "Couldn\u2019t load the sources." : "Loading sources\u2026"}
+          </p>
+        ))}
       <div className="mt-4 grid grid-cols-3 gap-2 max-[420px]:grid-cols-1">
         <GlanceTile
           label="IELTS"
@@ -1044,8 +1073,8 @@ export function UniversityList({
   sample,
   today,
 }: {
-  /** The corpus, loaded on the server — see `lib/content/universities.ts`. */
-  universities: UniRow[];
+  /** The rows in list shape (`toListRow`) — see `UniversitiesGate`. */
+  universities: UniListRow[];
   /** True while the list is running on the invented sample fixture. */
   sample: boolean;
   /**
@@ -1067,6 +1096,24 @@ export function UniversityList({
   const [savedOnly, setSavedOnly] = useState(false);
   const [altOnly, setAltOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+
+  /* Opened from a score report ("See the list"): start at the reader's band
+     and level. Read after mount, not from the server — the page is static, so
+     the query string never reaches its HTML, and reading it during render
+     would tear hydration. */
+  /* eslint-disable react-hooks/set-state-in-effect -- the address bar is
+     only readable after mount on a static page. */
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const level = q.get("level");
+    if (level === "bachelor" || level === "master") setDegree(level);
+    const band = Number(q.get("band"));
+    if (Number.isFinite(band) && band >= Number(BANDS[0])) {
+      const fit = [...BANDS].reverse().find((b) => Number(b) <= band);
+      if (fit) setMyBand(fit);
+    }
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const { saved, toggle } = useSavedUniversities();
 

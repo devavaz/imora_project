@@ -12,13 +12,22 @@ interface ProPreviewLockProps {
   description: string;
   secondaryHref?: string;
   secondaryLabel?: string;
+  /**
+   * Access is still being worked out in the browser (a static page that
+   * resolves Pro on the client — `UniversitiesGate`). Renders the same inert
+   * preview without the paywall card, so a Pro reader never sees a paywall
+   * flash, and a free reader's card then lands on a preview already in place.
+   */
+  checking?: boolean;
 }
 
 /**
  * Preview + paywall for a whole Pro-only surface. The preview is inert — no
  * focus, no clicks, hidden from screen readers — so the only thing on the page
  * a reader can act on is the paywall. Decide access on the server
- * (`canUseProFeature`) and render this only when it says no.
+ * (`canUseProFeature`) and render this only when it says no — or, on a static
+ * page, render it while the client is still checking (`checking`) and once
+ * the server's API has said no.
  */
 export function ProPreviewLock({
   children,
@@ -26,6 +35,7 @@ export function ProPreviewLock({
   description,
   secondaryHref,
   secondaryLabel,
+  checking = false,
 }: ProPreviewLockProps) {
   return (
     <div className="relative">
@@ -36,15 +46,17 @@ export function ProPreviewLock({
       >
         {children}
       </div>
-      <div className="absolute inset-x-0 top-0 flex justify-center px-4">
-        <ProPaywall
-          title={title}
-          description={description}
-          secondaryHref={secondaryHref}
-          secondaryLabel={secondaryLabel}
-          className="w-full"
-        />
-      </div>
+      {!checking && (
+        <div className="absolute inset-x-0 top-0 flex justify-center px-4">
+          <ProPaywall
+            title={title}
+            description={description}
+            secondaryHref={secondaryHref}
+            secondaryLabel={secondaryLabel}
+            className="w-full"
+          />
+        </div>
+      )}
     </div>
   );
 }

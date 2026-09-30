@@ -73,7 +73,7 @@ export async function canUseProFeature(): Promise<boolean> {
 
 /**
  * Admission Center (packages, lessons, 1-on-1, universities).
- * 6-month / lifetime only. Development: always allow.
+ * Every active Pro plan. Development: always allow.
  */
 export async function canAccessAdmission(): Promise<{
   allowed: boolean;

@@ -1,16 +1,14 @@
 "use client";
 
-import { useCallback, useSyncExternalStore, type ReactNode } from "react";
-import {
-  Bookmark,
-} from "@phosphor-icons/react";
+import { useCallback, useSyncExternalStore } from "react";
+import { Bookmark } from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
-import { formatBand, type University } from "@/lib/admission/universities";
+import { formatBand } from "@/lib/admission/universities";
 
 /** IELTS band axis used by every score visual on these pages. */
-export const BAND_MIN = 4;
-export const BAND_MAX = 9;
+const BAND_MIN = 4;
+const BAND_MAX = 9;
 
 /* ── Control tokens ────────────────────────────────────────────────────
  * Every small control on these pages (pills, chips, selects, icon buttons)
@@ -111,33 +109,6 @@ export function useSavedUniversities() {
 
 /* ── Primitives ────────────────────────────────────────────────────── */
 
-/** Pale brand colours need dark monograms to stay legible. */
-function isLightHex(hex: string) {
-  const raw = hex.replace("#", "");
-  const full = raw.length === 3 ? raw.replace(/./g, (c) => c + c) : raw;
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
-  if ([r, g, b].some(Number.isNaN)) return false;
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.6;
-}
-
-export function LogoTile({ uni, size = "md" }: { uni: University; size?: "md" | "lg" }) {
-  return (
-    <div
-      className={cn(
-        "flex shrink-0 items-center justify-center font-semibold tracking-tight",
-        isLightHex(uni.brandColor) ? "text-foreground/75" : "text-white",
-        size === "lg"
-          ? "h-16 w-16 rounded-2xl text-lg"
-          : "h-11 w-11 rounded-xl text-[13px]",
-      )}
-      style={{ backgroundColor: uni.brandColor }}
-      aria-hidden
-    >
-      {uni.shortName.slice(0, 3).toUpperCase()}
-    </div>
-  );
-}
-
 export function BookmarkButton({
   saved,
   onToggle,
@@ -167,60 +138,6 @@ export function BookmarkButton({
     >
       <Bookmark className={cn("h-[18px] w-[18px]", saved && "fill-current")} />
     </button>
-  );
-}
-
-/**
- * Passive metadata chip (type, city size, programmes). Shares the quiet
- * control surface so it holds its edge both on the page canvas and inside a
- * white card — a plain grey fill vanishes on the canvas.
- */
-export function MetaChip({ children }: { children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1 text-[12px] font-medium text-foreground/75 shadow-[0_0_0_1px_rgb(0_0_0/0.06)]">
-      {children}
-    </span>
-  );
-}
-
-/** Label → value row, with an optional 0–100 bar under it. */
-export function StatRow({
-  label,
-  value,
-  bar,
-}: {
-  label: string;
-  value: ReactNode;
-  bar?: number | null;
-}) {
-  /* Prose values stack under the label — right-aligned wrapped sentences read
-     badly next to short numeric rows. */
-  const stacked = typeof value === "string" && value.length > 44;
-
-  return (
-    <div className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
-      {stacked ? (
-        <div className="space-y-1.5">
-          <p className="text-[13px] text-muted-foreground">{label}</p>
-          <p className="text-[14px] leading-relaxed text-foreground">{value}</p>
-        </div>
-      ) : (
-        <div className="flex items-baseline justify-between gap-6">
-          <span className="text-[13px] text-muted-foreground">{label}</span>
-          <span className="text-right text-[15px] font-semibold tabular-nums leading-snug text-foreground">
-            {value}
-          </span>
-        </div>
-      )}
-      {bar != null && Number.isFinite(bar) && (
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-          <div
-            className="h-full rounded-full bg-brand-primary"
-            style={{ width: `${Math.max(2, Math.min(100, bar))}%` }}
-          />
-        </div>
-      )}
-    </div>
   );
 }
 

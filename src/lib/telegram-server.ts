@@ -5,13 +5,13 @@ const BOT_API = (method: string) =>
   `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`;
 
 /** Inline-keyboard button (subset we use). */
-export interface InlineButton {
+interface InlineButton {
   text: string;
   url?: string;
   callback_data?: string;
 }
 
-export interface SendMessageOptions {
+interface SendMessageOptions {
   /** "HTML" | "Markdown" — omit for plain text (safest for user content). */
   parseMode?: "HTML" | "Markdown";
   /** Inline keyboard rows. */
