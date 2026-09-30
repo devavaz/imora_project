@@ -120,7 +120,7 @@ export function buildMergeSql(
  * sites that read `snap.data().field` keep compiling without casts.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type DocData = { [field: string]: any };
+type DocData = { [field: string]: any };
 
 export class DocSnap {
   readonly id: string;
@@ -285,7 +285,7 @@ export class Query {
   }
 }
 
-export class QuerySnap {
+class QuerySnap {
   readonly docs: DocSnap[];
   constructor(docs: DocSnap[]) {
     this.docs = docs;
@@ -301,7 +301,7 @@ export class QuerySnap {
   }
 }
 
-export class CollectionRef extends Query {
+class CollectionRef extends Query {
   constructor(collection: string, exec: StoreExec) {
     super(collection, exec);
   }
@@ -317,7 +317,7 @@ export class CollectionRef extends Query {
   }
 }
 
-export class WriteBatch {
+class WriteBatch {
   private ops: WriteOp[] = [];
   constructor(private readonly exec: StoreExec) {}
 

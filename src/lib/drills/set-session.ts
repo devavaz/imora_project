@@ -26,7 +26,7 @@
  */
 import type { RecordSessionInput } from "@/lib/activity/record";
 
-export interface DrillSetRun {
+interface DrillSetRun {
   /** Question type the whole set drills — `matching_headings`, etc. */
   type: string;
   /** Human label for the attempts feed, e.g. "Matching headings". */

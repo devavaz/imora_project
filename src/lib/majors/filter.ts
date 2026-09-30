@@ -89,7 +89,7 @@ function haystack(m: Major, clusterName: string): string {
   );
 }
 
-export interface Searchable {
+interface Searchable {
   major: Major;
   /** The major's own section name, in both languages, pre-folded by the caller. */
   clusterName: string;

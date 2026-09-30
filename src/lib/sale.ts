@@ -18,12 +18,17 @@ export type Sale = {
   enabled: boolean;
   /** Short headline, e.g. "Lock in sale". */
   label: string;
-  /** Percent shown on the bar. Capped at MAX_DISCOUNT_PCT. */
+  /**
+   * Percent shown on the bar. When `checkoutPct` is 0 the bar only advertises
+   * the price table, so this must equal LAUNCH_OFF_PCT (pinned by a test) and
+   * may exceed MAX_DISCOUNT_PCT; a sale that really cuts at checkout is capped
+   * at MAX_DISCOUNT_PCT.
+   */
   pct: number;
   /**
    * Extra percent off catalog at checkout. Omit to use `pct` (a real cut).
    * Set to 0 when the bar only advertises a price already in PLAN_PRICES —
-   * otherwise the sale would stack on the 50% launch offer.
+   * otherwise the sale would stack on the launch offer (LAUNCH_OFF_PCT).
    */
   checkoutPct?: number;
   /** ISO instant the sale ends. Inactive everywhere after this. */
@@ -33,19 +38,19 @@ export type Sale = {
 };
 
 /**
- * Announces the 50% launch price already baked into PLAN_PRICES.
+ * Announced the launch price already baked into PLAN_PRICES (LAUNCH_OFF_PCT, currently 70%).
  * `checkoutPct: 0` so checkout stays at the launch amount — do not put a
  * positive checkoutPct on top of that table. Hide the bar by flipping
  * `enabled` or letting `endsAt` pass; prices stay at launch until the
  * price table itself changes.
  */
 export const SALE: Sale = {
-  id: "lock-in-2026-09-30",
+  id: "lock-in-2026-12-01",
   enabled: true,
   label: "Lock in sale",
-  pct: 50,
+  pct: 70, // = LAUNCH_OFF_PCT in app/pricing/config.ts (pinned by sale.test.ts)
   checkoutPct: 0,
-  endsAt: "2026-09-29T19:00:00.000Z", // 2026-09-30 00:00 Tashkent (UTC+5)
+  endsAt: "2026-11-30T19:00:00.000Z", // 2026-12-01 00:00 Tashkent (UTC+5)
 };
 
 /** Hard ceiling — mirrors the cap in applyReferralDiscount. */

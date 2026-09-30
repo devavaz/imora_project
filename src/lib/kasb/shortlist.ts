@@ -16,7 +16,7 @@ import { shortlistIds, type IntentMap } from "./intent-core";
  * mistake the vocabulary corpus made before it moved behind an API route.
  */
 
-export type ShortlistEntry = {
+type ShortlistEntry = {
   id: string;
   name: Bilingual;
   kind: JobKind;

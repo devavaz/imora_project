@@ -12,7 +12,7 @@ import { taskTypes, type TaskType } from "@/data/drills/productive/task-types";
  * drill page run (`task-player.tsx`), topic dealt by its reel, Task 2 cut short
  * for a daily step (`short`).
  */
-export function writingTypeForDay(day: number): TaskType {
+function writingTypeForDay(day: number): TaskType {
   const d = Math.max(1, Math.floor(day));
   const one = taskTypes(1);
   const two = taskTypes(2);

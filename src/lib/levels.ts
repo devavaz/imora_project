@@ -61,10 +61,6 @@ const LEVEL_TITLES = [
 /** The last level. XP past `MAX_LEVEL_XP` earns no further level. */
 export const MAX_LEVEL = LEVEL_THRESHOLDS.length;
 export const MAX_LEVEL_XP = LEVEL_THRESHOLDS[MAX_LEVEL - 1];
-
-/** @deprecated Every level is titled now — kept so old imports still resolve. */
-export const MAX_TITLED_LEVEL = MAX_LEVEL;
-
 export type LevelInfo = {
   level: number;
   title: string;

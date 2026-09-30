@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
  * nothing else, so a road of five green cards stops reading as five correct
  * answers. The five hues are the module tokens already in globals.css.
  */
-export const STEP_THEME: Record<RoadmapStepSlug, { icon: PhIcon; color: string; surface: string }> = {
+const STEP_THEME: Record<RoadmapStepSlug, { icon: PhIcon; color: string; surface: string }> = {
   flashcards: { icon: Cards, color: "#d97706", surface: "#fef3e2" },
   pronunciation: { icon: Waveform, color: "#db2777", surface: "#fce7f3" },
   dictation: { icon: Headphones, color: "#8b5cf6", surface: "#f2edfe" },

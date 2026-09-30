@@ -5,6 +5,8 @@ import Navbar from "@/components/Navbar";
 import { PageShell } from "@/components/PageShell";
 import { COUNTRY_UZ, FIELDS, KIND_META, fieldEdges, fieldJobs, fieldJobsBare, fieldSources, findField, findJob, formatUsd, peakPay, say } from "@/data/kasb/it";
 import { ogImages } from "@/lib/og";
+import { jsonLdString } from "@/lib/json-ld";
+import { OG_LOCALE } from "@/lib/seo";
 import { pickJobSources } from "@/data/kasb/sources-core";
 import { isKasbFieldFree } from "@/lib/pro/kasb";
 import { stripJobBody } from "@/lib/kasb/body";
@@ -46,7 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { images: ogImages, title: `${name} | Imora`, description, url, type: "article" },
+    openGraph: { images: ogImages, title: `${name} | Imora`, description, url, type: "article", locale: OG_LOCALE.uz },
   };
 }
 
@@ -65,8 +67,44 @@ export default async function JobRoute({ params }: Props) {
   const open = isKasbFieldFree(f.slug);
   const jobs = await fieldJobs(f.slug);
 
+  const url = `${SITE}/job/${f.slug}/${job.id}`;
+  const name = say(job.name, "uz");
+  const breadcrumbSchema = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: SITE },
+      { "@type": "ListItem", position: 2, name: "Kasb yoʻllari", item: `${SITE}/job` },
+      { "@type": "ListItem", position: 3, name: f.title, item: `${SITE}/job/${f.slug}` },
+      { "@type": "ListItem", position: 4, name, item: url },
+    ],
+  };
+  // Pay is only marked up where it is printed: a locked field's page withholds
+  // the paid half, and markup describing text the reader cannot see is the
+  // hidden-content pattern search engines penalise.
+  const occupationSchema = {
+    "@context": "https://schema.org",
+    "@type": "Occupation",
+    name,
+    url,
+    inLanguage: "uz",
+    ...(open
+      ? {
+          estimatedSalary: {
+            "@type": "MonetaryAmountDistribution",
+            name: "Eng yuqori oylik",
+            currency: "USD",
+            duration: "P1M",
+            percentile90: peakPay(job.pay).usd,
+          },
+        }
+      : {}),
+  };
+
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(occupationSchema) }} />
       <Navbar />
       <PageShell as="main" narrow>
         <JobPage

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import type { AnswerValue } from "@/lib/scoring";
 import { C, CD_FONT, hasAnswer } from "./cd-exam-shared";
 
-export type CdPart = {
+type CdPart = {
   number: number;
   /** Defaults to "Part {number}". */
   label?: string;
@@ -19,7 +19,7 @@ export type CdPart = {
   meta?: React.ReactNode;
 };
 
-export type CdExamNavProps = {
+type CdExamNavProps = {
   parts: CdPart[];
   activePart: number;
   activeQuestion: number;

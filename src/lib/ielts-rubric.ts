@@ -41,14 +41,14 @@ export type WritingCriterion =
   | "Lexical Resource"
   | "Grammatical Range & Accuracy";
 
-export type SpeakingCriterion =
+type SpeakingCriterion =
   | "Fluency & Coherence"
   | "Lexical Resource"
   | "Grammatical Range & Accuracy"
   | "Pronunciation";
 
 /** Band → the clause that distinguishes it from the band below. */
-export type BandDescriptors = Readonly<Record<8 | 7 | 6 | 5, string>>;
+type BandDescriptors = Readonly<Record<8 | 7 | 6 | 5, string>>;
 
 /** Task 2 / the essay. The first criterion is "Task Response". */
 const TASK_RESPONSE: BandDescriptors = {

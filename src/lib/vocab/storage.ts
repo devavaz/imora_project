@@ -71,7 +71,7 @@ export function readDirtyKeys(): string[] {
   }
 }
 
-export function writeDirtyKeys(keys: string[]): void {
+function writeDirtyKeys(keys: string[]): void {
   if (typeof window === "undefined") return;
   try {
     if (keys.length === 0) localStorage.removeItem(DIRTY_KEY);

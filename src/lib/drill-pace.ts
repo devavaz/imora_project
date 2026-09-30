@@ -20,9 +20,9 @@ export const READING_SECONDS_PER_QUESTION = 90;
  */
 export const MAX_COUNTED_SECONDS_PER_DRILL = 20 * 60;
 
-export type PaceLevel = "fast" | "on-pace" | "slow";
+type PaceLevel = "fast" | "on-pace" | "slow";
 
-export interface PaceVerdict {
+interface PaceVerdict {
   level: PaceLevel;
   /** What the exam allows for this many questions. */
   targetSec: number;
@@ -49,7 +49,7 @@ export function formatDuration(sec: number): string {
  */
 const TOLERANCE = 0.2;
 
-export function pacePerQuestion(elapsedSec: number, questions: number): number {
+function pacePerQuestion(elapsedSec: number, questions: number): number {
   return questions > 0 ? elapsedSec / questions : 0;
 }
 

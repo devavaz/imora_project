@@ -87,8 +87,8 @@ first-pass Uzbek answer, so a new field ships readable on day one. The pipeline
 owns what the panel says, and it lands in JSON merged over the map at load
 (`content.ts`) — a regenerated answer must never be able to move a plate.
 
-Answers are `Bilingual`: a bare string is Uzbek (where ~790 unresearched jobs
-sit), `{uz, en}` once researched, read only through `say()`. English is not a
+Answers are `Bilingual`: a bare string is Uzbek (where any job not yet
+researched sits; today all 887 are researched), `{uz, en}` once researched, read only through `say()`. English is not a
 localisation afterthought but the reading a student practising for IELTS
 actually wants.
 

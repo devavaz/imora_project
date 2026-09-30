@@ -11,7 +11,7 @@
  * Zero imports: this is measurement, not I/O.
  */
 
-export const FILLERS: readonly string[] = [
+const FILLERS: readonly string[] = [
   "um",
   "uh",
   "er",
@@ -27,7 +27,7 @@ export const FILLERS: readonly string[] = [
 ];
 
 /** Markers a developed Part 3 answer is built from. */
-export const DISCOURSE_MARKERS: readonly { label: string; forms: readonly string[] }[] = [
+const DISCOURSE_MARKERS: readonly { label: string; forms: readonly string[] }[] = [
   { label: "reason", forms: ["because", "since", "as a result", "the reason is", "that's why", "due to"] },
   { label: "example", forms: ["for example", "for instance", "such as", "in my experience", "when i", "like when"] },
   { label: "contrast", forms: ["however", "on the other hand", "but", "although", "whereas", "that said", "having said that"] },
@@ -101,7 +101,7 @@ export function findMarkers(text: string): { label: string; hit: string | null }
  * ["memorable"]; the reader who said "I'll never forget it" gets no credit
  * from a keyword check, which is why the panel shows the words it looked for.
  */
-export function bulletKeywords(bullet: string): string[] {
+function bulletKeywords(bullet: string): string[] {
   return Array.from(new Set(words(bullet).filter((w) => w.length > 2 && !STOP.has(w))));
 }
 
@@ -115,7 +115,7 @@ export interface CueBullet {
   cues?: readonly string[];
 }
 
-export interface BulletHit {
+interface BulletHit {
   bullet: string;
   /** Every word the check looked for — shown, so a miss is arguable. */
   keywords: string[];
@@ -164,11 +164,6 @@ export function scriptOverlap(script: string, transcript: string): { matched: nu
   }
   const matched = prev[b.length]!;
   return { matched, total, ratio: matched / total };
-}
-
-/** Distinct content words — a rough measure of how much was actually said. */
-export function contentWords(text: string): number {
-  return new Set(words(text).filter((w) => w.length > 2 && !STOP.has(w))).size;
 }
 
 export function formatClock(sec: number): string {

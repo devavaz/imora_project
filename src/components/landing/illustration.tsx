@@ -139,31 +139,3 @@ export function Illustration({
     />
   );
 }
-
-/**
- * The spot mark above a feature-row heading.
- *
- * Feature rows already carry a product tile — the frozen UI that proves the
- * feature is real — so the illustration in that row is the *second* visual and
- * has to behave like one. At ~104px it reads as a mark on the copy; at tile
- * scale the row would have two focal points and the weaker one is always the
- * stock drawing.
- *
- * ── Why the box is height-fixed, not square ────────────────────────────────
- * unDraw art has no common aspect ratio — these five span 0.88 to 1.31. In a
- * square box with `object-contain` the wide ones render short, so five spots
- * that should read as one set come out at five different optical weights.
- * Pinning the *height* and letting width run to a cap normalises them: every
- * spot is 104px tall, and `object-left` keeps them on the text's left margin
- * instead of floating in the middle of their box.
- *
- * `empty:hidden` collapses the whole thing if the file is missing — no
- * reserved gap above the heading. See `Illustration`.
- */
-export function RowSpot({ name }: { name: IllustrationName }) {
-  return (
-    <div className="mb-7 h-[104px] w-full max-w-[150px] empty:hidden">
-      <Illustration name={name} alt="" className="object-left" />
-    </div>
-  );
-}

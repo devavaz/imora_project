@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hasAdmissionAccess, isProActive } from "@/lib/pro/access";
 import {
-  INVITE_PLANS_EXCLUDED_FROM_ADMISSION,
+  INVITE_PLANS,
   INVITE_REWARD_DAYS,
   INVITE_REWARD_PLAN,
   INVITE_TRIAL_CAP,
@@ -18,21 +18,20 @@ describe("invite plan labels", () => {
     expect(isProActive({ isPro: true, proExpiresAt: future })).toBe(true);
   });
 
-  it("never unlock the Admission Center", () => {
-    // hasAdmissionAccess treats "", "6month" and "lifetime" as entitlement, so
-    // a label that collided with one of those would hand a 7-day invite trial
-    // the consultant call the 6-month plan is sold on.
-    for (const plan of INVITE_PLANS_EXCLUDED_FROM_ADMISSION) {
+  it("open the Admission Center, like every Pro account", () => {
+    // Owner, 2026-09-30: the Admission Center and the consultant come with
+    // every Pro plan, invite trials and reward days included.
+    for (const plan of INVITE_PLANS) {
       expect(plan).not.toBe("");
       expect(
         hasAdmissionAccess({ isPro: true, proExpiresAt: future, proPlan: plan }),
-      ).toBe(false);
+      ).toBe(true);
     }
   });
 
   it("are not catalog plan ids", () => {
-    for (const plan of INVITE_PLANS_EXCLUDED_FROM_ADMISSION) {
-      expect(["1month", "3month", "6month", "lifetime"]).not.toContain(plan);
+    for (const plan of INVITE_PLANS) {
+      expect(["1month", "3month", "6month", "12month", "lifetime"]).not.toContain(plan);
     }
     expect(INVITE_TRIAL_PLAN).not.toBe(INVITE_REWARD_PLAN);
   });

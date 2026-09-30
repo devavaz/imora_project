@@ -18,22 +18,13 @@
  * their peers directly.
  */
 
-export { resolveRenderType } from "./question-type";
-export { renderInstructions } from "./instructions";
+export * from "./question-type";
+export * from "./instructions";
+export * from "./blank-resolve";
 export {
-  contextCoveredNumbers,
-  hasAnswerBlank,
-  makePlaceholderRe,
-  resolveBlankNumbers,
-} from "./blank-resolve";
-export {
-  extractStem,
   isAnswerCorrect,
-  renderContextWithBlanks,
-  scoreGroup,
-  TextInput,
   type AnswerValue,
 } from "./blank-inputs";
-export { parseFlowChartSteps, splitMainKey } from "./flow-chart-parse";
-export { ContextBlock } from "./context-block";
-export { QuestionRenderer } from "./question-renderer";
+export * from "./flow-chart-parse";
+export * from "./context-block";
+export * from "./question-renderer";

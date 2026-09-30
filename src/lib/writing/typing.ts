@@ -17,7 +17,7 @@ export const TASK_PACE = {
   2: { words: 250, minutes: 40 },
 } as const;
 
-export interface Pace {
+interface Pace {
   /** Minutes of pure typing this speed needs for the task's word minimum. */
   minutes: number;
   /** The task's recommended allowance, for the sentence beside it. */

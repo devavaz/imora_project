@@ -7,7 +7,7 @@
  */
 
 /** One character of the target, as the reader has left it. */
-export type CharState = "ok" | "bad" | "todo";
+type CharState = "ok" | "bad" | "todo";
 
 /**
  * The state of every character in the target.
@@ -96,7 +96,7 @@ export function slipsAdded(target: string, before: string, after: string): numbe
  * Shared by the validator and by whatever builds a `typing` exercise out of
  * existing prose, so the two can never disagree about what is typeable.
  */
-export const TYPEABLE_RE = /^[A-Za-z0-9 .,;:'"()%!?&/-]+$/;
+const TYPEABLE_RE = /^[A-Za-z0-9 .,;:'"()%!?&/-]+$/;
 
 /** The characters in `text` a keyboard cannot produce. Empty when it is clean. */
 export function untypeable(text: string): string[] {

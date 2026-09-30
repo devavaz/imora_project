@@ -32,7 +32,8 @@ interface Props {
 const PLAN_LABEL: Record<ModalPlan, { title: string; blurb: string }> = {
   "1month": { title: "1 month Pro", blurb: "Full access · 30 days" },
   "3month": { title: "3 months Pro", blurb: "Full access · priority support" },
-  "6month": { title: "6 months Pro", blurb: "Best value · Admission Center included" },
+  "6month": { title: "6 months Pro", blurb: "Full access · 180 days" },
+  "12month": { title: "1 year Pro", blurb: "Best value · 365 days" },
 };
 
 /** Prefer env overrides in production if the card ever changes. */

@@ -36,7 +36,7 @@ function absolute(href: string): string {
   return escapeHtml(full);
 }
 
-export interface DailyMessageOptions {
+interface DailyMessageOptions {
   name?: string;
   dateLabel?: string;
   daysToExam?: number | null;
@@ -138,7 +138,7 @@ export function formatDailyPlanMessage(
     for (const t of planTasks) {
       lines.push(
         itemLine({
-          emoji: TYPE_EMOJI[t.type] ?? "•",
+          emoji: t.todo ? "☑️" : (TYPE_EMOJI[t.type] ?? "•"),
           title: t.title,
           href: t.href,
           kind: t.type,

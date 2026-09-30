@@ -55,13 +55,12 @@ import {
 } from "./cd-exam-shared";
 
 // Preserve the established entry point while responsibilities live separately.
-export { CdExamNav, type CdExamNavProps, type CdPart } from "./CdExamNav";
+export { CdExamNav } from "./CdExamNav";
 export { CdPauseOverlay, CdStartGate, CdSubmitConfirm, CdScoringVeil } from "./CdExamOverlays";
-export { CdScrollArea, CdPartBanner } from "./CdExamLayout";
-export { ExamNotesPad } from "./ExamNotesPad";
+export { CdPartBanner } from "./CdExamLayout";
+export * from "./ExamNotesPad";
 export {
-  CD_FONT, CD_SHELL, CD_SCALE, bookLabelFrom, candidateIdFrom, focusQuestion,
-  formatExamTime, formatRemaining, timeAnnouncement, hasAnswer, useCdScale,
+  bookLabelFrom, candidateIdFrom, focusQuestion, timeAnnouncement, hasAnswer,
   type CdFontScale, type CdFontFamily,
 } from "./cd-exam-shared";
 
@@ -343,7 +342,7 @@ const DEFAULT_SHORTCUTS = [
   { keys: "Alt + F", what: "Flag for review" },
 ];
 
-export type CdExamShellProps = {
+type CdExamShellProps = {
   /** Bold first header line, as on test day. */
   candidateId?: string;
   /** Second header line. Falls back to the countdown. */

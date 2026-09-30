@@ -30,7 +30,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 /** "2d 14h" · "14h 20m" · "47m" · "under a minute". */
-export function formatTimeLeft(ms: number): string {
+function formatTimeLeft(ms: number): string {
   if (ms <= 0) return "any moment";
   if (ms < MINUTE) return "under a minute";
   if (ms < HOUR) return `${Math.floor(ms / MINUTE)}m`;

@@ -66,7 +66,7 @@ import { majorPosterior, type MajorAnswers } from "./quiz-model";
 
 const CLUSTER_OF = new Map(MAJORS.map((m) => [m.id, m.cluster]));
 
-export interface RackReading {
+interface RackReading {
   /** One per `CLUSTER_ORDER`. 0–1, and 0.5 is "no opinion" — see the header. */
   levels: number[];
   /** How many majors in each field survived the constraints. 0 is struck out. */

@@ -2,17 +2,6 @@
 export type TeacherPartnerTier = "tutor" | "mentor" | "studio";
 
 export type TeacherPartnerStatus = "active" | "paused";
-
-/** Defaults for commission (teacher) and discount (student). */
-export const TEACHER_PARTNER_TIER_DEFAULTS: Record<
-  TeacherPartnerTier,
-  { commissionPct: number; discountPct: number }
-> = {
-  tutor: { commissionPct: 20, discountPct: 10 },
-  mentor: { commissionPct: 25, discountPct: 15 },
-  studio: { commissionPct: 30, discountPct: 15 },
-};
-
 /** `teacher_partners/{uid}` */
 export type TeacherPartnerDoc = {
   uid: string;
@@ -51,13 +40,6 @@ export type ReferralDoc = {
   convertedToProAt: string | null;
   discountPct: number;
 };
-
-/** Public validate — no teacher identity (enumeration / privacy). */
-export type PublicReferralCode = {
-  code: string;
-  discountPct: number;
-};
-
 export type TeacherStudentRow = {
   studentUid: string;
   displayName: string;
@@ -68,7 +50,7 @@ export type TeacherStudentRow = {
   hasPurchased: boolean;
   convertedToProAt: string | null;
   code: string;
-  /** Plan id on profile (1month / 3month / 6month / lifetime). */
+  /** Plan id on profile (1month / 3month / 6month / 12month / lifetime). */
   proPlan: string | null;
   /** Human label for the plan. */
   planLabel: string | null;

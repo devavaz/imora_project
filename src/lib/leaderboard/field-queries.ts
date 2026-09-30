@@ -2,8 +2,8 @@
  * Global top-N reads for the leaderboard field chart — weekly, monthly, and
  * the profile join that puts a face and a streak on each row.
  *
- * Raw SQL for the same reason as queries.ts: ranking and jsonb aggregation
- * are not things the Firestore-shaped wrapper models. The WHERE expressions
+ * Raw SQL because ranking and jsonb aggregation are not things the
+ * Firestore-shaped wrapper models. The WHERE expressions
  * byte-match the ones in scripts/db/db-init.mjs so the
  * (collection, season_id, …) expression index keeps carrying these queries.
  *
@@ -155,8 +155,7 @@ export async function joinProfiles(entries: FieldEntry[]): Promise<FieldEntry[]>
  * The field is a top-N, so most learners are not in it. Without these queries
  * the board is a page about other people: no dot, no rank, no number to
  * chase. Each one answers "where am I, and who is directly above me" for one
- * window — the same question `fetchDivisionBoard` answers with neighbours,
- * asked against the global field instead of a division.
+ * window, asked against the global field.
  *
  * All three are one round trip: the caller's own row is a primary-key read,
  * and rank is a COUNT of the learners ahead rather than a sort of everyone.

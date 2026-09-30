@@ -51,9 +51,9 @@ export type Skill = "Reading" | "Listening" | "Writing" | "Speaking";
 /** Catalog source for a test card (never "all" — that is a hub filter only). */
 export type Category = "cambridge" | "trainer" | "past-papers" | "extra" | "mock";
 /** Hub tab filter: "all" shows every catalog source. */
-export type HubCategory = "all" | Category;
+type HubCategory = "all" | Category;
 /** Hub tab set — categories plus the synthetic "simulation" (Full Mock) view. */
-export type HubTab = HubCategory | "simulation";
+type HubTab = HubCategory | "simulation";
 export type Part = "Full Test" | "Part 1" | "Part 2" | "Part 3" | "Part 4";
 export type Difficulty = "Easy" | "Medium" | "Hard";
 
@@ -208,7 +208,6 @@ const SKILL_THEME: Record<
     chipActive: "border-module-speaking/35 bg-module-speaking-surface text-module-speaking",
   },
 };
-
 
 const VALID_SKILLS: Skill[] = ["Reading", "Listening", "Writing", "Speaking"];
 const VALID_HUB_CATEGORIES: HubTab[] = [

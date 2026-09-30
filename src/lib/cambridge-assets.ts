@@ -10,7 +10,7 @@ import { getR2Client, R2_BUCKET } from "@/lib/r2";
 // Files live on Cloudflare R2 under `cambridge/overrides/…` and are served via
 // NEXT_PUBLIC_R2_PUBLIC_URL (same public domain as other Cambridge images).
 
-export interface AssetOverride {
+interface AssetOverride {
   url: string;
   path: string; // R2 object key (or legacy Firebase path)
   updatedAt: string;

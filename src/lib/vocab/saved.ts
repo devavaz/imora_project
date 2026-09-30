@@ -93,8 +93,3 @@ export function removeLocalSaved(word: string): SavedWord[] {
   writeLocalSaved(list);
   return list;
 }
-
-export function isSavedLocally(word: string): boolean {
-  const key = normalizeWordKey(word);
-  return readLocalSaved().some((w) => normalizeWordKey(w.word) === key);
-}

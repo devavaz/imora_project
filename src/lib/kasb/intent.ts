@@ -28,7 +28,7 @@ import {
   type IntentMap,
 } from "./intent-core";
 
-export type { Intent, IntentMap } from "./intent-core";
+export type { Intent } from "./intent-core";
 
 const STORAGE_KEY = "imora.kasb.intent";
 /**

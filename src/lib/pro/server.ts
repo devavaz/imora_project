@@ -8,7 +8,7 @@
 
 import { getCambridgeBookIndex, orderCatalogRows } from "@/data/cambridge/queries";
 import { cached } from "@/lib/content-cache";
-import { isFreeTestPack, packKey, parsePackFromPath, selectFreeTestPacks } from "@/lib/pro/access";
+import { isFreeTestPack, parsePackFromPath, selectFreeTestPacks } from "@/lib/pro/access";
 import { getSessionIsPro } from "@/lib/pro/session";
 
 const FREE_PACKS_TTL_MS = 60 * 60 * 1000; // match Cambridge catalog cache
@@ -80,5 +80,3 @@ export async function canAccessAudioPath(
   }
   return canAccessTestPack(parsed.bookId, parsed.testNumber);
 }
-
-export { packKey, parsePackFromPath };

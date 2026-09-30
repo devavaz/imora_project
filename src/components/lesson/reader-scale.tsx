@@ -58,7 +58,7 @@ function getServerSize(): CdFontScale {
   return DEFAULT_SIZE;
 }
 
-export function setReaderSize(size: CdFontScale): void {
+function setReaderSize(size: CdFontScale): void {
   try {
     window.localStorage.setItem(KEY, size);
     memory = null;

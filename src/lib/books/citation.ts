@@ -24,7 +24,7 @@
 const ITEM_RE = /^drill:([A-Za-z0-9._-]+)#(\d+)$/;
 const SET_RE = /^drill:([A-Za-z0-9._-]+)$/;
 
-export interface ParsedCitation {
+interface ParsedCitation {
   kind: "item" | "set";
   drillId: string;
   /** Absent on a set citation. */

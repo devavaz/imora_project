@@ -11,12 +11,12 @@
  *   /adminhelp             list admin commands
  *
  * <user> = email | Firebase uid | telegram:<id> | bare telegram numeric id
- * [plan] = 1month | 3month | 6month | lifetime  (default 1month)
+ * [plan] = 1month | 3month | 6month | 12month | lifetime  (default 1month)
  */
 
 import { adminAuth } from "@/lib/firebase/admin";
 import { db } from "@/lib/db";
-import { PLANS, isPlanId, isProActive } from "@/lib/plans";
+import { isKnownPlanId, isProActive, planInfo } from "@/lib/plans";
 import {
   activateSubscription,
   deactivateSubscription,
@@ -29,12 +29,7 @@ import {
   parsePlanArg,
 } from "@/lib/telegram/admin-pro-parse";
 
-export {
-  adminHelpText,
-  isAdminProCommand,
-  isPlanToken,
-  parsePlanArg,
-} from "@/lib/telegram/admin-pro-parse";
+export { isAdminProCommand } from "@/lib/telegram/admin-pro-parse";
 
 function adminChatIds(): Set<string> {
   const raw = [
@@ -53,7 +48,7 @@ export function isTelegramAdmin(telegramUserId: string | number): boolean {
   return adminChatIds().has(String(telegramUserId));
 }
 
-export interface ResolvedUser {
+interface ResolvedUser {
   uid: string;
   displayName: string;
   email: string;
@@ -82,7 +77,7 @@ function profileSummary(
  * Resolve a free-form user token to a profile.
  * Tries: exact uid, telegram:id, email, Auth by email, reverse telegramChats.
  */
-export async function resolveUser(
+async function resolveUser(
   token: string,
 ): Promise<ResolvedUser | null> {
   const q = token.trim().replace(/^@/, "");
@@ -200,7 +195,7 @@ export async function handleAdminProCommand(text: string): Promise<string> {
     if (args.length < 1) {
       return (
         "Usage: `/pro <user> [plan]`\n" +
-        "Plans: 1month · 3month · 6month · lifetime"
+        "Plans: 1month · 3month · 6month · 12month · lifetime"
       );
     }
 
@@ -214,7 +209,7 @@ export async function handleAdminProCommand(text: string): Promise<string> {
 
     const plan = parsePlanArg(planRaw) as AdminGrantPlan | null;
     if (!plan) {
-      return `❌ Unknown plan \`${planRaw}\`. Use: 1month, 3month, 6month, lifetime`;
+      return `❌ Unknown plan \`${planRaw}\`. Use: 1month, 3month, 6month, 12month, lifetime`;
     }
 
     const user = await resolveUser(userToken);
@@ -249,8 +244,8 @@ export async function handleAdminProCommand(text: string): Promise<string> {
     const planLabel =
       plan === "lifetime"
         ? "Lifetime"
-        : isPlanId(plan)
-          ? PLANS[plan].label
+        : isKnownPlanId(plan)
+          ? planInfo(plan).label
           : plan;
 
     try {

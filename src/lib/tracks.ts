@@ -73,7 +73,7 @@ import {
   type Icon as PhIcon,
 } from "@phosphor-icons/react";
 
-export type TrackId = "ielts" | "general";
+type TrackId = "ielts" | "general";
 
 /**
  * The one colour every nav glyph is drawn in — rail rows, flyout rows, the
@@ -212,16 +212,6 @@ export function isNavGroup(entry: NavEntry): entry is NavGroup {
   return "panel" in entry;
 }
 
-/** Every leaf in a list of sections, groups opened out — one flattening for
- *  active state, badge rollup and anything else that has to see the leaves. */
-export function sectionItems(sections: NavSection[]): NavItem[] {
-  return sections.flatMap((section) =>
-    section.items.flatMap((entry) =>
-      isNavGroup(entry) ? groupItems(entry) : [entry],
-    ),
-  );
-}
-
 /** Every leaf under a group, flattened — for active state and badge rollup. */
 export function groupItems(group: NavGroup): NavItem[] {
   return group.panel.flatMap((section) =>
@@ -263,7 +253,7 @@ export function isGroupActive(
  * the top of this file for the label/name/tagline/icon/status fields that went
  * with the switcher.
  */
-export type Track = {
+type Track = {
   id: TrackId;
   sections: NavSection[];
   /** Append SHARED_SECTIONS (Progress) below this track's nav. */
@@ -754,7 +744,7 @@ export const TRACKS: Track[] = [
  * rail — see `FUTURE_GROUP`. What is left is genuinely account-wide *and*
  * exam-framed: a band history and a leaderboard.
  */
-export const SHARED_SECTIONS: NavSection[] = [
+const SHARED_SECTIONS: NavSection[] = [
   {
     header: "Progress",
     items: [

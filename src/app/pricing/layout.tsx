@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
 import { ogImages } from "@/lib/og";
+import { LOWEST_PLAN_AMOUNT } from "@/lib/plans";
+import { formatCurrency, LAUNCH_OFF_PCT } from "./config";
+
+const FROM = `${formatCurrency(LOWEST_PLAN_AMOUNT)} so'm`;
 
 export const metadata: Metadata = {
   title: "Pricing — Imora Pro",
   description:
-    "50% off launch price: full Cambridge & real IELTS mocks, AI Writing and Speaking feedback, daily drills, courses, vocab, and a personal study plan from 59 000 so'm. The 6-month plan adds the Admission Center.",
+    `${LAUNCH_OFF_PCT}% off launch price: full Cambridge & real IELTS mocks, AI Writing and Speaking feedback, daily drills, courses, vocab, a personal study plan and the Admission Center from ${FROM}.`,
   alternates: { canonical: "https://imora.uz/pricing" },
   openGraph: {
     images: ogImages,
-    title: "Imora Pro — 50% off launch price",
+    title: `Imora Pro — ${LAUNCH_OFF_PCT}% off launch price`,
     description:
-      "Full Pro on every plan from 59 000 so'm. Unlimited mocks, AI feedback and a study plan built for your exam date — 6 months adds the Admission Center.",
+      `Full Pro on every plan from ${FROM}. Unlimited mocks, AI feedback, a study plan built for your exam date and the Admission Center — 1, 3, 6 or 12 months.`,
     url: "https://imora.uz/pricing",
   },
 };

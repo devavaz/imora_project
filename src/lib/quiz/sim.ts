@@ -44,7 +44,7 @@ import { normal, pick, truncatedNormal, type Rng } from "./rng";
 /** The four points of a scene answer. */
 const LEVELS = 4;
 
-export interface ReaderOptions {
+interface ReaderOptions {
   /** Spread of the per-reader response style, in answer steps. */
   elevationSd?: number;
   /** How far the style may reach — the scale's own half-width. */
@@ -65,7 +65,7 @@ const DEFAULTS: Required<ReaderOptions> = {
   carelessRate: 0.08,
 };
 
-export interface SimReader {
+interface SimReader {
   /** One answer per target entry, on the 0…3 scale. */
   answers: number[];
   /** The response style this reader was drawn with. */
@@ -106,23 +106,11 @@ export function drawReader(
   return { answers, elevation, careless: false };
 }
 
-/** Every answer moved by `step`, clamped — the response-style stress test. */
-export function shift(answers: readonly number[], step: number): number[] {
-  return answers.map((a) => clampLevel(a + step));
-}
-
 /** One answer moved by one step — the "what does a misread sentence cost" test. */
 export function nudge(answers: readonly number[], at: number, step: number): number[] {
   const out = [...answers];
   out[at] = clampLevel(out[at] + step);
   return out;
-}
-
-/** Share of `runs` where `predicate` held. */
-export function rateOf(runs: number, predicate: (i: number) => boolean): number {
-  let hits = 0;
-  for (let i = 0; i < runs; i++) if (predicate(i)) hits++;
-  return hits / runs;
 }
 
 /**

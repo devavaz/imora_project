@@ -89,9 +89,10 @@ UZ/EN toggle, and nothing else does. That toggle defaults to **English**
 (`src/lib/kasb/lang.ts`), because this reader is a student already spending an
 hour a day inside English IELTS material and these answers name foreign
 institutions, exams, job boards and salary bands whose English is the original.
-Uzbek there is a reading they ask for, not a fallback the page degrades into;
-`say()` still falls back per answer, so the ~790 jobs the research pipeline has
-not reached read correctly under either setting.
+Uzbek there is a reading they ask for, not a fallback the page degrades into.
+All 887 jobs are researched in both languages; `say()` still falls back per
+answer, so a job added later reads correctly under either setting before the
+pipeline reaches it.
 
 This is written down because the code used to claim the reverse. `lang.ts` said
 "the rest of the product is Uzbek and stays Uzbek" while 24 of 361 component

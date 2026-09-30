@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { UniversityList } from "./UniversityList";
-import type { UniRow } from "@/lib/admission/university-row";
+import { toListRow, type UniRow } from "@/lib/admission/university-row";
 
 // UniversityList reaches the sign-in state, whose module initialises Firebase
 // with the public config — absent in tests, and fatal at import.
@@ -61,7 +61,7 @@ const expired = (over: Partial<UniRow> = {}): UniRow => ({
 
 const render = (rows: UniRow[]) =>
   renderToStaticMarkup(
-    <UniversityList universities={rows} sample={false} today={TODAY} />,
+    <UniversityList universities={rows.map(toListRow)} sample={false} today={TODAY} />,
   );
 
 describe("an expired deadline in the list", () => {

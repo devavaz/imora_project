@@ -28,7 +28,7 @@ type HomeShape = { planner?: PlanShape | null };
  * Flip the given tasks inside a map. `null` when none of them are in it — the
  * caller then leaves the cache alone rather than writing back a copy.
  */
-export function mapWithTasksDone(
+function mapWithTasksDone(
   tasks: TaskMap | undefined,
   taskIds: ReadonlySet<string>,
   done: boolean,

@@ -21,7 +21,7 @@ import {
   clampBandValue as clampBand,
 } from "@/lib/ielts-rubric";
 
-export interface SpeakingAudioInput {
+interface SpeakingAudioInput {
   /** e.g. "Speaking Part 2". */
   taskType?: string;
   /** The cue card the candidate responded to. */
@@ -32,14 +32,14 @@ export interface SpeakingAudioInput {
   mimeType: string;
 }
 
-export interface SpeakingAudioResult {
+interface SpeakingAudioResult {
   /** What the model heard, verbatim. Empty-ish when the clip is silence. */
   transcript: string;
   grade: GradeResult;
 }
 
 /** Audio grading model — override with GEMINI_SPEAKING_MODEL. Must accept audio input. */
-export function speakingModelId(): string {
+function speakingModelId(): string {
   return (
     process.env.GEMINI_SPEAKING_MODEL ||
     process.env.GEMINI_GRADE_MODEL ||

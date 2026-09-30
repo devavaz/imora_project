@@ -118,7 +118,7 @@ export interface ProcessSpec {
   source?: VisualSource;
 }
 
-export interface MapItem {
+interface MapItem {
   label: string;
   x: number;
   y: number;
@@ -219,7 +219,7 @@ function Frame({
  * hole ("4,800 students"), so the drill can ask the question both ways: what
  * the shares say, and what they cannot.
  */
-export function PieSvg({ spec }: { spec: ChartSpec }) {
+function PieSvg({ spec }: { spec: ChartSpec }) {
   const donut = spec.kind === "donut";
   const series = spec.series[0]!;
   const total = series.values.reduce((a, b) => a + b, 0);
@@ -297,7 +297,7 @@ export function PieSvg({ spec }: { spec: ChartSpec }) {
   );
 }
 
-export function TableView({ spec }: { spec: TableSpec }) {
+function TableView({ spec }: { spec: TableSpec }) {
   return (
     <table className="mx-auto w-full max-w-lg border-collapse text-[13px]">
       <thead>
@@ -375,7 +375,7 @@ function MapPanel({ year, items }: { year: string; items: MapItem[] }) {
  * statement carries the weight the way it does on the page, and nothing here
  * is the app's own voice.
  */
-export function PaperPrompt({ spec }: { spec: PromptSpec }) {
+function PaperPrompt({ spec }: { spec: PromptSpec }) {
   const rubric = spec.rubric ?? "task2";
   return (
     <div className="mx-auto max-w-2xl rounded-xl border border-border/70 bg-white px-5 py-4 text-black sm:px-6" style={ARIAL}>

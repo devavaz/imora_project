@@ -484,11 +484,6 @@ const ART: Partial<Record<QuestionType, () => React.ReactElement>> = {
   short_answer: ShortAnswerArt,
 };
 
-/** Whether this question type has an archetype. Every listed drill type does. */
-export function hasQuestionTypeArt(type: QuestionType): boolean {
-  return type in ART;
-}
-
 /** One archetype, at whatever size its container gives it. */
 export function QuestionTypeArt({ type }: { type: QuestionType }) {
   const Drawing = ART[type];

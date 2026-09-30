@@ -1,9 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Play,
-} from "@phosphor-icons/react";
+import { Play } from "@phosphor-icons/react";
 import type { AdmissionLessonVideo } from "@/data/admission/packages";
 
 /**
@@ -24,7 +22,7 @@ import type { AdmissionLessonVideo } from "@/data/admission/packages";
  */
 
 /** Returns the 11-char video id for any YouTube URL shape, else null. */
-export function youtubeId(url: string): string | null {
+function youtubeId(url: string): string | null {
   try {
     const u = new URL(url);
     const host = u.hostname.replace(/^www\./, "");

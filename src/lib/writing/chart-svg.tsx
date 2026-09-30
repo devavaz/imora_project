@@ -75,7 +75,7 @@ const GEOM = {
   },
 } as const;
 
-export type ChartVariant = keyof typeof GEOM;
+type ChartVariant = keyof typeof GEOM;
 type Geom = (typeof GEOM)[ChartVariant];
 
 /** Arial's average advance is a little over half its size; near enough to lay out by. */
@@ -122,7 +122,7 @@ function niceScale(max: number): { max: number; step: number } {
  * pins the floor at zero. The all-positive case still delegates to it, so
  * every chart already in the corpus keeps the axis it was authored against.
  */
-export function niceBounds(min: number, max: number): { min: number; max: number; step: number } {
+function niceBounds(min: number, max: number): { min: number; max: number; step: number } {
   if (min >= 0) {
     const s = niceScale(max);
     return { min: 0, max: s.max, step: s.step };

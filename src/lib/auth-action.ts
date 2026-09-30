@@ -1,9 +1,5 @@
 import type { ActionCodeSettings, User } from "firebase/auth";
-import {
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  type Auth,
-} from "firebase/auth";
+import { sendEmailVerification } from "firebase/auth";
 
 /**
  * Origin used as Firebase ActionCodeSettings `url` (continue URI after the
@@ -36,7 +32,7 @@ export function appOrigin(): string {
  * `url` is only the post-action continue destination — it does not change
  * the email action handler host (that is Console “action URL”).
  */
-export function authEmailActionSettings(
+function authEmailActionSettings(
   continuePath: string = "/home",
 ): ActionCodeSettings {
   const origin = appOrigin();
@@ -48,35 +44,10 @@ export function authEmailActionSettings(
 }
 
 /** True when Firebase rejected the continue URI domain. */
-export function isUnauthorizedContinueUri(err: unknown): boolean {
+function isUnauthorizedContinueUri(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
   const code = "code" in err ? String((err as { code: unknown }).code) : "";
   return code === "auth/unauthorized-continue-uri";
-}
-
-/**
- * Send password reset with continue URL; if the domain is not allowlisted,
- * retry without ActionCodeSettings so the email still goes out.
- */
-export async function sendPasswordReset(
-  auth: Auth,
-  email: string,
-  continuePath: string = "/",
-): Promise<void> {
-  try {
-    await sendPasswordResetEmail(
-      auth,
-      email,
-      authEmailActionSettings(continuePath),
-    );
-  } catch (err) {
-    if (!isUnauthorizedContinueUri(err)) throw err;
-    console.warn(
-      "[auth] continue URI not allowlisted; sending reset without ActionCodeSettings",
-      appOrigin(),
-    );
-    await sendPasswordResetEmail(auth, email);
-  }
 }
 
 /**

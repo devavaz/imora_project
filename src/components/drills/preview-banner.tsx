@@ -22,7 +22,7 @@ const BOX = "0 0 200 76";
  * shapes the first time it is reused — the landing page and the sign-in
  * screen draw these archetypes on their own grounds.
  */
-export const PALETTE =
+const PALETTE =
   "[--pv-ink:#2a3a55] [--pv-accent:#6db802] [--pv-mid:#a9b6ca] [--pv-soft:#dfe3ec] [--pv-ground:#ffffff] " +
   "dark:[--pv-ink:#93a7c9] dark:[--pv-accent:#7ecc10] dark:[--pv-mid:#55617a] dark:[--pv-soft:#333a4a] dark:[--pv-ground:#1c1c26]";
 

@@ -157,7 +157,13 @@ Find, specifically, for INTERNATIONAL students on ENGLISH-TAUGHT ${degree.toUppe
    "Business"), not a full degree title. The code is the ISCED-F 2013 detailed field the
    programme belongs to, and it MUST be one of the codes listed below — that list is the
    product's own field map, and a code outside it joins to nothing and is discarded.
-   Classify from what the programme actually teaches, not from its name: a "Management and
+${
+     target.focus
+       ? `   This university was added for its "${target.focus}" programme (ISCED ${target.focusIsced}): if it
+   teaches one at this level in English, list it FIRST, coded ${target.focusIsced}.
+`
+       : ""
+   }   Classify from what the programme actually teaches, not from its name: a "Management and
    Technology" degree that is a business degree is 0413, not 0613. If a programme genuinely
    fits none of the listed fields, OMIT "isced" and give only the name — an unclassified
    programme still lists correctly, a wrongly classified one puts a university in front of a

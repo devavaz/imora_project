@@ -467,8 +467,3 @@ export function accuracyBenchmark(accuracy: number | null): string | undefined {
     ? undefined
     : `Your recent average: ${Math.round(accuracy * 100)}%`;
 }
-
-/** Round accuracy as a whole percent; an untouched round reads 100%. */
-export function accuracyOf(correct: number, asked: number): number {
-  return asked ? Math.round((correct / asked) * 100) : 100;
-}

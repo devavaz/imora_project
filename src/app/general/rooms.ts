@@ -23,7 +23,7 @@ import type { Icon as PhIcon } from "@phosphor-icons/react";
  * same commit — the three drift apart the moment they are done separately.
  */
 
-export type Room = {
+type Room = {
   slug: string;
   title: string;
   /** Sidebar wording, when it has to be shorter than the title. */

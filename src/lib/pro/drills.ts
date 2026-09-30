@@ -8,7 +8,7 @@ import { getUser } from "@/lib/auth-server";
 import { readUserPro } from "@/lib/pro/session";
 import type { Drill } from "@/data/drills/types";
 
-export interface DrillAccess {
+interface DrillAccess {
   allowed: boolean;
   isPro: boolean;
   isFree: boolean;

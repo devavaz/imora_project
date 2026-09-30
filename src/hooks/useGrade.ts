@@ -15,7 +15,7 @@ export type GradeStatus = "idle" | "loading" | "done" | "error";
  * Whether a grade counts towards the reader's progress is decided there, and
  * deciding it off a stale boolean would file a sample band as a real one.
  */
-export type GradeOutcome = { grade: GradeResult; mock: boolean };
+type GradeOutcome = { grade: GradeResult; mock: boolean };
 
 export function useGrade() {
   const [status, setStatus] = useState<GradeStatus>("idle");

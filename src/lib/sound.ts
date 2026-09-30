@@ -344,13 +344,6 @@ export function playClick(): void {
   taps([0]);
 }
 
-/** Soft double-tap — confirmations. */
-export function playSuccess(): void {
-  load();
-  if (!enabled) return;
-  taps([0, 0.055]);
-}
-
 /** Triple-tap roll for level-ups. */
 export function playLevelUp(): void {
   load();

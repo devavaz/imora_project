@@ -3,7 +3,6 @@ import "server-only";
 import { MAJORS } from "@/data/majors/majors";
 import type { ClusterSlug } from "@/data/majors/layout";
 import type {
-  AiExposure,
   Bilingual,
   MajorDetail,
   MajorFigure,
@@ -292,22 +291,3 @@ export async function getMajorDetail(id: string): Promise<MajorDetail | null> {
 export async function getClusterDetails(cluster: ClusterSlug): Promise<MajorDetail[]> {
   return [...(await loadCluster(cluster)).values()];
 }
-
-/**
- * How much of the map is researched. Derived, never typed — content/README.md
- * rule 4.
- */
-export async function getMajorDetailStats(): Promise<{
-  researched: number;
-  total: number;
-  sources: number;
-}> {
-  const all = (await Promise.all(CLUSTER_FILES.map(getClusterDetails))).flat();
-  return {
-    researched: all.length,
-    total: MAJORS.length,
-    sources: new Set(all.flatMap((d) => d.sources.map((s) => s.url))).size,
-  };
-}
-
-export type { AiExposure, MajorDetail, MajorFigure, MajorSource };

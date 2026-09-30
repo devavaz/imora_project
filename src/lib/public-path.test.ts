@@ -16,7 +16,6 @@ describe("isPublicPath", () => {
       "/drills/writing",
       "/drills/note-completion",
       "/courses",
-      "/roadmap",
       "/courses/listening",
       "/courses/listening/note-completion-basics",
       "/vocabulary",
@@ -47,6 +46,8 @@ describe("isPublicPath", () => {
       "/vocabulary/saved/review",
       "/ai",
       "/leaderboard",
+      // The daily Challenge needs an account, preview included.
+      "/roadmap",
       // Not the share *hub* — there isn't one, and /s alone is not a card.
       "/s",
       "/s/ABCDEFGH23456X/edit",

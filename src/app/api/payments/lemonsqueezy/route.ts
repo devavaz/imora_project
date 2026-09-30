@@ -4,9 +4,9 @@ import { db } from "@/lib/db";
 import {
   activateSubscriptionInTx,
   onProActivated,
-  isPlanId,
-  PLANS,
-  type PlanId,
+  isKnownPlanId,
+  planInfo,
+  type KnownPlanId,
 } from "@/lib/payments";
 import { UZS_PER_USD } from "@/lib/plans";
 import { apiError } from "@/lib/api-error";
@@ -42,7 +42,9 @@ type Outcome =
 //
 // Best practices:
 // - HMAC verification with timing-safe compare
-// - Validate plan against PLANS
+// - Validate plan against PLANS *or* LEGACY_PLANS: an order created before a
+//   plan came off sale must still activate when it is paid. What can
+//   be bought is create-order's job; this only honours orders we created.
 // - Idempotency check + activation + order status write in ONE transaction,
 //   so concurrent webhook retries can't double-activate (tx.get row-locks
 //   the order; the loser of the race sees status "completed" and no-ops)
@@ -70,11 +72,11 @@ export async function POST(req: Request) {
   const planRaw = customData?.plan;
   const orderId = customData?.order_id;
 
-  if (!uid || !isPlanId(planRaw)) {
+  if (!uid || !isKnownPlanId(planRaw)) {
     // Not our checkout (or test ping) — acknowledge so LS doesn't retry forever.
     return NextResponse.json({ ok: true });
   }
-  const plan: PlanId = planRaw;
+  const plan: KnownPlanId = planRaw;
 
   if (eventName !== "order_created" && eventName !== "subscription_created") {
     return NextResponse.json({ ok: true });
@@ -123,7 +125,7 @@ export async function POST(req: Request) {
       // convert roughly to USD for the LS checkout. Fail closed below 50% of
       // expected — ops can re-grant manually.
       if (typeof totalCents === "number" && totalCents > 0) {
-        const expectedUsdApprox = Math.round(PLANS[plan].amount / UZS_PER_USD);
+        const expectedUsdApprox = Math.round(planInfo(plan).amount / UZS_PER_USD);
         const paidUsd = totalCents / 100;
         if (expectedUsdApprox > 0 && paidUsd < expectedUsdApprox * 0.5) {
           return { kind: "underpaid", paidUsd, expectedUsdApprox };
@@ -177,7 +179,7 @@ export async function POST(req: Request) {
         onProActivated(uid, {
           plan,
           source: "lemonsqueezy",
-          amountSom: PLANS[plan].amount,
+          amountSom: planInfo(plan).amount,
         });
         return NextResponse.json({ ok: true, expiresAt: outcome.expiresAt });
     }

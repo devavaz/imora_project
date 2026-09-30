@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getCourse } from "@/data/courses/ielts-curriculum.server";
 import { skillSeoLabel } from "@/data/courses/ielts-curriculum";
 import { ogImages } from "@/lib/og";
+import { OG_LOCALE, pageLang } from "@/lib/seo";
 
 interface Props {
   params: Promise<{ skill: string; courseId: string }>;
@@ -16,9 +17,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { course } = found;
   const skillLabel = skillSeoLabel(skill);
   const title = `${course.title} — ${skillLabel}`;
+  const lang = pageLang(course.lang);
   const description =
     course.blurb ||
-    `Master ${skillLabel} with the ${course.title} course. ${course.lessons.length} lessons covering key strategies and practice.`;
+    (lang === "uz"
+      ? `${course.title}: ${skillLabel} boʻyicha ${course.lessons.length} ta dars.`
+      : `Master ${skillLabel} with the ${course.title} course. ${course.lessons.length} lessons covering key strategies and practice.`);
   const url = `https://imora.uz/courses/${skill}/${courseId}`;
 
   return {
@@ -30,6 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: `${title} | Imora`,
       description,
       url,
+      locale: OG_LOCALE[lang],
     },
   };
 }

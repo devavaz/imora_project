@@ -63,6 +63,40 @@ function PlaceholderScreen({ label, index }: { label: string; index: number }) {
   );
 }
 
+/** The frame alone, with no caption. The featured block on the feed stacks a
+ *  few of these; the permalink's gallery wraps each in a {@link PhoneMockup}. */
+export function PhoneFrame({
+  screen,
+  index,
+  className = "",
+}: {
+  screen: NewsScreen;
+  index: number;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`w-full max-w-[148px] rounded-[24px] bg-foreground p-[3px] shadow-[0_12px_28px_-14px_rgb(0_0_0/0.35)] ${className}`}
+    >
+      <div className="relative aspect-[9/19.5] w-full overflow-hidden rounded-[21px] bg-surface">
+        {screen.src ? (
+          <Image
+            src={screen.src}
+            alt={`${screen.label} screen`}
+            fill
+            sizes="148px"
+            className="object-cover"
+          />
+        ) : (
+          <PlaceholderScreen label={screen.label} index={index} />
+        )}
+        {/* Dynamic island, over either kind of screen. */}
+        <span className="absolute left-1/2 top-1.5 h-[9px] w-[30px] -translate-x-1/2 rounded-full bg-foreground" />
+      </div>
+    </div>
+  );
+}
+
 export default function PhoneMockup({
   screen,
   index,
@@ -72,29 +106,13 @@ export default function PhoneMockup({
 }) {
   return (
     <figure className="flex flex-col items-center">
-      <div className="w-full max-w-[148px] rounded-[24px] bg-foreground p-[3px] shadow-lg shadow-black/15">
-        <div className="relative aspect-[9/19.5] w-full overflow-hidden rounded-[21px] bg-surface">
-          {screen.src ? (
-            <Image
-              src={screen.src}
-              alt={`${screen.label} screen`}
-              fill
-              sizes="148px"
-              className="object-cover"
-            />
-          ) : (
-            <PlaceholderScreen label={screen.label} index={index} />
-          )}
-          {/* Dynamic island, over either kind of screen. */}
-          <span className="absolute left-1/2 top-1.5 h-[9px] w-[30px] -translate-x-1/2 rounded-full bg-foreground" />
-        </div>
-      </div>
+      <PhoneFrame screen={screen} index={index} />
 
-      <figcaption className="mt-2.5 max-w-[160px] text-center">
-        <span className="block text-[13px] font-bold text-foreground">
+      <figcaption className="mt-3.5 max-w-[160px] text-center">
+        <span className="block text-[13px] font-medium text-foreground">
           {screen.label}
         </span>
-        <span className="mt-0.5 block text-[11px] leading-snug text-muted">
+        <span className="mt-1 block text-xs leading-snug text-muted">
           {screen.caption}
         </span>
       </figcaption>

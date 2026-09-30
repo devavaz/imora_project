@@ -8,7 +8,6 @@
 import {
   canGradeToday,
   gradeDayKey,
-  nextGradeUsage,
   type GradeUsageDoc,
 } from "@/lib/grade-quota";
 
@@ -30,4 +29,3 @@ export function aiDailyLimit(isPro: boolean): number {
 
 export const aiDayKey = gradeDayKey;
 export const canAiToday = canGradeToday;
-export const nextAiUsage = nextGradeUsage;

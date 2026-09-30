@@ -21,6 +21,16 @@ describe("quickTask", () => {
     expect(quickTask({ ...ok, type: "vocab", title: "   " })?.title).toBe("Vocabulary review");
   });
 
+  it("marks a to-do, links it to the planner, and names it To-do when untitled", () => {
+    const gym = quickTask({ ...ok, title: "Gym", todo: true });
+    expect(gym).toMatchObject({ title: "Gym", todo: true, href: "/planner", custom: true });
+    // The skill stays one of the five, for readers that know only those.
+    expect(gym?.type).toBe("listening");
+    expect(quickTask({ ...ok, title: "", todo: true })?.title).toBe("To-do");
+    // Only a real `true` makes a to-do.
+    expect(quickTask({ ...ok, todo: "yes" })).not.toHaveProperty("todo");
+  });
+
   it("refuses anything the panel could not have sent", () => {
     for (const bad of [
       { ...ok, id: "a b" },

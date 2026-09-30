@@ -27,5 +27,3 @@ export const FLAGS = {
   /** Show the dev/credits banner under the navbar. */
   devBanner: flag("DEV_BANNER", false),
 } as const;
-
-export type FlagName = keyof typeof FLAGS;

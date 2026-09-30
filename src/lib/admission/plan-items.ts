@@ -110,11 +110,6 @@ export function lessonActionItems(blocks: AdmissionLessonBlock[]): PlanActionIte
   return items;
 }
 
-/** How many things this lesson asks the reader to do. */
-export function countLessonActions(blocks: AdmissionLessonBlock[]): number {
-  return lessonActionItems(blocks).length;
-}
-
 /**
  * `italy/apply-through-universitaly#1a2b3c4`.
  *
@@ -129,7 +124,7 @@ export function planItemKey(packageSlug: string, lessonSlug: string, id: string)
 
 const KEY_RE = /^([a-z0-9-]{1,64})\/([a-z0-9-]{1,96})#([a-z0-9]{1,12}(?:~\d{1,2})?)$/;
 
-export interface ParsedPlanItemKey {
+interface ParsedPlanItemKey {
   packageSlug: string;
   lessonSlug: string;
   id: string;

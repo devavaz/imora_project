@@ -15,16 +15,16 @@
 
 import { MAJORS } from "@/data/majors/majors";
 import { feedName } from "@/data/majors/feeds";
-import { say, type Bilingual, type Lang, type Major, type Subject } from "@/data/majors/layout";
+import { say, type Bilingual, type Major, type Subject } from "@/data/majors/layout";
 import { correlateVectors } from "@/lib/quiz/riasec";
 import { majorPosterior, majorShape, SUBJECT_IDS, type MajorAnswers } from "./quiz-model";
-import { allowedMajors, decodeMajors, routeOf, survives, yearsCeilingOf } from "./quiz-core";
+import { allowedMajors, decodeMajors, survives } from "./quiz-core";
 import { reachOf, type MajorAvailability, type Reach } from "./availability";
 
 // Exported only so the landing page's "85 → 6" / "6 best matches" copy can be
 // pinned against it in `landing-facts.test.ts` — nothing in this module reads
 // it as anything but the local constant it always was.
-export const SHOWN = 6;
+const SHOWN = 6;
 
 /**
  * Above this, two plates are the same finding twice.
@@ -76,7 +76,7 @@ function relax(constraints: readonly number[], step: Compromise): number[] {
  *
  * (Cabinet of Ministers Resolution No. 578, 13 September 2025.)
  */
-export const DTM = {
+const DTM = {
   mandatoryBlocks: 3,
   mandatoryQuestions: 10,
   mandatoryPoints: 1.1,
@@ -186,7 +186,7 @@ export interface MajorMatch {
   reach: Reach;
 }
 
-export interface MajorResult {
+interface MajorResult {
   matches: MajorMatch[];
   /** How many majors survived the reader's own constraints, before relaxing. */
   survivors: number;
@@ -367,7 +367,3 @@ export function fitsFromCode(code: string | null | undefined): Map<string, numbe
   for (const row of majorPosterior(run.answers)) out.set(row.id, matchPercent(row.fit));
   return out;
 }
-
-/** Re-exported so a caller can explain a filter without importing two modules. */
-export { routeOf, yearsCeilingOf };
-export type { Lang };

@@ -206,13 +206,15 @@ bounds the Gemini bill one link can run up.
   the account would read as a paying customer in the revenue tools. `grantProDays`
   extends from `max(now, existing expiry)` (so rewarding someone who already
   bought 6 months adds to it), only claims the `proPlan` slot when nothing
-  active is in it (overwriting `"6month"` would revoke the Admission Center,
-  since `hasAdmissionAccess` reads that field), and leaves lifetime accounts
+  active is in it (overwriting a paid plan id would make the account read as a
+  grant in the revenue tools), and leaves lifetime accounts
   alone entirely — writing them an expiry would take Pro *away*.
   `grant-days.test.ts` pins all four.
-- `INVITE_TRIAL_PLAN` / `INVITE_REWARD_PLAN` must never be `""`, `"6month"` or
-  `"lifetime"`, for that same `hasAdmissionAccess` reason. `config.test.ts`
-  asserts it against the real function.
+- `INVITE_TRIAL_PLAN` / `INVITE_REWARD_PLAN` must never be a catalog plan id,
+  `""` or `"lifetime"`: the revenue tools and `gradeTierOf` read `proPlan` to
+  tell a grant from a purchase. `config.test.ts` asserts it. (Since 2026-09-30
+  the Admission Center is every Pro account's, so it no longer depends on the
+  label.)
 - `InviteCapture` (root layout, inside `AuthProvider`) parks `?invite=` in
   **sessionStorage** and redeems it after sign-in — the link lands on a
   signed-out visitor almost every time. sessionStorage, not localStorage: an
@@ -228,8 +230,8 @@ Access rules live in `src/lib/pro/access.ts` (pure, no I/O). Server-side enforce
 
 - **Free**: 1 full test pack per catalog category (Cambridge / ZIM / Real-Exam / Gold / 101), 1 drill per question-type, 1 vocab card, 1 course per skill.
 - **Writing drills: one free topic, the drill reels' rule.** The Speaking room (formerly the Examiner room at `/examiner-room`) is now the daily Challenge's Speaking step, so it is Pro with the rest of the Challenge; the old URL redirects there. Each writing question type's first topic is free, and so is the first marked sample of each type (`src/lib/pro/writing.ts`). Locked topics appear in the reel with a Pro badge (`AccessBadge`) and open pricing when picked. The type page decides Pro on the server and passes `freeWritingContent(content)` to a free reader, so a locked topic arrives with its title but without its chart or questions.
-- **Pro only, no free sample**: the Roadmap and the universities list. `canUseProFeature()` (`src/lib/pro/session.ts`) decides on the server; a free reader gets `ProPreviewLock` — a blurred, inert preview under the paywall. The preview is cut down on purpose (no roadmap units, six university rows) because whatever it renders reaches the browser. Development always allows, as the test-pack gate does.
-- **Pro**: full library. `isProActive(profile)` checks `isPro === true` and `proExpiresAt` (missing expiry = lifetime). Plans are in `src/lib/plans.ts` (1/3/6 month, prices in UZS via LemonSqueezy).
+- **Pro only, no free sample**: the Roadmap and the universities list. `canUseProFeature()` (`src/lib/pro/session.ts`) decides on the server; a free reader gets `ProPreviewLock` — a blurred, inert preview under the paywall. The preview is cut down on purpose (no roadmap units, six university rows) because whatever it renders reaches the browser. Development always allows, as the test-pack gate does. `/admission/universities` is the exception to "decides on the server": the page is static (ISR, hourly) and carries only the six preview rows; `UniversitiesGate` fetches the full list from `GET /api/admission/universities`, which runs `canUseProFeature()` and answers a free reader 403 with no rows. The list ships without citations (`toListRow`); the dialog fetches one row's with `?id=`.
+- **Pro**: full library. `isProActive(profile)` checks `isPro === true` and `proExpiresAt` (missing expiry = lifetime). Plans are in `src/lib/plans.ts`: `PLANS` is what is on sale — 1 month (59 000), 3 months (149 000), 6 months (249 000) and 1 year (`12month`, 449 000, 365 days) — and every length is the same product, the Admission Center and consultant call included. `LEGACY_PLANS` (empty today) is where a length goes when it comes off sale: `isPlanId` is sale-only and gates `create-order`, while `isKnownPlanId` / `planInfo` also resolve legacy ids, so the webhook still activates an order created before the change and profiles keep a readable label. Card checkout needs one LemonSqueezy variant per plan — `LS_VARIANT_1MONTH`, `LS_VARIANT_3MONTH`, `LS_VARIANT_6MONTH`, `LS_VARIANT_12MONTH` — with no cross-plan fallback, so an unset `LS_VARIANT_12MONTH` fails the 1-year checkout with a 503 instead of charging another plan's price. The webhook checks the variant stored on the order, not a variant→plan map. The "from" figures on the profile, paywall, partners page and pricing metadata come from `LOWEST_PLAN_AMOUNT` / `LOWEST_MONTHLY_AMOUNT`, never typed.
 - Pro is enforced **server-side** on exam pages, audio API, and `/api/exams/submit`. Client-side `ProPaywall` and `ProExamGate` components are secondary UI only.
 - `node scripts/admin/set-admin.mjs <email-or-uid>` grants the `admin` custom claim for full access + admin panel.
 

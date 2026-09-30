@@ -1,10 +1,9 @@
 import { applyReferralDiscount } from "@/lib/referrals/codes";
 import { bestDiscount, type DiscountSource } from "@/lib/sale";
 
-export type ModalPlan = "1month" | "3month" | "6month";
+export type ModalPlan = "1month" | "3month" | "6month" | "12month";
 
-export const BASE_MONTHLY_PRICE = 59000;
-export const USD_EXCHANGE_RATE = 12500;
+const USD_EXCHANGE_RATE = 12500;
 
 /** sessionStorage key for a code entered before sign-in. */
 export const PENDING_REFERRAL_KEY = "imora.pendingReferralCode";
@@ -23,18 +22,29 @@ export function formatCurrency(amount: number) {
 /**
  * Launch offer. `totalPrice` is what a student actually pays (and what the
  * UzCard transfer + order record use); `listPrice` is the pre-offer anchor we
- * strike through. Keep the pair at exactly LAUNCH_OFF_PCT apart — the page
- * derives the percentage from the numbers, it never hard-codes "50%".
+ * strike through. The anchor is derived from the price, never typed: the
+ * price over (1 − LAUNCH_OFF_PCT), rounded to the thousand so'm, which keeps
+ * every card's "−N%" at exactly LAUNCH_OFF_PCT. The page derives the
+ * percentage from the numbers, it never hard-codes it.
  */
-export const LAUNCH_OFF_PCT = 50;
+export const LAUNCH_OFF_PCT = 70;
+
+function launchListPrice(totalPrice: number) {
+  return Math.round(totalPrice / (1 - LAUNCH_OFF_PCT / 100) / 1000) * 1000;
+}
+
+function planPrice(months: number, totalPrice: number) {
+  return { months, totalPrice, listPrice: launchListPrice(totalPrice) };
+}
 
 export const PLAN_PRICES: Record<
   ModalPlan,
   { months: number; totalPrice: number; listPrice: number }
 > = {
-  "1month": { months: 1, totalPrice: 59000, listPrice: 118000 },
-  "3month": { months: 3, totalPrice: 149000, listPrice: 298000 },
-  "6month": { months: 6, totalPrice: 249000, listPrice: 498000 },
+  "1month": planPrice(1, 59000),
+  "3month": planPrice(3, 149000),
+  "6month": planPrice(6, 249000),
+  "12month": planPrice(12, 449000),
 };
 
 /**
@@ -49,8 +59,6 @@ export function calculatePlanMetrics(planId: ModalPlan, discountPct = 0) {
     discountAmount,
     discountPct: appliedPct,
   } = applyReferralDiscount(catalogPrice, discountPct);
-  const regularPrice = BASE_MONTHLY_PRICE * months;
-  const savings = regularPrice - totalPrice;
   const monthlyEquivalent = Math.round(totalPrice / months);
   const usdAmount = Math.round(totalPrice / USD_EXCHANGE_RATE);
   // Off the list anchor, measured against what is actually charged — a teacher
@@ -65,8 +73,6 @@ export function calculatePlanMetrics(planId: ModalPlan, discountPct = 0) {
     listPrice,
     discountAmount,
     discountPct: appliedPct,
-    regularPrice,
-    savings,
     listSavings,
     offListPct,
     monthlyEquivalent,
@@ -76,7 +82,6 @@ export function calculatePlanMetrics(planId: ModalPlan, discountPct = 0) {
     formattedListPrice: formatCurrency(listPrice),
     formattedListSavings: formatCurrency(listSavings),
     formattedMonthly: formatCurrency(monthlyEquivalent),
-    formattedSavings: formatCurrency(savings),
   };
 }
 

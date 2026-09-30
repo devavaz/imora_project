@@ -80,7 +80,7 @@ const VALUE_THETA = 1.2;
  * channel where only seven of nine items are redundant is a different
  * correction from one applied to all nine.
  */
-export const SUBJECT_TWIN: Record<string, [string, number]> = {
+const SUBJECT_TWIN: Record<string, [string, number]> = {
   math: ["maths", 0.43],
   it: ["compute", 0.43],
   biology: ["lifesci", 0.43],
@@ -99,7 +99,7 @@ export const TWIN_OF: readonly (readonly [number, number] | null)[] = SUBJECT_ID
   },
 );
 
-export interface SimMajorReader {
+interface SimMajorReader {
   answers: MajorAnswers;
   /** True where the reader answered uniformly and is unrecoverable by anyone. */
   careless: boolean;

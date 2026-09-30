@@ -28,5 +28,3 @@ export function LessonPathSkeleton({ rows = 6 }: { rows?: number }) {
     </div>
   );
 }
-
-export default LessonPathSkeleton;

@@ -148,6 +148,7 @@ const DISCOVER_SCHEMA = obj({
       id: { type: "string", description: "short lowercase slug, e.g. kaist" },
       name: { type: "string" },
       city: { type: "string" },
+      country: { ...nullable("string"), description: "two-letter ISO country code, lowercase; null when the question already fixes the country" },
       domain: { type: "string", description: "the university's own domain, e.g. kaist.ac.kr" },
       ieltsBand: { type: "number", description: "the minimum IELTS Academic overall score the page states" },
       ieltsUrl: {

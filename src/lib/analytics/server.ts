@@ -34,7 +34,7 @@ const TIMEOUT_MS = 1500;
  * failure — callers treat analytics as best-effort, never as a step that can
  * fail a payment.
  */
-export async function trackServer(
+async function trackServer(
   event: AnalyticsEvent,
   uid: string,
   props?: AnalyticsProps,

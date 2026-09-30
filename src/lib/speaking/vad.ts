@@ -28,7 +28,7 @@ export interface SpeechSegment {
   speech: boolean;
 }
 
-export interface VadResult {
+interface VadResult {
   duration: number;
   /** Seconds per envelope sample. */
   hopSec: number;
@@ -40,7 +40,7 @@ export interface VadResult {
   flat: boolean;
 }
 
-export interface VadOptions {
+interface VadOptions {
   hopMs?: number;
   windowMs?: number;
   /**

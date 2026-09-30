@@ -95,14 +95,3 @@ export function markSeen(id: string) {
   }
   emit();
 }
-
-export function clearSeen() {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-    rawCache = undefined;
-    memory = null;
-  } catch {
-    memory = EMPTY;
-  }
-  emit();
-}

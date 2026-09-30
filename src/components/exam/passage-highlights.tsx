@@ -41,7 +41,7 @@ import {
 
 export type HighlightColor = "yellow" | "crimson" | "teal";
 
-export interface PassageHighlight {
+interface PassageHighlight {
   /** Shared by every block-slice of one selection — removal is by group. */
   id: string;
   blockId: string;
@@ -66,7 +66,7 @@ export const COLOR_CLASS: Record<HighlightColor, string> = {
  * Unmatched markers are left as literal text. Italic uses `_` so it never
  * collides with bold's `**`.
  */
-export function stripMarkers(raw: string): {
+function stripMarkers(raw: string): {
   display: string;
   bold: Array<[number, number]>;
   italic: Array<[number, number]>;
@@ -131,7 +131,7 @@ export function selectionToParts(
   return parts;
 }
 
-export interface PassageHighlightsApi {
+interface PassageHighlightsApi {
   highlights: PassageHighlight[];
   /** Attach to the scrolling passage pane (the element `paneRef` points at). */
   onMouseUp: (e: React.MouseEvent) => void;

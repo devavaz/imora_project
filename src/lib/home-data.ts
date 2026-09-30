@@ -26,7 +26,7 @@ import {
 import { addCalendarDays, localDateString, profileTimeZone } from "@/lib/local-day";
 import { weeklyXp as sumWeeklyXp } from "@/lib/daily-xp";
 
-export type HomePayload = {
+type HomePayload = {
   profile: Record<string, unknown>;
   activeCourse: Record<string, unknown> | null;
   dailyActivity: { problemsSolved: number; lessonsCompleted: number };

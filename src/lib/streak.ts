@@ -22,7 +22,7 @@ export type StreakData = {
   lastLoginDate?: unknown;
 };
 
-export type StreakOutcome = {
+type StreakOutcome = {
   /** Streak was already advanced for `today` — no writes needed. */
   alreadyTracked: boolean;
   streak: number;
@@ -204,7 +204,7 @@ export type ClaimData = StreakData & {
   claimedRewards?: unknown;
 };
 
-export type DailyRewardState = {
+type DailyRewardState = {
   /** Stored streak — what the counter shows right now. */
   currentStreak: number;
   /**
@@ -276,4 +276,4 @@ export function dailyRewardState(
  * Day index for the progressive daily-reward track (1–28, then cycles).
  * Prefer `rewardPhaseForStreak` from `@/lib/daily-rewards` when you need length + label.
  */
-export { rewardDayOfCycle, rewardPhaseForStreak } from "@/lib/daily-rewards";
+export { rewardDayOfCycle } from "@/lib/daily-rewards";

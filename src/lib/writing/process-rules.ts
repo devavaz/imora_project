@@ -13,7 +13,7 @@
 
 import type { ProcessLayout, ProcessSpec } from "./visuals";
 
-export const PROCESS_LAYOUTS: readonly ProcessLayout[] = [
+const PROCESS_LAYOUTS: readonly ProcessLayout[] = [
   "linear",
   "snake",
   "vertical",
@@ -105,12 +105,4 @@ export function layoutInventory(specs: readonly ProcessSpec[]): { layout: Proces
   return [...counts.entries()]
     .map(([layout, count]) => ({ layout, count, share: specs.length ? count / specs.length : 0 }))
     .sort((a, b) => b.count - a.count || PROCESS_LAYOUTS.indexOf(a.layout) - PROCESS_LAYOUTS.indexOf(b.layout));
-}
-
-/** The layouts a new set should reach for: the least used, rarest first. */
-export function underusedLayouts(specs: readonly ProcessSpec[]): ProcessLayout[] {
-  return layoutInventory(specs)
-    .slice()
-    .reverse()
-    .map((r) => r.layout);
 }

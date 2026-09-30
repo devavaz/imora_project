@@ -64,8 +64,6 @@ import {
   FIELD_FACETS,
   FIELD_RIASEC,
   TYPES,
-  type FacetId,
-  type RiasecType,
 } from "@/data/kasb/quiz";
 import type { FieldSlug } from "@/data/kasb/layout";
 
@@ -201,7 +199,7 @@ const SCENE_CARDS: { card: number; facet: number }[] = CARDS.flatMap((card, inde
     : [],
 );
 
-export type FieldPosterior = {
+type FieldPosterior = {
   slug: FieldSlug;
   /** `P(this field | answers)`, over the 55. Ranks. */
   p: number;
@@ -288,18 +286,6 @@ export function fieldPosterior(answers: DraftAnswers): FieldPosterior[] {
 }
 
 /**
- * The reader's own six type scores, as the model reads them.
- *
- * Kept so the compass and the Holland code stay a plain read of the answers —
- * they are a picture of the person, not of the ranking, and a dial driven by a
- * posterior over fields would move for reasons the reader cannot see.
- */
-export function facetOf(card: number): FacetId | null {
-  const found = SCENE_CARDS.find((s) => s.card === card);
-  return found ? FACET_IDS[found.facet] : null;
-}
-
-/**
  * What a field predicts a reader would answer to each of the twenty-four
  * items — the model's whole picture of that field.
  *
@@ -311,4 +297,3 @@ export function fieldTarget(slug: FieldSlug): number[] {
 }
 
 export { FACET_IDS, TARGET as FIELD_TARGETS };
-export type { RiasecType };

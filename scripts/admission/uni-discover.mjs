@@ -51,9 +51,24 @@ const country = (args.rest.find((a) => !a.startsWith("--")) || "").toLowerCase()
 const limit = args.limit || 12;
 const lowBand = args.rest.includes("--low-band");
 
-if (!COUNTRY_CODES.includes(country)) {
+/* `--major=<ISCED-F code>` swaps the question from "which universities in this
+   country" to "which universities, anywhere on the list, teach THIS field in
+   English" — the way a /majors plate with no university behind it gets one.
+   The target keeps `focus` so research lists that programme first. */
+const majorCode = (args.rest.find((a) => a.startsWith("--major=")) || "").slice(8);
+const iscedFile = path.join(HERE, "../lib/isced-codes.json");
+const majorEntry = majorCode
+  ? readJson(iscedFile, []).find((e) => e.code === majorCode)
+  : null;
+
+if (majorCode && !majorEntry) {
+  console.error(`--major=${majorCode} is not a code in scripts/lib/isced-codes.json`);
+  process.exit(1);
+}
+if (!majorEntry && !COUNTRY_CODES.includes(country)) {
   console.error(
     `usage: node scripts/admission/uni-discover.mjs <country> [--limit=n]\n` +
+      `       node scripts/admission/uni-discover.mjs --major=<isced> [--limit=n]\n` +
       `countries: ${COUNTRY_CODES.join(" ")}`,
   );
   process.exit(1);
@@ -77,8 +92,13 @@ can find that meet it.
 `
   : "";
 
-const prompt = `Use web search to list up to ${limit} universities in the country with ISO code "${country}"
-that teach BACHELOR'S degrees in ENGLISH, admit international students from outside the EU,
+const scope = majorEntry
+  ? `universities in any of these countries (ISO codes): ${COUNTRY_CODES.join(", ")}
+that teach an English-taught BACHELOR'S degree in "${majorEntry.majors.join('" or "')}" (ISCED-F ${majorEntry.code}, ${majorEntry.cluster})`
+  : `universities in the country with ISO code "${country}"
+that teach BACHELOR'S degrees in ENGLISH`;
+
+const prompt = `Use web search to list up to ${limit} ${scope}, admit international students from outside the EU,
 and ACCEPT IELTS Academic as proof of English, with a minimum score stated on their own website.
 Leave out any university that accepts only TOEFL, Duolingo, PTE or its own English test.
 ${lowBandAsk}
@@ -87,19 +107,19 @@ universities, well-known private universities, and technical universities. Exclu
 schools, foundation-year providers, agency "study centres", and campuses that only teach
 master's degrees.
 
-For each one give its name in English, the city, its OFFICIAL domain — the university's own
+For each one give its name in English, the city,${majorEntry ? " its two-letter ISO country code," : ""} its OFFICIAL domain — the university's own
 website, not a portal, ranking site or agency page — the minimum IELTS Academic overall score,
 and the URL of the page ON THAT DOMAIN where the score is stated.
 
 Answer with ONLY this JSON, no commentary:
 
-{"universities":[{"id":"short-lowercase-slug","name":"…","city":"…","domain":"example.edu","ieltsBand":6,"ieltsUrl":"https://example.edu/admissions/english"}]}
+{"universities":[{"id":"short-lowercase-slug","name":"…","city":"…",${majorEntry ? '"country":"xx",' : ""}"domain":"example.edu","ieltsBand":6,"ieltsUrl":"https://example.edu/admissions/english"}]}
 
 The id is a short slug a human would recognise ("tum", "sapienza", "kaist"), lowercase letters,
 digits and hyphens only.`;
 
 /* Every university already on the list, so the answer is spent on new ones. */
-const known = store.targets.filter((t) => t.country === country).map((t) => t.name);
+const known = store.targets.filter((t) => majorEntry || t.country === country).map((t) => t.name);
 const exclude = known.length
   ? `\n\nAlready on the list — do NOT include these again:\n${known.map((n) => `- ${n}`).join("\n")}`
   : "";
@@ -114,6 +134,8 @@ const answer = runResearchJson(prompt + exclude, {
       const name = String(u.name ?? "").trim();
       const city = String(u.city ?? "").trim();
       const domain = String(u.domain ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "");
+      const found = majorEntry ? String(u.country ?? "").trim().toLowerCase() : country;
+      if (!COUNTRY_CODES.includes(found)) throw new Error(`universities[${i}].country "${u.country}" is not a supported country`);
       if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`universities[${i}].id "${u.id}" is not a slug`);
       if (!name || !city) throw new Error(`universities[${i}] is missing name or city`);
       if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) throw new Error(`universities[${i}].domain "${u.domain}" is not a domain`);
@@ -128,11 +150,12 @@ const answer = runResearchJson(prompt + exclude, {
         id,
         name,
         city,
-        country,
+        country: found,
         domain,
         ieltsUrl,
-        packageSlug: packageSlugFor(country) ?? undefined,
+        packageSlug: packageSlugFor(found) ?? undefined,
         ...(lowBand ? { lowBand: true } : {}),
+        ...(majorEntry ? { focus: majorEntry.majors.join(" / "), focusIsced: majorEntry.code } : {}),
       };
     });
   },
@@ -198,7 +221,7 @@ for (const found of answer) {
   domains.add(found.domain);
 }
 
-console.log(`discover ${country} — model ${researchModel()}`);
+console.log(`discover ${majorEntry ? `major ${majorCode}` : country} — model ${researchModel()}`);
 for (const t of added) console.log(`+ ${t.id.padEnd(16)} ${t.name} (${t.domain})`);
 if (skipped.length) console.log(`· already listed: ${skipped.join(", ")}`);
 for (const d of dropped) console.log(`✗ ${d}`);

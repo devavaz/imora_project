@@ -32,12 +32,12 @@
 
 import React, { memo, useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import {
-  Keyboard,
-} from "@phosphor-icons/react";
+import Image from "next/image";
+import { Keyboard } from "@phosphor-icons/react";
 
 import type { QuestionGroup, QuestionItem } from "@/data/cambridge/types";
 import { cn } from "@/lib/utils";
+import { canOptimizeExamImage } from "@/lib/exam-image";
 import { parseStyledTitle, styledTitleClass } from "@/lib/title-style";
 import { AdminImageSlot } from "@/components/AdminImageSlot";
 // Import helpers from leaf modules — not the `reading-questions` barrel — so
@@ -94,7 +94,7 @@ const CD = {
 /** Widest the player lets body content run before it stops growing. */
 const CD_COL = "max-w-[1154px]";
 
-export type CdQuestionsProps = {
+type CdQuestionsProps = {
   group: QuestionGroup;
   answers: Record<number, AnswerValue>;
   onAnswer: (qNum: number, value: AnswerValue) => void;
@@ -820,7 +820,7 @@ function CdLabelMatrix({
               <th
                 key={L}
                 className={cn(
-                  "border-b px-[16px] pb-[10px] text-center font-bold",
+                  "border-b px-[10px] pb-[10px] text-center font-bold",
                   i === 0 && "border-l",
                 )}
                 style={{ borderColor: CD.rule }}
@@ -845,7 +845,7 @@ function CdLabelMatrix({
                   scope="row"
                   onClick={() => setActiveQuestion(item.number)}
                   className={cn(
-                    "whitespace-nowrap py-[14px] pr-[44px] text-left font-normal",
+                    "whitespace-nowrap py-[14px] pr-[28px] text-left font-normal",
                     !last && "border-b",
                   )}
                   style={{ borderColor: CD.rule }}
@@ -857,17 +857,16 @@ function CdLabelMatrix({
                     <span>{item.prompt}</span>
                   </span>
                 </th>
-                {letters.map((L, ci) => {
+                {letters.map((L) => {
                   const isRight =
                     submitted && isAnswerCorrect(L, correct);
                   return (
                     <td
                       key={L}
                       className={cn(
-                        "px-[16px] text-center align-middle",
+                        "px-[10px] text-center align-middle",
                         !last && "border-b",
-                        ci === 0 && "border-l",
-                        ci > 0 && "border-l",
+                        "border-l",
                       )}
                       style={{ borderColor: CD.rule }}
                     >
@@ -955,9 +954,22 @@ function CdImage({
       </div>
     );
   }
+  // Through the optimizer at the column's width (the exam column tops out
+  // near 800px; a phone gets its own width) instead of the scan-sized
+  // original. Quality 90: these are labels and axis figures, and 75 softens
+  // small type. The width/height are only the placeholder's aspect ratio —
+  // `h-auto w-full` lets the real picture set its own.
   const img = (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={url} alt={alt} className="block h-auto w-full" />
+    <Image
+      src={url}
+      alt={alt}
+      width={1600}
+      height={1200}
+      sizes="(max-width: 832px) 100vw, 800px"
+      quality={90}
+      unoptimized={!canOptimizeExamImage(url)}
+      className="block h-auto w-full"
+    />
   );
   return slotId ? (
     <AdminImageSlot slotId={slotId}>{img}</AdminImageSlot>
@@ -1550,23 +1562,38 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
       // head the columns with prose; hand them to the shared surface instead.
       if (!letters.every((L) => /^[A-Z]$/.test(String(L).trim()))) break;
 
+      // The letters are drawn on the picture, so a box beneath the
+      // instructions has nothing to add: bare "A A / B B" rows are noise that
+      // shove the map below the fold, and a list of place names is the answer
+      // key sitting in the payload. A diagram's word bank is real content and
+      // stays.
+      const bareLetters = choices.every(
+        (c) => !c.text?.trim() || c.text.trim() === c.label,
+      );
+      const showOptions =
+        choices.length > 0 &&
+        !bareLetters &&
+        !(renderType === "map_labeling" && (mapImageUrl || group.imageUrl));
+
       return (
         <CdGroup group={group} showTitle>
-          {choices.length > 0 && (
+          {showOptions && (
             <CdOptionsList choices={choices} title={group.optionsTitle} />
           )}
           {/* Container query, not viewport: the same group renders in the wide exam
               column and in narrow cards (Challenge), where side by side clips the matrix. */}
           <div className="@container">
           <div className="flex flex-col gap-y-[24px] @[52rem]:flex-row @[52rem]:items-start @[52rem]:gap-x-[40px]">
-            <div className="min-w-0 @[52rem]:flex-[3_1_0%]">
+            <div className="min-w-0 @[52rem]:flex-[1_1_0%]">
               <CdImage
                 url={mapImageUrl || group.imageUrl}
                 slotId={adminSlotId}
                 alt={renderType === "map_labeling" ? "Map" : "Diagram"}
               />
             </div>
-            <div className="min-w-0 overflow-x-auto @[52rem]:flex-[2_0_0%]">
+            {/* Sized to the grid, not a fixed share: eight letter columns need
+                the room, and the map takes whatever is left. */}
+            <div className="min-w-0 max-w-full overflow-x-auto @[52rem]:flex-none">
               <CdLabelMatrix
                 items={group.items}
                 letters={letters}
@@ -1593,7 +1620,6 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
   // in our shared surface.
   return <QuestionRenderer {...props} />;
 }
-
 
 /**
  * Everything this component reads out of `answers`, `markedQuestions`,

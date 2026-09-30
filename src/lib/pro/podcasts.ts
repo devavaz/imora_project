@@ -12,7 +12,7 @@ const FREE_PACKS_TTL_MS = 60 * 60 * 1000;
  * Free podcast episode ids (one per BBC show, newest first). Cached with the
  * catalog so a hub paint and an episode page cannot disagree.
  */
-export async function getFreePodcastIds(): Promise<Set<string>> {
+async function getFreePodcastIds(): Promise<Set<string>> {
   const { getListenEpisodes } = await import("@/data/bbc/queries");
   const keys = await cached(
     "pro:free-podcast-ids",

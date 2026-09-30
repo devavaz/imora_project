@@ -32,14 +32,14 @@ const THROTTLE_MS = 1000;
 /** Idle re-write, so `secondsLeft` stays honest during a long think. */
 const HEARTBEAT_MS = 15_000;
 
-export type ExamDraftMeta = {
+type ExamDraftMeta = {
   /** Seconds left on the clock when the draft was written. */
   secondsLeft: number;
   /** Epoch ms of the write, used to age drafts out and to label the prompt. */
   savedAt: number;
 };
 
-export type ExamDraft<T> = T & ExamDraftMeta;
+type ExamDraft<T> = T & ExamDraftMeta;
 
 type StoredDraft<T> = ExamDraft<T> & { v: number };
 
@@ -78,7 +78,7 @@ function read<T>(key: string): ExamDraft<T> | null {
   }
 }
 
-export type UseExamDraftResult<T> = {
+type UseExamDraftResult<T> = {
   /**
    * The draft found at mount, or null when there is none.
    *

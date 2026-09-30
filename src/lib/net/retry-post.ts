@@ -17,7 +17,7 @@
  * twice to save somebody else's session.
  */
 
-export interface RetryPostOptions {
+interface RetryPostOptions {
   /** Attempts, not retries: 1 (the default) sends once and never retries. */
   attempts?: number;
   /** `fetch`'s own flag, for a request fired from a page that is unloading. */

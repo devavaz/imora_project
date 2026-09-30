@@ -11,9 +11,9 @@ const DOCS = [
   { key: "refund", label: "Refund Policy", href: "/refund-policy" },
 ] as const;
 
-export type LegalDocKey = (typeof DOCS)[number]["key"];
+type LegalDocKey = (typeof DOCS)[number]["key"];
 
-export type TocEntry = { id: string; title: string };
+type TocEntry = { id: string; title: string };
 
 /** Shared bullet style for legal lists — em-dash marker in muted ink. */
 export const legalLi = "flex gap-2.5 before:content-['—'] before:shrink-0 before:text-primary/60";

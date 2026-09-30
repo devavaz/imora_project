@@ -6,7 +6,14 @@ import index from "@content/admission/universities/index.json";
    client reference, not the object — `"gb" in COUNTRIES` was `false` in the
    production build and this validator rejected every row in the corpus. */
 import { isCountryCode } from "@/components/admission/country-meta";
-import type { SourceField, UniProgram, UniRow, UniSource } from "@/lib/admission/university-row";
+import {
+  toListRow,
+  type SourceField,
+  type UniListRow,
+  type UniProgram,
+  type UniRow,
+  type UniSource,
+} from "@/lib/admission/university-row";
 import { isMappedIsced } from "@/data/majors/isced";
 import { MOCK_UNIVERSITIES } from "@/data/admission/universities-mock";
 import { arr, nonEmpty, num, obj, oneOf, opt, str, ContentError } from "./validate";
@@ -21,7 +28,9 @@ import { applyDeadlineOverride, todayIso } from "@/lib/admission/university-dead
  * One static import rather than a per-file `import()`, because the screen it
  * feeds needs the whole corpus at once: `/admission/universities` filters and
  * sorts across every row in the browser, which is the entire argument for the
- * list over a card grid. A row with its citations is ~600 bytes.
+ * list over a card grid. The browser gets each row without its citations
+ * (`getUniversityListRows`); those come one university at a time
+ * (`getUniversitySources`), when its dialog opens.
  *
  * ## The sample fallback is the interesting part
  *
@@ -241,6 +250,30 @@ export async function getUniversitiesWithDeadlines(): Promise<{
       }) as UniRow;
     }),
   };
+}
+
+/**
+ * The rows as the list ships them — overrides applied first, so a hand-set
+ * deadline's replacement citation is counted in `sourceCount`, then trimmed
+ * by `toListRow`. What `/api/admission/universities` returns and what the
+ * page's free preview is cut from.
+ */
+export async function getUniversityListRows(): Promise<{
+  rows: UniListRow[];
+  source: "corpus" | "sample";
+}> {
+  const { rows, source } = await getUniversitiesWithDeadlines();
+  return { rows: rows.map(toListRow), source };
+}
+
+/**
+ * One row's citations, overrides applied — what the dialog's "Sources" list
+ * fetches. `null` when no row has that id; `[]` for a sample row.
+ */
+export async function getUniversitySources(id: string): Promise<UniSource[] | null> {
+  const { rows } = await getUniversitiesWithDeadlines();
+  const row = rows.find((r) => r.id === id);
+  return row ? (row.sources ?? []) : null;
 }
 
 /**

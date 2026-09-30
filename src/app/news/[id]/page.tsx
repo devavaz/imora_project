@@ -65,52 +65,65 @@ export default async function NewsPostPage({ params }: Props) {
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <Navbar />
-      <PageShell narrow as="main">
-        <BackToNews />
+      <PageShell narrow as="main" className="space-y-0">
+        <div className="pt-2 md:pt-6">
+          <BackToNews />
+        </div>
 
-        <article>
-          {/* Meta row */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <CategoryChip category={post.category} />
-            <span className="text-[11px] font-medium text-foreground/40">
-              {formatNewsDate(post.date)}
-            </span>
+        <article className="pt-8 md:pt-12">
+          <header>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <time
+                dateTime={post.date}
+                className="text-[13px] tabular-nums text-muted"
+              >
+                {formatNewsDate(post.date)}
+              </time>
+              <CategoryChip category={post.category} />
+            </div>
+
+            <h1 className="mt-4 text-balance text-[32px] font-semibold leading-[1.1] tracking-tight text-foreground md:text-5xl">
+              {post.title}
+            </h1>
+          </header>
+
+          <div className="mt-8 max-w-[62ch] space-y-5">
+            {paragraphs.map((para, i) => (
+              <p
+                key={i}
+                className={`text-[17px] leading-[1.7] ${
+                  i === 0 ? "text-foreground/85" : "text-foreground/70"
+                }`}
+              >
+                {para}
+              </p>
+            ))}
           </div>
-
-          <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-foreground md:text-3xl">
-            {post.title}
-          </h1>
-
-          {paragraphs.map((para, i) => (
-            <p key={i} className="mt-3 text-[15px] leading-relaxed text-foreground/70">
-              {para}
-            </p>
-          ))}
 
           {post.href && (
             <Link
               href={post.href}
-              className="btn-solid mt-5 inline-flex items-center px-4 text-sm font-bold"
+              className="btn-solid mt-8 inline-flex items-center px-5 text-sm font-semibold"
             >
               {post.hrefLabel ?? "Open"}
             </Link>
           )}
 
           {screens.length > 0 && (
-            <section className="mt-8">
-              <h2 className="text-[13px] font-black uppercase tracking-[0.14em] text-muted">
+            <section className="mt-14 border-t border-border pt-8 md:mt-20">
+              <h2 className="text-[13px] font-medium text-muted">
                 The screens
               </h2>
               {awaitingCaptures && (
-                <p className="mt-1 text-xs text-muted">
-                  Placeholders while the build is in flight — real captures
+                <p className="mt-2 max-w-[52ch] text-[13px] leading-relaxed text-muted">
+                  Placeholders while the build is in flight. Real captures
                   replace them here as each one lands.
                 </p>
               )}
               {/* Two up on a phone, the full row from md. Five 148px frames and
                   their gaps come to ~740px, which is what the 3xl column was
                   chosen to hold without a horizontal scroller. */}
-              <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-5">
+              <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 md:grid-cols-5">
                 {screens.map((screen, i) => (
                   <PhoneMockup key={screen.label} screen={screen} index={i} />
                 ))}

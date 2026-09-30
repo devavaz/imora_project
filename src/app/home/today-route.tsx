@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CalendarPlus, Check, CheckCircle, Circle, Compass } from "@phosphor-icons/react";
+import { ArrowRight, CalendarPlus, Check, CheckCircle, Circle, Compass, ListChecks } from "@phosphor-icons/react";
 import ProgressEdge from "@/components/home/progress-edge";
 import { SKILL } from "@/components/ui/skill";
 import type { PlanTask, TaskType } from "@/lib/planner/plan";
@@ -14,10 +14,18 @@ import { withPlanReturn } from "@/lib/plan-return";
  * restated here. This map used to be a hand-written third copy and had already
  * drifted (vocab carried BookOpen while `SKILL` carried Cards).
  */
-export const TASK_PRESENTATION: Record<TaskType, { label: string; icon: React.ElementType; tint: string }> =
+const TASK_PRESENTATION: Record<TaskType, { label: string; icon: React.ElementType; tint: string }> =
   Object.fromEntries(
     Object.entries(SKILL).map(([key, s]) => [key, { label: s.label, icon: s.icon, tint: s.glyph }]),
   ) as Record<TaskType, { label: string; icon: React.ElementType; tint: string }>;
+
+/** A reader's own to-do ("Gym") is not practice: neutral glyph, no skill name. */
+const TODO_PRESENTATION = { label: "To-do", icon: ListChecks, tint: "text-muted" };
+
+/** `type` stays a real skill on a to-do, so check `todo` before keying by it. */
+function presentation(task: PlanTask) {
+  return task.todo ? TODO_PRESENTATION : TASK_PRESENTATION[task.type];
+}
 
 /**
  * Neutral tile shell: one hairline, all four sides.
@@ -242,7 +250,7 @@ export default function TodayRoute({
           <>
             {nextTask ? (
               (() => {
-                const pres = TASK_PRESENTATION[nextTask.type];
+                const pres = presentation(nextTask);
                 const Icon = pres.icon;
                 return (
                   <Hero
@@ -308,7 +316,7 @@ export default function TodayRoute({
             {queued.length > 0 && (
               <ul className="mt-3 max-md:mt-2.5">
                 {queued.map((task, i) => {
-                  const pres = TASK_PRESENTATION[task.type];
+                  const pres = presentation(task);
                   const Icon = pres.icon;
                   const done = isTaskDone(task);
                   return (

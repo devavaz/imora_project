@@ -11,7 +11,7 @@
  * rather than be told.
  */
 
-export type GuidePart = {
+type GuidePart = {
   key: "field" | "proof" | "university" | "plan";
   title: string;
   /** What this paragraph has to do, in one sentence. */

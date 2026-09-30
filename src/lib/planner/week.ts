@@ -18,10 +18,10 @@ import { DateTime } from "luxon";
 import type { PlanItem, PlanLibrary } from "./library";
 import type { PlanTask, TaskMap, WeekSetup } from "./types";
 
-export const WEEK_LENGTH = 7;
+const WEEK_LENGTH = 7;
 /** The last two days of the week are mock days. */
-export const MOCK_DAYS = 2;
-export const PRACTICE_DAYS = WEEK_LENGTH - MOCK_DAYS;
+const MOCK_DAYS = 2;
+const PRACTICE_DAYS = WEEK_LENGTH - MOCK_DAYS;
 export const MAX_DRILLS_PER_DAY = 3;
 export const LISTENING_SECTIONS = [1, 2, 3, 4];
 export const READING_PASSAGES = [1, 2, 3];

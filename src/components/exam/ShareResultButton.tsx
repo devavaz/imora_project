@@ -62,7 +62,7 @@ function telegramShareUrl(url: string): string {
   return `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(SHARE_TEXT)}`;
 }
 
-export type ShareResultButtonProps = {
+type ShareResultButtonProps = {
   /** `module:source:activityType`, as `/api/exams/submit` minted it. */
   sessionKey: string | null;
   moduleLabel: string;

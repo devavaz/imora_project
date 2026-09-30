@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { COUNTRIES } from "@/components/admission/country-flags";
+import { toListRow } from "@/lib/admission/university-row";
 import { getUniversities, getUniversityStats } from "./universities";
 
 const INDEX = join(process.cwd(), "content/admission/universities/index.json");
@@ -90,5 +91,31 @@ describe("the sample fallback", () => {
     for (const row of rows) {
       for (const s of row.sources ?? []) expect(s.url.startsWith("https://")).toBe(true);
     }
+  });
+});
+
+/**
+ * What `/admission/universities` ships to the browser, measured on the real
+ * corpus. The citations are fetched one row at a time when a dialog opens, so
+ * the list must not carry them — and the point of that was bytes, so the
+ * saving is pinned too, not just the shape.
+ */
+describe("the list payload", () => {
+  const { rows } = getUniversities();
+  const list = rows.map(toListRow);
+
+  it("carries no citations, only how many there are", () => {
+    rows.forEach((row, i) => {
+      expect(list[i]).not.toHaveProperty("sources");
+      expect(list[i]).not.toHaveProperty("updated");
+      expect(list[i].sourceCount).toBe(row.sources?.length ?? 0);
+    });
+  });
+
+  it("is well under half the full rows' size", () => {
+    if (rows.length === 0) return;
+    const full = JSON.stringify(rows).length;
+    const trimmed = JSON.stringify(list).length;
+    expect(trimmed / full).toBeLessThan(0.5);
   });
 });

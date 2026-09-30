@@ -85,7 +85,10 @@ function warn(msg) { console.log(`  WARN:  ${msg}`); warnings++; }
  * A rule added after the corpus shipped: it stops a new draft, and only warns
  * on a published drill so `drills:audit` can still sweep what is left.
  */
-function draftErr(msg) { live ? warn(msg) : err(msg); }
+function draftErr(msg) {
+  if (live) warn(msg);
+  else err(msg);
+}
 
 // Top-level fields
 if (!raw.id)             err("missing id");

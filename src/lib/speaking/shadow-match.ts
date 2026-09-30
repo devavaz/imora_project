@@ -71,7 +71,7 @@ export interface ShadowMatch {
   thin: boolean;
 }
 
-export interface ShadowOptions {
+interface ShadowOptions {
   /**
    * How far either side of a model word the reader's voice still counts.
    *
@@ -170,7 +170,7 @@ export function matchShadow(
   };
 }
 
-export interface ShadowVerdict {
+interface ShadowVerdict {
   title: string;
   note: string;
   tone: "good" | "warn" | "bad";

@@ -26,7 +26,7 @@
 
 const KEY = "imora:speaking:last:v1";
 
-export interface DrillResult {
+interface DrillResult {
   /** ms epoch. */
   at: number;
   correct: number;
@@ -35,7 +35,7 @@ export interface DrillResult {
   unit: string;
 }
 
-export type ResultMap = Readonly<Record<string, DrillResult>>;
+type ResultMap = Readonly<Record<string, DrillResult>>;
 
 const EMPTY: ResultMap = Object.freeze({});
 
@@ -73,23 +73,7 @@ const emit = () => {
   for (const fn of listeners) fn();
 };
 
-const onStorage = (e: StorageEvent) => {
-  if (e.key === null || e.key === KEY) {
-    rawCache = undefined;
-    emit();
-  }
-};
-
-export function subscribe(onChange: () => void) {
-  if (listeners.size === 0) window.addEventListener("storage", onStorage);
-  listeners.add(onChange);
-  return () => {
-    listeners.delete(onChange);
-    if (listeners.size === 0) window.removeEventListener("storage", onStorage);
-  };
-}
-
-export function getSnapshot(): ResultMap {
+function getSnapshot(): ResultMap {
   if (memory) return memory;
   let raw: string | null = null;
   try {
@@ -102,10 +86,6 @@ export function getSnapshot(): ResultMap {
     value = parse(raw);
   }
   return value;
-}
-
-export function getServerSnapshot(): ResultMap {
-  return EMPTY;
 }
 
 /** Record a finished set. The newest result for a drill replaces the last. */
@@ -123,27 +103,4 @@ export function recordResult(slug: string, result: Omit<DrillResult, "at">) {
     memory = next;
   }
   emit();
-}
-
-/**
- * "2 days ago", and nothing finer.
- *
- * A drill result is not a timestamp anyone needs to the minute; what the
- * reader is asking is "is this still true of me?", which today / yesterday /
- * n days answers exactly. Computed from calendar days rather than elapsed
- * hours, so a set finished last night at 11pm reads "yesterday" this morning
- * rather than "today".
- */
-export function agoLabel(at: number, now = Date.now()): string {
-  const day = (t: number) => {
-    const d = new Date(t);
-    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-  };
-  const days = Math.round((day(now) - day(at)) / 86_400_000);
-  if (days <= 0) return "today";
-  if (days === 1) return "yesterday";
-  if (days < 7) return `${days} days ago`;
-  if (days < 14) return "last week";
-  if (days < 60) return `${Math.round(days / 7)} weeks ago`;
-  return "a while ago";
 }

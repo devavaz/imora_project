@@ -29,7 +29,7 @@ export type ChipSource = { kind: "pool" } | { kind: "slot"; qNum: number };
 /** Where a chip was released: a question slot, the palette (= unassign), or nowhere. */
 export type ChipTarget = { kind: "pool" } | { kind: "slot"; qNum: number } | null;
 
-export interface DragState {
+interface DragState {
   label: string;
   source: ChipSource;
   /** Viewport coords of the pointer. */
@@ -49,9 +49,9 @@ const AUTOSCROLL_EDGE = 76;
 const AUTOSCROLL_MAX_SPEED = 14;
 
 /** Marks a droppable question slot; the value is the question number. */
-export const SLOT_ATTR = "data-chip-slot";
+const SLOT_ATTR = "data-chip-slot";
 /** Marks the palette, droppable to send a chip back. */
-export const POOL_ATTR = "data-chip-pool";
+const POOL_ATTR = "data-chip-pool";
 
 function isScrollable(el: Element): boolean {
   const style = window.getComputedStyle(el);
@@ -82,7 +82,7 @@ function targetAt(x: number, y: number): ChipTarget {
   return null;
 }
 
-export interface UseChipDragOptions {
+interface UseChipDragOptions {
   /** Called when a chip is released over a valid target. */
   onDrop: (label: string, source: ChipSource, target: ChipTarget) => void;
   /** Called once a press has been promoted to a real drag. */

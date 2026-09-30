@@ -37,12 +37,12 @@ import { dayXpIncrement } from "@/lib/daily-xp";
  * timed yet, so the declared `minutes` stands in — this is what feeds the home
  * "Studied · 7 days" graph.
  */
-export const FALLBACK_LESSON_MINUTES = 10;
+const FALLBACK_LESSON_MINUTES = 10;
 
 /** A lesson cannot claim more study time than a long sitting. */
 const MAX_LESSON_MINUTES = 90;
 
-export interface AwardLessonInput {
+interface AwardLessonInput {
   uid: string;
   /** Namespaced completion key — build it with `@/lib/lessons/keys`. */
   key: string;
@@ -52,7 +52,7 @@ export interface AwardLessonInput {
   xp?: number;
 }
 
-export interface AwardLessonResult {
+interface AwardLessonResult {
   /** False when the lesson was already completed — nothing was written. */
   firstTime: boolean;
   xpEarned: number;
@@ -70,7 +70,7 @@ export interface AwardLessonResult {
   day: string;
 }
 
-export function lessonMinutes(minutes?: number | null): number {
+function lessonMinutes(minutes?: number | null): number {
   const n = Math.round(Number(minutes) || FALLBACK_LESSON_MINUTES);
   return Math.min(Math.max(1, n), MAX_LESSON_MINUTES);
 }

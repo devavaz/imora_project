@@ -194,7 +194,7 @@ function uid(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export type AddResult = "added" | "exists" | "full";
+type AddResult = "added" | "exists" | "full";
 
 export interface Removed {
   app: Application;
@@ -306,5 +306,3 @@ export function useApplications() {
     postMessage,
   };
 }
-
-export type ApplicationsApi = ReturnType<typeof useApplications>;

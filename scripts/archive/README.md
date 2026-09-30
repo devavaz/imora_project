@@ -19,6 +19,7 @@ nowhere else — there is no second archive under a domain folder.
 | `debug/` | Throwaway Firestore probes and a Playwright screenshot helper. `aq-shot.tmp.mjs` imports `playwright`, which is no longer a dependency — install it before running that one. |
 | `drills/reading-drills/` | The 2025 Wikipedia → reading-drill batch that produced the first reading-drill corpus. Superseded by `scripts/cambridge/gen-reading-drill.mjs`. |
 | `kasb/` | `count-jobs.ts` / `dump-all-jobs.ts`, two corpus probes. `dossier-tuning/` is the word-count and formatting experiment run against one career-map brief (`kasb/briefs/robotika/rob-bosh.md`) while the dossier length bands were being tuned — the rules that came out of it live in `scripts/kasb/bands.mjs`. |
+| `media/` | `build-landing-art` — pre-sized the feature-grid, habit and pillars renders to WebP. All three sections now draw inline or were removed, and the art was deleted on 2026-09-30. |
 | `tts/` | One-off batch passes over the drill corpus: `backfill-ring`, `batch-rewrite-beginner`, `batch-s1-note-fish`, `fix-details` (2026-09-26 detail pass: triple echoes, repeated answers) and `fix-spell-echo` (phone/postcode dictation pattern). Both read the pre-move `src/data/tts/scripts`. |
 | `vocab/` | `vocab-pools-to-json.mjs` (the move to `content/vocabulary/decks/`) and `check-ipa.mjs`, a one-time IPA audit. |
 

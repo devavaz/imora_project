@@ -12,6 +12,8 @@ import {
 } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { pricingHref } from "@/lib/pro/return-path";
+import { LOWEST_MONTHLY_AMOUNT } from "@/lib/plans";
+import { formatCurrency } from "@/app/pricing/config";
 import { cn } from "@/lib/utils";
 
 /**
@@ -160,7 +162,7 @@ export function ProPaywall({
           </p>
         )}
         <p className="mt-3 text-xs text-muted-foreground">
-          From 59 000 so&apos;m/month · 7-day refund
+          From {formatCurrency(LOWEST_MONTHLY_AMOUNT)} so&apos;m/month · 7-day refund
         </p>
         <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2">
           <Link

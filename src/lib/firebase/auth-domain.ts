@@ -17,8 +17,8 @@
  * iframe `https://localhost:3000` (no cert), and a remote imora host cannot be
  * framed from localhost for the same SAMEORIGIN reason.
  */
-export const FIREBASE_AUTH_HOSTING = "ielts-fc87f.firebaseapp.com";
-export const FIREBASE_AUTH_PUBLIC = "beta.imora.uz";
+const FIREBASE_AUTH_HOSTING = "ielts-fc87f.firebaseapp.com";
+const FIREBASE_AUTH_PUBLIC = "beta.imora.uz";
 
 export function resolveAuthDomain(): string {
   if (process.env.NODE_ENV !== "production") {

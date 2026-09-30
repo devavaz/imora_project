@@ -75,12 +75,12 @@ const DECK_FILES = {
   language: () => import("@content/vocabulary/decks/language.json"),
 } satisfies Record<string, () => Promise<{ default: unknown }>>;
 
-export type VocabDeckId = keyof typeof DECK_FILES;
+type VocabDeckId = keyof typeof DECK_FILES;
 
 /** Every authored deck id, in deck order. Excludes the personal "mine" deck. */
 export const VOCAB_DECK_IDS = Object.keys(DECK_FILES) as VocabDeckId[];
 
-export type VocabDeck = { id: string; words: VocabWord[] };
+type VocabDeck = { id: string; words: VocabWord[] };
 
 const validateWord = obj({
   word: nonEmpty,
@@ -136,7 +136,7 @@ export function loadDeck(id: string): Promise<VocabDeck> | null {
   return pending;
 }
 
-export function loadAllDecks(): Promise<VocabDeck[]> {
+function loadAllDecks(): Promise<VocabDeck[]> {
   return Promise.all(VOCAB_DECK_IDS.map((id) => loadDeck(id)!));
 }
 
@@ -179,7 +179,7 @@ async function buildCorpus(isPro: boolean): Promise<VocabCorpus> {
   return { decks: summaries, open, words };
 }
 
-export type VocabStats = {
+type VocabStats = {
   decks: Array<{ id: string; title: string; total: number }>;
   deckCount: number;
   /** Deck slots summed — what "words across the decks" means on a card. */
@@ -188,21 +188,6 @@ export type VocabStats = {
   distinctWords: number;
   maxDeck: number;
 };
-
-/**
- * What a caller shows when the corpus could not be read. Not a fallback the
- * loader ever returns — `getVocabStats` still throws, because a vocabulary
- * surface without a corpus is broken — but a surface where the decks are one
- * card among many (the dashboard) renders this instead of failing whole.
- */
-export const EMPTY_VOCAB_STATS: VocabStats = {
-  decks: [],
-  deckCount: 0,
-  totalSlots: 0,
-  distinctWords: 0,
-  maxDeck: 1,
-};
-
 let statsCache: Promise<VocabStats> | undefined;
 
 /** Deck sizes for summary cards. Derived from the files, never typed by hand. */

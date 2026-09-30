@@ -52,7 +52,7 @@ export function accessibleWords(
 }
 
 /** The same corpus, deduped to one card per headword — what a game deals. */
-export function useWordPool(): {
+function useWordPool(): {
   words: Word[];
   /** The reader's own saved list, passed back so callers that need to name a
    *  single deck do not have to instantiate `useSavedWords` a second time and

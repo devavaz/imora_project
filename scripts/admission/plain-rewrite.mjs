@@ -410,7 +410,12 @@ function foldMerged(lessons) {
       if (sources?.lessons?.[gone]) {
         const mine = (sources.lessons[lesson.slug] ??= []);
         const seen = new Set(mine.map((c) => c.url));
-        for (const c of sources.lessons[gone]) if (!seen.has(c.url)) mine.push(c), seen.add(c.url);
+        for (const c of sources.lessons[gone]) {
+          if (!seen.has(c.url)) {
+            mine.push(c);
+            seen.add(c.url);
+          }
+        }
         delete sources.lessons[gone];
       }
       console.log(`folded ${gone} into ${lesson.slug}`);

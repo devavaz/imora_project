@@ -2,15 +2,10 @@ import type { Metadata } from "next";
 
 import Navbar from "@/components/Navbar";
 import { PageShell } from "@/components/PageShell";
-import { ProPreviewLock } from "@/components/ProPreviewLock";
-import { UniversityList } from "@/components/admission/UniversityList";
+import { UniversitiesGate } from "@/components/admission/UniversitiesGate";
 import { UniversitiesHero } from "@/components/admission/universities-hero";
-import {
-  getUniversitiesWithDeadlines,
-  getUniversityStats,
-} from "@/lib/content/universities";
+import { getUniversityListRows, getUniversityStats } from "@/lib/content/universities";
 import { todayIso } from "@/lib/admission/university-deadline";
-import { canUseProFeature } from "@/lib/pro/session";
 
 /**
  * Indexing follows the corpus, not a comment.
@@ -36,18 +31,34 @@ export function generateMetadata(): Metadata {
 }
 
 /**
- * Rendered per request: the list is Pro-only, so the page reads the session
- * cookie. It used to be revalidated hourly and cost nothing to serve; that
- * ended with the gate. `setDeadlineOverride` still drops the cached read.
+ * Static, regenerated hourly. The list is Pro-only, and this used to read the
+ * session cookie to decide — which made every visit a server render that
+ * shipped all ~550 rows with their citations (~1.2 MB of JSON) and showed
+ * `loading.tsx` first, on every open, because the client router does not keep
+ * a dynamic page between navigations.
+ *
+ * Nothing here depends on who is asking any more. The page carries the hero
+ * and the free preview (the first `PREVIEW_ROWS` rows, trimmed); a Pro
+ * reader's full list is fetched by `UniversitiesGate` from
+ * `/api/admission/universities`, which runs the same `canUseProFeature()`
+ * gate. So the full list never enters the static HTML or RSC payload. Do not
+ * call `cookies()` / `getUser()` / `canUseProFeature()` from here: that makes
+ * the page dynamic again.
+ *
+ * Deadline overrides reach the preview through the hourly revalidate and the
+ * `revalidatePath` in `setDeadlineOverride`; the Pro list reads them per
+ * request through the API.
  */
+export const revalidate = 3600;
+
 const PREVIEW_ROWS = 6;
 
 export default async function UniversitiesPage() {
-  const { rows, source } = await getUniversitiesWithDeadlines();
+  const { rows, source } = await getUniversityListRows();
   const stats = getUniversityStats();
   /* Computed here, not in the client component: a date read in the browser
      can disagree with the one the HTML was rendered with, which is a
-     hydration mismatch. */
+     hydration mismatch. The full list gets its own from the API. */
   const today = todayIso();
 
   return (
@@ -55,16 +66,11 @@ export default async function UniversitiesPage() {
       <Navbar />
       <PageShell as="main">
         <UniversitiesHero universities={stats.universities} countries={stats.countries} />
-        {(await canUseProFeature()) ? (
-          <UniversityList universities={rows} sample={source === "sample"} today={today} />
-        ) : (
-          <ProPreviewLock
-            title="The universities list is Pro"
-            description="Entry band, tuition and the next application deadline for every university, in one comparable list."
-          >
-            <UniversityList universities={rows.slice(0, PREVIEW_ROWS)} sample={source === "sample"} today={today} />
-          </ProPreviewLock>
-        )}
+        <UniversitiesGate
+          preview={rows.slice(0, PREVIEW_ROWS)}
+          sample={source === "sample"}
+          today={today}
+        />
       </PageShell>
     </div>
   );

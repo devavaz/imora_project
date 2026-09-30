@@ -182,9 +182,6 @@ const SUBJECT_ELEVATION_SD = 0.75;
 export const MAJOR_IDS: readonly string[] = MAJORS.map((m) => m.id);
 export const FACET_IDS: readonly FacetId[] = FACETS.map((f) => f.id);
 export const SUBJECT_IDS: readonly Subject[] = Object.keys(SUBJECT_LABEL) as Subject[];
-
-const BY_ID = new Map(MAJORS.map((m) => [m.id, m]));
-
 /**
  * The three value cards: four of the six on each, every value appearing twice.
  *
@@ -389,13 +386,6 @@ const W_VALUE = BETA_VALUE / (VALUE_BLOCKS.length * meanInformation(VALUE_L, nul
  * asserts the calibration this buys rather than trusting it.
  */
 const TEMPERING = 0.3;
-
-export const CHANNEL_WEIGHTS = {
-  interest: W_INTEREST,
-  subject: W_SUBJECT,
-  value: W_VALUE,
-} as const;
-
 /* ── The posterior ─────────────────────────────────────────────────────── */
 
 /**
@@ -420,7 +410,7 @@ export function emptyAnswers(): MajorAnswers {
   };
 }
 
-export interface MajorPosterior {
+interface MajorPosterior {
   id: string;
   /** `P(this major | answers)` over whatever survived the filters. Ranks. */
   p: number;
@@ -466,7 +456,7 @@ function isAnswered(v: number | null | undefined, options: number): v is number 
  * name what it is holding; `w` is `live.length × grid × grid` weights summing
  * to one.
  */
-export interface Joint {
+interface Joint {
   live: number[];
   w: Float64Array;
   grid: number;
@@ -505,7 +495,7 @@ export function marginalOf(joint: Joint): Float64Array {
   return out;
 }
 
-export { INTEREST_L, SUBJECT_L, VALUE_L, ELEVATIONS };
+export { INTEREST_L, SUBJECT_L, VALUE_L };
 
 /** The weights the deck must apply too, or its entropy accounting is of a
  *  posterior the app never computes. */
@@ -628,9 +618,4 @@ export function majorPosterior(
       };
     })
     .sort((a, b) => b.p - a.p || MAJOR_IDS.indexOf(a.id) - MAJOR_IDS.indexOf(b.id));
-}
-
-/** The major behind an id, for callers that already hold a posterior row. */
-export function majorOf(id: string): Major | undefined {
-  return BY_ID.get(id);
 }

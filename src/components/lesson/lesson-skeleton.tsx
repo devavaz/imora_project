@@ -61,5 +61,3 @@ export function LessonSplitSkeleton() {
     </div>
   );
 }
-
-export default LessonSplitSkeleton;

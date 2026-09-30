@@ -16,7 +16,7 @@ import type { TimedSegment } from "@/data/bbc/timings";
  * test rather than a reader's dictation.
  */
 
-export interface DailyListening {
+interface DailyListening {
   day: number;
   drillId: string;
   questionType: string;
@@ -31,7 +31,7 @@ export interface DailyListening {
 }
 
 /** The line that carried one answer, and the seconds to replay it. */
-export interface AnswerClip {
+interface AnswerClip {
   from: number;
   to: number;
   text: string;

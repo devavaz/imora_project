@@ -37,7 +37,7 @@ const GRADE_TASK_TYPE = "Academic Writing Task 2 — introduction only";
  * between — so the sprint's receipt is the only one on the whole run, and
  * the only chance any of it has to be written down. See `task-player.tsx`.
  */
-export interface SprintRun {
+interface SprintRun {
   /** ms epoch the run opened, not the sprint — the whole session's clock. */
   startedAt: number;
   /** The earlier rounds' own numbers, filed alongside the sprint's. */

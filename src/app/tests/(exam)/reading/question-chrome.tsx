@@ -32,7 +32,7 @@ import { isAnswerCorrect, type AnswerValue } from "@/lib/scoring";
  *   option row       40px pitch, full-pane #e9e9e9 band on hover/selection
  *   current question 1px #568cc3 box around the number; others are bare
  */
-export const CD = {
+const CD = {
   /** Current-question outline + focus ring. Same blue as the navigator. */
   blue: "#568cc3",
   /** Selected / hovered option band. */

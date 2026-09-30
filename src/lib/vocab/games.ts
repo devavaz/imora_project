@@ -25,7 +25,7 @@ export type GameWord = {
   collocations: string[];
 };
 
-export type Rng = () => number;
+type Rng = () => number;
 
 /** Fisher–Yates over a copy. */
 export function shuffle<T>(items: readonly T[], rng: Rng = Math.random): T[] {
@@ -37,7 +37,7 @@ export function shuffle<T>(items: readonly T[], rng: Rng = Math.random): T[] {
   return out;
 }
 
-export type PickOptions = {
+type PickOptions = {
   /**
    * Word keys this game asked recently, most recent first — see ./seen.
    * Omit and the round is a plain random sample, which repeats.
@@ -140,7 +140,7 @@ function stemOf(word: string): string {
 /** How many letters an inflection may add to the stem. */
 const MAX_SUFFIX = 4;
 
-export type Gap = { before: string; answer: string; after: string };
+type Gap = { before: string; answer: string; after: string };
 
 /**
  * Cut the headword out of the sentence it was authored with.

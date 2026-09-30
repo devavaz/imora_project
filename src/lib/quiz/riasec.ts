@@ -22,11 +22,11 @@ import { TYPES, type RiasecProfile, type RiasecType } from "@/data/quiz/riasec";
 /* ── Vector helpers ────────────────────────────────────────────────────── */
 
 /** A profile as the six numbers, in hexagon order. */
-export function values(profile: RiasecProfile): number[] {
+function values(profile: RiasecProfile): number[] {
   return TYPES.map((t) => profile[t]);
 }
 
-export function mean(xs: readonly number[]): number {
+function mean(xs: readonly number[]): number {
   return xs.reduce((a, b) => a + b, 0) / xs.length;
 }
 

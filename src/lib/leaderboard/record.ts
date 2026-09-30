@@ -15,10 +15,10 @@
 
 import { db, type Tx } from "@/lib/db";
 import { txGetOrCreate } from "@/lib/db/store";
-import { DEFAULT_TIER, DIVISION_SIZE, divisionId, tierByKey } from "./leagues";
+import { DIVISION_SIZE, divisionId, tierByKey } from "./leagues";
 
 export const SCORES_COLLECTION = "leaderboard_scores";
-export const DIVISION_CURSOR_COLLECTION = "leaderboard_divisions";
+const DIVISION_CURSOR_COLLECTION = "leaderboard_divisions";
 
 /**
  * Most ranked XP one day can contribute. Roughly two full server-scored papers
@@ -40,7 +40,7 @@ export function scoreRef(seasonId: string, uid: string) {
   return db.collection(SCORES_COLLECTION).doc(scoreDocId(seasonId, uid));
 }
 
-export interface RankedXpInput {
+interface RankedXpInput {
   uid: string;
   displayName: string;
   /** Tier carried on the profile; season close is what moves it. */
@@ -53,7 +53,7 @@ export interface RankedXpInput {
   nowIso: string;
 }
 
-export interface RankedXpResult {
+interface RankedXpResult {
   ranked_xp: number;
   division_id: string;
   season_xp: number;
@@ -146,9 +146,4 @@ async function claimDivisionSlot(tx: Tx, seasonId: string, tier: string): Promis
   );
 
   return divisionId(tier, index);
-}
-
-/** The division a learner would land in before they have practised this season. */
-export function provisionalDivision(tier: string): string {
-  return divisionId(tierByKey(tier || DEFAULT_TIER).key, 1);
 }

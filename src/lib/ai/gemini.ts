@@ -45,7 +45,7 @@ export function _resetThinkingMemo(): void {
   accepted.clear();
 }
 
-export interface GeminiRequestBody {
+interface GeminiRequestBody {
   contents: unknown[];
   generationConfig?: Record<string, unknown>;
   [key: string]: unknown;

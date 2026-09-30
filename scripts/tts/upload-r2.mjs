@@ -11,6 +11,7 @@
  */
 import { readFileSync, readdirSync, existsSync, unlinkSync, rmSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
+import { createHash } from "node:crypto";
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { withLock } from "./lock.mjs";
 import { EPISODES_DIR, loadEpisodes, replaceAllEpisodes } from "../lib/tts-episodes.mjs";
@@ -229,7 +230,10 @@ for (const id of ids) {
       CacheControl: "public, max-age=31536000, immutable",
     }),
   );
-  const url = `${publicBase}/${key}`;
+  // The key is served `immutable` for a year, so a re-render at the same key
+  // would never reach a browser that already played it. The content hash in
+  // the query gives each render its own URL; R2 ignores the query.
+  const url = `${publicBase}/${key}?v=${createHash("md5").update(buf).digest("hex").slice(0, 8)}`;
   console.log(`✓  ${url}`);
 
   const patched = patchManifest(id, cleanId, url);

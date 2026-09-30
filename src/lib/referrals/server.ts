@@ -1,17 +1,15 @@
 import { db, type DocSnap } from "@/lib/db";
-import { isPlanId, isProActive, PLANS } from "@/lib/plans";
+import { isKnownPlanId, isProActive, planInfo } from "@/lib/plans";
 import {
   applyReferralDiscount,
   isValidReferralCodeFormat,
   normalizeReferralCode,
 } from "./codes";
 import {
-  TEACHER_PARTNER_TIER_DEFAULTS,
   type ReferralCodeDoc,
   type ReferralDoc,
   type TeacherEarnings,
   type TeacherPartnerDoc,
-  type TeacherPartnerTier,
   type TeacherStudentRow,
 } from "./types";
 
@@ -23,14 +21,14 @@ const ORDERS = "payment_orders";
 function planLabel(plan: string | null | undefined): string | null {
   if (!plan) return null;
   if (plan === "lifetime") return "Lifetime";
-  if (isPlanId(plan)) return PLANS[plan].label;
+  if (isKnownPlanId(plan)) return planInfo(plan).label;
   return plan;
 }
 
 function catalogAmountSom(plan: string | null | undefined, discountPct: number): number | null {
   if (!plan || plan === "lifetime") return null;
-  if (!isPlanId(plan)) return null;
-  return applyReferralDiscount(PLANS[plan].amount, discountPct).totalPrice;
+  if (!isKnownPlanId(plan)) return null;
+  return applyReferralDiscount(planInfo(plan).amount, discountPct).totalPrice;
 }
 
 function commissionFromAmount(amount: number, commissionPct: number): number {
@@ -47,15 +45,8 @@ function nowIso() {
   return new Date().toISOString();
 }
 
-export function partnerTierOrDefault(
-  tier: string | undefined,
-): TeacherPartnerTier {
-  if (tier === "tutor" || tier === "mentor" || tier === "studio") return tier;
-  return "tutor";
-}
-
 /** Look up an active (or any) code doc by normalized code. */
-export async function getReferralCodeDoc(
+async function getReferralCodeDoc(
   rawCode: string,
 ): Promise<ReferralCodeDoc | null> {
   const code = normalizeReferralCode(rawCode);
@@ -88,97 +79,7 @@ export async function getTeacherPartner(
   return snap.data() as TeacherPartnerDoc;
 }
 
-export type CreateTeacherPartnerInput = {
-  uid: string;
-  /** Optional; auto-generated from display name / uid if missing. */
-  code?: string;
-  tier?: TeacherPartnerTier;
-  displayName?: string;
-  /** Force overwrite existing partner/code mapping. */
-  force?: boolean;
-};
-
-/**
- * Create or update a teacher partner + code mapping.
- * Doc ids: teacher_partners/{uid}, referral_codes/{CODE}.
- */
-export async function createTeacherPartner(
-  input: CreateTeacherPartnerInput,
-): Promise<TeacherPartnerDoc> {
-  const uid = input.uid;
-  const tier = partnerTierOrDefault(input.tier);
-  const defaults = TEACHER_PARTNER_TIER_DEFAULTS[tier];
-  const existing = await getTeacherPartner(uid);
-
-  let code = normalizeReferralCode(input.code ?? existing?.code ?? "");
-  if (!code) {
-    // Fallback: first 6 of uid (not pretty — script should pass --code).
-    code = normalizeReferralCode(`T${uid.slice(0, 7)}`);
-  }
-  if (!isValidReferralCodeFormat(code)) {
-    throw new Error(
-      `Invalid referral code "${code}". Use 3–20 chars: A–Z, 0–9, hyphen.`,
-    );
-  }
-
-  // Ensure code not owned by someone else.
-  const codeSnap = await db.collection(CODES).doc(code).get();
-  if (codeSnap.exists) {
-    const owner = (codeSnap.data() as ReferralCodeDoc).teacherUid;
-    if (owner !== uid && !input.force) {
-      throw new Error(`Code ${code} is already used by another teacher.`);
-    }
-  }
-
-  // If teacher changes code, remove old mapping.
-  if (existing?.code && existing.code !== code) {
-    const old = await db.collection(CODES).doc(existing.code).get();
-    if (old.exists && (old.data() as ReferralCodeDoc).teacherUid === uid) {
-      await db.collection(CODES).doc(existing.code).delete();
-    }
-  }
-
-  const ts = nowIso();
-  const partner: TeacherPartnerDoc = {
-    uid,
-    code,
-    tier,
-    commissionPct: defaults.commissionPct,
-    discountPct: defaults.discountPct,
-    status: "active",
-    displayName: (input.displayName || existing?.displayName || "Teacher").trim(),
-    createdAt: existing?.createdAt ?? ts,
-    updatedAt: ts,
-  };
-
-  const codeDoc: ReferralCodeDoc = {
-    code,
-    teacherUid: uid,
-    discountPct: partner.discountPct,
-    commissionPct: partner.commissionPct,
-    tier: partner.tier,
-    status: partner.status,
-    displayName: partner.displayName,
-    updatedAt: ts,
-  };
-
-  const batch = db.batch();
-  batch.set(db.collection(PARTNERS).doc(uid), partner, { merge: true });
-  batch.set(db.collection(CODES).doc(code), codeDoc);
-  batch.set(
-    db.collection("profiles").doc(uid),
-    {
-      isTeacherPartner: true,
-      teacherPartnerCode: code,
-    },
-    { merge: true },
-  );
-  await batch.commit();
-
-  return partner;
-}
-
-export type ApplyReferralResult =
+type ApplyReferralResult =
   | {
       ok: true;
       code: string;
@@ -394,7 +295,7 @@ async function getProfilesByIds(ids: string[]): Promise<Map<string, DocSnap>> {
   return out;
 }
 
-export async function listTeacherStudents(
+async function listTeacherStudents(
   teacherUid: string,
   opts?: { commissionPct?: number; discountPct?: number; code?: string; limit?: number },
 ): Promise<TeacherStudentRow[]> {

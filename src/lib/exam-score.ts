@@ -12,8 +12,6 @@ import { collectEvidence } from "@/lib/drills-wire";
 import { scoreGroup, type AnswerValue } from "@/lib/scoring";
 import { listeningRawToBand, readingRawToBand } from "@/lib/ielts-bands";
 
-export type ExamModule = "reading" | "listening";
-
 export function normalizeAnswers(
   raw: unknown,
 ): Record<number, AnswerValue> | null {
@@ -45,7 +43,7 @@ function keyToMap(
   return map;
 }
 
-export interface ScoreExamResult {
+interface ScoreExamResult {
   correct: number;
   total: number;
   band: number | null;

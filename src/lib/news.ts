@@ -20,7 +20,7 @@ import { unreadPosts } from "./news-core";
  */
 
 /** localStorage key: JSON `string[]` of post ids already read on this device. */
-export const NEWS_SEEN_KEY = "imora.news.seen";
+const NEWS_SEEN_KEY = "imora.news.seen";
 
 /** Same-tab notification; cross-tab arrives as a native `storage` event. */
 const NEWS_READ_EVENT = "news-read";
@@ -42,7 +42,7 @@ function readSeen(): string[] {
  * it once on mount, before `markNewsRead` clears the list, so it can flag the
  * posts that were new *on arrival* rather than none of them.
  */
-export function unreadNewsIds(): string[] {
+function unreadNewsIds(): string[] {
   if (typeof window === "undefined") return [];
   return unreadPosts(NEWS, readSeen(), Date.now()).map((p) => p.id);
 }

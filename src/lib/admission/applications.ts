@@ -44,7 +44,7 @@ export type TaskKey =
   | "fee"
   | "submit";
 
-export interface TaskDef {
+interface TaskDef {
   key: TaskKey;
   label: string;
   hint: string;
@@ -59,7 +59,7 @@ export interface TaskDef {
  * down on the last day, and a deadline in the university's time zone can fall
  * the evening before in Tashkent.
  */
-export const TASKS: readonly TaskDef[] = [
+const TASKS: readonly TaskDef[] = [
   { key: "passport", label: "Passport valid", hint: "Valid for the whole first year of study", daysBefore: 90 },
   { key: "ielts", label: "IELTS result in hand", hint: "Official score at or above the entry band", daysBefore: 60 },
   { key: "transcript", label: "Transcript translated", hint: "Certified English translation of your grades", daysBefore: 45 },
@@ -396,7 +396,7 @@ export type CareerIndex = Record<
   { majors: { id: string; name: string }[]; jobs: CareerJob[] }
 >;
 
-export interface ProgramCareer {
+interface ProgramCareer {
   /** The university's own name for the programme. */
   name: string;
   /** The `/majors` plate it maps to, when it maps to one. */

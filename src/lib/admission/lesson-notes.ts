@@ -31,9 +31,7 @@ const PROGRESS_KEY = "imora.admission.progress.v1";
 /** Same-tab subscribers; the native `storage` event only fires cross-tab. */
 const PROGRESS_EVENT = "imora:admission-progress";
 
-export { MAX_NOTE_LENGTH };
-
-export function lessonKey(packageSlug: string, lessonSlug: string): string {
+function lessonKey(packageSlug: string, lessonSlug: string): string {
   return `${packageSlug}/${lessonSlug}`;
 }
 
@@ -60,7 +58,7 @@ function writeMap(key: string, map: Record<string, unknown>): void {
 }
 
 /** A stored note and when this device last wrote it. */
-export interface StoredNote {
+interface StoredNote {
   text: string;
   /** ISO stamp, or null for a note written before stamps existed. */
   at: string | null;
@@ -72,7 +70,7 @@ export interface StoredNote {
  * on load, which is the correct answer — the server copy can only exist if it
  * was written later, from a device that already had stamps.
  */
-export function readNote(packageSlug: string, lessonSlug: string): StoredNote {
+function readNote(packageSlug: string, lessonSlug: string): StoredNote {
   const value = readMap(NOTES_KEY)[lessonKey(packageSlug, lessonSlug)];
   if (typeof value === "string") return { text: value, at: null };
   if (value && typeof value === "object" && !Array.isArray(value)) {
@@ -85,7 +83,7 @@ export function readNote(packageSlug: string, lessonSlug: string): StoredNote {
   return { text: "", at: null };
 }
 
-export function writeNote(
+function writeNote(
   packageSlug: string,
   lessonSlug: string,
   text: string,
@@ -98,14 +96,14 @@ export function writeNote(
   writeMap(NOTES_KEY, map);
 }
 
-export function readProgress(): Record<string, boolean> {
+function readProgress(): Record<string, boolean> {
   const map = readMap(PROGRESS_KEY);
   const out: Record<string, boolean> = {};
   for (const [k, v] of Object.entries(map)) if (v === true) out[k] = true;
   return out;
 }
 
-export function setLessonDone(packageSlug: string, lessonSlug: string, done: boolean): void {
+function setLessonDone(packageSlug: string, lessonSlug: string, done: boolean): void {
   const map = readMap(PROGRESS_KEY);
   const k = lessonKey(packageSlug, lessonSlug);
   if (done) map[k] = true;
@@ -148,7 +146,7 @@ export function useAdmissionProgress() {
   return { progress, isDone, toggleDone };
 }
 
-export type NoteStatus = "idle" | "saving" | "saved" | "local";
+type NoteStatus = "idle" | "saving" | "saved" | "local";
 
 /**
  * Debounced autosave for one lesson's note. The textarea stays controlled by
