@@ -24,6 +24,8 @@ const SHOW_BADGE: Record<ShowKey, string> = {
   news: "text-rose-600",
   work: "text-violet-600",
   conversations: "text-amber-600",
+  easy: "text-emerald-600",
+  vocab: "text-teal-600",
 };
 
 /**

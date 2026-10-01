@@ -39,10 +39,17 @@ export function PodcastPlayer({
   audioRef,
   src,
   onTimeUpdate,
+  startAt = 0,
 }: {
   audioRef: React.RefObject<HTMLAudioElement | null>;
   src: string;
   onTimeUpdate: (seconds: number) => void;
+  /**
+   * Where the lesson starts (`lessonStart`): past the BBC's download line, the
+   * hello and the website plug. The player treats it as 0:00 — time, length,
+   * scrubber and "back 10s" all begin there — and never plays what is before it.
+   */
+  startAt?: number;
 }) {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -54,6 +61,19 @@ export function PodcastPlayer({
   /** Non-null while the user drags the scrubber — the thumb follows the drag, not the audio. */
   const [scrub, setScrub] = useState<number | null>(null);
 
+  // Open at the conversation, not the repeated intro — and come back to it
+  // rather than to the intro when an ended episode is played again.
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !startAt) return;
+    const jump = () => {
+      if (audio.currentTime < startAt - 0.5) audio.currentTime = startAt;
+    };
+    if (audio.readyState >= 1) jump();
+    else audio.addEventListener("loadedmetadata", jump, { once: true });
+    return () => audio.removeEventListener("loadedmetadata", jump);
+  }, [audioRef, startAt]);
+
   // Mirror the media element's state. Dictation seeks and re-rates the same
   // element, so listening beats tracking our own button presses.
   useEffect(() => {
@@ -61,6 +81,10 @@ export function PodcastPlayer({
     if (!audio) return;
 
     const syncTime = () => {
+      if (startAt && audio.currentTime < startAt - 0.5) {
+        audio.currentTime = startAt;
+        return;
+      }
       setCurrentTime(audio.currentTime);
       onTimeUpdate(audio.currentTime);
     };
@@ -110,7 +134,7 @@ export function PodcastPlayer({
       audio.removeEventListener("playing", onPlaying);
       audio.removeEventListener("canplay", onPlaying);
     };
-  }, [audioRef, onTimeUpdate]);
+  }, [audioRef, onTimeUpdate, startAt]);
 
   const toggle = useCallback(() => {
     const audio = audioRef.current;
@@ -124,9 +148,9 @@ export function PodcastPlayer({
       const audio = audioRef.current;
       if (!audio) return;
       const max = Number.isFinite(audio.duration) ? audio.duration : Infinity;
-      audio.currentTime = Math.min(Math.max(audio.currentTime + delta, 0), max);
+      audio.currentTime = Math.min(Math.max(audio.currentTime + delta, startAt), max);
     },
-    [audioRef],
+    [audioRef, startAt],
   );
 
   const cycleSpeed = useCallback(() => {
@@ -142,9 +166,11 @@ export function PodcastPlayer({
     audio.muted = !audio.muted;
   }, [audioRef]);
 
-  const shown = scrub ?? currentTime;
-  const pct = duration > 0 ? Math.min(shown / duration, 1) * 100 : 0;
-  const bufferedPct = duration > 0 ? Math.min(buffered / duration, 1) * 100 : 0;
+  // Everything on screen is lesson time: seconds since `startAt`.
+  const length = Math.max(0, duration - startAt);
+  const shown = scrub ?? Math.max(0, currentTime - startAt);
+  const pct = length > 0 ? Math.min(shown / length, 1) * 100 : 0;
+  const bufferedPct = length > 0 ? Math.min(Math.max(0, buffered - startAt) / length, 1) * 100 : 0;
 
   return (
     // The wrapper carries the page background so transcript lines slide out of
@@ -185,22 +211,22 @@ export function PodcastPlayer({
         </span>
         <Scrubber
           value={shown}
-          duration={duration}
+          duration={length}
           pct={pct}
           bufferedPct={bufferedPct}
           onScrub={setScrub}
           onCommit={(v) => {
             const audio = audioRef.current;
             if (audio) {
-              audio.currentTime = v;
-              setCurrentTime(v);
+              audio.currentTime = v + startAt;
+              setCurrentTime(v + startAt);
             }
             setScrub(null);
           }}
         />
         {/* Total runtime is the first thing to go when the bar gets narrow. */}
         <span className="hidden shrink-0 text-[11px] font-semibold tabular-nums text-muted-foreground/80 sm:inline">
-          {duration > 0 ? formatTime(duration) : "--:--"}
+          {length > 0 ? formatTime(length) : "--:--"}
         </span>
 
         <button

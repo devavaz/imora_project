@@ -40,16 +40,14 @@ export default function PodcastEpisodeLoading() {
             </div>
           </div>
 
-          {/* Transcript / Practice / Dictation / Vocabulary */}
-          <div className="flex w-fit gap-1 rounded-lg border border-border bg-secondary/70 p-1">
-            {[88, 72, 72, 84].map((w, i) => (
-              <div key={i} className="skeleton h-[30px] rounded-lg" style={{ width: w }} />
-            ))}
-          </div>
-
-          <section className="space-y-2">
-            <Bar className="h-3 w-20" />
-            <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+          {/* The practice card: tab strip header, transcript body */}
+          <section className="overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="flex gap-3 border-b border-border bg-secondary/30 px-4 py-3">
+              {[80, 52, 64, 68, 80].map((w, i) => (
+                <div key={i} className="skeleton h-4 rounded" style={{ width: w }} />
+              ))}
+            </div>
+            <div className="space-y-3 p-4 sm:p-5">
               {Array.from({ length: 8 }).map((_, i) => (
                 <Bar key={i} className={`h-3 ${i % 3 === 0 ? "w-4/5" : "w-full"}`} />
               ))}

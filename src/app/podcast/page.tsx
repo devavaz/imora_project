@@ -1,4 +1,6 @@
 import {
+  BookOpenText,
+  Plant,
   SquaresFour,
   Timer,
   Newspaper,
@@ -43,6 +45,8 @@ const SHOW_ICONS: Record<TabKey, PhIcon> = {
   news: Newspaper,
   work: Briefcase,
   conversations: Chats,
+  easy: Plant,
+  vocab: BookOpenText,
 };
 
 interface Props {

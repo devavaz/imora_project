@@ -18,6 +18,7 @@
  * Usage:
  *   npm run bbc:stamp-speakers
  *   npm run bbc:stamp-speakers -- --only=p0mmwhsn
+ *   npm run bbc:stamp-speakers -- --only=p0mmwhsn,p0ny0rsz   # bbc:align passes its whisper-only episodes
  *   npm run bbc:stamp-speakers -- --dry
  *   npm run bbc:stamp-speakers -- --no-upload
  *   npm run bbc:stamp-speakers -- --force   # restamp even files that already have speakers
@@ -70,7 +71,7 @@ const SPEAKERS = [
   "Announcer", "Narrator", "Narrator F", "Narrator M", "Woman",
   "Charlotte Stirling-Reed", "Dr Anne Fishel", "Ruth Alexander", "Sharon Wee",
   "Anjali Sharma", "Divya Arya", "Padma Joshi", "Lali", "Munna",
-  "Speaker 1", "Female voice (news intro)",
+  "Female voice (news intro)",
 ];
 
 const SPEAKER_LINE_RE =
@@ -98,6 +99,13 @@ function parseTurns(transcript) {
   for (const raw of decodeEntities(transcript).split("\n")) {
     const line = raw.trim();
     if (!line) continue;
+    // "Speaker 2:" or "Voice:" is one Gemini could not name (the announcer, an actor
+    // reading an example): no chip, and the label is not part of the speech.
+    const unnamed = line.match(/^(?:Speaker \d+|Voice):\s*(.*)$/);
+    if (unnamed) {
+      turns.push({ speaker: null, text: unnamed[1].trim() });
+      continue;
+    }
     const hit = names.find((n) => line.startsWith(n + ":") || line.startsWith(n + " "));
     if (hit) {
       const text = line.slice(hit.length).replace(/^:?\s*/, "").trim();
@@ -155,15 +163,15 @@ function assignSpeakers(segments, turns) {
       if (norm) ref.push({ norm, turnIndex: ti, speaker: turns[ti].speaker });
     }
   }
-  if (!ref.length) return { speakers: segments.map(() => null), matchRate: 0 };
+  if (!ref.length) return { wordSpeakers: segments.map((s) => s.words.map(() => null)), matchRate: 0 };
 
-  // Flatten hyp (Whisper) words, tagged with their segment index.
+  // Flatten hyp (Whisper) words, tagged with their segment and word index.
   const hyp = [];
   for (let si = 0; si < segments.length; si++) {
-    for (const w of segments[si].words) {
+    segments[si].words.forEach((w, wi) => {
       const norm = normalizeToken(w.word);
-      if (norm) hyp.push({ norm, segIndex: si });
-    }
+      if (norm) hyp.push({ norm, segIndex: si, wordIndex: wi });
+    });
   }
 
   // Skip the podcast cold-open / cross-promo montage (clips from OTHER episodes)
@@ -226,7 +234,12 @@ function assignSpeakers(segments, turns) {
   let matched = 0;
   let total = 0;
 
-  const votesBySeg = segments.map(() => new Map()); // segIndex -> (speaker -> count)
+  // Speaker per Whisper word, from the turn its match sits in. Per word, not
+  // per segment: a Whisper segment often runs across a turn change ("…a
+  // question for you. / Okay."), and a segment-level vote put the whole thing
+  // on one speaker and shifted every label after it by one line. A segment
+  // merged by an earlier stamp could then never be split again.
+  const wordSpeakers = segments.map((s) => s.words.map(() => null));
 
   for (let i = start; i < hyp.length; i++) {
     const norm = hyp[i].norm;
@@ -244,37 +257,58 @@ function assignSpeakers(segments, turns) {
     }
     if (found >= 0) {
       const sp = ref[found].speaker;
-      if (sp) {
-        const votes = votesBySeg[hyp[i].segIndex];
-        votes.set(sp, (votes.get(sp) || 0) + 1);
-      }
+      if (sp) wordSpeakers[hyp[i].segIndex][hyp[i].wordIndex] = sp;
       r = found + 1;
       matched++;
     }
   }
 
-  const speakers = votesBySeg.map((votes) => {
-    let best = null;
-    let bestN = 0;
-    for (const [sp, n] of votes) {
-      if (n > bestN) { best = sp; bestN = n; }
-    }
-    return best;
-  });
-
-  // Fill gaps: carry the last known speaker forward, then back-fill any leading nulls.
+  const flat = wordSpeakers.flat();
+  // Unmatched words belong to whoever was speaking; leading ones to the first voice.
   let last = null;
-  for (let i = 0; i < speakers.length; i++) {
-    if (speakers[i]) last = speakers[i];
-    else speakers[i] = last;
+  for (let i = 0; i < flat.length; i++) {
+    if (flat[i]) last = flat[i];
+    else flat[i] = last;
   }
-  let next = null;
-  for (let i = speakers.length - 1; i >= 0; i--) {
-    if (speakers[i]) next = speakers[i];
-    else speakers[i] = next;
+  const first = flat.find(Boolean) ?? null;
+  for (let i = 0; i < flat.length && !flat[i]; i++) flat[i] = first;
+  // A one- or two-word run between two stretches of the same voice is a stray
+  // match ("Neil" said by Sophie), not a turn — unless it is a whole sentence
+  // of its own: "Okay." between two of Neil's lines is Sophie answering.
+  const words = segments.flatMap((s) => s.words.map((w) => w.word));
+  const ends = (i) => i < 0 || /[.?!…]["')\]]*$/.test(words[i] ?? "");
+  for (let i = 0; i < flat.length; ) {
+    let j = i;
+    while (j < flat.length && flat[j] === flat[i]) j++;
+    const sentence = ends(i - 1) && ends(j - 1);
+    if (j - i <= 2 && !sentence && i > 0 && j < flat.length && flat[i - 1] === flat[j]) {
+      for (let k = i; k < j; k++) flat[k] = flat[i - 1];
+    }
+    i = j;
   }
+  let k = 0;
+  for (const words of wordSpeakers) for (let wi = 0; wi < words.length; wi++) words[wi] = flat[k++];
 
-  return { speakers, matchRate: total ? matched / total : 0 };
+  return { wordSpeakers, matchRate: total ? matched / total : 0 };
+}
+
+/** Cut each segment where its words change speaker. */
+function splitBySpeaker(segments, wordSpeakers) {
+  const out = [];
+  segments.forEach((seg, si) => {
+    let run = null;
+    seg.words.forEach((w, wi) => {
+      const sp = wordSpeakers[si][wi];
+      if (!run || run.speaker !== sp) {
+        run = { speaker: sp, start: w.start, end: w.end, text: "", words: [] };
+        out.push(run);
+      }
+      run.words.push(w);
+      run.end = w.end;
+    });
+  });
+  for (const seg of out) seg.text = seg.words.map((w) => w.word).join(" ");
+  return out;
 }
 
 /** Merge adjacent segments that share a speaker so each turn renders as one chip. */
@@ -343,9 +377,10 @@ if (!existsSync(TIMINGS_DIR)) {
 
 let files = readdirSync(TIMINGS_DIR).filter((f) => f.endsWith(".json"));
 if (only) {
-  files = files.filter((f) => f === `${only}.json`);
+  const ids = new Set(only.split(","));
+  files = files.filter((f) => ids.has(f.replace(/\.json$/, "")));
   if (!files.length) {
-    console.error(`✗ Local timings not found: ${only}.json`);
+    console.error(`✗ Local timings not found: ${only}`);
     process.exit(1);
   }
 }
@@ -381,15 +416,14 @@ for (const f of files) {
       continue;
     }
 
-    const { speakers, matchRate } = assignSpeakers(timing.segments, turns);
+    const { wordSpeakers, matchRate } = assignSpeakers(timing.segments, turns);
     if (matchRate < minMatch) {
       console.log(`  ⏭  ${id} — match ${(matchRate * 100).toFixed(1)}% < ${minMatch * 100}% (too paraphrased, leaving as-is)`);
       skipped++;
       continue;
     }
 
-    timing.segments.forEach((seg, i) => { seg.speaker = speakers[i]; });
-    timing.segments = mergeBySpeaker(timing.segments);
+    timing.segments = mergeBySpeaker(splitBySpeaker(timing.segments, wordSpeakers));
     timing.source = "whisper+speakers";
     timing.speakerMatchRate = Math.round(matchRate * 1000) / 1000;
 

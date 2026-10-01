@@ -23,6 +23,9 @@ const OUT = join(ROOT, "src/data/bbc/episodes-index.json");
 
 export function buildIndex() {
   return loadEpisodes()
+    // An episode synced with --no-transcribe waits here until backfill gives
+    // it text: listed, it would open onto an empty Transcript tab.
+    .filter((e) => (e.transcript ?? "").trim().length >= 300)
     .map((e) => ({
       id: e.id,
       show: e.show ?? "6min",

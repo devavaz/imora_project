@@ -181,8 +181,8 @@ export function ClozePractice({ items, episodeId }: { items: PracticeQuestion[];
   return (
     <div className="space-y-4">
       {isGapFill ? (
-        // All gap-fill items in a single card
-        <div className="rounded-2xl border border-border bg-card p-4 divide-y divide-border">
+        // All gap-fill items as one list
+        <div className="divide-y divide-border">
           {items.map((q, i) => (
             <div key={i} className={i > 0 ? "pt-4 mt-4" : ""}>
               <GapFillItem
@@ -196,7 +196,7 @@ export function ClozePractice({ items, episodeId }: { items: PracticeQuestion[];
         </div>
       ) : (
         items.map((q, i) => (
-          <div key={i} className="rounded-2xl border border-border bg-card p-4 space-y-3">
+          <div key={i} className={`space-y-3 ${i > 0 ? "border-t border-border pt-4" : ""}`}>
             {q.type === "multiple_choice" && (
               <MultipleChoiceItem
                 q={q}

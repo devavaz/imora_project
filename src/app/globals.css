@@ -1745,6 +1745,88 @@ body {
   .world-flight, .world-burst { display: none; }
 }
 
+/* ── The plane's flight down the journey — see landing/journey-flight.tsx ──
+   The plane and its contrail are positioned by script every frame; all that
+   lives here is their look and the note each panel is handed. The plane is
+   paper-white with a hairline edge and a sky-tinted shadow so it reads on
+   the white page as well as in the painted sky; the contrail is Telegram
+   blue ringed in white for the same reason. */
+/* Both are moved with transform/opacity only and promoted to their own
+   layers, so a frame of flight is a compositor move with no repaint. The
+   drop shadow is rasterised once with the layer, not per frame. */
+.journey-plane,
+.journey-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+.journey-plane { filter: drop-shadow(0 5px 6px rgba(6, 46, 101, 0.28)); }
+.journey-dot {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #2aabee;
+  box-shadow: 0 0 0 1.2px #fff;
+}
+
+/* One plane at a time: while the scrolling plane is out, the hero's looping
+   one fades away, and comes back when the reader returns to the top. */
+.world-flight,
+.world-burst { transition: opacity 0.4s ease-out; }
+.imora-landing[data-journey-live] .world-flight,
+.imora-landing[data-journey-live] .world-burst { opacity: 0; }
+
+/* The note is folded down to its tail until the plane lands on it, then pops
+   open from that corner with a soft overshoot. Scrolling back past the
+   step folds it away again — the plane picks it back up. */
+.flight-note {
+  opacity: 0;
+  transform: translateY(6px) scale(0.72);
+  transform-origin: 0% 100%;
+  transition: opacity 0.3s ease-out, transform 0.35s cubic-bezier(0.4, 0, 0.6, 1);
+  will-change: transform, opacity;
+}
+.flight-note-wrap[data-delivered] .flight-note {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.35s ease-out, transform 0.55s cubic-bezier(0.22, 1.18, 0.36, 1);
+}
+/* The text lands a beat after the bubble, so the pop reads as "a message
+   arrived" rather than "a box appeared". */
+.flight-bubble > span { opacity: 0; transition: opacity 0.15s; }
+.flight-note-wrap[data-delivered] .flight-bubble > span { opacity: 1; transition: opacity 0.35s ease-out 0.18s; }
+
+/* A ring of light where the plane touches down. */
+.flight-ring {
+  position: absolute;
+  left: -26px;
+  top: -26px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 18px rgba(255, 241, 194, 0.8), inset 0 0 12px rgba(255, 241, 194, 0.6);
+  opacity: 0;
+  pointer-events: none;
+}
+.flight-note-wrap[data-delivered] .flight-ring { animation: flightRing 0.9s cubic-bezier(0.2, 0.7, 0.3, 1); }
+@keyframes flightRing {
+  0% { opacity: 1; transform: scale(0.15); }
+  100% { opacity: 0; transform: scale(1.9); }
+}
+
+/* No flight under reduced motion — journey-flight.tsx renders nothing — so
+   every note is shown as an already-delivered message. */
+@media (prefers-reduced-motion: reduce) {
+  .flight-note,
+  .flight-bubble > span { opacity: 1; transform: none; transition: none; }
+  .flight-ring { display: none; }
+}
+
 /* ── Reading serif — essay/quote passages set like exam paper ── */
 .reading-serif {
   font-family: var(--font-reading), Georgia, serif;

@@ -15,9 +15,13 @@
  *   npm run bbc:align -- --show=6min --force --model=base
  *   npm run bbc:align -- --prefer-whisper --only=p0nsp28m
  *   npm run bbc:align -- --min-match=0.6 --model=small --only=p0ntzwl0
+ *   npm run bbc:align -- --engine=cpp --show=news        # whisper.cpp on the GPU, ~50× real time
  *
  * Writes local authoring cache + uploads to R2 (`bbc/timings/<id>.json`) when
  * R2 env vars are set (production source of truth). Skip upload with --no-upload.
+ *
+ * An episode with no transcript yet (synced with --no-transcribe) gets the
+ * Whisper text as its transcript in the same pass.
  *
  * Requires the `whisper` CLI (openai-whisper). Default model: base.
  */
@@ -27,7 +31,7 @@ import { resolve, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
-import { loadEpisodes } from "../lib/podcast-episodes.mjs";
+import { loadEpisodes, saveEpisode } from "../lib/podcast-episodes.mjs";
 
 const ROOT = resolve(dirname(new URL(import.meta.url).pathname), "../..");
 const TIMINGS_DIR = join(ROOT, "src/data/bbc/timings");
@@ -62,7 +66,7 @@ const SPEAKERS = [
   "Announcer", "Narrator", "Narrator F", "Narrator M", "Woman",
   "Charlotte Stirling-Reed", "Dr Anne Fishel", "Ruth Alexander", "Sharon Wee",
   "Anjali Sharma", "Divya Arya", "Padma Joshi", "Lali", "Munna",
-  "Speaker 1", "Female voice (news intro)",
+  "Female voice (news intro)",
 ];
 
 const SPEAKER_LINE_RE =
@@ -84,6 +88,9 @@ const minMatch = parseFloat(
 // Always use Whisper ASR text for karaoke (ignore published script alignment).
 const preferWhisper = args.includes("--prefer-whisper");
 const noUpload = args.includes("--no-upload");
+// "cpp" = whisper.cpp on the GPU (fast; needs ~/.whisper-models/ggml-<model>.en.bin
+// or WHISPER_CPP_MODEL); default "py" = openai-whisper.
+const engine = (args.find((a) => a.startsWith("--engine=")) || "").split("=")[1] || "py";
 
 /** Optional R2 client for production timings upload. */
 function getR2() {
@@ -161,6 +168,13 @@ function parseTurns(transcript) {
   for (const raw of decodeEntities(transcript).split("\n")) {
     const line = raw.trim();
     if (!line) continue;
+    // "Speaker 2:" or "Voice:" is one Gemini could not name (the announcer, an actor
+    // reading an example): no chip, and the label is not part of the speech.
+    const unnamed = line.match(/^(?:Speaker \d+|Voice):\s*(.*)$/);
+    if (unnamed) {
+      turns.push({ speaker: null, text: unnamed[1].trim() });
+      continue;
+    }
     const hit = names.find((n) => line.startsWith(n + ":") || line.startsWith(n + " "));
     if (hit) {
       const text = line.slice(hit.length).replace(/^:?\s*/, "").trim();
@@ -555,9 +569,73 @@ function downloadMp3(url, dest) {
   return dest;
 }
 
+/**
+ * whisper.cpp (`whisper-cli`) on the GPU — ~50× real time on an M3 against
+ * openai-whisper's ~6× on the CPU, which is the difference between an hour and
+ * a night for a catalogue. Its full JSON carries per-token times; this folds the
+ * tokens back into words (a token opening with a space starts a new word) and
+ * returns the openai-whisper shape the rest of this script reads.
+ */
+function runWhisperCpp(mp3Path, outDir, episodeId) {
+  const modelPath =
+    process.env.WHISPER_CPP_MODEL || join(process.env.HOME || "", ".whisper-models", `ggml-${model}.en.bin`);
+  if (!existsSync(modelPath)) throw new Error(`whisper.cpp model not found: ${modelPath}`);
+  console.log(`  ◔ whisper.cpp (${modelPath.replace(/^.*\//, "")})…`);
+  const base = join(outDir, `${episodeId}.cpp`);
+  // --threads=2 keeps a laptop cool through a long run (slower, not worse).
+  const threads = (args.find((a) => a.startsWith("--threads=")) || "").split("=")[1];
+  const cliArgs = ["-m", modelPath, "-f", mp3Path, "-l", "en", "-ojf", "-of", base, "-np"];
+  if (threads) cliArgs.push("-t", threads);
+  const result = spawnSync("whisper-cli", cliArgs, {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (result.status !== 0 || !existsSync(`${base}.json`)) {
+    console.error(result.stderr || result.stdout);
+    throw new Error(`whisper-cli failed (exit ${result.status})`);
+  }
+  const raw = JSON.parse(readFileSync(`${base}.json`, "utf8"));
+  const segments = [];
+  for (const seg of raw.transcription || []) {
+    const words = [];
+    for (const tok of seg.tokens || []) {
+      // Timing markers ([_BEG_], [_TT_240]) are tokens too, sometimes glued on.
+      const text = String(tok.text ?? "").replace(/\[_[A-Z]+_?\d*\]/g, "");
+      if (!text.trim()) continue;
+      const start = (tok.offsets?.from ?? 0) / 1000;
+      const end = (tok.offsets?.to ?? 0) / 1000;
+      const last = words[words.length - 1];
+      if (last && !text.startsWith(" ")) {
+        last.word += text;
+        last.end = end;
+      } else {
+        words.push({ word: text.trim(), start, end });
+      }
+    }
+    const kept = words.filter((w) => w.word);
+    if (!kept.length) continue;
+    segments.push({
+      start: (seg.offsets?.from ?? 0) / 1000,
+      end: (seg.offsets?.to ?? 0) / 1000,
+      text: String(seg.text ?? "").replace(/\[_[A-Z]+_?\d*\]/g, "").trim(),
+      words: kept,
+    });
+  }
+  return { segments };
+}
+
 function runWhisper(mp3Path, outDir, episodeId) {
   mkdirSync(outDir, { recursive: true });
   const jsonOut = join(outDir, `${episodeId}.json`);
+  if (engine === "cpp") {
+    if (existsSync(jsonOut) && !args.includes("--force-whisper")) {
+      console.log(`  ⏭  whisper json cached`);
+      return JSON.parse(readFileSync(jsonOut, "utf8"));
+    }
+    const json = runWhisperCpp(mp3Path, outDir, episodeId);
+    writeFileSync(jsonOut, JSON.stringify(json));
+    return json;
+  }
   // Reuse cached whisper output unless --force-whisper (re-align with --force alone)
   const forceWhisper = args.includes("--force-whisper");
   if (existsSync(jsonOut) && !forceWhisper) {
@@ -637,6 +715,7 @@ mkdirSync(whisperCache, { recursive: true });
 
 let done = 0;
 let skipped = 0;
+const whisperOnly = [];
 let failed = 0;
 
 for (const ep of list) {
@@ -714,10 +793,22 @@ for (const ep of list) {
     };
 
     writeFileSync(outPath, JSON.stringify(payload, null, 2) + "\n");
+
+    // An episode synced with --no-transcribe (or whose Gemini call failed) has
+    // no text: the Whisper pass we just made is its transcript. No speaker
+    // names — Whisper cannot tell voices apart — but every word is the audio's.
+    if ((ep.transcript || "").trim().length < 300 && source === "whisper") {
+      const text = segments.map((seg) => seg.text.trim()).filter(Boolean).join("\n");
+      if (text.length >= 300) {
+        saveEpisode({ ...ep, transcript: text });
+        console.log(`  ✓ transcript filled from whisper (${text.length} chars)`);
+      }
+    }
     console.log(
       `  ✓ wrote ${outPath} (${segments.length} segments, ${segments.reduce((n, s) => n + s.words.length, 0)} words, source=${source})`,
     );
     await uploadTimingsToR2(ep.id, outPath);
+    if (source === "whisper") whisperOnly.push(ep.id);
     done++;
   } catch (err) {
     console.error(`  ✗ ${ep.id}: ${err.message || err}`);
@@ -726,4 +817,17 @@ for (const ep of list) {
 }
 
 console.log(`\nDone. aligned=${done} skipped=${skipped} failed=${failed}`);
+
+// Whisper text has no speakers. Stamp them from the published transcript now,
+// so a new episode never ships as unlabelled paragraphs waiting on a step
+// nobody remembers to run (430 episodes once did).
+if (whisperOnly.length) {
+  console.log(`\nStamping speakers on ${whisperOnly.length} whisper-only episode(s)…`);
+  spawnSync(
+    process.execPath,
+    [join(ROOT, "scripts/bbc/stamp-speakers.mjs"), `--only=${whisperOnly.join(",")}`, ...(noUpload ? ["--no-upload"] : [])],
+    { stdio: "inherit" },
+  );
+}
+
 if (failed) process.exit(1);

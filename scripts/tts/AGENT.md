@@ -845,17 +845,23 @@ read as generated — not a second mention that helps a learner catch the word.
 
 | difficulty | aim for | allowed | ERROR at |
 |---|---|---|---|
-| **easy** | **2** — state, then one echo | up to 3 | 4+ |
+| **easy** | **1** — plus a short echo on **3–4** answers | up to 3 | 4+ |
 | **medium** | **1** | up to 2 | 3+ |
 | **hard** | **1** (exam-real) | up to 2 | 3+ |
 
 - Aim for the target; the allowance is headroom for incidental mentions, not a
-  licence to echo everything. The script-level average must stay within +0.4 of
-  the target (easy ≤ 2.4, medium/hard ≤ 1.4) — ERROR on new scripts.
+  licence to echo everything. The script-level average must stay under a ceiling
+  (easy ≤ 1.6, medium/hard ≤ 1.4) — ERROR on new scripts.
+- **Easy echoes some answers, not all.** Pick 3–4 of ten (1–2 of five) — the
+  harder-to-catch ones: an unusual word, a number that sounds like another
+  (*fifteen/fifty*). Say the rest once. Echoing every answer was the rule until
+  2026-10-01 and it produced ten identical *"Flat — thanks." / "Accountant — thank
+  you."* turns in a row; learners hear that pattern by question three.
 - Never chain state → echo → confirm (*"the fourteenth" / "I'll write down the
   fourteenth" / "Yes, the fourteenth"*). That is three mentions.
 - The echo on `easy` is a short natural confirm (*"Thursday — got it."*), never a
-  full restatement of the sentence.
+  full restatement of the sentence. Vary its shape — a question back (*"Twelve?
+  That's a lot."*), a reaction — not the same *"X — thanks."* every time.
 - Numbers dictated digit-by-digit (phones, postcodes, refs) follow their own
   pattern below — one full dictation plus a last-few-digits check.
 
@@ -973,8 +979,9 @@ This is the real Cambridge S1 pattern. Do **not** have both speakers read the wh
 
 **Confirmed spoken numbers (prices, distances, ages):**
 - On `easy` only, echo with a short digit check: `"a hundred and eighty — so one,
-  eight, zero."` with `"gapAfterMs": 500`. That echo **is** the answer's second
-  mention — do not add a third. (500, not 400: the moment a turn carries
+  eight, zero."` with `"gapAfterMs": 500`. Use it only on
+  numbers that are easy to mishear, and count it as one of the 3–4 echoes — do
+  not add a third mention. (500, not 400: the moment a turn carries
   comma-separated digits the validator requires 500+, whatever the digits are for.)
 - On `medium` / `hard`, state the number once and move on.
 
@@ -1089,7 +1096,7 @@ Real IELTS Section 3 is academic discussion — **new S3 drills are medium**, no
 **If the user insists on easy S3:**
 - Warm, cooperative students + helpful tutor.
 - Concrete campus logistics (library desk, lab booking) — not research debates.
-- Final answers stated **clearly**, **twice**.
+- Final answers stated **clearly**; a short echo on 3–4 of them.
 - **Not** multi-hop “who believes what now” tracking.
 
 **Medium / hard S3 (default for S3):**
@@ -1118,7 +1125,7 @@ Real IELTS Section 3 is academic discussion — **new S3 drills are medium**, no
 **Completion trap recipes (all levels — scale count by difficulty):**
 - Self-correction: “It starts at seven — sorry, half past seven.” (answer = 7.30)
 - Rejected distractor: “Tuesdays? No, that's full — it's Thursdays now.”
-- Name: say clearly once; on `easy` add one spoken echo (letter-spell only if uncommon)
+- Name: say clearly once; on `easy` it may be one of the echoed answers (letter-spell only if uncommon)
 - Confirmed number (`easy` only): “a hundred and eighty… so one, eight, zero pounds.”
 
 **Easy MC traps:** one reject, correct near-speech, no triple-threat options.  
@@ -1132,10 +1139,10 @@ Real IELTS Section 3 is academic discussion — **new S3 drills are medium**, no
   - **easy:** 4–5 keys (2 for `multiple_choice_multi` “Which TWO”)
   - **medium:** 5–6 · **hard:** 6–8 · never 10 in a single drill
 - Completion: every answer spoken **verbatim** in a non-Narrator turn; obeys word limit.
-- **How many times the answer is spoken:** aim for `easy` **2** (state + one short
-  echo) · `medium` and `hard` **1**. Headroom before it errors: easy 3, medium 2,
-  hard 2 (ERROR at easy 4+, medium/hard 3+). The script-wide average must stay
-  within +0.4 of the target. Digit-by-digit codes follow the dictation pattern instead.
+- **How many times the answer is spoken:** aim for **1** at every difficulty; on
+  `easy` 3–4 answers also get a short echo. Headroom before it errors: easy 3,
+  medium 2, hard 2 (ERROR at easy 4+, medium/hard 3+). The script-wide average
+  must stay at easy ≤ 1.6, medium/hard ≤ 1.4. Digit-by-digit codes follow the dictation pattern instead.
 - Use arrays for variants: `["7.30", "7:30"]`, `["50", "fifty"]`, `["Thursday", "Thursdays"]`.
 - `multiple_choice` answers: a single letter (`"A"`, `"B"`, `"C"`).
 - `multiple_choice_multi` answers: one letter per slot; two slots together select the pair.
@@ -1162,7 +1169,7 @@ drills; the validator enforces beginner limits only on **brand-new** easy script
 
 | Imora level | Who it is for | Register / lexis | How answers land |
 |---|---|---|---|
-| **easy** | **IELTS beginner** | Everyday adult English. Answer words: *Monday, kitchen, park, hall, swimming, 6.30, fifteen, cash*. Avoid *enrolment, refurbishment, questionnaire, laboratory*. | Exact words from the audio, spoken **twice**; 0–1 obvious trap |
+| **easy** | **IELTS beginner** | Everyday adult English. Answer words: *Monday, kitchen, park, hall, swimming, 6.30, fifteen, cash*. Avoid *enrolment, refurbishment, questionnaire, laboratory*. | Exact words from the audio, spoken once, a short echo on 3–4 of them; 0–1 obvious trap |
 | **medium** | Students ready for a real paper | Authentic IELTS S1–S3 (*membership, deposit, exhibition, campus*). Paraphrase OK. | Grounded distractors; answer spoken **once** (a short echo on at most two answers) |
 | **hard** | Stretch | Denser academic turns — **only if user asks** | Answer **once**; buried cues, multi-hop |
 
@@ -1187,7 +1194,7 @@ When `difficulty` is `"easy"` or unset on a **brand-new** script:
 |---|---|
 | Questions | **4–5** (multi-select “Which TWO” = range size 2) |
 | Non-narrator words | **320–420** target · **ERROR if > 480** |
-| Completion answers | Spoken **verbatim twice** each (3 tolerated, never 4+) |
+| Completion answers | Spoken **verbatim** once; 3–4 echoed (3 tolerated per answer, never 4+) |
 | Traps | **0–1** max, signalled clearly |
 | Turns (non-narrator) | Short — **one idea per turn**, ~≤16 words |
 | Vocab / language | High-frequency adult English; spellable answer words |
@@ -1213,7 +1220,7 @@ Prefer note / table / sentence / MC / short_answer for easy. Other types → **m
 
 | Type | Easy (beginner) | Medium | Hard |
 |---|---|---|---|
-| `note_completion` / `form_completion` | Label = speech; answer twice; everyday words (*Thursday, kitchen, 18*) | Mild paraphrase; answer once OK | Dense lexis; word-limit trap |
+| `note_completion` / `form_completion` | Label = speech; answer once, 3–4 echoed; everyday words (*Thursday, kitchen, 18*) | Mild paraphrase; answer once OK | Dense lexis; word-limit trap |
 | `table_completion` | Headers = speech; wrong value dismissed; easy 2× total, medium 1× | Moderate inference | Multiple plausible slots |
 | `sentence_completion` | Gap = exact word heard | Small inference | Nominalisation |
 | `multiple_choice` | Correct = audio wording; 1 reject; 1 absent; 4–8 words | Full grounded distractors; paraphrase key | All options debated |
@@ -1348,7 +1355,7 @@ The word "Section" must not appear in any Narrator turn.
 8b. `matching_information` (product **Matching**): `group.choices` required; items are **statements**; choices are short labels — never skip this type in a batch in favour of only matching_features.
 9. `sentence_completion`: blank (`_____`) is inside the item `prompt` text.
 10. easy: 4–5 questions, range [1, N]; medium: 5–7. answers has exactly N keys.
-11. Every completion answer spoken verbatim in a non-Narrator turn — aim for **twice on `easy`, once on `medium`/`hard`**. Never four or more.
+11. Every completion answer spoken verbatim in a non-Narrator turn — aim for **once**, with a short echo on 3–4 answers on `easy`. Never four or more.
 11b. Every speaking turn uses contractions where English would (*I'm, that's, we'll, don't*). No *"I am phoning"* / *"That is fine"* / *"I will pay"*.
 11c. At least one line in eight is four words or fewer (*"Right." "Sure." "Sorry?"*).
 11d. At least one speaker hedges (*I think / maybe / probably / not sure*).

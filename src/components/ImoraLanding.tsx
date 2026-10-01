@@ -14,6 +14,7 @@ import { Pillars } from "@/components/landing/pillars";
 import { FeatureGrid } from "@/components/landing/feature-grid";
 import { LandingFaq } from "@/components/landing/faq";
 import { WorldWord } from "@/components/landing/world-word";
+import { JourneyFlight } from "@/components/landing/journey-flight";
 
 const AuthModal = dynamic(() => import("@/components/AuthModal"), { ssr: false });
 
@@ -226,7 +227,7 @@ export default function ImoraLanding() {
 
             3 · Listening with a live transcript — `/tests/(exam)/listening`,
                 `/drills/listening`, `/podcast`
-                Cambridge audio plus 378 BBC Learning English episodes, with
+                Cambridge audio plus 1205 BBC Learning English episodes, with
                 word-level karaoke timings; replay any line.
 
             4 · Writing drills — `/drills/writing`
@@ -410,6 +411,10 @@ export default function ImoraLanding() {
           </div>
         </section>
       </main>
+
+      {/* The hero's paper plane, flown down to the five journey panels by
+          the scroll — see landing/journey-flight.tsx. */}
+      <JourneyFlight />
 
       {/* ── Footer ──────────────────────────────────────────────────── */}
       <Footer />

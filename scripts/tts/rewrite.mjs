@@ -198,7 +198,7 @@ const sectionHints = beginnerLength
       "- 320–420 non-narrator words (~3–3.5 min). Hard cap 480.",
       "- 4–5 questions. High-frequency adult English, short sentences.",
       "- Answer words a beginner can spell (Thursday, kitchen, park, 6.30). Not enrolment/refurbishment.",
-      "- Each completion answer heard TWO times IN TOTAL: stated once + one short reaction (\"Thursday — got it.\").",
+      "- Each completion answer stated ONCE; only 1–2 of them get one short reaction (\"Thursday — got it.\"). Do NOT echo every answer.",
       "  NEVER a third mention (no state → echo → \"Yes, Thursday\" chain). gapAfterMs 600–800 after answer turns.",
       "- 0–1 obvious trap. Keep difficulty easy. Do not retag medium unless the user asked.",
     ].join("\n")
@@ -417,7 +417,7 @@ function buildPrompt(fixNote) {
     beginnerLength
       ? "3. Beginner TASK: 0–1 obvious trap. Labels/stems match the audio. Everyday spellable answers."
       : "3. Real exam SHAPE, easy TASK: 1–2 obvious traps. Labels/stems match the audio.",
-    "   Ordinary answers: easy = state + one echo (2 total), medium = said once. Never a third mention.",
+    "   Ordinary answers: said once; easy echoes only 3–4 of ten (vary the echo). Never a third mention.",
     "   Phones/postcodes/names: one dictation + last 4–5.",
     "4. Padding is small-talk and signposts — not extra inference.",
     beginnerLength
