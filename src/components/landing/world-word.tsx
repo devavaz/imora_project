@@ -49,7 +49,7 @@ const SPARKS: ReadonlyArray<[number, number, string, number]> = [
 
 export function WorldWord() {
   return (
-    <span className="accent-serif world-word relative inline-block whitespace-nowrap px-1">
+    <span data-flight-origin className="accent-serif world-word relative inline-block whitespace-nowrap px-1">
       <span className="sr-only">world</span>
       <span aria-hidden>
         {"world".split("").map((ch, i) => (

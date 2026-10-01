@@ -14,6 +14,7 @@ import { Pillars } from "@/components/landing/pillars";
 import { FeatureGrid } from "@/components/landing/feature-grid";
 import { LandingFaq } from "@/components/landing/faq";
 import { WorldWord } from "@/components/landing/world-word";
+import { JourneyFlight } from "@/components/landing/journey-flight";
 
 const AuthModal = dynamic(() => import("@/components/AuthModal"), { ssr: false });
 
@@ -410,6 +411,10 @@ export default function ImoraLanding() {
           </div>
         </section>
       </main>
+
+      {/* The hero's paper plane, flown down to the five journey panels by
+          the scroll — see landing/journey-flight.tsx. */}
+      <JourneyFlight />
 
       {/* ── Footer ──────────────────────────────────────────────────── */}
       <Footer />

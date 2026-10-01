@@ -240,7 +240,12 @@ const ICONS = [Exam, BookOpenText, GlobeHemisphereWest, Bank, Briefcase] as cons
        continuing down the page. Made in ChatGPT with the hero attached as the
        style reference, a shared style block carrying its sampled palette, and
        a group of students per scene, each with a different look. Regenerate
-       the same way, or the set drifts. Shipped at 1600px and 900px.
+       the same way, or the set drifts. Shipped at 1536px and 900px. Each
+       scene also needs a patch of open sky for the note the hero's plane
+       delivers there (`note` in `STAGES`, `journey-flight.tsx`): the box
+       up and to the right of the note's x/y, about 40% of the panel wide
+       and 20% tall, with no faces in it. When a painting changes, move the
+       x/y to fit it rather than painting around an old x/y.
      · **The moving strip** is the step's scope made visible, the way the
        hero's university logos are — white drawn marks and white names, no
        containers: question types marked by their section, majors and jobs
@@ -280,9 +285,25 @@ type Badge =
  * reason that does not carry to 194 rows, and a drawn crest that looked like
  * one would be a claim.
  */
-const STAGES: ReadonlyArray<{ scene: string; badges: readonly Badge[] }> = [
+/**
+ * The message the plane delivers at a step — see `journey-flight.tsx`.
+ *
+ * `x`/`y` place the bottom-left corner of the bubble (its tail, and the point
+ * the plane lands on) as a percentage of the panel. Keep the bubble in open
+ * sky: it rises up and to the right of that point, so a corner on a face puts
+ * the message over someone's head. On narrow panels it is pulled back inside
+ * the right edge, and the plane follows it wherever it ends up.
+ *
+ * `text` is lead · **bold** · tail. These are illustrations of what the step
+ * tells a student, not claims about the product — so no counts here; the
+ * caption owns the one figure a step gets.
+ */
+type Note = { x: number; y: number; text: readonly [string, string, string]; time: string };
+
+const STAGES: ReadonlyArray<{ scene: string; badges: readonly Badge[]; note: Note }> = [
   {
     scene: "study",
+    note: { x: 57, y: 37, text: ["Your essay: ", "Band 7.0", ". Here’s what it takes to reach 7.5."], time: "21:14" },
     badges: [
       { kind: "icon", label: "Map / Plan Labelling", Icon: Headphones },
       { kind: "icon", label: "Matching Headings", Icon: BookOpen },
@@ -300,6 +321,9 @@ const STAGES: ReadonlyArray<{ scene: string; badges: readonly Badge[] }> = [
   },
   {
     scene: "major",
+    // Over the book, clear of both faces — the plane lands on the map of
+    // paths the two of them are choosing between.
+    note: { x: 55, y: 66, text: ["Your strongest match: ", "Software engineering", "."], time: "16:40" },
     badges: [
       { kind: "icon", label: "Software engineering", Icon: Code },
       { kind: "icon", label: "Medicine", Icon: Stethoscope },
@@ -318,10 +342,20 @@ const STAGES: ReadonlyArray<{ scene: string; badges: readonly Badge[] }> = [
   },
   {
     scene: "abroad",
+    note: { x: 45, y: 27, text: ["", "Italia", " is within reach of your band."], time: "11:05" },
     badges: (Object.keys(COUNTRY_META) as CountryCode[]).map((code) => ({ kind: "flag", code }) as const),
   },
   {
     scene: "offer",
+    // The major from step 02, at a university that teaches it under that
+    // name: TU Graz's cited "Software Engineering and Management"
+    // (content/admission/universities/tugraz-ba.json).
+    note: {
+      x: 5,
+      y: 31,
+      text: ["Offer received: ", "Software engineering at TU Graz", "."],
+      time: "09:30",
+    },
     badges: [
       { kind: "crest", label: "Politecnico di Milano", mark: "PoliMi" },
       { kind: "crest", label: "RWTH Aachen University", mark: "RWTH" },
@@ -341,6 +375,7 @@ const STAGES: ReadonlyArray<{ scene: string; badges: readonly Badge[] }> = [
   },
   {
     scene: "work",
+    note: { x: 38, y: 22, text: ["Welcome to the team. ", "See you on Monday.", ""], time: "18:02" },
     badges: [
       { kind: "icon", label: "Frontend developer", Icon: Code },
       { kind: "icon", label: "Nurse", Icon: FirstAidKit },
@@ -452,6 +487,46 @@ function BadgeLine({ badges }: { badges: readonly Badge[] }) {
 }
 
 /**
+ * The Telegram-style message the plane delivers on this panel.
+ *
+ * The wrapper has no height and no transform: its top-left corner is the
+ * bubble's tail, and the zero-size `data-flight-anchor` sitting there is what
+ * `journey-flight.tsx` measures as the landing point — measured off an
+ * untransformed box so the bubble's pop-in scale can't move it. The flight
+ * sets `data-delivered` on the wrapper as the plane lands; until then the
+ * bubble is folded away (globals.css, `.flight-note`).
+ */
+function FlightNote({ i, note }: { i: number; note: Note }) {
+  const [lead, strong, tail] = note.text;
+  return (
+    <div
+      aria-hidden
+      className="flight-note-wrap absolute h-0 w-[var(--note-w)] [--note-w:min(236px,74%)] sm:[--note-w:min(276px,76%)]"
+      // On a phone the panel is barely 230px tall; the floor keeps a two-line
+      // bubble from rising out of its top edge.
+      style={{ left: `clamp(4%, ${note.x}%, calc(96% - var(--note-w)))`, top: `max(${note.y}%, 84px)` }}
+    >
+      <span data-flight-anchor={i} className="absolute left-0 top-0 h-0 w-0">
+        <span className="flight-ring" />
+      </span>
+      <div className="flight-note absolute bottom-0 left-0 flex w-full items-end gap-2">
+        {/* eslint-disable-next-line @next/next/no-img-element -- the 64px mark, already cached by the header */}
+        <img src="/imora.webp" alt="" width={28} height={28} className="h-[22px] w-[22px] shrink-0 rounded-full bg-white p-[2px] shadow-[0_2px_8px_rgba(6,46,101,0.18)] sm:h-7 sm:w-7 sm:p-[3px]" />
+        <div className="flight-bubble relative min-w-0 rounded-[16px] rounded-bl-[5px] bg-white px-3 pb-1.5 pt-1.5 sm:rounded-[18px] sm:px-3.5 sm:pb-2 sm:pt-2 shadow-[0_10px_30px_-8px_rgba(6,46,101,0.45),0_2px_6px_rgba(6,46,101,0.12)]">
+          <span className="block text-[11.5px] font-semibold leading-none text-[#229ED9] sm:text-[12.5px]">Imora</span>
+          <span className="mt-1 block text-[12.5px] leading-[1.35] text-neutral-800 sm:mt-1.5 sm:text-[14px] sm:leading-[1.4]">
+            {lead}
+            <b className="font-semibold text-neutral-950">{strong}</b>
+            {tail}
+            <span className="ml-2 inline-block translate-y-[2px] text-[10.5px] leading-none text-neutral-400 nums">{note.time}</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
  * One step's panel: the painted scene, settling from a slight zoom as it
  * arrives, with its line of names along the foot.
  *
@@ -476,11 +551,12 @@ function StagePanel({ p, i }: { p: PillarSpec; i: number }) {
     return () => io.disconnect();
   }, []);
 
-  const { scene, badges } = STAGES[i];
+  const { scene, badges, note } = STAGES[i];
 
   return (
     <div
       ref={ref}
+      data-flight-panel
       role="img"
       aria-label={p.label}
       className="relative aspect-[3/2] w-full overflow-hidden rounded-[28px] bg-[#8fc3f5]"
@@ -489,7 +565,7 @@ function StagePanel({ p, i }: { p: PillarSpec; i: number }) {
           pre-sized WebP pair, the way the hero serves its own panorama */}
       <img
         src={`/landing/journey/${scene}.webp`}
-        srcSet={`/landing/journey/${scene}-900.webp 900w, /landing/journey/${scene}.webp 1600w`}
+        srcSet={`/landing/journey/${scene}-900.webp 900w, /landing/journey/${scene}.webp 1536w`}
         sizes="(min-width: 1024px) 700px, 100vw"
         alt=""
         loading="lazy"
@@ -497,6 +573,7 @@ function StagePanel({ p, i }: { p: PillarSpec; i: number }) {
         className="absolute inset-0 h-full w-full scale-[1.06] object-cover transition-transform duration-[1600ms] ease-out motion-reduce:scale-100 [.pillars-live_&]:scale-100"
       />
       <BadgeLine badges={badges} />
+      <FlightNote i={i} note={note} />
     </div>
   );
 }
