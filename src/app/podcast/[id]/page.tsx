@@ -7,8 +7,10 @@ import {
 
 import Navbar from "@/components/Navbar";
 import { PageShell, PAGE_DESCRIPTION_CLASS, PAGE_TITLE_CLASS } from "@/components/PageShell";
+import { SHOW_META } from "@/data/bbc/meta";
 import { getListenEpisode } from "@/data/bbc/queries";
 import { getEpisodeTimings } from "@/data/bbc/timings-server";
+import { getPodcastTable } from "@/lib/content/podcast-table";
 import { jsonLdString } from "@/lib/json-ld";
 import { readListReturnPath } from "@/lib/list-return";
 import { canAccessPodcast } from "@/lib/pro/podcasts";
@@ -31,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const episode = await getListenEpisode(id);
   if (!episode) return { title: "Episode Not Found" };
 
-  const title = `${episode.title} — BBC 6 Minute English`;
+  const title = `${episode.title} — BBC ${SHOW_META[episode.show]?.label ?? "Learning English"}`;
   const description = episode.summary || `Listen to "${episode.title}" and practise IELTS Listening with the full transcript and vocabulary.`;
   const url = `${SITE}/podcast/${id}`;
 
@@ -64,7 +66,7 @@ export default async function ListenEpisodePage({ params, searchParams }: Props)
     );
   }
 
-  const timings = await getEpisodeTimings(id);
+  const [timings, table] = await Promise.all([getEpisodeTimings(id), getPodcastTable(id)]);
   const backHref = readListReturnPath(sp, "/podcast") ?? "/podcast";
 
   const url = `${SITE}/podcast/${id}`;
@@ -112,7 +114,7 @@ export default async function ListenEpisodePage({ params, searchParams }: Props)
           <p className="mt-1 text-[11px] text-muted-foreground/70">{episode.source}</p>
         </div>
 
-        <ListeningShell episode={episode} timings={timings} />
+        <ListeningShell episode={episode} timings={timings} table={table} />
       </PageShell>
     </div>
   );

@@ -14,7 +14,7 @@ R2 directly. Run them from the repo root.
 | `kasb/` | Career-map research pipeline (`/job`) |
 | `majors/` | Majors map: frozen ISCED/feeds indexes + the researched earnings & AI corpus |
 | `cambridge/` | Cambridge & exam-book import: PDF → OCR → structured test JSON |
-| `bbc/` | BBC 6 Minute English episode sync + karaoke timings |
+| `bbc/` | BBC Learning English episode sync (six shows) + karaoke timings |
 | `voa/` | VOA Learning English import + drill generation |
 | `tts/` | Listening-drill scripts: write → validate → synthesize → upload |
 | `drills/` | Visual drill assets (plans, diagrams) + visual validation |

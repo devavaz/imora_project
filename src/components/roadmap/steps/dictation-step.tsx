@@ -44,7 +44,6 @@ export default function DictationStep({
               timings={timings}
               episodeId={`roadmap-${unit.id}`}
               audioRef={audioRef}
-              bare
               onComplete={(accuracy) =>
                 onComplete({ score: accuracy, label: `${Math.round(accuracy * 100)}% accuracy` })
               }

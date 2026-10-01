@@ -17,6 +17,8 @@
  *   npm run bbc:sync -- --url=<bbc-page-url>                 # sync one specific ep
  *   npm run bbc:sync -- --dry                                # preview, no upload/write
  *   npm run bbc:sync -- --latest=64 --force --keep-meta      # re-upload audio only
+ *   npm run bbc:sync -- --show=easy --latest=200 --no-vocab   # transcript only, no Gemini vocab list
+ *   npm run bbc:sync -- --show=vocab --latest=50 --no-vocab --no-transcribe   # audio only, text later
  */
 
 import { readFileSync, writeFileSync, unlinkSync } from "node:fs";
@@ -37,6 +39,7 @@ const SHOWS = {
     transcriptUrlFromDate: (yyyy, mm, dd) =>
       `https://www.bbc.co.uk/learningenglish/english/features/6-minute-english_${yyyy}/ep-${yyyy.slice(2)}${mm}${dd}`,
     transcriptStartMarker: /not a word-for-word transcript/i,
+    episodeUrlRe: /6-minute-english_\d{4}\/ep-\d+/i,
   },
   news: {
     rss: "https://podcasts.files.bbci.co.uk/p05hw4bq.rss",
@@ -59,6 +62,24 @@ const SHOWS = {
     source: "BBC Learning English Conversations · bbc.co.uk/learningenglish/features/the-english-we-speak",
     // TEWS pages use "Transcript" as the section heading, not the 6min disclaimer
     transcriptStartMarker: /^Transcript$/i,
+    // Every feed item links its own page, but PROMO_URL_RE below treats
+    // "the-english-we-speak" as a promo — right for the other shows, wrong for
+    // this one, which left 19 synced episodes with no transcript.
+    episodeUrlRe: /the-english-we-speak_\d{4}\/ep-\d+/i,
+  },
+  easy: {
+    rss: "https://podcasts.files.bbci.co.uk/p0hsrwv5.rss",
+    label: "Learning Easy English",
+    source: "BBC Learning Easy English · bbc.co.uk/learningenglish/english/features/real-easy-english",
+    transcriptStartMarker: /^Transcript$/i,
+    episodeUrlRe: /real-easy-english\/\d{6}/i,
+  },
+  vocab: {
+    rss: "https://podcasts.files.bbci.co.uk/p02pc9xz.rss",
+    label: "Learning English Vocabulary",
+    source: "BBC Learning English Vocabulary · bbc.co.uk/learningenglish",
+    // Feed items link no episode page — transcribe the audio
+    jsRendered: true,
   },
 };
 
@@ -67,6 +88,10 @@ const args = process.argv.slice(2);
 const dry = args.includes("--dry");
 const force = args.includes("--force");
 const keepMeta = args.includes("--keep-meta");
+const noVocab = args.includes("--no-vocab");
+// Save audio + details now, transcribe later (bbc:backfill-transcripts) — for
+// when the Gemini quota is spent.
+const noTranscribe = args.includes("--no-transcribe");
 const latestArg = (args.find((a) => a.startsWith("--latest=")) || "").split("=")[1];
 const urlArg = (args.find((a) => a.startsWith("--url=")) || "").split("=")[1];
 const showArg = (args.find((a) => a.startsWith("--show=")) || "").split("=")[1] || "6min";
@@ -104,6 +129,9 @@ const R2_SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY;
 const R2_BUCKET = process.env.R2_BUCKET;
 const R2_PUBLIC_URL = (process.env.NEXT_PUBLIC_R2_PUBLIC_URL || "").replace(/\/$/, "");
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+// Same default as backfill-transcripts.mjs: `gemini-2.5-flash` now 404s for
+// this project, which left 57 synced episodes without transcript or vocab.
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-lite-latest";
 
 // ── R2 client ─────────────────────────────────────────────────────────────────
 let s3;
@@ -213,11 +241,11 @@ function parseRss(xml) {
       ...(descRaw.match(
         /https?:\/\/www\.bbc\.co\.uk\/learningenglish\/[^\s<"']+/gi,
       ) || []),
-    ].map((u) => u.replace(/[.,!)]+$/, ""));
+    ].map((u) => u.replace(/[.,!)]+$/, "").replace(/([^:])\/{2,}/g, "$1/"));
     const PROMO_URL_RE =
       /\/(newsletters|english\/features\/(beating|the_listening_room|real-easy-english|the-english-we-speak)|english\/features\/?$)/i;
     const preferredUrl =
-      allDescUrls.find((u) => /6-minute-english_\d{4}\/ep-\d+/i.test(u)) ||
+      (SHOW.episodeUrlRe && allDescUrls.find((u) => SHOW.episodeUrlRe.test(u))) ||
       allDescUrls.find((u) => /6-minute-english/i.test(u) && !PROMO_URL_RE.test(u)) ||
       allDescUrls.find((u) => !PROMO_URL_RE.test(u)) ||
       "";
@@ -242,7 +270,22 @@ const KNOWN_SPEAKERS = [
   "Callum", "James", "Feifei", "Jack", "Sian", "Chloe", "Will", "Sophie",
 ];
 
-async function fetchTranscript(pageUrl) {
+/**
+ * Whether a scraped page is this episode's: the feed sometimes links another
+ * episode's page (three Real Easy English items carried the "dream jobs"
+ * page), and its transcript then lands under the wrong title. The page's
+ * <title> ends with the episode name; most of the item title's words must be in it.
+ */
+function pageMatchesTitle(html, itemTitle) {
+  const pageTitle = (html.match(/<title>([^<]*)/i)?.[1] || "").toLowerCase();
+  const name = itemTitle.replace(/^[^:]*:\s*/, "").toLowerCase();
+  const words = name.match(/[a-z0-9]+/g) || [];
+  if (!pageTitle || !words.length) return true;
+  const hits = words.filter((w) => pageTitle.includes(w)).length;
+  return hits / words.length >= 0.6;
+}
+
+async function fetchTranscript(pageUrl, itemTitle = "") {
   if (!pageUrl) return "";
   if (SHOW.jsRendered) {
     console.log("  (JS-rendered page — no static transcript)");
@@ -254,6 +297,10 @@ async function fetchTranscript(pageUrl) {
     });
     if (!res.ok) return "";
     const html = await res.text();
+    if (itemTitle && !pageMatchesTitle(html, itemTitle)) {
+      console.log("  ⚠ the linked page is a different episode — not using its transcript");
+      return "";
+    }
     const txt = stripHtml(html);
     const lines = txt.split("\n").map((l) => l.trim()).filter(Boolean);
 
@@ -261,7 +308,9 @@ async function fetchTranscript(pageUrl) {
     if (startIdx === -1) return "";
 
     const END_MARKERS = [
-      /^Next$/,
+      /^Next\s*(\.\.\.|…|$)/,
+      /^Latest (6 Minute English|The English We Speak|Real Easy English|Office English)/i,
+      /^Now try this/i,
       /^More episodes/i,
       /^Latest 6 Minute/i,
       /^Download (Audio|Transcript|PDF)/i,
@@ -282,7 +331,9 @@ async function fetchTranscript(pageUrl) {
     const body = lines.slice(startIdx + 1, endIdx === -1 ? undefined : endIdx).join("\n");
 
     const speakerInlineRe = new RegExp(`\\s+(${KNOWN_SPEAKERS.join("|")})\\s+`, "g");
-    const speakerStartRe  = new RegExp(`^(${KNOWN_SPEAKERS.join("|")}) (?!:)`, "gm");
+    // A name alone on its line (The English We Speak puts each speaker's name
+    // above their turn) joins the turn, same as "Neil Hello".
+    const speakerStartRe  = new RegExp(`^(${KNOWN_SPEAKERS.join("|")})[ \\n](?!:)`, "gm");
     return body
       .replace(speakerInlineRe, "\n$1: ")
       .replace(speakerStartRe, "$1: ")
@@ -297,6 +348,10 @@ async function fetchTranscript(pageUrl) {
 
 // ── Gemini: transcribe audio ─────────────────────────────────────────────────
 async function transcribeAudio(buffer) {
+  if (noTranscribe) {
+    console.log("  --no-transcribe: leaving the transcript for later");
+    return "";
+  }
   if (!GEMINI_API_KEY) {
     console.warn("  ⚠ No GEMINI_API_KEY — skipping audio transcription");
     return "";
@@ -324,7 +379,7 @@ async function transcribeAudio(buffer) {
 
   // 2. Generate transcript
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -344,6 +399,11 @@ async function transcribeAudio(buffer) {
     return "";
   }
   const j = await res.json();
+  const finish = j.candidates?.[0]?.finishReason;
+  if (finish && finish !== "STOP") {
+    console.warn(`  ⚠ transcription stopped early (${finish}) — not using a partial transcript`);
+    return "";
+  }
   return (j.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
 }
 
@@ -373,7 +433,7 @@ Return ONLY this JSON (no markdown, no explanation):
 }`;
 
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -435,6 +495,13 @@ async function uploadToR2(buffer, key) {
 }
 
 
+/** Vocab + summary from Gemini, or the feed's own description under --no-vocab. */
+async function metaFor(item, transcript) {
+  if (noVocab) return { summary: item.desc.slice(0, 200), vocab: [] };
+  console.log("  Generating vocab + summary via Gemini…");
+  return generateMeta(item.title, transcript, item.desc);
+}
+
 // ── sync one episode ──────────────────────────────────────────────────────────
 async function syncEpisode(item, existing) {
   const id = item.progId;
@@ -472,17 +539,29 @@ async function syncEpisode(item, existing) {
     // Page is client-rendered — transcribe audio directly via Gemini
     transcript = await transcribeAudio(rawBuffer);
     console.log(`  transcript (audio): ${transcript.length} chars`);
-    console.log("  Generating vocab + summary via Gemini…");
-    ({ summary, vocab } = await generateMeta(item.title, transcript, item.desc));
+    ({ summary, vocab } = await metaFor(item, transcript));
   } else {
     console.log(`  Fetching transcript from: ${item.transcriptUrl}`);
-    transcript = await fetchTranscript(item.transcriptUrl);
+    transcript = await fetchTranscript(item.transcriptUrl, item.title);
     console.log(`  transcript: ${transcript.length} chars`);
-    console.log("  Generating vocab + summary via Gemini…");
-    ({ summary, vocab } = await generateMeta(item.title, transcript, item.desc));
+    // Some feeds carry a second series with no transcript on its page (the
+    // Conversations feed has "Beating Speaking Anxiety"): hear it instead.
+    if (transcript.length < 300) {
+      console.log("  no page transcript — transcribing the audio");
+      transcript = await transcribeAudio(rawBuffer);
+      console.log(`  transcript (audio): ${transcript.length} chars`);
+    }
+    ({ summary, vocab } = await metaFor(item, transcript));
   }
   console.log(`  summary: ${(summary || "").slice(0, 60)}…`);
   console.log(`  vocab: ${(vocab || []).length} items`);
+
+  // A failed fetch must never cost a transcript we already have (a --force
+  // re-sync once saved an empty one over a good one).
+  if (existing?.transcript && transcript.length < existing.transcript.length / 2) {
+    console.log(`  keeping the stored transcript (${existing.transcript.length} chars) over the new ${transcript.length}`);
+    transcript = existing.transcript;
+  }
 
   if (!force && await alreadyInR2(r2Key)) {
     console.log(`  ✓ already in R2, skipping upload`);

@@ -7,8 +7,13 @@ import { speakerColor, speakerOrder } from "@/data/bbc/transcript";
 import {
   findActiveWordIndex,
   flattenTimedWords,
+  inRanges,
+  transcriptBlocks,
+  type TimeRange,
   type TimedTranscript,
 } from "@/data/bbc/timings";
+
+const MUSIC_WORD = /^[♪♫🎵]+$/;
 
 /** Bare word token (lowercased, stripped of surrounding punctuation) for vocab matching. */
 const bareWord = (w: string) => w.toLowerCase().replace(/^[^a-z0-9']+|[^a-z0-9']+$/gi, "");
@@ -23,11 +28,17 @@ export function SyncedTranscript({
   vocab,
   currentTime,
   onSeek,
+  startAt = 0,
+  hide = [],
 }: {
   timings: TimedTranscript;
   vocab: ListenVocab[];
   currentTime: number;
   onSeek: (seconds: number) => void;
+  /** Where the player opens (`findConversationStart`): the BBC download line and promos before it are not shown. */
+  startAt?: number;
+  /** The website plug after the hello (`findPromoSentences`). */
+  hide?: TimeRange[];
 }) {
   const flatWords = useMemo(() => flattenTimedWords(timings.segments), [timings]);
   const activeIndex = findActiveWordIndex(flatWords, currentTime);
@@ -43,7 +54,19 @@ export function SyncedTranscript({
     return offsets;
   }, [timings]);
 
+  // Cut by position, not by each word's time: Whisper's timings are not always
+  // in order ("Hi, Neil. How're you…" with "How're" stamped before "Neil."), so
+  // a time filter drops words from the middle of a sentence.
+  const firstShown = useMemo(() => {
+    const i = flatWords.findIndex((w) => w.start >= startAt);
+    return i < 0 ? flatWords.length : i;
+  }, [flatWords, startAt]);
+
   const order = useMemo(() => speakerOrder(timings.segments), [timings]);
+  const blocks = useMemo(() => transcriptBlocks(timings.segments), [timings]);
+  // With names, an unnamed line is the odd announcer between turns and reads
+  // as an aside. Without any (Whisper-only episodes), it is the episode.
+  const named = order.length > 0;
 
   const vocabTokens = useMemo(() => {
     const set = new Set<string>();
@@ -59,11 +82,20 @@ export function SyncedTranscript({
 
   return (
     <div className="space-y-3">
-      {timings.segments.map((seg, si) => {
-        const speaker = seg.speaker;
-        const segStart = segmentOffsets[si];
+      {blocks.map((block, bi) => {
+        const speaker = block.speaker;
+        const shown = block.segments.flatMap((si) =>
+          timings.segments[si].words
+            .map((w, wi) => ({ w, idx: segmentOffsets[si] + wi }))
+            // Whisper writes music as "♪" words; they are not speech.
+            .filter(({ w, idx }) => idx >= firstShown && !inRanges(w.start, hide) && !MUSIC_WORD.test(w.word)),
+        );
+        if (!shown.length) return null;
         return (
-          <div key={si} className={speaker ? "flex gap-3" : "pl-1 border-l-2 border-border"}>
+          <div
+            key={bi}
+            className={speaker ? "flex gap-3" : named ? "pl-1 border-l-2 border-border" : ""}
+          >
             {speaker && (
               <span
                 className={`shrink-0 h-fit rounded-lg border px-2 py-0.5 text-[11px] font-semibold ${speakerColor(
@@ -76,11 +108,10 @@ export function SyncedTranscript({
             )}
             <p
               className={`leading-relaxed ${
-                speaker ? "text-sm text-foreground" : "text-xs italic text-muted-foreground"
+                speaker || !named ? "text-sm text-foreground" : "text-xs italic text-muted-foreground"
               }`}
             >
-              {seg.words.map((w, wi) => {
-                const idx = segStart + wi;
+              {shown.map(({ w, idx }) => {
                 const active = idx === activeIndex;
                 // Dim words not yet reached — but only while something is playing,
                 // so an idle transcript stays fully readable.
@@ -88,7 +119,7 @@ export function SyncedTranscript({
                 const isVocab = vocabTokens.has(bareWord(w.word));
                 return (
                   <span
-                    key={wi}
+                    key={idx}
                     ref={active ? activeRef : null}
                     onClick={() => onSeek(w.start)}
                     // Scroll margins keep the auto-scrolled word clear of the

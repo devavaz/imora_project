@@ -23,9 +23,29 @@
  *   npm run bbc:backfill-transcripts -- --only=p08d4v4h # a single episode
  *   npm run bbc:backfill-transcripts -- --limit=1       # just the first N (test run)
  *   npm run bbc:backfill-transcripts -- --dry           # show targets, no API calls, no writes
+ *   npm run bbc:backfill-transcripts -- --only=p08d4v4h --redo   # re-transcribe one that stops mid-line
+ *   npm run bbc:backfill-transcripts -- --show=vocab --no-vocab   # transcripts only, no vocab lists
+ *   npm run bbc:backfill-transcripts -- --unnamed --no-vocab     # re-transcribe ones with no speaker names
+ *   npm run bbc:backfill-transcripts -- --unnamed --no-vocab --cli=agy   # through agy, no API key
+ *   npm run bbc:backfill-transcripts -- --unnamed --no-vocab --cli=codex # through codex exec
+ *   … --cli=agy --cli-model=gemini-3.7-flash-medium   # when agy's default model is capped
+ *
+ * --cli hands the mp3 to a coding-agent CLI instead of the Gemini API: agy
+ * (antigravity-cli, Gemini underneath) hears the file itself, ~40s a minute of
+ * audio; codex gets there too, ~1.5 min a minute. Each run sits in its own
+ * empty temp dir holding only the mp3, read-only for codex — agy has edited
+ * this repo mid-batch before. With --cli=agy, a run that comes back empty is
+ * retried once on codex.
+ *
+ * --unnamed is for Whisper-filled transcripts: every word is the audio's but
+ * nobody is named, so the page shows one voice talking to itself. The Gemini
+ * transcript replaces it only when it names at least two lines and is not much
+ * shorter; the karaoke text stays Whisper's either way — `bbc:stamp-speakers`
+ * copies only the names across.
  */
 
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { resolve, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -38,6 +58,8 @@ const SHOW_LABELS = {
   news: "Learning English from the News",
   work: "Learning English for Work",
   conversations: "Learning English Conversations",
+  easy: "Learning Easy English",
+  vocab: "Learning English Vocabulary",
 };
 
 function loadEnv(file) {
@@ -96,10 +118,81 @@ const args = process.argv.slice(2);
 const dry = args.includes("--dry");
 const only = (args.find((a) => a.startsWith("--only=")) || "").split("=")[1] || "";
 const show = (args.find((a) => a.startsWith("--show=")) || "").split("=")[1] || "";
+// Re-transcribe an episode that already has a transcript (one that stops
+// mid-sentence). Only with --only, so it can never rewrite the catalogue.
+const redo = args.includes("--redo");
+const noVocab = args.includes("--no-vocab");
+const unnamed = args.includes("--unnamed");
+const cli = (args.find((a) => a.startsWith("--cli=")) || "").split("=")[1] || "";
+// agy's cap is per model and silent — the default model just hangs, even on
+// "reply ok", while the others answer. `agy models` lists them.
+const cliModel = (args.find((a) => a.startsWith("--cli-model=")) || "").split("=")[1] || "";
+if (cli && !["agy", "codex"].includes(cli)) {
+  console.error(`✗ --cli must be agy or codex, not "${cli}"`);
+  process.exit(1);
+}
+
+// The plain prompt let flash-lite return bare lines for two-presenter episodes
+// (64 of them on the first --unnamed run). Say where the names are — and name
+// no example presenters: given "I'm Catherine" / "this is Rob" as samples, it
+// labelled Neil and Finn "Rob" across those 64.
+const UNNAMED_PROMPT = [
+  "This is a BBC Learning English podcast, usually two presenters talking.",
+  "They say their own names near the start; use exactly those names, never guess one.",
+  "Transcribe all spoken dialogue. Start EVERY line with the speaker's name and a colon.",
+  "Start a new line whenever the speaker changes. Use the names they introduce themselves with.",
+  "Clips of other people (a learner, an interview) take that person's name if it is said, otherwise 'Voice'.",
+  "Output only the transcript, no commentary or headings.",
+].join(" ");
+
+// "Neil: …" counts; Whisper's "Hello!" and Gemini's "Speaker 2: …" do not.
+const NAMED_LINE = /^(?!Speaker \d)[A-Z][A-Za-z .'-]{0,30}:\s/;
+const namedLines = (text) => String(text || "").split("\n").filter((l) => NAMED_LINE.test(l.trim())).length;
+if (redo && !only) {
+  console.error("✗ --redo needs --only=<id>");
+  process.exit(1);
+}
 const limit = parseInt((args.find((a) => a.startsWith("--limit=")) || "").split("=")[1] || "0", 10);
 
 // ── Gemini: transcribe audio (mirrors scripts/bbc/sync.mjs) ──────────────────
+/** Keep "Name: text" lines; drop a CLI's preamble, blank lines and markdown fences. */
+function transcriptLines(raw) {
+  return String(raw || "")
+    .split("\n")
+    .map((l) => l.trim().replace(/^\*\*([^*]+)\*\*:/, "$1:"))
+    .filter((l) => /^[A-Z][^:]{0,30}:\s\S/.test(l))
+    .join("\n");
+}
+
+function transcribeWithCli(buffer, which) {
+  const dir = mkdtempSync(join(tmpdir(), "bbc-transcribe-"));
+  writeFileSync(join(dir, "episode.mp3"), buffer);
+  const prompt = `Listen to the audio file episode.mp3 in this folder. ${UNNAMED_PROMPT} Do not create or edit any files.`;
+  try {
+    const out =
+      which === "codex"
+        ? execFileSync("codex", ["exec", "--skip-git-repo-check", "-s", "read-only", prompt], {
+            cwd: dir, encoding: "utf8", maxBuffer: 20 * 1024 * 1024, timeout: 20 * 60_000, stdio: ["ignore", "pipe", "ignore"],
+          })
+        : execFileSync("antigravity-cli", ["-p", prompt, "--print-timeout", "900s", ...(cliModel ? ["--model", cliModel] : [])], {
+            cwd: dir, encoding: "utf8", maxBuffer: 20 * 1024 * 1024, timeout: 16 * 60_000, stdio: ["ignore", "pipe", "ignore"],
+          });
+    return transcriptLines(out);
+  } catch (err) {
+    console.warn(`  ⚠ ${which} failed: ${String(err.message || err).split("\n")[0]}`);
+    return "";
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function transcribeAudio(buffer) {
+  if (cli) {
+    const text = transcribeWithCli(buffer, cli);
+    if (text || cli === "codex") return text;
+    console.log("  … agy came back empty, trying codex");
+    return transcribeWithCli(buffer, "codex");
+  }
   const uploadRes = await fetch(
     `https://generativelanguage.googleapis.com/upload/v1beta/files?key=${GEMINI_API_KEY}`,
     {
@@ -123,13 +216,18 @@ async function transcribeAudio(buffer) {
     contents: [{
       parts: [
         { fileData: { mimeType: "audio/mpeg", fileUri: file.uri } },
-        { text: "This is a BBC Learning English podcast. Transcribe all spoken dialogue. Identify each speaker by name when possible. Format every line as 'Name: text'. Output only the transcript, no commentary or headings." },
+        { text: unnamed ? UNNAMED_PROMPT : "This is a BBC Learning English podcast. Transcribe all spoken dialogue. Identify each speaker by name when possible. Format every line as 'Name: text'. Output only the transcript, no commentary or headings." },
       ],
     }],
     generationConfig: { temperature: 0.1, maxOutputTokens: 8000 },
   });
   if (j._status) {
     console.warn(`  ⚠ Gemini transcription error: ${j._status}`);
+    return "";
+  }
+  const finish = j.candidates?.[0]?.finishReason;
+  if (finish && finish !== "STOP") {
+    console.warn(`  ⚠ transcription stopped early (${finish}) — not saving a partial transcript`);
     return "";
   }
   return (j.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
@@ -187,18 +285,19 @@ async function getAudio(ep) {
 }
 
 // ── main ─────────────────────────────────────────────────────────────────────
-if (!GEMINI_API_KEY && !dry) {
+if (!GEMINI_API_KEY && !dry && !(cli && noVocab)) {
   console.error("✗ GEMINI_API_KEY not set — cannot transcribe. Add it to .env(.local).");
   process.exit(1);
 }
 
 const episodes = loadEpisodes();
 
-const needsTranscript = (e) => !(e.transcript && e.transcript.trim());
-const needsVocab = (e) => !(Array.isArray(e.vocab) && e.vocab.length);
+const needsTranscript = (e) =>
+  (redo && only.split(",").includes(e.id)) || !(e.transcript && e.transcript.trim()) || (unnamed && namedLines(e.transcript) === 0);
+const needsVocab = (e) => !noVocab && !(Array.isArray(e.vocab) && e.vocab.length);
 
 let targets = episodes.filter((e) => needsTranscript(e) || needsVocab(e));
-if (only) targets = targets.filter((e) => e.id === only);
+if (only) targets = targets.filter((e) => only.split(",").includes(e.id));
 if (show) targets = targets.filter((e) => (e.show || "6min") === show);
 if (limit > 0) targets = targets.slice(0, limit);
 
@@ -229,10 +328,15 @@ for (const ep of targets) {
         failed++;
         continue;
       }
-      const speakerLines = transcript.split("\n").filter((l) => /^[A-Z][^:]{0,30}:/.test(l.trim())).length;
+      const speakerLines = namedLines(transcript);
       console.log(`  transcript: ${transcript.length} chars, ${speakerLines} speaker lines`);
-      ep.transcript = transcript;
-      changed = true;
+      const old = (ep.transcript || "").trim();
+      if (old && (speakerLines < 2 || transcript.length < old.length * 0.7)) {
+        console.warn(`  ⏭  no better than the one we have (${speakerLines} named lines, ${transcript.length}/${old.length} chars) — keeping it`);
+      } else {
+        ep.transcript = transcript;
+        changed = true;
+      }
     }
 
     // Generate vocab + summary from the (now-present) transcript when vocab is empty.

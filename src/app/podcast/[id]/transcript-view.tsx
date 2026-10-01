@@ -3,6 +3,9 @@ import { Fragment } from "react";
 import type { ListenVocab } from "@/data/bbc/meta";
 import { parseTurns, speakerColor, speakerOrder } from "@/data/bbc/transcript";
 
+/** The BBC's "This is a download…" sentence: every episode says it, none teaches it. */
+const DOWNLOAD_LINE = /^this is a download from bbc learning english[.,]?\s*(to find out more,? visit our website\.?)?/i;
+
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Wrap any vocabulary phrase occurrences in a highlighted span. */
@@ -28,7 +31,9 @@ export function TranscriptView({
   transcript: string;
   vocab: ListenVocab[];
 }) {
-  const turns = parseTurns(transcript);
+  const turns = parseTurns(transcript)
+    .map((t) => ({ ...t, text: t.text.replace(DOWNLOAD_LINE, "").trim() }))
+    .filter((t) => t.text);
   const order = speakerOrder(turns);
 
   return (

@@ -226,7 +226,7 @@ export default function ImoraLanding() {
 
             3 · Listening with a live transcript — `/tests/(exam)/listening`,
                 `/drills/listening`, `/podcast`
-                Cambridge audio plus 378 BBC Learning English episodes, with
+                Cambridge audio plus 1205 BBC Learning English episodes, with
                 word-level karaoke timings; replay any line.
 
             4 · Writing drills — `/drills/writing`
