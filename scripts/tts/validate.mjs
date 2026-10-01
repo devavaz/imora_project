@@ -1079,7 +1079,7 @@ function validate(file) {
         // answers, measured across Cambridge 14-19). Repeating it three or four
         // times is the loudest "this was generated" tell and it removes the
         // difficulty, so over-repetition is an ERROR, not a style note.
-        //   easy   -> exactly 2 (state + one short echo; beginners get a net)
+        //   easy   -> once, with a short echo on 3–4 answers (a third of them)
         //   medium -> exactly 1   hard -> exactly 1
         // Codes dictated digit-by-digit (phones, postcodes, refs) use the
         // last-few-digits confirm pattern instead, so they are exempt.
@@ -1099,7 +1099,8 @@ function validate(file) {
               if (hasDigit(raw)) {
                 const d = digitsOf(raw);
                 if (d) {
-                  const digitHits = (countText.match(new RegExp(d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) || []).length;
+                  // Bounded, so the answer "4" is not counted inside a postcode ("NR4") or a longer number.
+                  const digitHits = (countText.match(new RegExp(`(?<![A-Za-z0-9])${d}(?![A-Za-z0-9])`, "g")) || []).length;
                   if (digitHits > bestHits) bestHits = digitHits;
                 }
               }
@@ -1110,13 +1111,16 @@ function validate(file) {
             // repetition that made scripts read as generated, not a second
             // mention that helps a learner catch the word.
             //
-            //   easy   target 2, free up to 3, ERROR at 4+
+            //   easy   target 1 (echo 3–4 of them), free up to 3, ERROR at 4+
             //   medium target 1, free up to 2, ERROR at 3+
             //   hard   target 1, free up to 2, ERROR at 3+   (exam-real)
+            // Easy used to echo EVERY answer ("Flat — thanks." / "Accountant —
+            // thank you." ten times over); a learner hears the pattern by the
+            // third question and it reads as generated. Which answers get the
+            // echo is the writer's call — the script-level average below keeps
+            // it to about a third.
             // The "free" headroom exists for incidental hits (answer "library" vs
-            // "a notice in the library"), not for a state → echo → confirm chain;
-            // the script-level average below is what catches that chain.
-            const want = difficulty === "easy" ? 2 : 1;
+            // "a notice in the library"), not for a state → echo → confirm chain.
             const ceiling = difficulty === "easy" ? 3 : 2;
             const label = `answer ${n} ("${vals.join('" / "')}")`;
             answerHits.push(bestHits);
@@ -1126,13 +1130,6 @@ function validate(file) {
                 `Repeating an answer four or five times is the loudest generated-script tell; ` +
                 `state it, let one speaker react, move on.`;
               (qualityGate ? errs : warns).push(msg);
-            } else if (bestHits > 0 && bestHits < want) {
-              const msg = `easy: ${label} is spoken only once`;
-              if (isBeginnerGate) {
-                errs.push(`${msg} — add one short echo so beginners can catch it`);
-              } else {
-                warns.push(`${msg} — prefer one clear echo for ordinary words`);
-              }
             }
           }
         }
@@ -1249,13 +1246,24 @@ function validate(file) {
   // A drill can stay under the per-answer ceiling and still repeat everything
   // (every answer stated, echoed and confirmed = 3x across the board). That is
   // the pattern learners notice, so it is an ERROR for new scripts.
+  //
+  // Easy aims for ~1.35x — each answer said once, a short echo on 3–4 of ten —
+  // and allows up to 1.6x, which is still well short of "every answer echoed"
+  // (2.0x). An easy script with no echo at all is only a warning: it is exam-real,
+  // just less kind than easy is meant to be.
   if (answerHits.length >= 3) {
     const avg = answerHits.reduce((a, b) => a + b, 0) / answerHits.length;
-    const target = difficulty === "easy" ? 2 : 1;
-    if (avg > target + 0.4) {
+    const [target, ceiling] = difficulty === "easy" ? [1.35, 1.6] : [1, 1.4];
+    if (avg > ceiling) {
       (qualityGate ? errs : warns).push(
         `answers are repeated ${avg.toFixed(1)}x on average (target ~${target}x for ${difficulty}) — ` +
-          `real IELTS says each answer about once; trim the extra echoes`,
+          (difficulty === "easy"
+            ? `echo only 3–4 answers and say the rest once; echoing every answer is a pattern learners hear`
+            : `real IELTS says each answer about once; trim the extra echoes`),
+      );
+    } else if (difficulty === "easy" && answerHits.length >= 4 && avg < 1.1) {
+      warns.push(
+        `easy: no answer is echoed (${avg.toFixed(1)}x on average) — give 3–4 of them a short reaction ("Thursday — got it.")`,
       );
     }
   }
