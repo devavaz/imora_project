@@ -47,6 +47,11 @@ jobs:
       - name: Build
         run: npm run build
         env:
+          # Webpack's compile pass sat at ~1.8GB of the ~2GB default heap and
+          # OOMed on master after PR #40 passed the same code. The runner has
+          # 7GB+; 4GB keeps one heavy content import from turning CI into a
+          # coin flip.
+          NODE_OPTIONS: --max-old-space-size=4096
           # Placeholder client config so `next build` can initialise the Firebase
           # client SDK. These are NOT secrets — the real values are public anyway
           # (Firebase web keys) and the build does no live network calls.
