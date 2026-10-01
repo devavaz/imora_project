@@ -188,6 +188,17 @@ const nextConfig: NextConfig = {
   // Browser source maps in prod ship megabytes of map files. We don't need them.
   productionBrowserSourceMaps: false,
 
+  // No persistent webpack cache on Vercel. Tailwind's CSS came out of a
+  // restored cache stale: the build after the landing's paper-plane commit
+  // shipped the new markup with the previous stylesheet, so every `.flight-*`
+  // rule and the notes' arbitrary classes were missing in production while a
+  // clean local build had them. A slower build is cheaper than a page that
+  // silently loses its styles.
+  webpack: (config) => {
+    if (process.env.VERCEL) config.cache = false;
+    return config;
+  },
+
   // Baseline security headers on every response. SAMEORIGIN (not DENY) because
   // the Firebase auth helper proxied at /__/auth/* is embedded as a same-origin
   // iframe during Google sign-in (authDomain is the app's own domain, so the
