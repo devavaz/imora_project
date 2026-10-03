@@ -21,6 +21,7 @@ import { TELEGRAM_SUPPORT_HANDLE, TELEGRAM_SUPPORT_URL } from "@/lib/telegram";
 
 const PRACTISE = [
   { href: "/tests", label: "Mock tests" },
+  { href: "/mini-tests", label: "Mini tests" },
   { href: "/drills", label: "Drills" },
   { href: "/courses", label: "Courses" },
   { href: "/roadmap", label: "Challenge" },

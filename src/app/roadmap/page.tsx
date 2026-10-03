@@ -4,7 +4,7 @@ import Navbar from "@/components/Navbar";
 import { ProPreviewLock } from "@/components/ProPreviewLock";
 import DailyRoadmapPreview from "@/components/roadmap/daily-preview";
 import { getRoadmapAudio, getRoadmapRoad, getRoadmapUnit } from "@/lib/content/roadmap";
-import { canUseProFeature } from "@/lib/pro/session";
+import { canUseProFeature, getSessionIsPro } from "@/lib/pro/session";
 import { isRoadmapStep, type RoadmapAudio, type RoadmapUnit } from "@/lib/roadmap/types";
 import RoadmapBoard from "./roadmap-board";
 
@@ -39,6 +39,7 @@ export default async function RoadmapPage({
           <h1 className="sr-only">IELTS Challenge</h1>
           <DailyRoadmapPreview
             canOpen={await canUseProFeature()}
+            allDays={await getSessionIsPro()}
             initialDay={Number(askedDay) || undefined}
             initialOpen={askedOpen}
           />

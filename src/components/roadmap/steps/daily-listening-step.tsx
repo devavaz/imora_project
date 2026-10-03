@@ -4,10 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight } from "@phosphor-icons/react";
 
 import { CdQuestions } from "@/app/tests/(exam)/cd-questions";
-import { resolveCambridgeAsset } from "@/data/cambridge/assets";
 import type { TimedSegment } from "@/data/bbc/timings";
-import { markDrillDone } from "@/lib/completed-drills";
-import type { AnswerValue, Drill } from "@/lib/drills-wire";
+import { markDone } from "@/lib/completed-episodes";
+import type { AnswerValue, QuestionGroup } from "@/lib/drills-wire";
 import { answerVariants } from "@/lib/listening/answer-locate";
 import { postJsonWithRetry, readJson } from "@/lib/net/retry-post";
 import { isAnswerCorrect } from "@/lib/scoring";
@@ -19,11 +18,17 @@ type Clip = { from: number; to: number; text: string; term: string };
 
 type DayListening = {
   day: number;
-  drillId: string;
-  typeLabel: string;
+  episodeId: string;
+  title: string;
+  section: number;
   audioUrl: string;
+  /** Where the lesson starts, past the BBC's download line and jingle. */
+  startAt: number;
+  /** Plugs later in the recording, and their jingles: playback jumps over them. */
+  skips: { start: number; end: number }[];
   sentences: TimedSegment[];
-  clips: Record<string, Clip>;
+  /** The episode's table, drawn like a table drill. No answers until Check. */
+  group: QuestionGroup;
 };
 
 type Round = "answer" | "replay" | "dictation" | "done";
@@ -37,14 +42,14 @@ const ROUNDS: readonly Exclude<Round, "done">[] = ["answer", "replay", "dictatio
  * Built the way the writing drills run (`task-player.tsx`): the material stays
  * put and the activities follow one another with no menu in between.
  *
- * 1. Answer — the day's drill, its questions drawn on the page by the exam's
- *    own renderer (`CdQuestions`) under a player the reader controls. This is
- *    practice, not the exam: they may pause and go back. Marked by
- *    `/api/drills/submit`, so the key never reaches the page before Check.
+ * 1. Answer — a real BBC Learning English episode and its IELTS table
+ *    (`content/podcast/tables`), drawn by the exam's own renderer
+ *    (`CdQuestions`) under a player the reader controls. This is practice,
+ *    not the exam: they may pause and go back. The accepted answers come from
+ *    the step's own route on Check, so the key never reaches the page before.
  * 2. Hear it again — one card per missed question: the seconds that carried
- *    its answer, and that line with the answer picked out. Skipped when there
- *    is nothing to replay: all right, or a letter-key drill (multiple choice,
- *    maps, matching) whose answers name no words to find.
+ *    its answer, and that line with the answer picked out. Skipped when all
+ *    are right.
  * 3. Dictation — lines of the same recording, typed back and marked word by
  *    word. The player, the orb and the dictation screen are `../listening-ui`.
  *
@@ -60,7 +65,6 @@ export default function DailyListeningStep({
   onBack: () => void;
 }) {
   const [plan, setPlan] = useState<DayListening | null>(null);
-  const [drill, setDrill] = useState<Drill | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -68,24 +72,15 @@ export default function DailyListeningStep({
     (async () => {
       const p = await fetch(`/api/roadmap/daily-listening?day=${day}`);
       if (!p.ok) throw new Error(String(p.status));
-      const raw = (await p.json()) as DayListening;
-      // A copy cached by the browser before a regeneration may lack newer
-      // fields; the lesson still runs, it just has nothing to replay.
-      const planBody: DayListening = { ...raw, clips: raw.clips ?? {} };
-      const d = await fetch(`/api/drills/item?id=${encodeURIComponent(planBody.drillId)}`);
-      if (!d.ok) throw new Error(String(d.status));
-      const { drill: drillBody } = (await d.json()) as { drill: Drill };
-      if (!cancelled) {
-        setPlan(planBody);
-        setDrill(drillBody);
-      }
+      const body = (await p.json()) as DayListening;
+      if (!cancelled) setPlan(body);
     })().catch(() => !cancelled && setFailed(true));
     return () => {
       cancelled = true;
     };
   }, [day]);
 
-  if (!plan || !drill) {
+  if (!plan) {
     return (
       <StepShell slug="dictation" title="Listening" current={0} total={0} onBack={onBack}>
         <div className="flex flex-1 items-center justify-center px-6 text-sm font-medium text-muted">
@@ -94,17 +89,15 @@ export default function DailyListeningStep({
       </StepShell>
     );
   }
-  return <Lesson plan={plan} drill={drill} onComplete={onComplete} onBack={onBack} />;
+  return <Lesson plan={plan} onComplete={onComplete} onBack={onBack} />;
 }
 
 function Lesson({
   plan,
-  drill,
   onComplete,
   onBack,
 }: {
   plan: DayListening;
-  drill: Drill;
   onComplete: (result: StepResult) => void;
   onBack: () => void;
 }) {
@@ -112,34 +105,76 @@ function Lesson({
   const [round, setRound] = useState<Round>("answer");
   const [answers, setAnswers] = useState<Record<number, AnswerValue>>({});
   const [key, setKey] = useState<Record<number, AnswerValue> | null>(null);
+  const [clips, setClips] = useState<Record<string, Clip>>({});
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
-  const [active, setActive] = useState(drill.group.range[0]);
+  const group = plan.group;
+  const [active, setActive] = useState(group.range[0]);
   const [replayAt, setReplayAt] = useState(0);
   const [dictation, setDictation] = useState<number | null>(null);
 
   const numbers = useMemo(() => {
-    const [lo, hi] = drill.group.range;
+    const [lo, hi] = group.range;
     return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
-  }, [drill.group.range]);
+  }, [group.range]);
   const correct = key ? numbers.filter((q) => isAnswerCorrect(answers[q], key[q])).length : 0;
   /** Missed questions whose answer we can replay, in order. */
-  const missed = key ? numbers.filter((q) => !isAnswerCorrect(answers[q], key[q]) && plan.clips[String(q)]) : [];
+  const missed = key ? numbers.filter((q) => !isAnswerCorrect(answers[q], key[q]) && clips[String(q)]) : [];
 
   const clip = useClipPlayer(audioRef);
+
+  // The BBC's download line, hello-and-plug and jingle are not the lesson:
+  // the recording never plays them — not on open, not after a scrub back to
+  // the start, not on a second listen. A plug later on is jumped when playback
+  // runs into it, not when the reader scrubs into it on purpose — the podcast
+  // room's rules (`listening-shell.tsx`). The 0.5 s slack lets a "Hear it
+  // again" clip open just before the first line.
+  useEffect(() => {
+    const a = audioRef.current;
+    if (!a) return;
+    let last = a.currentTime;
+    const intro = () => {
+      if (!plan.startAt || a.currentTime >= plan.startAt - 0.5) return false;
+      a.currentTime = last = plan.startAt;
+      return true;
+    };
+    const onSeeking = () => {
+      if (!intro()) last = a.currentTime;
+    };
+    const onTime = () => {
+      if (intro()) return;
+      const prev = last;
+      const now = (last = a.currentTime);
+      if (a.paused) return;
+      const skip = plan.skips.find((r) => prev < r.start + 0.5 && now >= r.start && now < r.end - 0.3);
+      if (skip) a.currentTime = last = skip.end;
+    };
+    if (a.readyState >= 1) intro();
+    a.addEventListener("loadedmetadata", intro);
+    a.addEventListener("seeking", onSeeking);
+    a.addEventListener("timeupdate", onTime);
+    return () => {
+      a.removeEventListener("loadedmetadata", intro);
+      a.removeEventListener("seeking", onSeeking);
+      a.removeEventListener("timeupdate", onTime);
+    };
+  }, [plan.startAt, plan.skips]);
 
   const check = async () => {
     setChecking(true);
     setCheckError(null);
     try {
-      const res = await postJsonWithRetry("/api/drills/submit", { drillId: drill.id, answers }, { attempts: 3 });
-      const data = res ? await readJson<{ correctAnswers?: Record<string, AnswerValue>; error?: string }>(res) : null;
+      const res = await postJsonWithRetry(`/api/roadmap/daily-listening?day=${plan.day}`, { answers }, { attempts: 3 });
+      const data = res
+        ? await readJson<{ correctAnswers?: Record<string, AnswerValue>; clips?: Record<string, Clip>; error?: string }>(res)
+        : null;
       if (!res?.ok || !data?.correctAnswers) throw new Error(data?.error ?? "Could not check your answers");
       const map: Record<number, AnswerValue> = {};
       for (const [k, v] of Object.entries(data.correctAnswers)) map[Number(k)] = v;
       audioRef.current?.pause();
+      setClips(data.clips ?? {});
       setKey(map);
-      markDrillDone(drill.id);
+      markDone(plan.episodeId);
     } catch (e) {
       setCheckError(e instanceof Error ? e.message : "Could not check your answers");
     } finally {
@@ -157,11 +192,6 @@ function Lesson({
   };
 
   const roundIndex = round === "done" ? ROUNDS.length : ROUNDS.indexOf(round);
-  const mapImageUrl = drill.listening?.mapImageUrl
-    ? resolveCambridgeAsset(drill.listening.mapImageUrl)
-    : drill.group.imageUrl
-      ? resolveCambridgeAsset(drill.group.imageUrl)
-      : undefined;
 
   return (
     <StepShell slug="dictation" title="Listening" current={roundIndex} total={ROUNDS.length} onBack={onBack}>
@@ -183,12 +213,15 @@ function Lesson({
           {round === "answer" && (
             <>
               <div className="sticky top-0 z-10 bg-white pb-3 pt-1">
-                <RecordingPlayer audioRef={audioRef} seed={plan.drillId} />
+                <p className="mb-2 truncate text-[13px] font-semibold text-muted">
+                  {plan.section === 1 ? "Beginner · " : ""}BBC Learning English · {plan.title}
+                </p>
+                <RecordingPlayer audioRef={audioRef} seed={plan.episodeId} />
               </div>
               <div>
                 <div className="pt-2 text-[16px] leading-[22px]">
                   <CdQuestions
-                    group={drill.group}
+                    group={group}
                     answers={answers}
                     onAnswer={(q, v) => !key && setAnswers((a) => ({ ...a, [q]: v }))}
                     markedQuestions={NO_MARKS}
@@ -198,7 +231,6 @@ function Lesson({
                     registerQuestionRef={noop}
                     submitted={!!key}
                     correctAnswers={key ?? NO_KEY}
-                    mapImageUrl={mapImageUrl}
                     module="listening"
                   />
                 </div>
@@ -236,7 +268,7 @@ function Lesson({
               question={missed[replayAt]}
               yours={answers[missed[replayAt]]}
               answer={key[missed[replayAt]]}
-              clip={plan.clips[String(missed[replayAt])]}
+              clip={clips[String(missed[replayAt])]}
               onPlay={clip.play}
               sounding={clip.sounding}
               onNext={next}
@@ -248,7 +280,7 @@ function Lesson({
             <Dictation
               sentences={plan.sentences}
               audioRef={audioRef}
-              sessionId={`challenge-${plan.drillId}`}
+              sessionId={`challenge-${plan.episodeId}`}
               onComplete={(accuracy) => {
                 setDictation(accuracy);
                 setRound("done");

@@ -6,23 +6,20 @@ import {
   TextAlignLeft,
   FileText,
   Keyboard,
-  Table,
 } from "@phosphor-icons/react";
 
 import type { ListenEpisode } from "@/data/bbc/meta";
 import { buildPracticeQuestions } from "@/data/bbc/transcript";
 import type { QuestionType } from "@/data/bbc/transcript";
 import { findPromoSentences, lessonStart, promoSkips, type TimedTranscript } from "@/data/bbc/timings";
-import type { PodcastTableExercise } from "@/data/bbc/table-exercise";
 
 import { TranscriptView } from "./transcript-view";
 import { SyncedTranscript } from "./synced-transcript";
 import { ClozePractice } from "./cloze-practice";
-import { TablePractice } from "./table-practice";
 import { DictationPractice } from "@/components/listening/dictation-practice";
 import { PodcastPlayer } from "./audio-player";
 
-type Tab = "transcript" | "table" | "practice" | "dictation" | "listen";
+type Tab = "transcript" | "practice" | "dictation" | "listen";
 
 const QTYPES: QuestionType[] = ["gap_fill", "multiple_choice", "true_false"];
 
@@ -34,11 +31,9 @@ function episodeQuestionType(id: string): QuestionType {
 export function ListeningShell({
   episode,
   timings,
-  table,
 }: {
   episode: ListenEpisode;
   timings: TimedTranscript | null;
-  table?: PodcastTableExercise;
 }) {
   const hasTimings = !!timings && timings.segments.some((s) => s.words.length > 0);
   // Practice and Vocabulary are both built from the episode's vocab list;
@@ -95,11 +90,6 @@ export function ListeningShell({
           <TabButton active={tab === "transcript"} onClick={() => setTab("transcript")} icon={<FileText className="h-4 w-4" />}>
             Transcript
           </TabButton>
-          {table && (
-            <TabButton active={tab === "table"} onClick={() => setTab("table")} icon={<Table className="h-4 w-4" />}>
-              Table
-            </TabButton>
-          )}
           {hasVocab && (
             <TabButton active={tab === "practice"} onClick={() => setTab("practice")} icon={<ListChecks className="h-4 w-4" />}>
               Practice
@@ -136,10 +126,6 @@ export function ListeningShell({
                 <TranscriptView transcript={episode.transcript} vocab={episode.vocab} />
               )}
             </div>
-          )}
-
-          {tab === "table" && table && (
-            <TablePractice exercise={table} timings={timings} onSeek={seek} />
           )}
 
           {tab === "practice" && (

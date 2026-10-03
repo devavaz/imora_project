@@ -9,6 +9,7 @@ import type { MatchingChrome } from "./matching-dnd";
 import { parseStyledTitle, styledTitleClass } from "@/lib/title-style";
 import { DEFAULT_LAYOUT_PROFILE } from "@/data/cambridge/layout-profiles";
 import { resolveRenderType } from "./question-type";
+import { GroupFigure } from "../group-figure";
 import { InstructionBlocks } from "./instructions";
 import { hasAnswerBlank } from "./blank-resolve";
 import type { QuestionRendererProps, TypeViewProps } from "./question-renderer-types";
@@ -125,6 +126,7 @@ export function QuestionRenderer({
       {group.wordLimit && !hasWordLimitInInstructions && (
         <p className={cn(CD_BODY, "font-bold uppercase")}>{group.wordLimit}</p>
       )}
+      <GroupFigure className="pt-3" />
       {/* Only when there is no context/choices box to host the title. */}
       {groupTitle && !titleInsideContextBox && (
         <h5

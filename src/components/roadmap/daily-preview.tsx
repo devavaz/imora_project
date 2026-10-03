@@ -52,7 +52,9 @@ const DailyWordsStep = dynamic(() => import("./steps/daily-words-step"));
  * Days unlock in order. Today is the first day not finished (`currentDay`),
  * the days before it can be opened again, and the days after it are locked
  * until today's five steps are done — a reader who is stuck on a day stays
- * with it. Progress is this device's for now (`dailyDone`).
+ * with it. Pro lifts that lock (`allDays`): any day on the road opens, and
+ * "today" still marks where the reader's own run is. Progress is this
+ * device's for now (`dailyDone`).
  *
  * Each card is a painted scene, so five small cards read as five different
  * places.
@@ -198,10 +200,13 @@ const OPENABLE: readonly DailyStepId[] = ["words", "listening", "reading", "spea
 
 export default function DailyRoadmapPreview({
   canOpen,
+  allDays,
   initialDay,
   initialOpen,
 }: {
   canOpen: boolean;
+  /** Pro: every day on the road opens, not only the ones already reached. */
+  allDays: boolean;
   /** `?day=` — the day to land on, e.g. coming back from the Listening test. */
   initialDay?: number;
   /** `?open=` — a step to open on that day. */
@@ -222,8 +227,8 @@ export default function DailyRoadmapPreview({
   const [picked, setPicked] = useState<number | null>(() =>
     initialDay && initialDay >= 1 ? Math.floor(initialDay) : null,
   );
-  // Never past today, never past the road.
-  const day = Math.min(picked ?? today, today, length);
+  // Never past the road, and never past today unless every day is open.
+  const day = Math.min(picked ?? today, allDays ? length : today, length);
   const [open, setOpen] = useState<DailyStepId | null>(() =>
     canOpen && OPENABLE.includes(initialOpen as DailyStepId) ? (initialOpen as DailyStepId) : null,
   );
@@ -286,13 +291,13 @@ export default function DailyRoadmapPreview({
               <p className="pb-1 text-sm font-medium tabular-nums text-muted">
                 {DAILY_STEPS.length} steps · {total} min
               </p>
-              {day < today && today <= length && (
+              {day !== today && today <= length && (
                 <button
                   type="button"
                   onClick={() => setPicked(today)}
                   className="btn-solid mb-1 ml-auto inline-flex items-center gap-1.5 px-4 text-sm font-bold"
                 >
-                  Start Day {today} <ArrowRight size={14} weight="bold" />
+                  {day < today ? "Start" : "Back to"} Day {today} <ArrowRight size={14} weight="bold" />
                 </button>
               )}
               {roadDone && <span className="tag mb-1 ml-auto">Road complete</span>}
@@ -319,10 +324,11 @@ export default function DailyRoadmapPreview({
         length={length}
         day={day}
         today={today}
+        allDays={allDays}
         finished={finishedDays}
         isFinished={(d) => dayFinished(done, d)}
         onDay={(d) => {
-          if (d > today) return;
+          if (!allDays && d > today) return;
           setPicked(d);
           setOpen(null);
         }}
@@ -435,6 +441,7 @@ function DayRail({
   length,
   day,
   today,
+  allDays,
   finished,
   isFinished,
   onDay,
@@ -443,8 +450,9 @@ function DayRail({
   length: Length;
   /** The day on screen. */
   day: number;
-  /** The first unfinished day — the furthest a reader may go. */
+  /** The first unfinished day — the furthest a reader may go without Pro. */
   today: number;
+  allDays: boolean;
   finished: number;
   isFinished: (day: number) => boolean;
   onDay: (day: number) => void;
@@ -536,7 +544,7 @@ function DayRail({
             {items.map((it) => {
               const now = it.day === day;
               const done = isFinished(it.day);
-              const locked = it.day > today;
+              const locked = !allDays && it.day > today;
               return (
                 <li key={`${length}-${it.day}`}>
                   {it.weekMark && (
@@ -597,7 +605,7 @@ function DayRail({
                               : "text-foreground/45",
                       )}
                     >
-                      {it.day === today + 1 ? <LockSimple size={16} weight="bold" /> : it.day}
+                      {locked && it.day === today + 1 ? <LockSimple size={16} weight="bold" /> : it.day}
                     </span>
                   </button>
                 </li>

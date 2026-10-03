@@ -5,6 +5,7 @@
 import type { PodcastTableExercise } from "@/data/bbc/table-exercise";
 import type { TimedTranscript } from "@/data/bbc/timings";
 import { parseTurns } from "@/data/bbc/transcript";
+import type { QuestionGroup } from "@/lib/drills-wire";
 
 const BLANK = /(\d+)_{5}/g;
 
@@ -248,4 +249,21 @@ export function checkTable(
     if (timings && locate(timings, evidence) === null) errs.push(`${tag}: Play button cannot find this phrase in the timings`);
   }
   return errs;
+}
+
+/**
+ * A table as the exam's own question renderer draws it: the pipe skeleton is
+ * already the drill format, so `CdQuestions` prints it like any table drill.
+ * Carries no answers — the key stays on the server until the student checks.
+ */
+export function tableGroup(ex: PodcastTableExercise): QuestionGroup {
+  const numbers = Object.keys(ex.answers).map(Number).sort((a, b) => a - b);
+  return {
+    range: [numbers[0], numbers[numbers.length - 1]],
+    type: "table_completion",
+    instructions: ex.instructions,
+    wordLimit: ex.wordLimit,
+    context: ex.context,
+    items: numbers.map((number) => ({ number, prompt: "" })),
+  };
 }

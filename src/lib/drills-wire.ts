@@ -107,6 +107,11 @@ export interface Paragraph {
   text: string;
   /** Blank spacer row — renders as vertical gap between paragraphs (no body text). */
   spacer?: boolean;
+  /**
+   * A picture standing in the passage at this point (a photo, a diagram the
+   * text refers to). `text` is then an optional caption, usually empty.
+   */
+  imageUrl?: string;
 }
 
 export interface ReadingPassage {

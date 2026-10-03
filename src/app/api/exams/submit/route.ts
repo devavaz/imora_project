@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth-server";
 import { getCambridgeTest } from "@/data/cambridge/queries";
+import { getMiniReadingExam } from "@/lib/content/mini-tests";
+import { miniIdFromBookId } from "@/lib/mini-tests/types";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { apiBadRequest, apiError, apiForbidden, apiNotFound, apiUnauthorized } from "@/lib/api-error";
 import {
@@ -51,17 +53,25 @@ export async function POST(req: Request) {
       return apiBadRequest("Invalid book/test");
     }
 
+    // A reading mini test (`mini-reading:<id>`) is one passage in the same
+    // question model, scored by the same code below. Mini tests are free, so
+    // there is no pack to gate.
+    const miniId = miniIdFromBookId(bookId);
+    if (miniId && examModule !== "reading") return apiBadRequest("Mini tests are reading only");
+
     // Same freemium gate as the exam page / audio route — don't score (or
     // leak keys/transcripts for) packs the user cannot access.
-    const access = await canAccessTestPack(bookId, testNumber);
-    if (!access.allowed) return apiForbidden("Pro required");
+    if (!miniId) {
+      const access = await canAccessTestPack(bookId, testNumber);
+      if (!access.allowed) return apiForbidden("Pro required");
+    }
 
     const answers = normalizeAnswers(body?.answers);
     if (!answers || Object.keys(answers).length === 0) {
       return apiBadRequest("Answers required");
     }
 
-    const test = await getCambridgeTest(bookId, testNumber);
+    const test = miniId ? await getMiniReadingExam(miniId) : await getCambridgeTest(bookId, testNumber);
     if (!test) return apiNotFound("Test not found");
 
     const durationSeconds =
@@ -91,8 +101,9 @@ export async function POST(req: Request) {
     }
 
     const source = `${bookId}/test-${testNumber}`;
-    const label =
-      examModule === "reading"
+    const label = miniId
+      ? "Reading mini test"
+      : examModule === "reading"
         ? scored.activityType.startsWith("passage-")
           ? `Reading · Passage ${scored.activityType.split("-")[1]}`
           : "Reading test"

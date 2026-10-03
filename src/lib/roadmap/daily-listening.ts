@@ -2,31 +2,35 @@ import "server-only";
 
 import plan from "@content/roadmap/daily-listening.json";
 import { arr, bool, nonEmpty, num, obj, str, ContentError, type Validator } from "@/lib/content/validate";
-import { LISTENING_DRILL_TYPES } from "@/lib/drills-wire";
-import type { TimedSegment } from "@/data/bbc/timings";
+import type { TimedSegment, TimeRange } from "@/data/bbc/timings";
 
 /**
- * The Listening step of the daily Challenge: which drill a day plays, and the
- * sentences its dictation replays.
+ * The Listening step of the daily Challenge: which BBC podcast episode a day
+ * plays — its table-completion task (`content/podcast/tables/<id>.json`) —
+ * the lines that carried each answer, and the sentences its dictation replays.
  *
  * The plan is generated, not authored — `npm run roadmap:daily-listening`
- * picks the drills and times the sentences with Whisper, and writes
+ * picks the episodes and cuts the lines from their karaoke timings, and writes
  * `content/roadmap/daily-listening.json`. This module is the only thing that
  * opens it, and validates it on first read so a bad regeneration fails the
  * test rather than a reader's dictation.
  */
 
-interface DailyListening {
+export interface DailyListening {
   day: number;
-  drillId: string;
-  questionType: string;
-  /** The question type as the drill pages name it — "Form / Note Completion". */
-  typeLabel: string;
+  episodeId: string;
+  title: string;
+  /** IELTS section the table imitates: 1 = beginner, 3 = discussion. */
+  section: number;
   audioUrl: string;
-  /** True when every sentence carries one of the drill's answers. */
+  /** Seconds into the recording where the lesson starts, past the BBC's intro. */
+  startAt: number;
+  /** Plugs later in the recording, and their jingles: playback jumps over them. */
+  skips: TimeRange[];
+  /** True when every sentence carries one of the table's answers. */
   aimed: boolean;
   sentences: TimedSegment[];
-  /** Question number → where its answer was said. Empty for letter-key drills. */
+  /** Question number → where its answer was said. */
   clips: Record<string, AnswerClip>;
 }
 
@@ -50,6 +54,11 @@ const segment: Validator<TimedSegment> = (v, p) => {
   if (!s.words.length) throw new ContentError(`${p}.words`, "is empty");
   return s;
 };
+const skip: Validator<TimeRange> = (v, p) => {
+  const r = obj({ start: num, end: num })(v, p);
+  if (!(r.end > r.start)) throw new ContentError(`${p}.end`, "must be after start");
+  return r;
+};
 const clip = obj({ from: num, to: num, text: nonEmpty, term: nonEmpty });
 const clips: Validator<Record<string, AnswerClip>> = (v, p) => {
   if (typeof v !== "object" || v === null || Array.isArray(v)) throw new ContentError(p, "expected an object");
@@ -63,15 +72,18 @@ const clips: Validator<Record<string, AnswerClip>> = (v, p) => {
 };
 const day = obj({
   day: num,
-  drillId: nonEmpty,
-  questionType: nonEmpty,
-  difficulty: str,
+  episodeId: nonEmpty,
+  title: nonEmpty,
+  show: nonEmpty,
+  section: num,
   audioUrl: nonEmpty,
+  startAt: num,
+  skips: arr(skip),
   aimed: bool,
   sentences: arr(segment),
   clips,
 });
-const validatePlan = obj({ model: str, days: arr(day) });
+const validatePlan = obj({ source: str, days: arr(day) });
 
 let parsed: ReturnType<typeof validatePlan> | null = null;
 
@@ -91,14 +103,14 @@ export function getDailyListening(dayNumber: number): DailyListening | null {
   const { days } = parsed;
   if (!days.length) return null;
   const entry = days[(Math.max(1, Math.floor(dayNumber)) - 1) % days.length];
-  const type = LISTENING_DRILL_TYPES.find((t) => t.type === entry.questionType);
-  if (!type) return null;
   return {
     day: dayNumber,
-    drillId: entry.drillId,
-    questionType: entry.questionType,
-    typeLabel: type.label,
+    episodeId: entry.episodeId,
+    title: entry.title,
+    section: entry.section,
     audioUrl: entry.audioUrl,
+    startAt: entry.startAt,
+    skips: entry.skips,
     aimed: entry.aimed,
     sentences: entry.sentences,
     clips: entry.clips,

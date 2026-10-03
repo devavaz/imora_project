@@ -45,6 +45,7 @@ import { AdminImageSlot } from "@/components/AdminImageSlot";
 // initial CD chunk. ContextBlock is the common handout path; QuestionRenderer
 // is fallthrough-only and loaded via `next/dynamic` below.
 import { resolveRenderType } from "./reading/question-type";
+import { GroupFigure, GroupFigureContext } from "./group-figure";
 import { InstructionBlocks, renderInstructions } from "./reading/instructions";
 import {
   contextCoveredNumbers,
@@ -193,6 +194,7 @@ function CdHeading({
       {group.wordLimit && !limitInInstructions && (
         <p className="mt-[14px] font-bold uppercase">{group.wordLimit}</p>
       )}
+      <GroupFigure className="mt-[20px]" />
       {showTitle && title && (
         <h5
           className={cn(
@@ -935,7 +937,7 @@ function CdOptionsList({ choices, title }: { choices: Choice[]; title?: string }
   );
 }
 
-function CdImage({
+export function CdImage({
   url,
   slotId,
   alt,
@@ -982,7 +984,36 @@ function CdImage({
 /* Renderer                                                            */
 /* ------------------------------------------------------------------ */
 
+/**
+ * A reading group's own picture, when its renderer does not draw one. Map and
+ * diagram groups always do (the letter matrix, or `MapDiagramView` for typed
+ * labels); every other type dropped `group.imageUrl`, so a flow chart, a set
+ * of notes or a multiple-choice question about a figure was asked without the
+ * figure. Reading only: a listening section's picture is drawn by its shell.
+ */
 function CdQuestionsImpl(props: CdQuestionsProps) {
+  const { group, module = "listening", adminSlotId } = props;
+  const type = resolveRenderType(group.type);
+  const drawsOwnImage = type === "map_labeling" || type === "diagram_labeling";
+  if (module !== "reading" || !group.imageUrl || drawsOwnImage) {
+    return <CdQuestionsBody {...props} />;
+  }
+  return (
+    <GroupFigureContext.Provider
+      value={
+        // Capped, not stretched: a 150px figure must not be blown up to the
+        // 1,100px column. Width stays full so a lazy image has a box to load into.
+        <div className="max-w-[560px] [&_img]:max-h-[420px] [&_img]:object-contain [&_img]:object-left">
+          <CdImage url={group.imageUrl} slotId={adminSlotId} alt="Figure" />
+        </div>
+      }
+    >
+      <CdQuestionsBody {...props} />
+    </GroupFigureContext.Provider>
+  );
+}
+
+function CdQuestionsBody(props: CdQuestionsProps) {
   const {
     group,
     answers,

@@ -110,21 +110,29 @@ node scripts/lib/layout-inventory.mjs flow_chart   # UI layout counts (flow/tabl
 
 ## Table exercises on podcast episodes
 
-**A podcast episode can carry an IELTS table-completion task**, shown as the
-*Table* tab beside *Transcript*. It is `content/podcast/tables/<id>.json`, one
-file per episode, read by `src/lib/content/podcast-table.ts`; an episode with no
-file simply has no tab. The table uses the same pipe-and-`N_____` format as the
-listening drills. `evidence` quotes, per blank, the transcript phrase that holds
-the answer: review prints it under "Hear what you missed" and the Play button
-seeks to it in the karaoke timings (`locate` in `src/lib/podcast-table.ts`,
-which tolerates a misheard word and re-joins Whisper's "5" + ",000").
+**A podcast episode can carry an IELTS table-completion task.** It is
+`content/podcast/tables/<id>.json`, one file per episode, read by
+`src/lib/content/podcast-table.ts`. The tables are **played in the daily
+Challenge's Listening step, not on `/podcast`** (the episode page's *Table* tab
+was removed on 2026-10-02): `npm run roadmap:daily-listening` picks 30 episodes
+— Section 1 tables for days 1–10, Section 3 after — into
+`content/roadmap/daily-listening.json`, and the step draws the table with
+`CdQuestions` (`tableGroup` in `src/lib/podcast-table.ts`; the pipe-and-`N_____`
+format is the listening drills' own). `evidence` quotes, per blank, the
+transcript phrase that holds the answer: the plan cuts each "Hear it again"
+clip and the dictation lines from the karaoke timings around it (`locate`,
+which tolerates a misheard word and re-joins Whisper's "5" + ",000"), so only
+episodes with local timings qualify. Each day also stores `startAt` and `skips`
+(`lessonStart` / `promoSkips`), and the step's player obeys them the way the
+podcast room does: it never plays before the lesson's start — on open, after a
+scrub back, or on a second listen — and plays straight over a later plug.
 
 Every show has tables. 6 Minute English, News, Work and the longer
 Vocabulary episodes are presenters discussing a topic, so their tables are
 **Section 3** tasks (4–8 blanks). Conversations (*The English We Speak*),
 Easy English and the one-minute Vocabulary episodes are short or slow, so
 theirs are **beginner, Section 1** tasks (`"section": 1`, 3–5 blanks, at least
-3 rows), labelled "Beginner" on the card — fewer blanks, never looser rules.
+3 rows), labelled "Beginner" in the Challenge — fewer blanks, never looser rules.
 
 What has no table, on purpose: trailers and announcements too short to test,
 and News episodes whose story real IELTS papers would not use (war, deadly

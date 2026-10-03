@@ -45,7 +45,7 @@ import {
 } from "@phosphor-icons/react";
 
 import { isAnswerCorrect, type AnswerValue } from "./reading-questions";
-import { CdQuestions } from "../cd-questions";
+import { CdImage, CdQuestions } from "../cd-questions";
 import { slotId } from "@/data/cambridge/asset-slots";
 import { resolveLayoutProfile } from "@/data/cambridge/layout-profiles";
 import { splitBodyIntoBlocks } from "./passage-body-blocks";
@@ -55,6 +55,10 @@ interface ReadingExamProps {
   restrictToPart?: 1 | 2 | 3;
   /** Present when running inside a full-mock; suppresses review + hub exit. */
   mock?: MockHooks;
+  /** Where "Exit test" leads, when the paper is not opened from the /tests hub (mini tests). */
+  exitHref?: string;
+  /** Results-card label, when the book id is not a printable book name (mini tests). */
+  testLabel?: string;
 }
 
 /**
@@ -84,7 +88,7 @@ function splitInlineSectionHeading(text: string): {
   return { heading: first, body: rest };
 }
 
-export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
+export function ReadingExam({ test, restrictToPart, mock, exitHref, testLabel }: ReadingExamProps) {
   const testsHubHref = useTestsHubHref();
   const { user } = useAuth();
   useExamStarted("reading", test.bookId, test.testNumber, restrictToPart, Boolean(mock));
@@ -459,7 +463,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
       candidateId={candidateId}
       clock={clock}
       notices={notices}
-      backHref={testsHubHref}
+      backHref={exitHref ?? testsHubHref}
       onBack={mock?.onQuit}
       backLabel={mock ? "Quit mock" : "Exit test"}
       isPaused={isPaused}
@@ -561,6 +565,19 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
                         // Spacer paragraph → deliberate vertical gap between blocks.
                         if (para.spacer) {
                           return <div key={paraId} className="h-5" aria-hidden />;
+                        }
+                        // A picture in the passage, in the passage's column.
+                        if (para.imageUrl) {
+                          return (
+                            <figure key={paraId} id={paraId} className="mx-auto max-w-[560px] [&_img]:max-h-[360px] [&_img]:object-contain">
+                              <CdImage url={para.imageUrl} alt={para.text || passage.title} />
+                              {para.text ? (
+                                <figcaption className="mt-1.5 text-[14px] leading-[20px] text-[#555]">
+                                  {para.text}
+                                </figcaption>
+                              ) : null}
+                            </figure>
+                          );
                         }
                         // Explicit long labels are section headings; single-letter
                         // labels (A/B/C…) are paragraph markers for matching tasks.
@@ -899,7 +916,7 @@ export function ReadingExam({ test, restrictToPart, mock }: ReadingExamProps) {
         moduleLabel={
           restrictedPassage ? `Reading · Passage ${restrictedPassage.number}` : "Academic Reading"
         }
-        testLabel={`${bookLabelFrom(test.bookId)} · Test ${test.testNumber}`}
+        testLabel={testLabel ?? `${bookLabelFrom(test.bookId)} · Test ${test.testNumber}`}
         candidateId={candidateId}
         noBandNote={
           restrictedPassage
