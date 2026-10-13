@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 
 import ExamLoading from "../../../loading";
-import { loadStaticExam } from "../../../static-exam";
+import { hasListeningPaper, hasWritingPaper, loadStaticExam } from "../../../static-exam";
 
 import { GatedMockRunner } from "./gated-mock-runner";
 
@@ -29,12 +29,11 @@ export default async function MockExamPage({ params }: Props) {
     book,
     test,
     (data) =>
-      Array.isArray(data.listening) &&
-      data.listening.length === 4 &&
+      hasListeningPaper(data) &&
+      data.listening.every((section) => !!section?.audioUrl) &&
       Array.isArray(data.reading) &&
       data.reading.length === 3 &&
-      Array.isArray(data.writing) &&
-      data.writing.length === 2,
+      hasWritingPaper(data),
   );
 
   return (

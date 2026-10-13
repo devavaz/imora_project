@@ -71,7 +71,13 @@ describe("content rules", () => {
   });
 
   it("content/ holds data files only", () => {
-    const files = walk(join(ROOT, "content")).map((p) => relative(ROOT, p));
+    // One documented exception (content/README.md, the varaq row): the Varaq
+    // book is a static site copied byte for byte from the sibling repo's
+    // build — pages, classic scripts and stylesheets served by `fs` under a
+    // traced route, never imported as modules.
+    const files = walk(join(ROOT, "content"))
+      .map((p) => relative(ROOT, p))
+      .filter((p) => !p.startsWith(join("content", "varaq") + "/"));
     const code = files.filter((p) => !/\.(json|md|mdx)$/.test(p));
     expect(code).toEqual([]);
   });

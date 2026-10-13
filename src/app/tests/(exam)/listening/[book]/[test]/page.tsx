@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 
 import ExamLoading from "../../../loading";
-import { loadStaticExam } from "../../../static-exam";
+import { hasListeningPaper, loadStaticExam } from "../../../static-exam";
 
 import { ListeningExamFromQuery } from "./exam-from-query";
 
@@ -28,7 +28,7 @@ export default async function ListeningExamPage({ params }: Props) {
   const { testNumber, isFree, initialTest } = await loadStaticExam(
     book,
     test,
-    (data) => Array.isArray(data.listening) && data.listening.length === 4,
+    hasListeningPaper,
   );
 
   return (

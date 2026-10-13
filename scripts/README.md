@@ -19,6 +19,7 @@ R2 directly. Run them from the repo root.
 | `tts/` | Listening-drill scripts: write → validate → synthesize → upload |
 | `drills/` | Visual drill assets (plans, diagrams) + visual validation |
 | `writing/` | Writing Task 1 chart figures: fetch real statistics, verify citations |
+| `varaq/` | The Varaq Writing book (`/courses/ielts-writing`): build the sibling repo and pull its book in unchanged, audio to R2 |
 | `vocab/` | Vocabulary deck word index |
 | `librivox/` | Public-domain audiobook import |
 | `levels/` | Level badges: one drawn SVG per level in the XP ladder |
@@ -311,6 +312,25 @@ is teaching the *shape* as much as the stages — a ring is where "the cycle
 begins again" comes from, a branch where "part of X while the remainder" comes
 from — and the corpus once drew the same eight-box snake six times.
 `process-layouts.test.ts` caps any one shape at a third.
+
+## varaq/ — the animated Writing book
+
+`/courses/ielts-writing` is the "IELTS Writing" book from the sibling
+Varaq repository (`../varaq`): fifteen animated, narrated lessons on
+Papermorph's static lesson player, behind Varaq's own cover-and-contents page.
+**The rail row opens Varaq's screen, not an imora page**, and the book stays
+Varaq's: everything is copied from its static build and served with the exact
+shape it was built in, so a wrong lesson or page is fixed in Varaq and pulled
+again.
+
+| Script | npm | What it does |
+|---|---|---|
+| `pull.mjs` | `varaq:pull` | Run Varaq's `npm run build` with `VARAQ_ASSET_PREFIX=/courses/ielts-writing` (so the page's chunks load from under the mount), copy `out/ielts-writing/` (page, player, lessons, timings) and `out/_next/static/` to `content/varaq/ielts-writing/`, upload the MP3 narration to R2 under `varaq/ielts-writing/`, and write `manifest.json` (chapters parsed from each lesson's `CHAPTER` line, units from Varaq's `lib/books.ts`). `--no-upload` for an offline copy, `--no-build` to reuse Varaq's `out/`, `--from=<dir>` or `VARAQ_DIR` when the repo is not at `../varaq` |
+
+`src/lib/content/varaq.test.ts` fails when the manifest and the copied tree
+disagree or the page was built without the prefix. The serving side is
+`src/lib/content/varaq.ts` and `src/app/courses/ielts-writing/[...file]/route.ts`;
+see `docs/courses-and-lessons.md`.
 
 ## db/ — stores
 

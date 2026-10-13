@@ -69,7 +69,14 @@ export async function getAttemptsPage(
     return {
       id: doc.id,
       module: mod,
-      label: typeof x.topic === "string" && x.topic ? x.topic : `${mod} practice`,
+      // Listen & Write records its episode id as the topic; print the step's
+      // name rather than `challenge-s1-…`.
+      label:
+        x.activity_type === "dictation" && x.topic === x.source
+          ? "Listen & Write"
+          : typeof x.topic === "string" && x.topic
+            ? x.topic
+            : `${mod} practice`,
       correct,
       total,
       pct: total > 0 ? Math.round((correct / total) * 100) : null,

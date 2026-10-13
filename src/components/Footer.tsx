@@ -56,7 +56,6 @@ const COMPANY = [
 const LEGAL = [
   { href: "/terms", label: "Terms of Service" },
   { href: "/privacy", label: "Privacy Policy" },
-  { href: "/refund-policy", label: "Refund Policy" },
 ] as const;
 
 function FooterColumn({

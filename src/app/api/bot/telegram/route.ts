@@ -2,7 +2,19 @@ import { randomInt } from "node:crypto";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { sameSecret } from "@/lib/same-secret";
-import { bindTelegramChat, findUidByChat } from "@/lib/telegram/link";
+import {
+  bindTelegramChat,
+  findConfirmedUidByChat,
+  findUidByChat,
+  unlinkChat,
+} from "@/lib/telegram/link";
+import {
+  confirmLinkToken,
+  declineLinkToken,
+  describeLinkAccount,
+  isValidLinkToken,
+  openLinkToken,
+} from "@/lib/telegram/link-token";
 import { sendTodaysPlan } from "@/lib/telegram/daily";
 import { sendAdmissionPlan } from "@/lib/telegram/admission";
 import {
@@ -21,10 +33,13 @@ import {
  * Telegram bot webhook. Telegram POSTs every update (messages, button taps)
  * here. We care about:
  *   - `/start`            → welcome + a "get code" button
+ *   - `/start link_<t>`   → reminder link: ask the user to confirm the account
  *   - `/start auth_<n>`   → one-tap sign-in: ask the user to confirm a browser
  *   - `/login`            → mint a 6-digit code and send it
  *   - `/today`            → the day's study plan on demand
  *   - `/admission`        → the outstanding steps of the admission plan
+ *   - `/stop`             → pause reminders, keep the link
+ *   - `/unlink`           → detach this chat from whatever account it is linked to
  *   - the "Renew" button  → mint a fresh code in place
  *   - admin Pro cmds      → /pro /revokepro /whois (TELEGRAM_ADMIN_CHAT_IDS)
  *
@@ -115,34 +130,58 @@ async function getOrCreateCode(from: TgUser): Promise<{ code: string; reused: bo
 }
 
 /**
- * Consume a reminder-link token (minted by /api/telegram/reminders) and bind
- * this chat to the account that requested it. Single-use, via transaction, so a
- * leaked deep link can't be replayed. Returns true on a successful bind.
+ * The prompt a reminder link opens. It names the account because that line is
+ * the only thing between a link somebody else sent and this Telegram opening
+ * *their* account in the Mini App — see `lib/telegram/link-token.ts`. Sent as
+ * plain text, never Markdown: the name is whatever its owner typed.
  */
-async function consumeLinkToken(token: string, from: TgUser): Promise<boolean> {
-  const ref = db.collection("telegramLinks").doc(token);
-  let bound: { uid: string; timezone?: string } | null = null;
-  try {
-    bound = await db.runTransaction(async (tx) => {
-      const snap = await tx.get(ref);
-      if (!snap.exists) return null;
-      const d = snap.data() as Record<string, unknown>;
-      if (d.consumed) return null;
-      if (typeof d.expiresAt === "number" && Date.now() > d.expiresAt) return null;
-      tx.update(ref, { consumed: true, consumedAt: Date.now() });
-      return { uid: String(d.uid), timezone: d.timezone ? String(d.timezone) : undefined };
-    });
-  } catch {
-    return false;
-  }
-  if (!bound) return false;
-  await bindTelegramChat(bound.uid, from.id, { username: from.username ?? null, timezone: bound.timezone });
-  return true;
+function confirmLinkMessage(account: string | null, replacing: boolean): string {
+  const uz = account ? `Hisob: ${account}` : "Hisob: saytda ochilgan Imora hisobi";
+  const en = account ? `Account: ${account}` : "Account: an Imora account created on the website";
+  return (
+    "🔗 Bu Telegramni shu Imora hisobiga ulaysizmi?\n\n" +
+    `${uz}\n\n` +
+    "Tasdiqlasangiz, kunlik reja shu yerga keladi va shu Telegramdagi Imora ilovasi aynan shu hisobni ochadi. " +
+    "Bu hisob sizniki bo'lmasa, tasdiqlamang.\n" +
+    (replacing ? "⚠️ Bu Telegram hozir boshqa hisobga ulangan — tasdiqlasangiz, o'sha ulanish almashtiriladi.\n" : "") +
+    "\n" +
+    "Connect this Telegram to this Imora account?\n\n" +
+    `${en}\n\n` +
+    "If you confirm, your daily plan arrives here and the Imora app inside this Telegram opens that account. " +
+    "If this account isn't yours, don't confirm." +
+    (replacing ? "\n⚠️ This Telegram is connected to a different account now — confirming replaces that." : "")
+  );
 }
 
+const CONFIRM_LINK_KEYBOARD = (token: string) => ({
+  inline_keyboard: [
+    [{ text: "✅ Ha, ulash / Yes, connect", callback_data: `link_ok:${token}` }],
+    [{ text: "❌ Yo'q / No", callback_data: `link_no:${token}` }],
+  ],
+});
+
+const LINK_STALE =
+  "⚠️ Bu havola muddati tugagan yoki ishlatilgan. Saytdan qaytadan urinib ko'ring.\n\n" +
+  "That link expired or was already used. Please try again from the website.";
+
+const UNLINKED =
+  "🔓 Uzildi. Kunlik eslatmalar endi kelmaydi, va shu Telegramdagi Imora ilovasi Telegram hisobingizni ochadi. " +
+  "Qayta ulash uchun: Imora → Profile → Link Telegram.\n\n" +
+  "Unlinked. Daily reminders stop, and the Imora app in this Telegram will open your Telegram account. " +
+  "To link again: Imora → Profile → Link Telegram.";
+
+const NOTHING_LINKED =
+  "ℹ️ Bu Telegram hech qaysi Imora hisobiga ulanmagan.\n\n" +
+  "This Telegram isn't linked to any Imora account.";
+
+const LINK_DECLINED =
+  "🚫 Bekor qilindi. Hech narsa ulanmadi.\n\nCancelled — nothing was connected.";
+
 const LINKED_OK =
-  "✅ Bog'landi! Endi har kuni ertalab kunlik rejangizni shu yerda yuboraman.\n\n" +
-  "Linked! I'll send your daily study plan here each morning. Send /today to see today's, /admission for your admission checklist, or /stop to pause.";
+  "✅ Bog'landi! Endi har kuni ertalab kunlik rejangizni shu yerda yuboraman.\n" +
+  "Oxirgi qadam: saytga qaytib, Profile → Telegram bo'limida Approve tugmasini bosing — shunda Telegramdagi Imora ilovasi hisobingizni ochadi.\n\n" +
+  "Linked! I'll send your daily study plan here each morning. One last step: back on the website, press Approve in Profile → Telegram so the Imora app inside Telegram can open your account. " +
+  "Send /today to see today's plan, /stop to pause, or /unlink to disconnect.";
 
 const WELCOME =
   "👋 *Imora*ga xush kelibsiz!\n\n" +
@@ -233,9 +272,65 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    // ── Reminder link: Connect / No ──
+    const linkCb = /^link_(ok|no):([0-9a-f]{32})$/.exec(update.callback_query?.data ?? "");
+    if (linkCb) {
+      const q = update.callback_query;
+      const [, verdict, token] = linkCb;
+      const chatId = q.message?.chat?.id;
+      // The presser must be the person the prompt was sent to, in their own
+      // chat with the bot. `confirmLinkToken` checks the first half against
+      // the token; this is the second, and it is what makes the chat id below
+      // the presser's own.
+      const own = typeof q.from?.id === "number" && chatId === q.from.id;
+      let text = LINK_STALE;
+      if (own && verdict === "no") {
+        await declineLinkToken(token, q.from.id);
+        text = LINK_DECLINED;
+      } else if (own) {
+        const bound = await confirmLinkToken(token, q.from.id);
+        if (bound) {
+          // `pending`, never `confirmed`: this press proves who owns the
+          // Telegram, not who owns the account — a leaked link URL puts a
+          // stranger on this button. Reminders start now; the Mini App
+          // sign-in waits for the owner's Approve on the web
+          // (`approvePendingLink`), which is the half only a session can give.
+          await bindTelegramChat(bound.uid, q.from.id, {
+            username: q.from.username ?? null,
+            timezone: bound.timezone,
+            pending: {
+              username: q.from.username ?? null,
+              name:
+                [q.from.first_name, q.from.last_name]
+                  .filter(Boolean)
+                  .join(" ")
+                  .trim() || null,
+            },
+          });
+          text = LINKED_OK;
+        }
+      }
+      if (chatId != null && q.message?.message_id != null) {
+        await callTelegram("editMessageText", {
+          chat_id: chatId,
+          message_id: q.message.message_id,
+          text,
+          reply_markup: { inline_keyboard: [] },
+        });
+      }
+      await callTelegram("answerCallbackQuery", { callback_query_id: q.id });
+      return NextResponse.json({ ok: true });
+    }
+
     // ── A button tap (the Renew button) ──
+    // Private chats only, like every path that mints a code: in a group the
+    // code would be posted where any member can read and use it.
     if (update.callback_query?.data === "login_renew") {
       const q = update.callback_query;
+      if (typeof q.from?.id !== "number" || q.message?.chat?.id !== q.from.id) {
+        await callTelegram("answerCallbackQuery", { callback_query_id: q.id });
+        return NextResponse.json({ ok: true });
+      }
       const result = await getOrCreateCode(q.from);
       await callTelegram("editMessageText", {
         chat_id: q.message.chat.id,
@@ -255,13 +350,29 @@ export async function POST(request: Request) {
     // the site uses t.me/<bot>?start=login for the auth button.
     if (msg?.text && /^\/start\b/.test(msg.text.trim())) {
       const param = msg.text.trim().split(/\s+/)[1] ?? "";
+      // Profile "Link Telegram" button: t.me/imorauzbot?start=link_<token>.
+      // Like the sign-in below, the tap only *asks* — the bind is the button.
       if (param.startsWith("link_")) {
-        const ok = await consumeLinkToken(param.slice("link_".length), msg.from);
+        const token = param.slice("link_".length);
+        const fromId = msg.from?.id;
+        // Private chat only: there the chat id is the sender's own id, which
+        // is what gets bound.
+        const asked =
+          isValidLinkToken(token) && typeof fromId === "number" && msg.chat.id === fromId
+            ? await openLinkToken(token, fromId)
+            : null;
+        if (!asked) {
+          await callTelegram("sendMessage", { chat_id: msg.chat.id, text: LINK_STALE });
+          return NextResponse.json({ ok: true });
+        }
+        const [account, current] = await Promise.all([
+          describeLinkAccount(asked.uid),
+          findConfirmedUidByChat(fromId),
+        ]);
         await callTelegram("sendMessage", {
           chat_id: msg.chat.id,
-          text: ok
-            ? LINKED_OK
-            : "⚠️ Bu havola muddati tugagan yoki ishlatilgan. Saytdan qaytadan urinib ko'ring.\n\nThat link expired or was already used. Please try again from the website.",
+          text: confirmLinkMessage(account, current !== null && current !== asked.uid),
+          reply_markup: CONFIRM_LINK_KEYBOARD(token),
         });
         return NextResponse.json({ ok: true });
       }
@@ -279,7 +390,11 @@ export async function POST(request: Request) {
         return NextResponse.json({ ok: true });
       }
       // Site "Open bot" button: t.me/imorauzbot?start=login
+      // Private chat only — a code posted in a group signs in whoever reads it.
       if (param === "login" || param === "code") {
+        if (typeof msg.from?.id !== "number" || msg.chat.id !== msg.from.id) {
+          return NextResponse.json({ ok: true });
+        }
         const result = await getOrCreateCode(msg.from);
         await callTelegram("sendMessage", {
           chat_id: msg.chat.id,
@@ -354,8 +469,28 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    // ── /unlink — detach this chat from whatever account it is linked to ──
+    // No account lookup and no session: owning the chat is the authority to
+    // take it off an account, including one the sender cannot sign in to —
+    // see `unlinkChat`. Private chats only, where the chat is the sender's
+    // own; in a group it is ignored, since anyone there could send it.
+    if (msg?.text && /^\/unlink\b/.test(msg.text.trim())) {
+      if (typeof msg.from?.id === "number" && msg.chat.id === msg.from.id) {
+        const unlinked = await unlinkChat(msg.from.id);
+        await callTelegram("sendMessage", {
+          chat_id: msg.chat.id,
+          text: unlinked ? UNLINKED : NOTHING_LINKED,
+        });
+      }
+      return NextResponse.json({ ok: true });
+    }
+
     // ── A /login message ──
+    // Private chat only — same reason as /start login above.
     if (msg?.text && /^\/login\b/.test(msg.text.trim())) {
+      if (typeof msg.from?.id !== "number" || msg.chat.id !== msg.from.id) {
+        return NextResponse.json({ ok: true });
+      }
       const result = await getOrCreateCode(msg.from);
       await callTelegram("sendMessage", {
         chat_id: msg.chat.id,

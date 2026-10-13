@@ -10,6 +10,7 @@ import type { AnswerValue, QuestionGroup } from "@/lib/drills-wire";
 import { answerVariants } from "@/lib/listening/answer-locate";
 import { postJsonWithRetry, readJson } from "@/lib/net/retry-post";
 import { isAnswerCorrect } from "@/lib/scoring";
+import { useDayData } from "../day-data";
 import { Dictation, PlayOrb, RecordingPlayer, useClipPlayer } from "../listening-ui";
 import StepShell, { StepDone } from "../step-shell";
 import type { StepResult } from "./types";
@@ -64,21 +65,7 @@ export default function DailyListeningStep({
   onComplete: (result: StepResult) => void;
   onBack: () => void;
 }) {
-  const [plan, setPlan] = useState<DayListening | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const p = await fetch(`/api/roadmap/daily-listening?day=${day}`);
-      if (!p.ok) throw new Error(String(p.status));
-      const body = (await p.json()) as DayListening;
-      if (!cancelled) setPlan(body);
-    })().catch(() => !cancelled && setFailed(true));
-    return () => {
-      cancelled = true;
-    };
-  }, [day]);
+  const { data: plan, failed } = useDayData<DayListening>("listening", day);
 
   if (!plan) {
     return (

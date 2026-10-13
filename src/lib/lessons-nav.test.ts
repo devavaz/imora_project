@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { TRACKS, isNavGroup, groupItems, type NavGroup } from "./tracks";
@@ -56,11 +58,15 @@ describe("the Lessons flyout", () => {
 
   it("points every row at a route the courses page can resolve", () => {
     // /courses/[skill] renders a category, a section, or a not-found. A row
-    // whose slug is neither is a rail row onto an error page. There is no
+    // whose slug is neither is a rail row onto an error page — unless the slug
+    // has a route of its own under src/app/courses/, as the Varaq Writing book
+    // does (a route handler serving Varaq's page, not a page.tsx). There is no
     // longer an `all` hub to exempt — that URL redirects to /courses/ielts.
+    const ownPage = (slug: string) =>
+      existsSync(path.resolve(__dirname, "../app/courses", slug));
     for (const item of groupItems(lessons!)) {
       const slug = item.href.replace("/courses/", "");
-      const known = isCategoryKey(slug) || authored.some((s) => s.key === slug);
+      const known = isCategoryKey(slug) || authored.some((s) => s.key === slug) || ownPage(slug);
       expect(known, `${item.href} resolves to nothing`).toBe(true);
     }
     expect(groupItems(lessons!).map((i) => i.href)).not.toContain("/courses/all");
@@ -78,6 +84,11 @@ describe("the Lessons flyout", () => {
       "/courses/mindset",
       "/courses/mindset/habits/one",
       "/courses/career",
+      // The Writing book and a lesson inside it, which is a static page
+      // served under the same prefix rather than a /courses/[skill] route.
+      "/courses/writing-lessons",
+      "/courses/ielts-writing",
+      "/courses/ielts-writing/ch03/index.html",
     ];
     for (const path of paths) {
       const lit = groupItems(lessons!).filter((i) =>

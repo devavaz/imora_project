@@ -28,6 +28,10 @@ const eslintConfig = defineConfig([
     // the repo as it was, so a rule added today would report on code nobody
     // is going to edit.
     "scripts/archive/**",
+    // The Varaq Writing book, copied byte for byte from the sibling repo by
+    // `npm run varaq:pull` and served as-is. It is content, not this app's
+    // code: a finding there is fixed in Varaq and pulled again, never here.
+    "content/varaq/**",
   ]),
   {
     rules: {

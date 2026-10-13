@@ -112,9 +112,10 @@ node scripts/lib/layout-inventory.mjs flow_chart   # UI layout counts (flow/tabl
 
 **A podcast episode can carry an IELTS table-completion task.** It is
 `content/podcast/tables/<id>.json`, one file per episode, read by
-`src/lib/content/podcast-table.ts`. The tables are **played in the daily
-Challenge's Listening step, not on `/podcast`** (the episode page's *Table* tab
-was removed on 2026-10-02): `npm run roadmap:daily-listening` picks 30 episodes
+`src/lib/content/podcast-table.ts`. Every episode that has one shows it in
+the *Table* tab on `/podcast/<id>` (`table-practice.tsx`; removed 2026-10-02,
+restored 2026-10-06). The same tables also feed the daily Challenge's Listening
+step: `npm run roadmap:daily-listening` picks 30 episodes
 — Section 1 tables for days 1–10, Section 3 after — into
 `content/roadmap/daily-listening.json`, and the step draws the table with
 `CdQuestions` (`tableGroup` in `src/lib/podcast-table.ts`; the pipe-and-`N_____`

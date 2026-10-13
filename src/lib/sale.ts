@@ -123,7 +123,7 @@ export function pickDiscount(opts: {
  * they are the reasons the old denylist existed and none of them stopped
  * being true: `/pricing` and `/pricing/*` (they print the sale in their own
  * prices, so a bar over them says it twice), `/login` + `/auth/*`, `/admin*`,
- * `/partners`, `/learn`, `/privacy`, `/terms`, `/refund-policy`,
+ * `/partners`, `/learn`, `/privacy`, `/terms`,
  * `/profile/about`; every timed shell — `/tests/<skill>/…`, a drill player
  * (`/drills/<id>`, and `/drills/<skill>/<kind>`, though the four skill hubs
  * are pages), a lesson shell (`/courses/<skill>/<course>/<lesson>`,

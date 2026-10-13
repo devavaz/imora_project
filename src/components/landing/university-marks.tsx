@@ -8,9 +8,10 @@ import { LOGO_VIEWBOX, UniversityLogoSprite } from "./university-logo-sprite";
  * are pulled in per lockup with `<use>`. They are inline SVG in `currentColor`
  * rather than files behind next/image for three reasons:
  *
- *  1. The row sits on the hero photo, so a file-based approach costs an image
- *     request per mark inside the LCP window and pops in after first paint.
- *     The sprite costs nothing and paints with the markup.
+ *  1. The row sits on the hero photo, so a file per mark costs thirteen
+ *     requests inside the LCP window. The sprite is one preloaded, cached
+ *     file (it was inline, at 108KB of every landing view — see the sprite's
+ *     header for why it moved).
  *  2. `currentColor` means a crest and the name beside it tint together — one
  *     `text-white/80 → text-white` hover transition covers both. A
  *     `brightness-0 invert` filter can't animate against the text (it survives

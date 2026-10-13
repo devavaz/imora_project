@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { needsEmailVerification } from "@/lib/email-verification";
 import { isPublicPath } from "@/lib/public-path";
+import { getGuestOpenPath, subscribeGuestOpenPath } from "@/lib/guest-open-path";
 import { Spinner } from "@/components/ui/spinner";
 
 const AuthModal = dynamic(() => import("./AuthModal"), { ssr: false });
@@ -59,7 +60,9 @@ function LockedShell({
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, loading } = useAuth();
-  const publicRoute = isPublicPath(pathname);
+  // A page that declared itself open after rendering (the 404).
+  const guestOpenPath = useSyncExternalStore(subscribeGuestOpenPath, getGuestOpenPath, () => null);
+  const publicRoute = isPublicPath(pathname) || (pathname !== null && guestOpenPath === pathname);
 
   // Server snapshot is always false so SSR HTML matches hydration. Client
   // snapshot reads localStorage after hydrate (avoids React #418). Reading

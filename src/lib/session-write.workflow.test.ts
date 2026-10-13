@@ -154,6 +154,44 @@ describe("writePracticeSession transactional workflow", () => {
     expect(daily?.problemsSolved).toBe(2);
   });
 
+  it("gives a blank sheet no completion key, so the real attempt after it is a first attempt", async () => {
+    const blank = await writePracticeSession({
+      ...input, correct_count: 0, incomplete: true,
+      submit_id: "blank-1", source: "paper-1", activity_type: "full-test",
+    });
+    expect(blank.xp_earned).toBe(0);
+    expect(store.rows.get("profiles/learner/aggregates/completedTests")).toBeUndefined();
+
+    const real = await writePracticeSession({
+      ...input, submit_id: "real-1", source: "paper-1", activity_type: "full-test",
+    });
+    expect(real.xp_earned).toBe(EXAM_XP);
+  });
+
+  it("treats overlapping scopes of one paper as a retake, and disjoint ones as fresh", async () => {
+    const p1 = await writePracticeSession({
+      ...input, submit_id: "p1", source: "paper-1", activity_type: "passage-1",
+    });
+    expect(p1.xp_earned).toBe(EXAM_XP);
+    // A different passage of the same paper is new material.
+    const p2 = await writePracticeSession({
+      ...input, submit_id: "p2", source: "paper-1", activity_type: "passage-2",
+    });
+    expect(p2.xp_earned).toBe(EXAM_XP);
+    // The full paper covers both passages already done — a retake. Before the
+    // overlap check this was the harvest: probe each part for its key, then
+    // hand in the full paper perfectly at full XP.
+    const full = await writePracticeSession({
+      ...input, submit_id: "f", source: "paper-1", activity_type: "full",
+    });
+    expect(full.xp_earned).toBe(RETAKE_XP);
+    // And a passage after the full paper is a retake the other way round.
+    const p3 = await writePracticeSession({
+      ...input, submit_id: "p3", source: "paper-1", activity_type: "passage-3",
+    });
+    expect(p3.xp_earned).toBe(RETAKE_XP);
+  });
+
   it("counts both of two learners opening a tier's season at once", async () => {
     await Promise.all(["ada", "bo"].map((uid) => writePracticeSession({ ...input, uid })));
     const cursor = [...store.rows.entries()].find(([path]) => path.startsWith("leaderboard_divisions/"))?.[1];

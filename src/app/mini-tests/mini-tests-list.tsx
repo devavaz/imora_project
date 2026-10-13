@@ -1,18 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { CheckCircle, MagnifyingGlass, Timer } from "@phosphor-icons/react";
 
+import { Pagination } from "@/components/ui/pagination";
 import { useCompletedTests } from "@/lib/completed-tests";
 import { questionTypeLabel } from "@/lib/exam-report";
 import { miniSessionKey, type MiniReadingSummary } from "@/lib/mini-tests/types";
 
-const PAGE = 24;
+// The same page size as the mock tests hub, so the two lists turn alike.
+const PER_PAGE = 12;
 
 export function MiniTestsList({ tests }: { tests: MiniReadingSummary[] }) {
   const [query, setQuery] = useState("");
-  const [shown, setShown] = useState(PAGE);
+  // The page lives in the URL (`?page=3`), so Back from a test returns to the
+  // page it was opened from rather than to the top of 384 passages.
+  const searchParams = useSearchParams();
+  const [page, setPage] = useState(() => {
+    const v = parseInt(searchParams.get("page") ?? "1", 10);
+    return Math.max(1, isNaN(v) ? 1 : v);
+  });
   // Written by the exam shell on submit, under the key the server minted.
   const completed = useCompletedTests();
 
@@ -20,6 +29,14 @@ export function MiniTestsList({ tests }: { tests: MiniReadingSummary[] }) {
     const q = query.trim().toLowerCase();
     return q ? tests.filter((t) => t.title.toLowerCase().includes(q)) : tests;
   }, [tests, query]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  useEffect(() => {
+    const next = safePage > 1 ? `/mini-tests?page=${safePage}` : "/mini-tests";
+    if (window.location.pathname + window.location.search !== next) {
+      window.history.replaceState(null, "", next);
+    }
+  }, [safePage]);
   const done = tests.filter((t) => completed.has(miniSessionKey(t.id))).length;
 
   return (
@@ -32,7 +49,7 @@ export function MiniTestsList({ tests }: { tests: MiniReadingSummary[] }) {
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
-              setShown(PAGE);
+              setPage(1);
             }}
             placeholder="Search passages"
             className="w-full rounded-lg border border-border bg-card py-2 pl-9 pr-3 text-sm outline-none focus:border-foreground/30"
@@ -46,7 +63,7 @@ export function MiniTestsList({ tests }: { tests: MiniReadingSummary[] }) {
 
       {filtered.length ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {filtered.slice(0, shown).map((t) => (
+          {filtered.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE).map((t) => (
             <Link
               key={t.id}
               href={`/mini-tests/reading/${t.id}`}
@@ -76,17 +93,14 @@ export function MiniTestsList({ tests }: { tests: MiniReadingSummary[] }) {
         </div>
       )}
 
-      {shown < filtered.length && (
-        <div className="flex justify-center">
-          <button
-            type="button"
-            onClick={() => setShown((n) => n + PAGE)}
-            className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-surface/60"
-          >
-            Show more
-          </button>
-        </div>
-      )}
+      <Pagination
+        page={safePage}
+        totalPages={totalPages}
+        onPageChange={(n) => {
+          setPage(n);
+          window.scrollTo({ top: 0 });
+        }}
+      />
     </div>
   );
 }

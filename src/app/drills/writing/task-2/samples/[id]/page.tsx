@@ -34,12 +34,14 @@ export async function generateMetadata({
   if (!sample) return {};
   const url = `https://imora.uz/drills/writing/task-2/samples/${sample.id}`;
   const band = overallFromCriteria(sample.criteria.map((c) => c.band));
-  const title = `Band ${band.toFixed(1)} Task 2 sample, marked | Imora`;
+  // The root layout's template appends "| Imora" to `title`; Open Graph gets
+  // no template, so it carries the suffix itself.
+  const title = `Band ${band.toFixed(1)} Task 2 sample, marked`;
   return {
     title,
     description: `${sample.prompt} A model answer with every mark explained — errors, linking, paraphrase — and the grammar lesson behind each error.`,
     alternates: { canonical: url },
-    openGraph: { images: ogImages, title, url },
+    openGraph: { images: ogImages, title: `${title} | Imora`, url },
   };
 }
 

@@ -6,6 +6,7 @@
  *   npm run podcast:clarify-tables                    # dry run: print before/after for the next table
  *   npm run podcast:clarify-tables -- --write         # write each table that passes the gates
  *   npm run podcast:clarify-tables -- --write --all   # keep going through the 30 days until the cap
+ *   npm run podcast:clarify-tables -- --write --all --every  # the 30 days first, then every other table
  *   npm run podcast:clarify-tables -- --only=p0pd00xc # one episode
  *
  * Only the table's `context` is rewritten: its title, headings, row labels and
@@ -22,7 +23,7 @@
  * every agy answer is cached under `.tmp/agy-cache/clarify-table/`, so a run
  * the cap cut short resumes without paying for anything twice.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import type { PodcastTableExercise } from "@/data/bbc/table-exercise";
@@ -40,6 +41,7 @@ const DONE_FILE = join(ROOT, ".tmp/clarify-tables-done.json");
 const args = process.argv.slice(2);
 const write = args.includes("--write");
 const all = args.includes("--all");
+const every = args.includes("--every");
 const only = args.find((a) => a.startsWith("--only="))?.slice(7);
 
 const readJson = <T,>(path: string) => JSON.parse(readFileSync(path, "utf8")) as T;
@@ -133,12 +135,15 @@ function problems(ex: PodcastTableExercise, next: string, transcript: string, ti
 
 async function main() {
 const plan = readJson<{ days: Array<{ day: number; episodeId: string }> }>(join(ROOT, "content/roadmap/daily-listening.json"));
-const queue = plan.days
-  .map((d) => d.episodeId)
-  .filter((id) => (only ? id === only : !done.includes(id)));
+const days = plan.days.map((d) => d.episodeId);
+// --every: the Challenge's days still go first, then every other table on disk.
+const rest = every
+  ? readdirSync(TABLES).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5)).filter((id) => !days.includes(id)).sort()
+  : [];
+const queue = [...days, ...rest].filter((id) => (only ? id === only : !done.includes(id)));
 
 if (!queue.length) {
-  console.log(only ? `${only} is not in the plan` : "all 30 tables are done");
+  console.log(only ? `${only} is not in the plan` : every ? "every table is done" : "all 30 tables are done");
   return;
 }
 

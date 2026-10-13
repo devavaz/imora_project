@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, MagnifyingGlass, BookOpen, Exam, Headphones } from "@phosphor-icons/react/dist/ssr";
-import Navbar from "@/components/Navbar";
+import Navbar from "@/components/LazyNavbar";
+import OpenToGuests from "@/components/OpenToGuests";
 
 export const metadata: Metadata = {
   title: "Page Not Found",
@@ -20,6 +21,8 @@ export default function NotFound() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center px-6 py-16 relative">
       <Navbar />
+      {/* No route matched, so no pathname rule could have marked this public. */}
+      <OpenToGuests />
       <div className="max-w-lg w-full text-center space-y-6">
         {/* Big 404 */}
         <div className="space-y-2">

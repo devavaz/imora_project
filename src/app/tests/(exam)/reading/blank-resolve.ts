@@ -72,8 +72,12 @@ export function stripRedundantBlankNumberLabel(
 function isMultiPartConnector(text: string): boolean {
   const t = text.trim();
   if (!t) return false;
-  if (!/^(?:[\s,;&./–—\-]|and|or)+$/i.test(t)) return false;
-  return /and|or|,|&|–|—/.test(t.toLowerCase());
+  if (/^(?:[\s,;&./–—\-@]|and|or|to|per)+$/i.test(t) && /and|or|to|per|,|&|–|—|@/.test(t.toLowerCase())) {
+    return true;
+  }
+  // One printed word may sit between the gap and its connector:
+  // "21_____ whales and _____ whales" is still two parts of question 21.
+  return /^[A-Za-z’'-]+\s+(?:and|or|to|per|&)$/i.test(t);
 }
 
 type ResolvedBlank = {

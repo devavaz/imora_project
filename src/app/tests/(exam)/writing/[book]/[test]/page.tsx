@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 
 import ExamLoading from "../../../loading";
-import { loadStaticExam } from "../../../static-exam";
+import { hasWritingPaper, loadStaticExam } from "../../../static-exam";
 
 import { WritingExamFromQuery } from "./exam-from-query";
 
@@ -32,7 +32,7 @@ export default async function WritingExamPage({ params }: Props) {
   const { testNumber, isFree, initialTest } = await loadStaticExam(
     book,
     test,
-    (data) => Array.isArray(data.writing) && data.writing.length === 2,
+    hasWritingPaper,
   );
 
   return (

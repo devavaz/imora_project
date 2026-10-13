@@ -31,6 +31,8 @@ const APP = join(ROOT, ".next/server/app");
 const FS_ROOTS = [
   "src/data/cambridge/books",
   "src/data/tts/timings",
+  // The Varaq Writing book's lesson files (src/lib/content/varaq.ts).
+  "content/varaq",
 ];
 
 /**

@@ -551,6 +551,16 @@ function FormBlock({
       proseCounter,
       blankOpts,
     );
+  // Bold on a field label is emphasis only when it singles a few out. Some
+  // books mark *every* label bold ("**Name:**", "**Faculty:**", …), which is
+  // that book's house style rather than emphasis — on the test-day screen form
+  // labels are plain and only headings are bold, so a form lettered that way
+  // is set plain.
+  const fieldRows = rows.filter((row) => row.kind === "field");
+  const boldLabels = fieldRows.filter((row) => row.bold).length;
+  const labelBoldIsEmphasis = boldLabels * 2 < fieldRows.length;
+  const labelBold = (bold: boolean | undefined) =>
+    cd ? (bold && labelBoldIsEmphasis ? "font-bold" : undefined) : "font-medium";
   const headingClass = cd
     ? "mt-4 mb-1 font-bold text-black first:mt-0"
     : "mt-3 mb-1 font-semibold text-slate-900 dark:text-slate-100 first:mt-0";
@@ -688,7 +698,7 @@ function FormBlock({
             return (
               row.nested ? (
                 <div key={i} className={cn("col-start-2 min-w-0", rowLead, rowInk)}>
-                  <span className={cd ? (row.bold ? "font-bold" : undefined) : "font-medium"}>
+                  <span className={labelBold(row.bold)}>
                     {row.label.replace(/\*\*/g, "")}{row.value ? " " : ""}
                   </span>
                   {row.bullet ? (
@@ -700,14 +710,15 @@ function FormBlock({
                 </div>
               ) : <React.Fragment key={i}>
                 <div
-                  className={cn(
-                    rowLead,
-                    rowInk,
-                    cd ? (row.bold ? "font-bold" : undefined) : "font-medium",
-                  )}
+                  className={cn(rowLead, rowInk, labelBold(row.bold))}
                 >
                   {row.label.replace(/\*\*/g, "")}
                 </div>
+                {/* "Trip One:" with nothing after the colon introduces the
+                    bullets below it. An empty value cell would take the rest
+                    of this grid row and push the first bullet down a line,
+                    leaving the label on a row of its own. */}
+                {!row.value && !row.bullet && opensList(rows[i + 1]) ? null : (
                 <div className={cn("min-w-0 flex gap-2", rowLead, rowInk)}>
                   {/* "Good Points: • 23_____" opens a bullet list — give the
                       first item the same marker column as the ones below it. */}
@@ -720,6 +731,7 @@ function FormBlock({
                     {row.value ? blanks(row.value) : null}
                   </span>
                 </div>
+                )}
               </React.Fragment>
             );
           })}
@@ -728,6 +740,37 @@ function FormBlock({
     </div>
   );
 }
+
+/**
+ * "11_____ The museum closes at 11_____ p.m." — the extraction wrote the list
+ * number as a gap of its own, so the line drew two boxes for question 11 and
+ * typing in one filled both. A leading gap whose number comes back later on
+ * the same line is the list number, not a second answer.
+ */
+function dropEchoedListNumbers(context: string | undefined): string {
+  if (!context) return context ?? "";
+  return context
+    .split("\n")
+    .map((line) => {
+      const lead = /^(\s*)(\d{1,2})_{3,}\s+(?=\S)/.exec(line);
+      if (!lead) return line;
+      const rest = line.slice(lead[0].length);
+      return new RegExp(`(?:^|\\D)${lead[2]}_{3,}`).test(rest) ? lead[1] + rest : line;
+    })
+    .join("\n");
+}
+
+/** A row that sits in the value column directly under the field before it. */
+function opensList(next: FormRow | undefined): boolean {
+  return (
+    next?.kind === "bullet" ||
+    (next?.kind === "continuation" && next.column !== "full")
+  );
+}
+
+/** Words a heading does not end on — a line that does runs into the next. */
+const DANGLING_WORD =
+  /\b(?:the|a|an|of|for|to|and|or|in|on|at|with|by|from|into|about|their|his|her|its|your|our|is|are|was|were|be|that|which|who|as|than)$/i;
 
 export function ContextBlock({
   group,
@@ -757,7 +800,7 @@ export function ContextBlock({
   cd?: boolean;
 }) {
   if (!group.context) return null;
-  const ctx = group.context;
+  const ctx = dropEchoedListNumbers(group.context);
   // Threaded into every inline blank so the gaps support post-submit review,
   // focus tracking, and footer-navigator scroll — the notes ARE the answer
   // surface for these types (no duplicate items list below).
@@ -1212,7 +1255,10 @@ export function ContextBlock({
                 return (
                   <div
                     key={li}
-                    className="flex gap-2 leading-[1.85] text-slate-800 dark:text-slate-200"
+                    className={cn(
+                      "flex gap-2 leading-[1.85]",
+                      cd ? "text-black" : "text-slate-800 dark:text-slate-200",
+                    )}
                   >
                     <span className="shrink-0 select-none" aria-hidden>
                       {glyph}
@@ -1423,7 +1469,8 @@ export function ContextBlock({
                             cellBorder,
                             cellPad,
                             headBg,
-                            "text-left font-bold text-slate-900 dark:text-slate-100",
+                            "text-left font-bold",
+                            cd ? "text-black" : "text-slate-900 dark:text-slate-100",
                           )}
                         >
                           {c.replace(/\*\*/g, "")}
@@ -1439,6 +1486,14 @@ export function ContextBlock({
                     row has a blank in col 0 (e.g. Action/Aim geo-engineering table)
                     this is an equal-column table — no narrow first-column constraint. */}
                 {(() => {
+                  // The first column is set bold only when it is the table's
+                  // row headings — no heading of its own above it ("" | Number
+                  // of days | …), or no header row at all. Under a header such
+                  // as "Date" or "Name of Health Centre" it is a column of
+                  // data like the rest, and bolding it made every date, name
+                  // and duration in the corpus shout.
+                  const firstColumnIsRowHeads =
+                    !showHeader || (headerRow[0] ?? "").trim().length === 0;
                   const isLabelTable =
                     labelColumnBold &&
                     bodyRows.every((r) => r.length >= 2 && !cellHasBlank(r[0])) &&
@@ -1465,12 +1520,18 @@ export function ContextBlock({
                           className={cn(
                             cellBorder,
                             cellPad,
-                            "align-top text-slate-800 dark:text-slate-200 text-[16px] font-normal",
+                            "align-top text-[16px] font-normal",
+                            // The player's ink is black; slate read as a
+                            // faintly blue table beside black notes.
+                            cd ? "text-black" : "text-slate-800 dark:text-slate-200",
                             cd ? "leading-[24px]" : "leading-[1.7]",
                             isLabelTable &&
                               ci === 0 &&
                               (cd
-                                ? "whitespace-nowrap font-bold text-black"
+                                ? cn(
+                                    "whitespace-nowrap text-black",
+                                    firstColumnIsRowHeads && "font-bold",
+                                  )
                                 : "w-[22%] min-w-[5.5rem] max-w-[9rem]"),
                             shadeLabelTable &&
                               isLabelTable &&
@@ -1481,14 +1542,16 @@ export function ContextBlock({
                           {isLabelTable && ci === 0 && !cellHasBlank(cell) ? (
                             <span
                               className={
-                                shadeLabelTable || cd ? "font-bold" : undefined
+                                shadeLabelTable || (cd && firstColumnIsRowHeads)
+                                  ? "font-bold"
+                                  : undefined
                               }
                             >
                               {cell.replace(/\*\*/g, "")}
                             </span>
                           ) : /^\*\*(.*?)\*\*$/.test(cell.trim()) && !cellHasBlank(cell) ? (
                             <span className="font-semibold">{cell.trim().replace(/^\*\*|\*\*$/g, "")}</span>
-                          ) : cell.trim().length === 0 ? null : (
+                          ) : cell.trim().length === 0 || /^[—–-]$/.test(cell.trim()) ? null : (
                             renderTableCell(cell)
                           )}
                         </td>
@@ -1627,7 +1690,9 @@ export function ContextBlock({
       }
       // A sentence that runs on into the next line (which opens with a gap or a
       // lower-case word) is not a heading — bolding it split one sentence in two.
-      const runsOn = !!nxt && (/^[a-z]/.test(nxt) || /^\d{0,2}\s*_{3,}/.test(nxt));
+      const runsOn =
+        !!nxt &&
+        (/^[a-z]/.test(nxt) || /^\d{0,2}\s*_{3,}/.test(nxt) || DANGLING_WORD.test(trimmed));
       if (i === firstContentIdx && trimmed.length <= 80 && !runsOn) return true;
       // Bullet-free handouts (Cambridge 12 T1 "Collaboration" / "Creativity")
       // head each section with a short line of its own after a blank line, and
@@ -1741,7 +1806,10 @@ export function ContextBlock({
         <div className={cd ? "space-y-0" : "px-5 py-4 space-y-0"}>
           {lines.map((line, i) => {
             if (line.trim().length === 0) {
-              return <div key={i} className={cd ? "h-3" : "h-2.5"} aria-hidden />;
+              // `note-gap`: a heading straight after a blank line takes a
+              // smaller top margin — the blank line already separates it, and
+              // the two stacked into a ~44px hole under the handout title.
+              return <div key={i} className={cd ? "note-gap h-3" : "h-2.5"} aria-hidden />;
             }
             const trimmed = line.trim();
             // Skip a context line that merely repeats group.title.
@@ -1768,7 +1836,7 @@ export function ContextBlock({
                   key={i}
                   className={
                     cd
-                      ? cn("mt-5 mb-0.5 font-bold text-black first:mt-0", centerTitle && "text-center")
+                      ? cn("mt-5 mb-0.5 font-bold text-black first:mt-0 [.note-gap+&]:mt-2", centerTitle && "text-center")
                       : centerTitle
                         ? "font-bold text-center text-slate-900 dark:text-slate-100 mt-2 mb-0.5"
                         : "font-bold text-slate-900 dark:text-slate-100 mt-3 mb-0.5 first:mt-0"
@@ -1869,7 +1937,7 @@ export function ContextBlock({
                             // shifted in the CD scroll pane next to indented bullets.
                             center && "flex justify-center text-center",
                           )
-                        : "mt-5 mb-0.5 font-bold text-black first:mt-0"
+                        : "mt-5 mb-0.5 font-bold text-black first:mt-0 [.note-gap+&]:mt-2"
                       : center
                         ? "flex w-full justify-center font-bold text-center text-slate-900 dark:text-slate-100 mt-1 mb-1 tracking-tight"
                         : isMainTitle
@@ -2110,8 +2178,17 @@ export function ContextBlock({
 
   // Flowing prose (summary_completion + plain table fallbacks): soft-wrapped
   // source lines are joined with a space. Double newlines stay as paragraphs.
-  const paragraphs = ctx
-    .split(/\n\s*\n/)
+  // …unless the lines are fields — "Day of arrival: TIM - Sunday / JANE - 21"
+  // — where each line is a row of the handout, not a wrapped sentence. Joined,
+  // a five-row comparison read as one unbroken paragraph of labels.
+  const contentLines = ctx.split("\n").filter((l) => l.trim().length > 0);
+  const fieldLines = contentLines.filter((l) => /^[^:\n]{1,40}:\s+\S/.test(l.trim()));
+  // Sentence completion is a list too: one sentence per line on the paper.
+  const sentenceList = group.type === "sentence_completion" && contentLines.length >= 2;
+  const keepLines =
+    sentenceList ||
+    (contentLines.length >= 3 && fieldLines.length * 2 >= contentLines.length);
+  const paragraphs = (keepLines ? contentLines : ctx.split(/\n\s*\n/))
     .map((p) => p.split("\n").join(" ").replace(/ {2,}/g, " ").trim())
     .filter(Boolean);
   const proseBlocks =
@@ -2148,12 +2225,36 @@ export function ContextBlock({
     group.type === "summary_completion" &&
     proseBlocks.length === 1
   ) {
-    const m =
-      /^([A-Z][^!\n]*?[?!])\s+(?=[A-Z])/.exec(proseBlocks[0]) ||
-      /^([A-Z][^.!?\n]{10,60}?)\s+(?=[A-Z])/.exec(proseBlocks[0]);
-    if (m && !hasAnswerBlank(m[1])) {
-      titleBlock = m[1];
-      contentBlocks = [proseBlocks[0].slice(m[0].length)];
+    const block = proseBlocks[0];
+    // The first item's prompt is the first sentence of the prose, so where it
+    // starts is where the title ends — "Looking for Asian honey bees | Birds
+    // called Rainbow Bee Eaters…". The capital-letter guess below stopped at
+    // the first capital and printed "Looking for" as the title.
+    const opening = (group.items[0]?.prompt ?? "")
+      .split(/\d{0,2}_{3,}/)[0]
+      .trim()
+      .split(/\s+/)
+      .slice(0, 4)
+      .join(" ");
+    // Only a prompt that opens a sentence marks the boundary; one lifted from
+    // the middle ("originally drew it for a…") would cut the first sentence in
+    // half and print its front as the title.
+    const openingAt =
+      opening.split(" ").length >= 3 && /^[A-Z]/.test(opening) ? block.indexOf(opening) : -1;
+    const lead = openingAt > 0 ? block.slice(0, openingAt).trim() : "";
+    if (lead && lead.length <= 70 && !/[.!]$/.test(lead) && !hasAnswerBlank(lead)) {
+      titleBlock = lead;
+      contentBlocks = [block.slice(openingAt)];
+    } else if (openingAt !== 0) {
+      const m =
+        /^([A-Z][^!\n]*?[?!])\s+(?=[A-Z])/.exec(block) ||
+        /^([A-Z][^.!?\n]{10,60}?)\s+(?=[A-Z])/.exec(block);
+      // "The architects who designed the | London Eye…" is one sentence, not a
+      // title and a sentence: a heading does not stop on "the".
+      if (m && !hasAnswerBlank(m[1]) && !DANGLING_WORD.test(m[1])) {
+        titleBlock = m[1];
+        contentBlocks = [block.slice(m[0].length)];
+      }
     }
   }
   // One counter across all paragraphs so bare `_____` blanks stay sequential.
@@ -2182,7 +2283,7 @@ export function ContextBlock({
           </div>
         )
       )}
-      <div className={cd ? "space-y-3" : "px-5 py-4 space-y-3"}>
+      <div className={cd ? (keepLines && !sentenceList ? "space-y-1" : "space-y-3") : "px-5 py-4 space-y-3"}>
         {contentBlocks.map((proseText, i) => {
           // Section subheadings (e.g. "Military Adoption") in a summary/notes
           // skeleton render bold, like real IELTS papers. A block is a heading

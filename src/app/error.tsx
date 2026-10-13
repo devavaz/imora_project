@@ -8,6 +8,17 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { reportClientError } from "@/lib/report-error";
 
+const RELOAD_STAMP = "imora.staleBuildReload";
+
+function isStaleBuildError(error: Error): boolean {
+  return (
+    error.name === "ChunkLoadError" ||
+    /Loading (CSS )?chunk [^ ]+ failed|Failed to fetch dynamically imported module/i.test(
+      error.message ?? "",
+    )
+  );
+}
+
 export default function Error({
   error,
   reset,
@@ -15,9 +26,24 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // A deploy replaces every chunk, so a tab opened before it asks for files
+  // that no longer exist. `reset()` re-renders with the same stale manifest and
+  // fails the same way; only a reload fetches the new one.
+  const staleBuild = isStaleBuildError(error);
+
   useEffect(() => {
     reportClientError(error);
-  }, [error]);
+    if (!staleBuild) return;
+    // Once per tab per minute: a chunk that is really missing must not loop.
+    try {
+      const last = Number(sessionStorage.getItem(RELOAD_STAMP));
+      if (last > 0 && Date.now() - last < 60_000) return;
+      sessionStorage.setItem(RELOAD_STAMP, String(Date.now()));
+    } catch {
+      return;
+    }
+    window.location.reload();
+  }, [error, staleBuild]);
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center px-6 rail-escape min-[901px]:w-screen">
@@ -39,7 +65,7 @@ export default function Error({
         ) : null}
         <div className="mt-6 flex items-center justify-center gap-3">
           <button
-            onClick={reset}
+            onClick={staleBuild ? () => window.location.reload() : reset}
             className="btn-solid btn-solid-sm inline-flex items-center px-4 text-sm font-bold"
           >
             Try again

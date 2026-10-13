@@ -255,6 +255,12 @@ interface CourseBookCardProps {
   isFree: boolean;
   /** Drop the caption under the cover, for a page that already prints the title beside it. */
   hideCaption?: boolean;
+  /**
+   * `href` is a document outside the App Router (the Varaq Writing book, served
+   * by a route handler), so the card is a plain anchor: a `Link` would prefetch
+   * and soft-navigate to something that has no RSC payload.
+   */
+  document?: boolean;
 }
 
 export function CourseBookCard({
@@ -270,7 +276,9 @@ export function CourseBookCard({
   locked,
   isFree,
   hideCaption = false,
+  document: asDocument = false,
 }: CourseBookCardProps) {
+  const Anchor = asDocument ? "a" : Link;
   const meta = SKILL_META[skillKey] ?? SKILL_META.start;
   const pct = total ? Math.round((done / total) * 100) : 0;
   const complete = total > 0 && done === total;
@@ -323,7 +331,7 @@ export function CourseBookCard({
   };
 
   return (
-    <Link
+    <Anchor
       href={href}
       aria-label={`${course.title} — ${total} lessons${locked ? " (Pro)" : ""}`}
       className="group relative block [perspective:1700px] hover:z-10 focus-visible:z-10"
@@ -643,6 +651,6 @@ export function CourseBookCard({
         )}
       </div>
       )}
-    </Link>
+    </Anchor>
   );
 }

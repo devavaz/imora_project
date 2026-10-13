@@ -8,7 +8,7 @@ import { DrillsClient } from "../drills-client";
 import { ogImages } from "@/lib/og";
 
 export const metadata: Metadata = {
-  title: "IELTS Reading Drills | Imora",
+  title: "IELTS Reading Drills",
   description:
     "Sharpen your IELTS skills with targeted drills for every Reading question type: True/False/Not Given, Matching Headings, Sentence Completion, and more.",
   alternates: { canonical: "https://imora.uz/drills/reading" },

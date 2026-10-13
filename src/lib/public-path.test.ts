@@ -8,7 +8,6 @@ describe("isPublicPath", () => {
       "/pricing",
       "/privacy",
       "/terms",
-      "/refund-policy",
       "/tests",
       "/drills",
       "/drills/reading",

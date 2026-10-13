@@ -164,9 +164,12 @@ function groupCentersTitle(group: QuestionGroup, titleShown: boolean): boolean {
 function CdHeading({
   group,
   showTitle,
+  instructions = group.instructions,
 }: {
   group: QuestionGroup;
   showTitle: boolean;
+  /** The instruction text to print, when a branch has moved part of it. */
+  instructions?: string;
 }) {
   const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
   const limitInInstructions =
@@ -188,8 +191,8 @@ function CdHeading({
           </>
         )}
       </h4>
-      {group.instructions && (
-        <InstructionBlocks text={group.instructions} className="mt-[12px]" />
+      {instructions && (
+        <InstructionBlocks text={instructions} className="mt-[12px]" />
       )}
       {group.wordLimit && !limitInInstructions && (
         <p className="mt-[14px] font-bold uppercase">{group.wordLimit}</p>
@@ -211,6 +214,59 @@ function CdHeading({
 }
 
 /**
+ * A "choose TWO" group states its question once.
+ *
+ * The source carries it twice — in the instructions ("Choose TWO letters, A–E.
+ * Which TWO facilities at the leisure club have recently been improved?") and
+ * again on each item, usually shortened and tagged "(first answer)" /
+ * "(second answer)" by the extraction. Printed as-is the candidate read the
+ * same question twice, the second time with a tag that means nothing on
+ * screen. The fuller sentence is kept, beside the question numbers, and taken
+ * out of the instruction block; the tag is dropped either way.
+ */
+/** Every tag the extraction hung on a multi-select prompt, as found in the books. */
+const MULTI_SELECT_TAG =
+  /\s*\((?:(?:first|second|third|fourth|fifth|\d+(?:st|nd|rd|th)?)(?:\s+(?:answer|choice))?|answer\s+\d+(?:\s+of\s+\d+)?|\d+\s+of\s+\d+|(?:in\s+)?(?:any|either)\s+order|(?:choose|select)\s+\w+)\)\s*$/i;
+
+export function multiSelectQuestion(
+  instructions: string | undefined,
+  prompt: string | undefined,
+): { instructions: string | undefined; prompt: string } {
+  const cleaned = (prompt ?? "")
+    .replace(MULTI_SELECT_TAG, "")
+    .trim();
+  if (!cleaned || !instructions) return { instructions, prompt: cleaned };
+
+  const words = (t: string) => t.toLowerCase().match(/[a-z0-9']+/g) ?? [];
+  const want = words(cleaned);
+  const isTwin = (sentence: string) => {
+    if (!sentence.endsWith("?")) return false;
+    // Every word of the item's question, in order, inside this sentence.
+    let at = 0;
+    for (const w of words(sentence)) if (w === want[at]) at += 1;
+    return want.length >= 3 && at === want.length;
+  };
+  // Per line, never flattened: the twin sentence is removed from its own line
+  // and the other lines keep their breaks — a legend or a paragraph in the
+  // instructions must not collapse into one run-on block.
+  let twin: string | null = null;
+  const restLines = instructions
+    .split(/\n/)
+    .map((line) => {
+      if (twin !== null) return line.trim();
+      const sentences = line.split(/(?<=[.?!])\s+/).map((t) => t.trim()).filter(Boolean);
+      const hit = sentences.findIndex(isTwin);
+      if (hit === -1) return line.trim();
+      twin = sentences[hit];
+      return sentences.filter((_, i) => i !== hit).join(" ");
+    })
+    .filter(Boolean);
+  if (twin === null) return { instructions, prompt: cleaned };
+  const rest = restLines.join("\n");
+  return { instructions: rest || undefined, prompt: twin };
+}
+
+/**
  * Wrapper that gives every group the same 16px gap under its heading.
  * When the handout title is centered, pin the whole group to a paper-width
  * column so the title sits over the questions — not mid-viewport on a wide CD pane.
@@ -218,10 +274,12 @@ function CdHeading({
 function CdGroup({
   group,
   showTitle,
+  instructions,
   children,
 }: {
   group: QuestionGroup;
   showTitle: boolean;
+  instructions?: string;
   children: React.ReactNode;
 }) {
   const paperColumn = groupCentersTitle(group, showTitle);
@@ -233,7 +291,7 @@ function CdGroup({
         paperColumn ? "max-w-[42rem]" : CD_COL,
       )}
     >
-      <CdHeading group={group} showTitle={showTitle} />
+      <CdHeading group={group} showTitle={showTitle} instructions={instructions} />
       <div className="mt-[28px]">{children}</div>
     </div>
   );
@@ -270,7 +328,10 @@ function CdChoiceRow({
   optionLabel,
   children,
   review,
+  dimmed = false,
 }: {
+  /** Out of reach for now (the set is full) — greyed so the refusal has a cue. */
+  dimmed?: boolean;
   kind: "radio" | "checkbox";
   name: string;
   checked: boolean;
@@ -287,7 +348,8 @@ function CdChoiceRow({
   return (
     <label
       className={cn(
-        "flex select-none items-start gap-[14px] rounded-[4px] px-[14px] py-[12px] text-[16px] leading-[22px] text-black transition-colors",
+        "flex select-none items-start gap-[14px] rounded-[4px] px-[14px] py-[12px] text-[16px] leading-[22px] transition-colors",
+        dimmed ? "text-[#8a8a8a]" : "text-black",
         disabled ? "cursor-default" : "cursor-pointer",
         !disabled && !picked && "hover:bg-[var(--cd-band)] active:bg-[var(--cd-band-on)]",
       )}
@@ -992,10 +1054,13 @@ export function CdImage({
  * figure. Reading only: a listening section's picture is drawn by its shell.
  */
 function CdQuestionsImpl(props: CdQuestionsProps) {
-  const { group, module = "listening", adminSlotId } = props;
+  const { group } = props;
   const type = resolveRenderType(group.type);
   const drawsOwnImage = type === "map_labeling" || type === "diagram_labeling";
-  if (module !== "reading" || !group.imageUrl || drawsOwnImage) {
+  // Reading groups have always been able to carry a figure. Listening ones can
+  // too now, for the few questions that are about a picture — "which pie chart
+  // shows…" printed three charts the candidate could not see.
+  if (!group.imageUrl || drawsOwnImage) {
     return <CdQuestionsBody {...props} />;
   }
   return (
@@ -1004,7 +1069,10 @@ function CdQuestionsImpl(props: CdQuestionsProps) {
         // Capped, not stretched: a 150px figure must not be blown up to the
         // 1,100px column. Width stays full so a lazy image has a box to load into.
         <div className="max-w-[560px] [&_img]:max-h-[420px] [&_img]:object-contain [&_img]:object-left">
-          <CdImage url={group.imageUrl} slotId={adminSlotId} alt="Figure" />
+          {/* No admin slot: `enumerateSlots` has no slot for a free-standing
+              figure, and the section's map slot (what `adminSlotId` names
+              here) would apply an upload to the map, not this picture. */}
+          <CdImage url={group.imageUrl} alt="Figure" />
         </div>
       }
     >
@@ -1218,11 +1286,19 @@ function CdQuestionsBody(props: CdQuestionsProps) {
             {group.items.map((item) => (
               <li
                 key={item.number}
-                className="flex gap-2 py-[10px] pl-[34px] text-[16px] leading-[28px] text-black"
+                className={cn(
+                  "flex gap-2 py-[10px] text-[16px] leading-[28px] text-black",
+                  stem && "pl-[34px]",
+                )}
               >
-                <span className="w-4 shrink-0" aria-hidden>
-                  •
-                </span>
+                {/* Bullets belong to a list under one stem ("List THREE…").
+                    Separate questions are not a list: bulleted and indented,
+                    each read as a sub-point of something that was not there. */}
+                {stem && (
+                  <span className="w-4 shrink-0" aria-hidden>
+                    •
+                  </span>
+                )}
                 <span className="min-w-0 flex-1">
                   {stem && (item.prompt ?? "").trim() === stem
                     ? renderContextWithBlanks(
@@ -1474,8 +1550,10 @@ function CdQuestionsBody(props: CdQuestionsProps) {
           .map((s) => s.trim().toUpperCase()),
       );
 
+      const multi = multiSelectQuestion(group.instructions, first?.prompt);
+
       return (
-        <CdGroup group={group} showTitle>
+        <CdGroup group={group} showTitle instructions={multi.instructions}>
           <div
             ref={(el) => {
               for (let n = group.range[0]; n <= group.range[1]; n += 1) {
@@ -1484,15 +1562,27 @@ function CdQuestionsBody(props: CdQuestionsProps) {
             }}
             onClick={() => setActiveQuestion(group.range[0])}
           >
-            {first?.prompt && (
+            {multi.prompt && (
               <div className="flex items-start gap-[14px] text-[16px] leading-[26px] text-black">
                 <CdNumber active={inRange}>
                   {group.range[0]}&ndash;{group.range[1]}
                 </CdNumber>
                 <p className="min-w-0 flex-1 pt-[2px]">
-                  {renderInstructions(first.prompt)}
+                  {renderInstructions(multi.prompt)}
                 </p>
               </div>
+            )}
+            {/* How many of the set are ticked. Without it the only sign that
+                "choose TWO" is satisfied was a third box refusing the click. */}
+            {!submitted && (
+              <p
+                className="mt-[10px] text-[13px] leading-[18px]"
+                style={{ color: atCap ? CD.ok : "#6b6b6b" }}
+                aria-live="polite"
+              >
+                {selected.length} of {want} selected
+                {atCap ? " — untick one to change your answer" : ""}
+              </p>
             )}
             <div className="mt-[14px] -ml-[14px] space-y-[4px]">
               {opts.map((opt) => {
@@ -1509,6 +1599,7 @@ function CdQuestionsBody(props: CdQuestionsProps) {
                     // just as confusing as one that silently eats an answer;
                     // the greyed control says "untick one first" without prose.
                     disabled={submitted || (atCap && !checked)}
+                    dimmed={!submitted && atCap && !checked}
                     optionLabel={opt.label}
                     onSelect={() => toggle(opt.label)}
                     review={

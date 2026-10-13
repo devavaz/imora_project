@@ -67,9 +67,14 @@ export async function POST(req: Request) {
     }
 
     const answers = normalizeAnswers(body?.answers);
-    if (!answers || Object.keys(answers).length === 0) {
-      return apiBadRequest("Answers required");
-    }
+    if (!answers) return apiBadRequest("Answers required");
+    // A blank sheet is a real outcome — the clock ran out, or a section of a
+    // full mock was skipped — and refusing it left the paper unsubmittable:
+    // the confirm dialog offered Submit, the server said no, and a mock could
+    // not advance past that section. It is scored (0) and reviewed like any
+    // other, but filed as incomplete: no XP, and no credit towards the streak
+    // for handing in nothing.
+    const blank = Object.keys(answers).length === 0;
 
     const test = miniId ? await getMiniReadingExam(miniId) : await getCambridgeTest(bookId, testNumber);
     if (!test) return apiNotFound("Test not found");
@@ -121,7 +126,10 @@ export async function POST(req: Request) {
       band_estimate: scored.band,
       source,
       activity_type: scored.activityType,
-      submit_id: `${examModule}:${source}:${scored.activityType}`,
+      // Its own dedupe key: a real attempt minutes after a blank one must not
+      // be answered with the blank one's record.
+      submit_id: `${examModule}:${source}:${scored.activityType}${blank ? ":blank" : ""}`,
+      incomplete: blank,
       details: {
         answers,
         // Keep a compact review payload; full answers already returned to client.
@@ -143,7 +151,8 @@ export async function POST(req: Request) {
     });
 
     // Client also calls markTestDone; server can't touch localStorage.
-    // Return sessionKey so client can mark completion optimistically.
+    // Return sessionKey so client can mark completion optimistically — but
+    // not for a blank sheet, which must not mark the paper Done.
     const sessionKey = `${examModule}:${source}:${scored.activityType}`;
 
     return NextResponse.json({
@@ -152,16 +161,23 @@ export async function POST(req: Request) {
       total: scored.total,
       band: scored.band,
       activityType: scored.activityType,
-      correctAnswers: scored.correctAnswersJson,
-      // Listening: reveal transcripts only after a successful submit.
-      ...(scored.transcripts ? { transcripts: scored.transcripts } : {}),
-      // Stripped from the page payload with the key; review reads it here.
-      ...(scored.evidence && Object.keys(scored.evidence).length
-        ? { evidence: scored.evidence }
-        : {}),
+      // A blank sheet earns a score of 0, not the answer key: the key is the
+      // reward for an attempt, and three blank "attempts" must not hand over
+      // every answer at no cost.
+      ...(blank
+        ? { incomplete: true }
+        : {
+            correctAnswers: scored.correctAnswersJson,
+            // Listening: reveal transcripts only after a successful submit.
+            ...(scored.transcripts ? { transcripts: scored.transcripts } : {}),
+            // Stripped from the page payload with the key; review reads it here.
+            ...(scored.evidence && Object.keys(scored.evidence).length
+              ? { evidence: scored.evidence }
+              : {}),
+            sessionKey,
+          }),
       xp_earned: result.xp_earned,
       duplicate: result.duplicate ?? false,
-      sessionKey,
     });
   } catch (e) {
     return apiError(e, "Could not score exam");

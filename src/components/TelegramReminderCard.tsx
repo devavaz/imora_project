@@ -13,6 +13,8 @@ interface ReminderStatus {
   hour: number;
   timezone: string;
   username: string | null;
+  /** A Telegram user confirmed in the bot; the owner approves (or not) here. */
+  pendingConfirm: { username: string | null; name: string | null } | null;
 }
 
 const browserTz = () => {
@@ -46,25 +48,34 @@ export default function TelegramReminderCard({ enabled }: { enabled: boolean }) 
     setWaiting(false);
   }, []);
 
-  // While waiting for the user to tap Start in Telegram, poll until linked.
+  // While waiting for the user to tap Start and then confirm in Telegram, poll
+  // until linked. The bot binds on the confirm button, not on Start.
   const startPolling = useCallback(() => {
     setWaiting(true);
     let tries = 0;
     pollRef.current = setInterval(async () => {
       tries++;
-      const res = await fetch("/api/telegram/reminders");
-      if (res.ok) {
-        const s: ReminderStatus = await res.json();
-        if (s.linked) {
-          qc.setQueryData(["telegramReminders"], s);
-          stopPolling();
-          toast.success("Telegram linked! You'll get daily reminders.");
-          return;
+      try {
+        const res = await fetch("/api/telegram/reminders");
+        if (res.ok) {
+          const s: ReminderStatus = await res.json();
+          if (s.linked) {
+            qc.setQueryData(["telegramReminders"], s);
+            stopPolling();
+            toast.success(
+              s.pendingConfirm
+                ? "Confirmed in Telegram — one more tap: approve it below."
+                : "Telegram linked! You'll get daily reminders.",
+            );
+            return;
+          }
         }
+      } catch {
+        /* offline for a moment — the next tick retries */
       }
       if (tries >= 40) {
         stopPolling();
-        toast.error("Didn’t finish linking? Open the bot again and tap Start.");
+        toast.error("Didn’t finish linking? Open the bot, tap Start, then confirm.");
       }
     }, 3000);
   }, [qc, stopPolling]);
@@ -109,6 +120,23 @@ export default function TelegramReminderCard({ enabled }: { enabled: boolean }) 
     onError: () => toast.error("Couldn't save — try again."),
   });
 
+  // ── Approve — the owner's half of the link handshake ──
+  // The bot's Confirm proved who owns the Telegram; this press, made signed
+  // in, proves who owns the account. Until it lands, reminders flow but the
+  // Mini App does not open this account.
+  const approve = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/telegram/reminders/confirm", { method: "POST" });
+      if (!res.ok) throw new Error("Failed");
+      return res.json();
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["telegramReminders"] });
+      toast.success("Approved — the Telegram app now opens your account.");
+    },
+    onError: () => toast.error("Couldn't approve — try again."),
+  });
+
   // ── Unlink ──
   const unlink = useMutation({
     mutationFn: async () => {
@@ -135,12 +163,46 @@ export default function TelegramReminderCard({ enabled }: { enabled: boolean }) 
         <div className="h-10 w-full rounded-lg skeleton" />
       ) : status?.linked ? (
         <div className="space-y-4">
-          <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3.5 py-2.5 ring-1 ring-emerald-200/60">
-            <CheckCircle size={18} weight="fill" className="shrink-0 text-emerald-500" />
-            <p className="text-sm font-semibold text-emerald-800">
-              Linked{status.username ? ` as @${status.username}` : ""}
-            </p>
-          </div>
+          {status.pendingConfirm ? (
+            /* The security moment: this names who pressed Confirm in the bot,
+             * and only the owner, reading it signed in, can approve. If the
+             * name is a stranger's, the link URL leaked — unlink. */
+            <div className="space-y-2.5 rounded-lg bg-amber-50 px-3.5 py-3 ring-1 ring-amber-200/60">
+              <p className="text-sm font-semibold text-amber-900">
+                {status.pendingConfirm.username
+                  ? `@${status.pendingConfirm.username}`
+                  : status.pendingConfirm.name || "A Telegram user"}{" "}
+                confirmed in Telegram
+              </p>
+              <p className="text-xs leading-relaxed text-amber-800/90">
+                Approve so the Imora app inside that Telegram can open your
+                account. If this isn&apos;t you, unlink instead.
+              </p>
+              <div className="flex items-center gap-2 pt-0.5">
+                <button
+                  onClick={() => approve.mutate()}
+                  disabled={approve.isPending}
+                  className="rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-black text-white transition-all hover:bg-amber-600 active:scale-[0.99] disabled:opacity-60"
+                >
+                  {approve.isPending ? "Approving…" : "Yes, it's me — approve"}
+                </button>
+                <button
+                  onClick={() => unlink.mutate()}
+                  disabled={unlink.isPending}
+                  className="rounded-lg px-3 py-2 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-50 disabled:opacity-50"
+                >
+                  Not me — unlink
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3.5 py-2.5 ring-1 ring-emerald-200/60">
+              <CheckCircle size={18} weight="fill" className="shrink-0 text-emerald-500" />
+              <p className="text-sm font-semibold text-emerald-800">
+                Linked{status.username ? ` as @${status.username}` : ""}
+              </p>
+            </div>
+          )}
 
           <div className="flex items-center justify-between">
             <div>
@@ -190,7 +252,7 @@ export default function TelegramReminderCard({ enabled }: { enabled: boolean }) 
           <div className="flex items-center gap-2.5 rounded-lg bg-surface px-3.5 py-3">
             <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
             <p className="text-sm font-medium text-foreground">
-              Waiting for you to tap <b>Start</b> in Telegram…
+              Waiting for you to tap <b>Start</b>, then confirm, in Telegram…
             </p>
           </div>
           <a

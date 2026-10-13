@@ -7,6 +7,7 @@ import { EmbeddedRun } from "@/components/drills/productive/shell";
 import type { TaskTypeContent } from "@/data/drills/productive/session";
 import type { TaskType } from "@/data/drills/productive/task-types";
 import { cn } from "@/lib/utils";
+import { useDayData } from "../day-data";
 import StepShell from "../step-shell";
 import type { StepResult } from "./types";
 
@@ -31,8 +32,7 @@ export default function DailyWritingStep({
   onComplete: (result: StepResult) => void;
   onBack: () => void;
 }) {
-  const [data, setData] = useState<{ type: TaskType; content: TaskTypeContent } | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { data, failed } = useDayData<{ type: TaskType; content: TaskTypeContent }>("writing", day);
   const [fullScreen, setFullScreen] = useState(false);
   /** The receipt reports on mount; the card is ticked once however often that runs. */
   const reported = useRef(false);
@@ -40,17 +40,6 @@ export default function DailyWritingStep({
   useEffect(() => {
     complete.current = onComplete;
   });
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`/api/roadmap/daily-writing?day=${day}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: { type: TaskType; content: TaskTypeContent }) => !cancelled && setData(d))
-      .catch(() => !cancelled && setFailed(true));
-    return () => {
-      cancelled = true;
-    };
-  }, [day]);
 
   const run = useMemo(
     () => ({

@@ -172,6 +172,7 @@
     "books:pull": "node scripts/books/pull-corpus.mjs",
     "books:validate": "node scripts/books/validate.mjs",
     "books:check": "node scripts/books/validate.mjs --live",
+    "varaq:pull": "node scripts/varaq/pull.mjs",
     "admission:plain": "node scripts/admission/plain-rewrite.mjs",
     "admission:plain-plan": "node scripts/admission/plain-plan.mjs",
     "admission:plain-check": "node scripts/admission/plain-check.mjs",

@@ -115,6 +115,22 @@ describe("isAnswerCorrect", () => {
     expect(isAnswerCorrect(["Saturdays", "Wednesdays", "Fridays"], key)).toBe(false);
   });
 
+  it("gives typed parts the latitude of a single box", () => {
+    // cambridge-6 T1 Q7: from 7_____ to _____
+    const key = ["10(am)", "4.30(pm)"];
+    expect(isAnswerCorrect(["10", "4.30"], key)).toBe(true);
+    expect(isAnswerCorrect(["4.30pm", "10am"], key)).toBe(true);
+    expect(isAnswerCorrect(["10", "10"], key)).toBe(false);
+    expect(isAnswerCorrect(["10", "5"], key)).toBe(false);
+  });
+
+  it("accepts parts typed against a key written as one phrase", () => {
+    expect(isAnswerCorrect(["March", "May"], "March to May")).toBe(true);
+    expect(isAnswerCorrect(["March", "June"], "March to May")).toBe(false);
+    expect(isAnswerCorrect(["250", "500"], ["250-500", "250 to 500", "£250 to £500"])).toBe(true);
+    expect(isAnswerCorrect(["250", ""], ["250-500", "250 to 500", "£250 to £500"])).toBe(false);
+  });
+
   it("falls back to alt-answer mode for mismatched lengths", () => {
     // Key lists two accepted alternates; user typed one of them.
     expect(isAnswerCorrect(["colour"], ["color", "colour"])).toBe(true);

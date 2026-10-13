@@ -10,7 +10,7 @@ import { canUseProFeature } from "@/lib/pro/session";
 import { freeWritingSampleIds } from "@/lib/pro/writing";
 
 export const metadata: Metadata = {
-  title: "IELTS Writing Drills | Imora",
+  title: "IELTS Writing Drills",
   description:
     "Every Task 1 and Task 2 question type as a drill, each ending in the language that type actually needs — and, on Task 2, a timed introduction of your own.",
   alternates: { canonical: "https://imora.uz/drills/writing" },

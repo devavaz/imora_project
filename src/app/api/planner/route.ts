@@ -7,11 +7,14 @@ import { apiError, apiUnauthorized, apiBadRequest } from "@/lib/api-error";
 import { callerKey, checkRateLimit } from "@/lib/rate-limit";
 import { planStamp } from "@/lib/planner/stamp";
 import { invalidateHomePayload } from "@/lib/home-data";
-import { clockMinutes } from "@/lib/planner/week";
 import { quickTask } from "@/lib/planner/quick-add";
+import { applyTaskPatch, parseTaskPatch } from "@/lib/planner/task-patch";
 import { uniqueTaskIds } from "@/lib/planner/plan";
 
 export const dynamic = "force-dynamic";
+
+/** Ceiling on a saved plan's JSON (tasks + config). */
+const MAX_PLAN_BYTES = 600_000;
 
 /** Drop tasks that deep-link to retired books (e.g. removed "101" packs). */
 function scrubRetiredTasks(tasks: TaskMap): TaskMap {
@@ -89,10 +92,17 @@ export async function PUT(req: Request) {
   if (limited) return limited;
   try {
     const body = (await req.json()) as { config?: PlanConfig | null; tasks?: TaskMap };
+    if (body.tasks != null && (typeof body.tasks !== "object" || Array.isArray(body.tasks))) {
+      return apiBadRequest("tasks must be a map of days");
+    }
     const tasks = uniqueTaskIds(body.tasks ?? {});
     // Light sanity guard: cap total tasks so a bad client can't bloat the doc.
     const count = Object.values(tasks).reduce((a, t) => a + (Array.isArray(t) ? t.length : 0), 0);
     if (count > 1000) return apiBadRequest("Too many tasks");
+    // The count alone bounds nothing: one task can carry any amount of text.
+    if (JSON.stringify({ tasks, config: body.config ?? null }).length > MAX_PLAN_BYTES) {
+      return apiBadRequest("Plan too large");
+    }
     const updatedAt = new Date().toISOString();
     await db.collection("study_plans").doc(user.uid).set(
       { config: body.config ?? null, tasks, updated_at: updatedAt },
@@ -197,9 +207,11 @@ export async function DELETE(req: Request) {
   }
 }
 
-// PATCH /api/planner — change one task: mark it done / not done (Today's Route
-// ticks), and/or move its start time (`at`, `HH:mm`; null clears it — the day
-// planner's drag).
+// PATCH /api/planner — change one task. Any task: mark it done / not done
+// (Today's Route ticks), move its start time (`at`, `HH:mm`; null clears it —
+// the day planner's drag), move it to another day (`dateKey`). A task the
+// reader added can also be renamed and given another length, skill or to-do
+// flag — the Mini App's edit sheet. The rules live in `lib/planner/task-patch`.
 export async function PATCH(req: Request) {
   const user = await getUser();
   if (!user) return apiUnauthorized();
@@ -210,17 +222,9 @@ export async function PATCH(req: Request) {
   });
   if (limited) return limited;
   try {
-    const body = (await req.json()) as { taskId?: unknown; done?: unknown; at?: unknown };
-    const hasDone = typeof body.done === "boolean";
-    const hasAt = body.at === null || (body.at !== undefined && clockMinutes(body.at) !== null);
-    if (typeof body.taskId !== "string" || !body.taskId || (!hasDone && !hasAt)) {
-      return apiBadRequest("taskId and done or at are required");
-    }
-    if (body.at !== undefined && !hasAt) return apiBadRequest("at must be HH:mm");
-    const taskId = body.taskId;
-    const patch: Partial<PlanTask> = hasDone ? { done: body.done as boolean } : {};
-    const clearAt = body.at === null;
-    if (hasAt && !clearAt) patch.at = body.at as string;
+    const parsed = parseTaskPatch(await req.json());
+    if (!parsed.ok) return apiBadRequest(parsed.error);
+    const { taskId, patch } = parsed;
     const ref = db.collection("study_plans").doc(user.uid);
     const updatedAt = new Date().toISOString();
 
@@ -235,32 +239,26 @@ export async function PATCH(req: Request) {
       // The ids the reader was shown: unique, as `GET` made them. Writing the
       // map back stores them that way.
       const raw = uniqueTaskIds((snap.data() as { tasks?: TaskMap }).tasks ?? {});
-      let found = false;
-      const tasks: TaskMap = {};
-      for (const [day, list] of Object.entries(raw)) {
-        if (!Array.isArray(list)) continue;
-        tasks[day] = list.map((t: PlanTask) => {
-          if (t.id !== taskId) return t;
-          found = true;
-          const next = { ...t, ...patch };
-          if (clearAt) delete next.at;
-          return next;
-        });
-      }
-      if (!found) return "not-found" as const;
-      tx.set(ref, { tasks, updated_at: updatedAt }, { merge: true });
-      return "ok" as const;
+      const applied = applyTaskPatch(raw, taskId, patch);
+      if (!applied.ok) return applied.reason;
+      tx.set(ref, { tasks: applied.tasks, updated_at: updatedAt }, { merge: true });
+      return applied.task;
     });
 
     if (outcome === "no-plan") return NextResponse.json({ error: "No plan" }, { status: 404 });
     if (outcome === "not-found") {
       return NextResponse.json({ error: "Task not found" }, { status: 404 });
     }
+    if (outcome === "not-custom") {
+      return apiBadRequest("Only a task you added can be renamed or given another length or type");
+    }
     // The new stamp goes back with the reply: the device that ticked records it
     // and so does not mistake its own write for the other device's on its next
-    // version check.
+    // version check. The stored task goes back too, so an edit sheet shows
+    // what was saved (a default title, a rewritten link) rather than what it
+    // sent.
     invalidateHomePayload(user.uid);
-    return NextResponse.json({ ok: true, updatedAt });
+    return NextResponse.json({ ok: true, updatedAt, task: outcome });
   } catch (error) {
     return apiError(error, "Could not update task");
   }

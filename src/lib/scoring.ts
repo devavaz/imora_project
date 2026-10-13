@@ -202,22 +202,55 @@ export function isAnswerCorrect(
         const correctSet = new Set(correct.map(normalize));
         if (userSet.size !== correctSet.size) {
           // try alt-answer mode: any user answer matching any correct alt
-          return userAnswer.some((u) => correct.some((c) => matchesKey(u, c)));
+          return (
+            userAnswer.some((u) => correct.some((c) => matchesKey(u, c))) ||
+            correct.some((c) => matchesJoined(userAnswer, c))
+          );
         }
         for (const v of userSet) if (!correctSet.has(v)) return false;
         return true;
       }
       const userSet = new Set(userAnswer.map(normalize));
       const correctSet = new Set(correct.map(normalize));
-      for (const v of userSet) if (!correctSet.has(v)) return false;
-      return true;
+      let exact = true;
+      for (const v of userSet) if (!correctSet.has(v)) exact = false;
+      if (exact) return true;
+      // Typed parts ("from 7_____ to _____") get the same latitude a single
+      // box does: "10(am)" in the key accepts "10" and "10am", in any order.
+      return matchesParts(userAnswer, correct);
     }
     // single value vs array of accepted alternatives
     return correct.some((c) => matchesKey(userAnswer, c));
   }
   // correct is a string
   if (Array.isArray(userAnswer)) {
-    return userAnswer.some((u) => matchesKey(u, correct));
+    return userAnswer.some((u) => matchesKey(u, correct)) || matchesJoined(userAnswer, correct);
   }
   return matchesKey(userAnswer, correct);
+}
+
+/** Every typed part matches a different key part, in any order. */
+function matchesParts(user: string[], key: string[]): boolean {
+  const used = new Array<boolean>(key.length).fill(false);
+  const place = (i: number): boolean => {
+    if (i === user.length) return true;
+    for (let k = 0; k < key.length; k++) {
+      if (used[k] || !matchesKey(user[i], key[k])) continue;
+      used[k] = true;
+      if (place(i + 1)) return true;
+      used[k] = false;
+    }
+    return false;
+  };
+  return place(0);
+}
+
+/**
+ * A multi-part gap whose key was written as one phrase: the parts "March" and
+ * "May" typed into "26_____ to _____" against a key of "March to May".
+ */
+function matchesJoined(user: string[], key: string): boolean {
+  const parts = user.map((u) => u.trim());
+  if (parts.length < 2 || parts.some((p) => !p)) return false;
+  return [" ", " to ", " and ", ", "].some((sep) => matchesKey(parts.join(sep), key));
 }

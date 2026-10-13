@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const def = findKind("writing", kind);
   if (!def) return {};
   return {
-    title: `${def.label} — IELTS Writing Drill | Imora`,
+    title: `${def.label} — IELTS Writing Drill`,
     description: def.blurb,
     alternates: { canonical: `https://imora.uz/drills/writing/${def.slug}` },
   };

@@ -69,6 +69,7 @@ import {
   Barbell,
   RocketLaunch,
   PencilSimpleLine,
+  NotePencil,
   Brain,
   Briefcase,
   type Icon as PhIcon,
@@ -503,17 +504,32 @@ const IELTS_SECTIONS: NavSection[] = [
           },
         ],
       },
+      /* Mock Tests is a group on the user's call: Mini Tests had a flat row of
+         its own under this one, and two rows for two lengths of the same act —
+         sitting a marked paper — was a row more than the rail could spare. The
+         panel holds both; the pages behind them are unchanged. */
       {
-        href: "/tests",
         label: "Mock Tests",
         icon: Exam,
-        match: (p) => p.startsWith("/tests"),
-      },
-      {
-        href: "/mini-tests",
-        label: "Mini Tests",
-        icon: Article,
-        match: (p) => p.startsWith("/mini-tests"),
+        panel: [
+          {
+            header: "Mock Tests",
+            items: [
+              {
+                href: "/tests",
+                label: "Mock Tests",
+                icon: Exam,
+                match: (p) => p.startsWith("/tests"),
+              },
+              {
+                href: "/mini-tests",
+                label: "Mini Tests",
+                icon: Article,
+                match: (p) => p.startsWith("/mini-tests"),
+              },
+            ],
+          },
+        ],
       },
     ],
   },
@@ -563,6 +579,25 @@ const IELTS_SECTIONS: NavSection[] = [
             header: "Lessons",
             items: [
               {
+                /* First in the panel on the user's call: it is the newest room and
+                   the one a reader opening Lessons is most often after.
+
+                   The Varaq Writing book: fifteen animated, narrated lessons
+                   pulled unchanged from the sibling `varaq` repo
+                   (scripts/varaq/pull.mjs). Its own room, not a shelf inside
+                   IELTS Lessons, because it is a different kind of thing —
+                   a lesson player, not a course of MDX pages. The row opens
+                   an imora shelf that stands the book's two units up as two
+                   covers (`/courses/writing-lessons`); the book itself stays
+                   mounted at its own slug so its relative links keep working,
+                   and the row stays lit inside it. */
+                href: "/courses/writing-lessons",
+                label: "Writing Lessons",
+                icon: NotePencil,
+                match: (p) =>
+                  p.startsWith("/courses/writing-lessons") || p.startsWith("/courses/ielts-writing"),
+              },
+              {
                 href: "/courses/ielts",
                 label: "IELTS Lessons",
                 icon: GraduationCap,
@@ -572,6 +607,8 @@ const IELTS_SECTIONS: NavSection[] = [
                    that redirect here (`/courses`, `/courses/all`). */
                 match: (p) =>
                   p.startsWith("/courses") &&
+                  !p.startsWith("/courses/ielts-writing") &&
+                  !p.startsWith("/courses/writing-lessons") &&
                   !p.startsWith("/courses/mindset") &&
                   !p.startsWith("/courses/career") &&
                   !p.startsWith("/courses/software"),

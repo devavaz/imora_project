@@ -194,6 +194,11 @@ export default function AuthModal({
         pathname !== "/login" &&
         pathname !== "/auth/action");
     if (!stayHere) router.push("/home");
+    // The page under the modal was rendered for a guest. Server-rendered ones
+    // (`/progress`, `/home`, the exam hubs) read the session cookie minted
+    // just above, and without a refresh they keep showing their signed-out
+    // state — "Sign in to see your progress" — to someone who just did.
+    else router.refresh();
     onClose();
   }, [router, onClose, required, pathname]);
 
@@ -361,11 +366,13 @@ export default function AuthModal({
     setError(null);
     setInfo(null);
     try {
-      clearSessionStamps();
       await firebaseSignOut(auth);
-      await fetch("/api/auth/session", { method: "DELETE" });
+      // Stamps are cleared only on a DELETE that succeeded; otherwise they
+      // survive so AuthContext's signed-out branch retries it next load.
+      const res = await fetch("/api/auth/session", { method: "DELETE" });
+      if (res.ok) clearSessionStamps();
     } catch {
-      /* ignore */
+      /* ignore — retried while a stamp remains */
     }
     setPassword("");
     setName("");

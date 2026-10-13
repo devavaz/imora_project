@@ -8,7 +8,6 @@ import Footer from "@/components/Footer";
 const DOCS = [
   { key: "privacy", label: "Privacy Policy", href: "/privacy" },
   { key: "terms", label: "Terms of Service", href: "/terms" },
-  { key: "refund", label: "Refund Policy", href: "/refund-policy" },
 ] as const;
 
 type LegalDocKey = (typeof DOCS)[number]["key"];

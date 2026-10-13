@@ -24,13 +24,46 @@ export function hasFreshSessionStamp(uid: string): boolean {
   }
 }
 
-export function clearSessionStamps(): void {
+/**
+ * Whether this browser may still be holding a `__session` cookie, without
+ * forgetting anything: true when a stamp exists, and true when storage cannot
+ * be read at all (private mode), where nothing can be ruled out. The
+ * non-destructive half of `clearSessionStamps`, so the caller can check
+ * first, DELETE the server session, and clear only once that succeeded — a
+ * stamp cleared before a DELETE that then fails leaves the cookie alive for
+ * days with nothing left to trigger a retry.
+ */
+export function hasAnySessionStamp(): boolean {
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(STAMP_PREFIX)) localStorage.removeItem(key);
+      if (localStorage.key(i)?.startsWith(STAMP_PREFIX)) return true;
     }
-  } catch {}
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Forget every minted-session stamp. Returns whether this browser may still be
+ * holding a `__session` cookie: true when a stamp was found, and true when
+ * storage could not be read at all (private mode), where nothing was ever
+ * stamped and so nothing can be ruled out.
+ */
+export function clearSessionStamps(): boolean {
+  try {
+    let had = false;
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(STAMP_PREFIX)) {
+        localStorage.removeItem(key);
+        had = true;
+      }
+    }
+    return had;
+  } catch {
+    return true;
+  }
 }
 
 /**

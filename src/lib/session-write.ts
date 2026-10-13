@@ -105,7 +105,9 @@ interface WriteSessionResult {
 export async function writePracticeSession(
   input: WriteSessionInput,
 ): Promise<WriteSessionResult> {
-  const rawModule = input.module;
+  // Bounded here rather than at each caller: these land on the session row and
+  // in the recent-sessions aggregate, which every dashboard load reads back.
+  const rawModule = typeof input.module === "string" ? input.module.slice(0, 40) : "";
   const incomplete = input.incomplete === true;
   const correct_count = input.correct_count;
   const total_questions = input.total_questions;
@@ -160,7 +162,11 @@ export async function writePracticeSession(
   });
   const completedAt = new Date().toISOString();
 
+  // No key for an incomplete (blank) sheet: handing in nothing neither marks
+  // the paper Done on the hub nor turns the real attempt that follows into a
+  // quarter-XP retake.
   const testKey =
+    !incomplete &&
     TEST_COMPLETION_MODULES.has(rawModule) &&
     typeof input.source === "string" &&
     input.source &&
@@ -172,7 +178,7 @@ export async function writePracticeSession(
   const tab =
     rawModule === "drill"
       ? typeof input.skill === "string"
-        ? input.skill
+        ? input.skill.slice(0, 40)
         : ""
       : rawModule;
 
@@ -193,9 +199,11 @@ export async function writePracticeSession(
   const details = sanitizeDetails(input.details);
 
   const sessionRecord = {
-    mode: input.mode ?? rawModule,
-    topic:
-      typeof input.topic === "string" ? input.topic.slice(0, 200) : input.topic,
+    // Strings or nothing. Both came straight off the request body, so a
+    // non-string was stored as sent — any size — and `topic` is rendered as the
+    // session's label, where an object takes the dashboard down with it.
+    mode: typeof input.mode === "string" && input.mode ? input.mode.slice(0, 40) : rawModule,
+    ...(typeof input.topic === "string" ? { topic: input.topic.slice(0, 200) } : {}),
     total_questions,
     correct_count,
     time_spent_seconds: duration,
@@ -310,12 +318,27 @@ export async function writePracticeSession(
       drillsSnap?.exists ? (drillsSnap.data()?.ids as string[]) : []
     ) ?? [];
 
+    // "Seen" means the material overlaps, not that the key matches exactly.
+    // The scopes of one paper share an answer key: `full` covers every
+    // `passage-N`/`section-N`, so a full paper after any part of it — or a
+    // part after the full paper — is a retake. Parts of the *same* paper done
+    // one at a time stay first attempts of fresh material. Without the
+    // overlap, submitting each part once (any answers — the response carries
+    // the key) and then the full paper perfectly was three cheap probes and a
+    // full-XP band 9.
+    const doneTestKeys =
+      ((completedTestsSnap?.exists
+        ? (completedTestsSnap.data()?.keys as string[])
+        : []) ?? []);
+    const paperPrefix =
+      testKey !== null ? `${rawModule}:${input.source}:` : null;
     const seenBefore = testKey
-      ? (
-          (completedTestsSnap?.exists
-            ? (completedTestsSnap.data()?.keys as string[])
-            : []) ?? []
-        ).includes(testKey)
+      ? doneTestKeys.some(
+          (k) =>
+            k === testKey ||
+            k === `${paperPrefix}full` ||
+            (testKey === `${paperPrefix}full` && k.startsWith(paperPrefix!)),
+        )
       : drillIds.length > 0 && drillIds.every((id) => doneDrillIds.includes(id));
 
     const xp_earned = seenBefore ? Math.round(baseXp * RETAKE_XP_FACTOR) : baseXp;

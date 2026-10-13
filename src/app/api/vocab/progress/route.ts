@@ -17,6 +17,13 @@ export const dynamic = "force-dynamic";
 const RATINGS = new Set<VocabRating>(["again", "hard", "good", "easy"]);
 /** Max entries per batch flush — keeps payload + transaction small. */
 const MAX_BATCH = 80;
+/**
+ * Ceiling on distinct words one account tracks. The whole map is one document,
+ * read and rewritten on every sync, and its keys are client-chosen — so without
+ * a ceiling it grows by a batch per request for as long as someone sends them.
+ * Several times the corpus (~3,300 words) plus saved words and legacy keys.
+ */
+const MAX_ENTRIES = 20_000;
 
 function isEntry(v: unknown): v is VocabProgressEntry {
   if (!v || typeof v !== "object") return false;
@@ -116,9 +123,15 @@ export async function POST(req: Request) {
         const snap = await tx.get(ref);
         const existing = (snap.data()?.entries ?? {}) as Record<string, VocabProgressEntry>;
         const next = { ...existing };
+        let size = Object.keys(next).length;
         let n = 0;
         for (const [k, v] of Object.entries(incoming)) {
           const cur = isEntry(next[k]) ? next[k] : null;
+          // Full: words already tracked still update, new ones are dropped.
+          if (!(k in next)) {
+            if (size >= MAX_ENTRIES) continue;
+            size++;
+          }
           // Last-write-wins by updatedAt (client clock; good enough for single-user primary)
           if (!cur || (v.updatedAt ?? 0) >= (cur.updatedAt ?? 0)) {
             next[k] = v;
@@ -137,7 +150,7 @@ export async function POST(req: Request) {
     }
 
     // ── Legacy single rating ──
-    const word = typeof body.word === "string" ? body.word.trim() : "";
+    const word = typeof body.word === "string" ? body.word.trim().slice(0, 80) : "";
     const rating = body.rating as VocabRating;
 
     if (!word || !RATINGS.has(rating)) {
@@ -158,6 +171,7 @@ export async function POST(req: Request) {
       const entries = (snap.data()?.entries ?? {}) as Record<string, VocabProgressEntry>;
       const prev = isEntry(entries[key]) ? entries[key] : null;
       const next = applyRating(prev, rating);
+      if (!(key in entries) && Object.keys(entries).length >= MAX_ENTRIES) return next;
       tx.set(
         ref,
         {

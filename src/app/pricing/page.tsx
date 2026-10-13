@@ -15,7 +15,6 @@ import {
   Minus,
   ArrowLeft,
   CheckCircle,
-  ShieldCheck,
   CaretDown,
   GraduationCap,
   Lightning,
@@ -249,14 +248,9 @@ const FAQ_ITEMS = [
     q: "Can I upgrade later?",
     a: "Yes. Remaining days carry over when you extend or switch to a longer plan.",
   },
-  {
-    q: "Refunds?",
-    a: "Full refund within 7 days if you have not substantially used Pro content. Details are in the refund policy.",
-  },
 ];
 
 const GUARANTEES: { icon: Icon; label: string }[] = [
-  { icon: ShieldCheck, label: "7-day money-back guarantee" },
   { icon: Clock, label: "Activates in about 5 minutes" },
   { icon: CreditCard, label: "UzCard, Humo, Visa & Mastercard" },
 ];

@@ -26,6 +26,7 @@ import "./roadmap.css";
 import { createDoneStore } from "@/lib/lessons/local-done";
 import { MAX_CHALLENGE_DAY } from "@/lib/roadmap/days";
 import { cn } from "@/lib/utils";
+import { warmDayData } from "./day-data";
 
 // One step is on screen at a time, and the landing view is the list of five.
 // Each step pulls in its own heavy tree (the exam question renderer, the
@@ -36,6 +37,19 @@ const DailyReadingStep = dynamic(() => import("./steps/daily-reading-step"));
 const DailySpeakingStep = dynamic(() => import("./steps/daily-speaking-step"));
 const DailyWritingStep = dynamic(() => import("./steps/daily-writing-step"));
 const DailyWordsStep = dynamic(() => import("./steps/daily-words-step"));
+
+/**
+ * The same five chunks, asked for while the reader is still looking at the
+ * list: a tap then opens a step that is already here instead of a blank pane
+ * while its code arrives. Static files, so warming all five costs nothing.
+ */
+function warmStepCode() {
+  void import("./steps/daily-listening-step");
+  void import("./steps/daily-reading-step");
+  void import("./steps/daily-speaking-step");
+  void import("./steps/daily-writing-step");
+  void import("./steps/daily-words-step");
+}
 
 /**
  * The daily Challenge: the five steps every day holds, and a road of 7, 30
@@ -236,6 +250,22 @@ export default function DailyRoadmapPreview({
     setPicked(day);
     setOpen(id);
   };
+  // The step the reader is most likely to tap next is the first one not
+  // ticked, so its day is fetched ahead; the others are fetched when a pointer
+  // or focus reaches their card (`warm`). One request up front rather than
+  // four: each one is a Pro check against the database.
+  const nextUp = DAILY_STEPS.find((s) => !done.includes(doneKey(day, s.id)))?.id;
+  useEffect(() => {
+    if (!canOpen) return;
+    const id = setTimeout(() => {
+      warmStepCode();
+      if (nextUp && nextUp !== "speaking") warmDayData(nextUp, day);
+    }, 300);
+    return () => clearTimeout(id);
+  }, [canOpen, day, nextUp]);
+  const warm = (id: DailyStepId) => {
+    if (canOpen && id !== "speaking") warmDayData(id, day);
+  };
   const total = DAILY_STEPS.reduce((n, s) => n + s.minutes, 0);
   const finishedDays = Math.min(today - 1 + (dayFinished(done, today) ? 1 : 0), length);
   const roadDone = finishedDays >= length;
@@ -313,6 +343,7 @@ export default function DailyRoadmapPreview({
                   done={done.includes(doneKey(day, step.id))}
                   canOpen={canOpen}
                   onOpen={() => openStep(step.id)}
+                  onIntent={() => warm(step.id)}
                 />
               ))}
             </ol>
@@ -345,6 +376,7 @@ function StepCard({
   done,
   canOpen,
   onOpen,
+  onIntent,
 }: {
   step: DailyStep;
   n: number;
@@ -352,6 +384,8 @@ function StepCard({
   done: boolean;
   canOpen: boolean;
   onOpen: () => void;
+  /** A pointer or focus has reached the card: the tap is probably next. */
+  onIntent: () => void;
 }) {
   const Icon = step.icon;
   // A live step opens for Pro and sends everyone else to pricing; the rest
@@ -380,6 +414,8 @@ function StepCard({
           <button
             type="button"
             onClick={onOpen}
+            onPointerEnter={onIntent}
+            onFocus={onIntent}
             className={hit}
             aria-label={done ? `${name} — done` : name}
           />

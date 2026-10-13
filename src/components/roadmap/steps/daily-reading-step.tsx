@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowRight, Check } from "@phosphor-icons/react";
 
 import type { AnswerValue } from "@/lib/drills-wire";
@@ -8,6 +8,7 @@ import { answerVariants } from "@/lib/listening/answer-locate";
 import type { FoundSpan, SameMeaning, ShortQuestion } from "@/lib/roadmap/reading-review";
 import { isAnswerCorrect } from "@/lib/scoring";
 import { cn } from "@/lib/utils";
+import { useDayData } from "../day-data";
 import StepShell, { StepDone } from "../step-shell";
 import type { StepResult } from "./types";
 
@@ -56,19 +57,7 @@ export default function DailyReadingStep({
   onComplete: (result: StepResult) => void;
   onBack: () => void;
 }) {
-  const [data, setData] = useState<DayReading | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`/api/roadmap/daily-reading?day=${day}`)
-      .then((r) => (r.ok ? (r.json() as Promise<DayReading>) : Promise.reject(new Error(String(r.status)))))
-      .then((d) => !cancelled && setData(d))
-      .catch(() => !cancelled && setFailed(true));
-    return () => {
-      cancelled = true;
-    };
-  }, [day]);
+  const { data, failed } = useDayData<DayReading>("reading", day);
 
   if (!data) {
     return (

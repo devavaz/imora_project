@@ -249,6 +249,88 @@ Firebase Auth on the client (`src/lib/firebase/client.ts`). `AuthContext` (`src/
 
 Telegram login is supported alongside Firebase. Telegram messages are sent via bot (`src/lib/telegram-server.ts`, reads `TELEGRAM_BOT_TOKEN`). Daily reminders are dispatched by the `/api/telegram/daily` cron endpoint (GET or POST) secured with `Authorization: Bearer <CRON_SECRET>` — run it **hourly** (each user is gated to their local `telegramReminderHour`, default 08:00; idempotent per local day via `telegramLastSentDate`). We schedule it from **cron-job.org** (there are no `vercel.json` crons). `/api/telegram/reminders` is the *user-facing* link/settings endpoint (session-auth), **not** the cron.
 
+### Telegram Mini App sign-in and the Bearer session
+
+The Mini App (a separate project, `imora-tg`) forwards `/api/*` to this
+deployment, so it calls the same routes the website does. What it cannot do is
+use the cookie: Telegram Web and Desktop show a Mini App inside a cross-site
+iframe, where `__session` (`SameSite=Lax`) is neither stored nor sent. So it
+carries the session itself.
+
+- **`POST /api/auth/telegram/miniapp`** takes `{ initData }` — the string
+  Telegram signs with the bot token when it opens the app — and answers
+  `{ token, expiresAt, user: { uid, name, photoUrl } }`. `token` is a Firebase
+  session cookie *value* with the same five-day life as the cookie;
+  `expiresAt` is ms epoch. No cookie is set. 400 for a missing or oversized
+  body, 401 for a bad signature or an `auth_date` older than 24 hours, 500
+  otherwise (including `TELEGRAM_BOT_TOKEN` unset — it fails closed).
+- **Validation is `src/lib/telegram/init-data.ts`**, pure and unit-tested:
+  HMAC-SHA256 over the sorted `key=value` pairs, keyed on
+  `HMAC("WebAppData", bot_token)`, compared in constant time.
+- **The session is cut on the server** (`src/lib/telegram/miniapp-session.ts`):
+  custom token → Google's `accounts:signInWithCustomToken` with the web API key
+  → `createSessionCookie`. If that key ever gets an HTTP-referrer restriction
+  in Google Cloud, this server-side call is refused and every Mini App sign-in
+  becomes a 500 whose log line names `API_KEY_HTTP_REFERRER_BLOCKED`.
+- **`getUser()` accepts `Authorization: Bearer <token>`** when there is no
+  valid `__session` cookie, verified by the same `verifySessionCookie`. Every
+  route that authenticates through `getUser()` therefore works for the Mini
+  App unchanged. A browser never attaches that header on its own, so the
+  header path adds no CSRF exposure.
+- **Which account.** `telegram:<id>` — the uid the 6-digit code and one-tap
+  flows mint — unless this Telegram user has *confirmed* a link to another
+  account, in which case that one. This is what lets a student who signed up
+  on the web with Google or email open the same account in the Mini App. The
+  linked account is looked up in Firebase Auth on every sign-in: deleted or
+  disabled falls back to `telegram:<id>`. Its display name and photo are left
+  alone, and the response's `user` describes the account actually signed in.
+- **What "confirmed" means — both sides prove their half.** The profile's
+  "Link Telegram" button mints a `telegramLinks/<token>` and opens
+  `t.me/<bot>?start=link_<token>`. The bot no longer binds on that tap. It
+  replies with a message naming the account (display name and a masked email,
+  `a•••@gmail.com`) and two buttons; **Confirm** (`link_ok:<token>`), pressed
+  by the same Telegram user the prompt was shown to, in their private chat
+  (`src/lib/telegram/link-token.ts`), binds the chat for reminders and marks
+  the row `pendingAt` — it proves who owns the Telegram, not who owns the
+  account, because a leaked link URL puts a stranger on that button. The
+  profile card then shows who confirmed, and the owner's **Approve**
+  (`POST /api/telegram/reminders/confirm`, a signed-in session,
+  `approvePendingLink`) is the only writer of `confirmedAt` on
+  `telegramChats/<chatId>`. `findConfirmedUidByChat` — the only lookup
+  sign-in uses — returns a uid only for a row with that stamp whose profile
+  still names the chat. A bare tap proved that somebody minted a link and
+  somebody tapped it, not that they were one person; a bot Confirm alone
+  proved one half — before the web Approve existed, whoever opened a leaked
+  link first and pressed Confirm walked away with a Mini App session for the
+  whole account.
+- **Rows without the stamp are never trusted for sign-in** — bindings made
+  before the Confirm step, and anything another project writes into
+  `telegramChats`. They keep working for reminders, `/today` and `/stop`
+  through `findUidByChat`, which is unchanged. A student linked before this
+  change opens `telegram:<id>` in the Mini App until they unlink and link
+  again.
+- **What ends it.** "Unlink Telegram" on the profile (deletes the row and
+  clears the profile's chat id; either write alone is enough), deleting the
+  account, and any later bind of the same chat (the row is replaced whole, so
+  an unconfirmed re-bind drops the stamp). Both unlink paths also revoke the
+  uid's Firebase sessions, and the Bearer path in `auth-server.ts` checks
+  revocation on every request, so the Mini App session already in a stranger's
+  hands dies with the link instead of living out its days. `/stop` only
+  pauses reminders and does not unlink.
+- **`/unlink` in the bot** detaches the chat from inside Telegram, with no
+  sign-in: owning the private chat is the authority to take it off an account
+  (`unlinkChat` in `src/lib/telegram/link.ts`). That matters for the one
+  person the web's Unlink cannot help — someone who confirmed a link to an
+  account that is not theirs. It deletes the row and clears the Telegram
+  fields on every profile still naming that chat, and only those; an account
+  that has since linked another Telegram is untouched. Ignored in groups,
+  idempotent. The command menu is not set in code (no `setMyCommands`), so
+  `/unlink` has to be added in BotFather to appear in it.
+- **Two rate limits.** A loose per-address one before validation (in-process),
+  and the one that matters after it: 10/min per Telegram id, shared across
+  instances. The second does not depend on the caller's IP, which the Mini
+  App's rewrite may hide.
+
 ## Session recording
 
 After any exam or drill submission, call `recordPracticeSession()` from `src/lib/activity/record.ts` (client-side). This hits `POST /api/sessions`, which writes `practice_sessions` (plus `profiles/{uid}/aggregates/*`) through the Neon document store, awards XP, and updates streaks. Full reading/listening exams use `POST /api/exams/submit` instead (server-scored, higher XP rate). Always pass `module`, `correct`, `total`, and `source`.

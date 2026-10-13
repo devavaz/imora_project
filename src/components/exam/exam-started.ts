@@ -37,11 +37,13 @@ export function useExamStarted(
   scope: number | undefined,
   /** Part of a full three-module mock rather than a single paper. */
   mock: boolean,
+  /** False when reopening a finished attempt for review — that is not a sitting. */
+  enabled = true,
 ): void {
   const fired = useRef(false);
 
   useEffect(() => {
-    if (fired.current) return;
+    if (!enabled || fired.current) return;
     fired.current = true;
     track("exam_started", {
       module,
@@ -53,5 +55,5 @@ export function useExamStarted(
       scope: scope ?? "full",
       mock,
     });
-  }, [module, bookId, testNumber, scope, mock]);
+  }, [module, bookId, testNumber, scope, mock, enabled]);
 }

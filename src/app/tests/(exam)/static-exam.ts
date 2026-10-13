@@ -32,6 +32,33 @@ import { isTestPackFree } from "@/lib/pro/server";
  */
 
 /**
+ * Does this test really carry the skill, or only its placeholder?
+ *
+ * The single-skill books (`skills: ["reading"]`) keep the full four-skill
+ * shape: two writing tasks with an empty `prompt`, four listening sections
+ * with no `audioUrl`. Counting array lengths passed them, so
+ * `/tests/writing/<reading-only book>/1` opened an exam with nothing to answer
+ * and its listening twin opened one with nothing to hear. The hub applies the
+ * same two rules when it lists tests (`build-hub-items.ts`); these are the
+ * direct-URL half.
+ */
+export function hasWritingPaper(data: CambridgeTest): boolean {
+  return (
+    Array.isArray(data.writing) &&
+    data.writing.length === 2 &&
+    data.writing.every((task) => (task?.prompt ?? "").trim().length > 0)
+  );
+}
+
+export function hasListeningPaper(data: CambridgeTest): boolean {
+  return (
+    Array.isArray(data.listening) &&
+    data.listening.length === 4 &&
+    data.listening.some((section) => !!section?.audioUrl)
+  );
+}
+
+/**
  * Resolve the test for a static exam page, or 404.
  * `initialTest` is non-null only for free packs, and is always answer-stripped.
  */

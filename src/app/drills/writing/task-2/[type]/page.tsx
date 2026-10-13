@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const def = findTaskType(2, type);
   if (!def) return {};
   return {
-    title: `${def.label} — IELTS Writing Task 2 | Imora`,
+    title: `${def.label} — IELTS Writing Task 2`,
     description: def.blurb,
     alternates: { canonical: `https://imora.uz/drills/writing/task-2/${def.slug}` },
   };

@@ -549,6 +549,10 @@ async function fitToBand(source, data, w, h) {
 function skillForSlug(slug) {
   const { skills } = JSON.parse(readFileSync(CURRICULUM, "utf8"));
   for (const s of skills) if (s.courses?.some((c) => c.slug === slug)) return s.key;
+  // The Writing Lessons shelf (src/app/courses/writing-lessons) stands the Varaq
+  // book's units up as books; they are not curriculum courses, but they are
+  // drawn with the same card and take a plate the same way.
+  if (/^writing-lessons-\d+$/.test(slug)) return "writing";
   throw new Error(`no course in curriculum.json has slug "${slug}"`);
 }
 

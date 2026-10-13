@@ -7,6 +7,7 @@ import { onIdTokenChanged, signOut as firebaseSignOut } from "firebase/auth";
 import { toast } from "@/lib/toast";
 import {
   clearSessionStamps,
+  hasAnySessionStamp,
   hasFreshSessionStamp,
   mintSessionCookie,
 } from "@/lib/session-client";
@@ -113,11 +114,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (currentUser) {
           // Email/password users must verify before they get a server session.
           if (needsEmailVerification(currentUser)) {
-            clearSessionStamps();
             try {
-              await fetch("/api/auth/session", { method: "DELETE" });
+              const res = await fetch("/api/auth/session", { method: "DELETE" });
+              if (res.ok) clearSessionStamps();
             } catch {
-              /* ignore */
+              /* ignore — retried while a stamp remains */
             }
             return;
           }
@@ -135,9 +136,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             runDailyLogin(currentUser.uid);
           }
         } else {
-          // Clear server session
-          clearSessionStamps();
-          await fetch("/api/auth/session", { method: "DELETE" });
+          // Clear the server session — but only where one can exist. This
+          // branch runs on every page load of every signed-out visitor, the
+          // landing and each of the ~890 job pages included, and an
+          // unconditional DELETE was a billed function call per view to expire
+          // a cookie that was never set. A cookie is only ever minted beside a
+          // stamp (`mintSessionCookie`). The stamp is cleared only after the
+          // DELETE succeeds: cleared first, a DELETE lost to a dead network
+          // leaves the cookie signed in server-side for days with nothing to
+          // retry it.
+          if (hasAnySessionStamp()) {
+            const res = await fetch("/api/auth/session", { method: "DELETE" });
+            if (res.ok) clearSessionStamps();
+          }
         }
       } catch (err) {
         console.error("Session sync failed:", err);
@@ -151,12 +162,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = async () => {
-    clearSessionStamps();
     await firebaseSignOut(auth);
     try {
-      await fetch("/api/auth/session", { method: "DELETE" });
+      const res = await fetch("/api/auth/session", { method: "DELETE" });
+      if (res.ok) clearSessionStamps();
+      // On failure the stamp survives, and the signed-out branch above
+      // retries the DELETE on the next page load.
     } catch {
-      // session cookie may already be cleared; ignore
+      // network failure — same retry path
     }
   };
 

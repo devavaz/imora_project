@@ -28,6 +28,7 @@ import {
   useUnloadGuard,
   type CdNotice,
 } from "@/components/exam";
+import { reviewAnswers, type ExamReview } from "@/components/exam/use-exam-submission";
 import { useExamClock } from "@/components/exam/exam-clock";
 import { useExamStarted } from "@/components/exam/exam-started";
 import {
@@ -59,6 +60,8 @@ interface ReadingExamProps {
   exitHref?: string;
   /** Results-card label, when the book id is not a printable book name (mini tests). */
   testLabel?: string;
+  /** A finished attempt reopened from /progress: opens marked, with no clock or draft. */
+  review?: ExamReview;
 }
 
 /**
@@ -88,10 +91,10 @@ function splitInlineSectionHeading(text: string): {
   return { heading: first, body: rest };
 }
 
-export function ReadingExam({ test, restrictToPart, mock, exitHref, testLabel }: ReadingExamProps) {
+export function ReadingExam({ test, restrictToPart, mock, exitHref, testLabel, review }: ReadingExamProps) {
   const testsHubHref = useTestsHubHref();
   const { user } = useAuth();
-  useExamStarted("reading", test.bookId, test.testNumber, restrictToPart, Boolean(mock));
+  useExamStarted("reading", test.bookId, test.testNumber, restrictToPart, Boolean(mock), !review);
   const layout = useMemo(
     () => resolveLayoutProfile(test.bookId),
     [test.bookId],
@@ -115,6 +118,7 @@ export function ReadingExam({ test, restrictToPart, mock, exitHref, testLabel }:
     restrictTo: restrictedPassage?.number,
     inRangeCount,
     mock,
+    review,
   });
   const { submitted, submitting, score, correctAnswers, timeUsedSeconds, sessionKey } = exam;
 
@@ -129,7 +133,7 @@ export function ReadingExam({ test, restrictToPart, mock, exitHref, testLabel }:
    * offered back on the next mount. Suppressed inside a full mock: the runner
    * owns that sitting end to end, and a half-finished section is not resumable.
    */
-  const draftKey = mock
+  const draftKey = mock || review
     ? null
     : `reading:${test.bookId}:${test.testNumber}:${restrictToPart ?? "full"}`;
   const [resumeOffer, setResumeOffer] = useState<{
@@ -153,7 +157,7 @@ export function ReadingExam({ test, restrictToPart, mock, exitHref, testLabel }:
     }
     return [test.reading[0]];
   }, [restrictedPassage, test.reading, activeQuestion]);
-  const [answers, setAnswers] = useState<Record<number, AnswerValue>>({});
+  const [answers, setAnswers] = useState<Record<number, AnswerValue>>(() => reviewAnswers(review));
   const [markedQuestions, setMarkedQuestions] = useState<Record<number, boolean>>({});
 
   // React Activity preserves state across /reading?part=2 ↔ /reading?part=3,

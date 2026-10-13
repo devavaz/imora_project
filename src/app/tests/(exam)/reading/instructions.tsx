@@ -29,6 +29,8 @@ const INSTRUCTION_KEYWORDS = [
   "THREE",
   "FOUR",
   "FIVE",
+  "SIX",
+  "SEVEN",
 ];
 
 /**
@@ -41,21 +43,56 @@ const INSTRUCTION_PATTERN = INSTRUCTION_KEYWORDS.slice()
   .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
   .join("|");
 
-export function renderInstructions(text: string): React.ReactNode {
-  if (!text) return null;
+/**
+ * Words a word-limit phrase is built from. The limit is bolded as ONE phrase
+ * whatever its wording — the keyword list above only knew a dozen spellings,
+ * so "NO MORE THAN ONE NUMBER" came out as a bold "NO" and plain capitals,
+ * and "…THREE WORDS OR A NUMBER" lost its "OR".
+ */
+const LIMIT_WORD =
+  /^(?:NO|MORE|THAN|ONLY|ONE|TWO|THREE|FOUR|FIVE|SIX|A|AN|WORDS?|NUMBERS?|LETTERS?|AND\/OR|AND|OR|FOR|EACH|ANSWER)$/;
+/** A caps run is a limit only if it actually names a unit. */
+const LIMIT_UNIT = /\b(?:WORDS?|NUMBERS?|LETTERS?)\b/;
+/** Maximal runs of capitalised tokens ("NO MORE THAN TWO WORDS AND/OR A NUMBER"). */
+const CAPS_RUN = /\b[A-Z]+(?:\/[A-Z]+)?(?:\s+[A-Z]+(?:\/[A-Z]+)?)*\b/g;
+
+function isLimitPhrase(run: string): boolean {
+  return LIMIT_UNIT.test(run) && run.split(/\s+/).every((w) => LIMIT_WORD.test(w));
+}
+
+function renderKeywords(text: string, keyBase: string): React.ReactNode[] {
   // Whole tokens only, so "NO" doesn't fire inside "NOTES".
   const pattern = new RegExp(`\\b(${INSTRUCTION_PATTERN})\\b`, "g");
-  const parts = text.split(pattern);
-  return parts.map((part, idx) => {
+  return text.split(pattern).map((part, idx) => {
     if (INSTRUCTION_KEYWORDS.includes(part)) {
       return (
-        <strong key={`kw-${idx}`} className="font-bold text-black">
+        <strong key={`${keyBase}-kw-${idx}`} className="font-bold text-black">
           {part}
         </strong>
       );
     }
-    return <React.Fragment key={`tx-${idx}`}>{part}</React.Fragment>;
+    return <React.Fragment key={`${keyBase}-tx-${idx}`}>{part}</React.Fragment>;
   });
+}
+
+export function renderInstructions(text: string): React.ReactNode {
+  if (!text) return null;
+  const nodes: React.ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(CAPS_RUN)) {
+    const run = m[0];
+    if (!isLimitPhrase(run)) continue;
+    const at = m.index ?? 0;
+    if (at > last) nodes.push(...renderKeywords(text.slice(last, at), `p${last}`));
+    nodes.push(
+      <strong key={`limit-${at}`} className="font-bold text-black">
+        {run}
+      </strong>,
+    );
+    last = at + run.length;
+  }
+  if (last < text.length) nodes.push(...renderKeywords(text.slice(last), `p${last}`));
+  return nodes;
 }
 
 /** "TRUE   if the statement agrees…" — one row of the verdict legend. */
@@ -68,10 +105,48 @@ const LEGEND_LINE = /^(TRUE|FALSE|NOT GIVEN|YES|NO)\s+(if\b.+)$/;
  * choose". Split before them so the eye lands on the task, then the how.
  */
 const OWN_PARAGRAPH =
-  /\s+(?=(?:In boxes|On lines|Write the correct|Write your answers|Write the appropriate|There are more|You may use|NB\b))/g;
+  /(?<!\bNB)\s+(?=(?:In boxes|On lines|Write the correct|Write your answers|Write the appropriate|There are more|You may use|NB\b))/g;
+
+/** A line that only repeats the group's own range. */
+const RANGE_ECHO = /^Questions?\s+\d+(?:\s*[–—-]\s*\d+)?\.?$/i;
+
+/** "<instruction sentence>. <Short Title>" on one line. */
+const TRAILING_TITLE = /^(.*[.?])\s+([A-Z][^.?!]{2,60}\.?)$/;
+
+/** Title case, near enough: most words capitalised ("Art and History in the Sheepmarket"). */
+function looksTitleCased(text: string): boolean {
+  const words = text.replace(/\.$/, "").split(/\s+/).filter((w) => w.length > 3);
+  return words.length > 0 && words.filter((w) => /^[A-Z]/.test(w)).length * 2 > words.length;
+}
+
+/** How an instruction sentence opens — a title does not. */
+const INSTRUCTION_OPENER =
+  /^(?:choose|write|complete|answer|listen|label|match|which|what|who|where|when|why|how|do|does|did|is|are|in|on|you|there|nb|classify|decide|select|tick|circle|look|read|use|for|the following|according)\b/i;
+
+/**
+ * The handout's title, when the source left it on the end of the instructions
+ * ("Choose the correct letter, A, B or C.\n\nGlobal Design Competition").
+ * Printed as running text it read as one more instruction; on the paper it is
+ * the bold heading over the questions.
+ */
+function isHandoutTitle(line: string): boolean {
+  const t = line.trim();
+  return (
+    t.length >= 3 &&
+    t.length <= 60 &&
+    /^[A-Z0-9'‘“"]/.test(t) &&
+    !/[?!:;,]$/.test(t) &&
+    !/\.\s/.test(t) &&
+    t.split(/\s+/).length <= 8 &&
+    !/^example\b/i.test(t) &&
+    !INSTRUCTION_OPENER.test(t) &&
+    !/\b(?:TRUE|FALSE|NOT GIVEN|YES|NO|WORDS?|NUMBERS?|LETTERS?)\b/.test(t)
+  );
+}
 
 type InstructionBlock =
   | { kind: "text"; text: string }
+  | { kind: "title"; text: string }
   | { kind: "example"; text: string }
   | { kind: "legend"; rows: { key: string; text: string }[] };
 
@@ -82,7 +157,22 @@ function parseInstructionBlocks(text: string): InstructionBlock[] {
     .flatMap((l) => l.split(OWN_PARAGRAPH))
     .map((l) => l.trim())
     .filter(Boolean);
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
+    // The heading above already says "Questions 16–20".
+    if (RANGE_ECHO.test(line)) continue;
+    const isLast = index === lines.length - 1;
+    if (isLast && blocks.length > 0 && isHandoutTitle(line)) {
+      blocks.push({ kind: "title", text: line.replace(/\.$/, "") });
+      continue;
+    }
+    // "…for each answer. Paxton Nature Reserve." — the title rode in on the
+    // end of the last instruction sentence.
+    const tail = isLast ? TRAILING_TITLE.exec(line) : null;
+    if (tail && isHandoutTitle(tail[2]) && looksTitleCased(tail[2])) {
+      blocks.push({ kind: "text", text: tail[1] });
+      blocks.push({ kind: "title", text: tail[2].replace(/\.$/, "") });
+      continue;
+    }
     const legend = LEGEND_LINE.exec(line);
     if (legend) {
       const row = { key: legend[1], text: legend[2] };
@@ -129,6 +219,13 @@ export function InstructionBlocks({
                 </React.Fragment>
               ))}
             </dl>
+          );
+        }
+        if (b.kind === "title") {
+          return (
+            <p key={i} className="mt-[20px] text-[17px] font-bold">
+              {b.text}
+            </p>
           );
         }
         if (b.kind === "example") {

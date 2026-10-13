@@ -32,7 +32,8 @@ import { recordPracticeSession } from "@/lib/activity/record";
 import { markTestDone } from "@/lib/completed-tests";
 import type { MockHooks } from "@/lib/mock-exam";
 import type { GradeResult } from "@/lib/grade";
-import type { GradeStatus } from "@/hooks/useGrade";
+import { GRADE_FAILED, type GradeStatus } from "@/hooks/useGrade";
+import { readJson } from "@/lib/net/retry-post";
 import { track } from "@/lib/analytics/client";
 import type { CambridgeTest, WritingTask } from "@/data/cambridge/types";
 import { resolveCambridgeAsset } from "@/data/cambridge/assets";
@@ -540,8 +541,15 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
               text,
             }),
           });
-          const json = await res.json();
-          if (!res.ok) {
+          // `readJson`, not `res.json()`: a gateway timeout answers with an
+          // HTML page, and the parse error would become the reader's message.
+          const json = await readJson<{
+            grade?: GradeResult;
+            mock?: boolean;
+            proOnly?: boolean;
+            error?: string;
+          }>(res);
+          if (!res.ok || !json?.grade) {
             if (json?.proOnly === true) {
               track("ai_grade_blocked", { module: "writing", task: t.number });
             }
@@ -552,25 +560,30 @@ export function WritingExam({ test, restrictToTask, mock }: WritingExamProps) {
               [t.number]: {
                 status: "error",
                 grade: null,
-                error: json.error || "Grading failed",
+                error: json?.error || GRADE_FAILED,
                 proOnly: json?.proOnly === true,
               },
             }));
             return null;
           }
+          const graded = json.grade;
+          const isMock = json.mock === true;
           gradedTextRef.current[t.number] = text;
           setGrades((g) => ({
             ...g,
-            [t.number]: { status: "done", grade: json.grade, mock: json?.mock === true },
+            [t.number]: { status: "done", grade: graded, mock: isMock },
           }));
           return {
             number: t.number,
-            band: json.grade.band as number,
-            criteria: json.grade.criteria as GradeResult["criteria"],
-            mock: json?.mock === true,
+            band: graded.band,
+            criteria: graded.criteria,
+            mock: isMock,
           };
         } catch (e) {
-          setGrades((g) => ({ ...g, [t.number]: { status: "error", grade: null, error: (e as Error).message } }));
+          // A rejected `fetch` carries the browser's own wording, which
+          // explains nothing to the reader.
+          const error = e instanceof TypeError ? GRADE_FAILED : (e as Error).message;
+          setGrades((g) => ({ ...g, [t.number]: { status: "error", grade: null, error } }));
           return null;
         }
       }),

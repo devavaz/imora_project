@@ -53,6 +53,17 @@ const OTHER_CORPORA = [
   "./content/**/*",
 ];
 
+/**
+ * The Varaq Writing book's narration lives on R2 (`scripts/varaq/pull.mjs`).
+ * The player asks this origin for `audio/<lang>/<clip>.mp3` relative to the
+ * lesson, so the redirect below sends those requests on — at the edge, with no
+ * function invoked. Same public domain as every other R2-served asset; the
+ * literal is the fallback `src/lib/og.ts` already uses.
+ */
+const R2_PUBLIC = (
+  process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? "https://pub-8ded9935e6554ec6883dd8184b1e8e0f.r2.dev"
+).replace(/\/+$/, "");
+
 const nextConfig: NextConfig = {
   // Don't leak framework fingerprint; tiny response-size win.
   poweredByHeader: false,
@@ -89,6 +100,10 @@ const nextConfig: NextConfig = {
     "/api/speaking/cues": CAMBRIDGE_BOOKS,
     // The planner reads the book index for its catalog.
     "/api/planner/**": CAMBRIDGE_BOOKS,
+    // The Varaq Writing book: lesson HTML, the player's JS/CSS and the
+    // timings are read with `fs` by the route under this prefix
+    // (src/lib/content/varaq.ts). ~2MB of pages and chunks; the audio is on R2.
+    "/courses/ielts-writing/**": ["./content/varaq/**/*"],
   },
 
   /**
@@ -298,11 +313,38 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/courses", destination: "/courses/ielts", permanent: false },
+      // The refund-policy page was retired with the terms rewrite, but the URL
+      // shipped in the sitemap and sits in payment-provider records and old
+      // receipts — those links must land on the legal text, not a 404.
+      { source: "/refund-policy", destination: "/terms", permanent: true },
       // The category hub is gone — rooms are switched from the rail's Lessons
       // flyout, and a page whose only content was four links to those same four
       // rooms was a stop on the way to the shelf. Its URL keeps resolving
       // because it shipped in the sitemap and in the nav's prefetch list.
       { source: "/courses/all", destination: "/courses/ielts", permanent: false },
+      // The Varaq Writing book (src/lib/content/varaq.ts): the rail row opens
+      // Varaq's own cover-and-contents page, served as `index.html` so that
+      // its relative links (`ch01/`) resolve under /courses/ielts-writing/.
+      // A lesson's back link lands on the same URL with its `#chNN` kept.
+      {
+        source: "/courses/ielts-writing",
+        destination: "/courses/ielts-writing/index.html",
+        permanent: false,
+      },
+      // A lesson's "next" button goes to `../ch02/`, a directory URL; Next
+      // strips the slash and this sends it on to the lesson page itself, so
+      // the lessons' relative paths keep resolving under …/chNN/.
+      {
+        source: "/courses/ielts-writing/:ch(ch\\d{2})",
+        destination: "/courses/ielts-writing/:ch/index.html",
+        permanent: false,
+      },
+      // …and its narration clips are on R2, not in the repo (see R2_PUBLIC).
+      {
+        source: "/courses/ielts-writing/:ch(ch\\d{2})/audio/:lang([a-z]{2})/:clip([A-Za-z0-9_-]+\\.mp3)",
+        destination: `${R2_PUBLIC}/varaq/ielts-writing/:ch/audio/:lang/:clip`,
+        permanent: false,
+      },
       // The grammar course (/curriculum, then /grammar, and The Road at
       // /general/grammar) was retired for the Roadmap. Permanent, so every
       // lesson URL that was in the sitemap hands its ranking to the page that

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import Navbar from "@/components/Navbar";
 import { PageHeader, PageShell } from "@/components/PageShell";
@@ -30,7 +31,11 @@ export default function MiniTestsPage() {
           title="Mini Tests"
           description="One reading passage, 20 minutes, marked the moment you finish — a full Reading section in a third of the time."
         />
-        <MiniTestsList tests={tests} />
+        {/* The list reads `?page` with `useSearchParams`, which a static page
+            renders on the client — hence the boundary. */}
+        <Suspense fallback={null}>
+          <MiniTestsList tests={tests} />
+        </Suspense>
       </PageShell>
     </div>
   );

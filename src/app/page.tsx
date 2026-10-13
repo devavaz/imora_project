@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import ImoraLanding from "@/components/ImoraLanding";
+import { LOGO_SPRITE_URL } from "@/components/landing/university-logo-url";
 import { jsonLdString } from "@/lib/json-ld";
 import { faqPageSchema } from "@/data/landing-faq";
 import { ogImages, ogImageUrl } from "@/lib/og";
@@ -110,6 +111,15 @@ export default function Home() {
         type="image/webp"
         media="(min-width: 768px)"
         fetchPriority="high"
+      />
+      {/* The hero's university marks — fetched beside the script, not after
+          it. See `landing/university-logo-sprite.tsx`. */}
+      <link
+        rel="preload"
+        as="fetch"
+        href={LOGO_SPRITE_URL}
+        type="image/svg+xml"
+        crossOrigin="anonymous"
       />
       <script
         type="application/ld+json"

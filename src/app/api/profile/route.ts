@@ -100,6 +100,16 @@ export async function PATCH(request: Request) {
       delete updates.examDate;
     }
 
+    // "YYYY-MM-DD", or "" to clear it. Anything else was stored as sent — on
+    // the document every home load reads — and every reader of it expects a
+    // string.
+    if (updates.satTestDate !== undefined) {
+      const d = updates.satTestDate;
+      if (typeof d !== "string" || (d !== "" && !/^\d{4}-\d{2}-\d{2}/.test(d)) || d.length > 40) {
+        delete updates.satTestDate;
+      }
+    }
+
     // Normalise the onboarding extras so a malformed client can't write junk.
     if (updates.focusSkills !== undefined) {
       const VALID_SKILLS = ["reading", "listening", "writing", "speaking"];

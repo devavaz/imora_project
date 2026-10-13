@@ -40,10 +40,12 @@ function bearerOk(req: NextRequest): boolean {
   if (!m) return false;
   const token = m[1].trim();
   if (!token) return false;
+  // No CRON_SECRET here: that secret lives at cron-job.org to call the daily
+  // reminder route, and a scheduler's credential must not authorize admin
+  // writes (`/api/admin/pro-activated` refuses it for the same reason).
   const secrets = [
     process.env.ADMIN_SECRET,
     process.env.CONTENT_CACHE_SECRET,
-    process.env.CRON_SECRET,
     process.env.NODE_ENV === "development" ? process.env.ADMIN_PASSWORD : undefined,
   ].filter((s): s is string => Boolean(s));
   // Constant time, and every candidate compared — `includes` leaks through

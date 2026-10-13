@@ -157,7 +157,7 @@ export function ProfileSkeleton() {
       </div>
       </div>
 
-      {/* Privacy · Terms · Refunds */}
+      {/* Privacy · Terms */}
       <Bar className="mx-auto h-3 w-40" />
     </div>
   );

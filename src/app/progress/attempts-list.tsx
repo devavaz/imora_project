@@ -22,6 +22,7 @@ import {
 import { DRILL_TYPES, LISTENING_DRILL_TYPES } from "@/data/drills/constants";
 import { ATTEMPT_MODULES, ATTEMPTS_PAGE_SIZE, type AttemptModule } from "@/lib/progress/constants";
 import { useUrlParam } from "@/hooks/useUrlParam";
+import { miniIdFromBookId } from "@/lib/mini-tests/types";
 import type { Attempt, AttemptCounts, AttemptsPage } from "@/lib/progress/attempts";
 
 const EMPTY_PAGE: AttemptsPage = {
@@ -61,17 +62,61 @@ function partLabel(activityType: string | null): string | null {
   return `${kind} ${m[2]}`;
 }
 
-function reviewHref(a: Attempt): string {
+/**
+ * Where a row's two buttons lead. `again` is the paper, opened fresh; `review`
+ * is the same paper reopened on this attempt's answers (`?review=<id>`, read by
+ * `ExamReviewLoader`). Only server-scored Reading and Listening papers store
+ * the answers a review is rebuilt from, so everything else has `again` alone.
+ */
+function attemptLinks(a: Attempt): { again: string; review: string | null } {
+  // Writing and speaking drills file under their own skill, not as `drill`,
+  // and name themselves in the source: `drill:writing/task-1/bar-chart`.
+  const productive = a.source?.match(/^drill:(writing|speaking)\/([\w-]+(?:\/[\w-]+)?)$/);
+  if (productive) {
+    return {
+      // Speaking drills are practised in the daily Challenge since
+      // /drills/speaking was retired.
+      again: productive[1] === "writing" ? `/drills/writing/${productive[2]}` : "/roadmap?open=speaking",
+      review: null,
+    };
+  }
+  // Listen & Write is a Challenge step with no drill page of its own.
+  if (a.activityType === "dictation") return { again: "/roadmap", review: null };
   if (a.isDrill) {
     const defs = a.module === "listening" ? LISTENING_DRILL_TYPES : DRILL_TYPES;
-    const slug = defs.find((d) => d.type === a.activityType)?.slug ?? a.activityType;
-    if (!slug) return "/drills";
-    return a.module === "listening" ? `/drills/${slug}?skill=listening` : `/drills/${slug}`;
+    const known = defs.find((d) => d.type === a.activityType);
+    if (!known) return { again: "/drills", review: null };
+    return {
+      again: a.module === "listening" ? `/drills/${known.slug}?skill=listening` : `/drills/${known.slug}`,
+      review: null,
+    };
   }
-  if (a.module === "speaking") return "/tests/speaking";
+  if (a.module === "speaking") {
+    // The pack only names what the session is recorded against (`?book=&test=`).
+    const pack = a.source?.match(/^([\w-]+)\/test-(\d+)$/);
+    return {
+      again: pack ? `/tests/speaking?book=${pack[1]}&test=${pack[2]}` : "/tests/speaking",
+      review: null,
+    };
+  }
+  // `mini-reading:<id>/test-1` — a book id with a colon in it, which the
+  // Cambridge pattern below does not admit.
+  const mini = a.source?.match(/^(.+)\/test-1$/);
+  const miniId = mini ? miniIdFromBookId(mini[1]) : null;
+  if (miniId) {
+    const again = `/mini-tests/reading/${miniId}`;
+    return { again, review: `${again}?review=${a.id}` };
+  }
   const m = a.source?.match(/^([\w-]+)\/test-(\d+)$/);
-  if (!m) return "/tests";
-  return `/tests/${a.module}/${m[1]}/${m[2]}`;
+  if (!m) return { again: "/tests", review: null };
+  // A single passage / section / task reopens as that part, not the whole paper.
+  const part = a.activityType?.match(/^(?:passage|section|part|academic-task|task)-(\d+)$/)?.[1];
+  const again = `/tests/${a.module}/${m[1]}/${m[2]}${part ? `?part=${part}` : ""}`;
+  const reviewable = a.module === "reading" || a.module === "listening";
+  return {
+    again,
+    review: reviewable ? `${again}${part ? "&" : "?"}review=${a.id}` : null,
+  };
 }
 
 function fmtDate(iso: string | null): string {
@@ -92,7 +137,7 @@ function fmtTime(seconds: number): string {
 }
 
 /**
- * Review button. One neutral treatment for all four modules: the row already
+ * Row buttons. One neutral treatment for all four modules: the row already
  * says which module it is (tab, glyph, title), so tinting the button four ways
  * added colour without adding information.
  */
@@ -302,6 +347,7 @@ export default function AttemptsList({
         <div className={`space-y-3 ${busy ? "opacity-60 transition-opacity" : ""}`}>
           {attempts.map((a) => {
             const part = partLabel(a.activityType);
+            const links = attemptLinks(a);
             return (
               <div key={a.id} className="pane p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -344,13 +390,24 @@ export default function AttemptsList({
                       </span>
                     </div>
                   </div>
-                  <Link
-                    href={reviewHref(a)}
-                    className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors active:scale-[0.98] ${REVIEW_BTN}`}
-                  >
-                    {a.isDrill ? <ArrowClockwise size={15} weight="bold" /> : <ChartBar size={15} weight="bold" />}
-                    {a.isDrill ? "Practise again" : "Review attempt"}
-                  </Link>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {links.review ? (
+                      <Link
+                        href={links.review}
+                        className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors active:scale-[0.98] ${REVIEW_BTN}`}
+                      >
+                        <ChartBar size={15} weight="bold" />
+                        Review attempt
+                      </Link>
+                    ) : null}
+                    <Link
+                      href={links.again}
+                      className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors active:scale-[0.98] ${REVIEW_BTN}`}
+                    >
+                      <ArrowClockwise size={15} weight="bold" />
+                      Practise again
+                    </Link>
+                  </div>
                 </div>
               </div>
             );

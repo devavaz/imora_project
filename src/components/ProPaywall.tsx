@@ -162,7 +162,7 @@ export function ProPaywall({
           </p>
         )}
         <p className="mt-3 text-xs text-muted-foreground">
-          From {formatCurrency(LOWEST_MONTHLY_AMOUNT)} so&apos;m/month · 7-day refund
+          From {formatCurrency(LOWEST_MONTHLY_AMOUNT)} so&apos;m/month
         </p>
         <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2">
           <Link

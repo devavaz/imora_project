@@ -33,16 +33,33 @@ const PANEL_TYPES: ReadonlyArray<[slug: string, label: string]> = [
   ["problem-solution", "Problem & solution"],
 ];
 
+/**
+ * Where to land after sign-in: a same-origin path from `?next=`, or /home.
+ * Read off `window.location` at call time rather than `useSearchParams` so
+ * the page needs no Suspense boundary. Only a bare absolute path is honoured —
+ * `//evil.example` is a protocol-relative URL, not a path, and a `next` from
+ * the query string is attacker-writable.
+ */
+function nextPath(): string {
+  try {
+    const next = new URLSearchParams(window.location.search).get("next");
+    return next && next.startsWith("/") && !next.startsWith("//") ? next : "/home";
+  } catch {
+    return "/home";
+  }
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Already signed in and verified — bounce to the app.
+  // Already signed in and verified — bounce to the app (or to the page that
+  // sent the reader here, e.g. a Writing Lessons cover).
   useEffect(() => {
     if (!loading && user && !needsEmailVerification(user)) {
-      router.replace("/home");
+      router.replace(nextPath());
     }
   }, [loading, user, router]);
 
@@ -65,7 +82,7 @@ export default function LoginPage() {
         return;
       }
       if (auth.currentUser) await mintSessionCookie(auth.currentUser);
-      router.replace("/home");
+      router.replace(nextPath());
     } catch (err) {
       setError(friendlyAuthError(err));
       setBusy(false);
@@ -113,7 +130,7 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <TelegramCodeEntry onSuccess={() => router.replace("/home")} />
+          <TelegramCodeEntry onSuccess={() => router.replace(nextPath())} />
 
           <div className="my-5 flex items-center gap-3">
             <span className="h-px flex-1 bg-border" />

@@ -26,7 +26,8 @@ export const DEFAULT_TITLE: Record<TaskType, string> = {
   vocab: "Vocabulary review",
 };
 
-function estimate(minutes: number): string {
+/** A length as a card shows it: `45m`, `1h`. Shared with `task-patch.ts`. */
+export function estimate(minutes: number): string {
   if (minutes < 60) return `${minutes}m`;
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;

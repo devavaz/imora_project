@@ -24,18 +24,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${siteUrl}/partners`,      lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${siteUrl}/learn`,         lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     { url: `${siteUrl}/tests`,         lastModified: now, changeFrequency: "weekly",  priority: 0.9 },
+    /* The list page is public; the tests themselves sit behind sign-in and are
+       left out, same reasoning as the course lessons below. */
+    { url: `${siteUrl}/mini-tests`,    lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
     { url: `${siteUrl}/drills`,           lastModified: now, changeFrequency: "weekly",  priority: 0.9 },
     { url: `${siteUrl}/drills/reading`,   lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
     { url: `${siteUrl}/drills/listening`, lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
     { url: `${siteUrl}/drills/writing`, lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
     { url: `${siteUrl}/courses`,       lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
+    /* The Writing Lessons shelf (Task 1 / Task 2 covers) is public and sets a
+       canonical; the Varaq book behind it requires sign-in and is left out. */
+    { url: `${siteUrl}/courses/writing-lessons`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: `${siteUrl}/roadmap`,       lastModified: now, changeFrequency: "weekly",  priority: 0.8 },
     { url: `${siteUrl}/vocabulary`,    lastModified: now, changeFrequency: "weekly",  priority: 0.7 },
     { url: `${siteUrl}/podcast`,       lastModified: now, changeFrequency: "weekly",  priority: 0.7 },
     { url: `${siteUrl}/news`,          lastModified: now, changeFrequency: "weekly",  priority: 0.5 },
     { url: `${siteUrl}/privacy`,       lastModified: now, changeFrequency: "yearly",  priority: 0.3 },
     { url: `${siteUrl}/terms`,         lastModified: now, changeFrequency: "yearly",  priority: 0.3 },
-    { url: `${siteUrl}/refund-policy`, lastModified: now, changeFrequency: "yearly",  priority: 0.3 },
     { url: `${siteUrl}/profile/about`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
   ];
 

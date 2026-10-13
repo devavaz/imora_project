@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import { CdQuestions } from "./cd-questions";
+import { CdQuestions, multiSelectQuestion } from "./cd-questions";
 import succeedIelts9Test2 from "@/data/cambridge/books/succeed-ielts-9/test-2.json";
 import succeedIelts9Test3 from "@/data/cambridge/books/succeed-ielts-9/test-3.json";
 import succeedIelts9Test4 from "@/data/cambridge/books/succeed-ielts-9/test-4.json";
@@ -249,5 +249,39 @@ describe("flow-chart completion answer banks", () => {
 
     expect((html.match(/draggable="true"/g) ?? []).length).toBe(group.choices?.length ?? 0);
     expect(html).toContain("role=\"button\"");
+  });
+});
+
+/**
+ * A "choose TWO" group prints its question once: the fuller sentence from the
+ * instructions, beside the numbers, without the extraction's "(first answer)".
+ */
+describe("multiSelectQuestion", () => {
+  it("moves the question out of the instructions and drops the tag", () => {
+    expect(
+      multiSelectQuestion(
+        "Choose TWO letters A-E. Which TWO facilities at the leisure club have recently been improved?",
+        "Which TWO facilities have recently been improved? (first answer)",
+      ),
+    ).toEqual({
+      instructions: "Choose TWO letters A-E.",
+      prompt: "Which TWO facilities at the leisure club have recently been improved?",
+    });
+  });
+
+  it.each(["(first)", "(Answer 1 of 3)", "(1st choice)", "(any order)", "(1 of 2)"])(
+    "strips %s when the instructions do not repeat the question",
+    (tag) => {
+      expect(multiSelectQuestion("Choose TWO letters, A–E.", `Which TWO things are mentioned? ${tag}`)).toEqual({
+        instructions: "Choose TWO letters, A–E.",
+        prompt: "Which TWO things are mentioned?",
+      });
+    },
+  );
+
+  it("keeps a real parenthesis", () => {
+    expect(multiSelectQuestion("Choose TWO letters.", "Which TWO apply (in the UK)?").prompt).toBe(
+      "Which TWO apply (in the UK)?",
+    );
   });
 });

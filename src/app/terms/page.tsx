@@ -12,7 +12,6 @@ const TOC = [
   { id: "acceptance", title: "Agreement" },
   { id: "accounts", title: "Your account" },
   { id: "subscriptions", title: "Plans & payments" },
-  { id: "refunds", title: "Refunds" },
   { id: "acceptable-use", title: "Acceptable use" },
   { id: "your-content", title: "Your content" },
   { id: "our-content", title: "Our content & licence" },
@@ -114,23 +113,8 @@ export default function TermsPage() {
       </LegalSection>
 
       <LegalSection
-        id="refunds"
-        index={4}
-        title="Refunds"
-        summary="Direct purchases: full refund within 7 days if you haven't substantially used Pro. Store purchases: refunds go through Apple or Google."
-      >
-        <p>
-          Refunds for purchases made directly from us are handled under our{" "}
-          <Link href="/refund-policy" className="text-primary hover:underline">Refund Policy</Link>{" "}
-          — in short, a full refund within 7 days of purchase if you have not substantially used the
-          Pro content. Purchases billed by Apple or Google must be refunded through those platforms
-          under their own refund policies; we cannot issue refunds for payments we did not process.
-        </p>
-      </LegalSection>
-
-      <LegalSection
         id="acceptable-use"
-        index={5}
+        index={4}
         title="Acceptable use"
         summary="Study with it, don't strip-mine it: no account sharing, bulk copying, or breaking the paywall."
       >
@@ -149,7 +133,7 @@ export default function TermsPage() {
 
       <LegalSection
         id="your-content"
-        index={6}
+        index={5}
         title="Your content"
         summary="What you write and record stays yours. You give us permission to process it so we can grade it and track your progress, and we can remove content that breaks the rules."
       >
@@ -171,7 +155,7 @@ export default function TermsPage() {
 
       <LegalSection
         id="our-content"
-        index={7}
+        index={6}
         title="Our content and your licence to use Imora"
         summary="We give you a personal, non-transferable licence to use Imora for your own study. The platform and its original content belong to us."
       >
@@ -192,7 +176,7 @@ export default function TermsPage() {
 
       <LegalSection
         id="ai-feedback"
-        index={8}
+        index={7}
         title="AI-generated feedback"
         summary="AI band scores are practice estimates, not official results. Useful for studying — never a guarantee."
       >
@@ -207,7 +191,7 @@ export default function TermsPage() {
 
       <LegalSection
         id="ielts"
-        index={9}
+        index={8}
         title="Not affiliated with IELTS"
         summary="Imora is an independent study tool. We have no connection to the official IELTS bodies."
       >
@@ -222,7 +206,7 @@ export default function TermsPage() {
 
       <LegalSection
         id="app-stores"
-        index={10}
+        index={9}
         title="App Store and Google Play terms"
         summary="These Terms are between you and Imora — not Apple or Google. The stores only distribute the app."
       >
@@ -265,7 +249,7 @@ export default function TermsPage() {
 
       <LegalSection
         id="termination"
-        index={11}
+        index={10}
         title="Termination"
         summary="You can leave any time by deleting your account. We can suspend accounts that break these Terms."
       >
@@ -280,7 +264,7 @@ export default function TermsPage() {
 
       <LegalSection
         id="liability"
-        index={12}
+        index={11}
         title="Disclaimers and limitation of liability"
         summary="Imora is provided as-is. We can't guarantee a band score, and our liability is capped at what you paid us in the last 12 months."
       >
@@ -300,7 +284,7 @@ export default function TermsPage() {
 
       <LegalSection
         id="law"
-        index={13}
+        index={12}
         title="Governing law"
         summary="Uzbek law governs these Terms, without taking away protections your local law guarantees you."
       >
@@ -314,7 +298,7 @@ export default function TermsPage() {
 
       <LegalSection
         id="changes"
-        index={14}
+        index={13}
         title="Changes and contact"
         summary="If these Terms materially change, we tell you before the change takes effect."
       >

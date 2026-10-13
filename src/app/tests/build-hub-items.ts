@@ -167,7 +167,7 @@ function buildTestItems(
   const writingTasks = Array.isArray(data.writing)
     ? data.writing
     : Object.values(data.writing ?? {});
-  if (writingTasks.length > 0) {
+  if (hasWritingPrompts(writingTasks)) {
     items.push(
       withMeta({
         id: idFor("writing", "full"),
@@ -255,6 +255,25 @@ function buildTestItems(
   return items;
 }
 
+/**
+ * A writing section with something to write about.
+ *
+ * The reading-only books (`readingOnly`, `skills: ["reading"]`) carry two
+ * placeholder tasks with an empty `prompt`, the same way they carry four
+ * listening sections with no `audioUrl`. Listening was already gated on the
+ * audio; writing was gated on the array's length, so twenty tests were listed
+ * under Writing — some of them free — and opened on a blank question.
+ */
+function hasWritingPrompts(tasks: readonly unknown[]): boolean {
+  return (
+    tasks.length > 0 &&
+    tasks.every((t) => {
+      const task = t as { prompt?: string; instruction?: string } | null;
+      return ((task?.prompt ?? task?.instruction ?? "") as string).trim().length > 0;
+    })
+  );
+}
+
 /** Newest Cambridge books first (19 → 1). Tests within a book stay ascending. */
 function bookNum(id: string) {
   return parseInt(id.replace("cambridge-", ""), 10) || 0;
@@ -271,7 +290,8 @@ function qualifiesForMock(data: SummaryRow["data"]): boolean {
     listening.length === 4 &&
     listening.every((s) => !!s.audioUrl) &&
     reading.length === 3 &&
-    writing.length === 2
+    writing.length === 2 &&
+    hasWritingPrompts(writing)
   );
 }
 

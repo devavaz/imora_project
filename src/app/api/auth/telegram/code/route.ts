@@ -29,6 +29,18 @@ export async function POST(request: Request) {
   });
   if (limited) return limited;
 
+  // The per-IP budget above is no wall against a botnet: with N live codes,
+  // each guess from a fresh address wins with probability N/900k. One global
+  // bucket caps the whole world's guessing rate at a ceiling honest sign-ins
+  // (a handful a minute) never reach.
+  const globalLimited = await checkRateLimit("global", {
+    scope: "auth.telegram.code.global",
+    limit: 300,
+    windowMs: 60_000,
+    shared: true,
+  });
+  if (globalLimited) return globalLimited;
+
   try {
     const { code } = await request.json();
 

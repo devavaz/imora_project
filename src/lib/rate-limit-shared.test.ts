@@ -22,6 +22,11 @@ const SHARED_SCOPES: Record<string, string> = {
   "send-verification": "mails an address the caller typed",
   "send-verification-anon": "unauthenticated flood wall on the same mailer",
   "auth.telegram.code": "the entire wall against guessing a 6-digit login code",
+  "auth.telegram.code.global":
+    "one bucket for the whole world — the per-IP wall above is nothing to a botnet",
+  "auth.telegram.miniapp.mint":
+    "several Firebase round trips behind a signed initData that replays for 24h; " +
+    "fires once per session mint (~a fortnight), keyed on the Telegram id",
   "admin.pro-activated": "the only guard on guessing the admin bearer secret",
   "referrals.validate": "public; the wall against enumerating teacher codes",
   "referrals.apply": "attaches a discount, so a guessed code costs money",

@@ -309,3 +309,92 @@ That layout needs the pane's full height to divide, so `PracticeDeck` **is** the
 Gamification: a flawless set (every graded exercise first try, none revealed) pays `PRACTICE_BONUS_XP` on top of the lesson, shown on the receipt once earned rather than advertised on every question — a reward on screen all the way through is a running scoreboard, not an incentive. It is client-reported, so it is bounded twice — only a lesson that actually has exercises can claim it, and it is idempotent per lesson key like every other lesson payout.
 
 Client side: `useLessonXp()` (`src/lib/lessons/progress-client.ts`) is the map, the write and the reward in one hook — `complete(vars, { source })` marks the lesson, bumps XP optimistically, and calls `celebrateXp()` so the pressed button pops and a "+25 XP" badge arcs into `#xp-pill` (or the toast pill on boards that have none). It no-ops on an already-finished lesson and never promises XP to a signed-out reader. Endpoints: `POST /api/lessons/progress` for every kind (paid content is gated there as well as on the page); `/api/courses/lesson-progress` stays for the courses client and writes through the same helper. Adding a fifth surface means a key builder, a `resolveLesson()` branch in `resolve.server.ts`, and nothing else.
+
+## The Writing book (Varaq) — `/courses/ielts-writing`
+
+The rail's Lessons flyout has a fourth row, **Writing Lessons**, and it opens
+something that is not an imora page at all: the "IELTS Writing" book from the
+sibling Varaq repository (`../varaq`) — Varaq's own cover-and-contents screen,
+and behind it fifteen animated, narrated lessons (seven Task 1 chart and map
+types, eight Task 2 essay types) on Papermorph's static lesson player.
+Narration is English, captions carry an Uzbek line, and every lesson
+alternates a short explanation with a question the reader answers in place.
+
+**The book is Varaq's; imora only hosts it.** An imora-designed chapter list
+was built first and replaced the same day on the user's call ("the button
+should just open varaq"). Three consequences follow.
+
+- **Varaq's static build is served with the shape it was built in.** Varaq is
+  a Next.js site exported to `out/`. The book page at `out/ielts-writing/index.html`
+  links its chapters as `ch01/`; a lesson at `chNN/index.html` loads
+  `../lib/engine.js`, `audio/en/<clip>.mp3` and `audio/en/timings.js` relative
+  to itself, its "next" button goes to `../ch02/` and its back link to
+  `../#chNN`. So the whole tree is mounted at `/courses/ielts-writing/`:
+  `src/app/courses/ielts-writing/[...file]/route.ts` serves `index.html`, the
+  chapters, the player and the page's built chunks from
+  `content/varaq/ielts-writing/`, and `next.config.ts` adds three edge
+  redirects — the bare mount to `index.html`, a chapter's directory URL
+  `chNN` (what "next" lands on once Next strips the slash) to
+  `chNN/index.html`, and `chNN/audio/<lang>/<clip>.mp3` to R2. The one thing
+  asked of Varaq is a build flag, `VARAQ_ASSET_PREFIX=/courses/ielts-writing`,
+  so the page fetches its chunks from under the mount rather than `/_next/…`,
+  which here is imora's own; Varaq's own site builds without it.
+- **The copy is a pull, never a hand edit.** `npm run varaq:pull`
+  (`scripts/varaq/pull.mjs`) builds Varaq with that flag, copies the page, the
+  player, the lessons and the chunks (about 2MB) into `content/varaq/`,
+  uploads the 36MB of MP3 to R2 under `varaq/ielts-writing/`, and writes
+  `manifest.json` — chapter number, title, length and `next` parsed from each
+  lesson's own `CHAPTER` line, the unit grouping from Varaq's `lib/books.ts`.
+  Nothing reads the manifest at runtime (the page is Varaq's); it is what
+  `src/lib/content/varaq.test.ts` checks the tree against, and that test also
+  fails if the page names a chunk that was not copied or was built without the
+  prefix. UI fixes to the lessons — the first two were centring full-screen
+  quizzes and the side card beside a chart — go in Varaq's `lib/lang.css` and
+  are pulled.
+- **Progress stays where the player puts it.** The engine writes
+  `localStorage['varaq:progress:<book folder>']`, and Varaq's page reads the
+  same key by looking at its own URL, so under the mount both agree on
+  `/courses/ielts-writing/`. The day this should sync across devices, the hook
+  is a small script the route could append to the served HTML.
+
+**The rail row opens a shelf, and the shelf opens the book.** "Writing
+Lessons" goes to `/courses/writing-lessons`, an imora page that stands the
+book's units up as books — Task 1 and Task 2 today, read off `manifest.json`,
+so a third unit in Varaq is a third cover after the next pull. A cover opens
+Varaq's contents at that unit's first chapter (`index.html?intro#ch08`);
+everything past the click is still Varaq's. `?intro` is Varaq's own switch
+(`app/[book]/page.tsx` there): the cover holds for about two seconds with the
+book's name and the unit being opened, then turns to the contents and drops the
+query, so Back does not replay it. A lesson's back link (`../#chNN`) carries no
+`?intro` and lands on the contents directly, and a reader who asked for reduced
+motion skips the opening.
+
+**The contents show one unit at a time.** `split: true` on the book in Varaq's
+`lib/books.ts` puts a tab per unit (Task 1, Task 2) in the contents header and
+lays out only the unit the `#chNN` in the address belongs to, so the Task 2
+cover opens a page of Task 2 chapters and nothing else. A lesson's back link
+(`../#chNN`) lands on its own unit the same way. Varaq's other books do not set
+the flag and still list every unit down one page. The covers are the ordinary `CourseBookCard`
+with `document` set, which makes it a plain anchor, and they take a plate like
+any course: `npm run courses:covers -- <plate.png> --slug=writing-lessons-1`
+(`-2` for Task 2). Progress on the covers is the player's own `localStorage`
+key, read in the browser.
+
+**The book is English around its captions.** Varaq's `Book.lang` picks the
+cover page's language (`"en"` for this book; the maths books stay Uzbek), and
+the player chrome, beat titles, quiz prompts and feedback in
+`public/lessons/ielts-writing/` are English. The one place Uzbek remains is the
+second caption line in each `chNN/audio/en/timings.js`, plus a handful of hints
+that name an Uzbek suffix to explain a first-language mistake.
+
+**Access: signed-in students.** Only HTML is gated — the route checks the
+session cookie and sends a signed-out reader to `/login`; the player, the
+chunks (content-hashed, cached a year) and the audio on R2 are not. This is
+why the files live under `content/` and not `public/`: anything in `public/`
+is served to everyone.
+
+The route reads the files with `fs`, so `next.config.ts` lists
+`content/varaq/**` in `outputFileTracingIncludes` for the
+`/courses/ielts-writing/**` routes and `check-tracing.mjs` fails the build if
+that entry goes. ESLint ignores `content/varaq/**` for the same reason it
+ignores `scripts/archive/`: a finding there is not fixed here.

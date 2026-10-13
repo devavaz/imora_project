@@ -42,7 +42,7 @@ vi.mock("@/lib/invites/server", () => ({ grantInviterReward: vi.fn() }));
 vi.mock("@/lib/analytics/server", () => ({ trackServerAsync: vi.fn() }));
 vi.mock("@/lib/after-response", () => ({ runAfterResponse: vi.fn() }));
 
-const { activateSubscriptionInTx } = await import("./payments");
+const { activateSubscriptionInTx, refundSubscriptionInTx } = await import("./payments");
 const { isProActive } = await import("./plans");
 
 const PATH = "profiles/u1";
@@ -71,5 +71,42 @@ describe("activateSubscriptionInTx", () => {
     const before = Date.now();
     const expiry = await activateSubscriptionInTx(tx as never, "u1", "1month", "lemonsqueezy");
     expect(Date.parse(expiry!)).toBeGreaterThanOrEqual(before + 30 * DAY);
+  });
+});
+
+describe("refundSubscriptionInTx", () => {
+  it("ends Pro when the refunded plan was all the time there was", async () => {
+    docs.set(PATH, {
+      isPro: true,
+      proExpiresAt: new Date(Date.now() + 20 * DAY).toISOString(),
+      proPlan: "1month",
+    });
+    const expiry = await refundSubscriptionInTx(tx as never, "u1", "1month");
+    expect(expiry).toBeNull();
+    expect(docs.get(PATH)).toMatchObject({ isPro: false, proExpiresAt: null, proPlan: null });
+    expect(isProActive(docs.get(PATH))).toBe(false);
+  });
+
+  it("takes back only the refunded plan's days and keeps the rest", async () => {
+    const before = Date.now() + 100 * DAY;
+    docs.set(PATH, { isPro: true, proExpiresAt: new Date(before).toISOString(), proPlan: "3month" });
+    const expiry = await refundSubscriptionInTx(tx as never, "u1", "1month");
+    expect(expiry).not.toBeNull();
+    const removed = before - Date.parse(expiry!);
+    expect(removed).toBeGreaterThan(27 * DAY);
+    expect(removed).toBeLessThan(32 * DAY);
+    expect(isProActive(docs.get(PATH))).toBe(true);
+  });
+
+  it("leaves a lifetime account alone", async () => {
+    docs.set(PATH, { isPro: true, proExpiresAt: null, proPlan: "lifetime" });
+    expect(await refundSubscriptionInTx(tx as never, "u1", "1month")).toBeNull();
+    expect(docs.get(PATH)).toMatchObject({ isPro: true, proExpiresAt: null, proPlan: "lifetime" });
+  });
+
+  it("does nothing to an account that is not Pro", async () => {
+    docs.set(PATH, { isPro: false });
+    expect(await refundSubscriptionInTx(tx as never, "u1", "1month")).toBeNull();
+    expect(docs.get(PATH)).toEqual({ isPro: false });
   });
 });

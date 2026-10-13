@@ -15,6 +15,7 @@ import { TELEGRAM_LOGIN_URL, TELEGRAM_BOT_USERNAME } from "@/lib/telegram";
 
 const LEN = 6;
 const POLL_MS = 1500;
+const SIGN_IN_ATTEMPTS = 3;
 
 /**
  * Telegram sign-in. Shared by the sign-in modal and the standalone /login page.
@@ -64,10 +65,30 @@ export default function TelegramCodeEntry({
       if (doneRef.current) return;
       doneRef.current = true;
       setApproved(true);
-      await signInWithCustomToken(auth, customToken);
-      onSuccess();
+      // The approval lands as the reader switches back from the Telegram app,
+      // which is exactly when a phone's connection is least settled. The token
+      // is good for an hour, so a rejected sign-in is retried rather than left
+      // as a "Signed in" screen that never goes anywhere.
+      for (let attempt = 1; attempt <= SIGN_IN_ATTEMPTS; attempt++) {
+        try {
+          await signInWithCustomToken(auth, customToken);
+          onSuccess();
+          return;
+        } catch {
+          if (attempt < SIGN_IN_ATTEMPTS) {
+            await new Promise((r) => setTimeout(r, 1200 * attempt));
+          }
+        }
+      }
+      // Still failing: hand the button back with a fresh nonce (this one is
+      // burnt) instead of holding the reader on a success screen.
+      doneRef.current = false;
+      setApproved(false);
+      setWaiting(false);
+      setTapError("Couldn't finish signing in. Check your connection and try again.");
+      void mintLink();
     },
-    [onSuccess],
+    [onSuccess, mintLink],
   );
 
   // ── One-tap: poll the nonce until Telegram approves it ──────────────────

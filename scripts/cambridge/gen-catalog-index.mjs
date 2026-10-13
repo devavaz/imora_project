@@ -21,7 +21,7 @@ import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { summariseTest } from "../../src/data/cambridge/summarise.ts";
-import { isUnavailableBookId } from "../../src/data/cambridge/retired.ts";
+import { isTestWithheld, isUnavailableBookId, withoutWithheldListening } from "../../src/data/cambridge/retired.ts";
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)), "../..");
 const BOOKS = join(ROOT, "src/data/cambridge/books");
@@ -39,12 +39,16 @@ export function buildIndex() {
     const meta = JSON.parse(readFileSync(metaPath, "utf8"));
     if (isUnavailableBookId(meta.id)) continue;
 
-    const testNumbers = [...(meta.testNumbers ?? [])].sort((a, z) => a - z);
+    const testNumbers = [...(meta.testNumbers ?? [])]
+      .filter((n) => !isTestWithheld(meta.id, n))
+      .sort((a, z) => a - z);
     const test_summaries = {};
     for (const n of testNumbers) {
       const file = join(dir, `test-${n}.json`);
-      if (!existsSync(file)) continue;
-      test_summaries[String(n)] = summariseTest(JSON.parse(readFileSync(file, "utf8")));
+      if (!existsSync(file) || isTestWithheld(meta.id, n)) continue;
+      test_summaries[String(n)] = summariseTest(
+        withoutWithheldListening(meta.id, n, JSON.parse(readFileSync(file, "utf8"))),
+      );
     }
     rows.push({
       id: meta.id,

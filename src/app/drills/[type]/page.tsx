@@ -43,7 +43,7 @@ export async function generateMetadata({
   const reading = isListening ? undefined : DRILL_TYPES.find((t) => t.slug === slug);
   const listening = LISTENING_DRILL_TYPES.find((t) => t.slug === slug);
   const matched = reading ?? listening;
-  if (!matched) return { title: "Drills | Imora" };
+  if (!matched) return { title: "Drills" };
 
   const skillLabel = reading ? "Reading" : "Listening";
   const title = `IELTS ${skillLabel}: ${matched.label} Drills`;

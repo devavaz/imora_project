@@ -229,6 +229,10 @@ export function renderContextWithBlanks(
     return { ...b, partIndex, totalParts };
   });
 
+  // Whether the node just pushed was an answer box — the text after one is
+  // tightened against it (see `hugBox`).
+  let afterBox = false;
+
   for (const blank of blanks) {
     const { qNum, explicit, index, length, partIndex, totalParts } = blank;
     if (index > lastIndex) {
@@ -238,8 +242,9 @@ export function renderContextWithBlanks(
       if (explicit !== null) {
         preText = stripRedundantBlankNumberLabel(preText, explicit);
       }
-      push(preText);
+      push(hugBox(preText, { afterBox, beforeBox: true }));
     }
+    afterBox = qNum >= range[0] && qNum <= range[1];
     if (qNum >= range[0] && qNum <= range[1]) {
       const strVal = partValueAt(answers[qNum], partIndex, totalParts);
       const correct = opts?.correctAnswers?.[qNum];
@@ -286,9 +291,28 @@ export function renderContextWithBlanks(
     lastIndex = index + length;
   }
   if (lastIndex < context.length) {
-    push(context.slice(lastIndex));
+    push(hugBox(context.slice(lastIndex), { afterBox, beforeBox: false }));
   }
   return nodes;
+}
+
+/**
+ * Close the gap between an answer box and the punctuation that belongs to it.
+ *
+ * The source writes a gap as a word — "is made of 5_____ ." or "( 3_____ )" —
+ * and the space that reads fine beside an underline leaves the full stop, the
+ * closing bracket or the currency sign floating a word-space away from the box
+ * (which already carries its own side margin). Only the whitespace touching
+ * the box is dropped, and only when the neighbour is punctuation.
+ */
+function hugBox(
+  text: string,
+  { afterBox, beforeBox }: { afterBox: boolean; beforeBox: boolean },
+): string {
+  let out = text;
+  if (afterBox) out = out.replace(/^[ \t]+(?=[.,;:!?)\]%’”])/, "");
+  if (beforeBox) out = out.replace(/([(\[£$€‘“])[ \t]+$/, "$1");
+  return out;
 }
 
 /**

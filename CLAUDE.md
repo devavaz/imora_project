@@ -39,7 +39,7 @@ want; [`docs/architecture.md`](docs/architecture.md) is the one-page overview.
 | [`docs/drills.md`](docs/drills.md) | Authoring or validating a drill: layout variety, map/diagram pictures, answer-key balance, the Neon reading corpus, pacing, review |
 | [`docs/listening-and-podcast.md`](docs/listening-and-podcast.md) | BBC / VOA sync and the one-file-per-episode catalogues |
 | [`docs/writing-task1.md`](docs/writing-task1.md) | Task 1 charts, cited figures, the ten chart forms, invented maps, process-diagram layouts |
-| [`docs/courses-and-lessons.md`](docs/courses-and-lessons.md) | `/courses` covers, internal and non-IELTS courses, `/grammar` lessons and the exercise ladder |
+| [`docs/courses-and-lessons.md`](docs/courses-and-lessons.md) | `/courses` covers, internal and non-IELTS courses, `/grammar` lessons and the exercise ladder, the Varaq Writing book at `/courses/ielts-writing` |
 | [`docs/books.md`](docs/books.md) | A book rather than fifteen articles: the spine, chapter budget, citations into the drill corpus, the frozen snapshot and `books:pull` / `books:validate` |
 | [`docs/career-and-admission.md`](docs/career-and-admission.md) | `/job`, the cited universities corpus, `/majors` and the ISCED-F join |
 | [`docs/accounts-and-analytics.md`](docs/accounts-and-analytics.md) | Analytics events, Pro gating, AI-grade quotas, invites, shared result cards, auth, XP and session recording |

@@ -33,6 +33,7 @@ import {
   useExamSubmission,
   type CdNotice,
 } from "@/components/exam";
+import { reviewAnswers, type ExamReview } from "@/components/exam/use-exam-submission";
 import { useExamClock } from "@/components/exam/exam-clock";
 import { useExamStarted } from "@/components/exam/exam-started";
 import type {
@@ -55,6 +56,8 @@ interface ListeningExamProps {
   restrictToSection?: 1 | 2 | 3 | 4;
   /** Present when running inside a full-mock; suppresses review + hub exit. */
   mock?: MockHooks;
+  /** A finished attempt reopened from /progress: opens marked, with no clock or audio gate. */
+  review?: ExamReview;
 }
 
 function sectionNumberFor(qNum: number, test: CambridgeTest): 1 | 2 | 3 | 4 {
@@ -78,10 +81,11 @@ export function ListeningExam({
   test,
   restrictToSection,
   mock,
+  review,
 }: ListeningExamProps) {
   const { user } = useAuth();
   const testsHubHref = useTestsHubHref();
-  useExamStarted("listening", test.bookId, test.testNumber, restrictToSection, Boolean(mock));
+  useExamStarted("listening", test.bookId, test.testNumber, restrictToSection, Boolean(mock), !review);
   const layout = useMemo(
     () => resolveLayoutProfile(test.bookId),
     [test.bookId],
@@ -110,6 +114,7 @@ export function ListeningExam({
     restrictTo: restrictedSection?.number,
     inRangeCount,
     mock,
+    review,
   });
   const {
     submitted,
@@ -130,7 +135,7 @@ export function ListeningExam({
   );
   const [activeQuestion, setActiveQuestion] = useState(inRangeStart);
   const [pendingScrollTo, setPendingScrollTo] = useState<number | null>(null);
-  const [answers, setAnswers] = useState<Record<number, AnswerValue>>({});
+  const [answers, setAnswers] = useState<Record<number, AnswerValue>>(() => reviewAnswers(review));
   const [markedQuestions, setMarkedQuestions] = useState<Record<number, boolean>>({});
 
   // Next 16 + React Activity preserves component state across route changes.

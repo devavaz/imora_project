@@ -35,7 +35,34 @@ type Options = {
   inRangeCount: number;
   /** Present inside a full mock: no results dialog, report the band upward. */
   mock?: MockHooks;
+  /** A finished attempt reopened from /progress — the hook starts out submitted. */
+  review?: ExamReview;
 };
+
+/**
+ * A past attempt as `/api/exams/attempt` returns it: the reader's answers and
+ * the same key/transcripts/evidence a fresh submit would have answered with.
+ */
+export type ExamReview = {
+  id: string;
+  module: ExamModule;
+  bookId: string;
+  testNumber: number;
+  /** Passage or section number, or null for a whole paper. */
+  restrictTo: number | null;
+  answers: Record<string, AnswerValue>;
+  correct: number;
+  correctAnswers: Record<string, AnswerValue>;
+  transcripts?: Record<string, string>;
+  evidence?: Record<string, string | string[]>;
+  timeUsedSeconds: number;
+  sessionKey: string;
+};
+
+/** The reader's answers from a reviewed attempt, keyed the way the shells hold them. */
+export function reviewAnswers(review: ExamReview | undefined): Record<number, AnswerValue> {
+  return numberKeyed(review?.answers, isAnswerValue);
+}
 
 type ExamSubmission = {
   submitted: boolean;
@@ -94,15 +121,24 @@ export function useExamSubmission({
   restrictTo,
   inRangeCount,
   mock,
+  review,
 }: Options): ExamSubmission {
-  const [submitted, setSubmitted] = useState(false);
+  // A reviewed attempt seeds every field a submit would have filled, once, at
+  // mount — the caller remounts (by key) to switch attempts.
+  const [submitted, setSubmitted] = useState(Boolean(review));
   const [submitting, setSubmitting] = useState(false);
-  const [score, setScore] = useState<number | null>(null);
-  const [timeUsedSeconds, setTimeUsedSeconds] = useState(0);
-  const [correctAnswers, setCorrectAnswers] = useState<Record<number, AnswerValue>>({});
-  const [transcripts, setTranscripts] = useState<Record<number, string>>({});
-  const [evidence, setEvidence] = useState<Record<number, string | string[]>>({});
-  const [sessionKey, setSessionKey] = useState<string | null>(null);
+  const [score, setScore] = useState<number | null>(review ? review.correct : null);
+  const [timeUsedSeconds, setTimeUsedSeconds] = useState(review?.timeUsedSeconds ?? 0);
+  const [correctAnswers, setCorrectAnswers] = useState<Record<number, AnswerValue>>(() =>
+    numberKeyed(review?.correctAnswers, isAnswerValue),
+  );
+  const [transcripts, setTranscripts] = useState<Record<number, string>>(() =>
+    numberKeyed(review?.transcripts, isNonEmptyString),
+  );
+  const [evidence, setEvidence] = useState<Record<number, string | string[]>>(() =>
+    numberKeyed(review?.evidence, isEvidence),
+  );
+  const [sessionKey, setSessionKey] = useState<string | null>(review?.sessionKey ?? null);
 
   const submit = useCallback(
     async (answers: Record<number, AnswerValue>, durationSeconds: number) => {
@@ -183,11 +219,13 @@ export function useExamSubmission({
         // The server's own key when it sent one. The local fallback marks the
         // test done but is NOT used as a share key: a share must be minted
         // from something the server said, and if the response had no key the
-        // session write is exactly what we cannot vouch for.
+        // session write is exactly what we cannot vouch for. A blank sheet
+        // (`incomplete`) marks nothing done: the hub must not show a paper as
+        // finished because its clock ran out on an empty sheet.
         if (typeof data.sessionKey === "string") {
           markTestDone(data.sessionKey);
           setSessionKey(data.sessionKey);
-        } else {
+        } else if (data.incomplete !== true) {
           const part =
             restrictTo === undefined
               ? "full"

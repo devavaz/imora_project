@@ -282,3 +282,68 @@ describe("ContextBlock — listening handout title alignment", () => {
     );
   });
 });
+
+function renderCd(context: string, range: [number, number], type = "table_completion") {
+  return renderToStaticMarkup(
+    <ContextBlock
+      group={{ ...group(context, range), type } as QuestionGroup}
+      answers={{}}
+      onAnswer={() => {}}
+      submitted={false}
+      correctAnswers={{}}
+      registerQuestionRef={() => {}}
+      setActiveQuestion={() => {}}
+      cd
+    />,
+  );
+}
+
+/**
+ * Bold in a table means "this is a heading". A first column under a header of
+ * its own — Date, Name, Duration — is data, and was being set bold on every
+ * table in the corpus.
+ */
+describe("ContextBlock — which first column is bold", () => {
+  it("leaves a first column that has its own header plain", () => {
+    const html = renderCd(
+      ["Date | Event", "19 Oct | 8_____", "18 Nov | dance"].join("\n"),
+      [8, 8],
+    );
+    expect(html).toContain("19 Oct");
+    expect(html).not.toMatch(/font-bold[^>]*>\s*19 Oct/);
+  });
+
+  it("keeps row headings bold when the corner cell is empty", () => {
+    const html = renderCd(
+      [" | Number of days | Total distance", "Trip One | 12 days | 7_____ km", "Trip Two | 9 days | 980 km"].join("\n"),
+      [7, 7],
+    );
+    expect(html).toMatch(/font-bold[^>]*>\s*Trip One/);
+  });
+});
+
+describe("ContextBlock — gaps in running text", () => {
+  it("draws one box for a sentence whose list number was extracted as a gap", () => {
+    const html = renderCd(
+      "11_____ The museum closes at 11_____ p.m. on Mondays.\n12_____ The museum is not open on 12_____.",
+      [11, 12],
+      "sentence_completion",
+    );
+    expect(html.match(/<input/g)).toHaveLength(2);
+  });
+
+  it("closes the space between a box and the full stop after it", () => {
+    const html = renderCd("The tour costs $ 7_____ .\n\nA 8_____ deposit is required.", [7, 8], "sentence_completion");
+    expect(html).not.toMatch(/<\/span>\s+\./);
+    expect(html).toMatch(/\$<span/);
+  });
+
+  it("does not print the front of a sentence as the summary's title", () => {
+    const html = renderCd(
+      "The architects who designed the London Eye originally drew it for a 31_____ in 1993.",
+      [31, 31],
+      "summary_completion",
+    );
+    expect(html).not.toContain("<h5");
+  });
+});

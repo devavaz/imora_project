@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { BookmarkSimple, Check } from "@phosphor-icons/react";
 
 import { speakWord } from "@/hooks/useVocabProgress";
 import { useSavedWords } from "@/hooks/useSavedWords";
 import type { VocabWord } from "@/lib/vocab/wire";
+import { useDayData } from "../day-data";
 import { FlashcardView, useFlashcardQueue } from "../flashcard-queue";
 import StepShell, { StepDone } from "../step-shell";
 import type { StepResult } from "./types";
@@ -15,7 +15,7 @@ type DayWords = { day: number; deckId: string; topic: string; words: VocabWord[]
 /**
  * The daily Challenge's Words step: the day's ten cards from one topic deck
  * (`lib/roadmap/daily-words.ts`), dealt by the same queue and card as the
- * vocabulary review. Fetched on open — the day is picked on the client.
+ * vocabulary review. Fetched by `useDayData` — the day is picked on the client.
  */
 export default function DailyWordsStep({
   day,
@@ -26,19 +26,7 @@ export default function DailyWordsStep({
   onComplete: (result: StepResult) => void;
   onBack: () => void;
 }) {
-  const [data, setData] = useState<DayWords | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`/api/roadmap/daily-words?day=${day}`)
-      .then((r) => (r.ok ? (r.json() as Promise<DayWords>) : Promise.reject(new Error(String(r.status)))))
-      .then((d) => !cancelled && setData(d))
-      .catch(() => !cancelled && setFailed(true));
-    return () => {
-      cancelled = true;
-    };
-  }, [day]);
+  const { data, failed } = useDayData<DayWords>("words", day);
 
   if (!data) {
     return (

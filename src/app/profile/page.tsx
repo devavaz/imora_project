@@ -352,9 +352,7 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {/* Legal is a footer, not three link rows carrying icons and
-              * caret chevrons. Nobody scans a profile for the refund policy;
-              * they look for it once, at the bottom, where a footer lives. */}
+            {/* Legal is a footer, not link rows carrying icons and caret chevrons. */}
             <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pt-1 pb-2 text-xs text-muted">
               <Link href="/privacy" className="rounded px-1 py-0.5 hover:text-foreground hover:underline">
                 Privacy
@@ -362,10 +360,6 @@ export default function ProfilePage() {
               <span aria-hidden className="text-muted/40">·</span>
               <Link href="/terms" className="rounded px-1 py-0.5 hover:text-foreground hover:underline">
                 Terms
-              </Link>
-              <span aria-hidden className="text-muted/40">·</span>
-              <Link href="/refund-policy" className="rounded px-1 py-0.5 hover:text-foreground hover:underline">
-                Refunds
               </Link>
             </div>
           </>

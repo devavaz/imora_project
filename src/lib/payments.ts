@@ -102,6 +102,55 @@ export async function activateSubscriptionInTx(
 }
 
 /**
+ * Take back the days a refunded purchase bought, inside the caller's
+ * transaction (the webhook's, beside the order's own status write).
+ *
+ * The purchase *added* `durationDays` to whatever was there, so the refund
+ * subtracts exactly that and no more: time bought before or after it, or
+ * granted by an invite reward, is not this order's to remove. An expiry that
+ * lands in the past ends Pro. Lifetime (active, no expiry) is left alone — the
+ * purchase did not create it (`activateSubscriptionInTx` returns early on it),
+ * so its refund has nothing to undo.
+ *
+ * Returns the new expiry, or null when Pro ended or nothing changed.
+ */
+export async function refundSubscriptionInTx(
+  tx: Tx,
+  uid: string,
+  plan: KnownPlanId,
+): Promise<string | null> {
+  const profileRef = db.collection("profiles").doc(uid);
+  const snap = await tx.get(profileRef);
+  const existing = snap.exists ? snap.data() : null;
+  if (!existing || existing.isPro !== true) return null;
+  if (typeof existing.proExpiresAt !== "string" || !existing.proExpiresAt) return null;
+
+  const expiry = Date.parse(existing.proExpiresAt);
+  if (Number.isNaN(expiry)) return null;
+
+  const now = new Date();
+  const next = expiry - planInfo(plan).durationDays * 86_400_000;
+  if (next <= now.getTime()) {
+    tx.set(
+      profileRef,
+      {
+        isPro: false,
+        proExpiresAt: null,
+        proPlan: null,
+        proRevokedAt: now.toISOString(),
+        proGrantedBy: null,
+      },
+      { merge: true },
+    );
+    return null;
+  }
+
+  const nextExpiry = new Date(next).toISOString();
+  tx.set(profileRef, { proExpiresAt: nextExpiry }, { merge: true });
+  return nextExpiry;
+}
+
+/**
  * Activate or extend Pro. Transactional so concurrent webhooks don't race.
  * `lifetime` sets isPro with no expiry (isProActive treats missing expiry as active).
  * Returns expiry ISO string, or null for lifetime.

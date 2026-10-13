@@ -182,7 +182,6 @@ describe("showsSaleBar", () => {
       "/admin/tests",
       "/terms",
       "/privacy",
-      "/refund-policy",
       "/profile/about",
       // The exam route group, end to end.
       "/tests/reading/cambridge-19/test-1",

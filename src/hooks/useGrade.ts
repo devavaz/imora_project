@@ -3,6 +3,10 @@
 import { useCallback, useRef, useState } from "react";
 import type { GradeResult, GradeInput } from "@/lib/grade";
 import { track } from "@/lib/analytics/client";
+import { readJson } from "@/lib/net/retry-post";
+
+/** What the reader is told when the grader could not be reached or timed out. */
+export const GRADE_FAILED = "Grading didn't finish. Check your connection and try again.";
 
 export type GradeStatus = "idle" | "loading" | "done" | "error";
 
@@ -64,15 +68,22 @@ export function useGrade() {
         credentials: "same-origin",
         body: JSON.stringify(body),
       });
-      const json = await res.json();
-      if (!res.ok) {
+      // `readJson`, not `res.json()`: a gateway timeout answers with an HTML
+      // page, and the parse error would become the message the reader sees.
+      const json = await readJson<{
+        grade?: GradeResult;
+        mock?: boolean;
+        proOnly?: boolean;
+        error?: string;
+      }>(res);
+      if (!res.ok || !json?.grade) {
         const proOnlyRefusal = json?.proOnly === true;
         setProOnly(proOnlyRefusal);
         if (proOnlyRefusal) {
           // The one event that says how often the new gate actually bites.
           track("ai_grade_blocked", { module: body.module ?? "writing" });
         }
-        throw new Error(json.error || "Grading failed");
+        throw new Error(json?.error || GRADE_FAILED);
       }
       const isMock = json?.mock === true;
       lastRef.current = { key, grade: json.grade as GradeResult, mock: isMock };
@@ -81,7 +92,9 @@ export function useGrade() {
       setStatus("done");
       return { grade: json.grade as GradeResult, mock: isMock };
     } catch (e) {
-      setError((e as Error).message);
+      // A rejected `fetch` carries the browser's own wording ("Failed to
+      // fetch", "Load failed"), which explains nothing to the reader.
+      setError(e instanceof TypeError ? GRADE_FAILED : (e as Error).message);
       setStatus("error");
       return null;
     } finally {

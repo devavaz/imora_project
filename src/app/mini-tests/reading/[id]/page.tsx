@@ -1,9 +1,11 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { getMiniReadingExam, listMiniReadingTests } from "@/lib/content/mini-tests";
 import { forClientExam } from "@/lib/exam-client";
-import { ReadingExam } from "@/app/tests/(exam)/reading/reading-exam";
+import ExamLoading from "@/app/tests/(exam)/loading";
+import { MiniReadingExam } from "./mini-reading-exam";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -34,11 +36,11 @@ export default async function MiniReadingPage({ params }: Props) {
   const test = await getMiniReadingExam(id);
   if (!test) notFound();
   return (
-    <ReadingExam
-      test={forClientExam(test)}
-      restrictToPart={1}
-      exitHref="/mini-tests"
-      testLabel={`Mini test · ${test.reading[0].title}`}
-    />
+    <Suspense fallback={<ExamLoading />}>
+      <MiniReadingExam
+        test={forClientExam(test)}
+        testLabel={`Mini test · ${test.reading[0].title}`}
+      />
+    </Suspense>
   );
 }
