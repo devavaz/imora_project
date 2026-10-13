@@ -207,43 +207,73 @@ export function ListeningExam({
   });
 
 
-  // When section changes, reset audio to the section start (after any copyright skip).
+  const audioLive = audioStarted && !isPaused && !submitted && !submitting;
+
+  // Load the current section into the one <audio> element.
+  //
+  // The element is never remounted and its `src` is set here rather than in
+  // JSX, for two reasons that both showed up as "section 2 stays silent":
+  //
+  // 1. `audioSrc` changes twice per section — first the gated path, then the
+  //    signed URL once `useGatedAudioSrc` has fetched it. Keying the element
+  //    on `audioSrc` replaced it on the second change, and nothing called
+  //    play() on the replacement.
+  // 2. Safari grants playback per element: only the one the Play click
+  //    touched may be started from code later. A fresh element is blocked.
+  //
+  // A new section starts at its offset (past any copyright blurb). A source
+  // swap inside the same section carries the position over, so the recording
+  // does not jump back to the start when the signed URL lands mid-playback.
+  const loadedSectionRef = useRef<number | null>(null);
   useEffect(() => {
     const el = audioRef.current;
     if (!el) return;
-    const start = audioStartOffsetSec;
+    if (!audioSrc) {
+      el.pause();
+      el.removeAttribute("src");
+      loadedSectionRef.current = null;
+      return;
+    }
+    const sameSection = loadedSectionRef.current === activeSection;
+    const start = sameSection
+      ? Math.max(el.currentTime, audioStartOffsetSec)
+      : audioStartOffsetSec;
+    loadedSectionRef.current = activeSection;
+    const apply = () => {
+      try {
+        el.currentTime = start;
+      } catch {
+        // ignore
+      }
+    };
     try {
       el.pause();
+      el.src = audioSrc;
       el.load();
-      const apply = () => {
-        try {
-          el.currentTime = start;
-        } catch {
-          // ignore
-        }
-      };
-      if (el.readyState >= 1) apply();
-      else el.addEventListener("loadedmetadata", apply, { once: true });
+      el.addEventListener("loadedmetadata", apply, { once: true });
     } catch {
       // ignore
     }
+    return () => el.removeEventListener("loadedmetadata", apply);
   }, [activeSection, audioStartOffsetSec, audioSrc]);
 
   // Drive playback from state: gated until the user clicks Play, then play
-  // unless paused/submitting/submitted. Also re-plays on section change (the
-  // gesture from the initial Play keeps later sections unblocked).
+  // unless paused/submitting/submitted. Re-runs on every section and source
+  // change, after the load above (the gesture from the initial Play keeps
+  // later sections unblocked). `ended` is checked so that un-pausing after a
+  // section has finished does not replay it.
   // Important: do NOT re-seek here on unpause — that would rewind mid-section.
   useEffect(() => {
     const el = audioRef.current;
     if (!el || !audioStarted) return;
-    if (isPaused || submitted || submitting) {
+    if (!audioLive) {
       el.pause();
-    } else {
+    } else if (!el.ended) {
       void el.play().catch(() => {});
     }
-  }, [audioStarted, isPaused, submitted, submitting, activeSection]);
+  }, [audioStarted, audioLive, activeSection, audioSrc]);
 
-  // Stop audio when the page is no longer visible.
+  // Stop audio while the page is not visible, and pick it up again on return.
   //
   // Two triggers needed because Next 16 with `cacheComponents: true` enables
   // React Activity — navigating to another route does NOT unmount this
@@ -252,22 +282,29 @@ export function ListeningExam({
   //
   // 1. visibilitychange — fires on tab switch, OS lock, browser background,
   //    and (per React docs) when Activity transitions a tree to "hidden".
+  //    Coming back resumes: the header kept saying "Audio is playing" and the
+  //    clock kept running, so a silent recording read as a broken test.
   // 2. The effect's cleanup function — fires when the component is genuinely
   //    unmounted (e.g. full-page reload) or when Activity tears it down.
+  useEffect(() => {
+    const syncToVisibility = () => {
+      const el = audioRef.current;
+      if (!el) return;
+      if (document.visibilityState === "hidden") {
+        el.pause();
+      } else if (audioLive && !el.ended) {
+        void el.play().catch(() => {});
+      }
+    };
+    document.addEventListener("visibilitychange", syncToVisibility);
+    return () => document.removeEventListener("visibilitychange", syncToVisibility);
+  }, [audioLive]);
+
   useEffect(() => {
     // Capture the element now — audioRef.current may already be null by the
     // time the cleanup runs.
     const audio = audioRef.current;
-    const pauseIfHidden = () => {
-      if (document.visibilityState === "hidden") {
-        audioRef.current?.pause();
-      }
-    };
-    document.addEventListener("visibilitychange", pauseIfHidden);
-    return () => {
-      document.removeEventListener("visibilitychange", pauseIfHidden);
-      audio?.pause();
-    };
+    return () => audio?.pause();
   }, []);
 
 
@@ -446,8 +483,6 @@ export function ListeningExam({
     return wrong[0] ?? null;
   }, [submitted, correctAnswers, answers]);
 
-  const audioLive = audioStarted && !isPaused && !submitted && !submitting;
-
   return (
     <CdExamShell
       candidateId={candidateId}
@@ -504,10 +539,8 @@ export function ListeningExam({
       )}
 
       {/* Hidden player — you can't pause, replay, or download, just like the test. */}
-      {audioSrc && <audio
+      <audio
         ref={audioRef}
-        key={audioSrc}
-        src={audioSrc}
         preload="auto"
         controlsList="nodownload noplaybackrate"
         onContextMenu={(e) => e.preventDefault()}
@@ -535,7 +568,7 @@ export function ListeningExam({
         className="hidden"
       >
         Your browser does not support the audio element.
-      </audio>}
+      </audio>
 
       {/* MAIN — questions; after submit, the transcript sits beside them
           (side by side on desktop, stacked into scrollable halves on mobile). */}
