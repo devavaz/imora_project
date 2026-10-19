@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 
+import { SITE_URL } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "Sign In — Imora",
   description: "Sign in to Imora to continue your IELTS preparation. Access your drills, mock tests, progress tracking, and personalised study plan.",
-  alternates: { canonical: "https://imora.uz/login" },
+  alternates: { canonical: `${SITE_URL}/login` },
   robots: { index: false, follow: false },
 };
 

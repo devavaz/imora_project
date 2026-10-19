@@ -58,6 +58,16 @@ function warnOnSilentProductionDegradations(): void {
     );
   }
 
+  // `/api/admin/pro-activated` and `/api/admin/universities` fall back to the
+  // cache-bust key while this is unset, so one credential spans two privilege
+  // levels: whoever can bust the content cache can also mint Pro.
+  if (!process.env.ADMIN_SECRET) {
+    missing.push(
+      "ADMIN_SECRET (admin writes — Pro activation, deadline overrides — accept " +
+        "CONTENT_CACHE_SECRET instead until it is set)",
+    );
+  }
+
   if (missing.length > 0) {
     console.warn(
       JSON.stringify({ level: "warn", event: "degraded_config", missing }),

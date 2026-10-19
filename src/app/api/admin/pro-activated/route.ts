@@ -29,10 +29,12 @@ export const dynamic = "force-dynamic";
  *
  * - **`CRON_SECRET` is refused here.** It lives at cron-job.org, an external
  *   scheduler that has no business granting Pro. It is a timer's key.
- * - `ADMIN_SECRET` is the intended credential. `CONTENT_CACHE_SECRET` is still
- *   accepted because it is what get9admin sends today; give that app an
- *   `ADMIN_SECRET` and this entry can go, which is a one-line change on both
- *   sides.
+ * - `ADMIN_SECRET` is the credential. `CONTENT_CACHE_SECRET` is accepted
+ *   **only while `ADMIN_SECRET` is unset** — it is what get9admin sent before
+ *   the two were split, and the fallback is what keeps manual UzCard
+ *   activations working through the migration. The moment `ADMIN_SECRET` is
+ *   configured the cache-bust key stops minting Pro; `instrumentation-node.ts`
+ *   warns at boot while the fallback is in use.
  *
  * Compared in constant time, and rate limited — `secrets.includes(token)`
  * leaks length and prefix through timing, and an unlimited endpoint lets a
@@ -47,8 +49,7 @@ function bearerOk(req: NextRequest): boolean {
   const token = m[1].trim();
   if (!token) return false;
   const secrets = [
-    process.env.ADMIN_SECRET,
-    process.env.CONTENT_CACHE_SECRET,
+    process.env.ADMIN_SECRET || process.env.CONTENT_CACHE_SECRET,
     process.env.NODE_ENV === "development" ? process.env.ADMIN_PASSWORD : undefined,
   ].filter((s): s is string => !!s && s.length > 0);
   // Every candidate is compared, so the work done does not depend on which one

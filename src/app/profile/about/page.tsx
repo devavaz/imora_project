@@ -14,11 +14,12 @@ import {
 import type { Icon as PhIcon } from "@phosphor-icons/react";
 import { Callout, KeyTerm } from "@/components/lesson/blocks";
 
+import { SITE_URL } from "@/lib/seo";
 export const metadata = {
   title: "About",
   description:
     "Imora is an education and career guidance platform for students in Uzbekistan — IELTS practice, AI feedback, and a way to choose what's next. Built by Uzbek students studying abroad.",
-  alternates: { canonical: "https://imora.uz/profile/about" },
+  alternates: { canonical: `${SITE_URL}/profile/about` },
 };
 
 const OFFER: { title: string; body: string; icon: PhIcon }[] = [

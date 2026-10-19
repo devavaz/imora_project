@@ -6,6 +6,7 @@ import { taskTypeContent } from "@/data/drills/productive/session";
 import { canUseProFeature } from "@/lib/pro/session";
 import { freeWritingContent } from "@/lib/pro/writing";
 
+import { SITE_URL } from "@/lib/seo";
 type Params = { type: string };
 
 export function generateStaticParams(): Params[] {
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   return {
     title: `${def.label} — IELTS Writing Task 2`,
     description: def.blurb,
-    alternates: { canonical: `https://imora.uz/drills/writing/task-2/${def.slug}` },
+    alternates: { canonical: `${SITE_URL}/drills/writing/task-2/${def.slug}` },
   };
 }
 

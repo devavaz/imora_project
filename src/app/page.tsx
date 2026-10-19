@@ -5,7 +5,8 @@ import { jsonLdString } from "@/lib/json-ld";
 import { faqPageSchema } from "@/data/landing-faq";
 import { ogImages, ogImageUrl } from "@/lib/og";
 
-const siteUrl = "https://imora.uz";
+import { SITE_URL } from "@/lib/seo";
+const siteUrl = SITE_URL;
 
 // Static page — no cookies()/headers(). Logged-in users are redirected to
 // /home in proxy.ts (edge) so this HTML stays cacheable and the hero LCP

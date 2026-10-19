@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-/** The daily steps that fetch their day on open. Speaking carries its own. */
-export type FetchedStep = "words" | "listening" | "reading" | "writing";
+/** The daily steps — every one fetches its day on open from `/api/roadmap/daily-<step>`. */
+export type FetchedStep = "words" | "listening" | "reading" | "speaking" | "writing";
 
 /**
  * One day's payload per step, kept for the life of the page.

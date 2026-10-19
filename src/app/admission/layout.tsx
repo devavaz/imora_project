@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 
+import { SITE_URL } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "Admission Center",
   description:
     "From your IELTS band to an offer letter — packages, university shortlist, and a 1-on-1 strategy call.",
-  alternates: { canonical: "https://imora.uz/admission" },
+  alternates: { canonical: `${SITE_URL}/admission` },
 };
 
 /**

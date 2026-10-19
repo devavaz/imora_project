@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import ProductivePlayer from "@/components/drills/productive/player";
 import { findKind, kindsFor } from "@/data/drills/productive/kinds";
+import { productiveContent } from "@/data/drills/productive/speaking-content";
 import { canUseProFeature } from "@/lib/pro/session";
 
+import { SITE_URL } from "@/lib/seo";
 type Params = { kind: string };
 
 export function generateStaticParams(): Params[] {
@@ -19,7 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   return {
     title: `${def.label} — IELTS Writing Drill`,
     description: def.blurb,
-    alternates: { canonical: `https://imora.uz/drills/writing/${def.slug}` },
+    alternates: { canonical: `${SITE_URL}/drills/writing/${def.slug}` },
   };
 }
 
@@ -29,5 +31,6 @@ export default async function WritingDrillPage({ params }: { params: Promise<Par
   const { kind } = await params;
   const def = findKind("writing", kind);
   if (!def || def.href) notFound();
-  return <ProductivePlayer kind={def} />;
+  // The drill's content is read here, on the server, and handed down.
+  return <ProductivePlayer kind={def} content={productiveContent(def)} />;
 }

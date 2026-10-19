@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 
+import { SITE_URL } from "@/lib/seo";
 import "./job.css";
 
 export const metadata: Metadata = {
   title: "Kasb yoʻllari",
   description:
     "Qabul davlatlarida qaysi kasblar bor, qancha toʻlanadi va diplomdan keyin qayerda qolish mumkin.",
-  alternates: { canonical: "https://imora.uz/job" },
+  alternates: { canonical: `${SITE_URL}/job` },
 };
 
 /**

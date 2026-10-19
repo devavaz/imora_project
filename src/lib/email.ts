@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { appOrigin } from "@/lib/site";
 import {
   emailHtml,
   finePrint,
@@ -80,7 +81,7 @@ export async function sendVerificationEmail(
   firebaseLink: string,
   to: string,
   displayName?: string,
-  origin = "https://imora.uz",
+  origin = appOrigin(),
 ): Promise<void> {
   const resend = getResend();
   const verifyUrl = toCustomActionUrl(firebaseLink, origin);
@@ -96,7 +97,7 @@ export async function sendVerificationEmail(
 export async function sendPasswordResetEmail(
   firebaseLink: string,
   to: string,
-  origin = "https://imora.uz",
+  origin = appOrigin(),
 ): Promise<void> {
   const resend = getResend();
   const resetUrl = toCustomActionUrl(firebaseLink, origin);

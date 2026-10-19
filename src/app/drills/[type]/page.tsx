@@ -14,6 +14,7 @@ import {
 import { DrillTypeShell, type DrillTypeMeta } from "./drill-type-shell";
 import { ogImages } from "@/lib/og";
 
+import { SITE_URL } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 
 interface DrillTypePageProps {
@@ -48,7 +49,7 @@ export async function generateMetadata({
   const skillLabel = reading ? "Reading" : "Listening";
   const title = `IELTS ${skillLabel}: ${matched.label} Drills`;
   const description = `Practise IELTS ${skillLabel} ${matched.label} questions with adaptive drills. Improve accuracy and speed for the real exam.`;
-  const url = `https://imora.uz/drills/${slug}${reading ? "" : "?skill=listening"}`;
+  const url = `${SITE_URL}/drills/${slug}${reading ? "" : "?skill=listening"}`;
 
   return {
     title,
@@ -88,13 +89,13 @@ export default async function DrillTypePage({ params, searchParams }: DrillTypeP
 
   const canonicalMeta = (readingMeta ?? listeningMeta)!;
   const skillLabel = readingMeta ? "Reading" : "Listening";
-  const url = `https://imora.uz/drills/${slug}${readingMeta ? "" : "?skill=listening"}`;
+  const url = `${SITE_URL}/drills/${slug}${readingMeta ? "" : "?skill=listening"}`;
   const breadcrumbSchema = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: "https://imora.uz" },
-      { "@type": "ListItem", position: 2, name: "Drills", item: "https://imora.uz/drills" },
+      { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+      { "@type": "ListItem", position: 2, name: "Drills", item: `${SITE_URL}/drills` },
       {
         "@type": "ListItem",
         position: 3,

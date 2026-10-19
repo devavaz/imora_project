@@ -7,7 +7,8 @@ import { universitiesByMajor } from "@/lib/majors/universities";
 import { ogImages } from "@/lib/og";
 import { MajorsCatalogue } from "./catalogue";
 
-const SITE = "https://imora.uz";
+import { SITE_URL } from "@/lib/seo";
+const SITE = SITE_URL;
 const TITLE = "Yoʻnalishlar xaritasi";
 const DESCRIPTION = `${MAJORS.length} ta oliy taʼlim yoʻnalishi bitta sahifada: nima oʻqiysiz, necha yil ketadi, qaysi ishlarga olib boradi va nimani yopadi.`;
 

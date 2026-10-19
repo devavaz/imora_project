@@ -7,6 +7,7 @@ import { applyReferralDiscount } from "@/lib/referrals/codes";
 import { activeSale, saleDiscountPct } from "@/lib/sale";
 import { apiError, apiUnauthorized } from "@/lib/api-error";
 
+import { appOrigin } from "@/lib/site";
 export const dynamic = "force-dynamic";
 
 // POST /api/payments/create-order
@@ -45,7 +46,7 @@ export async function POST(req: Request) {
     const { amount } = PLANS[plan];
     const saleAmount =
       salePct > 0 ? applyReferralDiscount(amount, salePct).totalPrice : null;
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://imora.uz";
+    const appUrl = appOrigin();
 
     // One variant per plan. The fallbacks are older names for the *same* plan
     // (LS_VARIANT_YEARLY has always meant the 6-month variant, despite the

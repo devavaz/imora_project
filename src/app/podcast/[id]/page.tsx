@@ -19,7 +19,8 @@ import { ProExamGate } from "@/components/ProExamGate";
 import { ListeningShell } from "./listening-shell";
 import { ogImages } from "@/lib/og";
 
-const SITE = "https://imora.uz";
+import { SITE_URL } from "@/lib/seo";
+const SITE = SITE_URL;
 
 export const dynamic = "force-dynamic";
 

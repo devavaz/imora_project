@@ -20,11 +20,12 @@ import PostHogProvider from "@/components/PostHogProvider";
 import InviteCapture from "@/components/InviteCapture";
 import { ogImages, ogImageUrl } from "@/lib/og";
 
+import { SITE_URL } from "@/lib/seo";
 // Only the app UI font on every page. Exam display/reading fonts load in
 // tests/(exam)/layout.tsx so home/drills/courses don't pay for serif files.
 const geist = Geist({ subsets: ["latin", "latin-ext"], variable: "--font-sans", display: "swap" });
 
-const siteUrl = "https://imora.uz";
+const siteUrl = SITE_URL;
 
 
 export const metadata: Metadata = {

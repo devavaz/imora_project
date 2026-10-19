@@ -15,6 +15,7 @@ import { getChapterCorpus } from "@/data/books/corpus.server";
 import { ogImages } from "@/lib/og";
 import { OG_LOCALE, pageLang } from "@/lib/seo";
 
+import { SITE_URL } from "@/lib/seo";
 interface LessonPageProps {
   params: Promise<{ skill: string; courseId: string; lessonId: string }>;
 }
@@ -35,7 +36,7 @@ export async function generateMetadata({ params }: LessonPageProps): Promise<Met
     (lang === "uz"
       ? `${lesson.title}: ${skillLabel} boʻyicha dars. Imora kursining bir qismi.`
       : `${lesson.title}: a structured ${skillLabel} lesson covering key strategies and examples. Part of the Imora ${skillLabel} course.`);
-  const url = `https://imora.uz/courses/${skill}/${courseId}/${lessonId}`;
+  const url = `${SITE_URL}/courses/${skill}/${courseId}/${lessonId}`;
 
   return {
     title,
@@ -82,7 +83,7 @@ export default async function LessonPage({ params }: Params) {
   const mdx =
     body ?? `${lesson.summary}\n\n> The full explanation for this lesson is being prepared — check back shortly.`;
 
-  const SITE = "https://imora.uz";
+  const SITE = SITE_URL;
   const breadcrumbSchema = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",

@@ -13,7 +13,8 @@ import { sendTelegramMessage } from "@/lib/telegram-server";
 import { PLAN_COLLECTION, PLAN_DOC, readPlanItems } from "@/lib/admission/plan-server";
 import { focusPackage, formatAdmissionPlanMessage } from "./admission-format";
 
-const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://imora.uz").replace(/\/$/, "");
+import { appOrigin } from "@/lib/site";
+const APP_URL = appOrigin();
 
 interface AdmissionSendResult {
   sent: boolean;

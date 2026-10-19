@@ -4,7 +4,8 @@ import { PageShell } from "@/components/PageShell";
 import { KasbHub } from "./hub";
 import { ogImages } from "@/lib/og";
 
-const SITE = "https://imora.uz";
+import { SITE_URL } from "@/lib/seo";
+const SITE = SITE_URL;
 const DESCRIPTION =
   "Oʻzbekistonda topilmaydigan yoki qabul davlatida ochiq kasblar: qancha toʻlanadi, nima kerak va qayerda ishlash mumkin. Har bir soha — kirish ishidan rahbarlikkacha bitta xarita.";
 

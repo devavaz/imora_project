@@ -1,15 +1,7 @@
 "use client";
 
-import {
-  CUE_CARDS,
-  EXTEND_IT,
-  MINIMAL_PAIRS,
-  RAPID_FIRE,
-  SHADOWING,
-  WORD_STRESS,
-} from "@/data/drills/productive/content";
-import { ROOM_TURNS } from "@/data/drills/productive/examiner-room";
 import type { ProductiveKind } from "@/data/drills/productive/kinds";
+import type { ProductiveContent } from "@/data/drills/productive/speaking-content";
 import CueCardDrill from "./cue-card-drill";
 import ExaminerRoom from "./examiner-room";
 import ExtendDrill from "./extend-drill";
@@ -19,35 +11,46 @@ import { ProductiveBoard } from "./shell";
 import StressDrill from "./stress-drill";
 
 /**
- * One switch from a catalogue entry to its screen, with the mock content
- * wired in. Writing has no cases left here — every one of its old standalone
+ * One switch from a catalogue entry to its screen. The content arrives as a
+ * prop from the server page (`productiveContent()`), never by import: this
+ * is a `"use client"` module, and the Speaking corpus it used to import —
+ * model answers included — is Pro content that would otherwise ship in its
+ * chunk. Writing has no cases left here — every one of its old standalone
  * kinds (paraphrase, cohesion, examiner-eye, sprint) is folded into Task
  * 1/Task 2 now (`task-player.tsx`), and `WRITING_KINDS` is empty, so this
  * switch is Speaking-only until a writing kind exists that isn't part of a
  * type's own session.
  */
-export default function ProductivePlayer({ kind, isPro = true }: { kind: ProductiveKind; isPro?: boolean }) {
+export default function ProductivePlayer({
+  kind,
+  content,
+  isPro = true,
+}: {
+  kind: ProductiveKind;
+  content: ProductiveContent | null;
+  isPro?: boolean;
+}) {
   return (
     <ProductiveBoard kind={kind} bare={kind.slug === "examiner-room"}>
-      {body(kind, isPro)}
+      {content && body(kind, content, isPro)}
     </ProductiveBoard>
   );
 }
 
-function body(kind: ProductiveKind, isPro: boolean) {
-  switch (`${kind.skill}/${kind.slug}`) {
-    case "speaking/examiner-room":
-      return <ExaminerRoom kind={kind} turns={ROOM_TURNS} isPro={isPro} />;
-    case "speaking/rapid-fire":
-      return <RapidFireDrill kind={kind} questions={RAPID_FIRE} />;
-    case "speaking/cue-card":
-      return <CueCardDrill kind={kind} cards={CUE_CARDS} />;
-    case "speaking/shadowing":
-      return <ShadowingDrill kind={kind} sets={SHADOWING} />;
-    case "speaking/extend-it":
-      return <ExtendDrill kind={kind} items={EXTEND_IT} />;
-    case "speaking/word-stress":
-      return <StressDrill kind={kind} words={WORD_STRESS} pairs={MINIMAL_PAIRS} />;
+function body(kind: ProductiveKind, content: ProductiveContent, isPro: boolean) {
+  switch (content.kind) {
+    case "examiner-room":
+      return <ExaminerRoom kind={kind} turns={content.turns} examinerClips={content.examinerClips} isPro={isPro} />;
+    case "rapid-fire":
+      return <RapidFireDrill kind={kind} questions={content.questions} />;
+    case "cue-card":
+      return <CueCardDrill kind={kind} cards={content.cards} />;
+    case "shadowing":
+      return <ShadowingDrill kind={kind} sets={content.sets} />;
+    case "extend-it":
+      return <ExtendDrill kind={kind} items={content.items} />;
+    case "word-stress":
+      return <StressDrill kind={kind} words={content.words} pairs={content.pairs} />;
     default:
       return null;
   }

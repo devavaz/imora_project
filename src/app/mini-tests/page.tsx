@@ -7,16 +7,17 @@ import { listMiniReadingTests } from "@/lib/content/mini-tests";
 import { ogImages } from "@/lib/og";
 import { MiniTestsList } from "./mini-tests-list";
 
+import { SITE_URL } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "IELTS Reading Mini Tests — One Passage, 20 Minutes",
   description:
     "Hundreds of single-passage IELTS Reading practice tests with instant marking. One passage, 20 minutes, every question type.",
-  alternates: { canonical: "https://imora.uz/mini-tests" },
+  alternates: { canonical: `${SITE_URL}/mini-tests` },
   openGraph: {
     images: ogImages,
     title: "IELTS Reading Mini Tests | Imora",
     description: "Single-passage IELTS Reading tests with a 20-minute timer and instant marking.",
-    url: "https://imora.uz/mini-tests",
+    url: `${SITE_URL}/mini-tests`,
   },
 };
 

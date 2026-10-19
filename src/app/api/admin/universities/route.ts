@@ -43,9 +43,10 @@ function bearerOk(req: NextRequest): boolean {
   // No CRON_SECRET here: that secret lives at cron-job.org to call the daily
   // reminder route, and a scheduler's credential must not authorize admin
   // writes (`/api/admin/pro-activated` refuses it for the same reason).
+  // CONTENT_CACHE_SECRET only stands in while ADMIN_SECRET is unset — see
+  // /api/admin/pro-activated for why the two keys are not the same privilege.
   const secrets = [
-    process.env.ADMIN_SECRET,
-    process.env.CONTENT_CACHE_SECRET,
+    process.env.ADMIN_SECRET || process.env.CONTENT_CACHE_SECRET,
     process.env.NODE_ENV === "development" ? process.env.ADMIN_PASSWORD : undefined,
   ].filter((s): s is string => Boolean(s));
   // Constant time, and every candidate compared — `includes` leaks through

@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { getWritingBook, VARAQ_MOUNT } from "@/lib/content/varaq";
 import WritingLessonsShelf, { type WritingBook } from "./writing-lessons-client";
 
+import { SITE_URL } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "Writing Lessons — IELTS Writing Task 1 and Task 2",
   description:
     "Animated, narrated IELTS Writing lessons: seven on Task 1 charts, maps and processes, eight on Task 2 essays.",
-  alternates: { canonical: "https://imora.uz/courses/writing-lessons" },
+  alternates: { canonical: `${SITE_URL}/courses/writing-lessons` },
 };
 
 /**

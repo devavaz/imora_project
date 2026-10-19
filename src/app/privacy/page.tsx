@@ -172,6 +172,13 @@ export default function PrivacyPage() {
           <li className={legalLi}>
             <span><strong>Google Analytics</strong> — aggregate usage statistics.</span>
           </li>
+          <li className={legalLi}>
+            <span>
+              <strong>PostHog</strong> — product analytics: which features are used and where
+              sign-up and checkout are abandoned. Essay text, transcripts and email addresses are
+              stripped before anything is sent.
+            </span>
+          </li>
         </ul>
         <p>
           Some of these providers operate outside your country. Where data crosses borders, it is

@@ -7,17 +7,18 @@ import { formatNewsDate } from "@/lib/news-core";
 import { ogImages } from "@/lib/og";
 import NewsFeed from "./news-feed";
 
+import { SITE_URL } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "News",
   description:
     "What's new in Imora — new rooms, new practice content, and the changes worth knowing about.",
-  alternates: { canonical: "https://imora.uz/news" },
+  alternates: { canonical: `${SITE_URL}/news` },
   openGraph: {
     images: ogImages,
     title: "News | Imora",
     description:
       "What's new in Imora — new rooms, new practice content, and the changes worth knowing about.",
-    url: "https://imora.uz/news",
+    url: `${SITE_URL}/news`,
   },
 };
 

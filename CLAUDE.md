@@ -173,7 +173,7 @@ The most-used entry points:
 ### Required environment variables
 
 ```
-NEXT_PUBLIC_APP_URL                # https://imora.uz
+NEXT_PUBLIC_APP_URL                # the host that serves THIS deployment; every link/canonical derives from it
 NEXT_PUBLIC_FIREBASE_PROJECT_ID
 NEXT_PUBLIC_FIREBASE_API_KEY
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN   # www.imora.uz (/__/auth/* is rewritten
@@ -186,6 +186,7 @@ NEXT_PUBLIC_R2_PUBLIC_URL          # Cloudflare R2 public domain for images
 R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_BUCKET
 UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN   # rate limiting (prod)
 CRON_SECRET                        # Bearer token for /api/telegram/daily (hourly cron)
+ADMIN_SECRET                       # Bearer for admin writes from get9admin (Pro activation)
 TELEGRAM_BOT_TOKEN                 # bot token for sending reminder messages
 TELEGRAM_WEBHOOK_SEC               # required — webhook fails closed if unset
 GEMINI_API_KEY                     # writing/speaking grade

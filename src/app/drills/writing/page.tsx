@@ -9,16 +9,17 @@ import { ogImages } from "@/lib/og";
 import { canUseProFeature } from "@/lib/pro/session";
 import { freeWritingSampleIds } from "@/lib/pro/writing";
 
+import { SITE_URL } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "IELTS Writing Drills",
   description:
     "Every Task 1 and Task 2 question type as a drill, each ending in the language that type actually needs — and, on Task 2, a timed introduction of your own.",
-  alternates: { canonical: "https://imora.uz/drills/writing" },
+  alternates: { canonical: `${SITE_URL}/drills/writing` },
   openGraph: {
     images: ogImages,
     title: "IELTS Writing Drills | Imora",
     description: "Task 1 and Task 2 question types as instant-check drills.",
-    url: "https://imora.uz/drills/writing",
+    url: `${SITE_URL}/drills/writing`,
   },
 };
 

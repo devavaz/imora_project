@@ -10,7 +10,8 @@ import { findAdmissionPackage } from "@/data/admission/packages";
 import { planItemKey } from "@/lib/admission/plan-items";
 import { packageLessons } from "@/lib/admission/plan-server";
 
-const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://imora.uz").replace(/\/$/, "");
+import { appOrigin } from "@/lib/site";
+const APP_URL = appOrigin();
 
 /**
  * This message is written in Uzbek while the daily study-plan message is in

@@ -17,6 +17,7 @@ import {
   normalizeInviteCode,
 } from "./codes";
 import type { InviteCodeDoc, InviteDoc, InviteSummary } from "./types";
+import { appOrigin } from "@/lib/site";
 
 const CODES = "invite_codes";
 const INVITES = "invites";
@@ -33,9 +34,6 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-function appOrigin(): string {
-  return process.env.NEXT_PUBLIC_APP_URL ?? "https://imora.uz";
-}
 
 /**
  * This account's invite code, minting one on first ask.

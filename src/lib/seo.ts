@@ -6,7 +6,10 @@
  * declare its own language: `openGraph.locale` for link previews and
  * `inLanguage` in structured data, both keyed off the page's authored language.
  */
-export const SITE_URL = "https://imora.uz";
+import { appOrigin } from "./site";
+
+/** Canonical origin for metadata, sitemap and robots — one source, `NEXT_PUBLIC_APP_URL`. */
+export const SITE_URL = appOrigin();
 
 type PageLang = "en" | "uz";
 

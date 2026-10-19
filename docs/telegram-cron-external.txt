@@ -2,7 +2,7 @@
 #
 # Job ID:  8103831
 # Title:   Get9 Telegram daily reminders
-# URL:     https://beta.imora.uz/api/telegram/daily
+# URL:     https://<the host that serves the app — see NEXT_PUBLIC_APP_URL>/api/telegram/daily
 # Method:  GET
 # When:    every hour at :00 UTC
 # Header:  Authorization: Bearer <CRON_SECRET from Vercel env>
@@ -18,7 +18,7 @@
 #
 # Manual test:
 #   curl -H "Authorization: Bearer $CRON_SECRET" \
-#     "https://beta.imora.uz/api/telegram/daily?force=1"
+#     "https://<the host that serves the app — see NEXT_PUBLIC_APP_URL>/api/telegram/daily?force=1"
 #   NOTE: ?force=1 ignores the per-user local-hour gate and really does send to
 #   every linked user. The per-day `telegramLastSentDate` stamp keeps it to one
 #   message each, but there is no dry run — don't fire it to "check the wiring".

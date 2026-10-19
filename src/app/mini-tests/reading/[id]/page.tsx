@@ -7,6 +7,7 @@ import { forClientExam } from "@/lib/exam-client";
 import ExamLoading from "@/app/tests/(exam)/loading";
 import { MiniReadingExam } from "./mini-reading-exam";
 
+import { SITE_URL } from "@/lib/seo";
 type Props = { params: Promise<{ id: string }> };
 
 // Rendered on first visit and cached, rather than ~600 pages at build time.
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${t.title} — IELTS Reading Mini Test`,
     description: `A single-passage IELTS Reading test: “${t.title}”, ${t.questionCount} questions in 20 minutes, marked the moment you submit.`,
-    alternates: { canonical: `https://imora.uz/mini-tests/reading/${t.id}` },
+    alternates: { canonical: `${SITE_URL}/mini-tests/reading/${t.id}` },
   };
 }
 

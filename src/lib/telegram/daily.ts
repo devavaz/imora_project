@@ -8,11 +8,12 @@ import { sendTelegramMessage } from "@/lib/telegram-server";
 import { formatDailyPlanMessage } from "@/lib/planner/format-telegram";
 import type { TaskMap } from "@/lib/planner/plan";
 
+import { appOrigin } from "@/lib/site";
 export const DEFAULT_TZ = "Asia/Tashkent";
 /** Default daily send hour (local) when the user has not picked one. */
 export const DEFAULT_HOUR = 8;
 
-const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://imora.uz").replace(/\/$/, "");
+const APP_URL = appOrigin();
 
 interface SendResult {
   sent: boolean;

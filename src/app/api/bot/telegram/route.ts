@@ -48,11 +48,12 @@ import {
  *
  * Setup (run once): point Telegram at this route, with a shared secret so
  * randoms can't POST fake updates:
- *   https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://beta.imora.uz/api/bot/telegram&secret_token=<TELEGRAM_WEBHOOK_SEC>
+ *   https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<NEXT_PUBLIC_APP_URL host>/api/bot/telegram&secret_token=<TELEGRAM_WEBHOOK_SEC>
  *
  * Use **the host that actually has a deployment**, and never a host that
  * redirects: Telegram does not follow redirects, so a webhook on a 308ing host
- * never delivers an update. Today that host is `beta.imora.uz`; this said
+ * never delivers an update. That host is whatever `NEXT_PUBLIC_APP_URL` names (`b.get9.uz` while
+ * imora.uz is still the placeholder); this said
  * `www.imora.uz`, which by then answered every request with Vercel's
  * DEPLOYMENT_NOT_FOUND, and getWebhookInfo had been reporting
  * `"Wrong response from the webhook: 404 Not Found"` — every bot command and

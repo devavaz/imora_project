@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Archivo_Narrow, EB_Garamond, IBM_Plex_Mono } from "next/font/google";
 import { ogImages } from "@/lib/og";
 
+import { SITE_URL } from "@/lib/seo";
 /**
  * The cover faces, scoped to this route the way the exam layout scopes its own
  * display and reading faces. Nothing outside /courses pays for them.
@@ -44,13 +45,13 @@ export const metadata: Metadata = {
   title: "IELTS Lessons — Structured Courses for All Skills",
   description:
     "Step-by-step IELTS lessons covering Listening, Reading, Writing, and Speaking. Learn strategies, practise with examples, and build your band score systematically.",
-  alternates: { canonical: "https://imora.uz/courses" },
+  alternates: { canonical: `${SITE_URL}/courses` },
   openGraph: {
     images: ogImages,
     title: "IELTS Lessons — Structured Courses | Imora",
     description:
       "Structured IELTS courses for all four skills. Clear explanations, worked examples, and progressive practice to take you from beginner to Band 7+.",
-    url: "https://imora.uz/courses",
+    url: `${SITE_URL}/courses`,
   },
 };
 

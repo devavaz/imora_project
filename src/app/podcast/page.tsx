@@ -19,17 +19,18 @@ import { selectFreePodcastIds } from "@/lib/pro/access";
 import { EpisodeCard, EpisodeCompletionSync, PodcastPagination } from "./episode-card";
 import { ogImages } from "@/lib/og";
 
+import { SITE_URL } from "@/lib/seo";
 export const metadata = {
   title: "IELTS Listening — BBC Learning English Podcast Room",
   description:
     "Improve your IELTS Listening with authentic BBC Learning English audio. 6 Minute English, news, workplace conversations and more — with transcripts and vocabulary.",
-  alternates: { canonical: "https://imora.uz/podcast" },
+  alternates: { canonical: `${SITE_URL}/podcast` },
   openGraph: {
     images: ogImages,
     title: "IELTS Listening — BBC Learning English Podcast Room | Imora",
     description:
       "Listen to BBC Learning English episodes, read transcripts, and practise IELTS Listening. Real authentic audio for Band 7+ prep.",
-    url: "https://imora.uz/podcast",
+    url: `${SITE_URL}/podcast`,
   },
 };
 

@@ -11,11 +11,12 @@ import {
   TELEGRAM_SUPPORT_HANDLE,
 } from "@/lib/telegram";
 
+import { SITE_URL } from "@/lib/seo";
 export const metadata = {
   title: "Partners",
   description:
     "Teach with Imora and earn recurring commission on every student, or bring Imora to your academy with volume seat rates and a co-branded portal.",
-  alternates: { canonical: "https://imora.uz/partners" },
+  alternates: { canonical: `${SITE_URL}/partners` },
 };
 
 /**

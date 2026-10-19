@@ -7,11 +7,12 @@ import { getUniversitiesWithDeadlines } from "@/lib/content/universities";
 import { todayIso, withNextDeadline } from "@/lib/admission/university-deadline";
 import { buildCareerIndex } from "@/lib/admission/careers";
 
+import { SITE_URL } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "My Applications — Admission",
   description:
     "Pick up to ten universities, see every deadline on one timeline, track each application's checklist and talk it through with a mentor.",
-  alternates: { canonical: "https://imora.uz/admission/applications" },
+  alternates: { canonical: `${SITE_URL}/admission/applications` },
   /* A personal workspace: nothing on it is the same for two readers. */
   robots: { index: false, follow: true },
 };

@@ -4,9 +4,10 @@ import { ogImages } from "@/lib/og";
 import { CARD_COUNT } from "@/lib/kasb/quiz-core";
 
 import { QuizClient } from "./quiz-client";
+import { SITE_URL } from "@/lib/seo";
 import "./quiz.css";
 
-const SITE = "https://imora.uz";
+const SITE = SITE_URL;
 const TITLE = "Qaysi kasb senga mos? — 3 daqiqalik test";
 /**
  * Counted from the deck, not typed. This promised "seventeen questions, two

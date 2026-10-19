@@ -7,6 +7,7 @@ import { UniversitiesHero } from "@/components/admission/universities-hero";
 import { getUniversityListRows, getUniversityStats } from "@/lib/content/universities";
 import { todayIso } from "@/lib/admission/university-deadline";
 
+import { SITE_URL } from "@/lib/seo";
 /**
  * Indexing follows the corpus, not a comment.
  *
@@ -25,7 +26,7 @@ export function generateMetadata(): Metadata {
       source === "sample"
         ? "Browse universities by IELTS band — entry requirement, tuition and next application deadline in one comparable list."
         : `Entry band, tuition and the next application deadline for bachelor's and master's entry at ${universities} universities across ${countries} countries — every figure cited to the university's own page.`,
-    alternates: { canonical: "https://imora.uz/admission/universities" },
+    alternates: { canonical: `${SITE_URL}/admission/universities` },
     robots: source === "sample" ? { index: false, follow: false } : undefined,
   };
 }

@@ -7,17 +7,18 @@ import {
 import { DrillsClient } from "../drills-client";
 import { ogImages } from "@/lib/og";
 
+import { SITE_URL } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "IELTS Listening Drills",
   description:
     "Sharpen your IELTS skills with targeted drills for every Listening question type: Multiple Choice, Note Completion, Map Labeling, and more.",
-  alternates: { canonical: "https://imora.uz/drills/listening" },
+  alternates: { canonical: `${SITE_URL}/drills/listening` },
   openGraph: {
     images: ogImages,
     title: "IELTS Listening Drills | Imora",
     description:
       "Focus on the exact listening question types you struggle with. Original exam-style audio with British voices.",
-    url: "https://imora.uz/drills/listening",
+    url: `${SITE_URL}/drills/listening`,
   },
 };
 

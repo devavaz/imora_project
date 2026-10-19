@@ -59,7 +59,7 @@ function warmStepCode() {
  * Listening — the day's drill, then a dictation of its answer lines
  * (`lib/roadmap/daily-listening.ts`); Reading — a short text, three questions,
  * where each answer was and paraphrase pairs (`lib/roadmap/daily-reading.ts`);
- * Speaking — the Speaking room, one dealt topic (`steps/daily-speaking-step.tsx`);
+ * Speaking — the Speaking room, the day's topic (`lib/roadmap/daily-speaking.ts`);
  * Writing — the day's Task 1 or Task 2 type, run as on its drill page
  * (`steps/daily-writing-step.tsx`).
  *
@@ -259,12 +259,12 @@ export default function DailyRoadmapPreview({
     if (!canOpen) return;
     const id = setTimeout(() => {
       warmStepCode();
-      if (nextUp && nextUp !== "speaking") warmDayData(nextUp, day);
+      if (nextUp) warmDayData(nextUp, day);
     }, 300);
     return () => clearTimeout(id);
   }, [canOpen, day, nextUp]);
   const warm = (id: DailyStepId) => {
-    if (canOpen && id !== "speaking") warmDayData(id, day);
+    if (canOpen) warmDayData(id, day);
   };
   const total = DAILY_STEPS.reduce((n, s) => n + s.minutes, 0);
   const finishedDays = Math.min(today - 1 + (dayFinished(done, today) ? 1 : 0), length);
@@ -283,6 +283,7 @@ export default function DailyRoadmapPreview({
       ) : open === "speaking" ? (
         <div key={`speaking-${day}`} className="min-h-0 min-w-0">
           <DailySpeakingStep
+            day={day}
             onComplete={() => dailyDone.markDone(doneKey(day, "speaking"))}
             onBack={() => setOpen(null)}
           />

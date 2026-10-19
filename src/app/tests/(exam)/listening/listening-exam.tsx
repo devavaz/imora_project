@@ -36,6 +36,8 @@ import {
 import { reviewAnswers, type ExamReview } from "@/components/exam/use-exam-submission";
 import { useExamClock } from "@/components/exam/exam-clock";
 import { useExamStarted } from "@/components/exam/exam-started";
+import { HighlightControls } from "@/components/exam/passage-highlights";
+import { useRangeHighlights } from "@/components/exam/range-highlights";
 import type {
   CambridgeTest,
   ListeningSection,
@@ -164,6 +166,11 @@ export function ListeningExam({
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const questionsScrollRef = useRef<HTMLDivElement>(null);
+  // Highlighting: the questions and their options while the recording plays,
+  // and the transcript with its answers once the paper is marked.
+  const questionHl = useRangeHighlights(questionsScrollRef);
+  const transcriptRef = useRef<HTMLDivElement>(null);
+  const transcriptHl = useRangeHighlights(transcriptRef);
   const questionRefs = useRef<Record<number, HTMLElement | null>>({});
 
   const currentSection: ListeningSection = useMemo(() => {
@@ -577,6 +584,7 @@ export function ListeningExam({
             it, left-aligned and full width, exactly as the player lays it out. */}
         <div
           ref={questionsScrollRef}
+          {...questionHl.paneProps}
           className={cn(
             "relative min-h-0 overflow-y-auto",
             submitted
@@ -585,6 +593,7 @@ export function ListeningExam({
           )}
           style={{ padding: "32px 16px 16px" }}
         >
+          <HighlightControls api={questionHl} />
           <CdPartBanner
             title={`Part ${currentSection.number}`}
             description={
@@ -609,8 +618,8 @@ export function ListeningExam({
           >
             <div className="space-y-8">
               {currentSection.groups.map((group, gi) => (
+                <div key={`${currentSection.number}-${gi}`} data-hl-block={`q-${currentSection.number}-${gi}`}>
                 <CdQuestions
-                  key={`${currentSection.number}-${gi}`}
                   group={group}
                   answers={answers}
                   onAnswer={handleAnswer}
@@ -629,6 +638,7 @@ export function ListeningExam({
                   adminSlotId={slotId(test.bookId, test.testNumber, group.type === "diagram_labeling" ? "diagram" : "map", currentSection.number)}
                   layout={layout}
                 />
+                </div>
               ))}
             </div>
           </div>
@@ -636,7 +646,12 @@ export function ListeningExam({
 
         {/* Transcript pane (post-submit) — independent scroll column */}
         {submitted && (
-          <div className="flex flex-1 flex-col overflow-y-auto min-h-0 border-t border-slate-200 bg-white lg:w-1/2 lg:flex-none lg:border-t-0">
+          <div
+            ref={transcriptRef}
+            {...transcriptHl.paneProps}
+            className="relative flex flex-1 flex-col overflow-y-auto min-h-0 border-t border-slate-200 bg-white lg:w-1/2 lg:flex-none lg:border-t-0"
+          >
+            <HighlightControls api={transcriptHl} />
             <div
               style={{ zoom: fontZoom }}
               className={`px-4 md:px-6 py-6 space-y-6 pb-24 w-full ${
@@ -654,7 +669,11 @@ export function ListeningExam({
                   firstWrongQuestion >= section.questionRange[0] &&
                   firstWrongQuestion <= section.questionRange[1];
                 return (
-                  <div key={section.number} className="space-y-2.5">
+                  <div
+                    key={section.number}
+                    data-hl-block={`t-${section.number}`}
+                    className="space-y-2.5"
+                  >
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                       Section {section.number}
                       <span className="ml-1.5 font-normal normal-case tracking-normal text-slate-400">

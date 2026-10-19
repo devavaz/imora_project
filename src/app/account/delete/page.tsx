@@ -4,11 +4,12 @@ import { CaretLeft, EnvelopeSimple } from "@phosphor-icons/react/dist/ssr";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 
+import { SITE_URL } from "@/lib/seo";
 export const metadata = {
   title: "Delete your Imora account",
   description:
     "How to delete your Imora account and the data held with it — from inside the app, or by email. What is erased, what is kept, and how long it takes.",
-  alternates: { canonical: "https://imora.uz/account/delete" },
+  alternates: { canonical: `${SITE_URL}/account/delete` },
 };
 
 /**

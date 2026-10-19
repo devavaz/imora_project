@@ -35,6 +35,7 @@ import {
   HighlightControls,
   usePassageHighlights,
 } from "@/components/exam/passage-highlights";
+import { useRangeHighlights } from "@/components/exam/range-highlights";
 import type {
   CambridgeTest,
   ReadingPassage,
@@ -188,6 +189,8 @@ export function ReadingExam({ test, restrictToPart, mock, exitHref, testLabel, r
     boldClassName: "font-bold text-slate-900",
   });
   const questionsRef = useRef<HTMLDivElement>(null);
+  // The questions are highlightable too — instructions, stems and options.
+  const questionHl = useRangeHighlights(questionsRef);
   const questionRefs = useRef<Record<number, HTMLElement | null>>({});
   const passageRefs = useRef<Record<number, HTMLElement | null>>({});
 
@@ -751,11 +754,13 @@ export function ReadingExam({ test, restrictToPart, mock, exitHref, testLabel, r
         <div
           ref={questionsRef}
           style={{ width: `${rightPercent}%` }}
+          {...questionHl.paneProps}
           className={cn(
             "relative h-full min-h-0 overflow-y-auto max-md:!h-auto max-md:!min-h-0 max-md:!w-full max-md:flex-1",
             !isDragging && "transition-[width] duration-150",
           )}
         >
+          <HighlightControls api={questionHl} />
           <div
             style={{ zoom: fontZoom }}
             className={cn(
@@ -769,8 +774,8 @@ export function ReadingExam({ test, restrictToPart, mock, exitHref, testLabel, r
               return (
                 <div key={passage.number} className="space-y-8">
                   {passage.groups.map((group, gi) => (
+                    <div key={`${passage.number}-${gi}`} data-hl-block={`q-${passage.number}-${gi}`}>
                     <CdQuestions
-                      key={`${passage.number}-${gi}`}
                       group={group}
                       answers={answers}
                       onAnswer={handleAnswer}
@@ -786,6 +791,7 @@ export function ReadingExam({ test, restrictToPart, mock, exitHref, testLabel, r
                       layout={layout}
                       module="reading"
                     />
+                    </div>
                   ))}
                 </div>
               );

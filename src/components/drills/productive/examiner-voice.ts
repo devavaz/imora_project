@@ -2,12 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
-import { examinerClip } from "@/data/drills/productive/examiner-clips";
+import type { ExaminerClip } from "@/data/drills/productive/examiner-clips";
 import { speak, stopSpeaking } from "./use-speech";
 
 /**
  * The examiner's voice: her rendered clip for a line, or the browser reading
  * it when the line has none.
+ *
+ * `clips` is her rendered lines keyed by exact text, handed down with the
+ * turns (`examinerRoomContent`) rather than read from the manifest here —
+ * this is a client module, and the room's content is resolved on the server.
  *
  * `say` resolves when she stops — at the end of the line, or when `stop` cuts
  * her off, so a caller awaiting a line is never left hanging on audio that was
@@ -20,9 +24,10 @@ import { speak, stopSpeaking } from "./use-speech";
  * `preload` is the lines she is about to need; each is fetched ahead so the
  * question does not start half a second after the reader presses the button.
  */
-export function useExaminerVoice(preload: string[]) {
+export function useExaminerVoice(preload: string[], clips: Record<string, ExaminerClip>) {
   const cache = useRef(new Map<string, HTMLAudioElement>());
   const current = useRef<(() => void) | null>(null);
+  const examinerClip = useCallback((text: string): ExaminerClip | null => clips[text] ?? null, [clips]);
 
   const audioFor = useCallback((url: string) => {
     let a = cache.current.get(url);
@@ -40,7 +45,7 @@ export function useExaminerVoice(preload: string[]) {
       const clip = examinerClip(line);
       if (clip) audioFor(clip.url);
     }
-  }, [preloadKey, audioFor]);
+  }, [preloadKey, audioFor, examinerClip]);
 
   const stop = useCallback(() => {
     current.current?.();
@@ -99,7 +104,7 @@ export function useExaminerVoice(preload: string[]) {
       }
       await speak(text, { rate: 0.95, female: true, onWord });
     },
-    [audioFor, stop],
+    [audioFor, stop, examinerClip],
   );
 
   return useMemo(() => ({ say, stop }), [say, stop]);

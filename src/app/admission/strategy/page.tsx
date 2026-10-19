@@ -4,11 +4,12 @@ import Navbar from "@/components/Navbar";
 import { PageHeader, PageShell } from "@/components/PageShell";
 import { StrategyPanel } from "../strategy-panel";
 
+import { SITE_URL } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "1-on-1 Strategy — Admission",
   description:
     "Book a consultant: a university shortlist that fits your band and budget, a written plan with real dates, and an answer to whatever is stuck.",
-  alternates: { canonical: "https://imora.uz/admission/strategy" },
+  alternates: { canonical: `${SITE_URL}/admission/strategy` },
 };
 
 /**

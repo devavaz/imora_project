@@ -6,9 +6,10 @@ import { availabilityByMajor } from "@/lib/majors/availability";
 import { ogImages } from "@/lib/og";
 import { MAX_ITEMS } from "@/lib/majors/quiz-deck";
 import { MajorsQuizClient } from "./quiz-client";
+import { SITE_URL } from "@/lib/seo";
 import "./quiz.css";
 
-const SITE = "https://imora.uz";
+const SITE = SITE_URL;
 const TITLE = "Yoʻnalish testi";
 const DESCRIPTION = `Koʻpi bilan ${MAX_ITEMS} ta savol. ${MAJORS.length} ta oliy taʼlim yoʻnalishidan senga eng yaqin oltitasi: nima oʻqiysiz, necha yil ketadi va kirish uchun qaysi fanlar kerak.`;
 

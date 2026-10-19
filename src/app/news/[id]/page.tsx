@@ -10,7 +10,8 @@ import { ogImages } from "@/lib/og";
 import PhoneMockup from "../phone-mockup";
 import { BackToNews, CategoryChip } from "../post-parts";
 
-const SITE = "https://imora.uz";
+import { SITE_URL } from "@/lib/seo";
+const SITE = SITE_URL;
 
 interface Props {
   params: Promise<{ id: string }>;

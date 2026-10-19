@@ -6,6 +6,7 @@ import { PageShell } from "@/components/PageShell";
 import { LessonView } from "@/components/admission/essay/lesson/LessonView";
 import { LETTER_LESSONS, LETTER_LESSON_SLUGS, loadLetterLesson } from "@/data/admission/essay";
 
+import { SITE_URL } from "@/lib/seo";
 export function generateStaticParams() {
   return LETTER_LESSON_SLUGS.map((slug) => ({ slug }));
 }
@@ -16,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: meta ? `${meta.title} — Motivation letter` : "Motivation letter",
     description: meta?.summary,
-    alternates: { canonical: `https://imora.uz/admission/applications/letter/${slug}` },
+    alternates: { canonical: `${SITE_URL}/admission/applications/letter/${slug}` },
   };
 }
 

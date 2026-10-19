@@ -152,7 +152,7 @@ export function CdOptionRow({
 
   return (
     <label
-      className={`-ml-[27px] flex min-h-[40px] cursor-pointer select-none items-center gap-2 py-1 pl-[14px] pr-2 text-[16px] leading-[22px] text-black transition-colors ${band} ${
+      className={`-ml-[27px] flex min-h-[40px] cursor-pointer items-center gap-2 py-1 pl-[14px] pr-2 text-[16px] leading-[22px] text-black transition-colors ${band} ${
         disabled ? "cursor-default" : ""
       }`}
     >

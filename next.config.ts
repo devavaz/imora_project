@@ -248,16 +248,23 @@ const nextConfig: NextConfig = {
     // said `www.imora.uz` while www had no deployment, naming a dead origin in
     // every response.
     const authOrigin = `https://${(process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "").trim() || "ielts-fc87f.firebaseapp.com"}`;
+    // PostHog (src/lib/analytics): events go to the ingest host, and posthog-js
+    // lazy-loads its recorder/surveys bundles from the matching assets host
+    // (us.i → us-assets.i, eu.i → eu-assets.i). Must mirror POSTHOG_HOST in
+    // src/lib/analytics/events.ts — with the key set and this missing, the
+    // browser blocked every event and the funnel read as a product nobody used.
+    const posthogHost = (process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com").trim().replace(/\/+$/, "");
+    const posthogAssets = posthogHost.replace(/\/\/([a-z]+)\.i\.posthog\.com$/, "//$1-assets.i.posthog.com");
     const csp = [
       "default-src 'self'",
       // Dev: react-refresh needs eval; never shipped in production.
       // Google Sign-In (Firebase popup) injects apis.google.com + gstatic.
-      `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://apis.google.com https://www.gstatic.com${isDev ? " 'unsafe-eval'" : ""}`,
+      `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://apis.google.com https://www.gstatic.com ${posthogHost} ${posthogAssets}${isDev ? " 'unsafe-eval'" : ""}`,
       "style-src 'self' 'unsafe-inline' https://www.gstatic.com https://fonts.googleapis.com",
       "img-src 'self' data: blob: https://*.r2.dev https://upload.wikimedia.org https://firebasestorage.googleapis.com https://storage.googleapis.com https://lh3.googleusercontent.com https://t.me https://*.google-analytics.com https://www.gstatic.com https://*.googleusercontent.com",
       "media-src 'self' blob: https://*.r2.dev https://*.r2.cloudflarestorage.com",
       // Auth: identitytoolkit / securetoken / OAuth + the auth helper host + R2.
-      `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://apis.google.com https://accounts.google.com https://*.firebaseapp.com ${authOrigin} https://*.r2.dev https://*.r2.cloudflarestorage.com https://*.google-analytics.com https://www.googletagmanager.com${isDev ? " ws:" : ""}`,
+      `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://apis.google.com https://accounts.google.com https://*.firebaseapp.com ${authOrigin} https://*.r2.dev https://*.r2.cloudflarestorage.com https://*.google-analytics.com https://www.googletagmanager.com ${posthogHost} ${posthogAssets}${isDev ? " ws:" : ""}`,
       "font-src 'self' data: https://fonts.gstatic.com https://www.gstatic.com",
       "worker-src 'self' blob:",
       // Firebase Google sign-in: auth helper iframe + Google accounts.

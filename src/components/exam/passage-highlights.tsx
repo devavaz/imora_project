@@ -131,6 +131,22 @@ export function selectionToParts(
   return parts;
 }
 
+/**
+ * What the toolbar and the remove popover need — the part of the api that
+ * `usePassageHighlights` and `useRangeHighlights` have in common.
+ */
+export interface HighlightControlsApi {
+  addHighlight: (color: HighlightColor, note?: string) => void;
+  clearHighlight: (id: string) => void;
+  menu: { x: number; y: number } | null;
+  clicked: { highlight: { id: string; note?: string }; x: number; y: number } | null;
+  closeClicked: () => void;
+  noteMode: boolean;
+  setNoteMode: (v: boolean) => void;
+  noteInput: string;
+  setNoteInput: (v: string) => void;
+}
+
 interface PassageHighlightsApi {
   highlights: PassageHighlight[];
   /** Attach to the scrolling passage pane (the element `paneRef` points at). */
@@ -375,7 +391,7 @@ export function usePassageHighlights(
  * The colour/note toolbar plus the "remove highlight" popover. Both are
  * absolutely positioned inside the passage pane, which must be `relative`.
  */
-export function HighlightControls({ api }: { api: PassageHighlightsApi }) {
+export function HighlightControls({ api }: { api: HighlightControlsApi }) {
   const {
     menu,
     clicked,

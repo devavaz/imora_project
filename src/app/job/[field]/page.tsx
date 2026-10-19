@@ -10,7 +10,8 @@ import { isKasbFieldFree } from "@/lib/pro/kasb";
 import { stripJobBody } from "@/lib/kasb/body";
 import { CareerMap } from "./career-map";
 
-const SITE = "https://imora.uz";
+import { SITE_URL } from "@/lib/seo";
+const SITE = SITE_URL;
 
 const EMPTY_SOURCES: KasbSource[] = [];
 

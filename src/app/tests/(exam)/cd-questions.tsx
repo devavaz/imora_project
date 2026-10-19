@@ -348,7 +348,7 @@ function CdChoiceRow({
   return (
     <label
       className={cn(
-        "flex select-none items-start gap-[14px] rounded-[4px] px-[14px] py-[12px] text-[16px] leading-[22px] transition-colors",
+        "flex items-start gap-[14px] rounded-[4px] px-[14px] py-[12px] text-[16px] leading-[22px] transition-colors",
         dimmed ? "text-[#8a8a8a]" : "text-black",
         disabled ? "cursor-default" : "cursor-pointer",
         !disabled && !picked && "hover:bg-[var(--cd-band)] active:bg-[var(--cd-band-on)]",

@@ -18,6 +18,7 @@ import { ogImages } from "@/lib/og";
 import { canUseProFeature } from "@/lib/pro/session";
 import { freeWritingSampleIds } from "@/lib/pro/writing";
 
+import { SITE_URL } from "@/lib/seo";
 type Params = { id: string };
 
 export function generateStaticParams(): Params[] {
@@ -32,7 +33,7 @@ export async function generateMetadata({
   const { id } = await params;
   const sample = getWritingSample(id);
   if (!sample) return {};
-  const url = `https://imora.uz/drills/writing/task-2/samples/${sample.id}`;
+  const url = `${SITE_URL}/drills/writing/task-2/samples/${sample.id}`;
   const band = overallFromCriteria(sample.criteria.map((c) => c.band));
   // The root layout's template appends "| Imora" to `title`; Open Graph gets
   // no template, so it carries the suffix itself.

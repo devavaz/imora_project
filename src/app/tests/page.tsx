@@ -5,17 +5,18 @@ import TestsLoading from "./loading";
 import { getTestsHubItems, getMockTestItems } from "./build-hub-items";
 import { ogImages } from "@/lib/og";
 
+import { SITE_URL } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "IELTS Mock Tests — Cambridge Practice Papers",
   description:
     "Take full-length IELTS mock tests using authentic Cambridge practice papers. Covers Academic Listening, Reading, Writing, and Speaking under real exam conditions.",
-  alternates: { canonical: "https://imora.uz/tests" },
+  alternates: { canonical: `${SITE_URL}/tests` },
   openGraph: {
     images: ogImages,
     title: "IELTS Mock Tests — Cambridge Practice Papers | Imora",
     description:
       "Full-length IELTS mock tests with Cambridge materials. Simulate the real exam, track your band score, and identify weak areas.",
-    url: "https://imora.uz/tests",
+    url: `${SITE_URL}/tests`,
   },
 };
 

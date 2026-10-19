@@ -18,9 +18,9 @@ import {
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { AccessBadge } from "@/components/ProPaywall";
-import { OWN_WORDS_LINE, THANK_YOU_LINE, askLine, type RoomTurn } from "@/data/drills/productive/examiner-room";
+import type { ExaminerClip } from "@/data/drills/productive/examiner-clips";
+import { OWN_WORDS_LINE, THANK_YOU_LINE, askLine, type SpeakingTurn } from "@/data/drills/productive/examiner-lines";
 import type { ProductiveKind } from "@/data/drills/productive/kinds";
-import { shadowClip } from "@/data/drills/productive/shadowing-clips";
 import { canAccess, selectFreeDrillIds } from "@/lib/pro/access";
 import { pricingHref } from "@/lib/pro/return-path";
 import { formatClock } from "@/lib/speaking/stats";
@@ -56,10 +56,15 @@ type Phase = "ask" | "read" | "shadow" | "own" | "review";
  * so the words light up off the audio's own clock on every browser. Her own
  * lines are rendered too (`useExaminerVoice`), in a different voice from the
  * model's, so the examiner never sounds like she is answering herself.
+ *
+ * The turns and both sets of clips arrive as props, resolved on the server
+ * (`examinerRoomContent`): the scripts are Pro content, and this is a
+ * `"use client"` module, so nothing here imports the corpus or its manifests.
  */
 export default function ExaminerRoom({
   kind,
   turns,
+  examinerClips,
   isPro = true,
   oneTopic = false,
   onFinish,
@@ -67,7 +72,9 @@ export default function ExaminerRoom({
   onLeave,
 }: {
   kind: ProductiveKind;
-  turns: RoomTurn[];
+  turns: SpeakingTurn[];
+  /** Her rendered lines for these turns, keyed by exact text. A missing line is read by the browser. */
+  examinerClips: Record<string, ExaminerClip>;
   /** Decided on the server. Free readers get the first topic, as on every drill reel. */
   isPro?: boolean;
   /** A run is the dealt topic alone — the daily Challenge's one question a day. */
@@ -88,7 +95,7 @@ export default function ExaminerRoom({
   const isLocked = useCallback((id: string) => !canAccess(isPro, freeIds.has(id)), [isPro, freeIds]);
   const [screen, setScreen] = useState<"brief" | "room" | "done">("brief");
   /** The topics dealt for this run, starting with the one the reel picked. */
-  const [order, setOrder] = useState<RoomTurn[]>(turns);
+  const [order, setOrder] = useState<SpeakingTurn[]>(turns);
   /** Set on the way back from a finished run, so the reel deals the next topic on arrival. */
   const [autoDeal, setAutoDeal] = useState(false);
   const [index, setIndex] = useState(0);
@@ -106,19 +113,18 @@ export default function ExaminerRoom({
 
   const tokens = useMemo(() => tokenize(turn.script), [turn.script]);
   const marked = useMemo(() => phraseTokens(turn.script, tokens, turn.phrases), [turn, tokens]);
+  // A clip whose word count no longer matches its script was rendered from
+  // an older edit; the browser voice reads the current words instead.
   const clip = useMemo(() => {
-    const c = shadowClip(turn.id);
+    const c = turn.clip;
     return c && c.words.length === tokens.length ? c : null;
-  }, [turn.id, tokens.length]);
+  }, [turn.clip, tokens.length]);
   const voice = useModelVoice(turn.script, clip);
   const nextTurn = order[(index + 1) % order.length]!;
-  const examiner = useExaminerVoice([
-    askLine(turn, true),
-    OWN_WORDS_LINE,
-    THANK_YOU_LINE,
-    askLine(turn, false),
-    askLine(nextTurn, true),
-  ]);
+  const examiner = useExaminerVoice(
+    [askLine(turn, true), OWN_WORDS_LINE, THANK_YOU_LINE, askLine(turn, false), askLine(nextTurn, true)],
+    examinerClips,
+  );
 
   /**
    * A line the examiner is speaking, identified so a stale one cannot act.
@@ -150,7 +156,7 @@ export default function ExaminerRoom({
   }, [examiner]);
 
   const ask = useCallback(
-    async (t: RoomTurn, first: boolean) => {
+    async (t: SpeakingTurn, first: boolean) => {
       setPhase("ask");
       if (await say(askLine(t, first))) setPhase("read");
     },
@@ -299,17 +305,31 @@ export default function ExaminerRoom({
 
           <div className="mx-auto w-full max-w-md space-y-5">
             <h2 className="text-center text-2xl font-semibold tracking-tight">Ready to join?</h2>
-            <TopicReel
-              items={turns.map((t) => ({
-                id: t.id,
-                title: t.topic,
-                meta: <AccessBadge locked={isLocked(t.id)} isFree={freeIds.has(t.id)} />,
-                locked: isLocked(t.id),
-              }))}
-              done={done}
-              autoDeal={autoDeal}
-              onStart={(id) => void start(id)}
-            />
+            {turns.length === 1 ? (
+              // The Challenge sends the day's one topic: nothing to deal, so
+              // the reel would spin over a single row. Name it and start.
+              <div className="space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted">Today&apos;s topic</p>
+                <div className="flex h-[44px] items-center rounded-xl border border-border bg-background/60 px-4 text-sm font-semibold">
+                  {turns[0]!.topic}
+                </div>
+                <button type="button" className={ACTION} onClick={() => void start(turns[0]!.id)}>
+                  Start <ArrowRight size={16} weight="bold" />
+                </button>
+              </div>
+            ) : (
+              <TopicReel
+                items={turns.map((t) => ({
+                  id: t.id,
+                  title: t.topic,
+                  meta: <AccessBadge locked={isLocked(t.id)} isFree={freeIds.has(t.id)} />,
+                  locked: isLocked(t.id),
+                }))}
+                done={done}
+                autoDeal={autoDeal}
+                onStart={(id) => void start(id)}
+              />
+            )}
           </div>
         </div>
       </div>

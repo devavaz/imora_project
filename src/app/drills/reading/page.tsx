@@ -7,17 +7,18 @@ import {
 import { DrillsClient } from "../drills-client";
 import { ogImages } from "@/lib/og";
 
+import { SITE_URL } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "IELTS Reading Drills",
   description:
     "Sharpen your IELTS skills with targeted drills for every Reading question type: True/False/Not Given, Matching Headings, Sentence Completion, and more.",
-  alternates: { canonical: "https://imora.uz/drills/reading" },
+  alternates: { canonical: `${SITE_URL}/drills/reading` },
   openGraph: {
     images: ogImages,
     title: "IELTS Reading Drills | Imora",
     description:
       "Focus on the exact reading question types you struggle with. Adaptive IELTS Reading drills, graded by difficulty.",
-    url: "https://imora.uz/drills/reading",
+    url: `${SITE_URL}/drills/reading`,
   },
 };
 

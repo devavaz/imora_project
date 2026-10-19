@@ -8,7 +8,8 @@ import { ADMISSION_PACKAGES } from "@/data/admission/packages";
 import { taskTypes } from "@/data/drills/productive/task-types";
 import { getCurriculumIndex } from "@/data/courses/ielts-curriculum.server";
 
-const siteUrl = "https://imora.uz";
+import { SITE_URL } from "@/lib/seo";
+const siteUrl = SITE_URL;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
