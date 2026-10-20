@@ -30,13 +30,22 @@ export function generateStaticParams() {
 /**
  * A package's painted banner, if one has been built: the `<slug>-hero` set in
  * `public/admission/packages/`, written by
- * `scripts/admission/build-package-banners.mjs`. Checked at build time, so a
- * package without one renders the plain header and drop-in is the whole
- * rollout — no list to keep in step.
+ * `scripts/admission/build-package-banners.mjs`. Checked at build time, so
+ * drop-in is the whole rollout — no list to keep in step.
+ *
+ * A country whose own banner is not painted yet borrows the neutral campus
+ * scene the `foundation` package carries, rather than falling back to the plain
+ * header. The flag chip over it says which country it is. Painting that
+ * country's `<slug>-hero` set replaces it with no change here. A package that
+ * is not a country (the application path) keeps the plain header.
  */
-function packageBanner(slug: string): string | null {
+function bannerFor(slug: string): string | null {
   const base = `/admission/packages/${slug}-hero`;
   return existsSync(path.join(process.cwd(), "public", `${base}.webp`)) ? base : null;
+}
+
+function packageBanner(slug: string): string | null {
+  return bannerFor(slug) ?? (findAdmissionPackage(slug)?.country ? bannerFor("foundation") : null);
 }
 
 interface Props {
