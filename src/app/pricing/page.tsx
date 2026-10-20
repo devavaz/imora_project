@@ -454,7 +454,7 @@ function PricingContent() {
   const { isPro, loading: proLoading } = usePro();
   const [modal, setModal] = useState<ModalPlan | null>(null);
   const [proLength, setProLength] = useState<ProLength>("1month");
-  const [longLength, setLongLength] = useState<LongLength>("12month");
+  const [longLength, setLongLength] = useState<LongLength>("6month");
   const [referral, setReferral] = useState<AppliedReferral | null>(null);
   const searchParams = useSearchParams();
   const paid = searchParams.get("paid") === "1";

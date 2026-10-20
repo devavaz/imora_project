@@ -36,13 +36,8 @@ const PLAN_LABEL: Record<ModalPlan, { title: string; blurb: string }> = {
   "12month": { title: "1 year Pro", blurb: "Best value · 365 days" },
 };
 
-/** Prefer env overrides in production if the card ever changes. */
-const UZCARD_NUMBER =
-  (typeof process !== "undefined" && process.env.NEXT_PUBLIC_UZCARD_NUMBER) ||
-  "5614 6835 1021 6450";
-const UZCARD_NAME =
-  (typeof process !== "undefined" && process.env.NEXT_PUBLIC_UZCARD_NAME) ||
-  "SOBIRJONOV AVAZBEK";
+const UZCARD_NUMBER = "5440 8100 0153 6530";
+const UZCARD_NAME = "POLATBOYEVA DILNAVOZ";
 
 /**
  * Card checkout (LemonSqueezy) is off: every payment is a manual P2P transfer
