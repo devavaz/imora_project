@@ -36,6 +36,7 @@ import { compareByDeadline, deadlineView } from "@/lib/admission/university-dead
 import { MAX_APPLICATIONS } from "@/lib/admission/applications";
 import { useApplications } from "@/lib/admission/applications-store";
 import { useAuth } from "@/context/AuthContext";
+import { telegramChatUrl } from "@/lib/telegram";
 import { fetchUniversities, universitiesUrl } from "@/components/admission/universities-api";
 import {
   clearsBand,
@@ -606,17 +607,19 @@ function ApplyFooter({ uni, today }: { uni: UniListRow; today: string }) {
   /* A closed cycle is still addable — the board plans it against next year's
      expected round — and the button says which round it is adding for. */
   const nextYear = deadlineView(uni, today).state === "passed";
-  /* The mentor is the answer to "is this one right for me?", which is the
+  /* A person is the answer to "is this one right for me?", which is the
      question this dialog raises and cannot settle on figures alone. It opens
-     the mentor sheet on the applications board, on this university. */
+     the support chat on Telegram with this university already typed in. */
   const mentor = (
-    <Link
-      href={`/admission/applications?mentor=${encodeURIComponent(uni.id)}`}
+    <a
+      href={telegramChatUrl(undefined, `Hi! A question about ${uni.name}: `)}
+      target="_blank"
+      rel="noopener noreferrer"
       className="btn-ghost btn-ghost-sm inline-flex items-center gap-1.5 px-3.5 text-sm font-bold"
     >
       <ChatCircleDots weight="bold" className="h-4 w-4" />
-      <span className="max-sm:sr-only">Ask a mentor</span>
-    </Link>
+      <span className="max-sm:sr-only">Ask support</span>
+    </a>
   );
 
   return (

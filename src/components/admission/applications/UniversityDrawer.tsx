@@ -237,14 +237,14 @@ function DrawerBody({
                 <button
                   type="button"
                   onClick={() => onAsk(t.label)}
-                  title="Ask your mentor about this"
+                  title="Ask support about this"
                   className={cn(
                     "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground/60 opacity-100 transition hover:bg-brand-surface hover:text-brand-primary md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100",
                     FOCUS_RING,
                   )}
                 >
                   <ChatCircleDots className="h-4 w-4" />
-                  <span className="sr-only">Ask mentor about {t.label}</span>
+                  <span className="sr-only">Ask support about {t.label}</span>
                 </button>
               </li>
             ))}
@@ -352,7 +352,7 @@ function DrawerBody({
           onClick={() => onAsk()}
           className="btn-solid btn-solid-sm inline-flex flex-1 items-center justify-center gap-2 px-4 text-sm font-bold"
         >
-          <ChatCircleDots weight="bold" className="h-4 w-4" /> Message mentor
+          <ChatCircleDots weight="bold" className="h-4 w-4" /> Message support
         </button>
         <a
           href={uni.website}

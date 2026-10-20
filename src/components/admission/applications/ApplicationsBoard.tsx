@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -28,11 +28,11 @@ import {
 } from "@/lib/admission/applications";
 import { useApplications, type Removed } from "@/lib/admission/applications-store";
 import { clearsBand, entryLabel, type UniRow } from "@/lib/admission/university-row";
+import { TELEGRAM_SUPPORT_URL, telegramChatUrl } from "@/lib/telegram";
 
 import { AddUniversityDialog } from "./AddUniversityDialog";
 import { ApplicationsSkeleton } from "./ApplicationsSkeleton";
 import { BandChoices } from "./BandMeter";
-import { MentorSheet } from "./MentorChat";
 import { StatusMark } from "./parts";
 import { LetterTab } from "./LetterTab";
 import { ShareDialog } from "./ShareDialog";
@@ -76,7 +76,7 @@ function useSplit() {
 }
 
 /**
- * My Applications: up to ten universities, one timeline, one mentor.
+ * My Applications: up to ten universities, one timeline, one support chat.
  *
  * The page answers one question above the fold — "where am I?" — in a single
  * summary card (next deadline, band, checklist, the one task to do next), and
@@ -100,7 +100,7 @@ export function ApplicationsBoard({
 }) {
   const hydrated = useHydrated();
   const split = useSplit();
-  const { state, syncing, add, remove, restore, move, moveTo, setTask, setBand, postMessage } = useApplications();
+  const { state, syncing, add, remove, restore, move, moveTo, setTask, setBand } = useApplications();
   const { saved } = useSavedUniversities();
 
   const [tab, setTabState] = useState<Tab>(tabFromUrl);
@@ -118,13 +118,6 @@ export function ApplicationsBoard({
   const [adding, setAdding] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [thread, setThread] = useState("general");
-  const [about, setAbout] = useState<string | null>(null);
-  const [mentorOpen, setMentorOpen] = useState(false);
-  /* Mentor replies the student has already seen. Null until the sheet first
-     opens, and null reads as "all seen" — a reload should not light up a dot
-     for a conversation they read yesterday. */
-  const [seen, setSeen] = useState<number | null>(null);
   const [undo, setUndo] = useState<{ removed: Removed; name: string; timer: number } | null>(null);
 
   const byId = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
@@ -149,42 +142,12 @@ export function ApplicationsBoard({
     if (split) setTab("list");
   };
 
-  const mentorReplies = state.messages.filter((m) => m.from === "mentor").length;
-  const unread = mentorOpen ? 0 : Math.max(0, mentorReplies - (seen ?? mentorReplies));
-
-  const setMentor = (open: boolean) => {
-    setMentorOpen(open);
-    setSeen(mentorReplies);
+  /* Questions go to the human support chat on Telegram, with the university
+     (and the checklist step, when it is about one) already typed in. */
+  const askSupport = (uniName: string, topic?: string) => {
+    const text = `Hi! A question about ${uniName}${topic ? ` — ${topic}` : ""}: `;
+    window.open(telegramChatUrl(undefined, text), "_blank", "noopener,noreferrer");
   };
-
-  const openMentor = (uniId = "general", topic?: string) => {
-    setThread(uniId);
-    setAbout(topic ?? null);
-    /* The sheet would stack under the mentor; the split panel can stay. */
-    if (!split) setOpenId(null);
-    setMentor(true);
-  };
-
-  /* `?mentor=<id>` — the "Ask a mentor" door on a university in the
-     Universities list. A pick already on the board opens its own thread; any
-     other university opens the general thread with its name as the topic.
-     Read once after hydration (the picks live in localStorage), then taken
-     off the URL so a reload does not reopen the sheet. */
-  const mentorParamRead = useRef(false);
-  useEffect(() => {
-    if (!hydrated || mentorParamRead.current) return;
-    mentorParamRead.current = true;
-    const url = new URL(window.location.href);
-    const id = url.searchParams.get("mentor");
-    if (!id) return;
-    url.searchParams.delete("mentor");
-    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-    const uni = byId.get(id);
-    if (picked.has(id)) openMentor(id);
-    else if (uni) openMentor("general", uni.name);
-    else openMentor();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on hydration
-  }, [hydrated]);
 
   const removeWithUndo = (id: string) => {
     const name = byId.get(id)?.name ?? "University";
@@ -219,19 +182,16 @@ export function ApplicationsBoard({
           >
             <ShareNetwork weight="bold" className="h-4 w-4" />
           </button>
-          <button
-            type="button"
-            onClick={() => openMentor(thread)}
-            className="btn-ghost btn-ghost-sm relative inline-flex items-center gap-2 px-3.5 text-sm font-bold"
+          <a
+            href={TELEGRAM_SUPPORT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-ghost btn-ghost-sm inline-flex items-center gap-2 px-3.5 text-sm font-bold"
           >
             <ChatCircleDots weight="bold" className="h-4 w-4" />
-            <span className="hidden sm:inline">Mentor</span>
-            {unread > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-coral px-1 text-[10.5px] font-bold text-white ring-2 ring-white">
-                {unread}
-              </span>
-            )}
-          </button>
+            <span className="hidden sm:inline">Support</span>
+            <span className="sr-only sm:hidden">Support on Telegram</span>
+          </a>
           <button
             type="button"
             onClick={() => setAdding(true)}
@@ -289,18 +249,7 @@ export function ApplicationsBoard({
         onClose={() => setOpenId(null)}
         onTask={(key) => opened && setTask(opened.uni.id, key)}
         onRemove={() => opened && removeWithUndo(opened.uni.id)}
-        onAsk={(topic) => opened && openMentor(opened.uni.id, topic)}
-      />
-      <MentorSheet
-        open={mentorOpen}
-        onOpenChange={setMentor}
-        unis={unis}
-        messages={state.messages}
-        thread={picked.has(thread) ? thread : "general"}
-        onThread={setThread}
-        about={about}
-        onClearAbout={() => setAbout(null)}
-        onPost={postMessage}
+        onAsk={(topic) => opened && askSupport(opened.uni.name, topic)}
       />
       {undo && (
         <div
@@ -414,7 +363,7 @@ export function ApplicationsBoard({
                 today={today}
                 onTask={(key) => setTask(selected.uni.id, key)}
                 onRemove={() => removeWithUndo(selected.uni.id)}
-                onAsk={(topic) => openMentor(selected.uni.id, topic)}
+                onAsk={(topic) => askSupport(selected.uni.name, topic)}
                 className="sticky top-0 max-h-[100dvh] self-stretch border-l border-border/60"
               />
             )}
