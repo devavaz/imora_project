@@ -53,6 +53,7 @@ const ROOT_ALLOWED = new Set([
   ".env.example",
   ".firebaserc",
   ".gitignore",
+  ".nvmrc",
   ".vercelignore",
   "CLAUDE.md",
   "README.md",
