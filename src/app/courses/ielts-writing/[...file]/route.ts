@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth-server";
+import { getUserIsPro } from "@/lib/pro/session";
+import { pricingHref } from "@/lib/pro/return-path";
 import {
   lessonAudioUrl,
   lessonCacheControl,
@@ -12,8 +14,8 @@ import {
 /**
  * The Varaq Writing book, served as Varaq built it:
  *
- *   /courses/ielts-writing/index.html           Varaq's own cover-and-contents page (sign-in required)
- *   /courses/ielts-writing/ch01/index.html      a lesson (sign-in required)
+ *   /courses/ielts-writing/index.html           Varaq's own cover-and-contents page (Pro required)
+ *   /courses/ielts-writing/ch01/index.html      a lesson (Pro required)
  *   /courses/ielts-writing/lib/engine.js        the lesson player
  *   /courses/ielts-writing/_next/static/…       the page's built JS and CSS
  *
@@ -28,6 +30,10 @@ import {
  * The narration clips never reach here in production: `next.config.ts`
  * redirects `…/audio/<lang>/<clip>.mp3` to R2 at the edge. The `.mp3` branch
  * below is the same redirect for a dev server that lacks the env var.
+ *
+ * The book is Pro-only, with no free sample: a guest goes to sign-in and a
+ * free account to the paywall. Development always opens, the same as
+ * `canUseProFeature`.
  *
  * Only HTML is gated. The player, the built chunks and the timings are
  * useless without a page to run them, so verifying a cookie on each would be
@@ -58,6 +64,9 @@ export async function GET(
       const login = new URL("/login", req.url);
       login.searchParams.set("next", new URL(req.url).pathname);
       return NextResponse.redirect(login);
+    }
+    if (process.env.NODE_ENV !== "development" && !(await getUserIsPro(user.uid))) {
+      return NextResponse.redirect(new URL(pricingHref("/courses/writing-lessons"), req.url));
     }
   }
 

@@ -4,6 +4,8 @@ import { useSyncExternalStore } from "react";
 import { PencilLine } from "@phosphor-icons/react";
 import Navbar from "@/components/Navbar";
 import { PageHeader, PageShell } from "@/components/PageShell";
+import { usePro } from "@/hooks/usePro";
+import { pricingHref } from "@/lib/pro/return-path";
 import { CourseBookCard } from "../[skill]/course-book-card";
 
 export interface WritingBook {
@@ -57,6 +59,10 @@ export default function WritingLessonsShelf({
     () => null,
   );
   const done = new Set(readDone(raw));
+  // Pro-only, no free book. While Pro is resolving the covers stay open rather
+  // than flash a lock at a paying user; the route handler is the real gate.
+  const { isPro, loading } = usePro();
+  const locked = !isPro && !loading;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -75,7 +81,7 @@ export default function WritingLessonsShelf({
               skillKey="writing"
               course={{ slug: book.slug, title: book.title, blurb: "", lessons: [] }}
               SkillIcon={PencilLine}
-              href={book.href}
+              href={locked ? pricingHref("/courses/writing-lessons") : book.href}
               // Varaq's page is a static document behind a route handler, not
               // an App Router page: a soft navigation has nothing to fetch.
               document
@@ -83,7 +89,7 @@ export default function WritingLessonsShelf({
               gridIndex={i}
               total={book.chapters.length}
               done={book.chapters.filter((n) => done.has(n)).length}
-              locked={false}
+              locked={locked}
               isFree={false}
             />
           ))}
