@@ -590,7 +590,7 @@ function PlanStage() {
 }
 
 /* ══ 11 · Streak, XP & the daily nudge ═════════════════════════════════════
-   `/home`, `/leaderboard`, the Telegram bot — what used to be its own section
+   `/home`, the Telegram bot — what used to be its own section
    ("What gets you back tomorrow") folded into the list as one area. The week
    of the streak with a freeze covering a missed day, the XP rates in their
    pinned wording, and the morning message in Telegram.

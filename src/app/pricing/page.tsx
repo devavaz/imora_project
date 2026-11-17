@@ -92,7 +92,7 @@ const PRO_FEATURES: Feature[] = [
   { icon: Cards, text: "21 Band 7 decks + 5 games" },
   { icon: Headphones, text: "The full podcast library" },
   { icon: CalendarCheck, text: "Study plan, band tracker & reminders" },
-  { icon: Trophy, text: "Streaks, XP & the leaderboard" },
+  { icon: Trophy, text: "Streaks, XP & levels" },
   { icon: GraduationCap, text: "The Admission Center — 30 package courses" },
   { icon: ChatsCircle, text: "1-on-1 call with an admission consultant" },
 ];
@@ -213,7 +213,7 @@ const COMPARE: CompareGroup[] = [
         pro: true,
       },
       {
-        label: "Planner canvas, streaks, XP & the leaderboard",
+        label: "Planner canvas, streaks & XP",
         free: false,
         pro: true,
       },

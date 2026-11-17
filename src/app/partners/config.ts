@@ -112,7 +112,7 @@ export const BUSINESS_TIERS: BusinessTier[] = [
       "Students get 10% discount on Pro accounts",
       "Centralized Multi-Teacher & Class Management",
       "Save 15+ hours/week on manual mock checking & grading",
-      "Class leaderboards & streak analytics",
+      "Class streak analytics",
       "Official UzCard / Humo & official invoice billing",
     ],
   },

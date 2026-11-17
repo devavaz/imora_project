@@ -261,7 +261,7 @@ export default function ImoraLanding() {
                 Test date + target band in, one route out every morning, cut
                 from the skills you are behind on, re-planned on a missed day.
 
-            8 · Streak, XP and levels — `/home`, `/leaderboard`
+            8 · Streak, XP and levels — `/home`
                 Exam 10 XP a correct answer · Drill 5 XP · Lesson 25 XP,
                 plus daily streaks and levels. The gamification layer is what
                 holds the months between the band and the application.

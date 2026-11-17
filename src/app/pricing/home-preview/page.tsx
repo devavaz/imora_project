@@ -226,26 +226,7 @@ export default function HomePreviewPage() {
         </section>
 
         {/* ── Right-column cards ── */}
-        <section className="grid grid-cols-3 gap-5">
-          <div className="pane overflow-hidden">
-            <div className="flex items-center justify-between border-b border-border/30 px-6 py-4">
-              <div className="flex items-center gap-2">
-                <Trophy size={16} weight="duotone" className="text-amber-500" />
-                <span className="text-sm font-bold">Leaderboard</span>
-              </div>
-              <span className="tag uppercase tracking-wide">Soon</span>
-            </div>
-            <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-              <Trophy size={28} weight="duotone" className="text-amber-500" />
-              <div className="space-y-1">
-                <p className="text-sm font-bold">Coming Soon</p>
-                <p className="max-w-[180px] text-xs leading-relaxed text-muted">
-                  Compete with other learners and climb the weekly rankings.
-                </p>
-              </div>
-            </div>
-          </div>
-
+        <section className="grid grid-cols-2 gap-5">
           <div className="pane pane-interactive p-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">

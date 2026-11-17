@@ -126,7 +126,7 @@ export default function TermsPage() {
           <li className={legalLi}>upload or submit unlawful, harmful, hateful, sexually explicit, or infringing material through any feature;</li>
           <li className={legalLi}>impersonate others or misrepresent your affiliation with anyone;</li>
           <li className={legalLi}>interfere with the platform&rsquo;s security or normal operation, or probe it for vulnerabilities without permission;</li>
-          <li className={legalLi}>manipulate XP, streaks, or leaderboards through automated or fraudulent activity.</li>
+          <li className={legalLi}>manipulate XP or streaks through automated or fraudulent activity.</li>
         </ul>
         <p>We may suspend or terminate accounts that violate these rules.</p>
       </LegalSection>
@@ -145,7 +145,7 @@ export default function TermsPage() {
           account, except for copies we must keep for legal reasons.
         </p>
         <p>
-          Where your content is visible to others (for example, a display name on a leaderboard),
+          Where your content is visible to others (for example, a shared result card),
           you are responsible for it. We may remove content and restrict accounts that post
           objectionable or abusive material, and you can report such material to{" "}
           <strong>support@imora.uz</strong> — we review reports and act on confirmed violations

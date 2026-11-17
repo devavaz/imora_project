@@ -61,7 +61,6 @@ import {
   Headphones,
   MicrophoneStage,
   ChartLineUp,
-  Trophy,
   Megaphone,
   Path,
   Signpost,
@@ -786,14 +785,13 @@ export const TRACKS: Track[] = [
  *
  * One section now. Future used to be the second; it is a group in the IELTS
  * rail — see `FUTURE_GROUP`. What is left is genuinely account-wide *and*
- * exam-framed: a band history and a leaderboard.
+ * exam-framed: the band history.
  */
 const SHARED_SECTIONS: NavSection[] = [
   {
     header: "Progress",
     items: [
       { href: "/progress", label: "My Progress", icon: ChartLineUp },
-      { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
     ],
   },
 ];
@@ -809,7 +807,7 @@ const TRACK_PREFIX: Array<[TrackId, string]> = [["general", "/general"]];
 
 /**
  * Which track a path belongs to. Genuinely shared paths (/progress,
- * /leaderboard, /profile) fall through to IELTS, which is right while it is
+ * /profile) fall through to IELTS, which is right while it is
  * the only track that shows them.
  *
  * One prefix left, now that `/job` and `/admission` fall through to the main

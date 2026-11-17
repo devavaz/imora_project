@@ -219,7 +219,7 @@ export default function PrivacyPage() {
             <span>
               in the mobile app, under <strong>Profile → Account → Delete account</strong>. This
               acts immediately: your profile, practice history, results, course and vocabulary
-              progress, study plan, leaderboard entries and sign-in credential are erased as you
+              progress, study plan and sign-in credential are erased as you
               confirm it.
             </span>
           </li>

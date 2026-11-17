@@ -34,7 +34,7 @@ const ERASED = [
   "Every practice session, test and drill result, and the band estimates built from them.",
   "Your course progress, vocabulary progress and saved words.",
   "Your study plan and planner board.",
-  "Leaderboard entries, daily activity and streak history.",
+  "Daily activity and streak history.",
   "Any feedback you sent us, and the Telegram link if you connected one.",
   "Your sign-in credential itself, so the account can no longer be used.",
 ];
