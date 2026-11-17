@@ -339,7 +339,6 @@ see `docs/courses-and-lessons.md`.
 | `db-init.mjs` | `db:init` | Create the Neon `documents` table + indexes. Pinned by `src/lib/db/store-sql.test.ts` — change both together |
 | `db-health.mjs` | `db:health` | Live health check against Neon |
 | `db-store-health.ts` | `db:store-health` | Exercise the store wrapper end to end |
-| `check-leaderboard-sql.ts` | `db:check-leaderboard` | Run every leaderboard query against the real DB |
 | `migrate-firestore-to-neon.mjs` | `db:copy` | Copy operational collections Firestore → Neon |
 | `seed-content.ts` | `seed:content` | Seed non-question Firestore content |
 | `backfill-session-tab.mjs` | `backfill:session-tab` | One-time `tab` backfill on sessions |
@@ -351,9 +350,7 @@ see `docs/courses-and-lessons.md`.
 `set-admin` (grant/revoke the `admin` claim), `partner:create` (teacher referral
 partner + code), `admin:send-verify` (resend a verification email),
 `admin:seed-demo` (the 44-day-streak showcase account for screenshots; re-run to
-keep the streak on today, `--dry` to preview), `admin:seed-demo-league` (50
-invented learners on the leaderboard for a pre-launch demo; re-run to move them
-onto today, **`--remove` before launch**).
+keep the streak on today, `--dry` to preview).
 
 ## media/ — bytes
 

@@ -14,7 +14,7 @@ universities afterwards.
 Three equal pillars — the design must give all three a home, not bury two of them:
 
 1. **IELTS preparation** — real Cambridge material, full mock tests, targeted drills.
-2. **Daily habit & gamification** — streaks, XP, levels, daily challenges, leaderboard.
+2. **Daily habit & gamification** — streaks, XP, levels, daily challenges.
 3. **Admission mentoring** — university explorer and paid mentoring packages, for
    students who pass IELTS and then need to actually apply abroad.
 
@@ -99,8 +99,7 @@ Free users get 1 card; Pro unlocks the corpus.
 
 **6. Lessons / Courses** — written lessons per skill with checkpoints and progress.
 
-**7. Progress** — attempt history, band trend over time, per-skill accuracy,
-leaderboard (coming).
+**7. Progress** — attempt history, band trend over time, per-skill accuracy.
 
 **8. Planner** — a study plan generated to the student's exam date, day-by-day tasks,
 plus a freeform canvas for notes and outlines.
