@@ -139,24 +139,6 @@ CREATE INDEX IF NOT EXISTS documents_drills_type_idx
     (data #> '{question_type}'),
     (data #> '{difficulty}')
   );
-
--- Weekly leaderboard, ranked.
--- src/lib/leaderboard/field-queries.ts writes these expressions by hand and
--- they must byte-match, or the ranking query degrades to a scan of the whole
--- table.
--- (No semicolons in these comments -- this SCHEMA string is split on them.)
-CREATE INDEX IF NOT EXISTS documents_leaderboard_scores_idx
-  ON documents (
-    collection,
-    (data #>> '{season_id}'),
-    (data #>> '{division_id}'),
-    (COALESCE((NULLIF(data #>> '{xp}', ''))::numeric, 0)) DESC,
-    (data #>> '{first_at}') ASC
-  );
-
--- Division count per tier, for the 'Division 2 of 4' label.
-CREATE INDEX IF NOT EXISTS documents_leaderboard_tier_idx
-  ON documents (collection, (data #>> '{season_id}'), (data #>> '{tier}'));
 `;
 
 const statements = SCHEMA.split(";")
