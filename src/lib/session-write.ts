@@ -20,9 +20,6 @@ import {
 import { computeSkillStats } from "@/lib/skill-stats";
 import { localDateString, profileTimeZone } from "@/lib/local-day";
 import { computeStreakAdvance, STREAK_MIN_PROBLEMS, type StreakData } from "@/lib/streak";
-import { applyRankedXp, scoreRef } from "@/lib/leaderboard/record";
-import { currentSeason, SEASON_TZ } from "@/lib/leaderboard/season";
-import { DEFAULT_TIER } from "@/lib/leaderboard/leagues";
 import {
   computeSessionXp,
   maxTotalFor,
@@ -241,7 +238,6 @@ export async function writePracticeSession(
     .doc(COMPLETED_TESTS_DOC);
 
   const result = await db.runTransaction(async (tx) => {
-    const seasonId = currentSeason().id;
     // Serialize a learner's submissions before reading any derived state.
     // SELECT FOR UPDATE cannot lock an absent row, so create the profile if
     // needed first. The unique-key claim also makes concurrent first sessions
@@ -258,16 +254,13 @@ export async function writePracticeSession(
     // Every other document this submit reads, fetched and row-locked in ONE
     // statement (it used to be one `SELECT … FOR UPDATE` round trip each).
     // Locks are taken in this order, all after the profile lock, which is what
-    // serializes a learner's writes. The ranked score doc is included so
-    // `applyRankedXp` finds it in the transaction cache; on a dedupe hit or a
-    // zero-XP session the extra locks are simply released at commit.
+    // serializes a learner's writes.
     const wanted = [
       dedupeRef,
       recentRef,
       dailyRef,
       testKey ? completedTestsRef : null,
       drillIds.length > 0 ? drillsRef : null,
-      baseXp > 0 ? scoreRef(seasonId, input.uid) : null,
     ].filter((ref) => ref !== null);
     const snaps = await txGetAll(tx, wanted);
     const byPath = new Map(wanted.map((ref, i) => [ref.path, snaps[i]!]));
@@ -349,28 +342,6 @@ export async function writePracticeSession(
     // the profile total.
     const fp = toFingerprint({ ...sessionRecord, xp_earned });
     const sessions = prependCapped(existing ?? [], fp, RECENT_SESSIONS_LIMIT);
-
-    // Ranked (leaderboard) XP — same transaction, different number. Profile XP
-    // is private and generous; ranked XP is a public claim about effort, so it
-    // is capped per day (see record.ts). Not wrapped in try/catch on purpose:
-    // a failed write here aborts the surrounding SQL transaction anyway, and a
-    // session that silently awards profile XP but no rank is the harder bug.
-    //
-    // The day key is the *season's* timezone, not the learner's: the season is
-    // a shared object, so a learner in UTC+12 must not open an eighth day on
-    // the week strip or a second daily allowance at the boundary.
-    if (xp_earned > 0) {
-      const profileData = profileTxSnap.exists ? profileTxSnap.data() : {};
-      await applyRankedXp(tx, {
-        uid: input.uid,
-        displayName: String(profileData.displayName || "Student"),
-        tier: String(profileData.leagueTier || DEFAULT_TIER),
-        seasonId,
-        xpEarned: xp_earned,
-        today: localDateString(SEASON_TZ),
-        nowIso: completedAt,
-      });
-    }
 
     // Optional trim of completed drills if we're about to grow the list a lot.
     let drillIdsToWrite = drillIds;

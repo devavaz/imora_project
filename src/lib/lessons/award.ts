@@ -3,9 +3,9 @@
  *
  * Before this module, `/api/courses/lesson-progress` was the only lesson that
  * paid anything, and it paid *less* than the rest of the app understood: XP and
- * a `completedLessons` counter, but no streak day, no ranked XP, and no home
+ * a `completedLessons` counter, but no streak day, and no home
  * cache invalidation — so finishing three lessons could leave the streak at
- * zero and the leaderboard blind. Admission package lessons and the old
+ * zero. Admission package lessons and the old
  * grammar road paid nothing at all.
  *
  * Everything a lesson is worth now lands in one transaction:
@@ -13,7 +13,6 @@
  *   - profile `xp` + `completedLessons`, once per lesson key, forever
  *   - the day's `dailyActivity` row (lessons, study seconds, problems solved)
  *   - the streak, through the same `computeStreakAdvance` a practice session uses
- *   - ranked (leaderboard) XP, under the same per-day cap
  *
  * Idempotency is the completion map, not a client flag: a key already in
  * `courseProgress` is a no-op that reports `firstTime: false`. Clearing
@@ -24,9 +23,6 @@
 import { db, FieldValue } from "@/lib/db";
 import { localDateString, profileTimeZone } from "@/lib/local-day";
 import { computeStreakAdvance, STREAK_MIN_PROBLEMS, type StreakData } from "@/lib/streak";
-import { applyRankedXp } from "@/lib/leaderboard/record";
-import { currentSeason, SEASON_TZ } from "@/lib/leaderboard/season";
-import { DEFAULT_TIER } from "@/lib/leaderboard/leagues";
 import { invalidateHomePayload } from "@/lib/home-data";
 import { XP_PER_LESSON } from "@/lib/curriculum-core";
 import { isValidLessonKey } from "@/lib/lessons/keys";
@@ -125,21 +121,6 @@ export async function awardLessonCompletion(
       today,
       problemsToday >= STREAK_MIN_PROBLEMS,
     );
-
-    // Ranked XP shares the practice-session path (and its daily cap), so
-    // lessons cannot outrun papers on the board. The day key is the *season's*
-    // timezone — the season is a shared object.
-    if (xpAward > 0) {
-      await applyRankedXp(tx, {
-        uid: input.uid,
-        displayName: String(profile.displayName || "Student"),
-        tier: String(profile.leagueTier || DEFAULT_TIER),
-        seasonId: currentSeason().id,
-        xpEarned: xpAward,
-        today: localDateString(SEASON_TZ),
-        nowIso: new Date().toISOString(),
-      });
-    }
 
     const profileUpdate: Record<string, unknown> = {
       // Dotted path, NOT `{ courseProgress: { [key]: true } }`. The document

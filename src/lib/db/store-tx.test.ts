@@ -91,9 +91,9 @@ describe("tx.getOrCreate", () => {
   it("claims and locks in one statement and caches the latest row", async () => {
     clients.transaction.mockResolvedValueOnce([{ data: { index: 3, filled: 7 } }]);
     await db.runTransaction(async (tx) => {
-      const snap = await tx.getOrCreate!(doc("leaderboard_divisions/s__bronze"), { index: 1, filled: 0 });
+      const snap = await tx.getOrCreate!(doc("cursors/s__bronze"), { index: 1, filled: 0 });
       expect(snap.data()).toEqual({ index: 3, filled: 7 });
-      expect((await tx.get(doc("leaderboard_divisions/s__bronze"))).data()).toEqual({ index: 3, filled: 7 });
+      expect((await tx.get(doc("cursors/s__bronze"))).data()).toEqual({ index: 3, filled: 7 });
     });
     expect(clients.transaction).toHaveBeenCalledTimes(1);
     expect(sqlAt(0)).toContain("DO UPDATE SET data = documents.data RETURNING data");

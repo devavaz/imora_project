@@ -37,7 +37,7 @@ type TestTx = {
 // Model the adapter's READ COMMITTED behavior: missing SELECT FOR UPDATE
 // results are cached but do not lock anything; unique-key claims wait for
 // competing inserts. Writes become visible together at commit. This exercises
-// the real session/XP/streak/leaderboard workflow without connecting to a DB.
+// the real session/XP/streak workflow without connecting to a DB.
 function transactionalStore() {
   const rows = new Map<string, Data>();
   const locks = new Map<string, Promise<void>>();
@@ -136,9 +136,6 @@ describe("writePracticeSession transactional workflow", () => {
     const daily = [...store.rows.entries()].find(([path]) => path.includes("/dailyActivity/"))?.[1];
     expect(daily?.problemsSolved).toBe(1);
     expect(store.rows.get("profiles/learner/aggregates/recent")?.sessions).toHaveLength(1);
-    const ranked = [...store.rows.entries()].find(([path]) => path.startsWith("leaderboard_scores/"))?.[1];
-    expect(ranked?.sessions).toBe(1);
-    expect(ranked?.xp).toBe(EXAM_XP);
     expect(mocks.autoComplete).toHaveBeenCalledTimes(1);
   });
 
@@ -190,12 +187,6 @@ describe("writePracticeSession transactional workflow", () => {
       ...input, submit_id: "p3", source: "paper-1", activity_type: "passage-3",
     });
     expect(p3.xp_earned).toBe(RETAKE_XP);
-  });
-
-  it("counts both of two learners opening a tier's season at once", async () => {
-    await Promise.all(["ada", "bo"].map((uid) => writePracticeSession({ ...input, uid })));
-    const cursor = [...store.rows.entries()].find(([path]) => path.startsWith("leaderboard_divisions/"))?.[1];
-    expect(cursor?.filled).toBe(2);
   });
 
   it("allows an expired key once and deduplicates concurrent retries", async () => {

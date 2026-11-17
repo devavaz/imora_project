@@ -48,8 +48,6 @@ vi.mock("@/lib/home-data", () => ({ invalidateHomePayload: vi.fn() }));
 vi.mock("@/lib/planner/auto-complete.server", () => ({ autoCompletePlanTasks: vi.fn() }));
 
 import { writePracticeSession } from "./session-write";
-import { currentSeason } from "./leaderboard/season";
-import { scoreDocId } from "./leaderboard/record";
 
 const drillSubmit = {
   uid: "u1",
@@ -71,10 +69,6 @@ describe("writePracticeSession round trips", () => {
     clients.rows.set("profiles/u1", { xp: 100, displayName: "Ada" });
     clients.rows.set("profiles/u1/aggregates/recent", { sessions: [] });
     clients.rows.set("profiles/u1/aggregates/completed_drills", { ids: ["drill-old"] });
-    clients.rows.set(`leaderboard_scores/${scoreDocId(currentSeason().id, "u1")}`, {
-      division_id: "bronze-1",
-      xp: 10,
-    });
 
     const result = await writePracticeSession(drillSubmit);
     expect(result.duplicate).toBeUndefined();

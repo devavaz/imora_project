@@ -43,7 +43,7 @@ describe("emitted SQL", () => {
     expect(q._state().lastN).toBe(true);
   });
 
-  it("leaderboard: profiles by xp (numeric order path)", () => {
+  it("profiles by xp (numeric order path)", () => {
     const q = db.collection("profiles").orderBy("xp", "desc").limit(10);
     expect(sqlOf(q)).toBe(
       "SELECT id, data FROM documents WHERE collection = $1 " +

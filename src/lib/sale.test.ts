@@ -154,7 +154,6 @@ describe("showsSaleBar", () => {
       "/podcast/p09v622k",
       "/profile",
       "/vocabulary",
-      "/leaderboard",
       "/planner",
     ]) {
       expect(`${path}: ${showsSaleBar(path)}`).toBe(`${path}: false`);

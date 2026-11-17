@@ -44,7 +44,6 @@ describe("isPublicPath", () => {
       "/vocabulary/review",
       "/vocabulary/saved/review",
       "/ai",
-      "/leaderboard",
       // The daily Challenge needs an account, preview included.
       "/roadmap",
       // Not the share *hub* — there isn't one, and /s alone is not a card.

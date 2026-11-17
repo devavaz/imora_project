@@ -147,16 +147,6 @@ describe("awardLessonCompletion", () => {
     expect(daily[DAY_XP_FIELD]).toBeUndefined();
   });
 
-  it("credits ranked XP so lessons show up on the leaderboard", async () => {
-    await awardLessonCompletion({ uid: UID, key: "curriculum/clause" });
-
-    const score = [...docs.entries()].find(([path]) =>
-      path.startsWith("leaderboard_scores/"),
-    );
-    expect(score).toBeDefined();
-    expect(score![1].xp).toBe(XP_PER_LESSON);
-  });
-
   it("clamps an absurd `minutes` rather than trusting it", async () => {
     await awardLessonCompletion({ uid: UID, key: "curriculum/clause", minutes: 100_000 });
 
