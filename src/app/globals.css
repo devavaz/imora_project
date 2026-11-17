@@ -557,50 +557,6 @@ body {
   animation: scanline 8s linear infinite;
 }
 
-/* ── Leaderboard ladder ──
- * Rows arrive in sequence so the board is read top-down once, on load, the way
- * a posted result sheet is read. The delay is set per row inline and capped in
- * the component — row 30 must not wait a second to exist. */
-@keyframes ladder-row-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.ladder-row-in {
-  animation: ladder-row-in 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-/* The season ring sweeps to its true value once, on mount. */
-@keyframes ring-sweep {
-  from { stroke-dashoffset: var(--ring-len); }
-}
-.ring-sweep {
-  animation: ring-sweep 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-/* ── Leaderboard field chart ──
- * Dot springs and the tooltip popover are driven by `motion` in
- * field-chart.tsx (MotionConfig reducedMotion="user" handles the
- * accessibility fallback there); only the static bits live here. */
-.field-dot-hit {
-  cursor: pointer;
-  outline: none;
-}
-@keyframes field-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-.field-fade-in {
-  animation: field-fade-in 700ms ease 260ms both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ladder-row-in,
-  .ring-sweep,
-  .field-fade-in {
-    animation: none !important;
-  }
-}
-
 /* ── Practice Arena Animations ── */
 
 /* Emerald on purpose — this is the "answer is correct" signal, not the brand.
