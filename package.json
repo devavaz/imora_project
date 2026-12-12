@@ -199,7 +199,7 @@
     "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "firebase": "^12.11.0",
+    "firebase": "^13.4.0",
     "firebase-admin": "^13.7.0",
     "luxon": "^3.7.2",
     "motion": "^13.1.1",
