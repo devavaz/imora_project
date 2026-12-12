@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Imora — Final Project Report</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+:root{--deep:#123f4a;--teal:#1c5663;--tint:#eaf3f1;--green:#4c9a00;--greenSoft:#e8f4da;--ink:#10252b;--mute:#566a70;--line:#d6e0df;
+ --serif:"Newsreader",Georgia,serif;--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;color-scheme:light}
+@page{size:A4;margin:21mm 18mm 18mm 18mm;
+  @top-left{content:"IMORA  ·  FINAL PROJECT REPORT";font:500 7pt "IBM Plex Mono",monospace;letter-spacing:.1em;color:#566a70}
+  @top-right{content:"imora.uz";font:500 7pt "IBM Plex Mono",monospace;letter-spacing:.06em;color:#4c9a00}
+  @bottom-right{content:counter(page);font:500 8.5pt "IBM Plex Sans",sans-serif;color:#123f4a}}
+@page cover{size:A4;margin:0;@top-left{content:none}@top-right{content:none}@bottom-right{content:none}}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+html,body{margin:0}
+body{background:#fff;color:var(--ink);font:400 10pt/1.55 var(--sans)}
+
+/* ---------- cover ---------- */
+.cover{page:cover;position:relative;width:210mm;height:297mm;background:#fff;color:var(--ink);break-after:page;overflow:hidden}
+.cover .band{background:var(--deep);color:#fff;height:100mm;padding:20mm 24mm 0;position:relative}
+.cover .band:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2mm;background:var(--green)}
+.mark{display:flex;align-items:center;gap:3.5mm;font:600 17pt var(--sans);letter-spacing:.01em}
+.mark img{width:13mm;height:13mm;display:block}
+.cover .course{font:500 8.5pt var(--mono);letter-spacing:.2em;text-transform:uppercase;color:#9fd566;margin-top:15mm}
+.cover h1{font:600 36pt/1.1 var(--serif);margin:3mm 0 2mm;color:#fff}
+.cover .sub{font:400 12.5pt/1.4 var(--sans);color:#cfe3e3;margin:0}
+.cover .main{padding:14mm 24mm 0}
+.cover .card{border:1px solid var(--line);border-radius:2mm;overflow:hidden;padding:0;margin:0}
+.cover .card .cell{padding:5.5mm 8mm;border-bottom:1px solid var(--line)}
+.cover .card .two{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
+.cover .card .two .cell{border-bottom:0}
+.cover .card .two .cell+.cell{border-left:1px solid var(--line)}
+.cover .card .cell{padding:4.2mm 8mm}
+.cover .card small{display:block;font:500 7.4pt var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin-bottom:1.2mm}
+.cover .card strong{display:block;font:500 12.5pt/1.3 var(--sans);color:var(--ink)}
+.cover .card .cell:last-child{border-bottom:0}
+.cover .foot{position:absolute;left:24mm;right:24mm;bottom:18mm;display:flex;justify-content:flex-start;border-top:1px solid var(--line);padding-top:4mm;font:400 9pt var(--sans);color:var(--mute)}
+.cover .foot b{color:var(--ink);font-weight:500}
+
+/* ---------- sections: one per page ---------- */
+.sec{break-before:page}
+h2{display:flex;align-items:baseline;gap:4mm;margin:0 0 5mm;padding-bottom:3mm;border-bottom:2px solid var(--ink);break-after:avoid}
+h2 .n{font:500 19pt/1 var(--mono);color:var(--green);letter-spacing:-.04em}
+h2 .t{font:600 17pt/1.15 var(--serif);color:var(--ink)}
+h3{font:600 7.6pt/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--teal);margin:5.5mm 0 2mm;break-after:avoid}
+p{margin:1.6mm 0 2.4mm;max-width:160mm}
+ul{margin:1.2mm 0 2.5mm;padding:0;list-style:none}
+li{position:relative;padding-left:5mm;margin:1.4mm 0}
+li:before{content:"";position:absolute;left:0;top:2.1mm;width:1.9mm;height:1.9mm;background:var(--green);border-radius:.5mm}
+code{font:400 .9em var(--mono);background:var(--tint);color:var(--deep);padding:0 1.2mm;border-radius:1mm}
+
+table{border-collapse:collapse;width:100%;font-size:8.8pt;line-height:1.42;margin:1.5mm 0 3mm}
+th{text-align:left;font:500 6.8pt/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--teal);padding:1.6mm 3mm;border-bottom:1.5px solid var(--deep)}
+td{padding:1.25mm 3mm;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600;color:var(--deep);white-space:nowrap;padding-right:5mm}
+tr{break-inside:avoid}
+.callout{background:var(--greenSoft);border-left:1.4mm solid var(--green);border-radius:0 2mm 2mm 0;padding:3mm 5mm;margin:3.5mm 0 0;font-size:9.2pt;line-height:1.5}
+.callout b.h{display:block;font:500 6.8pt var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#2f6d00;margin-bottom:.8mm}
+.cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2.2mm;margin:1.5mm 0 3mm}
+.cards.two{grid-template-columns:1fr 1fr}
+.card{border:1px solid var(--line);border-radius:2mm;padding:2.4mm 3.4mm}
+.card b{display:block;font:600 9pt/1.25 var(--sans);color:var(--deep)}
+.card span{display:block;font-size:8.2pt;color:var(--mute);line-height:1.38;margin-top:.6mm}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
+.panel{border-top:3px solid var(--deep);padding-top:2mm}
+.panel.g{border-color:var(--green)}
+.panel h4{font:600 12.5pt/1.2 var(--serif);margin:0 0 2mm}
+.panel li{font-size:9.2pt;margin:1.5mm 0}
+.layer{display:grid;grid-template-columns:30mm 1fr;margin:0 0 1.4mm;border-radius:2mm;overflow:hidden;font-size:9pt}
+.layer b{background:var(--deep);color:#fff;font:500 7.4pt/1.3 var(--mono);letter-spacing:.06em;padding:2.4mm 3mm;display:flex;align-items:center}
+.layer span{background:var(--tint);padding:2.4mm 4mm}
+.layer.g b{background:var(--green)}.layer.t b{background:var(--teal)}
+.path{display:flex;margin:3mm 0 1mm}
+.path div{flex:1;background:var(--deep);color:#fff;font:500 8.4pt/1.2 var(--sans);padding:3mm 2mm 3mm 6mm;margin-right:1.2mm;
+  clip-path:polygon(0 0,calc(100% - 4mm) 0,100% 50%,calc(100% - 4mm) 100%,0 100%,3.5mm 50%)}
+.path div:first-child{padding-left:4mm;clip-path:polygon(0 0,calc(100% - 4mm) 0,100% 50%,calc(100% - 4mm) 100%,0 100%)}
+.path div:last-child{background:var(--green)}
+.path small{display:block;font:500 5.8pt var(--mono);letter-spacing:.12em;color:#9fd566;margin-bottom:.7mm}
+.path div:last-child small{color:#e8f4da}
+.path.alt div{background:var(--teal)}.path.alt div:nth-child(3){background:var(--deep)}
+
+/* ---------- screenshots page ---------- */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5.5mm 4mm;margin-top:1mm}
+figure{margin:0;break-inside:avoid}
+.frame{border:1px solid #c4d1d0;border-radius:1.6mm;overflow:hidden;background:#fff}
+.bar{height:3.6mm;background:#eef3f2;display:flex;align-items:center;gap:.9mm;padding:0 1.6mm;border-bottom:1px solid var(--line)}
+.bar i{width:1.1mm;height:1.1mm;border-radius:50%;background:#c4d0cf;display:block}
+.bar span{margin-left:1.4mm;font:400 4.6pt var(--mono);color:#566a70}
+.frame img{display:block;width:100%}
+figcaption{margin-top:1.4mm;font-size:7.4pt;line-height:1.3;color:var(--mute);display:flex;gap:1.6mm;align-items:baseline}
+figcaption b{font:500 5.8pt var(--mono);letter-spacing:.08em;color:#fff;background:var(--deep);border-radius:.8mm;padding:.5mm 1.4mm;white-space:nowrap}
+</style></head><body>
+<!-- ================= COVER ================= -->
+<section class="cover">
+  <div class="band">
+    <div class="mark"><img src="img/logo.png" alt="">Imora</div>
+    <div class="course">Web-Based Software Development</div>
+    <h1>Final Project Report</h1>
+    <p class="sub">Imora: an IELTS preparation platform</p>
+  </div>
+  <div class="main"><div class="card">
+    <div class="cell"><small>Student name</small><strong>SOBIRJONOV AVAZBEK ZHAKHONGIR UGLI</strong></div>
+    <div class="cell"><small>Student ID</small><strong>202645452</strong></div>
+    <div class="cell"><small>Professor</small><strong>MEHMOOD FAISAL</strong></div>
+    <div class="cell"><small>Live website</small><strong>www.imora.uz</strong></div>
+    <div class="cell"><small>Source code (GitHub)</small><strong>github.com/devavaz/imora_project</strong></div>
+  </div></div>
+  <div class="foot"><span><b>Date:</b> 12 December 2026</span></div>
+</section>
+
+<!-- ================= 1 ================= -->
+<section class="sec">
+<h2><span class="n">01</span><span class="t">Title, domain, purpose and main functionalities</span></h2>
+<h3>Title and domain</h3>
+<p><b>Imora</b> (published as “Imora IELTS”) belongs to educational technology (EdTech). It is a web application for students in Uzbekistan who prepare for the IELTS exam and plan to study or work abroad.</p>
+<h3>Purpose</h3>
+<p>IELTS students usually combine separate tools: past-paper books, video courses, a vocabulary app, a writing tutor and, separately, advice about universities. Imora joins these steps in one place: practise under real exam conditions, get instant marking, follow a study plan, then explore the careers, majors and universities your band score opens.</p>
+<div class="path">
+  <div><small>STEP 1</small>Practise IELTS</div><div><small>STEP 2</small>Measure the band</div><div><small>STEP 3</small>Plan the weeks</div><div><small>STEP 4</small>Choose a destination</div><div><small>STEP 5</small>Prepare the application</div>
+</div>
+<h3>Main functionalities</h3>
+<table>
+<tr><th style="width:36mm">Area</th><th>What it does</th></tr>
+<tr><td>Mock tests</td><td>Full-length Cambridge-style and extra IELTS papers for Reading, Listening, Writing and Speaking, with exam timing and instant scoring.</td></tr>
+<tr><td>Skill drills</td><td>Short practice on one question type at a time, such as True/False/Not Given or Matching Headings.</td></tr>
+<tr><td>Courses and lessons</td><td>Courses and lessons covering the four IELTS papers, plus a grammar path and a writing book.</td></tr>
+<tr><td>AI feedback</td><td>Writing and speaking answers graded by an AI model (Google Gemini) against IELTS band criteria, with limits per learner.</td></tr>
+<tr><td>Podcast Room</td><td>BBC Learning English episodes with transcripts and key vocabulary.</td></tr>
+<tr><td>Vocabulary</td><td>Word decks by band level, word games, saved words and progress.</td></tr>
+<tr><td>Study planner</td><td>A seven-day “Plan my week” planner and a Today panel showing the plan as a clock together with finished practice.</td></tr>
+<tr><td>Progress</td><td>Band estimate, streaks, XP points and daily rewards.</td></tr>
+<tr><td>Career and majors maps</td><td>What each job or major involves, what it requires and what it pays in each destination country.</td></tr>
+<tr><td>Admission Center</td><td>Country-by-country admission packages and a researched universities list.</td></tr>
+<tr><td>Accounts and payments</td><td>Sign-up and login, Free and Pro plans, one-time payments (LemonSqueezy and UzCard), invite codes, Telegram login and reminders.</td></tr>
+</table>
+<div class="callout"><b class="h">Business model</b>Freemium: a free account gets one full mock-test pack per category and limited drills and courses; Pro unlocks the full library and AI grading. Limits are enforced on the server, so paid content and answer keys never reach a free user’s browser. “AI Tutor” and “AI Mocks” are marked “soon” and are not delivered yet.</div>
+</section>
+
+<!-- ================= 2 ================= -->
+<section class="sec">
+<h2><span class="n">02</span><span class="t">Technologies, frameworks and programming languages</span></h2>
+<h3>Programming languages</h3>
+<table>
+<tr><th style="width:44mm">Language</th><th>Used for</th></tr>
+<tr><td>TypeScript (strict)</td><td>The whole application: pages, components, API routes and business logic.</td></tr>
+<tr><td>JavaScript (ES modules)</td><td>Command-line pipelines: importing exam books, generating audio, seeding and checking the database.</td></tr>
+<tr><td>SQL (PostgreSQL)</td><td>Database schema, indexes and queries.</td></tr>
+<tr><td>MDX, Markdown, JSON</td><td>Lesson text, authored content and exam data.</td></tr>
+<tr><td>CSS (Tailwind)</td><td>Styling.</td></tr>
+</table>
+<h3>Frameworks and main libraries</h3>
+<div class="cards">
+  <div class="card"><b>Next.js 16 (App Router)</b><span>Full-stack framework: server-rendered pages, API routes, caching.</span></div>
+  <div class="card"><b>React 19</b><span>User-interface library.</span></div>
+  <div class="card"><b>Tailwind CSS v4</b><span>Utility-first styling with component variants.</span></div>
+  <div class="card"><b>Base UI + Phosphor Icons</b><span>Accessible building blocks and the single icon set.</span></div>
+  <div class="card"><b>TanStack Query</b><span>Client-side data fetching and caching.</span></div>
+  <div class="card"><b>TipTap</b><span>Rich-text editor for the Writing exam.</span></div>
+  <div class="card"><b>@hello-pangea/dnd</b><span>Drag-and-drop for matching questions and the planner.</span></div>
+  <div class="card"><b>next-mdx-remote</b><span>Renders lessons written in MDX.</span></div>
+  <div class="card"><b>Motion + three.js</b><span>Animation and one 3D visual.</span></div>
+  <div class="card"><b>Vitest</b><span>Automated tests.</span></div>
+  <div class="card"><b>ESLint</b><span>Code-quality checks on every change.</span></div>
+  <div class="card"><b>Luxon</b><span>Dates and time zones for streaks and quotas.</span></div>
+</div>
+<h3>External services</h3>
+<div class="cards">
+  <div class="card"><b>Firebase Authentication</b><span>Sign-in with a secure session cookie.</span></div>
+  <div class="card"><b>Neon (PostgreSQL)</b><span>Main database.</span></div>
+  <div class="card"><b>Cloudflare R2</b><span>Exam audio and image storage.</span></div>
+  <div class="card"><b>Google Gemini API</b><span>AI grading of writing and speaking.</span></div>
+  <div class="card"><b>LemonSqueezy · UzCard</b><span>Payments.</span></div>
+  <div class="card"><b>Upstash Redis</b><span>Rate limiting against abuse.</span></div>
+  <div class="card"><b>Resend · Telegram Bot API</b><span>Email, Telegram login and reminders.</span></div>
+  <div class="card"><b>PostHog</b><span>Product analytics.</span></div>
+  <div class="card"><b>Vercel Speed Insights</b><span>Performance measurement.</span></div>
+</div>
+</section>
+
+<!-- ================= 3 ================= -->
+<section class="sec">
+<h2><span class="n">03</span><span class="t">Development environment and platforms</span></h2>
+<h3>How a change reaches users</h3>
+<div class="path alt">
+  <div><small>STEP 1</small>Write code on macOS</div><div><small>STEP 2</small>Commit to Git and push to GitHub</div><div><small>STEP 3</small>Checks: lint, types, tests</div><div><small>STEP 4</small>Production build</div><div><small>STEP 5</small>Live on Vercel</div>
+</div>
+<h3>Environment</h3>
+<table>
+<tr><th style="width:44mm">Item</th><th>Detail</th></tr>
+<tr><td>Operating system</td><td>macOS (Apple laptop); checked in Google Chrome.</td></tr>
+<tr><td>Runtime</td><td>Node.js 22 with npm.</td></tr>
+<tr><td>Version control</td><td>Git, hosted on GitHub, with the full commit history.</td></tr>
+<tr><td>Local development</td><td><code>npm run dev</code> runs the site at localhost:3000; secrets are kept in a local environment file, never in the code.</td></tr>
+<tr><td>Quality checks</td><td>ESLint, strict TypeScript checking and the automated tests run on every change in GitHub Actions, followed by a production build.</td></tr>
+<tr><td>Hosting</td><td>Vercel, in the Frankfurt region next to the database. Exam media is served from Cloudflare R2.</td></tr>
+<tr><td>Database platform</td><td>Neon (serverless PostgreSQL), Frankfurt.</td></tr>
+</table>
+<h3>Platforms at a glance</h3>
+<div class="cards two" style="grid-template-columns:repeat(4,1fr)">
+  <div class="card"><b>GitHub</b><span>Source code and automated checks.</span></div>
+  <div class="card"><b>Vercel</b><span>Hosting for pages and API routes.</span></div>
+  <div class="card"><b>Neon</b><span>PostgreSQL database.</span></div>
+  <div class="card"><b>Cloudflare R2</b><span>Audio and image files.</span></div>
+</div>
+</section>
+
+<!-- ================= 4 ================= -->
+<section class="sec">
+<h2><span class="n">04</span><span class="t">Front-end and back-end technologies</span></h2>
+<div class="layer"><b>BROWSER</b><span>React 19 client components: exam timer, drills, planner</span></div>
+<div class="layer t"><b>NEXT.JS 16</b><span>Server-rendered pages and API routes in one project</span></div>
+<div class="layer g"><b>SERVICES</b><span>Firebase sign-in · Gemini AI · payments · Redis limits · Telegram · email</span></div>
+<div class="layer"><b>DATABASE</b><span>Neon PostgreSQL in Frankfurt; exam media on Cloudflare R2</span></div>
+<div class="cols" style="margin-top:6mm">
+ <div class="panel g"><h4>Front-end</h4><ul>
+  <li><b>App Router with React 19.</b> Pages render on the server where possible, so they load fast and can be found by search engines.</li>
+  <li><b>Tailwind CSS v4</b> gives one consistent look: dark-teal navigation, green main buttons, card layouts.</li>
+  <li><b>One question component</b> draws all 16 IELTS question types in exams and drills, so a new exam book needs data, not new screens.</li>
+  <li><b>Exam screen modelled on the real test-day player</b>, with a countdown that does not redraw the questions every second.</li>
+  <li><b>Rich editing and drag-and-drop</b> for the Writing exam and for matching questions.</li>
+ </ul></div>
+ <div class="panel"><h4>Back-end</h4><ul>
+  <li><b>API routes and pages in one Next.js project</b>: authentication, exam submission, drills, grading, payments, planner, progress and Telegram.</li>
+  <li><b>Authentication.</b> Sign in with Google, Telegram or email; Firebase issues a session cookie that the server verifies on every protected route.</li>
+  <li><b>Server-side rules.</b> The server checks the user’s plan before sending paid exam content, sends answer keys only after submission, and scores exams itself.</li>
+  <li><b>AI grading.</b> Plan and monthly limit are checked, the Gemini model grades, the result is saved. If the AI call fails, the learner’s grade is given back.</li>
+  <li><b>Protection.</b> Rate limiting with Redis, secret-checked payment webhooks, and a protected hourly job for Telegram reminders.</li>
+  <li><b>Content scripts</b> import exam books from PDF into checked data and sync podcast episodes.</li>
+ </ul></div>
+</div>
+</section>
+
+<!-- ================= 5 ================= -->
+<section class="sec">
+<h2><span class="n">05</span><span class="t">Database used and its implementation</span></h2>
+<h3>Database</h3>
+<p>Imora uses <b>Neon</b>, a serverless <b>PostgreSQL</b> database in the Frankfurt region. PostgreSQL was chosen for reliability, strong transactions and JSONB, which lets flexible records sit beside structured data. The app connects through Neon’s serverless driver.</p>
+<h3>Implementation</h3>
+<p>The project first used Firestore and later moved its product data to PostgreSQL. To avoid rewriting the application, a small layer (<code>src/lib/db</code>) keeps the same style of calls on top of one table:</p>
+<table>
+<tr><th style="width:30mm">Column</th><th style="width:48mm">Type</th><th>Meaning</th></tr>
+<tr><td>collection</td><td>text · primary key</td><td>Kind of record, for example <code>profiles</code> or <code>practice_sessions</code>.</td></tr>
+<tr><td>id</td><td>text · primary key</td><td>Identifier inside the collection.</td></tr>
+<tr><td>data</td><td>jsonb</td><td>The record itself.</td></tr>
+<tr><td>updated_at</td><td>timestamptz</td><td>Time of the last change.</td></tr>
+</table>
+<p>Main collections: profiles, practice_sessions, study_plans, payment_orders, vocab_saved, vocab_progress, grade_usage, grade_cache, drills, curriculum, lessons, admission and feedback. Exam books are stored as files, not in the database.</p>
+<h3>Performance and safety</h3>
+<div class="cards two">
+ <div class="card"><b>Fast lookups</b><span>The primary key serves direct lookups; indexes on fields inside the JSON serve queries like “this learner’s sessions, newest first”. A test checks that queries keep matching them.</span></div>
+ <div class="card"><b>Few statements per action</b><span>A drill submission uses 5 database statements instead of about 19, saving roughly two seconds of network time.</span></div>
+ <div class="card"><b>No double awards</b><span>Actions that must not run twice, such as awarding XP, run in one transaction with the learner’s row locked.</span></div>
+ <div class="card"><b>Safe by design</b><span>Timeouts and a small connection pool stop one slow request blocking others. Values reach SQL as bound parameters, never pasted text.</span></div>
+</div>
+</section>
+
+<!-- ================= 6 ================= -->
+<section class="sec">
+<h2><span class="n">06</span><span class="t">Screenshots of the project</span></h2>
+<p style="font-size:8.6pt;color:var(--mute);margin-bottom:3mm">Taken from the deployed website (www.imora.uz) on 12 December 2026, signed out.</p>
+<div class="grid">
+<figure><div class="frame"><div class="bar"><i></i><i></i><i></i><span>www.imora.uz</span></div><img src="img/01-landing.png"></div><figcaption><b>FIG 1</b>Landing page</figcaption></figure>
+<figure><div class="frame"><div class="bar"><i></i><i></i><i></i><span>www.imora.uz/tests</span></div><img src="img/02-tests.png"></div><figcaption><b>FIG 2</b>Practice exams: Reading mocks</figcaption></figure>
+<figure><div class="frame"><div class="bar"><i></i><i></i><i></i><span>www.imora.uz/drills/reading</span></div><img src="img/03-reading-drills.png"></div><figcaption><b>FIG 3</b>Drills by question type</figcaption></figure>
+<figure><div class="frame"><div class="bar"><i></i><i></i><i></i><span>www.imora.uz/courses/ielts</span></div><img src="img/08-courses.png"></div><figcaption><b>FIG 4</b>IELTS courses by skill</figcaption></figure>
+<figure><div class="frame"><div class="bar"><i></i><i></i><i></i><span>www.imora.uz/podcast</span></div><img src="img/10-podcast.png"></div><figcaption><b>FIG 5</b>Podcast Room</figcaption></figure>
+<figure><div class="frame"><div class="bar"><i></i><i></i><i></i><span>www.imora.uz/job</span></div><img src="img/05-job.png"></div><figcaption><b>FIG 6</b>Career paths, UZ/EN switch</figcaption></figure>
+<figure><div class="frame"><div class="bar"><i></i><i></i><i></i><span>www.imora.uz/majors</span></div><img src="img/06-majors.png"></div><figcaption><b>FIG 7</b>Majors map</figcaption></figure>
+<figure><div class="frame"><div class="bar"><i></i><i></i><i></i><span>www.imora.uz/admission</span></div><img src="img/07-admission.png"></div><figcaption><b>FIG 8</b>Admission packages by country</figcaption></figure>
+<figure><div class="frame"><div class="bar"><i></i><i></i><i></i><span>www.imora.uz/admission/universities</span></div><img src="img/13-universities.png"></div><figcaption><b>FIG 9</b>Universities list (Pro-gated)</figcaption></figure>
+<figure><div class="frame"><div class="bar"><i></i><i></i><i></i><span>www.imora.uz/pricing</span></div><img src="img/04-pricing.png"></div><figcaption><b>FIG 10</b>Free and Pro plans</figcaption></figure>
+<figure><div class="frame"><div class="bar"><i></i><i></i><i></i><span>www.imora.uz/login</span></div><img src="img/12-login.png"></div><figcaption><b>FIG 11</b>Sign-in: Telegram or Google</figcaption></figure>
+<figure><div class="frame"><div class="bar"><i></i><i></i><i></i><span>www.imora.uz/roadmap</span></div><img src="img/14-signin.png"></div><figcaption><b>FIG 12</b>Sign-in dialog: email, Google, Telegram</figcaption></figure>
+
+</div>
+</section>
+</body></html>
